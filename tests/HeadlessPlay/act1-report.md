@@ -1,6 +1,6 @@
 # Headless Act I checkpoints — 2026-11-22
 
-Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a throwaway account database and no harness teleport shortcuts. These results cover The Fallen Star through step 46, not a full Act I playthrough.
+Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a throwaway account database and no harness teleport shortcuts. These results cover The Fallen Star through step 60, not a full Act I playthrough.
 
 | Quest / step | Bots | Result | Time (s) | Detail |
 | --- | ---: | --- | ---: | --- |
@@ -17,4 +17,10 @@ Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a thro
 | 87700/75 → 46 | 2 | PASS | 5.8 | Cleared the inn and heard the barkeep. No new warnings or errors. |
 | 87700/75 → 46, direct start | 1 | PASS | 7.8 | Entered the inn and triggered the encounter by walking toward Leah. |
 | 87700/75 → 46, direct start | 2 | PASS | 13.1 | Both bots entered and cleared the same encounter. |
-| 87700/46 → Act II | — | NOT RUN | — | Later Act I checkpoints are not covered. |
+| 87700/46 → 50 | 1 | PASS | 0.8 | Leah replied and advanced the quest. |
+| 87700/46 → 50 | 2 | PASS | 0.7 | Leah replied and advanced the party's quest. |
+| 87700/50 → 60 | 1 | PASS | 8.4 | Returned to town through the inn door and obtained Rumford's objective. |
+| 87700/50 → 60 | 2 | PASS | 19.8 | Both bots returned through the inn door before Rumford advanced the quest. |
+| 87700/46 → 50, direct start | 1 | PASS | 3.9 | Entered the inn before speaking to Leah. |
+| 87700/46 → 50, direct start | 2 | PASS | 5.9 | Both bots entered the inn before speaking to Leah. |
+| 87700/60 → Act II | — | NOT RUN | — | Later Act I checkpoints are not covered. |

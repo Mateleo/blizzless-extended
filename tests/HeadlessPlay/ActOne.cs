@@ -26,11 +26,16 @@ internal static class ActOne
                     "Rumford replied and the gate-defense step started")) continue;
             if (options.ActOneStep is -1 or 66 && !Check("87700/66 → 42", count, () => DefendGate(s),
                     "The bots cleared the gate-defense waves")) continue;
-            if (options.ActOneStep != 75 && !Check("87700/42 → 75", count, () => ActOneInn.ReachLeah(s),
+            if (options.ActOneStep is -1 or 66 or 42 && !Check("87700/42 → 75", count, () => ActOneInn.ReachLeah(s),
                     "The party entered the inn and Leah advanced the quest")) continue;
-            Check("87700/75 → 46", count, () => ActOneInn.ClearZombies(s), "Cleared the inn and heard the barkeep's response");
+            if (options.ActOneStep is -1 or 66 or 42 or 75 && !Check("87700/75 → 46", count, () => ActOneInn.ClearZombies(s),
+                    "Cleared the inn and heard the barkeep's response")) continue;
+            if (options.ActOneStep != 50 && !Check("87700/46 → 50", count, () => ActOneFallen.ReassureLeah(s),
+                    "Leah's follow-up conversation advanced the quest")) continue;
+            Check("87700/50 → 60", count, () => ActOneFallen.ReportToRumford(s),
+                "Returned to town and received Rumford's wretched mother objective");
         }
-        rows.Add("| 87700/46 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
+        rows.Add("| 87700/60 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
         foreach (var row in rows) Log.Info(row);
         if (options.ActOneReport != null) File.WriteAllLines(options.ActOneReport, rows);
         return passed;
