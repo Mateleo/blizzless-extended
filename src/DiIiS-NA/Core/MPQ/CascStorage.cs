@@ -16,12 +16,66 @@ namespace DiIiS_NA.Core.MPQ
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger("CascStorage");
 
-		private const string Library = "CascLib.dll";
+		private const string Library = "CascLib";
 		private const uint LocaleAll = 0xFFFFFFFF;
-		private const int MaxPath = 260;
-		private const int FindDataSize = 1024;   // larger than CASC_FIND_DATA; only has to hold it
-		private const int FindDataFileSize = 304; // offset of ULONGLONG FileSize in CASC_FIND_DATA (x64)
 		private const int TocGroups = 70;
+
+		// CASC_FIND_DATA is a native struct whose first field is char szFileName[MAX_PATH]. MAX_PATH is 260
+		// on Windows but 1024 in CascLib's Linux port (src/CascPort.h), so both the struct size and the
+		// offset of FileSize differ per OS. Mirror the C layout field by field and let the marshaller
+		// compute both; tests/CascStructOffsets checks the numbers against offsetof() in C.
+		private const int WindowsMaxPath = 260;
+		private const int UnixMaxPath = 1024;
+
+		[StructLayout(LayoutKind.Sequential)]
+		private struct CascFindDataWindows
+		{
+			[MarshalAs(UnmanagedType.ByValArray, SizeConst = WindowsMaxPath)] public byte[] szFileName;
+			[MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] CKey;
+			[MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] EKey;
+			public ulong TagBitMask;
+			public ulong FileSize;
+			public IntPtr szPlainName;
+			public uint dwFileDataId;
+			public uint dwLocaleFlags;
+			public uint dwContentFlags;
+			public uint dwSpanCount;
+			public uint bFileAvailable;
+			public int NameType;
+		}
+
+		[StructLayout(LayoutKind.Sequential)]
+		private struct CascFindDataUnix
+		{
+			[MarshalAs(UnmanagedType.ByValArray, SizeConst = UnixMaxPath)] public byte[] szFileName;
+			[MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] CKey;
+			[MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] EKey;
+			public ulong TagBitMask;
+			public ulong FileSize;
+			public IntPtr szPlainName;
+			public uint dwFileDataId;
+			public uint dwLocaleFlags;
+			public uint dwContentFlags;
+			public uint dwSpanCount;
+			public uint bFileAvailable;
+			public int NameType;
+		}
+
+		internal static readonly int FindDataSize = FindDataLayout(OperatingSystem.IsWindows()).Size;
+		internal static readonly int FindDataFileSizeOffset = FindDataLayout(OperatingSystem.IsWindows()).FileSizeOffset;
+		internal static readonly int FindDataMaxPath = OperatingSystem.IsWindows() ? WindowsMaxPath : UnixMaxPath;
+
+		/// <summary>
+		/// The native <c>CASC_FIND_DATA</c> size, the offset of <c>FileSize</c> and the length of
+		/// <c>szFileName</c> for the given OS. Exposed so tests/CascStructOffsets can check them against
+		/// CascLib's own headers.
+		/// </summary>
+		public static (int Size, int FileSizeOffset, int MaxPath) FindDataLayout(bool windows)
+		{
+			var type = windows ? typeof(CascFindDataWindows) : typeof(CascFindDataUnix);
+			return (Marshal.SizeOf(type), (int)Marshal.OffsetOf(type, nameof(CascFindDataWindows.FileSize)),
+				windows ? WindowsMaxPath : UnixMaxPath);
+		}
 
 		[DllImport(Library, CharSet = CharSet.Ansi)]
 		[return: MarshalAs(UnmanagedType.I1)]
@@ -170,9 +224,9 @@ namespace DiIiS_NA.Core.MPQ
 			{
 				do
 				{
-					int length = Array.IndexOf(findData, (byte)0, 0, MaxPath);
-					var name = Encoding.ASCII.GetString(findData, 0, length < 0 ? MaxPath : length);
-					_files[name] = BitConverter.ToInt64(findData, FindDataFileSize);
+					int length = Array.IndexOf(findData, (byte)0, 0, FindDataMaxPath);
+					var name = Encoding.ASCII.GetString(findData, 0, length < 0 ? FindDataMaxPath : length);
+					_files[name] = BitConverter.ToInt64(findData, FindDataFileSizeOffset);
 				} while (CascFindNextFile(find, findData));
 			}
 			finally
