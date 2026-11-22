@@ -477,6 +477,8 @@ public static class Scenarios
         s.JoinAll(JoinTimeout);
         var bot = s.Bot0;
         var player = bot.Player;
+        if (!Expect(!player.Attributes[GameAttributes.Loading] && !player.Attributes[GameAttributes.Disabled],
+                "the hero finished loading and can attack and be targeted")) return false;
         // New Tristram is safe; the first hostile area is outside its gate. Find the nearest live monster.
         var monster = NearestMonster(player, 2000f);
         if (monster == null)
@@ -491,7 +493,8 @@ public static class Scenarios
         Log.Info($"target {monster.SNO} lvl {monster.Attributes[GameAttributes.Level]} HP {monster.Attributes[HpCur]:0.#}/{monster.Attributes[HpMax]:0.#} at {Fmt(monster.Position)}, {Dist(player.Position, monster.Position):0} away");
         // Harness shortcut: place the hero next to it server-side (walking there is not what's under test).
         player.Teleport(new Vector3D(monster.Position.X + 4f, monster.Position.Y, monster.Position.Z));
-        s.WaitUntil(() => Dist(player.Position, monster.Position) < 10f, TimeSpan.FromSeconds(5));
+        if (!Expect(s.WaitUntil(() => Dist(player.Position, monster.Position) < 10f && monster.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)),
+                "the target is nearby and visible to the bot")) return false;
         var heroStart = player.Attributes[HpCur];
         var hurt = s.WaitUntil(() => player.Attributes[HpCur] < heroStart - 0.01f || player.Dead, TimeSpan.FromSeconds(20));
         var ok = Expect(hurt, $"the monster hurts the hero ({heroStart:0.#} -> {player.Attributes[HpCur]:0.#})");
@@ -499,7 +502,7 @@ public static class Scenarios
         var hit = false;
         for (var i = 0; i < 40 && !hit && !player.Dead; i++)
         {
-            bot.Use(30592, monster); // Weapon_Melee_Instant, the default primary attack
+            bot.Use(player.SkillSet.HotBarSkills[0].SNOSkill, monster);
             hit = s.WaitUntil(() => monster.Attributes[HpCur] < monsterStart - 0.01f || monster.Dead, TimeSpan.FromMilliseconds(500));
         }
         ok &= Expect(hit, $"the hero's attack hurts the monster ({monsterStart:0.#} -> {monster.Attributes[HpCur]:0.#}{(monster.Dead ? ", dead" : "")})");

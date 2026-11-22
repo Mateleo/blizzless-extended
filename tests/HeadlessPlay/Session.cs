@@ -5,6 +5,7 @@ using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.LoginServer.Toons;
@@ -35,6 +36,8 @@ public sealed class Bot
     }
 
     public void Leave() => Client?.Close();
+
+    public void CompleteLoad() => Client.Send(new LoadCompleteMessage { Id = (int)Opcodes.LoadCompleteMessage });
 
     /// <summary>Uses a power on an actor, addressing it by the dynamic ID this bot's client knows it by.</summary>
     public void Use(int powerSno, Actor target) => Client.Send(new TargetMessage
@@ -104,6 +107,13 @@ public sealed class Session : IDisposable
         bot.Join(Options.Port);
         if (!WaitUntil(() => bot.InWorld, timeout))
             throw new TimeoutException($"{bot.Name} never entered a world (bot: {bot.Client.CloseReason ?? "connected"}, packets {bot.Client.Packets})");
+        // The position becomes visible before Game.Enter is finished initializing attributes.
+        if (!Monitor.TryEnter(Game.Players, timeout))
+            throw new TimeoutException($"{bot.Name}'s server-side join never finished");
+        Monitor.Exit(Game.Players);
+        bot.CompleteLoad();
+        if (!WaitUntil(() => bot.Player is { } player && !player.Attributes[GameAttributes.Loading], TimeSpan.FromSeconds(5)))
+            throw new TimeoutException($"{bot.Name} never completed loading");
     }
 
     public bool WaitUntil(Func<bool> cond, TimeSpan timeout)
