@@ -24,7 +24,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
 	public sealed class Waypoint : Gizmo
 	{
-		public int WaypointId { get; private set; }
+		public int WaypointId { get; private set; } = -1;
 
 		private bool _activated = false;
 
@@ -228,6 +228,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public override void OnPlayerApproaching(Player player)
 		{
+			if (WaypointId < 0) return;
 			if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale * Scale && !_activated)
 			{
 				_activated = true;

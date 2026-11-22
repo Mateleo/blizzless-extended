@@ -1395,7 +1395,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// </summary>
 		/// <param name="id">The id of the WayPoint</param>
 		/// <returns><see cref="Waypoint"/></returns>
-		public Waypoint GetWayPointById(int id) => Actors.Values.OfType<Waypoint>().FirstOrDefault(waypoint => waypoint.WaypointId == id);
+		public Waypoint GetWayPointById(int id) => id < 0 ? null : Actors.Values.OfType<Waypoint>().FirstOrDefault(waypoint => waypoint.WaypointId == id);
 
 		public Waypoint[] GetAllWaypoints() => Actors.Values.OfType<Waypoint>().ToArray();
 

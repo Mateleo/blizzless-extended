@@ -11,6 +11,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using DiIiS_NA.LoginServer.Battle;
 using DiIiS_NA.LoginServer.ChannelSystem;
@@ -92,6 +93,8 @@ public static class Scenarios
         var used = infos.Count(w => w.SNOWorld != -1);
         Log.Info($"act {s.Game.CurrentAct} (SNO {s.Game.CurrentActSnoId}) has {used} waypoints");
         var failures = 0;
+        var mismatched = bot.Player.World.GetAllWaypoints().Where(w => w.SNOLevelArea == -1 && w.WaypointId >= 0).ToArray();
+        var idsOk = Expect(mismatched.Length == 0, $"unmapped waypoint actors do not claim valid IDs ({mismatched.Length} false matches)");
         for (var i = 0; i < infos.Count; i++)
         {
             var info = infos[i];
@@ -115,7 +118,19 @@ public static class Scenarios
                 Log.Info($"      {expectWorld} waypoint actor id {wp.WaypointId} LA {wp.SNOLevelArea} at {Fmt(wp.Position)}");
         }
         Log.Info($"waypoints: {used - failures}/{used} landed where the act data says");
-        return failures == 0;
+        // Select New Tristram from the map after visiting the other areas, not while already there.
+        var first = infos.FirstOrDefault();
+        if (first != null && first.SNOWorld != -1)
+        {
+            var before = bot.Client.Inbox.Count;
+            bot.Client.Send(new DWordDataMessage((int)Opcodes.TeleportToWaypoint) { Field0 = 0 });
+            idsOk &= Expect(s.WaitUntil(() => bot.Client.Inbox.Skip(before).OfType<PortedToWaypointMessage>()
+                        .Any(m => m.LevelAreaSNO == first.SNOLevelArea) &&
+                        bot.Player.World?.SNO == (WorldSno)first.SNOWorld &&
+                        Session.LevelAreasAt(bot.Player.World, bot.Player.Position).Contains(first.SNOLevelArea), TimeSpan.FromSeconds(10)),
+                    $"map waypoint #0 lands in its level area ({first.SNOLevelArea})");
+        }
+        return idsOk && failures == 0;
     }
 
     /// <summary>
