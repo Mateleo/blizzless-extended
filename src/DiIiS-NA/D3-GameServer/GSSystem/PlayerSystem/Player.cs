@@ -4384,8 +4384,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckBonusSets()
     {
-        var sets = World.Game.GameDbSession
-            .SessionQueryWhere<DBBonusSets>(dbi => dbi.DBAccount.Id == Toon.GameAccount.AccountId).ToList();
+        using var session = DiIiS_NA.Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
+        var sets = session.QueryOver<DBBonusSets>().Where(dbi => dbi.DBAccount.Id == Toon.GameAccount.AccountId).List();
         foreach (var bonusSet in sets)
         {
             if (World.Game.IsHardcore)
@@ -4415,7 +4415,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
 
             //BonusSetsList.CollectionEditions[bonusSet.SetId].Claim(this);
-            World.Game.GameDbSession.SessionUpdate(bonusSet);
+            session.Update(bonusSet);
             //this.InGameClient.SendMessage(new BroadcastTextMessage() { Field0 = "You have been granted with gifts from bonus pack!" });
         }
     }

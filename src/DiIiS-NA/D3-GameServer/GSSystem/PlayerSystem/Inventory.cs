@@ -2452,14 +2452,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.SetAttributesByParagon();
 			CheckWeapons();
 			_owner.Attributes.BroadcastChangedIfRevealed();
-			Task.Delay(3000).ContinueWith((t) =>
+			// Finish the account check during inventory load instead of scheduling it after the join.
+			try
 			{
-				try
-				{
-					_owner.CheckBonusSets();
-				}
-				catch { }
-			});
+				_owner.CheckBonusSets();
+			}
+			catch (Exception e)
+			{
+				Logger.WarnException(e, "Couldn't check account bonus sets:");
+			}
 
 			//}).ContinueWith((a) =>{
 			_inventoryGold = ItemGenerator.CreateGold(_owner, goldAmount);
