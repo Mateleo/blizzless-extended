@@ -199,17 +199,9 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		{
 			if (dbAccount == null)
 				return null;
-			if (LoadedAccounts.ContainsKey(dbAccount.Id))
-			{
-				LoadedAccounts[dbAccount.Id].DBAccount = dbAccount;
-				return LoadedAccounts[dbAccount.Id];
-			}
-			else
-			{
-				var account = new Account(dbAccount);
-				LoadedAccounts.TryAdd(dbAccount.Id, account);
-				return account;
-			}
+			var account = LoadedAccounts.GetOrAdd(dbAccount.Id, _ => new Account(dbAccount));
+			account.DBAccount = dbAccount;
+			return account;
 		}
 		#endregion
 
@@ -219,7 +211,25 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		{
 			try
 			{
-				account.PasswordVerifier = SRP6a.CalculatePasswordVerifierForAccount(account.Email, newPassword, account.Salt);
+				var dbAccount = account.DBAccount;
+				lock (dbAccount)
+				{
+					var oldVerifier = dbAccount.PasswordVerifier;
+					var oldTicket = dbAccount.SaltedTicket;
+					dbAccount.PasswordVerifier = SRP6a.CalculatePasswordVerifierForAccount(dbAccount.Email, newPassword, dbAccount.Salt);
+					dbAccount.SaltedTicket = newPassword + " asa " + dbAccount.Email.ToLower();
+					try
+					{
+						DBSessions.SessionUpdate(dbAccount);
+					}
+					catch
+					{
+						dbAccount.PasswordVerifier = oldVerifier;
+						dbAccount.SaltedTicket = oldTicket;
+						throw;
+					}
+				}
+
 				return true;
 			}
 			catch (Exception e)
@@ -270,9 +280,18 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 
 		public static Account GetAccountBySaltTicket(string ticket)
 		{
-			if (DBSessions.SessionQueryWhere<DBAccount>(dba => dba.SaltedTicket == ticket).Any())
-				return LoadedAccounts[LoadedAccounts.Single(a => a.Value.SaltedTicket == ticket).Key];
-			return null;
+			if (string.IsNullOrEmpty(ticket))
+				return null;
+
+			var matches = DBSessions.SessionQueryWhere<DBAccount>(dba => dba.SaltedTicket == ticket);
+			if (matches.Count != 1)
+				return null;
+
+			var dbAccount = matches[0];
+			if (LoadedAccounts.TryGetValue(dbAccount.Id, out var account) && account.SaltedTicket == ticket)
+				return account;
+
+			return GetDatabaseAccountByPersistentID(dbAccount);
 		}
 
 		public static bool AddMoney(this Account account, int money)

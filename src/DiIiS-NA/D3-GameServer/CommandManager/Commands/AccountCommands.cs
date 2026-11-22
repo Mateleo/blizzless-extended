@@ -82,8 +82,9 @@ public class AccountCommands : CommandGroup
         if (password.Length < 8 || password.Length > 16)
             return "Password should be a minimum of 8 and a maximum of 16 characters.";
 
-        account.UpdatePassword(password);
-        return $"Updated password for account {email}.";
+        return account.UpdatePassword(password)
+            ? $"Updated password for account {email}."
+            : $"Could not update password for account {email}.";
     }
 
     [Command("setbtag", "Allows you to change battle tag for account\nUsage: account setbtag <email> <newname>",
