@@ -47,11 +47,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					NumberInWorld = count;
             }
 
-            try
+			if (tags.ContainsKey(MarkerKeys.DestinationWorld) &&
+				tags.ContainsKey(MarkerKeys.DestinationLevelArea) &&
+				tags.ContainsKey(MarkerKeys.DestinationActorTag))
 			{
-				//Logger.Debug("Portal {0} has destination world {1}", this.ActorSNO.Id, tags[MarkerKeys.DestinationWorld].Id);
-				//Logger.Debug("Portal {0} has destination LevelArea {1}", this.ActorSNO.Id, tags[MarkerKeys.DestinationLevelArea].Id);
-				//Logger.Info("Portal {0} has destination StartingPoint {1}", this.ActorSNO.Id, tags[MarkerKeys.DestinationActorTag]);
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = tags[MarkerKeys.DestinationWorld].Id,
@@ -64,13 +63,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				{
 					MinimapIcon = tags[MarkerKeys.MinimapTexture].Id;
 				}
-				else
+				else if (ActorData.TagMap.ContainsKey(ActorKeys.MinimapMarker))
 				{
 					MinimapIcon = ActorData.TagMap[ActorKeys.MinimapMarker].Id;
 				}
-
+				else
+				{
+					Logger.Trace("Portal {0} has no minimap marker", SNO);
+				}
 			}
-			catch (KeyNotFoundException)
+			else
 			{
 				Logger.Trace("Portal {0} has incomplete definition", SNO);
 			}
