@@ -44,6 +44,11 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `probe` | 0 | Connections that open and close without joining are dropped without an error in the server log |
 | `reveal` | 1 | An actor missing from a player's revealed objects is named in a warning instead of throwing |
 | `revealstress` | 4 | Concurrent teleports, moves and broadcasts finish without missing reveals, duplicate dynamic IDs or game-logic exceptions |
+| `act1` | Solo, then 2 (or solo with `--bots 1`) | Walk to Rumford, advance the gate conversation and clear the Fallen Star gate-defense waves through step 42; later Act I steps are not covered |
+
+For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
+the checkpoint table. `--act1-step 66` starts a game at the gate-defense checkpoint instead of
+playing the introduction. Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
 

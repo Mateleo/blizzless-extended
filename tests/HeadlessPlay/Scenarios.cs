@@ -34,6 +34,7 @@ public static class Scenarios
         ["full"] = Full,
         ["reveal"] = Reveal,
         ["revealstress"] = RevealStress,
+        ["act1"] = ActOne.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);

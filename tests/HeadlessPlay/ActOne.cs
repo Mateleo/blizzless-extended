@@ -1,0 +1,131 @@
+using System.Diagnostics;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+
+namespace HeadlessPlay;
+
+internal static class ActOne
+{
+    const int FallenStar = 87700;
+    const int GateIntro = 151087;
+    static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
+
+    public static bool Run(Options options)
+    {
+        var rows = new List<string> { "| Quest / step | Bots | Result | Time (s) | Detail |", "| --- | ---: | --- | ---: | --- |" };
+        var passed = true;
+        foreach (var count in Enumerable.Range(1, Math.Clamp(options.Bots, 1, 2)))
+        {
+            using var s = new Session(options, HostSetup.EnsureToons(options, count), act: 0,
+                quest: FallenStar, step: options.ActOneStep, level: 1);
+            s.JoinAll(JoinTimeout);
+            if (options.ActOneStep == -1 && !Check("87700/-1 → 66", count, () => TalkToRumford(s),
+                    "Rumford replied and the gate-defense step started")) continue;
+            Check("87700/66 → 42", count, () => DefendGate(s), "The bots cleared the gate-defense waves");
+        }
+        rows.Add("| 87700/42 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
+        foreach (var row in rows) Log.Info(row);
+        if (options.ActOneReport != null) File.WriteAllLines(options.ActOneReport, rows);
+        return passed;
+
+        bool Check(string step, int bots, Func<string> run, string success)
+        {
+            var clock = Stopwatch.StartNew();
+            var mark = BotLogTarget.WarningCount;
+            string failure;
+            try { failure = run(); }
+            catch (Exception ex) { failure = $"{ex.GetType().Name}: {ex.Message}"; }
+            passed &= failure == null;
+            var result = (failure ?? success).Replace('|', '/').Replace('\n', ' ');
+            rows.Add($"| {step} | {bots} | {(failure == null ? "PASS" : "FAIL")} | {clock.Elapsed.TotalSeconds:0.0} | {result}; {BotLogTarget.WarningCount - mark} new warnings/errors |");
+            return failure == null;
+        }
+    }
+
+    static string TalkToRumford(Session s)
+    {
+        var bot = s.Bot0;
+        var player = bot.Player;
+        if (s.Game.CurrentQuest != FallenStar || s.Game.CurrentStep != -1)
+            return $"Unexpected start: {s.Game.CurrentQuest}/{s.Game.CurrentStep}";
+        var rumford = player.World.GetActorBySNO(ActorSno._captainrumfoord);
+        if (rumford == null) return "Captain Rumford is missing";
+        if (!CampaignNavigation.Approach(s, bot, rumford.Position, 8f)) return "No walkable route to Captain Rumford";
+        if (!s.WaitUntil(() => rumford.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
+            return "Captain Rumford is not revealed";
+
+        var seen = bot.Client.Inbox.Count;
+        bot.Use(-1, rumford);
+        var answered = false;
+        var limit = Stopwatch.StartNew();
+        while (limit.Elapsed < TimeSpan.FromSeconds(25) && bot.Client.Connected)
+        {
+            foreach (var message in bot.Client.Inbox.ToArray().Skip(seen))
+            {
+                seen++;
+                if (message is not PlayConvLineMessage line || line.PlayLineParams.SNOConversation != GateIntro) continue;
+                answered = true;
+                bot.Client.Send(new AdvanceConvMessage
+                {
+                    Id = (int)Opcodes.AdvanceConvMessage,
+                    SNOConversation = GateIntro,
+                    PlayLineParamsId = line.PlayLineParams.LineID,
+                });
+            }
+            if (answered && s.Game.CurrentQuest == FallenStar && s.Game.CurrentStep == 66) return null;
+            Thread.Sleep(50);
+        }
+        return answered ? "Rumford replied, but the quest did not advance" : "Captain Rumford did not start the gate conversation";
+    }
+
+    static string DefendGate(Session s)
+    {
+        if (s.Game.CurrentQuest != FallenStar || s.Game.CurrentStep != 66)
+            return $"Unexpected start: {s.Game.CurrentQuest}/{s.Game.CurrentStep}";
+        var bots = s.Bots;
+        var leader = s.Bot0.Player;
+        var world = leader.World;
+        if (s.Options.ActOneStep == 66)
+        {
+            var rumford = world.GetActorBySNO(ActorSno._captainrumfoord);
+            if (rumford == null || !CampaignNavigation.Approach(s, s.Bot0, rumford.Position, 8f))
+                return "Could not walk to the New Tristram gate from the checkpoint";
+        }
+        var seen = new HashSet<uint>();
+        var clock = Stopwatch.StartNew();
+        var lastPotion = new TimeSpan[bots.Count];
+        Array.Fill(lastPotion, TimeSpan.FromSeconds(-30));
+        var swings = 0;
+        while (clock.Elapsed < TimeSpan.FromSeconds(40))
+        {
+            if (s.Game.CurrentQuest == FallenStar && s.Game.CurrentStep == 42) return null;
+            var mobs = world.GetActorsBySNO(ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a)
+                .OfType<Monster>().Where(m => !m.Dead && m.Attributes[GameAttributes.Quest_Monster] && !m.Attributes[GameAttributes.God]).ToArray();
+            foreach (var monster in mobs) seen.Add(monster.GlobalID);
+            for (var i = 0; i < bots.Count; i++)
+            {
+                var bot = bots[i];
+                var player = bot.Player;
+                if (player == null || player.Dead || player.World != world) continue;
+                var monster = mobs.OrderBy(m => MovementHelpers.GetDistance(m.Position, player.Position)).FirstOrDefault();
+                if (monster == null) continue;
+                if (player.Attributes[GameAttributes.Hitpoints_Cur] < player.Attributes[GameAttributes.Hitpoints_Max_Total] / 2f &&
+                    clock.Elapsed - lastPotion[i] >= TimeSpan.FromSeconds(30))
+                {
+                    bot.Use(30211, null);
+                    lastPotion[i] = clock.Elapsed;
+                }
+                if (!CampaignNavigation.Approach(s, bot, monster.Position, 5f) || !monster.TryGetDynamicID(player, out _)) continue;
+                var slots = player.SkillSet.HotBarSkills;
+                var power = slots.Length > 1 && swings % 3 == 2 && slots[1].SNOSkill > 0 ? slots[1].SNOSkill : slots[0].SNOSkill;
+                bot.Use(power, monster);
+                swings++;
+            }
+            Thread.Sleep(200);
+        }
+        return $"Still at {s.Game.CurrentQuest}/{s.Game.CurrentStep}: saw {seen.Count} vulnerable quest monsters and sent {swings} attacks";
+    }
+}

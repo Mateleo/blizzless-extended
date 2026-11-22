@@ -76,12 +76,17 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    script = new SurviveTheWaves();
-                    script.Execute(world);
+                    var waves = new SurviveTheWaves();
+                    script = waves;
                     var Leah = world.GetActorBySNO(ActorSno._leah, true);
                     if (Leah != null) Leah.Hidden = true;
                     ListenKill(ActorSno._zombieskinny_a, 6, new SecondWave());
                     ListenKill(ActorSno._zombiecrawler_a, 7, new Advance());
+                    Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
+                    {
+                        if (Game.CurrentQuest == 87700 && Game.CurrentStep == 66)
+                            waves.Execute(world);
+                    });
 
 
                 }
