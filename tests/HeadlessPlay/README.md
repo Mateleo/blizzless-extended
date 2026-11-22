@@ -1,0 +1,51 @@
+# HeadlessPlay: scripted bots against the real game server
+
+HeadlessPlay hosts the real game server in-process and drives one or more bot players over the real
+game-server wire protocol: a TCP connection, `GameBitBuffer` framing and the production `GameMessage`
+classes in both directions. No Diablo III client, display or Wine is involved, so scenarios run in a
+few seconds and reproduce gameplay bugs deterministically.
+
+What is real and what is stubbed:
+
+| Part | In HeadlessPlay |
+| --- | --- |
+| Game server listener, `GameClient` parsing, game loop, worlds, actors, powers, quests | Real (production code) |
+| Game creation | Real `GsBackend` handling the same `diiiscg` message the battle server sends |
+| Battle server (BGS, login, matchmaking) | Stub: `FakeBattleBackend` on a private port records what the game server reports |
+| Battle.net session (`GameClient.BnetClient`) | A real `BattleClient` on a null channel that is never active, so its RPCs are dropped |
+| Account database | A throwaway database (`diiis_headless` by default); `--fresh` recreates it |
+| Game data | The installed CASC data (`--game`) |
+
+It refuses to use the `diiis` and `worlds` databases for accounts, listens on its own port (21345, the
+stub backend on 21346) and never connects to the live battle server, so it can run next to a live server.
+
+## Run
+
+```bash
+cd server/publish
+~/.dotnet/dotnet run --project ../tests/HeadlessPlay -c Release -- \
+  --publish . --game ../../game [--fresh] [--bots 2] [--act 0] [--class Barbarian] smoke party rejoin
+```
+
+or `./d3off bot [scenario ...]` from the workspace. Exit code 0 means every scenario passed. The server
+log goes to `publish/logs/headless.log`; `-v` also echoes it. `HEADLESS_FIRST_CHANCE=1` prints every
+first-chance exception thrown in server code, which finds exceptions swallowed by background tasks.
+
+## Scenarios
+
+| Name | Bots | Checks |
+| --- | --- | --- |
+| `smoke` | 1 | Join over TCP, enter the world, receive ticks and actors, hero has HP |
+| `waypoints` | 1 | Every waypoint of the act through `TryWaypointMessage` lands in the waypoint's world and level area |
+| `party` | `--bots` (≥2) | Everyone is told about everyone; monster HP scales with party size and keeps injuries; leaving is clean |
+| `rejoin` | 2 | Leave and rejoin the same game 8 times; the host is told about the returning player each time |
+| `combat` | 1 | A nearby monster hurts the hero and the hero's primary attack hurts it |
+
+Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
+
+## Writing a scenario
+
+Add a method to `Scenarios.cs` and register it in `Scenarios.All`. A `Session` is one game; `Bot` sends
+client messages (`Use`, `MoveTo`, or `Client.Send(any GameMessage)`) and exposes the server-side
+`Player`. Assert on server state or on decoded messages in `Bot.Client.Inbox`; use `Expect` so failures
+print a reason.

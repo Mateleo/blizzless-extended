@@ -18,6 +18,9 @@ public static class Scenarios
     {
         ["smoke"] = Smoke,
         ["waypoints"] = Waypoints,
+        ["party"] = Party,
+        ["rejoin"] = Rejoin,
+        ["combat"] = Combat,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
@@ -78,6 +81,123 @@ public static class Scenarios
         }
         Log.Info($"waypoints: {used - failures}/{used} landed where the act data says");
         return failures == 0;
+    }
+
+    /// <summary>
+    /// Several bots join one game: each one is told about the others, monster health scales with the
+    /// party size, and when one leaves the others stay and the scaling (and injuries) follow.
+    /// </summary>
+    static bool Party(Options o)
+    {
+        var n = Math.Max(2, o.Bots);
+        using var s = new Session(o, HostSetup.EnsureToons(o, n));
+        s.Join(s.Bot0, JoinTimeout);
+        var ok = true;
+        var monster = NearestMonster(s.Bot0.Player, 400f);
+        float soloMax = monster?.Attributes[HpMax] ?? 0;
+        if (monster != null)
+        {
+            monster.Attributes[HpCur] = soloMax / 2f; // an injured monster
+            monster.Attributes.BroadcastChangedIfRevealed();
+            Log.Info($"tracking {monster.SNO} at {Fmt(monster.Position)}: {soloMax:0.#} max HP with 1 player, injured to 50%");
+        }
+        else Log.Info("no monster near the start point; skipping the HP scaling checks");
+
+        if (monster != null) Log.Info($"before the others join: {monster.Attributes[HpCur]:0.#}/{monster.Attributes[HpMax]:0.#}");
+        foreach (var bot in s.Bots.Skip(1)) s.Join(bot, JoinTimeout);
+        ok &= Expect(s.Game.Players.Count == n, $"{n} players are in the game ({s.Game.Players.Count})");
+        foreach (var bot in s.Bots)
+        {
+            var others = s.Bots.Where(b => b != bot).Select(b => b.Player.PlayerIndex).ToHashSet();
+            var seen = s.WaitUntil(() => others.All(idx => bot.Client.Inbox.Any(m =>
+                m.GetType().Name == "NewPlayerMessage" && (int)m.GetType().GetField("PlayerIndex").GetValue(m) == idx)), TimeSpan.FromSeconds(10));
+            ok &= Expect(seen, $"{bot.Name} was told about the other {n - 1} player(s)");
+        }
+
+        if (monster != null)
+        {
+            // Monster.PartyHealthMultiplier: 1 + (0.75 + 0.1 * difficulty) * (players - 1)
+            var want = soloMax * (1f + (0.75f + 0.1f * s.Game.Difficulty) * (n - 1));
+            var scaled = s.WaitUntil(() => Math.Abs(monster.Attributes[HpMax] - want) < want * 0.01f, TimeSpan.FromSeconds(10));
+            var max = monster.Attributes[HpMax]; var cur = monster.Attributes[HpCur];
+            ok &= Expect(scaled, $"monster max HP scales to {want:0.#} with {n} players ({soloMax:0.#} -> {max:0.#})");
+            ok &= Expect(Math.Abs(cur / max - 0.5f) < 0.02f, $"monster keeps its 50% injury when players join ({cur:0.#}/{max:0.#})");
+        }
+
+        var leaver = s.Bots[^1];
+        leaver.Leave();
+        ok &= Expect(s.WaitUntil(() => s.Game.Players.Count == n - 1, TimeSpan.FromSeconds(10)), $"{leaver.Name} leaves cleanly");
+        ok &= Expect(s.Bots.Take(n - 1).All(b => b.Client.Connected && b.InWorld), "the remaining players stay in the game");
+        var leaveIdx = s.Bots.Take(n - 1).All(b => s.WaitUntil(() => b.Client.Inbox.Any(m => m.Id == (int)Opcodes.PlayerLeaveGameMessage), TimeSpan.FromSeconds(5)));
+        ok &= Expect(leaveIdx, "the remaining players are told someone left");
+        if (monster != null && n == 2)
+        {
+            var back = s.WaitUntil(() => Math.Abs(monster.Attributes[HpMax] - soloMax) < soloMax * 0.01f, TimeSpan.FromSeconds(10));
+            var max = monster.Attributes[HpMax]; var cur = monster.Attributes[HpCur];
+            ok &= Expect(back, $"monster max HP returns to solo after the party shrinks ({max:0.#}, solo {soloMax:0.#})");
+            ok &= Expect(Math.Abs(cur / max - 0.5f) < 0.02f, $"monster keeps its injury when a player leaves ({cur:0.#}/{max:0.#})");
+        }
+        return ok;
+    }
+
+    /// <summary>A player leaves a two-player game and joins it again (upstream #140).</summary>
+    static bool Rejoin(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 2));
+        s.JoinAll(JoinTimeout);
+        var ok = true;
+        var b = s.Bots[1];
+        for (var round = 1; round <= 8; round++)
+        {
+            b.Leave();
+            ok &= Expect(s.WaitUntil(() => s.Game.Players.Count == 1, TimeSpan.FromSeconds(10)), $"round {round}: {b.Name} left");
+            try { s.Join(b, JoinTimeout); ok &= Expect(true, $"round {round}: {b.Name} rejoined and entered the world"); }
+            catch (Exception ex) { ok &= Expect(false, $"round {round}: rejoin failed: {ex.Message}"); break; }
+            ok &= Expect(s.Game.Players.Count == 2, $"round {round}: both players in the game ({s.Game.Players.Count})");
+            var host = s.Bot0;
+            var idx = b.Player.PlayerIndex;
+            var since = host.Client.Inbox.Count;
+            ok &= Expect(s.WaitUntil(() => host.Client.Inbox.Any(m => m.GetType().Name == "NewPlayerMessage" && (int)m.GetType().GetField("PlayerIndex").GetValue(m) == idx), TimeSpan.FromSeconds(10)),
+                $"round {round}: the host sees the returning player (index {idx})");
+        }
+        return ok;
+    }
+
+    /// <summary>Walks a bot to a monster: it must take damage from it (eaee302) and be able to hurt it.</summary>
+    static bool Combat(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1));
+        s.JoinAll(JoinTimeout);
+        var bot = s.Bot0;
+        var player = bot.Player;
+        // New Tristram is safe; the first hostile area is outside its gate. Find the nearest live monster.
+        var monster = NearestMonster(player, 2000f);
+        if (monster == null)
+        {
+            var all = player.World.Actors.Values.OfType<Monster>().ToList();
+            Log.Info($"{player.World.SNO}: {all.Count} Monster actors; by team: " + string.Join(", ", all.GroupBy(m => m.Attributes[GameAttributes.TeamID]).Select(g => $"{g.Key}={g.Count()}")) +
+                     $"; alive: {all.Count(m => !m.Dead)}");
+            foreach (var m in all.Take(5))
+                Log.Info($"   {m.SNO} HP {m.Attributes[HpCur]:0.#} dead={m.Dead} at {Fmt(m.Position)} {Dist(m.Position, player.Position):0} away");
+        }
+        if (!Expect(monster != null, "a monster exists in the starting world")) return false;
+        Log.Info($"target {monster.SNO} lvl {monster.Attributes[GameAttributes.Level]} HP {monster.Attributes[HpCur]:0.#}/{monster.Attributes[HpMax]:0.#} at {Fmt(monster.Position)}, {Dist(player.Position, monster.Position):0} away");
+        // Harness shortcut: place the hero next to it server-side (walking there is not what's under test).
+        player.Teleport(new Vector3D(monster.Position.X + 4f, monster.Position.Y, monster.Position.Z));
+        s.WaitUntil(() => Dist(player.Position, monster.Position) < 10f, TimeSpan.FromSeconds(5));
+        var heroStart = player.Attributes[HpCur];
+        var hurt = s.WaitUntil(() => player.Attributes[HpCur] < heroStart - 0.01f || player.Dead, TimeSpan.FromSeconds(20));
+        var ok = Expect(hurt, $"the monster hurts the hero ({heroStart:0.#} -> {player.Attributes[HpCur]:0.#})");
+        var monsterStart = monster.Attributes[HpCur];
+        var hit = false;
+        for (var i = 0; i < 40 && !hit && !player.Dead; i++)
+        {
+            bot.Use(30592, monster); // Weapon_Melee_Instant, the default primary attack
+            hit = s.WaitUntil(() => monster.Attributes[HpCur] < monsterStart - 0.01f || monster.Dead, TimeSpan.FromMilliseconds(500));
+        }
+        ok &= Expect(hit, $"the hero's attack hurts the monster ({monsterStart:0.#} -> {monster.Attributes[HpCur]:0.#}{(monster.Dead ? ", dead" : "")})");
+        if (player.Dead) Log.Info("the hero died during the test");
+        return ok;
     }
 
     static Monster NearestMonster(DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player p, float range) =>
