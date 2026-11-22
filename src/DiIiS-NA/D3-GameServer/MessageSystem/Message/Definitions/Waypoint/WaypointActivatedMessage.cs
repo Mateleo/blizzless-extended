@@ -14,6 +14,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint
         public int /* sno */ SNOLevelArea; // Sno Level Area
         public bool Announce; // Bool Announce
 
+        public WaypointActivatedMessage() : base(Opcodes.WaypointActivatedMessage) { }
+
         public override void Parse(GameBitBuffer buffer)
         {
             WaypointDyID = buffer.ReadUInt(32);
