@@ -42,9 +42,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private object _adjustLock = new object();
 		/// <summary>Solo, unscaled maximum hit points; party scaling multiplies this.</summary>
 		private float _baseHitpointsMax;
-		/// <summary>The inputs the base hit points were rolled from, so a re-stat keeps the same roll.</summary>
-		private int _baseHitpointsLevel = -1;
-		private float _baseHitpointsModifier = -1f;
+		/// <summary>
+		/// Where the hit points were rolled between the health row's HPMin and HPMin + HPDelta (0-1). Rolled
+		/// once, so a re-stat or a change of health row (the party grew or shrank) moves to the same spot
+		/// of the new row instead of re-rolling.
+		/// </summary>
+		private float _hitpointsRoll;
+		private bool _hitpointsRolled;
 		public override int Quality
 		{
 			get => SNO == ActorSno._x1_lr_boss_mistressofpain ? 7 : (int)SpawnType.Normal;
@@ -108,8 +112,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
             var monsterLevels = (GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data;
 			Attributes[GameAttributes.Level] = World.Game.MonsterLevel;
 			//this.Attributes[GameAttribute.Hitpoints_Max] = (int)monsterLevels.MonsterLevel[this.World.Game.MonsterLevel - 1].HPMin * (int)this.HPMultiplier * (int)this.World.Game.HPModifier;
-			// Not the player count: the health table row must not change when the party grows or shrinks.
-			int monsterLevel = Math.Max(1, World.Game.MonsterLevel);
+			int monsterLevel = HealthLevel();
 
             var connectedPlayers = World.Game.ConnectedPlayers.ToArray();
 			double maxUsersHealth = 1f;
@@ -125,22 +128,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 
             var difficulty = World.Game.Difficulty;
-            var maxHP = (monsterLevels.MonsterLevel[monsterLevel].HPMin +
-                         RandomHelper.NextFloat(0f, monsterLevels.MonsterLevel[monsterLevel].HPDelta)) *
-                        HpMultiplier * World.Game.HpModifier;
 			var bonus = CalculateLevelAdjustment(LevelAdjustmentEnum.LinearScaling, difficulty, connectedPlayers);
             
 			lock (_adjustLock)
 			{
 				// UpdateStats runs for every join (Game.UpdateLevel), so the base roll has to survive a party
 				// change: re-rolling it and resetting Hitpoints_Cur healed every injured monster.
-				var firstRoll = _baseHitpointsMax <= 0f;
-				if (firstRoll || _baseHitpointsLevel != monsterLevel || _baseHitpointsModifier != World.Game.HpModifier)
+				var firstRoll = !_hitpointsRolled;
+				if (firstRoll)
 				{
-					_baseHitpointsMax = maxHP;
-					_baseHitpointsLevel = monsterLevel;
-					_baseHitpointsModifier = World.Game.HpModifier;
+					_hitpointsRoll = RandomHelper.NextFloat(0f, 1f);
+					_hitpointsRolled = true;
 				}
+				_baseHitpointsMax = SoloHitpointsMax(monsterLevels, monsterLevel);
 				var healthFraction = firstRoll
 					? 1f // a monster spawns at full health
 					: Attributes[GameAttributes.Hitpoints_Max_Total] > 0f
@@ -150,7 +150,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = bonus;
 				Attributes[GameAttributes.Hitpoints_Cur] = healthFraction * Attributes[GameAttributes.Hitpoints_Max_Total];
 
-				var damage = monsterLevels.MonsterLevel[monsterLevel];
+				var damage = monsterLevels.MonsterLevel[World.Game.MonsterLevel];
 				var scale = DmgMultiplier * World.Game.DmgModifier * WeaponDamageMultiplier *
 					bonus * PartyDamageMultiplier(_adjustedPlayers);
 				Attributes[GameAttributes.Damage_Weapon_Min, 0] = damage.Dmg * scale;
@@ -335,6 +335,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private float PartyDamageMultiplier(int count) => 1f + 0.05f * (count - 1) * World.Game.Difficulty;
 		private float PartyHealthMultiplier(int count) => 1f + (0.75f + 0.1f * World.Game.Difficulty) * (count - 1);
 
+		/// <summary>The health table row: the game's starting level when solo, the first player's level in a party.</summary>
+		internal int HealthLevel()
+		{
+			var players = World.Game.ConnectedPlayers;
+			return players.Length > 1 ? players[0].Level : World.Game.InitialMonsterLevel;
+		}
+
+		/// <summary>Solo maximum hit points at this monster's roll in the given health row.</summary>
+		private float SoloHitpointsMax(GameBalance monsterLevels, int level)
+		{
+			var row = monsterLevels.MonsterLevel[level];
+			return (row.HPMin + _hitpointsRoll * row.HPDelta) * HpMultiplier * World.Game.HpModifier;
+		}
+
 		internal void UpdatePartyScaling(int count)
 		{
 			lock (_adjustLock)
@@ -346,7 +360,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				// Scale the solo roll instead of the current maximum, so the result is always
 				// solo x PartyHealthMultiplier and never drifts by the ratios of earlier scalings.
-				if (_baseHitpointsMax <= 0f) _baseHitpointsMax = Attributes[GameAttributes.Hitpoints_Max];
+				// The health row can change with the party too (HealthLevel), at the same roll.
+				if (_hitpointsRolled)
+					_baseHitpointsMax = SoloHitpointsMax((GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data, HealthLevel());
+				else if (_baseHitpointsMax <= 0f) _baseHitpointsMax = Attributes[GameAttributes.Hitpoints_Max];
 				var healthFraction = Attributes[GameAttributes.Hitpoints_Max_Total] > 0f
 					? Attributes[GameAttributes.Hitpoints_Cur] / Attributes[GameAttributes.Hitpoints_Max_Total]
 					: 1f;

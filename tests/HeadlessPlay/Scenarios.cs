@@ -112,18 +112,25 @@ public static class Scenarios
 
     /// <summary>
     /// Several bots join one game: each one is told about the others, monster health scales with the
-    /// party size, and when one leaves the others stay and the scaling (and injuries) follow.
+    /// party size, and when one leaves the others stay and the scaling (and injuries) follow. The game is
+    /// created above the heroes' level, so the health row changes with the party: the game's starting level
+    /// solo, the first player's level in a party. The monster's roll in that row must survive both changes.
     /// </summary>
     static bool Party(Options o)
     {
         var n = Math.Max(2, o.Bots);
-        using var s = new Session(o, HostSetup.EnsureToons(o, n));
+        var toons = HostSetup.EnsureToons(o, n);
+        var gameLevel = Math.Min(60, (int)toons.Max(t => t.Level) + 5);
+        using var s = new Session(o, toons, level: gameLevel);
         s.Join(s.Bot0, JoinTimeout);
         var ok = true;
         var monster = NearestMonster(s.Bot0.Player, 400f);
-        float soloMax = monster?.Attributes[HpMax] ?? 0;
+        float soloMax = monster?.Attributes[HpMax] ?? 0, soloBase = monster?.Attributes[GameAttributes.Hitpoints_Max] ?? 0, roll = 0;
         if (monster != null)
         {
+            roll = HealthRoll(monster, s.Game.InitialMonsterLevel, 1);
+            ok &= Expect(roll is >= -0.001f and <= 1.001f,
+                $"solo, the health row is the game's starting level {s.Game.InitialMonsterLevel} (roll {roll:0.###} in that row; heroes are level {toons.Max(t => t.Level)})");
             monster.Attributes[HpCur] = soloMax / 2f; // an injured monster
             monster.Attributes.BroadcastChangedIfRevealed();
             Log.Info($"tracking {monster.SNO} at {Fmt(monster.Position)}: {soloMax:0.#} max HP with 1 player, injured to 50%");
@@ -143,11 +150,12 @@ public static class Scenarios
 
         if (monster != null)
         {
-            // Monster.PartyHealthMultiplier: 1 + (0.75 + 0.1 * difficulty) * (players - 1)
-            var want = soloMax * (1f + (0.75f + 0.1f * s.Game.Difficulty) * (n - 1));
-            var scaled = s.WaitUntil(() => Math.Abs(monster.Attributes[HpMax] - want) < want * 0.01f, TimeSpan.FromSeconds(10));
+            // In a party the row is the first connected player's level; the roll in it must not change.
+            var partyLevel = s.Game.ConnectedPlayers[0].Level;
+            var want = SoloHitpoints(monster, partyLevel, roll) * PartyHealth(s.Game, n);
+            var scaled = s.WaitUntil(() => Math.Abs(monster.Attributes[GameAttributes.Hitpoints_Max] - want) < want * 0.01f, TimeSpan.FromSeconds(10));
             var max = monster.Attributes[HpMax]; var cur = monster.Attributes[HpCur];
-            ok &= Expect(scaled, $"monster max HP scales to {want:0.#} with {n} players ({soloMax:0.#} -> {max:0.#})");
+            ok &= Expect(scaled, $"monster max HP is row {partyLevel} at the same roll x {n} players ({want:0.#}; solo {soloBase:0.#} -> {monster.Attributes[GameAttributes.Hitpoints_Max]:0.#})");
             ok &= Expect(Math.Abs(cur / max - 0.5f) < 0.02f, $"monster keeps its 50% injury when players join ({cur:0.#}/{max:0.#})");
         }
 
@@ -159,12 +167,33 @@ public static class Scenarios
         ok &= Expect(leaveIdx, "the remaining players are told someone left");
         if (monster != null && n == 2)
         {
-            var back = s.WaitUntil(() => Math.Abs(monster.Attributes[HpMax] - soloMax) < soloMax * 0.01f, TimeSpan.FromSeconds(10));
+            var back = s.WaitUntil(() => Math.Abs(monster.Attributes[GameAttributes.Hitpoints_Max] - soloBase) < soloBase * 0.001f, TimeSpan.FromSeconds(10));
             var max = monster.Attributes[HpMax]; var cur = monster.Attributes[HpCur];
-            ok &= Expect(back, $"monster max HP returns to solo after the party shrinks ({max:0.#}, solo {soloMax:0.#})");
+            ok &= Expect(back, $"monster max HP returns to the same solo roll after the party shrinks ({monster.Attributes[GameAttributes.Hitpoints_Max]:0.#}, solo {soloBase:0.#})");
             ok &= Expect(Math.Abs(cur / max - 0.5f) < 0.02f, $"monster keeps its injury when a player leaves ({cur:0.#}/{max:0.#})");
         }
         return ok;
+    }
+
+    static DiIiS_NA.Core.MPQ.FileFormats.GameBalance MonsterLevels =>
+        (DiIiS_NA.Core.MPQ.FileFormats.GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data;
+
+    /// <summary>Monster.PartyHealthMultiplier: 1 + (0.75 + 0.1 * difficulty) * (players - 1)</summary>
+    static float PartyHealth(Game g, int players) => 1f + (0.75f + 0.1f * g.Difficulty) * (players - 1);
+
+    /// <summary>A monster's solo maximum hit points at a roll (0-1) between HPMin and HPMin + HPDelta of a health row.</summary>
+    static float SoloHitpoints(Monster m, int level, float roll)
+    {
+        var row = MonsterLevels.MonsterLevel[level];
+        return (row.HPMin + roll * row.HPDelta) * m.HpMultiplier * m.World.Game.HpModifier;
+    }
+
+    /// <summary>Where a monster's maximum hit points sit in a health row (0-1 when they were rolled from it).</summary>
+    static float HealthRoll(Monster m, int level, int players)
+    {
+        var row = MonsterLevels.MonsterLevel[level];
+        var solo = m.Attributes[GameAttributes.Hitpoints_Max] / PartyHealth(m.World.Game, players) / (m.HpMultiplier * m.World.Game.HpModifier);
+        return row.HPDelta > 0f ? (solo - row.HPMin) / row.HPDelta : solo == row.HPMin ? 0f : float.NaN;
     }
 
     /// <summary>A player leaves a two-player game and joins it again (upstream #140).</summary>

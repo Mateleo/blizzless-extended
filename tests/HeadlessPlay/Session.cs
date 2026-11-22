@@ -71,13 +71,13 @@ public sealed class Session : IDisposable
     public readonly List<Bot> Bots = new();
     public Bot Bot0 => Bots[0];
 
-    public Session(Options o, IReadOnlyList<Toon> toons, int? act = null, int? quest = null, int? step = null)
+    public Session(Options o, IReadOnlyList<Toon> toons, int? act = null, int? quest = null, int? step = null, int? level = null)
     {
         Options = o;
         var id = Interlocked.Increment(ref _nextGameId);
         var lead = toons[0].DbToon;
         // Same path as production: the battle server sends "diiiscg" and GsBackend builds the game.
-        HostSetup.Backend.CreateGame(id, Math.Max(1, (int)toons[0].Level), act ?? o.Act, o.Difficulty,
+        HostSetup.Backend.CreateGame(id, level ?? Math.Max(1, (int)toons[0].Level), act ?? o.Act, o.Difficulty,
             quest ?? lead.CurrentQuestId, step ?? lead.CurrentQuestStepId);
         var deadline = DateTime.UtcNow.AddSeconds(60);
         Game game;
