@@ -714,6 +714,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				lock (Players)
 				{
 					Players.TryAdd(joinedPlayer.InGameClient, joinedPlayer);
+					UpdatePartyScaling();
 
 					// send all players in the game to new player that just joined (including him)
 					foreach (var pair in Players)
@@ -1027,6 +1028,18 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				connection.Close();
 			else
 				joinedPlayer.InGameClient.Connection.Disconnect();
+		}
+
+		/// <summary>
+		/// Rescales the monsters of every loaded world after the party changed size, so health and damage
+		/// follow the players that are in the game right now.
+		/// </summary>
+		public void UpdatePartyScaling()
+		{
+			var count = Players.Count;
+			foreach (var world in _worlds.Values)
+			foreach (var monster in world.Monsters)
+				monster.UpdatePartyScaling(count);
 		}
 
 		public void UpdateLevel()

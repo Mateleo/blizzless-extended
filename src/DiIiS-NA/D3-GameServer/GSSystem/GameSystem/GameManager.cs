@@ -126,6 +126,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                             }
                         }
                     }
+
+                    // The party shrank: monsters scale back down and keep their injuries.
+                    game.UpdatePartyScaling();
                 }
                 else
                 {
