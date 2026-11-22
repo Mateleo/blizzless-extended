@@ -20,6 +20,22 @@ static class MonsterHealthChecks
             throw new InvalidOperationException("Run --monster-health from the published server with its installed CASC data.");
         ScriptedAttributeInitializer.ProcessAttributes(GameAttributes.Attributes.Values);
 
+        check("Installed Normal difficulty gives ordinary monsters more than one HP", () =>
+        {
+            var (fixture, monster) = Create();
+            fixture.Game.SetDifficulty(0);
+            monster.UpdateStats();
+            var normalHealth = monster.Attributes[GameAttributes.Hitpoints_Max_Total];
+            if (normalHealth <= 1f)
+                throw new InvalidOperationException($"A level 2 monster spawned with {normalHealth} HP on Normal.");
+
+            fixture.Game.SetDifficulty(1);
+            monster.UpdateStats();
+            var hardHealth = monster.Attributes[GameAttributes.Hitpoints_Max_Total];
+            if (fixture.Game.HpModifier <= 1f || hardHealth <= 1f)
+                throw new InvalidOperationException($"Hard difficulty lost its health scaling: HP {hardHealth}.");
+        });
+
         check("Monster stats populate hitpoints through the scripted attribute", () =>
         {
             var (fixture, monster) = Create();
