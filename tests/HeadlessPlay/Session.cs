@@ -80,10 +80,10 @@ public sealed class Session : IDisposable
     {
         Options = o;
         var id = Interlocked.Increment(ref _nextGameId);
-        var lead = toons[0].DbToon;
         // Same path as production: the battle server sends "diiiscg" and GsBackend builds the game.
+        // Scenarios start at the act's opening unless they explicitly opt into a checkpoint.
         HostSetup.Backend.CreateGame(id, level ?? Math.Max(1, (int)toons[0].Level), act ?? o.Act, o.Difficulty,
-            quest ?? lead.CurrentQuestId, step ?? lead.CurrentQuestStepId);
+            quest ?? -1, step ?? -1);
         var deadline = DateTime.UtcNow.AddSeconds(60);
         Game game;
         while ((game = GameManager.GetGameById(id)) == null || game.QuestProgress == null || game.CurrentAct == -1)

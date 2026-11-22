@@ -422,8 +422,17 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public void AdvanceTo(int snoQuest, int stepId)
 		{
+			var quest = Quests[snoQuest];
 			if (stepId == -1)
-				stepId = Quests[snoQuest].Steps[-1].NextStep;
+				stepId = quest.Steps[-1].NextStep;
+			// Saves made at quest completion can name the terminal step, which Advance
+			// immediately replaces with the next quest's first playable step.
+			if (quest.NextQuest != -1 && quest.Steps.TryGetValue(stepId, out var step) && step.NextStep == -1 &&
+				Quests.TryGetValue(quest.NextQuest, out var nextQuest))
+			{
+				snoQuest = quest.NextQuest;
+				stepId = nextQuest.Steps[-1].NextStep;
+			}
 			int cycle = 0;
 			while (!(Game.CurrentQuest == snoQuest && Game.CurrentStep == stepId) && Game.Working) //adjusting completed quests
 			{
