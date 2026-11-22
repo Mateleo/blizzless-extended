@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/DiIiS-NA/Blizzless.csproj" />
+    <Reference Include="WatsonTcp"><HintPath>../../src/DiIiS-NA/libs/WatsonTcp.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>
