@@ -116,7 +116,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			string gameServerIp = Program.GameServerIp;
 			if (GameServer.NATConfig.Instance.Enabled)
 				gameServerIp = Program.PublicGameServerIp;
-			uint GAME_SERVER_PORT = 2001;
+			uint GAME_SERVER_PORT = (uint)DiIiS_NA.GameServer.GameServerConfig.Instance.Port; // same value GameServer.Run() listens on
 
 			var member = bgs.protocol.account.v1.GameAccountHandle.CreateBuilder();
 			member.SetId((uint)JoinClient.Account.GameAccount.BnetEntityId.Low).SetProgram(0x00004433).SetRegion(1);

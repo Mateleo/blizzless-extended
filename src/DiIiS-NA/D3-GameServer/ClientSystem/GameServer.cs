@@ -33,8 +33,10 @@ namespace DiIiS_NA.GameServer.ClientSystem
 
 		public override void Run()
 		{
-			int port = 2001;
-			 
+			// The port the game server registers with the battle server (GameServerConfig.Port, 1345 by
+			// default) is the port clients are told to connect to, so listen on the same one.
+			int port = DiIiS_NA.GameServer.GameServerConfig.Instance.Port;
+
 			if (!Listen(Program.GameServerIp, port)) return;
 			Logger.Info("Game Server Started - {0}:{1}...", Program.GameServerIp, port);
 		}

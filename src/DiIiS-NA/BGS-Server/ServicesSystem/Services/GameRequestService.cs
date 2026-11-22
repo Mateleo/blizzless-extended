@@ -86,7 +86,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             string gameServerIp = Program.GameServerIp;
             if (GameServer.NATConfig.Instance.Enabled)
                 gameServerIp = Program.PublicGameServerIp;
-            uint gameServerPort = 2001;
+            uint gameServerPort = (uint)DiIiS_NA.GameServer.GameServerConfig.Instance.Port; // same value GameServer.Run() listens on
 
             MatchmakingResultNotification.Builder notification = MatchmakingResultNotification.CreateBuilder();
             ConnectInfo.Builder connectInfo = ConnectInfo.CreateBuilder();
