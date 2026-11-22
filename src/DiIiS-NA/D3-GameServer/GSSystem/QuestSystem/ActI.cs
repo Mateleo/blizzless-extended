@@ -126,11 +126,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 46,
                 OnAdvance = () =>
                 { //fighting zombies
-                    script = new LeahInn();
-                    script.Execute(Game.GetWorld(WorldSno.trout_tristram_inn));
+                    var encounter = new LeahInn();
+                    script = encounter;
 
                     ListenKill(ActorSno._zombieskinny_a_leahinn, 5, new LaunchConversation(151156));
                     ListenConversation(151156, new Advance());
+                    Game.AddOnLoadWorldAction(WorldSno.trout_tristram_inn, () =>
+                    {
+                        if (Game.CurrentQuest == 87700 && Game.CurrentStep == 75)
+                            encounter.Execute(Game.GetWorld(WorldSno.trout_tristram_inn));
+                    });
                 }
             });
 

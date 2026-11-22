@@ -24,11 +24,13 @@ internal static class ActOne
             s.JoinAll(JoinTimeout);
             if (options.ActOneStep == -1 && !Check("87700/-1 → 66", count, () => TalkToRumford(s),
                     "Rumford replied and the gate-defense step started")) continue;
-            if (options.ActOneStep != 42 && !Check("87700/66 → 42", count, () => DefendGate(s),
+            if (options.ActOneStep is -1 or 66 && !Check("87700/66 → 42", count, () => DefendGate(s),
                     "The bots cleared the gate-defense waves")) continue;
-            Check("87700/42 → 75", count, () => ActOneInn.ReachLeah(s), "The party entered the inn and Leah advanced the quest");
+            if (options.ActOneStep != 75 && !Check("87700/42 → 75", count, () => ActOneInn.ReachLeah(s),
+                    "The party entered the inn and Leah advanced the quest")) continue;
+            Check("87700/75 → 46", count, () => ActOneInn.ClearZombies(s), "Cleared the inn and heard the barkeep's response");
         }
-        rows.Add("| 87700/75 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
+        rows.Add("| 87700/46 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
         foreach (var row in rows) Log.Info(row);
         if (options.ActOneReport != null) File.WriteAllLines(options.ActOneReport, rows);
         return passed;
@@ -87,7 +89,6 @@ internal static class ActOne
     {
         if (s.Game.CurrentQuest != FallenStar || s.Game.CurrentStep != 66)
             return $"Unexpected start: {s.Game.CurrentQuest}/{s.Game.CurrentStep}";
-        var bots = s.Bots;
         var leader = s.Bot0.Player;
         var world = leader.World;
         if (s.Options.ActOneStep == 66)
@@ -96,6 +97,13 @@ internal static class ActOne
             if (rumford == null || !CampaignNavigation.Approach(s, s.Bot0, rumford.Position, 8f))
                 return "Could not walk to the New Tristram gate from the checkpoint";
         }
+        return Fight(s, 42, null, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
+    }
+
+    internal static string Fight(Session s, int nextStep, Action update, params ActorSno[] targets)
+    {
+        var bots = s.Bots;
+        var world = s.Bot0.Player.World;
         var seen = new HashSet<uint>();
         var clock = Stopwatch.StartNew();
         var lastPotion = new TimeSpan[bots.Count];
@@ -103,8 +111,9 @@ internal static class ActOne
         var swings = 0;
         while (clock.Elapsed < TimeSpan.FromSeconds(40))
         {
-            if (s.Game.CurrentQuest == FallenStar && s.Game.CurrentStep == 42) return null;
-            var mobs = world.GetActorsBySNO(ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a)
+            update?.Invoke();
+            if (s.Game.CurrentQuest == FallenStar && s.Game.CurrentStep == nextStep) return null;
+            var mobs = world.GetActorsBySNO(targets)
                 .OfType<Monster>().Where(m => !m.Dead && m.Attributes[GameAttributes.Quest_Monster] && !m.Attributes[GameAttributes.God]).ToArray();
             foreach (var monster in mobs) seen.Add(monster.GlobalID);
             for (var i = 0; i < bots.Count; i++)
