@@ -21,6 +21,7 @@ public static class Scenarios
         ["party"] = Party,
         ["rejoin"] = Rejoin,
         ["combat"] = Combat,
+        ["probe"] = Probe,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
@@ -39,6 +40,29 @@ public static class Scenarios
         Log.Info($"{bot.Name} lvl {bot.Toon.Level} in {player.World.SNO} at {Fmt(player.Position)}, level areas [{string.Join(",", Session.LevelAreasAt(player.World, player.Position))}]");
         Log.Info($"bot received {bot.Client.Packets} packets, {bot.Client.BytesIn} bytes, {bot.Client.UndecodedPackets} not fully decoded; top: " +
                  string.Join(", ", bot.Client.Received.OrderByDescending(kv => kv.Value).Take(8).Select(kv => $"{kv.Key}={kv.Value}")));
+        return ok;
+    }
+
+    /// <summary>
+    /// Opens and closes connections that never join (what a port probe or a client that gave up does):
+    /// the server must drop them quietly, with nothing at Error level in its log (#3).
+    /// </summary>
+    static bool Probe(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1));
+        var before = BotLogTarget.ErrorCount;
+        for (var i = 0; i < 3; i++)
+        {
+            using var probe = new System.Net.Sockets.TcpClient();
+            probe.Connect(System.Net.IPAddress.Loopback, o.Port);
+            Thread.Sleep(200); // let the server accept it, as a probe that checks the port does
+        }
+        // The disconnects are handled on the server's own threads, so give them time to run.
+        s.WaitUntil(() => BotLogTarget.ErrorCount > before, TimeSpan.FromSeconds(3));
+        var errors = BotLogTarget.ErrorsSince(before);
+        foreach (var error in errors) Log.Info($"   server error: {error}");
+        var ok = Expect(errors.Length == 0, $"connections that never joined log no error ({errors.Length} error(s))");
+        ok &= Expect(s.Game.Players.IsEmpty, $"a connection that never joined does not become a player ({s.Game.Players.Count} in the game)");
         return ok;
     }
 

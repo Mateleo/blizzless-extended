@@ -49,6 +49,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                     return;
                 }
 
+                // A connection can close before JoinBNetGameMessage (a port probe, a client that gave
+                // up, or a join refused for an unknown game id); there is nothing to remove then.
+                if (gameClient.Game == null || gameClient.Player == null)
+                {
+                    Logger.Trace("RemovePlayerFromGame() connection never joined a game; dropping it quietly.");
+                    return;
+                }
+
                 foreach (var player in gameClient.Game.Players.Keys)
                 {
                     if (player == gameClient)

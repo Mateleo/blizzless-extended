@@ -40,6 +40,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster HP scales with party size and keeps injuries; leaving is clean |
 | `rejoin` | 2 | Leave and rejoin the same game 8 times; the host is told about the returning player each time |
 | `combat` | 1 | A nearby monster hurts the hero and the hero's primary attack hurts it |
+| `probe` | 0 | Connections that open and close without joining are dropped without an error in the server log |
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
 
