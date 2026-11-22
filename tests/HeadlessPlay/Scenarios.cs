@@ -47,6 +47,7 @@ public static class Scenarios
         var bot = s.Bot0;
         var player = bot.Player;
         var ok = Expect(s.WaitUntil(() => bot.Client.Received.ContainsKey("GameTickMessage"), TimeSpan.FromSeconds(10)), "server ticks reach the bot");
+        ok &= Expect(s.WaitUntil(() => bot.Client.Received.ContainsKey("EnterWorldMessage"), TimeSpan.FromSeconds(10)), "the bot decodes its world entry message");
         ok &= Expect(s.WaitUntil(() => bot.Client.Received.ContainsKey("ACDEnterKnownMessage"), TimeSpan.FromSeconds(10)), "actors are revealed to the bot");
         ok &= Expect(player.Attributes[HpCur] > 1f, $"hero has hit points ({player.Attributes[HpCur]:0.#})");
         Log.Info($"{bot.Name} lvl {bot.Toon.Level} in {player.World.SNO} at {Fmt(player.Position)}, level areas [{string.Join(",", Session.LevelAreasAt(player.World, player.Position))}]");

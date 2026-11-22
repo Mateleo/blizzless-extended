@@ -30,7 +30,12 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
             EnterLookUsed = buffer.ReadBool();
             if (EnterLookUsed)
             {
+                EnterKnownLookOverrides = new EnterKnownLookOverrides();
                 EnterKnownLookOverrides.Parse(buffer);
+            }
+            else
+            {
+                EnterKnownLookOverrides = null;
             }
 
         }
