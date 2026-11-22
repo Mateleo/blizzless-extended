@@ -18,6 +18,11 @@ if (args is ["--monster-health", var gameDataPath])
     MonsterHealthChecks.Run(Check, gameDataPath);
     return failures == 0 ? 0 : 1;
 }
+if (args is ["--guardians-path", var guardiansGameDataPath])
+{
+    GuardiansPathChecks.Run(Check, guardiansGameDataPath);
+    return failures == 0 ? 0 : 1;
+}
 if (args.Contains("--gem-tooltips"))
 {
     LegendaryGemChecks.Tooltips(Check);

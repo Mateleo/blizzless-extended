@@ -1283,24 +1283,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             foreach (var damageType in DamageType.AllTypes)
                                 Attributes[GameAttributes.Resistance, damageType.AttributeKey] = maxResist;
                             break;
-                        case 209812: //TheGuardiansPath
-                            try
-                            {
-                                var weapon = Inventory.GetEquippedWeapon();
-                                if (weapon != null && Inventory.GetEquippedOffHand() != null)
-                                {
-                                    Attributes[GameAttributes.Dodge_Chance_Bonus] += 0.15f;
-                                }
-                                else if (weapon.ItemDefinition.Name.ToLower().Contains("2h"))
-                                {
-                                    World.BuffManager.RemoveBuffs(this, 209812);
-                                    World.BuffManager.AddBuff(this, this, new GuardiansPathBuff());
-                                }
-                            }
-                            catch
-                            {
-                            }
-
+                        case 209812: // The Guardian's Path
+                            if (Item.IsWeapon(Inventory.GetEquippedWeapon()?.ItemType) &&
+                                Item.IsWeapon(Inventory.GetEquippedOffHand()?.ItemType))
+                                Attributes[GameAttributes.Dodge_Chance_Bonus] += 0.35f;
                             break;
                         case 341559: //Momentum
                             World.BuffManager.RemoveBuffs(this, 341559);
@@ -5870,9 +5856,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             if (World.BuffManager.HasBuff<WrathOfTheBerserker.BerserkerBuff>(this))
                 World.BuffManager.GetFirstBuff<WrathOfTheBerserker.BerserkerBuff>(this).GainedFury += amount;
 
-        if (Toon.Class == ToonClass.Monk)
-            if (World.BuffManager.HasBuff<GuardiansPathBuff>(this)) //Monk -> The Guardian's Path 2H
-                amount *= 1.35f;
+        if (Toon.Class == ToonClass.Monk && SkillSet.HasPassive(209812) &&
+            Inventory.GetEquippedWeapon()?.ItemType is { } weaponType && Item.Is2H(weaponType))
+            amount *= 1.15f;
 
         ModifyResourceAttribute(PrimaryResourceID, amount);
     }

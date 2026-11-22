@@ -1243,17 +1243,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 	#endregion
-	#region The Guardians Path
-	[ImplementsPowerSNO(209812)]
-	[ImplementsPowerBuff(1)]
-	public class GuardiansPathBuff : PowerBuff
-	{
-		public override void Init() //Placeholder buff, effect done in Player
-		{
-			base.Init();
-		}
-	}
-	#endregion
 	#region Momentum
 	[ImplementsPowerSNO(341559)]
 	[ImplementsPowerBuff(0)]
