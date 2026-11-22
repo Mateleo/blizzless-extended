@@ -121,7 +121,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor)
 				{
 					World.Game.QuestProgress.UpdateCounter((int)SNO);
-					if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO * (-1)].Counter)
+					if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
 						try
 						{
 							trigger.QuestEvent.Execute(World); // launch a questEvent
