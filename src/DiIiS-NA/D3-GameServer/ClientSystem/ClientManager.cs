@@ -87,7 +87,7 @@ namespace DiIiS_NA.GameServer.ClientSystem
 				}
 
 				// A game has four player slots; a fifth player has no index the client could use.
-				if (game.Players.Count >= Game.PlayerSlots)
+				if (!game.HasFreePlayerSlot())
 				{
 					Logger.Warn("Game {0} already has {1} players, dropping client...", game.GameId, Game.PlayerSlots);
 					// Disconnect() only flags the connection; close the socket so the client is really dropped.

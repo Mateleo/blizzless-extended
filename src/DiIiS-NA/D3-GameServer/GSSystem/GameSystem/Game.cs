@@ -191,11 +191,34 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			lock (_playerIndexLock)
 			{
 				var used = new HashSet<int>(Players.Values.Where(p => p != null).Select(p => p.PlayerIndex));
+				used.UnionWith(_joiningPlayerIndices);
 				for (var index = 0; index < PlayerSlots; index++)
 					if (!used.Contains(index))
+					{
+						// The player only reaches Players inside Enter's task: hold the slot until then so a
+						// join arriving in between cannot take the same index.
+						_joiningPlayerIndices.Add(index);
 						return index;
+					}
 				return -1;
 			}
+		}
+
+		/// <summary>Slots taken by players that are not in <see cref="Players"/> yet.</summary>
+		private readonly HashSet<int> _joiningPlayerIndices = new HashSet<int>();
+
+		/// <summary>Whether another player fits, counting players still joining.</summary>
+		public bool HasFreePlayerSlot()
+		{
+			lock (_playerIndexLock)
+				return Players.Count + _joiningPlayerIndices.Count < PlayerSlots;
+		}
+
+		/// <summary>Ends a slot reservation once the player is in Players, or when its join failed.</summary>
+		private void ReleaseJoiningPlayerIndex(int index)
+		{
+			lock (_playerIndexLock)
+				_joiningPlayerIndices.Remove(index);
 		}
 
 		public int PlayerGroupIndexCounter = 0;
@@ -706,6 +729,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			if (IsHardcore && !joinedPlayer.Toon.DbToon.isHardcore)
 			{
+				ReleaseJoiningPlayerIndex(joinedPlayer.PlayerIndex);
 				return;
 			}
 
@@ -714,6 +738,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				lock (Players)
 				{
 					Players.TryAdd(joinedPlayer.InGameClient, joinedPlayer);
+					ReleaseJoiningPlayerIndex(joinedPlayer.PlayerIndex);
 					UpdatePartyScaling();
 
 					// send all players in the game to new player that just joined (including him)
@@ -1021,6 +1046,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// </summary>
 		private void OnEnterFailed(Player joinedPlayer, Task join)
 		{
+			ReleaseJoiningPlayerIndex(joinedPlayer.PlayerIndex);
 			Logger.ErrorException(join.Exception, "Enter(): {0} could not join game {1}; disconnecting the client",
 				joinedPlayer.Toon.Name, GameId);
 			GameManager.RemovePlayerFromGame(joinedPlayer.InGameClient);
