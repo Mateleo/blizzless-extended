@@ -24,9 +24,11 @@ internal static class ActOne
             s.JoinAll(JoinTimeout);
             if (options.ActOneStep == -1 && !Check("87700/-1 → 66", count, () => TalkToRumford(s),
                     "Rumford replied and the gate-defense step started")) continue;
-            Check("87700/66 → 42", count, () => DefendGate(s), "The bots cleared the gate-defense waves");
+            if (options.ActOneStep != 42 && !Check("87700/66 → 42", count, () => DefendGate(s),
+                    "The bots cleared the gate-defense waves")) continue;
+            Check("87700/42 → 75", count, () => ActOneInn.ReachLeah(s), "The party entered the inn and Leah advanced the quest");
         }
-        rows.Add("| 87700/42 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
+        rows.Add("| 87700/75 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
         foreach (var row in rows) Log.Info(row);
         if (options.ActOneReport != null) File.WriteAllLines(options.ActOneReport, rows);
         return passed;
