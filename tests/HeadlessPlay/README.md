@@ -42,6 +42,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `full` | 5 | Four players take slots 0-3 and a fifth connection is refused |
 | `combat` | 1 | A nearby monster hurts the hero and the hero's primary attack hurts it |
 | `probe` | 0 | Connections that open and close without joining are dropped without an error in the server log |
+| `reveal` | 1 | An actor missing from a player's revealed objects is named in a warning instead of throwing |
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
 

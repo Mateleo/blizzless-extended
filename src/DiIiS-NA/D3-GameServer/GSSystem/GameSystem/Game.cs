@@ -1010,7 +1010,23 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						});
 					}
 				}
-			});
+			}).ContinueWith(join => OnEnterFailed(joinedPlayer, join), TaskContinuationOptions.OnlyOnFaulted);
+		}
+
+		/// <summary>
+		/// A join that throws used to vanish into the unobserved task: the player stayed in Players, Empty
+		/// stayed true, the client sat on the loading screen and the lockdown timer closed the game 60 s
+		/// later, with nothing in the log. Say why and drop the half-joined player and its client.
+		/// </summary>
+		private void OnEnterFailed(Player joinedPlayer, Task join)
+		{
+			Logger.ErrorException(join.Exception, "Enter(): {0} could not join game {1}; disconnecting the client",
+				joinedPlayer.Toon.Name, GameId);
+			GameManager.RemovePlayerFromGame(joinedPlayer.InGameClient);
+			if (joinedPlayer.InGameClient.Connection is ClientSystem.Base.Connection connection)
+				connection.Close();
+			else
+				joinedPlayer.InGameClient.Connection.Disconnect();
 		}
 
 		public void UpdateLevel()

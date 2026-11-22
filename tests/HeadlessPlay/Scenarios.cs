@@ -24,6 +24,7 @@ public static class Scenarios
         ["combat"] = Combat,
         ["probe"] = Probe,
         ["full"] = Full,
+        ["reveal"] = Reveal,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
@@ -210,6 +211,36 @@ public static class Scenarios
         ok &= Expect(extra.Player == null, "the fifth player never becomes a player of the game");
         ok &= Expect(s.Game.Players.Count == Game.PlayerSlots, $"the game keeps its {Game.PlayerSlots} players ({s.Game.Players.Count})");
         ok &= Expect(s.Bots.Take(Game.PlayerSlots).All(b => b.Client.Connected && b.InWorld), "the players who joined stay in the game");
+        return ok;
+    }
+
+    /// <summary>
+    /// Revealing and unrevealing an actor race on the player's RevealedObjects, so an actor can be
+    /// missing from it while its reveal runs. DynamicID must name the actor and carry on instead of
+    /// throwing KeyNotFoundException and losing the join (#4).
+    /// </summary>
+    static bool Reveal(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1));
+        s.JoinAll(JoinTimeout);
+        var player = s.Bot0.Player;
+        // The world reveals its actors over the first seconds after the join.
+        Actor actor = null;
+        s.WaitUntil(() => (actor = player.World.Actors.Values.OfType<Actor>()
+            .FirstOrDefault(a => a != player && player.RevealedObjects.ContainsKey(a.GlobalID))) != null, TimeSpan.FromSeconds(60));
+        if (!Expect(actor != null, $"an actor is revealed to the bot ({player.RevealedObjects.Count} objects revealed)")) return false;
+        var dynamicId = actor.DynamicID(player);
+        var warningsBefore = BotLogTarget.WarningCount;
+        uint fallback;
+        bool threw;
+        lock (player.RevealedObjects) player.RevealedObjects.Remove(actor.GlobalID);
+        try { fallback = actor.DynamicID(player); threw = false; }
+        catch (Exception ex) { Log.Info($"   {ex.GetType().Name}: {ex.Message}"); fallback = 0; threw = true; }
+        var ok = Expect(!threw, $"{actor.GetType().Name} {actor.SNO} without a reveal entry does not throw");
+        ok &= Expect(fallback == actor.GlobalID, $"it falls back to the global id ({fallback}, global {actor.GlobalID})");
+        var warnings = BotLogTarget.WarningsSince(warningsBefore);
+        ok &= Expect(warnings.Any(w => w.Contains(actor.GlobalID.ToString())), $"the server says which actor it was ({string.Join("; ", warnings)})");
+        lock (player.RevealedObjects) player.RevealedObjects[actor.GlobalID] = dynamicId; // leave the world as it was
         return ok;
     }
 

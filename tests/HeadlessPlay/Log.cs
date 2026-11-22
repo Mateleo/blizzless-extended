@@ -15,17 +15,25 @@ public sealed class BotLogTarget : LogTarget
     readonly StreamWriter _file;
     readonly bool _verbose;
 
-    /// <summary>Errors and worse logged so far, so a scenario can assert the server stayed quiet.</summary>
+    /// <summary>Warnings, errors and worse logged so far, so a scenario can assert what the server said.</summary>
+    static readonly List<string> _warnings = new();
     static readonly List<string> _errors = new();
     public static int ErrorCount { get { lock (_errors) return _errors.Count; } }
     public static string[] ErrorsSince(int index)
     {
         lock (_errors) return _errors.Skip(index).ToArray();
     }
+    public static int WarningCount { get { lock (_warnings) return _warnings.Count; } }
+    public static string[] WarningsSince(int index)
+    {
+        lock (_warnings) return _warnings.Skip(index).ToArray();
+    }
     static void Record(Logger.Level level, string logger, string message, Exception exception = null)
     {
-        if (level < Logger.Level.Error) return;
-        lock (_errors) _errors.Add(exception == null ? $"{logger}: {message}" : $"{logger}: {message} {exception.GetType().Name}: {exception.Message}");
+        if (level < Logger.Level.Warn) return;
+        var line = exception == null ? $"{logger}: {message}" : $"{logger}: {message} {exception.GetType().Name}: {exception.Message}";
+        lock (_warnings) _warnings.Add(line);
+        if (level >= Logger.Level.Error) lock (_errors) _errors.Add(line);
     }
     public BotLogTarget(string path, bool verbose)
     {

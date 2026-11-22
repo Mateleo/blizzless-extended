@@ -1,4 +1,5 @@
-﻿using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+﻿using DiIiS_NA.Core.Logging;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +10,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 {
 	public abstract class DynamicObject
 	{
+		private static readonly Logger Logger = LogManager.CreateLogger();
+
 		/// <summary>
 		/// The global unique runtime ID for the actor.
 		/// </summary>
@@ -29,8 +32,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		{
 			if (this is Player && (!(this as Player).IsInPvPWorld || this == plr))
 				return (uint)(this as Player).PlayerIndex;
-			//if(plr.RevealedObjects.ContainsKey(this.))
-			return plr.RevealedObjects[GlobalID];
+			if (plr.RevealedObjects.TryGetValue(GlobalID, out var dynamicId))
+				return dynamicId;
+			// Revealing and unrevealing an actor race on this player's dictionary, so an actor can be
+			// missing here even when its Reveal just returned true. Name it and carry on instead of
+			// throwing KeyNotFoundException in the middle of a reveal.
+			Logger.Warn("{0} (GlobalID {1}) is not revealed to {2}; sending its global id instead",
+				GetType().Name, GlobalID, plr.Toon?.Name ?? "a player");
+			return GlobalID;
 		}
 
 		/// <summary>
