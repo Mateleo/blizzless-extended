@@ -13,6 +13,11 @@ DiIiS_NA.Core.Logging.LogManager.Enabled = true;
 DiIiS_NA.Core.Logging.LogManager.AttachLogTarget(new TestLogTarget());
 
 var failures = 0;
+if (args is ["--monster-health", var gameDataPath])
+{
+    MonsterHealthChecks.Run(Check, gameDataPath);
+    return failures == 0 ? 0 : 1;
+}
 if (args.Contains("--gem-tooltips"))
 {
     LegendaryGemChecks.Tooltips(Check);

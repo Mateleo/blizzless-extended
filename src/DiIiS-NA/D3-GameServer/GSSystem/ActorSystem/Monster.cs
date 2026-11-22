@@ -102,7 +102,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
             // TODO: Level up is getting harder from level 3+. 1 seems stable. check the difficulty.
 
             var monsterLevels = (GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data;
-			bool fullHp = (Math.Abs(Attributes[GameAttributes.Hitpoints_Cur] - Attributes[GameAttributes.Hitpoints_Max_Total]) < Globals.FLOAT_TOLERANCE);
 			Attributes[GameAttributes.Level] = World.Game.MonsterLevel;
 			//this.Attributes[GameAttribute.Hitpoints_Max] = (int)monsterLevels.MonsterLevel[this.World.Game.MonsterLevel - 1].HPMin * (int)this.HPMultiplier * (int)this.World.Game.HPModifier;
 			int monsterLevel = 1;
@@ -130,16 +129,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes[GameAttributes.Hitpoints_Max] = maxHP;
             Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = bonus;
 
-            var baseHp = Attributes[GameAttributes.Hitpoints_Max];
-
-			// Apply calculated scaling
-            baseHp *= bonus;
-
-            // Apply configuration modifiers
-            baseHp *= GameModsConfig.Instance.Monster.HealthMultiplier;
-
-            // Assign modified values 
-            Attributes[GameAttributes.Hitpoints_Max_Total] = baseHp;
 			lock (_adjustLock)
 			{
 				var damage = monsterLevels.MonsterLevel[World.Game.MonsterLevel];
@@ -148,7 +137,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Attributes[GameAttributes.Damage_Weapon_Min, 0] = damage.Dmg * scale;
 				Attributes[GameAttributes.Damage_Weapon_Delta, 0] = damage.DmgDelta * scale;
 			}
-            //if (full_hp)
             Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
 
 			Attributes.BroadcastChangedIfRevealed();
