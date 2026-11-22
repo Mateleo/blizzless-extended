@@ -1,0 +1,12 @@
+diff --git a/src/CascPort.h b/src/CascPort.h
+index 7ead36b..65ad3ff 100644
+--- a/src/CascPort.h
++++ b/src/CascPort.h
+@@ -171,6 +171,7 @@
+   typedef unsigned int   LCID;
+   typedef LONG         * PLONG;
+   typedef DWORD        * PDWORD;
++  typedef DWORD        * LPDWORD;
+   typedef BYTE         * LPBYTE;
+   typedef char         * LPSTR;
+   typedef const char   * LPCSTR;
