@@ -131,9 +131,28 @@ namespace DiIiS_NA.Core.MPQ
 
 		public static CascStorage Open(string gameDirectory)
 		{
-			if (!CascOpenStorage(gameDirectory, LocaleAll, out var storage))
+			var storagePath = ResolveStoragePath(gameDirectory);
+			if (!CascOpenStorage(storagePath, LocaleAll, out var storage))
 				throw new IOException($"CascLib could not open the game data in {gameDirectory} (error {GetCascError()}).");
 			return new CascStorage(gameDirectory, storage);
+		}
+
+		/// <summary>
+		/// CascLib picks its layout by the name of the build file. ".build.info" means the "local" layout
+		/// Battle.net's installer writes (Data/indices/*.idx plus data.### segments), and that is what
+		/// `d3off local-store` produces from the CDN archives. Prefer it when it is there; the "versions"
+		/// file selects the CDN layout (Data/cdn/xx/yy/hash plus per-archive .index files) that a plain
+		/// `d3off fetch` leaves behind. Passing the file explicitly also stops CascLib from searching
+		/// upwards and finding the .build.info next to it.
+		/// </summary>
+		private static string ResolveStoragePath(string gameDirectory)
+		{
+			var localStore = Path.Combine(gameDirectory, "Data", "data", "data.000");
+			if (File.Exists(localStore))
+				return gameDirectory;
+
+			var versions = Path.Combine(gameDirectory, "versions");
+			return File.Exists(versions) ? versions : gameDirectory;
 		}
 
 		/// <summary>
