@@ -30,7 +30,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (SNO == ActorSno._trout_cultists_summoning_portal_b) return false;
 			if (SNO == ActorSno._a2dun_aqd_godhead_door_largepuzzle && World.SNO != WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false; //dakab door
@@ -42,7 +42,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			if (SNO == ActorSno._caout_oasis_mine_entrance_a && (float)DiIiS_NA.Core.Helpers.Math.FastRandom.Instance.NextDouble() < 0.3f) //Mysterious Cave door
 				isOpened = true;
 
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 
 			if (isOpened == true)

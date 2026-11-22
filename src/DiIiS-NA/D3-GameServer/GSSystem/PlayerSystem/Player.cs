@@ -136,15 +136,19 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public Actor PlayerDirectBanner = null;
 
+    /// <summary>
+    /// The lowest dynamic id no revealed object uses. The id is only taken once it is added to
+    /// RevealedObjects, so the caller must hold RevealSync from here until it adds it.
+    /// </summary>
     public uint NewDynamicID(uint globalId, int pIndex = -1)
     {
-        lock (RevealedObjects)
+        lock (RevealSync)
         {
             if (pIndex > -1)
                 return (uint)pIndex;
+            var used = new HashSet<uint>(RevealedObjects.Values);
             for (uint i = 9; i < 4123; i++)
-                if (!RevealedObjects.ContainsValue(i))
-                    //Logger.Trace("adding GlobalId {0} -> DynID {1} to player {2}", globalId, i, this.Toon.Name);
+                if (!used.Contains(i))
                     return i;
             return 0;
         }
@@ -156,9 +160,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public override ActorType ActorType => ActorType.Player;
 
     /// <summary>
-    /// Revealed objects to player.
+    /// Revealed objects to player: global id to the id the client knows the object by. Reveal and unreveal
+    /// run on several threads; reads need no lock, but every write (and a dynamic id allocation with the
+    /// write that takes it) happens under the game's RevealSync gate.
     /// </summary>
-    public Dictionary<uint, uint> RevealedObjects = new();
+    public System.Collections.Concurrent.ConcurrentDictionary<uint, uint> RevealedObjects = new();
+
+    internal object RevealSync => InGameClient.Game.RevealSync;
 
     public ConversationManager Conversations { get; private set; }
 
@@ -3747,9 +3755,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         world.Unreveal(this);
     }
 
-    public override bool Reveal(Player player)
+    protected override bool OnReveal(Player player)
     {
-        if (!base.Reveal(player))
+        if (!base.OnReveal(player))
             return false;
 
         if (!World.IsPvP || this == player)
@@ -3768,7 +3776,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 PlayerIndex = PlayerIndex
             });
 
-        if (!base.Reveal(player))
+        if (!base.OnReveal(player))
             Inventory.Reveal(player);
 
         if (this == player) // only send this when player's own actor being is revealed. /raist.
@@ -3789,9 +3797,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return true;
     }
 
-    public override bool Unreveal(Player player)
+    protected override bool OnUnreveal(Player player)
     {
-        if (!base.Unreveal(player))
+        if (!base.OnUnreveal(player))
             return false;
 
         Inventory.Unreveal(player);

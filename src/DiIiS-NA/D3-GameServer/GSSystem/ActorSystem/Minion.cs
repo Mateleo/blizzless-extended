@@ -161,9 +161,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			(Brain as MinionBrain).AddPresetPower(powerSNO);
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 			if (QuestFollower)
 			{
@@ -211,9 +211,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			return true;
 		}
-		public override bool Unreveal(Player player)
+		protected override bool OnUnreveal(Player player)
 		{
-			if (!base.Unreveal(player))
+			if (!base.OnUnreveal(player))
 				return false;
 
 			if (QuestFollower)

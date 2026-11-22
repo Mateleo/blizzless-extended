@@ -30,9 +30,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 			_ => ArtisanType.Mystic
 		};
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 
 			UpdateLook(player);

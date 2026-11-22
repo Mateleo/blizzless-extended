@@ -25,9 +25,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		}
 
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 
 			if (activated)
@@ -74,9 +74,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			activated = true;
 		}
 
-		public override bool Unreveal(Player player)
+		protected override bool OnUnreveal(Player player)
 		{
-			if (!base.Unreveal(player))
+			if (!base.OnUnreveal(player))
 				return false;
 
 			return true;

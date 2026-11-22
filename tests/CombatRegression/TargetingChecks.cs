@@ -108,7 +108,9 @@ static class TargetingChecks
     {
         var world = Empty<World>();
         SetField(world, "<WorldSNO>k__BackingField", new SNOHandle(0));
-        SetField(world, "<Game>k__BackingField", Empty<Game>());
+        var game = Empty<Game>();
+        SetField(game, "RevealSync", new object());
+        SetField(world, "<Game>k__BackingField", game);
         SetField(world, "_powerManager", new PowerManager());
         SetField(world, "_buffManager", new BuffManager());
         SetField(world, "_actors", new ConcurrentDictionary<uint, Actor>());

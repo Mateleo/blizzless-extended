@@ -31,7 +31,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			(Brain as MonsterBrain).AddPresetPower(105371); //TreasureGoblin_Escape
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (World.SNO == WorldSno.a1dun_spidercave_01 || World.SNO == WorldSno.trout_oldtistram_cellar_3)
 			{
@@ -39,7 +39,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				return false;
 			}
 
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 
 		public override int Quality

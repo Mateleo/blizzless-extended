@@ -31,7 +31,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				player.Inventory.RefreshInventoryToClient();
 		}
 
-        public override bool Reveal(Player player)
+        protected override bool OnReveal(Player player)
         {
 			player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Map.MapMarkerInfoMessage()
 			{
@@ -50,12 +50,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				PlayerUseFlags = 0
 			});
 
-			return base.Reveal(player);
+			return base.OnReveal(player);
         }
 
-        public override bool Unreveal(Player player)
+        protected override bool OnUnreveal(Player player)
 		{
-			if (!base.Unreveal(player))
+			if (!base.OnUnreveal(player))
 				return false;
 
 			player.Inventory.StashRevealed = false;

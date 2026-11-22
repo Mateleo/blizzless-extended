@@ -47,7 +47,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
             }
         }
 
-        public override bool Reveal(Player player)
+        protected override bool OnReveal(Player player)
         {
             if (SNO == ActorSno._kanaicube_stand)
                 if (!player.KanaiUnlocked)
@@ -57,7 +57,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
                     if (Interactions.Count == 0)
                         Interactions.Add(new CraftInteraction()); 
                 }
-            return base.Reveal(player);
+            return base.OnReveal(player);
         }
     }
 }

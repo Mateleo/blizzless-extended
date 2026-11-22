@@ -26,11 +26,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 			//Pet_Owner and Pet_Creator seems to be 0
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (World.IsPvP)
 				return false;
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 	}
 }

@@ -84,7 +84,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				//Try revealing this
 				/*foreach (var player in this.World.Players.Values)
 				{
-					base.Reveal(player);
+					base.OnReveal(player);
 				}*/
 				return;
 			}
@@ -109,7 +109,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		/// </summary>
 		/// <param name="player"></param>
 		/// <returns></returns>
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			/*if (this.ActorSNO.Id == 74187 && this.World.GetActorBySNO(7295) == null)
 			{

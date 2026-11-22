@@ -16,13 +16,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
             Field2 = 0;
         }
 
-        public override bool Reveal(Player player)
+        protected override bool OnReveal(Player player)
         {
             if (!_collapsed)
                 this.PlayAnimation(5, AnimationSno.trdun_skeletonking_sealed_door_1000_pounder_idle); //- Тряска
 
             //this.PlayAnimation(5, 116098); //- Fault
-            return base.Reveal(player);
+            return base.OnReveal(player);
         }
 
         public override void OnPlayerApproaching(Player player)

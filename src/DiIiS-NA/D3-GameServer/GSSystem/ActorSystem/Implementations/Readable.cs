@@ -75,12 +75,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			base.OnTargeted(player, message);
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (used)
 				return false;
 			else
-				return base.Reveal(player);
+				return base.OnReveal(player);
 		}
 	}
 }

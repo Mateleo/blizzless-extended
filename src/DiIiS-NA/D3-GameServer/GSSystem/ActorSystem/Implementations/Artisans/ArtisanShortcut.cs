@@ -76,7 +76,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
             if (player.CurrentArtisan == null)
                 logger.Error("Unhandled SNO {}", SNO);
         }
-        public override bool Reveal(Player player)
+        protected override bool OnReveal(Player player)
         {
             if (World.Game.CurrentAct != 3000)
             {
@@ -105,7 +105,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
                 return false;
             
 
-            return base.Reveal(player);
+            return base.OnReveal(player);
         }
     }
 }

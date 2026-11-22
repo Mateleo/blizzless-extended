@@ -48,10 +48,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			SetVisible(false);
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (player != Owner) return false;
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 	}
 }

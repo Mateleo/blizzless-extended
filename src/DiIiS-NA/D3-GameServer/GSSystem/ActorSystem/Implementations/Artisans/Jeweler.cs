@@ -30,12 +30,12 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 			player.CurrentArtisan = ArtisanType.Jeweler;
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (!player.JewelerUnlocked && player.InGameClient.Game.CurrentAct != 3000)
 				return false;
 
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 	}
 }

@@ -391,7 +391,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			};
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (World.Game.PvP)
 				return false;
@@ -407,7 +407,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			else if (IsProxy && owner != player)
 				return false;
 
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 
 			if (!_equipment.ContainsKey(player))
@@ -432,9 +432,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			return true;
 		}
 
-		public override bool Unreveal(Player player)
+		protected override bool OnUnreveal(Player player)
 		{
-			if (!base.Unreveal(player))
+			if (!base.OnUnreveal(player))
 				return false;
 
 			foreach (var item in _equipment[player].Values)

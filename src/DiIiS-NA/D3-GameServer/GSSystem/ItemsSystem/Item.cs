@@ -1485,7 +1485,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             return;
         }
 
-        public override bool Reveal(Player player)
+        protected override bool OnReveal(Player player)
         {
             if (CurrentState == ItemState.PickingUp && HasWorldLocation)
                 return false;
@@ -1494,7 +1494,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 if (gplayer.GroundItems.ContainsKey(GlobalID) && gplayer != player)
                     return false;
 
-            if (!base.Reveal(player))
+            if (!base.OnReveal(player))
                 return false;
 
             if (AffixList.Count > 0)
@@ -1528,7 +1528,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             return true;
         }
 
-        public override bool Unreveal(Player player)
+        protected override bool OnUnreveal(Player player)
         {
             if (CurrentState == ItemState.PickingUp) // && player == Owner)
                 return false;
@@ -1536,7 +1536,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             foreach (var gem in Gems)
                 gem.Unreveal(player);
 
-            return base.Unreveal(player);
+            return base.OnUnreveal(player);
         }
 
         private bool ZPositionCorrected = false;

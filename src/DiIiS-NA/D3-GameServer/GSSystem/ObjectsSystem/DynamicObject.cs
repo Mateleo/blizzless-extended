@@ -43,6 +43,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		}
 
 		/// <summary>
+		/// The id <paramref name="plr"/>'s client knows this object by, if it is revealed to that player.
+		/// </summary>
+		public bool TryGetDynamicID(Player plr, out uint dynamicId)
+		{
+			if (!plr.RevealedObjects.TryGetValue(GlobalID, out dynamicId)) return false;
+			if (this is Player player && (!player.IsInPvPWorld || this == plr))
+				dynamicId = (uint)player.PlayerIndex;
+			return true;
+		}
+
+		/// <summary>
 		/// Initialization constructor.
 		/// </summary>
 		/// <param name="dynamicID">The dynamic ID to initialize with.</param>

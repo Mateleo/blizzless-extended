@@ -24,10 +24,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Field7 = 1;
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (!ChestActive) return false;
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 
 		public override void OnTargeted(Player player, TargetMessage message)

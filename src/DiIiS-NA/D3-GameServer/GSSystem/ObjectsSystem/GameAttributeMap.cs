@@ -272,7 +272,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			var messageList = new List<GameMessage>();
 
 			if (client.Player == null) return messageList;
-			if (!client.Player.RevealedObjects.ContainsKey(_parent.GlobalID)) return messageList;
+			// Read the id atomically; this already holds attrLock, and reveal can take attrLock
+			// while holding the reveal gate. Do not take the locks in the reverse order here.
+			if (!_parent.TryGetDynamicID(client.Player, out var dynamicId)) return messageList;
 			//103,:0|0;
 			//375,:0|0"
 			//378,:5|7E-45;
@@ -304,7 +306,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 					var value = _attributeValues[keyid];
 
 					int id = keyid.Id;
-					msg.ActorID = _parent.DynamicID(client.Player);
+					msg.ActorID = dynamicId;
 					msg.Attribute = new NetAttributeKeyValue();
 
 					msg.Attribute.KeyParam = keyid.Key;
@@ -325,7 +327,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 						for (; count >= 10; count -= 10)
 						{
 							AttributesSetValuesMessage msg = new AttributesSetValuesMessage();
-							msg.ActorID = _parent.DynamicID(client.Player);
+							msg.ActorID = dynamicId;
 							msg.atKeyVals = new NetAttributeKeyValue[10];
 							for (int i = 0; i < 10; i++)
 								msg.atKeyVals[i] = new NetAttributeKeyValue();
@@ -375,7 +377,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 					if (count > 0)
 					{
 						AttributesSetValuesMessage msg = new AttributesSetValuesMessage();
-						msg.ActorID = _parent.DynamicID(client.Player);
+						msg.ActorID = dynamicId;
 						msg.atKeyVals = new NetAttributeKeyValue[count];
 						for (int i = 0; i < count; i++)
 						{

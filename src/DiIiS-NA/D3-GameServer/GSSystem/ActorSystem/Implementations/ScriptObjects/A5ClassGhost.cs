@@ -30,7 +30,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			//this.Attributes[GameAttribute.MinimapIconOverride] = 120356;
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			bool showed = false;
 			switch (player.Toon.Class)
@@ -59,7 +59,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			}
 
 			if (showed)
-				return base.Reveal(player);
+				return base.OnReveal(player);
 			else
 				return false;
 		}

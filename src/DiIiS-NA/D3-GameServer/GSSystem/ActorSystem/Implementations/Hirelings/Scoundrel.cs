@@ -103,12 +103,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 		}
 
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (!player.HirelingScoundrelUnlocked)
 				return false;
 
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 	}
 }

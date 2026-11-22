@@ -52,9 +52,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			player.Teleport(destination_position + scene.Position);
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 			player.InGameClient.SendMessage(new MapMarkerInfoMessage
 			{

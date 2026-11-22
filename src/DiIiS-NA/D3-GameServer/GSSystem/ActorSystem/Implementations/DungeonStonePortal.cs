@@ -37,9 +37,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 
 			if (World.SNO == WorldSno.trdun_crypt_skeletonkingcrown_02)

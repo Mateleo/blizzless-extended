@@ -40,14 +40,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			if (sno == ActorSno._x1_global_chest_startsclean) rewardChestAvailable = false;
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (SNO == ActorSno._a2dun_aqd_chest_special_facepuzzle_large && World.SNO != WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false; //dakab chest
 			if (SNO == ActorSno._a2dun_aqd_chest_rare_facepuzzlesmall && World.SNO == WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false; //not dakab chest
 
 			if (!rewardChestAvailable) return false; //event reward chest
 
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 			if (Attributes[GameAttributes.Disabled])
 			{

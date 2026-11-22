@@ -20,12 +20,12 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 			player.CurrentArtisan = ArtisanType.Mystic;
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (!player.MysticUnlocked && player.InGameClient.Game.CurrentAct != 3000)
 				return false;
 
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 	}
 }

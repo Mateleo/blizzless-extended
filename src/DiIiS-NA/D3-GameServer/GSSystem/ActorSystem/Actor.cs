@@ -823,9 +823,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		/// Reveals an actor to a player.
 		/// </summary>
 		/// <returns>true if the actor was revealed or false if the actor was already revealed.</returns>
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
-			lock (player.RevealedObjects)
+			lock (player.RevealSync)
 			{
 				if (Hidden || Dead || !Visible || World == null) return false;
 				
@@ -863,7 +863,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				uint objId = player.NewDynamicID(GlobalID, this is Player thisPlayer && (!thisPlayer.IsInPvPWorld || this == player) ? thisPlayer.PlayerIndex : -1);
 
-				player.RevealedObjects.Add(GlobalID, objId);
+				player.RevealedObjects.TryAdd(GlobalID, objId);
 
 				var gbIdBank = new int[AffixList.Count];
 				int i = 0;
@@ -1060,9 +1060,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		/// Unreveals an actor from a player.
 		/// </summary>
 		/// <returns>true if the actor was unrevealed or false if the actor wasn't already revealed.</returns>
-		public override bool Unreveal(Player player)
+		protected override bool OnUnreveal(Player player)
 		{
-			lock (player.RevealedObjects)
+			lock (player.RevealSync)
 			{
 				if (!player.RevealedObjects.ContainsKey(GlobalID)) return false; // not revealed yet
 				if (!(this is Item) && player.World.GlobalID != World.GlobalID) return false;
@@ -1103,7 +1103,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				player.InGameClient.SendMessage(new ACDDestroyActorMessage(DynamicID(player)));
 
 				//Logger.Trace("Unreveal actor {0} as {1}", this.GlobalID, this.DynamicID(player));
-				player.RevealedObjects.Remove(GlobalID);
+				player.RevealedObjects.TryRemove(GlobalID, out _);
 
 				//if (!(this is Item) && this.Dead && this.World.Players.Values.Where(p => this.IsRevealedToPlayer(p)).Count() == 0)
 				//this.Destroy();

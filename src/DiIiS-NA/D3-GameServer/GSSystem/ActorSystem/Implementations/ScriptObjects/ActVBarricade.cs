@@ -18,10 +18,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		{
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (World.SNO == WorldSno.x1_westmarch_hub) return false;
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 	}
 }

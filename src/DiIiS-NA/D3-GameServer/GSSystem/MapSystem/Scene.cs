@@ -387,13 +387,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// </summary>
 		/// <param name="player">Player to reveal scene.</param>
 		/// <returns></returns>
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
-			lock (player.RevealedObjects)
+			lock (player.RevealSync)
 			{
 				if (player.RevealedObjects.ContainsKey(GlobalID)) return false;
 
-				player.RevealedObjects.Add(GlobalID, GlobalID);
+				player.RevealedObjects.TryAdd(GlobalID, GlobalID);
 
 				RevealSceneMessage message = RevealMessage(player);
 				if (player.EventWeatherEnabled)
@@ -415,9 +415,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// </summary>
 		/// <param name="player">Player to unreveal scene.</param>
 		/// <returns></returns>
-		public override bool Unreveal(Player player)
+		protected override bool OnUnreveal(Player player)
 		{
-			lock (player.RevealedObjects)
+			lock (player.RevealSync)
 			{
 				if (!player.RevealedObjects.ContainsKey(GlobalID)) return false;
 
@@ -434,7 +434,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 				foreach (var subScene in Subscenes) subScene.Unreveal(player);
 
-				player.RevealedObjects.Remove(GlobalID);
+				player.RevealedObjects.TryRemove(GlobalID, out _);
 				return true;
 			}
 		}

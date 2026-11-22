@@ -26,9 +26,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
             player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.RiftStartEncounterMessage) { ActorID = DynamicID(player) });
         }
 
-        public override bool Reveal(Player player)
+        protected override bool OnReveal(Player player)
         {
-            if (!base.Reveal(player))
+            if (!base.OnReveal(player))
                 return false;
 
             var animationTag = Attributes[GameAttributes.Untargetable] ? AnimationSetKeys.Open : AnimationSetKeys.IdleDefault;

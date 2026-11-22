@@ -72,11 +72,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (SNO == ActorSno._a1_uniquevendor_armorer) return false;
 			if (SNO == ActorSno._tyrael_heaven && World.SNO == WorldSno.trout_town && World.Game.CurrentAct != 3000) return false;
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 
 		private void UpdateConversationList()

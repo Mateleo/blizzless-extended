@@ -16,14 +16,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			Attributes[GameAttributes.Invulnerable] = true;
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			return false; //disabled until fixed
 			/*
 			if (this.World.Game.CurrentAct != 3000 || this.World.WorldSNO.Id != 332336 || this.World.Game.IsHardcore || player.Level < 70 || this.World.Game.Players.Count > 1)
 				return false;
 
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 
 			this.NotifyConversation(2);

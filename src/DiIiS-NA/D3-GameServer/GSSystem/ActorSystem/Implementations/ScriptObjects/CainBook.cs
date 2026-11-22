@@ -26,7 +26,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			Attributes[GameAttributes.MinimapActive] = true;
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Map.MapMarkerInfoMessage()
 			{
@@ -45,7 +45,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 				PlayerUseFlags = 0
 			});
 
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 
 		public override void OnTargeted(Player player, TargetMessage message)

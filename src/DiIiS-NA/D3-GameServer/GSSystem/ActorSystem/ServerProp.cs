@@ -46,7 +46,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		private bool triggered = false;
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			if (hidden.Contains(SNO) ||
 				(SNO == ActorSno._x1_westm_door_cloister_locked && World.Game.CurrentQuest != 251355) ||   //A5_closedDoor
@@ -62,7 +62,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 	}
 }

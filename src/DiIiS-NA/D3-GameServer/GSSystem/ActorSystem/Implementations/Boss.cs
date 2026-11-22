@@ -194,7 +194,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		}
 
 
-		public override bool Reveal(PlayerSystem.Player player)
+		protected override bool OnReveal(PlayerSystem.Player player)
 		{
 			if (SNO == ActorSno._terrordemon_a_unique_1000monster)
 			{
@@ -202,7 +202,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				return false;
 			}
 
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 	}
 }

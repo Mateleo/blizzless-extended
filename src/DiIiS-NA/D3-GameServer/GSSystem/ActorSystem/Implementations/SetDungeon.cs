@@ -71,10 +71,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
             }
         }
 
-        public override bool Reveal(Player player)
+        protected override bool OnReveal(Player player)
         {
             // TODO: check that player has set
-            if (!base.Reveal(player))
+            if (!base.OnReveal(player))
                 return false;
             
             this.PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_idle_shimmer);

@@ -41,11 +41,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			catch { }
 		}
 
-		public override bool Reveal(PlayerSystem.Player player)
+		protected override bool OnReveal(PlayerSystem.Player player)
 		{
 			if (!Randomed) return false;
 
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 
 			return true;

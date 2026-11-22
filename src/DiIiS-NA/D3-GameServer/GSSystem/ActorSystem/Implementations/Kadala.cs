@@ -43,10 +43,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			return itemGbIds.Select(x => ItemsSystem.ItemGenerator.CookFromDefinition(World, ItemsSystem.ItemGenerator.GetItemDefinition(x), 1, false)).ToList();
 		}
 
-		public override bool Reveal(PlayerSystem.Player player)
+		protected override bool OnReveal(PlayerSystem.Player player)
 		{
 			if (World.Game.CurrentAct != 3000) return false;
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 
 		public override void OnRequestBuyItem(PlayerSystem.Player player, uint itemId)

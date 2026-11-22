@@ -182,6 +182,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private readonly object _playerIndexLock = new object();
 
+		// Reveal callbacks can broadcast to several players. Use one reentrant gate per game
+		// so a broadcast never takes another player's reveal lock in a different order.
+		internal readonly object RevealSync = new();
+
 		/// <summary>
 		/// The lowest player slot (0-3) that no player in the game uses, or -1 when all four are taken.
 		/// Reusing a freed slot keeps a rejoining player's index valid for the client.

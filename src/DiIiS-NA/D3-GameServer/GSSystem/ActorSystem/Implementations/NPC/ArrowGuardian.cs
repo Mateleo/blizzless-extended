@@ -41,9 +41,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
             base.ReadTags();
         }
-        public override bool Reveal(Player player)
+        protected override bool OnReveal(Player player)
         {
-            if (!base.Reveal(player))
+            if (!base.OnReveal(player))
                 return false;
 
             Attributes[GameAttributes.TeamID] = 2;

@@ -82,14 +82,33 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		/// </summary>
 		/// <param name="player">The player to reveal the object.</param>
 		/// <returns>true if the object was revealed or false if the object was already revealed.</returns>
-		public abstract bool Reveal(Player player);
+		/// <remarks>
+		/// Holds the game's reveal gate for the whole reveal, overrides included, so an unreveal on
+		/// another thread cannot remove the object while the override still sends messages that use its
+		/// dynamic id.
+		/// </remarks>
+		public bool Reveal(Player player)
+		{
+			lock (player.RevealSync)
+				return OnReveal(player);
+		}
+
+		/// <summary>Reveals the object under the game's reveal gate (see <see cref="Reveal"/>).</summary>
+		protected abstract bool OnReveal(Player player);
 
 		/// <summary>
 		/// Unreveals the object to given plaer.
 		/// </summary>
 		/// <param name="player">The player to unreveal the object.</param>
 		/// <returns>true if the object was unrevealed or false if the object wasn't already revealed.</returns>
-		public abstract bool Unreveal(Player player);
+		public bool Unreveal(Player player)
+		{
+			lock (player.RevealSync)
+				return OnUnreveal(player);
+		}
+
+		/// <summary>Unreveals the object under the game's reveal gate (see <see cref="Reveal"/>).</summary>
+		protected abstract bool OnUnreveal(Player player);
 
 		/// <summary>
 		/// Makes the object leave the world and then destroys it.

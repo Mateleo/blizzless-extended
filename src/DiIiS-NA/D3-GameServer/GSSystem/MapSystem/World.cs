@@ -383,7 +383,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// <param name="actor">The actor.</param>
 		public void BroadcastIfRevealed(Func<Player, GameMessage> message, Actor actor)
 		{
-			BroadcastOperation(player => player.RevealedObjects.ContainsKey(actor.GlobalID), player => player.InGameClient.SendMessage(message(player)));
+			// Check and build under the reveal gate, or the actor can be unrevealed in between.
+			BroadcastOperation(player => player.RevealedObjects.ContainsKey(actor.GlobalID), player =>
+			{
+				lock (Game.RevealSync)
+					if (player.RevealedObjects.ContainsKey(actor.GlobalID))
+						player.InGameClient.SendMessage(message(player));
+			});
 		}
 
 		/// <summary>
@@ -420,8 +426,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			if (global) players = Players.Values.ToList();
 			foreach (var player in players.Where(player => player != actor))
 			{
-				if (player.RevealedObjects.ContainsKey(actor.GlobalID)) //revealed only!
-					player.InGameClient.SendMessage(message(player));
+				lock (Game.RevealSync)
+					if (player.RevealedObjects.ContainsKey(actor.GlobalID)) //revealed only!
+						player.InGameClient.SendMessage(message(player));
 			}
 		}
 
@@ -436,7 +443,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// <returns></returns>
 		public bool Reveal(Player player)
 		{
-			lock (player.RevealedObjects)
+			lock (Game.RevealSync)
 			{
 				if (player.RevealedObjects.ContainsKey(GlobalID))
 					return false;
@@ -469,7 +476,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				});
 
 				//*/
-				player.RevealedObjects.Add(GlobalID, GlobalID);
+				player.RevealedObjects.TryAdd(GlobalID, GlobalID);
 
 				return true;
 			}
@@ -482,16 +489,19 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// <returns></returns>
 		public bool Unreveal(Player player)
 		{
-			if (!player.RevealedObjects.ContainsKey(GlobalID)) return false;
+			lock (Game.RevealSync)
+			{
+				if (!player.RevealedObjects.ContainsKey(GlobalID)) return false;
 
-			foreach (var scene in Scenes.Values) scene.Unreveal(player);
-			player.RevealedObjects.Remove(GlobalID);
+				foreach (var scene in Scenes.Values) scene.Unreveal(player);
+				player.RevealedObjects.TryRemove(GlobalID, out _);
 
-			player.InGameClient.SendMessage(new WorldStatusMessage { WorldID = GlobalID, Field1 = true });
-			player.InGameClient.SendMessage(new PrefetchDataMessage(Opcodes.PrefetchWorldMessage) { SNO = WorldSNO.Id });
-			//player.InGameClient.SendMessage(new WorldDeletedMessage() { WorldID = this.GlobalID });
+				player.InGameClient.SendMessage(new WorldStatusMessage { WorldID = GlobalID, Field1 = true });
+				player.InGameClient.SendMessage(new PrefetchDataMessage(Opcodes.PrefetchWorldMessage) { SNO = WorldSNO.Id });
+				//player.InGameClient.SendMessage(new WorldDeletedMessage() { WorldID = this.GlobalID });
 
-			return true;
+				return true;
+			}
 		}
 
 		#endregion

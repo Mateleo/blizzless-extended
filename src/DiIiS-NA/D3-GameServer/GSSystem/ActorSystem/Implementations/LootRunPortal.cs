@@ -46,11 +46,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Field2 = 0x9;//16;
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			return false;
 
-			/*if (!base.Reveal(player))
+			/*if (!base.OnReveal(player))
 				return false;
 			
 			player.InGameClient.SendMessage(new PortalSpecifierMessage()

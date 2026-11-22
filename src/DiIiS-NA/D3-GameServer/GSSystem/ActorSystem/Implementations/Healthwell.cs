@@ -28,7 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			player.AddAchievementCounter(74987243307169, 1);
 		}
 
-		public override bool Reveal(PlayerSystem.Player player)
+		protected override bool OnReveal(PlayerSystem.Player player)
 		{
 			player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Map.MapMarkerInfoMessage()
 			{
@@ -47,7 +47,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				PlayerUseFlags = 0
 			});
 
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 	}
 }

@@ -1210,7 +1210,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			
 			if (SNO == ActorSno._g_portal_archtall_blue && World.SNO == WorldSno.trdun_crypt_skeletonkingcrown_00)
@@ -1323,7 +1323,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			//if (this.Destination == null || this.Destination.DestLevelAreaSNO == -1) this.Destination = SmartExitGenerate(); //return false;
 			if (Destination.WorldSNO == (int)WorldSno.a3dun_hub_adria_tower_intro && World.Game.CurrentQuest == 101758) return false;
 
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 
 			player.InGameClient.SendMessage(new PortalSpecifierMessage()

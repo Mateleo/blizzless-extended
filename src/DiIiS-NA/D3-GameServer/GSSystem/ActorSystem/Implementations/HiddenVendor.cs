@@ -55,10 +55,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			return list;
 		}
 
-		public override bool Reveal(PlayerSystem.Player player)
+		protected override bool OnReveal(PlayerSystem.Player player)
 		{
 			if (!Enabled) return false;
-			return base.Reveal(player);
+			return base.OnReveal(player);
 		}
 
 		public override void OnTargeted(PlayerSystem.Player player, TargetMessage message)

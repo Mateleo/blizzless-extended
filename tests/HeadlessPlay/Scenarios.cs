@@ -32,6 +32,7 @@ public static class Scenarios
         ["probe"] = Probe,
         ["full"] = Full,
         ["reveal"] = Reveal,
+        ["revealstress"] = RevealStress,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
@@ -330,16 +331,129 @@ public static class Scenarios
         var warningsBefore = BotLogTarget.WarningCount;
         uint fallback;
         bool threw;
-        lock (player.RevealedObjects) player.RevealedObjects.Remove(actor.GlobalID);
+        lock (player.RevealSync) player.RevealedObjects.TryRemove(actor.GlobalID, out _);
         try { fallback = actor.DynamicID(player); threw = false; }
         catch (Exception ex) { Log.Info($"   {ex.GetType().Name}: {ex.Message}"); fallback = 0; threw = true; }
         var ok = Expect(!threw, $"{actor.GetType().Name} {actor.SNO} without a reveal entry does not throw");
         ok &= Expect(fallback == actor.GlobalID, $"it falls back to the global id ({fallback}, global {actor.GlobalID})");
         var warnings = BotLogTarget.WarningsSince(warningsBefore);
         ok &= Expect(warnings.Any(w => w.Contains(actor.GlobalID.ToString())), $"the server says which actor it was ({string.Join("; ", warnings)})");
-        lock (player.RevealedObjects) player.RevealedObjects[actor.GlobalID] = dynamicId; // leave the world as it was
+        lock (player.RevealSync) player.RevealedObjects[actor.GlobalID] = dynamicId; // leave the world as it was
         return ok;
     }
+
+    /// <summary>
+    /// Four bots teleport around the town (one thread each, as server-side teleports run) and walk in
+    /// short client moves (handled on the server's network threads) while the game tick moves monsters,
+    /// so actors are revealed to and unrevealed from each player on several threads at once. No actor may
+    /// be used while missing from a player's RevealedObjects, nothing in the game logic may throw, and
+    /// no two actors may share a dynamic id (#7).
+    /// </summary>
+    static bool RevealStress(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, Game.PlayerSlots));
+        s.JoinAll(JoinTimeout);
+        var world = s.Bot0.Player.World;
+        // Spots far enough apart that every jump reveals and unreveals scenes and actors.
+        var spots = new List<Vector3D>();
+        foreach (var a in world.Actors.Values.OfType<Actor>().Where(a => a is not DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player && a.Position != null).OrderBy(a => a.GlobalID))
+            if (spots.Count < 6 && spots.All(p => Dist(p, a.Position) > 120f)) spots.Add(new Vector3D(a.Position.X, a.Position.Y, a.Position.Z));
+        if (!Expect(spots.Count >= 4, $"{world.SNO} has spots to jump between ({spots.Count})")) return false;
+        Log.Info($"{s.Bots.Count} bots jumping between {spots.Count} spots of {world.SNO} for {StressTime.TotalSeconds:0} s");
+
+        var exceptions = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        EventHandler<System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs> onException = (_, e) =>
+        {
+            if (Thread.CurrentThread.Name == "bot-reader") return; // the bot's own decoding, not the server
+            var st = new System.Diagnostics.StackTrace(1, false).ToString();
+            if (st.Contains("Npgsql")) return; // the database driver retrying ::1 before 127.0.0.1
+            if (st.Contains("GameServer.GSSystem")) exceptions.Enqueue($"{e.Exception.GetType().Name}: {e.Exception.Message}\n{string.Join("\n", st.Split('\n').Take(6))}");
+        };
+        var warningsBefore = BotLogTarget.WarningCount;
+        var jumps = 0;
+        AppDomain.CurrentDomain.FirstChanceException += onException;
+        try
+        {
+            var stop = DateTime.UtcNow + StressTime;
+            // Per bot, one thread teleports it (server side, as a waypoint does) and one walks it in client
+            // moves, which the server handles on its network threads: two writers on the bot's own map, and
+            // the bots share spots, so each one's moves and reveals also touch the others' maps.
+            var threads = s.Bots.SelectMany(bot => new[]
+            {
+                new Thread(() =>
+                {
+                    var rnd = new Random(bot.Index);
+                    while (DateTime.UtcNow < stop && bot.Client.Connected)
+                    {
+                        var player = bot.Player;
+                        if (player?.World == null) { Thread.Sleep(5); continue; }
+                        try { player.Teleport(spots[rnd.Next(spots.Count)]); Interlocked.Increment(ref jumps); }
+                        catch (Exception ex) { exceptions.Enqueue($"Teleport: {ex}"); }
+                        Thread.Sleep(rnd.Next(0, 10));
+                    }
+                }) { IsBackground = true, Name = $"stress-tp-{bot.Name}" },
+                new Thread(() =>
+                {
+                    var rnd = new Random(100 + bot.Index);
+                    while (DateTime.UtcNow < stop && bot.Client.Connected)
+                    {
+                        var at = bot.Player?.Position;
+                        if (at != null) bot.MoveTo(new Vector3D(at.X + rnd.Next(-15, 16), at.Y + rnd.Next(-15, 16), at.Z));
+                        Thread.Sleep(rnd.Next(1, 6));
+                    }
+                }) { IsBackground = true, Name = $"stress-move-{bot.Name}" },
+            }).ToList();
+            // What the game tick does for every monster that moves or changes: broadcast it to the players
+            // it is revealed to, addressing it by each player's dynamic id.
+            var actors = world.Actors.Values.OfType<Actor>().Where(a => a is not DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player && a.Position != null &&
+                spots.Any(p => Dist(p, a.Position) < 100f)).ToArray();
+            for (var b = 0; b < 2; b++)
+            {
+                var seed = b;
+                threads.Add(new Thread(() =>
+                {
+                    var rnd = new Random(200 + seed);
+                    while (DateTime.UtcNow < stop)
+                    {
+                        var actor = actors[rnd.Next(actors.Length)];
+                        try
+                        {
+                            world.BroadcastIfRevealed(plr => new DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD.ACDTranslateSyncMessage
+                                { ActorId = actor.DynamicID(plr), Position = actor.Position }, actor);
+                            if (rnd.Next(20) == 0) actor.Attributes.BroadcastIfRevealed();
+                        }
+                        catch (Exception ex) { exceptions.Enqueue($"Broadcast: {ex}"); }
+                    }
+                }) { IsBackground = true, Name = $"stress-tick-{seed}" });
+            }
+            Log.Info($"broadcasting {actors.Length} actors near the spots");
+            threads.ForEach(t => t.Start());
+            threads.ForEach(t => t.Join());
+            Thread.Sleep(500); // let the network threads finish the last moves
+        }
+        finally { AppDomain.CurrentDomain.FirstChanceException -= onException; }
+
+        var missing = BotLogTarget.WarningsSince(warningsBefore).Where(w => w.Contains("is not revealed to")).ToArray();
+        foreach (var w in missing.Take(5)) Log.Info($"   {w}");
+        foreach (var e in exceptions.Take(5)) Log.Info($"   {e}");
+        var ok = Expect(jumps > 100, $"the bots jumped {jumps} times");
+        ok &= Expect(missing.Length == 0, $"no actor is used while missing from a player's revealed objects ({missing.Length} warning(s))");
+        ok &= Expect(exceptions.IsEmpty, $"the game logic throws nothing ({exceptions.Count} exception(s))");
+        foreach (var bot in s.Bots)
+        {
+            var player = bot.Player;
+            KeyValuePair<uint, uint>[] revealed;
+            lock (player.RevealSync) revealed = player.RevealedObjects.ToArray();
+            // Scenes and worlds map to their own global id; actors get a dynamic id the client addresses them by.
+            var shared = revealed.Where(kv => kv.Key != kv.Value).GroupBy(kv => kv.Value).Where(g => g.Count() > 1).ToArray();
+            ok &= Expect(shared.Length == 0, $"{bot.Name}: no two of its {revealed.Length} revealed actors share a dynamic id" +
+                (shared.Length == 0 ? "" : $" ({string.Join("; ", shared.Take(3).Select(g => $"{g.Key}: {string.Join(",", g.Select(kv => kv.Key))}"))})"));
+        }
+        ok &= Expect(s.Bots.All(b => b.Client.Connected && b.InWorld), "every bot is still in the game");
+        return ok;
+    }
+
+    static readonly TimeSpan StressTime = TimeSpan.FromSeconds(20);
 
     /// <summary>Walks a bot to a monster: it must take damage from it (eaee302) and be able to hurt it.</summary>
     static bool Combat(Options o)

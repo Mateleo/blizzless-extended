@@ -104,10 +104,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			Attributes.SendChangedMessage(player.InGameClient);
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			return false;
-			//return base.Reveal(player);
+			//return base.OnReveal(player);
 		}
 	}
 }

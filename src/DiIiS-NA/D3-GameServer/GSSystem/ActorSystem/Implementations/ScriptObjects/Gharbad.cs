@@ -18,11 +18,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.Invulnerable] = true;
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
 			NotifyConversation(2);
 
-			if (!base.Reveal(player))
+			if (!base.OnReveal(player))
 				return false;
 
 			return true;

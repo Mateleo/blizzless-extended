@@ -31,9 +31,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		}
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
-			if (!base.Reveal(player)) return false;
+			if (!base.OnReveal(player)) return false;
 
 			var affixGbids = new int[8] { -1, -1, -1, -1, -1, -1, -1, -1 };
 			for (int i = 0; i < AffixList.Count - 1; i++)

@@ -36,7 +36,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
             }
         }
 
-        public override bool Reveal(Player player)
+        protected override bool OnReveal(Player player)
         {
             if (World.SNO == WorldSno.x1_westm_intro)
             {
@@ -64,7 +64,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
                     }
                 }
             }
-            return base.Reveal(player);
+            return base.OnReveal(player);
         }
 
         public override void OnPlayerApproaching(Player player)

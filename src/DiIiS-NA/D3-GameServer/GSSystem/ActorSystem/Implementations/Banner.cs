@@ -48,9 +48,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public int BannerPlayerIndex = 0;
 
-		public override bool Reveal(Player player)
+		protected override bool OnReveal(Player player)
 		{
-            return base.Reveal(player);
+            return base.OnReveal(player);
         }
 
         public override void OnTargeted(Player player, TargetMessage message)
