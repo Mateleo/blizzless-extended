@@ -44,13 +44,15 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `probe` | 0 | Connections that open and close without joining are dropped without an error in the server log |
 | `reveal` | 1 | An actor missing from a player's revealed objects is named in a warning instead of throwing |
 | `revealstress` | 4 | Concurrent teleports, moves and broadcasts finish without missing reveals, duplicate dynamic IDs or game-logic exceptions |
-| `act1` | Solo, then 2 (or solo with `--bots 1`) | Walk to Rumford, clear the gate-defense waves and inn fight, then talk to Leah and report back to Rumford (through Fallen Star step 60) |
+| `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
+| `act1` | Solo, then 2 (or solo with `--bots 1`) | Complete the Fallen Star, including the inn and Wretched Queen fights, and start Rescue Cain |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
 the checkpoint table. `--act1-step 66` starts at the gate-defense checkpoint, `--act1-step 42`
 starts at the Tristram Inn entrance, and `--act1-step 75` starts at the inn fight. Steps `46` and `50`
-start at Leah's follow-up and the return to Rumford, respectively. Give each run a separate `--log`
-file outside the live publish directory.
+start at Leah's follow-up and the return to Rumford, respectively. Steps `60`, `27`, and `55` start at
+the Wretched Mother, Wretched Queen, and Old Tristram waypoint objectives. Give each run a separate
+`--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
 

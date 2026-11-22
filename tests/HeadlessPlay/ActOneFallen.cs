@@ -4,7 +4,10 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace HeadlessPlay;
@@ -23,6 +26,45 @@ internal static class ActOneFallen
         return travelFailure ?? Talk(s, ActorSno._captainrumfoord, 198503, 60);
     }
 
+    public static string KillWretchedMother(Session s) =>
+        ActOne.Fight(s, 27, null, ActorSno._zombiefemale_a_tristramquest_unique);
+
+    public static string KillWretchedQueen(Session s) =>
+        ActOne.Fight(s, 55, null, false, TimeSpan.FromSeconds(100), ActorSno._zombiefemale_unique_wretchedqueen);
+
+    public static string Finish(Session s)
+    {
+        foreach (var bot in s.Bots)
+        {
+            var player = bot.Player;
+            var waypoint = player.World.GetActorBySNO(ActorSno._waypoint_oldtristram);
+            if (waypoint == null) return $"The Old Tristram waypoint is missing from {player.World.SNO}";
+            if (!CampaignNavigation.Approach(s, bot, waypoint.Position, 5f, out var pathFailure))
+                return $"{bot.Name} could not walk to the Old Tristram waypoint: {pathFailure}";
+            if (!s.WaitUntil(() => waypoint.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
+                return $"The Old Tristram waypoint was not revealed to {bot.Name}";
+            if (!waypoint.TryGetDynamicID(player, out var waypointId)) return "The Old Tristram waypoint lost its reveal";
+            var before = bot.Client.MarkInbox();
+            var dropped = Volatile.Read(ref bot.Client.DroppedMessages);
+            if (dropped > 0) Log.Info($"{bot.Name} has evicted {dropped} old messages before the Old Tristram waypoint");
+            bot.Use(-1, waypoint);
+            if (!s.WaitUntil(() => bot.Client.MessagesAfter(before).OfType<ANNDataMessage>()
+                    .Any(m => m.Id == (int)Opcodes.OpenWaypointSelectionWindowMessage && m.ActorID == waypointId),
+                    TimeSpan.FromSeconds(5))) return $"The Old Tristram waypoint did not open for {bot.Name}";
+            if (bot == s.Bot0 && !s.WaitUntil(() => bot.Client.MessagesAfter(before).OfType<QuestCounterMessage>()
+                    .Any(m => m.snoQuest == 87700 && m.StepID == 55 && m.TaskIndex == 0 && m.Checked == 1) &&
+                    s.Game.QuestManager.Quests[87700].Steps[55].Objectives[0].Counter == 1,
+                    TimeSpan.FromSeconds(5))) return "Activating the Old Tristram waypoint did not complete the quest objective";
+            bot.Client.Send(new TryWaypointMessage { ActorDyID = unchecked((int)waypointId), nWaypoint = 0 });
+            if (!s.WaitUntil(() => bot.Client.MessagesAfter(before).OfType<PortedToWaypointMessage>().Any(m => m.LevelAreaSNO == 19947) &&
+                    Session.LevelAreasAt(player.World, player.Position).Contains(19947), TimeSpan.FromSeconds(10)))
+                return $"{bot.Name} did not arrive at the New Tristram waypoint";
+        }
+        if (!s.Bots.Any(bot => bot.Client.Inbox.OfType<WaypointActivatedMessage>().Any(m => m.SNOLevelArea == 91133)))
+            return "No bot decoded the Old Tristram waypoint activation";
+        return Talk(s, ActorSno._captainrumfoord, 198521, 7, 72095);
+    }
+
     internal static string Travel(Session s, WorldSno destination)
     {
         foreach (var bot in s.Bots)
@@ -35,10 +77,10 @@ internal static class ActOneFallen
             if (portal == null) return $"No visible portal from {player.World.SNO} leads to {destination}";
             if (!CampaignNavigation.Approach(s, bot, portal.Position, 5f) || !portal.TryGetDynamicID(player, out _))
                 return $"{bot.Name} could not walk to {portal.SNO}";
-            var before = bot.Client.Inbox.Count;
+            var before = bot.Client.MarkInbox();
             bot.Use(-1, portal);
             if (!s.WaitUntil(() => bot.InWorld && player.World.SNO == destination &&
-                    bot.Client.Inbox.Skip(before).OfType<EnterWorldMessage>().Any(m => m.WorldSNO == (int)destination),
+                    bot.Client.MessagesAfter(before).OfType<EnterWorldMessage>().Any(m => m.WorldSNO == (int)destination),
                     TimeSpan.FromSeconds(10)))
                 return $"{bot.Name} used {portal.SNO} but did not enter {destination}";
             if (player.Attributes[GameAttributes.Loading]) bot.CompleteLoad();
@@ -46,27 +88,30 @@ internal static class ActOneFallen
         return null;
     }
 
-    internal static string Talk(Session s, ActorSno actorSno, int conversation, int nextStep)
+    internal static string Talk(Session s, ActorSno actorSno, int conversation, int nextStep, int nextQuest = 87700)
     {
         var bot = s.Bot0;
         var player = bot.Player;
-        var npc = player.World.GetActorBySNO(actorSno);
-        if (npc == null) return $"{actorSno} is missing from {player.World.SNO}";
-        if (!CampaignNavigation.Approach(s, bot, npc.Position, 5f) ||
-            !s.WaitUntil(() => npc.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
-            return $"{actorSno} is not reachable in {player.World.SNO}";
+        var candidates = player.World.GetActorsBySNO(actorSno).ToArray();
+        var npc = candidates.Where(a => a.Visible && !a.Hidden && !a.Dead)
+            .OrderBy(a => MovementHelpers.GetDistance(player.Position, a.Position)).FirstOrDefault();
+        if (npc == null) return $"No visible {actorSno} in {player.World.SNO} ({candidates.Length} matching actors)";
+        if (!CampaignNavigation.Approach(s, bot, npc.Position, 5f, out var pathFailure))
+            return $"{bot.Name} could not walk from {player.Position} to {actorSno} at {npc.Position}: {pathFailure}";
+        if (!s.WaitUntil(() => npc.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
+            return $"{actorSno} was not revealed to {bot.Name} (visible={npc.Visible}, hidden={npc.Hidden})";
         if (!npc.TryGetDynamicID(player, out var actorId)) return $"{actorSno} lost its reveal";
 
-        var seen = bot.Client.Inbox.Count;
+        var seen = bot.Client.MarkInbox();
         var offered = false;
         var answered = false;
         bot.Use(-1, npc);
         var clock = Stopwatch.StartNew();
         while (clock.Elapsed < TimeSpan.FromSeconds(25) && bot.Client.Connected)
         {
-            foreach (var message in bot.Client.Inbox.ToArray().Skip(seen))
+            foreach (var message in bot.Client.MessagesAfter(seen))
             {
-                seen++;
+                seen = message;
                 if (!offered && message is NPCInteractOptionsMessage menu && menu.ActorID == actorId &&
                     menu.tNPCInteraction.Any(i => i.ConversationSNO == conversation))
                 {
@@ -86,7 +131,7 @@ internal static class ActOneFallen
                     PlayLineParamsId = line.PlayLineParams.LineID,
                 });
             }
-            if (answered && s.Game.CurrentQuest == 87700 && s.Game.CurrentStep == nextStep) return null;
+            if (answered && s.Game.CurrentQuest == nextQuest && s.Game.CurrentStep == nextStep) return null;
             Thread.Sleep(50);
         }
         return answered ? $"{actorSno} replied, but the quest did not advance" : $"{actorSno} did not offer or start conversation {conversation}";

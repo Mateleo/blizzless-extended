@@ -10,24 +10,40 @@ internal static class CampaignNavigation
     const float Cell = 2.5f;
     static readonly (int X, int Y)[] Neighbors = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
-    public static bool Approach(Session session, Bot bot, Vector3D target, float radius)
+    public static bool Approach(Session session, Bot bot, Vector3D target, float radius) =>
+        Approach(session, bot, target, radius, out _);
+
+    public static bool Approach(Session session, Bot bot, Vector3D target, float radius, out string failure)
     {
+        failure = null;
         var player = bot.Player;
         var world = player.World;
         if (MovementHelpers.GetDistance(player.Position, target) <= radius) return true;
-        var path = FindPath(world, player.Position, target, radius);
-        if (path == null) return false;
+        var path = FindPath(world, player.Position, target, radius, out var visited);
+        if (path == null)
+        {
+            failure = $"no walkable route after checking {visited} cells";
+            return false;
+        }
         foreach (var point in path)
         {
-            if (!bot.Client.Connected || bot.Player.World != world || bot.Player.Dead) return false;
+            if (!bot.Client.Connected || bot.Player.World != world || bot.Player.Dead)
+            {
+                failure = "bot left the world or died during the walk";
+                return false;
+            }
             bot.MoveTo(point);
             if (!session.WaitUntil(() => bot.Player.World == world &&
-                    MovementHelpers.GetDistance(bot.Player.Position, point) < 0.5f, TimeSpan.FromSeconds(2))) return false;
+                    MovementHelpers.GetDistance(bot.Player.Position, point) < 0.5f, TimeSpan.FromSeconds(2)))
+            {
+                failure = $"movement to {point} was not applied";
+                return false;
+            }
         }
         return MovementHelpers.GetDistance(bot.Player.Position, target) <= radius;
     }
 
-    static List<Vector3D> FindPath(World world, Vector3D start, Vector3D target, float radius)
+    static List<Vector3D> FindPath(World world, Vector3D start, Vector3D target, float radius, out int checkedCells)
     {
         (int X, int Y) CellAt(Vector3D point) => ((int)MathF.Floor(point.X / Cell), (int)MathF.Floor(point.Y / Cell));
         Vector3D Position((int X, int Y) cell) => new((cell.X + 0.5f) * Cell, (cell.Y + 0.5f) * Cell, start.Z);
@@ -41,7 +57,8 @@ internal static class CampaignNavigation
         var distances = new Dictionary<(int X, int Y), int> { [origin] = 0 };
         var previous = new Dictionary<(int X, int Y), (int X, int Y)>();
         queue.Enqueue(origin, Heuristic(origin));
-        while (queue.TryDequeue(out var current, out _) && visited.Count < 18000)
+        var budget = Heuristic(origin) > 250f ? 100000 : 18000;
+        while (queue.TryDequeue(out var current, out _) && visited.Count < budget)
         {
             if (!visited.Add(current)) continue;
             var p = current == origin ? start : Position(current);
@@ -54,6 +71,7 @@ internal static class CampaignNavigation
                     current = previous[current];
                 }
                 path.Reverse();
+                checkedCells = visited.Count;
                 return path;
             }
             foreach (var (x, y) in Neighbors)
@@ -66,9 +84,10 @@ internal static class CampaignNavigation
                 if (!Walkable(mid) || !Walkable(end)) continue;
                 distances[next] = distance;
                 previous[next] = current;
-                queue.Enqueue(next, distance * Cell + Heuristic(next));
+                queue.Enqueue(next, distance * Cell + 1.5f * Heuristic(next));
             }
         }
+        checkedCells = visited.Count;
         return null;
     }
 }

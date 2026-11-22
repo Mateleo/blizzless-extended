@@ -12,6 +12,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using DiIiS_NA.LoginServer.Battle;
 using DiIiS_NA.LoginServer.ChannelSystem;
@@ -34,11 +35,25 @@ public static class Scenarios
         ["full"] = Full,
         ["reveal"] = Reveal,
         ["revealstress"] = RevealStress,
+        ["questresume"] = QuestResume,
         ["act1"] = ActOne.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
     static readonly GameAttributeF HpCur = GameAttributes.Hitpoints_Cur, HpMax = GameAttributes.Hitpoints_Max_Total;
+
+    static bool QuestResume(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 0, quest: 87700, step: 26, level: 1);
+        s.JoinAll(JoinTimeout);
+        var game = s.Game;
+        var resumed = Expect(game.CurrentQuest == 72095 && game.CurrentStep == 7 &&
+                game.QuestManager.Quests[87700].Completed && !game.QuestManager.Quests[72095].Completed,
+            $"completed Fallen Star resumes at Rescue Cain 72095/7 (actual {game.CurrentQuest}/{game.CurrentStep})");
+        return resumed && Expect(s.WaitUntil(() => s.Bot0.Client.Inbox.OfType<QuestUpdateMessage>()
+                .Any(m => m.snoQuest == 72095 && m.StepID == 7), TimeSpan.FromSeconds(5)),
+            "the resumed bot receives the Rescue Cain checkpoint");
+    }
 
     /// <summary>Join over the wire, enter the world, receive ticks and the hero's own actor.</summary>
     static bool Smoke(Options o)
@@ -102,10 +117,10 @@ public static class Scenarios
             var info = infos[i];
             if (info.SNOWorld == -1) continue;
             var expectWorld = (WorldSno)info.SNOWorld;
-            var before = bot.Client.Inbox.Count;
+            var before = bot.Client.MarkInbox();
             bot.Client.Send(new TryWaypointMessage { Id = (int)Opcodes.TryWaypointMessage, ActorDyID = 0, nWaypoint = i });
             var arrived = s.WaitUntil(() =>
-                    bot.Client.Inbox.Skip(before).Any(m => m.GetType().Name == "PortedToWaypointMessage") &&
+                    bot.Client.MessagesAfter(before).OfType<PortedToWaypointMessage>().Any() &&
                     bot.Player.World?.SNO == expectWorld && !bot.Player.BetweenWorlds,
                 TimeSpan.FromSeconds(60));
             var player = bot.Player;
@@ -124,9 +139,9 @@ public static class Scenarios
         var first = infos.FirstOrDefault();
         if (first != null && first.SNOWorld != -1)
         {
-            var before = bot.Client.Inbox.Count;
+            var before = bot.Client.MarkInbox();
             bot.Client.Send(new DWordDataMessage((int)Opcodes.TeleportToWaypoint) { Field0 = 0 });
-            idsOk &= Expect(s.WaitUntil(() => bot.Client.Inbox.Skip(before).OfType<PortedToWaypointMessage>()
+            idsOk &= Expect(s.WaitUntil(() => bot.Client.MessagesAfter(before).OfType<PortedToWaypointMessage>()
                         .Any(m => m.LevelAreaSNO == first.SNOLevelArea) &&
                         bot.Player.World?.SNO == (WorldSno)first.SNOWorld &&
                         Session.LevelAreasAt(bot.Player.World, bot.Player.Position).Contains(first.SNOLevelArea), TimeSpan.FromSeconds(10)),

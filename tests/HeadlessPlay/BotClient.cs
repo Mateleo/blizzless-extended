@@ -20,7 +20,7 @@ public sealed class BotClient : IDisposable
 
     public readonly ConcurrentDictionary<string, int> Received = new();
     public readonly ConcurrentQueue<GameMessage> Inbox = new();
-    public int Packets, UndecodedPackets, BytesIn;
+    public int Packets, UndecodedPackets, BytesIn, DroppedMessages;
     public string CloseReason;
     public bool Connected => !_closed;
 
@@ -62,6 +62,16 @@ public sealed class BotClient : IDisposable
             Thread.Sleep(20);
         }
         return null;
+    }
+
+    public GameMessage MarkInbox() => Inbox.LastOrDefault();
+
+    public IEnumerable<GameMessage> MessagesAfter(GameMessage mark)
+    {
+        var snapshot = Inbox.ToArray();
+        // If the queue has evicted the mark, every retained message is newer.
+        var index = Array.FindIndex(snapshot, message => ReferenceEquals(message, mark));
+        return snapshot.Skip(index + 1);
     }
 
     void ReadLoop()
@@ -116,7 +126,7 @@ public sealed class BotClient : IDisposable
                 if (message is not DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Tick.GameTickMessage)
                 {
                     Inbox.Enqueue(message);
-                    while (Inbox.Count > 20000) Inbox.TryDequeue(out _);
+                    while (Inbox.Count > 20000 && Inbox.TryDequeue(out _)) Interlocked.Increment(ref DroppedMessages);
                 }
             }
         }

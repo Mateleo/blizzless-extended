@@ -1,6 +1,6 @@
 # Headless Act I checkpoints — 2026-11-22
 
-Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a throwaway account database and no harness teleport shortcuts. These results cover The Fallen Star through step 60, not a full Act I playthrough.
+Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a throwaway account database and no harness teleport shortcuts. Solo and two-bot runs completed The Fallen Star and reached the start of Rescue Cain, not the end of Act I.
 
 | Quest / step | Bots | Result | Time (s) | Detail |
 | --- | ---: | --- | ---: | --- |
@@ -23,4 +23,10 @@ Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a thro
 | 87700/50 → 60 | 2 | PASS | 19.8 | Both bots returned through the inn door before Rumford advanced the quest. |
 | 87700/46 → 50, direct start | 1 | PASS | 3.9 | Entered the inn before speaking to Leah. |
 | 87700/46 → 50, direct start | 2 | PASS | 5.9 | Both bots entered the inn before speaking to Leah. |
-| 87700/60 → Act II | — | NOT RUN | — | Later Act I checkpoints are not covered. |
+| 87700/60 → 27 | 1 | PASS | 3.0 | Killed the first Wretched Mother. |
+| 87700/60 → 27 | 2 | PASS | 20.4 | Killed the first Wretched Mother. |
+| 87700/27 → 55 | 1 | PASS | 32.4 | Walked to and killed the Wretched Queen. |
+| 87700/27 → 55 | 2 | PASS | 64.6 | Walked to and killed the Wretched Queen. |
+| 87700/55 → 72095/7 | 1 | PASS | 2.4 | Activated Old Tristram, used the New Tristram waypoint, and spoke to Rumford. |
+| 87700/55 → 72095/7 | 2 | PASS | 3.8 | Both bots returned by waypoint after inbox eviction; Rumford started Rescue Cain. |
+| 72095/7 → Act II | — | NOT RUN | — | Later checkpoints are not covered. |

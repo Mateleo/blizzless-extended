@@ -26,16 +26,16 @@ internal static class ActOneInn
         if (!CampaignNavigation.Approach(s, leader, leah.Position, 5f) || !leah.TryGetDynamicID(leader.Player, out var actorId))
             return "Leah is not reachable in the inn";
 
-        var seen = leader.Client.Inbox.Count;
+        var seen = leader.Client.MarkInbox();
         leader.Use(-1, leah);
         var offered = false;
         var answered = false;
         var clock = Stopwatch.StartNew();
         while (clock.Elapsed < TimeSpan.FromSeconds(25) && leader.Client.Connected)
         {
-            foreach (var message in leader.Client.Inbox.ToArray().Skip(seen))
+            foreach (var message in leader.Client.MessagesAfter(seen))
             {
-                seen++;
+                seen = message;
                 if (!offered && message is NPCInteractOptionsMessage menu && menu.ActorID == actorId &&
                     menu.tNPCInteraction.Any(i => i.ConversationSNO == LeahIntro))
                 {
@@ -57,7 +57,7 @@ internal static class ActOneInn
         if (s.Game.CurrentQuest != 87700 || s.Game.CurrentStep != 75)
             return $"Unexpected start: {s.Game.CurrentQuest}/{s.Game.CurrentStep}";
         var leader = s.Bot0;
-        var seen = leader.Client.Inbox.Count;
+        var seen = leader.Client.MarkInbox();
         var travelFailure = VisitInn(s);
         if (travelFailure != null) return travelFailure;
         var answered = false;
@@ -69,9 +69,9 @@ internal static class ActOneInn
         }
         var failure = ActOne.Fight(s, 46, () =>
         {
-            foreach (var message in leader.Client.Inbox.ToArray().Skip(seen))
+            foreach (var message in leader.Client.MessagesAfter(seen))
             {
-                seen++;
+                seen = message;
                 if (message is not PlayConvLineMessage line || line.PlayLineParams.SNOConversation != 151156) continue;
                 answered = true;
                 Advance(leader, line);
@@ -92,10 +92,10 @@ internal static class ActOneInn
             if (portal == null) return "No visible portal leads to the Tristram Inn";
             if (!CampaignNavigation.Approach(s, bot, portal.Position, 5f) || !portal.TryGetDynamicID(player, out _))
                 return $"{bot.Name} could not walk to the inn door";
-            var before = bot.Client.Inbox.Count;
+            var before = bot.Client.MarkInbox();
             bot.Use(-1, portal);
             if (!s.WaitUntil(() => bot.InWorld && player.World.SNO == WorldSno.trout_tristram_inn &&
-                    bot.Client.Inbox.Skip(before).OfType<EnterWorldMessage>().Any(m => m.WorldSNO == (int)WorldSno.trout_tristram_inn),
+                    bot.Client.MessagesAfter(before).OfType<EnterWorldMessage>().Any(m => m.WorldSNO == (int)WorldSno.trout_tristram_inn),
                     TimeSpan.FromSeconds(10)))
                 return $"{bot.Name} used {portal.SNO} but did not enter the inn";
             if (player.Attributes[GameAttributes.Loading]) bot.CompleteLoad();

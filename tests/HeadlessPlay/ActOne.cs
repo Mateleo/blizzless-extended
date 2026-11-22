@@ -30,12 +30,17 @@ internal static class ActOne
                     "The party entered the inn and Leah advanced the quest")) continue;
             if (options.ActOneStep is -1 or 66 or 42 or 75 && !Check("87700/75 → 46", count, () => ActOneInn.ClearZombies(s),
                     "Cleared the inn and heard the barkeep's response")) continue;
-            if (options.ActOneStep != 50 && !Check("87700/46 → 50", count, () => ActOneFallen.ReassureLeah(s),
+            if (options.ActOneStep is -1 or 66 or 42 or 75 or 46 && !Check("87700/46 → 50", count, () => ActOneFallen.ReassureLeah(s),
                     "Leah's follow-up conversation advanced the quest")) continue;
-            Check("87700/50 → 60", count, () => ActOneFallen.ReportToRumford(s),
-                "Returned to town and received Rumford's wretched mother objective");
+            if (options.ActOneStep is -1 or 66 or 42 or 75 or 46 or 50 && !Check("87700/50 → 60", count,
+                    () => ActOneFallen.ReportToRumford(s), "Returned to town and received Rumford's wretched mother objective")) continue;
+            if (options.ActOneStep is not (27 or 55) && !Check("87700/60 → 27", count, () => ActOneFallen.KillWretchedMother(s),
+                    "Killed the first Wretched Mother")) continue;
+            if (options.ActOneStep != 55 && !Check("87700/27 → 55", count, () => ActOneFallen.KillWretchedQueen(s),
+                    "Killed the Wretched Queen")) continue;
+            Check("87700/55 → 72095/7", count, () => ActOneFallen.Finish(s), "Rumford started Rescue Cain");
         }
-        rows.Add("| 87700/60 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
+        rows.Add("| 72095/7 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
         foreach (var row in rows) Log.Info(row);
         if (options.ActOneReport != null) File.WriteAllLines(options.ActOneReport, rows);
         return passed;
@@ -66,15 +71,15 @@ internal static class ActOne
         if (!s.WaitUntil(() => rumford.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
             return "Captain Rumford is not revealed";
 
-        var seen = bot.Client.Inbox.Count;
+        var seen = bot.Client.MarkInbox();
         bot.Use(-1, rumford);
         var answered = false;
         var limit = Stopwatch.StartNew();
         while (limit.Elapsed < TimeSpan.FromSeconds(25) && bot.Client.Connected)
         {
-            foreach (var message in bot.Client.Inbox.ToArray().Skip(seen))
+            foreach (var message in bot.Client.MessagesAfter(seen))
             {
-                seen++;
+                seen = message;
                 if (message is not PlayConvLineMessage line || line.PlayLineParams.SNOConversation != GateIntro) continue;
                 answered = true;
                 bot.Client.Send(new AdvanceConvMessage
@@ -105,7 +110,10 @@ internal static class ActOne
         return Fight(s, 42, null, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
     }
 
-    internal static string Fight(Session s, int nextStep, Action update, params ActorSno[] targets)
+    internal static string Fight(Session s, int nextStep, Action update, params ActorSno[] targets) =>
+        Fight(s, nextStep, update, true, TimeSpan.FromSeconds(40), targets);
+
+    internal static string Fight(Session s, int nextStep, Action update, bool requireQuestMarker, TimeSpan timeout, params ActorSno[] targets)
     {
         var bots = s.Bots;
         var world = s.Bot0.Player.World;
@@ -114,12 +122,14 @@ internal static class ActOne
         var lastPotion = new TimeSpan[bots.Count];
         Array.Fill(lastPotion, TimeSpan.FromSeconds(-30));
         var swings = 0;
-        while (clock.Elapsed < TimeSpan.FromSeconds(40))
+        string blocked = null;
+        while (clock.Elapsed < timeout)
         {
             update?.Invoke();
             if (s.Game.CurrentQuest == FallenStar && s.Game.CurrentStep == nextStep) return null;
             var mobs = world.GetActorsBySNO(targets)
-                .OfType<Monster>().Where(m => !m.Dead && m.Attributes[GameAttributes.Quest_Monster] && !m.Attributes[GameAttributes.God]).ToArray();
+                .OfType<Monster>().Where(m => !m.Dead && (!requireQuestMarker || m.Attributes[GameAttributes.Quest_Monster]) &&
+                    !m.Attributes[GameAttributes.God]).ToArray();
             foreach (var monster in mobs) seen.Add(monster.GlobalID);
             for (var i = 0; i < bots.Count; i++)
             {
@@ -134,7 +144,16 @@ internal static class ActOne
                     bot.Use(30211, null);
                     lastPotion[i] = clock.Elapsed;
                 }
-                if (!CampaignNavigation.Approach(s, bot, monster.Position, 5f) || !monster.TryGetDynamicID(player, out _)) continue;
+                if (!CampaignNavigation.Approach(s, bot, monster.Position, 5f, out var pathFailure))
+                {
+                    blocked = $"{bot.Name} could not walk from {player.Position} to {monster.SNO} at {monster.Position}: {pathFailure}";
+                    continue;
+                }
+                if (!monster.TryGetDynamicID(player, out _))
+                {
+                    blocked = $"{monster.SNO} at {monster.Position} was not revealed to {bot.Name} (visible={monster.Visible}, hidden={monster.Hidden})";
+                    continue;
+                }
                 var slots = player.SkillSet.HotBarSkills;
                 var power = slots.Length > 1 && swings % 3 == 2 && slots[1].SNOSkill > 0 ? slots[1].SNOSkill : slots[0].SNOSkill;
                 bot.Use(power, monster);
@@ -142,6 +161,7 @@ internal static class ActOne
             }
             Thread.Sleep(200);
         }
-        return $"Still at {s.Game.CurrentQuest}/{s.Game.CurrentStep}: saw {seen.Count} vulnerable quest monsters and sent {swings} attacks";
+        return $"Still at {s.Game.CurrentQuest}/{s.Game.CurrentStep}: saw {seen.Count} vulnerable targets and sent {swings} attacks" +
+            (blocked == null ? "" : $"; {blocked}");
     }
 }
