@@ -9,13 +9,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
 	public class RareMinion : Monster
 	{
+		protected override float WeaponDamageMultiplier => 1.5f;
+
 		public RareMinion(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
 			Attributes[GameAttributes.Hitpoints_Max] *= 3.0f;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max];
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] *= 1.5f;
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] *= 1.5f;
 
 			//MonsterAffixGenerator.Generate(this, this.World.Game.Difficulty + 1);
 		}

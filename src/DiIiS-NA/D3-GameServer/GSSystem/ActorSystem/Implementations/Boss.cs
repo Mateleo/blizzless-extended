@@ -66,6 +66,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger(nameof(Boss));
 
+		protected override float WeaponDamageMultiplier => GameModsConfig.Instance.Boss.DamageMultiplier;
+
 		public Boss(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
@@ -75,8 +77,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.using_Bossbar] = true;
 			Attributes[GameAttributes.InBossEncounter] = true;
 			Attributes[GameAttributes.Hitpoints_Max] *= GameModsConfig.Instance.Boss.HealthMultiplier;
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] *= GameModsConfig.Instance.Boss.DamageMultiplier;
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] *= GameModsConfig.Instance.Boss.DamageMultiplier;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
 			Attributes[GameAttributes.TeamID] = 10;
 

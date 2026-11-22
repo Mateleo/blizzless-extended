@@ -14,6 +14,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	)]
 	public class Goblin : Monster
 	{
+		protected override float WeaponDamageMultiplier => 0f;
+
 		public Goblin(World world, ActorSno sno, TagMap tags)//, int level = 1)
 			: base(world, sno, tags)
 		{
@@ -25,8 +27,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.Hitpoints_Max] *= 3f;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
 			//this.Attributes[GameAttribute.Immune_To_Charm] = true;
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] = 0f;
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 0f;
 			//(this.Brain as MonsterBrain).AddPresetPower(54055); //TreasureGoblinPause
 			(Brain as MonsterBrain).AddPresetPower(105371); //TreasureGoblin_Escape
 		}

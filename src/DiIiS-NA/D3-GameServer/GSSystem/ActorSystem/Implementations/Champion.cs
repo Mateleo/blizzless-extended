@@ -13,13 +13,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		private int NamePrefix = -1;
 		private int NameSuffix = -1;
 
+		protected override float WeaponDamageMultiplier => 2.5f;
+
 		public Champion(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
 			Attributes[GameAttributes.Hitpoints_Max] *= 4.0f;
 			Attributes[GameAttributes.Immune_To_Charm] = true;
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] *= 2.5f;
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] *= 2.5f;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
 			//MonsterAffixGenerator.Generate(this, this.World.Game.Difficulty + 1);
 			Attributes[GameAttributes.Movement_Scalar] = Attributes[GameAttributes.Movement_Scalar] * 0.5f;

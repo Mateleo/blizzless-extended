@@ -1298,9 +1298,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				var handicapLevels = (GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][256027].Data;
 				HpModifier = handicapLevels.HandicapLevelTables[diff].HPMod * GameModsConfig.Instance.Rate.HealthByDifficulty[Difficulty] 
 				                                                            * GameModsConfig.Instance.Monster.HealthMultiplier;
-				DmgModifier = handicapLevels.HandicapLevelTables[diff].DmgMod 
-				              * GameModsConfig.Instance.Rate.GetDamageByDifficulty(diff)
-				              * GameModsConfig.Instance.Monster.DamageMultiplier;
+				var damageModifier = handicapLevels.HandicapLevelTables[diff].DmgMod;
+				// The installed data uses zero for Normal's baseline instead of an explicit 1.
+				if (Difficulty == 0 && damageModifier == 0f)
+					damageModifier = 1f;
+				DmgModifier = damageModifier * GameModsConfig.Instance.Rate.GetDamageByDifficulty(Difficulty)
+					* GameModsConfig.Instance.Monster.DamageMultiplier;
 				XpModifier = (1f + handicapLevels.HandicapLevelTables[diff].XPMod) * GameModsConfig.Instance.Rate.Experience;
 				GoldModifier = (1f + handicapLevels.HandicapLevelTables[diff].GoldMod * GameModsConfig.Instance.Rate.Gold);
 			}

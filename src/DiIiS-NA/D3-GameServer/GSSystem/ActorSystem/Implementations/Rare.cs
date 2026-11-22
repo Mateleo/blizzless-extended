@@ -9,14 +9,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
 	public class Rare : Monster
 	{
+		protected override float WeaponDamageMultiplier => 3.5f;
+
 		public Rare(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
 			Attributes[GameAttributes.Hitpoints_Max] *= 5f;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total]; 
 			Attributes[GameAttributes.Immune_To_Charm] = true;
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] *= 3.5f;
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] *= 3.5f;
 			Attributes[GameAttributes.Movement_Scalar] = Attributes[GameAttributes.Movement_Scalar] * 0.5f;
 			Attributes[GameAttributes.Run_Speed_Granted] = Attributes[GameAttributes.Run_Speed_Granted] * 0.5f;
 			Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= 20f;
