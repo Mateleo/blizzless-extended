@@ -140,6 +140,11 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 			//var gameFound = JoinClient.GameChannel as GamesSystem.GameDescriptor;
 			var gameFound = GamesSystem.GameFactoryManager.FindPlayerGame(client);
+			if (gameFound != null && !GamesSystem.GameFactoryManager.HasFreePlayerSlot(gameFound))
+			{
+				GamesSystem.GameFactoryManager.SendGameFull(JoinClient, 0);
+				return;
+			}
 			//var clients = (from player in request.Options.PlayerList select GameAccountManager.GetAccountByPersistentID(player.GameAccount.Id) into gameAccount where gameFound != null select gameAccount.LoggedInClient).ToList();
 			List<BattleClient> clients = new List<BattleClient>() { JoinClient };
 			

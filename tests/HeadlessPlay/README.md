@@ -12,7 +12,7 @@ What is real and what is stubbed:
 | Game server listener, `GameClient` parsing, game loop, worlds, actors, powers, quests | Real (production code) |
 | Game creation | Real `GsBackend` handling the same `diiiscg` message the battle server sends |
 | Battle server (BGS, login, matchmaking) | Stub: `FakeBattleBackend` on a private port records what the game server reports |
-| Battle.net session (`GameClient.BnetClient`) | A real `BattleClient` on a null channel that is never active, so its RPCs are dropped |
+| Battle.net session (`GameClient.BnetClient`) | A `BattleClient` on a null channel that is never active; the notifications sent to it are recorded (`Bot.Bnet`) instead of written |
 | Account database | A throwaway database (`diiis_headless` by default); `--fresh` recreates it |
 | Game data | The installed CASC data (`--game`) |
 
@@ -39,7 +39,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `waypoints` | 1 | Every waypoint of the act through `TryWaypointMessage` lands in the waypoint's world and level area |
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster HP scales with party size and keeps injuries; leaving is clean |
 | `rejoin` | 2 | Leave and rejoin the same game 8 times; the host is told about the returning player each time, and the returning player's index stays in 0-3 |
-| `full` | 5 | Four players take slots 0-3 and a fifth connection is refused |
+| `full` | 5 | Four players take slots 0-3; a fifth connection is refused and its battle.net session gets matchmaking result 31003 (game full); matchmaking stops offering the game until a slot frees up |
 | `combat` | 1 | A nearby monster hurts the hero and the hero's primary attack hurts it |
 | `probe` | 0 | Connections that open and close without joining are dropped without an error in the server log |
 | `reveal` | 1 | An actor missing from a player's revealed objects is named in a warning instead of throwing |

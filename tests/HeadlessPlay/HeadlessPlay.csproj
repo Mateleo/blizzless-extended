@@ -10,5 +10,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/DiIiS-NA/Blizzless.csproj" />
     <Reference Include="WatsonTcp"><HintPath>../../src/DiIiS-NA/libs/WatsonTcp.dll</HintPath></Reference>
+    <Reference Include="Google.ProtocolBuffers"><HintPath>../../src/DiIiS-NA/libs/Google.ProtocolBuffers.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

@@ -7,13 +7,43 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.Extensions;
+using DiIiS_NA.LoginServer.Base;
 
 namespace DiIiS_NA.LoginServer.GamesSystem
 {
 	public static class GameFactoryManager
 	{
+		private static readonly Logger Logger = LogManager.CreateLogger();
 		private static readonly Dictionary<ulong, GameDescriptor> GameCreators =
 			new Dictionary<ulong, GameDescriptor>();
+
+		/// <summary>
+		/// Matchmaking result for a full game: the 2.8.0 client names bnet error 31003
+		/// ERROR_MATCHMAKING_SERVER_GAME_FULL.
+		/// </summary>
+		public const uint ErrorGameFull = 31003;
+
+		/// <summary>
+		/// Whether another player fits in the game: the players the game server reported joining, and the
+		/// game server's own count (with players still joining) when it runs in this process.
+		/// </summary>
+		public static bool HasFreePlayerSlot(GameDescriptor game)
+		{
+			if (game.PlayersCount >= GameServer.GSSystem.GameSystem.Game.PlayerSlots) return false;
+			var running = GameServer.GSSystem.GameSystem.GameManager.GetGameById((int)game.DynamicId);
+			return running == null || running.HasFreePlayerSlot();
+		}
+
+		/// <summary>Answers a join with "game full" instead of the game server's address.</summary>
+		public static void SendGameFull(BattleClient client, ulong requestId)
+		{
+			Logger.Warn("Game is full, refusing the join of {0}", client.Account?.GameAccount?.CurrentToon?.Name);
+			var notification = MatchmakingResultNotification.CreateBuilder()
+				.SetRequestId(RequestId.CreateBuilder().SetId(requestId))
+				.SetResult(ErrorGameFull)
+				.Build();
+			client.MakeRpc(lid => GameRequestListener.CreateStub(client).OnMatchmakingResult(new HandlerController { ListenerId = lid }, notification, callback => { }));
+		}
 
 		public static int GamesOnline
 		{
@@ -131,7 +161,7 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 		{
 			GameDescriptor taggame = null;
 			foreach (GameDescriptor game in GameCreators.Values)
-				if (game.PlayersCount > 0 && game.PlayersCount < 8)
+				if (game.PlayersCount > 0 && HasFreePlayerSlot(game))
 					if (game.Owner.GameTeamTag == GameTag)
 						taggame = game;
 
@@ -181,7 +211,7 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			List<GameDescriptor> matches = new List<GameDescriptor>();
 			foreach (GameDescriptor game in GameCreators.Values)
 			{
-				if (game.PlayersCount > 0 && game.Public && game.PlayersCount < 50)
+				if (game.PlayersCount > 0 && game.Public && HasFreePlayerSlot(game))
 				{
 					{
 

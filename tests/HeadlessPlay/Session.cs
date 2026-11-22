@@ -18,6 +18,8 @@ public sealed class Bot
     public readonly Toon Toon;
     public readonly Game Game;
     public BotClient Client { get; private set; }
+    /// <summary>The bot's battle.net session; records what the servers notify it of.</summary>
+    public OfflineBattleClient.RecordingBattleClient Bnet { get; private set; }
     public Bot(int index, Toon toon, Game game) { Index = index; Toon = toon; Game = game; }
 
     public Player Player => Game.Players.Values.FirstOrDefault(p => p.Toon.PersistentID == Toon.PersistentID);
@@ -27,7 +29,7 @@ public sealed class Bot
 
     public void Join(int port)
     {
-        OfflineBattleClient.LogIn(Toon);
+        Bnet = OfflineBattleClient.LogIn(Toon);
         Client = new BotClient(port);
         Client.Join(Toon.D3EntityId.IdLow, Game.GameId);
     }

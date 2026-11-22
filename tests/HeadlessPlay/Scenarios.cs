@@ -1,3 +1,7 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using bgs.protocol.matchmaking.v1;
+using D3.OnlineService;
 using DiIiS_NA.Core.MPQ;
 using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
@@ -8,6 +12,9 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
+using DiIiS_NA.LoginServer.Battle;
+using DiIiS_NA.LoginServer.ChannelSystem;
+using DiIiS_NA.LoginServer.GamesSystem;
 
 namespace HeadlessPlay;
 
@@ -224,7 +231,8 @@ public static class Scenarios
 
     /// <summary>
     /// A game has four player slots: the four who join take slots 0-3, and a fifth connection is
-    /// refused instead of sharing someone else's index (#1).
+    /// refused instead of sharing someone else's index (#1). Battle.net matchmaking does not offer the
+    /// full game, and a fifth player who reaches the game server anyway is told the game is full (#6).
     /// </summary>
     static bool Full(Options o)
     {
@@ -240,8 +248,68 @@ public static class Scenarios
         ok &= Expect(extra.Player == null, "the fifth player never becomes a player of the game");
         ok &= Expect(s.Game.Players.Count == Game.PlayerSlots, $"the game keeps its {Game.PlayerSlots} players ({s.Game.Players.Count})");
         ok &= Expect(s.Bots.Take(Game.PlayerSlots).All(b => b.Client.Connected && b.InWorld), "the players who joined stay in the game");
+        ok &= Expect(s.WaitUntil(() => extra.Bnet.MatchmakingResults.Contains(GameFactoryManager.ErrorGameFull), TimeSpan.FromSeconds(5)),
+            $"the fifth player's battle.net session is told the game is full (matchmaking results [{string.Join(",", extra.Bnet.MatchmakingResults)}], want {GameFactoryManager.ErrorGameFull})");
+
+        // Battle.net's view of the game, with the player count the game server reported (gpj/gpl).
+        const string tag = "headless-full";
+        var descriptor = Matchmade(s, s.Bot0.Bnet, tag);
+        try
+        {
+            ok &= Expect(!OfferedGames(s.Game).Contains(descriptor), $"matchmaking does not offer the full game to a public join ({descriptor.PlayersCount} players)");
+            ok &= Expect(TagGame(tag) == null, "matchmaking does not send a team tag to the full game");
+            var leaver = s.Bots[Game.PlayerSlots - 1];
+            leaver.Leave();
+            ok &= Expect(s.WaitUntil(() => s.Game.Players.Count == Game.PlayerSlots - 1, TimeSpan.FromSeconds(10)), $"{leaver.Name} leaves");
+            descriptor.PlayersCount = s.Game.Players.Count;
+            ok &= Expect(OfferedGames(s.Game).Contains(descriptor), $"with a free slot, matchmaking offers the game again ({descriptor.PlayersCount} players)");
+            ok &= Expect(TagGame(tag) == descriptor, "with a free slot, the team tag finds the game again");
+        }
+        finally
+        {
+            GameFactoryManager.DeleteGame(descriptor.DynamicId);
+            s.Bot0.Bnet.GameTeamTag = "";
+        }
         return ok;
     }
+
+    const BindingFlags PrivateStatic = BindingFlags.NonPublic | BindingFlags.Static;
+
+    /// <summary>Registers the session's game with battle.net matchmaking, as GameFactoryManager.CreateGame does after a lobby creates it.</summary>
+    static GameDescriptor Matchmade(Session s, BattleClient owner, string tag)
+    {
+        var d = (GameDescriptor)RuntimeHelpers.GetUninitializedObject(typeof(GameDescriptor));
+        d.DynamicId = (ulong)s.Game.GameId; // StartGame creates the game server's game with this id
+        d.Public = true;
+        d.PlayersCount = s.Game.Players.Count;
+        typeof(GameDescriptor).GetProperty(nameof(GameDescriptor.GameCreateParams))!.SetValue(d, CreateParams(s.Game));
+        typeof(Channel).GetProperty(nameof(Channel.Owner))!.SetValue(d, owner);
+        owner.GameTeamTag = tag;
+        var creators = (Dictionary<ulong, GameDescriptor>)typeof(GameFactoryManager).GetField("GameCreators", PrivateStatic)!.GetValue(null);
+        creators[d.DynamicId] = d;
+        return d;
+    }
+
+    static GameCreateParams CreateParams(Game g) => GameCreateParams.CreateBuilder()
+        .SetCampaignOrAdventureMode(CampaignOrAdventureModeCreateParams.CreateBuilder()
+            .SetAct(g.CurrentAct).SetHandicapLevel(g.Difficulty).SetSnoQuest(g.CurrentQuest).SetQuestStepId(g.DestinationEnterQuestStep).BuildPartial())
+        .SetGameType(1).SetCreationFlags(256) // campaign, public
+        .BuildPartial();
+
+    /// <summary>The games matchmaking would put a "find" request for the same act, quest and difficulty into.</summary>
+    static List<GameDescriptor> OfferedGames(Game g)
+    {
+        var parameters = bgs.protocol.v2.Attribute.CreateBuilder().SetName("GameCreateParams")
+            .SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetBlobValue(CreateParams(g).ToByteString()).BuildPartial()).BuildPartial();
+        var request = QueueMatchmakingRequest.CreateBuilder().SetOptions(GameMatchmakingOptions.CreateBuilder()
+            .SetCreationProperties(GameCreationProperties.CreateBuilder().AddAttribute(parameters).BuildPartial())
+            .SetMatchmakerFilter(GameMatchmakerFilter.CreateBuilder().BuildPartial())
+            .BuildPartial()).BuildPartial();
+        return (List<GameDescriptor>)typeof(GameFactoryManager).GetMethod("FindMatchingGames", PrivateStatic)!.Invoke(null, new object[] { request });
+    }
+
+    static GameDescriptor TagGame(string tag) =>
+        (GameDescriptor)typeof(GameFactoryManager).GetMethod("FindTagGame", PrivateStatic)!.Invoke(null, new object[] { tag });
 
     /// <summary>
     /// Revealing and unrevealing an actor race on the player's RevealedObjects, so an actor can be
