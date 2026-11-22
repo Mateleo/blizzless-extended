@@ -36,6 +36,27 @@ static class MonsterHealthChecks
                 throw new InvalidOperationException($"Hard difficulty lost its health scaling: HP {hardHealth}.");
         });
 
+        check("Party resizing preserves the monster's health percentage", () =>
+        {
+            var (fixture, monster) = Create();
+            fixture.Game.SetDifficulty(0);
+            monster.UpdateStats();
+            var soloHp = monster.Attributes[GameAttributes.Hitpoints_Max_Total];
+            monster.Attributes[GameAttributes.Hitpoints_Cur] = soloHp / 2f;
+            var resize = typeof(Monster).GetMethod("UpdatePartyScaling", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            resize.Invoke(monster, new object[] { 2 });
+
+            var partyHp = monster.Attributes[GameAttributes.Hitpoints_Max_Total];
+            var partyCurrent = monster.Attributes[GameAttributes.Hitpoints_Cur];
+            if (Math.Abs(partyHp - 1.75f * soloHp) > 0.001f || Math.Abs(partyCurrent - partyHp / 2f) > 0.001f)
+                throw new InvalidOperationException($"Two players should scale an injured monster to {soloHp * 1.75f} max HP; got {partyCurrent}/{partyHp}.");
+
+            resize.Invoke(monster, new object[] { 1 });
+            if (Math.Abs(monster.Attributes[GameAttributes.Hitpoints_Max_Total] - soloHp) > 0.001f ||
+                Math.Abs(monster.Attributes[GameAttributes.Hitpoints_Cur] - soloHp / 2f) > 0.001f)
+                throw new InvalidOperationException("Returning to one player did not restore solo HP and retain the injury.");
+        });
+
         check("Monster stats populate hitpoints through the scripted attribute", () =>
         {
             var (fixture, monster) = Create();

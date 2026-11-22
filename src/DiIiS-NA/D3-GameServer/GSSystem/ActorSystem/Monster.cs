@@ -40,7 +40,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		private int _adjustedPlayers = 1;
 		private object _adjustLock = new object();
-		private float _nativeHp = 0f;
 		public override int Quality
 		{
 			get => SNO == ActorSno._x1_lr_boss_mistressofpain ? 7 : (int)SpawnType.Normal;
@@ -126,19 +125,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
                         HpMultiplier * World.Game.HpModifier;
 			var bonus = CalculateLevelAdjustment(LevelAdjustmentEnum.LinearScaling, difficulty, connectedPlayers);
             
-			Attributes[GameAttributes.Hitpoints_Max] = maxHP;
-            Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = bonus;
-
 			lock (_adjustLock)
 			{
+				Attributes[GameAttributes.Hitpoints_Max] = maxHP * PartyHealthMultiplier(_adjustedPlayers);
+				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = bonus;
+				Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
+
 				var damage = monsterLevels.MonsterLevel[World.Game.MonsterLevel];
 				var scale = DmgMultiplier * World.Game.DmgModifier * WeaponDamageMultiplier *
 					bonus * PartyDamageMultiplier(_adjustedPlayers);
 				Attributes[GameAttributes.Damage_Weapon_Min, 0] = damage.Dmg * scale;
 				Attributes[GameAttributes.Damage_Weapon_Delta, 0] = damage.DmgDelta * scale;
 			}
-            Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-
 			Attributes.BroadcastChangedIfRevealed();
 		}
 
@@ -316,27 +314,33 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		}
 
 		private float PartyDamageMultiplier(int count) => 1f + 0.05f * (count - 1) * World.Game.Difficulty;
+		private float PartyHealthMultiplier(int count) => 1f + (0.75f + 0.1f * World.Game.Difficulty) * (count - 1);
+
+		private void UpdatePartyScaling(int count)
+		{
+			lock (_adjustLock)
+			{
+				if (count <= 0 || _adjustedPlayers == count) return;
+				var damageScale = PartyDamageMultiplier(count) / PartyDamageMultiplier(_adjustedPlayers);
+				Attributes[GameAttributes.Damage_Weapon_Min, 0] *= damageScale;
+				Attributes[GameAttributes.Damage_Weapon_Delta, 0] *= damageScale;
+
+				var healthFraction = Attributes[GameAttributes.Hitpoints_Cur] / Attributes[GameAttributes.Hitpoints_Max_Total];
+				Attributes[GameAttributes.Hitpoints_Max] *= PartyHealthMultiplier(count) / PartyHealthMultiplier(_adjustedPlayers);
+				Attributes[GameAttributes.Hitpoints_Cur] = healthFraction * Attributes[GameAttributes.Hitpoints_Max_Total];
+
+				_adjustedPlayers = count;
+				Attributes.BroadcastChangedIfRevealed();
+			}
+		}
 
 		public override bool Reveal(Player player)
 		{
 			if (!base.Reveal(player))
 				return false;
 
-			lock (_adjustLock)
-			{
-				int count = player.World.Game.Players.Count;
-				if (count <= 0 || _adjustedPlayers == count) return true;
-				var damageScale = PartyDamageMultiplier(count) / PartyDamageMultiplier(_adjustedPlayers);
-				Attributes[GameAttributes.Damage_Weapon_Min, 0] *= damageScale;
-				Attributes[GameAttributes.Damage_Weapon_Delta, 0] *= damageScale;
-				Attributes[GameAttributes.Hitpoints_Max] = _nativeHp * (1f + ((0.75f + (0.1f * player.World.Game.Difficulty)) * (count - 1)));
-				Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-				Attributes.BroadcastChangedIfRevealed();
-				_adjustedPlayers = count;
-			}
-
+			UpdatePartyScaling(player.World.Game.Players.Count);
 			return true;
-
 		}
 
 		public override void EnterWorld(Vector3D position)
