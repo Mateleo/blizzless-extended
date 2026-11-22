@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Spectre.Console;
@@ -130,69 +129,48 @@ public class AnsiTarget : LogTarget
     }
     public override void LogMessage(Logger.Level level, string logger, string message)
     {
-        if (CancellationTokenSource.IsCancellationRequested) return;
-
-        try
-        {
+        if (!CancellationTokenSource.IsCancellationRequested)
             AddRow(level, logger, message, "");
-        }
-        catch (Exception ex)
-        {
-            AddRow(level, logger, Cleanup(StripMarkup(message)), ex.Message, true);
-        }
     }
 
     public override void LogException(Logger.Level level, string logger, string message, Exception exception)
     {
-        if (CancellationTokenSource.IsCancellationRequested) return;
-
-        try
-        {
-            AddRow(level, logger, message, $"[underline red3_1 on white]{exception.GetType().Name}[/]\n" + Cleanup(exception.Message), exFormat: true);
-        }
-        catch (Exception ex)
-        {
-            AddRow(level, logger, Cleanup(StripMarkup(message)), ex.Message, true);
-        }
+        if (!CancellationTokenSource.IsCancellationRequested)
+            AddRow(level, logger, message, $"{exception.GetType().Name}\n{exception.Message}");
     }
 
-    private void AddRow(Logger.Level level, string logger, string message, string exMessage, bool isError = false,
-        bool exFormat = false)
+    private void AddRow(Logger.Level level, string logger, string message, string error)
     {
-        Style messageStyle = GetStyleByLevel(level);
-        Style exStyle = exFormat ? new Style(foreground: Color.Red3_1) : new Style(foreground: Color.Green3_1);
-        var colTimestamp = new Markup(DateTime.Now.ToString(TimeStampFormat), messageStyle).Centered();
-        var colLevel = new Markup(level.ToString(), messageStyle).RightJustified();
-        var colMessage = new Markup(Cleanup(message), messageStyle).Centered();
-        var colLogger = new Markup(logger, new Style(messageStyle.Foreground, messageStyle.Background, messageStyle.Decoration
-        #if DEBUG
-        //, link = ...
-        #endif
-        )).LeftJustified();
-        var colError = new Markup(isError ? exMessage : "", exStyle).RightJustified();
+        Style style = GetStyleByLevel(level);
+        var colTimestamp = new Text(DateTime.Now.ToString(TimeStampFormat), style).Centered();
+        var colLevel = new Text(level.ToString(), style).RightJustified();
+        var colMessage = Align.Center(RenderMessage(message, style));
+        var colLogger = new Text(logger, style).LeftJustified();
+        var colError = new Text(error, new Style(foreground: Color.Red3_1)).RightJustified();
+
         lock (_table)
         {
             if (IncludeTimeStamps) _table.AddRow(colTimestamp, colLevel, colMessage, colLogger, colError);
             else _table.AddRow(colLevel, colMessage, colLogger, colError);
-            // the live view redraws every row, so an unbounded table made logging slower the longer the server ran
+            // The live view redraws every row, so limit how many rows it retains.
             while (_table.Rows.Count > MaxRows)
                 _table.Rows.RemoveAt(0);
         }
     }
 
-    private const int MaxRows = 100;
-
-    private string StripMarkup(string message)
+    internal static Spectre.Console.Rendering.IRenderable RenderMessage(string message, Style style = null)
     {
-        var regex = new Regex(@"\$\[.*?\]\$");
-        var matches = regex.Matches(message);
-        foreach (Match match in matches)
+        try
         {
-            message = message.Replace(match.Value, "");
+            return new Markup(Cleanup(message), style);
         }
-
-        return message;
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or FormatException)
+        {
+            return new Text(message ?? "", style);
+        }
     }
+
+    private const int MaxRows = 100;
 
     private static Style GetStyleByLevel(Logger.Level level)
     {

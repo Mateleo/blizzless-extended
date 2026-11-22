@@ -26,7 +26,9 @@ namespace DiIiS_NA.Core.Logging
 		public override void LogMessage(Logger.Level level, string logger, string message)
 		{
 			var timeStamp = IncludeTimeStamps ? "[[" + DateTime.Now.ToString(TimeStampFormat) + "]] " : "";
-			AnsiConsole.MarkupLine($"{timeStamp}{SetColor(level, true)}[[{level.ToString(),8}]][/] {SetColor(level)}[[{Cleanup(logger),20}]]: {AnsiTarget.Cleanup(message)}[/]");
+			AnsiConsole.Markup($"{timeStamp}{SetColor(level, true)}[[{level.ToString(),8}]][/] {SetColor(level)}[[{Markup.Escape(logger),20}]]: [/]");
+			AnsiConsole.Write(AnsiTarget.RenderMessage(message));
+			AnsiConsole.WriteLine();
 		}
 
 		/// <param name="level">Log level.</param>
@@ -35,27 +37,9 @@ namespace DiIiS_NA.Core.Logging
 		/// <param name="exception">Exception to be included with log message.</param>
 		public override void LogException(Logger.Level level, string logger, string message, Exception exception)
 		{
-			var timeStamp = IncludeTimeStamps ? "[[" + DateTime.Now.ToString(TimeStampFormat) + "]] " : "";
-			
-			AnsiConsole.MarkupLine(
-				$"{timeStamp}{SetColor(level, true)}[[{level.ToString(),8}]][/] {SetColor(level)}[[{Cleanup(logger),20}]]: {Cleanup(message)}[/] - [underline red on white][[{exception.GetType().Name}]][/][red] {Cleanup(exception.Message)}[/]");
+			LogMessage(level, logger, message);
 			AnsiConsole.WriteException(exception);
 		}
-		
-		
-		/// <summary>
-		/// Performs a cleanup on the target.
-		/// All [ becomes [[, and ] becomes ]] (for ignoring ANSI codes)
-		/// To use a style, use $[..]$abc$[/]$.
-		/// Example:
-		/// Logger.Warn("This is a $[red]$red$[/]$ message");
-		/// instead of
-		/// Logger.Warn("This is a [red]red[/] message");
-		/// </summary>
-		/// <param name="x"></param>
-		/// <returns></returns>
-		string Cleanup(string x) => AnsiTarget.Beautify(x.Replace("[", "[[").Replace("]", "]]").Replace("$[[/]]$", "[/]").Replace("$[[", "[").Replace("]]$", "]"));
-		
 
 		/// <param name="level"></param>
 		private static string SetColor(Logger.Level level, bool withBackground = false)

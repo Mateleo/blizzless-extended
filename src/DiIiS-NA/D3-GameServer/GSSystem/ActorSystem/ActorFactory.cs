@@ -60,7 +60,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
                 // Otherwise → it is indeed an expected asset that does not exist → log error.
                 var path = Path.GetFileName(filePath);
-                Logger.Trace($"$[underline red on white]$Actor asset not found$[/]$, Method: $[olive]{memberName}()$[/]$ - $[underline white]{memberName}() in {path}:{lineNumber}$[/]$");
+                Logger.Trace("Actor asset not found: {0} ({1}) from {2}() in {3}:{4}", sno, (int)sno, memberName, path, lineNumber);
                 return null;
             }
             switch (sno)

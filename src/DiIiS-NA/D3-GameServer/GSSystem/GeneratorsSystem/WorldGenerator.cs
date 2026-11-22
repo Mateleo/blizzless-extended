@@ -365,7 +365,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			try
 			{
 				if (!world.IsPvP)
+				{
+					var actorsBefore = world.Actors.Count;
 					LoadLevelAreas(levelAreas, world);
+					Logger.Debug("Finished loading {0} level area entries for {1}; {2} actors added",
+						levelAreas.Count, worldSNO, world.Actors.Count - actorsBefore);
+				}
 			}
 			catch (Exception e)
 			{
