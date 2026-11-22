@@ -175,6 +175,29 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// </summary>
 		public int PlayerIndexCounter = -1;
 
+		/// <summary>
+		/// Diablo III has four player slots, and player indices travel on the wire in three bits.
+		/// </summary>
+		public const int PlayerSlots = 4;
+
+		private readonly object _playerIndexLock = new object();
+
+		/// <summary>
+		/// The lowest player slot (0-3) that no player in the game uses, or -1 when all four are taken.
+		/// Reusing a freed slot keeps a rejoining player's index valid for the client.
+		/// </summary>
+		public int TakeFreePlayerIndex()
+		{
+			lock (_playerIndexLock)
+			{
+				var used = new HashSet<int>(Players.Values.Where(p => p != null).Select(p => p.PlayerIndex));
+				for (var index = 0; index < PlayerSlots; index++)
+					if (!used.Contains(index))
+						return index;
+				return -1;
+			}
+		}
+
 		public int PlayerGroupIndexCounter = 0;
 
 		/// <summary>

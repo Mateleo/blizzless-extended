@@ -295,7 +295,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 : (ActorSno)bnetToon.HeroTable.SNOFemaleActor)
     {
         InGameClient = client;
-        PlayerIndex = Interlocked.Increment(ref InGameClient.Game.PlayerIndexCounter);
+        // Take the lowest free slot; ClientManager refuses a fifth player before a Player is built.
+        PlayerIndex = InGameClient.Game.TakeFreePlayerIndex();
         PlayerGroupIndex = InGameClient.Game.PlayerGroupIndexCounter;
         Toon = bnetToon;
         LevelingBoosted = Toon.LevelingBoosted;

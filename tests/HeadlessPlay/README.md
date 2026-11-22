@@ -38,7 +38,8 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `smoke` | 1 | Join over TCP, enter the world, receive ticks and actors, hero has HP |
 | `waypoints` | 1 | Every waypoint of the act through `TryWaypointMessage` lands in the waypoint's world and level area |
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster HP scales with party size and keeps injuries; leaving is clean |
-| `rejoin` | 2 | Leave and rejoin the same game 8 times; the host is told about the returning player each time |
+| `rejoin` | 2 | Leave and rejoin the same game 8 times; the host is told about the returning player each time, and the returning player's index stays in 0-3 |
+| `full` | 5 | Four players take slots 0-3 and a fifth connection is refused |
 | `combat` | 1 | A nearby monster hurts the hero and the hero's primary attack hurts it |
 | `probe` | 0 | Connections that open and close without joining are dropped without an error in the server log |
 

@@ -5,6 +5,7 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 
@@ -22,6 +23,7 @@ public static class Scenarios
         ["rejoin"] = Rejoin,
         ["combat"] = Combat,
         ["probe"] = Probe,
+        ["full"] = Full,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
@@ -180,10 +182,34 @@ public static class Scenarios
             ok &= Expect(s.Game.Players.Count == 2, $"round {round}: both players in the game ({s.Game.Players.Count})");
             var host = s.Bot0;
             var idx = b.Player.PlayerIndex;
-            var since = host.Client.Inbox.Count;
+            // Four slots, three bits on the wire: anything above 3 wraps onto another player's index.
+            ok &= Expect(idx is >= 0 and < Game.PlayerSlots, $"round {round}: the returning player's index {idx} is a client slot (0-{Game.PlayerSlots - 1})");
+            ok &= Expect(s.Game.Players.Values.Select(p => p.PlayerIndex).OrderBy(i => i).SequenceEqual(new[] { 0, 1 }),
+                $"round {round}: the two players hold slots 0-1 ([{string.Join(",", s.Game.Players.Values.Select(p => p.PlayerIndex).OrderBy(i => i))}])");
             ok &= Expect(s.WaitUntil(() => host.Client.Inbox.Any(m => m.GetType().Name == "NewPlayerMessage" && (int)m.GetType().GetField("PlayerIndex").GetValue(m) == idx), TimeSpan.FromSeconds(10)),
                 $"round {round}: the host sees the returning player (index {idx})");
         }
+        return ok;
+    }
+
+    /// <summary>
+    /// A game has four player slots: the four who join take slots 0-3, and a fifth connection is
+    /// refused instead of sharing someone else's index (#1).
+    /// </summary>
+    static bool Full(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, Game.PlayerSlots + 1));
+        foreach (var bot in s.Bots.Take(Game.PlayerSlots)) s.Join(bot, JoinTimeout);
+        var ok = Expect(s.Game.Players.Count == Game.PlayerSlots, $"{Game.PlayerSlots} players are in the game ({s.Game.Players.Count})");
+        var slots = s.Game.Players.Values.Select(p => p.PlayerIndex).OrderBy(i => i).ToArray();
+        ok &= Expect(slots.SequenceEqual(Enumerable.Range(0, Game.PlayerSlots)), $"the players take slots 0-{Game.PlayerSlots - 1} ([{string.Join(",", slots)}])");
+        var extra = s.Bots[Game.PlayerSlots];
+        extra.Join(o.Port);
+        ok &= Expect(s.WaitUntil(() => !extra.Client.Connected, TimeSpan.FromSeconds(30)),
+            $"the fifth player is disconnected ({extra.Client.CloseReason ?? "still connected"})");
+        ok &= Expect(extra.Player == null, "the fifth player never becomes a player of the game");
+        ok &= Expect(s.Game.Players.Count == Game.PlayerSlots, $"the game keeps its {Game.PlayerSlots} players ({s.Game.Players.Count})");
+        ok &= Expect(s.Bots.Take(Game.PlayerSlots).All(b => b.Client.Connected && b.InWorld), "the players who joined stay in the game");
         return ok;
     }
 

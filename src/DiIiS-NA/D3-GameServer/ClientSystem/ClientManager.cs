@@ -86,6 +86,16 @@ namespace DiIiS_NA.GameServer.ClientSystem
 					client.BnetClient.InGameClient = client;
 				}
 
+				// A game has four player slots; a fifth player has no index the client could use.
+				if (game.Players.Count >= Game.PlayerSlots)
+				{
+					Logger.Warn("Game {0} already has {1} players, dropping client...", game.GameId, Game.PlayerSlots);
+					// Disconnect() only flags the connection; close the socket so the client is really dropped.
+					if (client.Connection is Base.Connection connection) connection.Close();
+					else client.Connection.Disconnect();
+					return;
+				}
+
 				lock (game.StartingWorld)
 					client.Player = new Player(game.StartingWorld, client, toon);
 
