@@ -79,7 +79,21 @@ internal static class ActOneRescue
     }
 
     public static string TalkToLeah(Session s) =>
-        ExpectStep(s, 45) ?? ActOneFallen.Talk(s, ActorSno._leah_adriacellar, 198588, 47, Quest, approachRadius: 8f);
+        ExpectStep(s, 45) ?? LeahRevealed(s) ?? ActOneFallen.Talk(s, ActorSno._leah_adriacellar, 198588, 47, Quest, approachRadius: 8f);
+
+    // Leah steps out when Daltyn dies; a player who stands still must see her as well (#58).
+    static string LeahRevealed(Session s)
+    {
+        foreach (var bot in s.Bots.Where(b => b.Player.World.SNO == WorldSno.trout_adriascellar))
+        {
+            var leah = bot.Player.World.GetActorsBySNO(ActorSno._leah_adriacellar).FirstOrDefault(a => a.Visible && !a.Hidden);
+            if (leah == null) return $"No visible _leah_adriacellar in the cellar for {bot.Name}";
+            if (!s.WaitUntil(() => leah.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(3)))
+                return $"_leah_adriacellar appeared at {leah.Position} but was not revealed to {bot.Name}, standing at " +
+                    $"{bot.Player.Position} ({MovementHelpers.GetDistance(bot.Player.Position, leah.Position):0.0} units away)";
+        }
+        return null;
+    }
 
     public static string ReachCathedral(Session s)
     {

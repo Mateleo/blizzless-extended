@@ -419,6 +419,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             lh.Hidden = false;
                             lh.Teleport(host.Position);
                             lh.Position = host.Position;
+                            // Without a move, a player standing next to her would never see her (#58).
+                            foreach (var plr in world.Players.Values) lh.Reveal(plr);
                         }
                         //this.Game.GetWorld(62751).SpawnMonster(203030, lh.Position);
                     }
