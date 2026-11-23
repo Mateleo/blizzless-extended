@@ -27,9 +27,13 @@ internal static class ActOne
         var passed = true;
         foreach (var count in Enumerable.Range(1, Math.Clamp(options.Bots, 1, 2)))
         {
-            using var s = new Session(options, HostSetup.EnsureToons(options, count), act: 0,
+            var prefix = options.ActOneFreshHeroes ? $"act1{Guid.NewGuid():N}" : "bot";
+            using var s = new Session(options, HostSetup.EnsureToons(options, count, prefix), act: 0,
                 quest: options.ActOneQuest, step: options.ActOneStep, level: 1);
             s.JoinAll(JoinTimeout);
+            Log.Info($"Act I start {options.ActOneQuest}/{options.ActOneStep}: " +
+                $"initial monster level {s.Game.InitialMonsterLevel}, game monster level {s.Game.MonsterLevel}; " +
+                string.Join(", ", s.Bots.Select(b => $"{b.Name} level {b.Player.Level}")));
             if (options.ActOneQuest == ActOneCrown.Quest)
             {
                 RunCrown(s, count);
@@ -239,9 +243,12 @@ internal static class ActOne
             Thread.Sleep(200);
         }
         var status = bots.Select(bot => bot.Player is { } p
-            ? $"{bot.Name}: dead={p.Dead}, HP={p.Attributes[GameAttributes.Hitpoints_Cur]:0.0}, world={p.World?.SNO}"
+            ? $"{bot.Name}: level={p.Level}, dead={p.Dead}, HP={p.Attributes[GameAttributes.Hitpoints_Cur]:0.0}, world={p.World?.SNO}"
             : $"{bot.Name}: absent");
+        var survivors = world.GetActorsBySNO(targets).OfType<Monster>().Where(m => !m.Dead && seen.Contains(m.GlobalID))
+            .Select(m => $"{m.SNO} {m.GlobalID}: HP={m.Attributes[GameAttributes.Hitpoints_Cur]:0.0}/{m.Attributes[GameAttributes.Hitpoints_Max_Total]:0.0}");
         return $"Still at {s.Game.CurrentQuest}/{s.Game.CurrentStep}: saw {seen.Count} vulnerable targets and sent {swings} attacks; {string.Join("; ", status)}" +
+            $"; game monster level={s.Game.MonsterLevel}; surviving targets [{string.Join("; ", survivors)}]" +
             (blocked == null ? "" : $"; {blocked}");
     }
 }

@@ -17,6 +17,7 @@ public sealed class Options
     public string ActOneReport;
     public int ActOneQuest = 87700;
     public int ActOneStep = -1;
+    public bool ActOneFreshHeroes;
 
     public static Options Parse(string[] args)
     {
@@ -39,6 +40,7 @@ public sealed class Options
                 case "--act1-report": o.ActOneReport = Path.GetFullPath(Next()); break;
                 case "--act1-quest": o.ActOneQuest = int.Parse(Next()); break;
                 case "--act1-step": o.ActOneStep = int.Parse(Next()); break;
+                case "--act1-fresh-heroes": o.ActOneFreshHeroes = true; break;
                 case "-v": case "--verbose": o.Verbose = true; break;
                 case "-h": case "--help": Usage(); return null;
                 default:
@@ -63,5 +65,5 @@ public sealed class Options
     static void Usage() => Console.Error.WriteLine(
         "usage: HeadlessPlay --publish <server/publish> --game <game dir> [--db diiis_headless] [--port 21345]\n" +
         "                    [--fresh] [--class Barbarian] [--act 0|100|200|300|400] [--difficulty 0] [--bots 2] [-v]\n" +
-        "                    [--act1-quest <SNO>] [--act1-step <ID>] [--act1-report <file>] [scenario ...]   scenarios: " + string.Join(", ", HeadlessPlay.Scenarios.Names));
+        "                    [--act1-quest <SNO>] [--act1-step <ID>] [--act1-report <file>] [--act1-fresh-heroes] [scenario ...]   scenarios: " + string.Join(", ", HeadlessPlay.Scenarios.Names));
 }

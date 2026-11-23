@@ -139,9 +139,9 @@ public static class HostSetup
 
     /// <summary>Returns bot N's toon, creating account botN@ and a level-1 hero on first use.
     /// Each bot has its own account, like separate players.</summary>
-    public static Toon EnsureToon(Options o, int index, string cls = null)
+    public static Toon EnsureToon(Options o, int index, string cls = null, string accountPrefix = "bot")
     {
-        var email = $"bot{index}@";
+        var email = $"{accountPrefix}{index}@";
         var account = AccountManager.GetAccountByEmail(email)
             ?? AccountManager.CreateAccount(email, "headless-bot1", $"bot{index}", Account.UserLevels.Owner);
         GameAccount gameAccount = null;
@@ -158,10 +158,10 @@ public static class HostSetup
         return toon;
     }
 
-    public static List<Toon> EnsureToons(Options o, int count)
+    public static List<Toon> EnsureToons(Options o, int count, string accountPrefix = "bot")
     {
         var classes = new[] { o.ToonClass, "Wizard", "Monk", "DemonHunter" };
-        return Enumerable.Range(0, count).Select(i => EnsureToon(o, i, classes[i % classes.Length])).ToList();
+        return Enumerable.Range(0, count).Select(i => EnsureToon(o, i, classes[i % classes.Length], accountPrefix)).ToList();
     }
 
     static int ClassGbid(ToonClass c) => c switch

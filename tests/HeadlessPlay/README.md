@@ -64,6 +64,9 @@ and the crown pickup (#68). It does not test the return to Haedrig.
 Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
+Their levels and gear persist in the harness database. For a clean Act I comparison, use
+`--act1-fresh-heroes`; each bot count starts with its own level-one heroes on new test accounts.
+This does not reset the harness database or affect the other scenarios.
 
 ## Writing a scenario
 
