@@ -1,5 +1,7 @@
-using System.Diagnostics;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
@@ -13,32 +15,41 @@ internal static class ActOneCrown
     public static string TalkToHaedrig(Session s) =>
         ActOneFallen.Talk(s, ActorSno._pt_blacksmith_nonvendor, 198292, 43, Quest);
 
-    public static string ClearCellar(Session s)
+    public static string EnterCellar(Session s)
     {
         var leader = s.Bot0;
-        // The cellar is entered through the door next to Haedrig, not through a portal: the
-        // quest's own trigger is the breakable door inside, so the way in has to be a door use.
-        var entrances = new[] { ActorSno._trout_oldtristram_cellardoor_open, ActorSno._trout_oldtristram_cellardoor_boarded };
-        var entrance = leader.Player.World.Actors.Values
-            .FirstOrDefault(actor => entrances.Contains(actor.SNO) && actor.Visible && !actor.Hidden);
-        if (entrance == null)
-        {
-            var travelFailure = ActOneFallen.Travel(s, WorldSno.trout_oldtristram_cellar_f, recover: true);
-            if (travelFailure != null) return "The cellar entrance in town is missing; " + travelFailure;
-        }
-        else
+        const WorldSno cellar = WorldSno.trout_oldtristram_cellar_f;
+        var portal = leader.Player.World.Actors.Values.OfType<Portal>()
+            .Where(p => p.Destination?.WorldSNO == (int)cellar)
+            .OrderBy(p => MovementHelpers.GetDistance(leader.Player.Position, p.Position)).FirstOrDefault();
+        if (portal == null) return "No town portal leads to the blacksmith's cellar";
+
+        // Portal.OnTargeted refuses to warp while a nearby visible door is closed.
+        foreach (var entrance in portal.GetActorsInRange<Door>(10f).Where(d => d.Visible && !d.isOpened))
         {
             if (!CampaignNavigation.ApproachWithRecovery(s, leader, entrance.Position, 9f, out var pathFailure))
-                return $"Could not approach the cellar entrance: {pathFailure}";
+                return $"Could not approach {entrance.SNO} blocking the cellar portal: {pathFailure}";
             if (!s.WaitUntil(() => entrance.TryGetDynamicID(leader.Player, out _), TimeSpan.FromSeconds(5)))
                 return $"The cellar entrance {entrance.SNO} was not revealed";
             leader.Use(-1, entrance);
-            if (!s.WaitUntil(() => leader.InWorld && leader.Player.World.SNO == WorldSno.trout_oldtristram_cellar_f,
-                    TimeSpan.FromSeconds(10)))
-                return $"{entrance.SNO} (global ID {entrance.GlobalID}) was used but the cellar never loaded; " +
-                    $"still in {leader.Player.World?.SNO}";
+            if (!s.WaitUntil(() => entrance.isOpened, TimeSpan.FromSeconds(5)))
+                return $"{entrance.SNO} did not open (disabled={entrance.Attributes[GameAttributes.Disabled]})";
         }
+        if (!s.WaitUntil(() => portal.Visible && !portal.Hidden, TimeSpan.FromSeconds(5)))
+            return $"The cellar portal {portal.SNO} did not become visible";
+        foreach (var bot in s.Bots)
+        {
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, portal.Position, 5f, out var failure))
+                return $"{bot.Name} could not reach the cellar portal: {failure}";
+            var travelFailure = ActOneFallen.UsePortal(s, bot, portal, cellar);
+            if (travelFailure != null) return travelFailure;
+        }
+        return null;
+    }
 
+    public static string ClearCellar(Session s)
+    {
+        var leader = s.Bot0;
         var door = leader.Player.World.GetActorBySNO(ActorSno._trdun_blacksmith_cellardoor_breakable);
         if (door == null) return "The blacksmith's cellar door is missing";
         if (!CampaignNavigation.ApproachWithRecovery(s, leader, door.Position, 9f, out var doorFailure))
@@ -46,9 +57,11 @@ internal static class ActOneCrown
         if (!s.WaitUntil(() => door.TryGetDynamicID(leader.Player, out _), TimeSpan.FromSeconds(5)))
             return "The blacksmith's cellar door was not revealed";
         var seen = leader.Client.MarkInbox();
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
         leader.Use(-1, door);
-        return ActOne.Fight(s, 51, () => AdvanceLines(leader, ref seen, 131339, 131774),
-            true, TimeSpan.FromSeconds(100), true, ActorSno._zombieskinny_a_leahinn);
+        var failure = ActOne.Fight(s, 51, () => AdvanceLines(leader, ref seen, 131339, 131774),
+            true, TimeSpan.FromSeconds(150), true, ActorSno._zombieskinny_a_leahinn);
+        return failure ?? ExpectStep(s, marks, 51);
     }
 
     public static string DefeatMira(Session s)
@@ -71,6 +84,45 @@ internal static class ActOneCrown
             .Any(m => m.snoQuest == Quest && m.StepID == 35 && !m.Failed), TimeSpan.FromSeconds(5))
                 ? null : "Haedrig replied but the leader did not decode the north-gate objective");
     }
+
+    public static string OpenNorthGate(Session s)
+    {
+        var failure = ActOneFallen.Travel(s, WorldSno.trout_town, recover: true);
+        if (failure != null) return failure;
+        var leader = s.Bot0;
+        var gate = leader.Player.World.GetActorBySNO(ActorSno._trout_newtristram_gate_town_nw, true);
+        if (gate == null) return "The New Tristram north gate is missing";
+        if (!CampaignNavigation.ApproachWithRecovery(s, leader, gate.Position, 9f, out var pathFailure))
+            return $"Could not reach the New Tristram north gate: {pathFailure}";
+        if (!s.WaitUntil(() => gate.TryGetDynamicID(leader.Player, out _), TimeSpan.FromSeconds(5)))
+            return "The New Tristram north gate was not revealed";
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        leader.Use(-1, gate);
+        return ExpectStep(s, marks, 25);
+    }
+
+    public static string ReachCemetery(Session s)
+    {
+        var world = s.Bot0.Player.World;
+        var gate = world.GetActorsBySNO(ActorSno._cemetary_gate_trout_wilderness_no_lock)
+            .Where(a => a.Visible && !a.Hidden)
+            .MinBy(a => MovementHelpers.GetDistance(s.Bot0.Player.Position, a.Position));
+        if (gate == null) return "No visible gate leads to the Cemetery of the Forsaken";
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        foreach (var bot in s.Bots)
+        {
+            // The quest's EnterTrigger listener checks nearby actors within 20 units.
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, gate.Position, 15f, out var failure))
+                return $"{bot.Name} could not walk from {bot.Player.Position} to {gate.SNO} at {gate.Position}: {failure}";
+        }
+        return ExpectStep(s, marks, 37);
+    }
+
+    static string ExpectStep(Session s, Dictionary<Bot, GameMessage> marks, int step) =>
+        s.WaitUntil(() => s.Game.CurrentQuest == Quest && s.Game.CurrentStep == step &&
+            s.Bots.All(bot => bot.Client.MessagesAfter(marks[bot]).OfType<QuestUpdateMessage>()
+                .Any(m => m.snoQuest == Quest && m.StepID == step && !m.Failed)), TimeSpan.FromSeconds(5))
+            ? null : $"Not every bot decoded A Shattered Crown step {step} (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})";
 
     static void AdvanceLines(Bot bot, ref GameMessage seen, int first, int second)
     {

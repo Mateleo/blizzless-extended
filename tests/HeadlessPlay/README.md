@@ -45,16 +45,18 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `reveal` | 1 | An actor missing from a player's revealed objects is named in a warning instead of throwing |
 | `revealstress` | 4 | Concurrent teleports, moves and broadcasts finish without missing reveals, duplicate dynamic IDs or game-logic exceptions |
 | `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
-| `act1` | Solo, then 2 (or solo with `--bots 1`) | Complete the Fallen Star, clear Adria's cellar in Rescue Cain and enter Cathedral Level 1 |
+| `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
 the checkpoint table. `--act1-step 66` starts at the gate-defense checkpoint, `--act1-step 42`
 starts at the Tristram Inn entrance, and `--act1-step 75` starts at the inn fight. Steps `46` and `50`
 start at Leah's follow-up and the return to Rumford, respectively. Steps `60`, `27`, and `55` start at
 the Wretched Mother, Wretched Queen, and Old Tristram waypoint objectives. Pass
-`--act1-quest 72095 --act1-step 7` to start directly at Rescue Cain; the route continues through Old
-Tristram, Adria's cellar, and Cathedral Level 1 (`72095/11`). Give each run a separate `--log` file
-outside the live publish directory.
+`--act1-quest 72095 --act1-step 7` to start directly at Rescue Cain. Steps `28` and `32` start at
+the Old Tristram exit and the return to Leah, respectively. For A Shattered Crown (`--act1-quest 72221`),
+steps `41`, `43`, `35`, and `25` start at Haedrig, the cellar entrance, the north gate, and the
+cemetery approach, respectively. Step `25` reproduces the unverified cemetery route (#66).
+Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
 

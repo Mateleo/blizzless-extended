@@ -17,7 +17,7 @@ internal static class ActOne
     {
         FallenStar => step is -1 or 66 or 42 or 75 or 46 or 50 or 60 or 27 or 55,
         ActOneRescue.Quest => step is 7 or 28 or 32,
-        ActOneCrown.Quest => step is 41 or 43,
+        ActOneCrown.Quest => step is 41 or 43 or 35 or 25,
         _ => false,
     };
 
@@ -60,7 +60,7 @@ internal static class ActOne
             if (Check("87700/55 → 72095/7", count, () => ActOneFallen.Finish(s), "Rumford started Rescue Cain"))
                 RunRescue(s, count);
         }
-        rows.Add($"| 72221/{(options.ActOneQuest == ActOneCrown.Quest ? 35 : 41)} → Act II | — | NOT RUN | — | Later checkpoints are not enabled for this route |");
+        rows.Add($"| 72221/{(options.ActOneQuest == ActOneCrown.Quest ? 37 : 41)} → Act II | — | NOT RUN | — | Later checkpoints are not enabled for this route |");
         foreach (var row in rows) Log.Info(row);
         WriteReport();
         return passed;
@@ -93,9 +93,16 @@ internal static class ActOne
         {
             if (options.ActOneStep == 41 && !Check("72221/41 → 43", count, () => ActOneCrown.TalkToHaedrig(s),
                     "Haedrig asked the party to clear his cellar")) return;
-            if (!Check("72221/43 → 51", count, () => ActOneCrown.ClearCellar(s), "Entered Haedrig's cellar and cleared the zombies")) return;
-            if (!Check("72221/51 → 45", count, () => ActOneCrown.DefeatMira(s), "Heard Mira's conversation and defeated her")) return;
-            Check("72221/45 → 35", count, () => ActOneCrown.ReassureHaedrig(s), "Haedrig gave the north-gate objective");
+            if (options.ActOneStep is 41 or 43)
+            {
+                if (!Check("72221/43 cellar entry", count, () => ActOneCrown.EnterCellar(s), "Every bot decoded entry to Haedrig's cellar")) return;
+                if (!Check("72221/43 → 51", count, () => ActOneCrown.ClearCellar(s), "Cleared the cellar zombies")) return;
+                if (!Check("72221/51 → 45", count, () => ActOneCrown.DefeatMira(s), "Heard Mira's conversation and defeated her")) return;
+                if (!Check("72221/45 → 35", count, () => ActOneCrown.ReassureHaedrig(s), "Haedrig gave the north-gate objective")) return;
+            }
+            if (options.ActOneStep != 25 && !Check("72221/35 → 25", count, () => ActOneCrown.OpenNorthGate(s),
+                    "Opened the New Tristram north gate")) return;
+            Check("72221/25 → 37", count, () => ActOneCrown.ReachCemetery(s), "Walked to the Cemetery of the Forsaken");
         }
 
         bool Check(string step, int bots, Func<string> run, string success)

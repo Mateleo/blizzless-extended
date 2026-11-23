@@ -4,8 +4,8 @@ One bot, then a party of two, play Act I over the real TCP protocol: no harness 
 visibility or quest-state mutation. Each row is a quest step; `PASS` means the decoded quest state
 reached the target step within the time limit.
 
-Solo and party rows are from one gate run (`d3-night-gate.S8tO1H`) started directly at `72095/28`.
-The direct-checkpoint rows name their own run.
+The first two tables preserve the pre-fix baseline (`d3-night-gate.S8tO1H`, direct `72095/28`).
+The follow-up results below name their own runs.
 
 ## Solo
 
@@ -48,8 +48,28 @@ The direct-checkpoint rows name their own run.
 | 72095/17 → 19 | 2 | PASS | 1.3 | Spoke with Cain after the fight; 0 new warnings/errors |
 | 72095/19 → 32 | 2 | FAIL | 14.8 | _g_portal_rectangle_orange_bright (global ID 4100857310) was not revealed to Bot0Barbarian at X:76.2500, Y:163.7500 Z:-0.0000; 0 new warnings/errors |
 
-The party stops at the bookshelf exit: the portal's scene stays revealed and the actor stays
-visible, but its per-actor reveal entry is gone by the time the second bot is staged (#61, blocked).
+Before the door fix, the party stopped at the bookshelf exit: the scene stayed revealed and the
+actor stayed visible, but the leader lost its per-actor reveal entry while the second bot staged (#61).
+
+## Rescue Cain after the door fix
+
+`d3-night-gate.YSXKZO` finished the direct `72095/28` route with exit 0. Selected rows:
+
+| Quest / step | Bots | Result | Time (s) | Detail |
+| --- | ---: | --- | ---: | --- |
+| 72095/19 → 32 | 1 | PASS | 7.9 | Reached the Cathedral garden, level area 19938 |
+| 72095/19 → 32 | 2 | PASS | 9.8 | Both bots used the bookshelf portal and reached level area 19938 |
+| 72095/32 → 72221/41 | 1 | PASS | 58.4 | Reported to Leah and started A Shattered Crown |
+| 72095/32 → 72221/41 | 2 | PASS | 58.4 | Both bots decoded the start of A Shattered Crown |
+
+In the same batch, the mixed scenario suite ran both campaigns from the start of The Fallen Star.
+The bookshelf passed at 7.8 s solo and 10.0 s with two bots. Both reached `72221/41` (58.0 s and
+58.5 s for the last checkpoint). The mixed suite passed 11/11, CombatRegression 81/81, and
+monster-health 3/3. This mixed route does not run the later Crown checkpoints.
+
+A third bookshelf run from `72095/28` (`d3-cemetery.05gkqU/72095-report.md`) passed at 7.9 s solo
+and 9.7 s with two bots. The process timed out afterward, so this is a bookshelf repeat only.
+
 ## Direct checkpoints
 
 | Quest / step | Bots | Result | Time (s) | Detail |
@@ -69,12 +89,39 @@ visible, but its per-actor reveal entry is gone by the time the second bot is st
 | 72221/43 → 51 | 2 | FAIL | 13.7 | Bot0Barbarian used _g_portal_square_orange but did not enter trout_oldtristram_cellar_f; 1 new warnings/errors |
 | 72221/35 → Act II | — | NOT RUN | — | Later checkpoints are not enabled for this route |
 
-The cellar never loads from the town portal (#64): step 43 needs the player inside
-`trout_oldtristram_cellar_f` next to `_trdun_blacksmith_cellardoor_breakable`.
+The preceding rows were recorded before opening the actual blocking door and fixing its portal
+reveal (#64). In `d3-crown-reveal.R092f1`, both bot counts entered `trout_oldtristram_cellar_f`.
+
+| Quest / step | Bots | Result | Time (s) | Detail |
+| --- | ---: | --- | ---: | --- |
+| 72221/43 → 51 | 1 | PASS | 29.0 | Entered Haedrig's cellar and cleared the zombies |
+| 72221/51 → 45 | 1 | PASS | 6.7 | Heard Mira's conversation and defeated her |
+| 72221/45 → 35 | 1 | PASS | 0.2 | Haedrig gave the north-gate objective |
+| 72221/43 → 51 | 2 | FAIL | 127.3 | Entered cellar; 13 of 14 zombies killed before the deadline, both bots alive |
+
+`d3-crown-verify.GbwrXN` separated entry from combat and gave the cellar fight up to 150 seconds.
+Direct `72221/43` and `72221/35` both exited 0.
+
+| Quest / step | Bots | Result | Time (s) | Detail |
+| --- | ---: | --- | ---: | --- |
+| 72221/43 cellar entry | 1 | PASS | 13.7 | Decoded entry to Haedrig's cellar |
+| 72221/43 cellar entry | 2 | PASS | 25.2 | Both bots decoded entry to Haedrig's cellar |
+| 72221/43 → 51 | 1 | PASS | 17.6 | Cleared all 14 zombies |
+| 72221/43 → 51 | 2 | PASS | 119.5 | Cleared all 14 zombies |
+| 72221/51 → 45 | 1 | PASS | 6.8 | Defeated Mira |
+| 72221/51 → 45 | 2 | PASS | 35.2 | Defeated Mira |
+| 72221/45 → 35 | 1 | PASS | 0.3 | Spoke to Haedrig |
+| 72221/45 → 35 | 2 | PASS | 0.2 | Spoke to Haedrig |
+| 72221/35 → 25 | 1 | PASS | 7.4 | Opened the north gate from the cellar route |
+| 72221/35 → 25 | 2 | PASS | 12.1 | Both bots decoded the north-gate objective completion |
+| 72221/35 → 25 (direct) | 1 | PASS | 10.8 | Opened the north gate from the checkpoint |
+| 72221/35 → 25 (direct) | 2 | PASS | 10.8 | Both bots decoded the objective completion |
+
 ## Still open
 
-- `87700/66` gate-defense waves stall with two bots at level one (#65).
+- `87700/66` gate-defense waves intermittently stall in mixed two-bot runs (#65); a direct party start cleared them in 43.2 s.
 - `87700/27` Wretched Queen ends with both heroes dead after their single revival (#56).
-- A party hero can die to ordinary Act I trash before Adria's house; the last party run ended at
+- `72221/25 → 37` fails for both bot counts, directly (`d3-cemetery.05gkqU`) and after opening the north gate (`d3-cemetery-gate.qFaxzU`). The closest walkable point is 538.6 units from the cemetery gate marker (#66).
+- A party hero can die to ordinary Act I trash before Adria's house; one party run ended at
   `72095/41 → 51` with `dead=True`.
-- Act II is not reached. The last covered step is `72221/43`.
+- Act II is not reached. The mixed route reached `72221/41`; the direct Crown route reached `72221/25` with both bot counts.
