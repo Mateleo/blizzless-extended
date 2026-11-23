@@ -1,0 +1,62 @@
+using DiIiS_NA.Core.Helpers.Hash;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
+using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
+using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.MessageSystem;
+
+namespace HeadlessPlay;
+
+/// <summary>
+/// Each follower, set up the way Hireling.OnHire sets it up, attacks a monster next to its idle player (#26).
+/// </summary>
+internal static class FollowerChecks
+{
+    public static bool Run(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"fol{Guid.NewGuid():N}"));
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var player = s.Bot0.Player;
+        var world = player.World;
+        var followers = new (string Name, Func<World, Hireling> Create)[]
+        {
+            ("Templar", w => new Templar(w, ActorSno._hireling_templar, new TagMap())),
+            ("Scoundrel", w => new Scoundrel(w, ActorSno._hireling_scoundrel, new TagMap())),
+            ("Enchantress", w => new Enchantress(w, ActorSno._hireling_enchantress, new TagMap())),
+        };
+        var ok = true;
+        foreach (var (name, create) in followers)
+        {
+            var hireling = create(world);
+            hireling.SetUpAttributes(player);
+            hireling.GBHandle.Type = 4;
+            hireling.GBHandle.GBID = StringHashHelper.HashItemName(name);
+            hireling.Attributes[GameAttributes.Pet_Creator] = player.PlayerIndex + 1;
+            hireling.Attributes[GameAttributes.Pet_Type] = 1;
+            hireling.Attributes[GameAttributes.Pet_Owner] = player.PlayerIndex + 1;
+            hireling.Attributes[GameAttributes.Untargetable] = false;
+            hireling.Attributes[GameAttributes.NPC_Is_Escorting] = true;
+            hireling.EnterWorld(player.Position);
+            var brain = new HirelingBrain(hireling, player);
+            hireling.Brain = brain;
+            player.ActiveHireling = hireling;
+
+            var spot = new Vector3D(player.Position.X + 12f, player.Position.Y, player.Position.Z);
+            var monster = world.SpawnMonster(ActorSno._zombieskinny_a, spot);
+            var start = monster.Attributes[GameAttributes.Hitpoints_Cur];
+            var hit = s.WaitUntil(() => monster.Dead || monster.Attributes[GameAttributes.Hitpoints_Cur] < start, TimeSpan.FromSeconds(15));
+            ok &= Scenarios.Expect(hit,
+                $"the {name} attacks a monster next to its player (attack powers [{string.Join(", ", brain.PresetPowers)}], " +
+                $"monster HP {monster.Attributes[GameAttributes.Hitpoints_Cur]:0.#}/{start:0.#}, dead={monster.Dead})");
+
+            if (!monster.Dead) monster.Destroy();
+            player.ActiveHireling = null;
+            hireling.Destroy();
+            s.WaitUntil(() => player.Attributes[GameAttributes.Hitpoints_Cur] > 0, TimeSpan.FromSeconds(1));
+        }
+        return ok;
+    }
+}

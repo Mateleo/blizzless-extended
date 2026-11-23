@@ -1692,13 +1692,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             case 72738:
                 //Scoundrel
                 Data = (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][52694].Data;
-                hireling = new Templar(World, ActorSno._hireling_scoundrel, Data.TagMap);
+                hireling = new Scoundrel(World, ActorSno._hireling_scoundrel, Data.TagMap);
                 hireling.GBHandle.GBID = StringHashHelper.HashItemName("Scoundrel");
                 break;
             case 0:
                 //Enchantress
                 Data = (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][4482].Data;
-                hireling = new Templar(World, ActorSno._hireling_enchantress, Data.TagMap);
+                hireling = new Enchantress(World, ActorSno._hireling_enchantress, Data.TagMap);
                 hireling.GBHandle.GBID = StringHashHelper.HashItemName("Enchantress");
                 break;
         }

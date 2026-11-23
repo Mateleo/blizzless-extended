@@ -41,6 +41,7 @@ public static class Scenarios
         ["inventory"] = InventoryTravel.Run,
         ["affixes"] = AffixChecks.Run,
         ["minimap"] = MinimapChecks.Run,
+        ["follower"] = FollowerChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);

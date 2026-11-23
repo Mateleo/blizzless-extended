@@ -34,7 +34,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 			PresetPowers = new List<int>();
 
-			if (body is Templar && body is MalthaelHireling)
+			if (body is Templar || body is MalthaelHireling)
 				PresetPowers.Add(30592); //melee instant
 			if (body is Scoundrel)
 				PresetPowers.Add(99902); //Scoundrel_ranged_Projectile

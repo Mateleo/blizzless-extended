@@ -49,6 +49,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `inventory` | 1 | A new hero's backpack and equipment are kept, and still known to the client, after a waypoint into another world (#36) |
 | `affixes` | 1 | Legendaries with a fixed weapon or elemental damage affix roll no further random damage affix (#23) |
 | `minimap` | 1 | Every Act IV vendor scene revealed through the waypoints is visible on the minimap (#23) |
+| `follower` | 1 | The Templar, Scoundrel and Enchantress, set up as Hireling.OnHire does, attack a monster next to their idle player (#26) |
 | `login` | 0 | The REST login endpoint accepts an address in any case (#39) and answers a login post without a body, or with a truncated one, with 400 (#25) |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
