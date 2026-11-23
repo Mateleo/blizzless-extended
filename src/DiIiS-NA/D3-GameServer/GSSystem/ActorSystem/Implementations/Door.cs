@@ -110,14 +110,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			isOpened = true;
 
 			TickerSystem.TickTimer Timeout = new TickerSystem.SecondsTickTimer(World.Game, 1.8f);
-			if (NearestPortal != null)
+			if (NearestPortal is { } portal)
 			{
+				var world = World;
 				var nearestPortalOpen = Task<bool>.Factory.StartNew(() => WaitToSpawn(Timeout));
 				nearestPortalOpen.ContinueWith(delegate
 				{
-					NearestPortal.SetVisible(true);
-					foreach (var plr in World.Players.Values)
-						NearestPortal.Unreveal(plr);
+					lock (world.Game.RevealSync)
+					{
+						if (!world.Game.Working || World != world || portal.World != world) return;
+						portal.SetVisible(true);
+						// Publish the portal immediately, even for players standing still while the door opens.
+						foreach (var plr in world.Players.Values)
+							if (plr.World == world && plr.GetActorsInRange(200f).Contains(portal))
+								portal.Reveal(plr);
+					}
 				});
 			}
 
