@@ -282,10 +282,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 49,
                 OnAdvance = () =>
                 { //go to gates
-                    AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    StartConversation(world, 166678);
                     ListenProximity(ActorSno._trout_oldtristram_exit_gate, new Advance());
+                    void StartLeah()
+                    {
+                        if (Game.CurrentQuest != 72095 || Game.CurrentStep != 28 || Game.Players.IsEmpty) return;
+                        AddUniqueFollower(world, ActorSno._leah);
+                        StartConversation(world, 166678);
+                    }
+                    if (Game.Players.IsEmpty) Game.AddOnLoadWorldAction(WorldSno.trout_town, StartLeah);
+                    else StartLeah();
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
                     {
                         if (Game.CurrentQuest == 72095)
@@ -474,7 +480,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 17,
                 OnAdvance = () =>
                 { //kill skeletons //115403 elite
-                    //this.Game.GetWorld(60713).SpawnMonster(115403, new Vector3D{X = 99.131f, Y = 211.501f, Z = 0.1f});
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cain_intro, () =>
                     {
                         SetActorOperable(Game.GetWorld(WorldSno.trdun_cain_intro), ActorSno._trdun_skeletonking_intro_sealed_door, false);
