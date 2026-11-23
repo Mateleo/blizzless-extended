@@ -84,8 +84,12 @@ internal static class CampaignNavigation
             // The server applies a move in its game update. A stalled database write in that update (quest saves
             // are synchronous) can hold it for seconds; a real client keeps walking meanwhile, so only a move that
             // is never applied counts as rejected.
-            if (!session.WaitUntil(() => bot.Player.World == world &&
-                    MovementHelpers.GetDistance(bot.Player.Position, point) < 0.5f, TimeSpan.FromSeconds(10)))
+            // A hero pushed elsewhere (knockback, a crowd) is reported at once, so the route can be planned again.
+            bool Applied() => bot.Player.World == world && MovementHelpers.GetDistance(bot.Player.Position, point) < 0.5f;
+            bool Pushed() => MovementHelpers.GetDistance(before, player.Position) > Cell;
+            session.WaitUntil(() => Applied() || Pushed() || bot.Player.World != world || player.Dead || !bot.Client.Connected,
+                TimeSpan.FromSeconds(10));
+            if (!Applied())
             {
                 displaced = bot.Client.Connected && !player.Dead && player.World == world && !player.BetweenWorlds &&
                     MovementHelpers.GetDistance(before, player.Position) > Cell;
