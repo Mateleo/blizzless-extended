@@ -586,6 +586,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						PowerSystem.CombatMeter.CapturePlayers(Players.Values, Paused);
 				}
 
+				// The lockdown timer can dispose an empty game during this update: that is teardown, not a slow tick.
+				if (!Working) return;
+
 				tickWatch.Stop();
 				RecordUpdateTime(tickWatch.Elapsed.TotalMilliseconds);
 
