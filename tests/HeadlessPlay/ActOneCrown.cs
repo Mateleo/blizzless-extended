@@ -15,13 +15,34 @@ internal static class ActOneCrown
 
     public static string ClearCellar(Session s)
     {
-        var travelFailure = ActOneFallen.Travel(s, WorldSno.trout_oldtristram_cellar_f, recover: true);
-        if (travelFailure != null) return travelFailure;
         var leader = s.Bot0;
+        // The cellar is entered through the door next to Haedrig, not through a portal: the
+        // quest's own trigger is the breakable door inside, so the way in has to be a door use.
+        var entrances = new[] { ActorSno._trout_oldtristram_cellardoor_open, ActorSno._trout_oldtristram_cellardoor_boarded };
+        var entrance = leader.Player.World.Actors.Values
+            .FirstOrDefault(actor => entrances.Contains(actor.SNO) && actor.Visible && !actor.Hidden);
+        if (entrance == null)
+        {
+            var travelFailure = ActOneFallen.Travel(s, WorldSno.trout_oldtristram_cellar_f, recover: true);
+            if (travelFailure != null) return "The cellar entrance in town is missing; " + travelFailure;
+        }
+        else
+        {
+            if (!CampaignNavigation.ApproachWithRecovery(s, leader, entrance.Position, 9f, out var pathFailure))
+                return $"Could not approach the cellar entrance: {pathFailure}";
+            if (!s.WaitUntil(() => entrance.TryGetDynamicID(leader.Player, out _), TimeSpan.FromSeconds(5)))
+                return $"The cellar entrance {entrance.SNO} was not revealed";
+            leader.Use(-1, entrance);
+            if (!s.WaitUntil(() => leader.InWorld && leader.Player.World.SNO == WorldSno.trout_oldtristram_cellar_f,
+                    TimeSpan.FromSeconds(10)))
+                return $"{entrance.SNO} (global ID {entrance.GlobalID}) was used but the cellar never loaded; " +
+                    $"still in {leader.Player.World?.SNO}";
+        }
+
         var door = leader.Player.World.GetActorBySNO(ActorSno._trdun_blacksmith_cellardoor_breakable);
         if (door == null) return "The blacksmith's cellar door is missing";
-        if (!CampaignNavigation.ApproachWithRecovery(s, leader, door.Position, 5f, out var pathFailure))
-            return $"Could not approach the blacksmith's cellar door: {pathFailure}";
+        if (!CampaignNavigation.ApproachWithRecovery(s, leader, door.Position, 9f, out var doorFailure))
+            return $"Could not approach the blacksmith's cellar door: {doorFailure}";
         if (!s.WaitUntil(() => door.TryGetDynamicID(leader.Player, out _), TimeSpan.FromSeconds(5)))
             return "The blacksmith's cellar door was not revealed";
         var seen = leader.Client.MarkInbox();
