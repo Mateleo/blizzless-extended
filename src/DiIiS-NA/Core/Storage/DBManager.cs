@@ -25,6 +25,15 @@ namespace DiIiS_NA.Core.Storage
 			}
 		}
 
+		/// <summary>DIIIS_DB_HOST replaces the host of both database connection strings (Docker uses "db").</summary>
+		public static string FromEnvironment(string property, string value)
+		{
+			var host = Environment.GetEnvironmentVariable("DIIIS_DB_HOST");
+			if (property != "connection.connection_string" || string.IsNullOrWhiteSpace(host))
+				return value;
+			return new Npgsql.NpgsqlConnectionStringBuilder(value.Trim()) { Host = host }.ConnectionString;
+		}
+
 		static DBManager()
 		{
 			Connect();

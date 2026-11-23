@@ -1,24 +1,21 @@
-# Use the official .NET SDK image to build the application
+# Builds and runs the server. Game data comes from your own Diablo III folder, mounted at /game
+# (see docker-compose.yml).
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY src/DiIiS-NA/Blizzless.csproj src/DiIiS-NA/
+COPY src/DiIiSNet/BZNET.csproj src/DiIiSNet/
+RUN dotnet restore src/DiIiS-NA/Blizzless.csproj -r linux-x64
+COPY . .
+RUN dotnet publish src/DiIiS-NA/Blizzless.csproj -c Release -r linux-x64 --self-contained false --no-restore -o /app
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app
-
-# Copy the project file and restore dependencies
-COPY ["src/DiIiS-NA/Blizzless.csproj", "src/DiIiS-NA/"]
-RUN dotnet restore "src/DiIiS-NA/Blizzless.csproj"
-
-# Copy the rest of the project files and build the application
-COPY ["src/", "src/"]
-WORKDIR "/app/src/DiIiS-NA"
-RUN dotnet publish "Blizzless.csproj" -c Release --runtime linux-x64 --self-contained true -o /app/publish
-
-# Use the official .NET runtime image to run the application
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
-WORKDIR /app
-
-# Copy the published application from the build stage
-COPY --from=build /app/publish .
-
-# Expose the port your application is running on (if needed)
-EXPOSE 1345 1119 83 2001 9800 9100
-# Start the application
+COPY --from=build /app .
+ENV DIIIS_STORAGE_GAMEDATAPATH=/game \
+    DIIIS_BATTLESERVER_BINDIP=0.0.0.0 \
+    DIIIS_GAMESERVER_BINDIP=0.0.0.0 \
+    DIIIS_REST_IP=0.0.0.0 \
+    DIIIS_DB_HOST=db
+EXPOSE 1119 1345 8083 9800
 ENTRYPOINT ["./Blizzless"]

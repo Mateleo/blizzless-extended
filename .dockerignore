@@ -1,0 +1,9 @@
+**/bin
+**/obj
+**/publish
+external/casclib-build
+src/DiIiS-NA/libs/libCascLib.so
+tests
+pictures
+docs
+.git

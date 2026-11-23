@@ -1,40 +1,40 @@
+# Server and database. Put the path to your Diablo III folder (the one with .build.info) in a .env file
+# next to this one:  D3_GAME_DIR='/path/to/Diablo III'
 services:
-  diiis-na-server:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: diiis-na-server
+  server:
+    build: .
+    container_name: diiis-server
     volumes:
-     - ./src/DiIiS-NA/config.ini:/app/config.ini
+      - ${D3_GAME_DIR:-./game}:/game
+      # The server's login certificate. Trust data/cert/D3Offline-LocalCA.cer on the machine that runs the game.
+      - ./data/cert:/root/.local/share/D3Offline
     ports:
-      - 83:83
       - 1119:1119
       - 1345:1345
-      - 2001:2001
+      - 8083:8083
       - 9800:9800
-      - 9100:9100
-      
+    stdin_open: true
+    tty: true
     depends_on:
       db:
         condition: service_healthy
 
   db:
     image: postgres:17
-    container_name: diiis-na-db
+    container_name: diiis-db
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=diablo
     ports:
-      - 5432:5432
+      - 127.0.0.1:5432:5432
     volumes:
       - db-data:/var/lib/postgresql/data
-      - ./db/initdb:/docker-entrypoint-initdb.d
+      - ./db/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
 volumes:
   db-data:

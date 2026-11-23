@@ -19,9 +19,9 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 
-CREATE DATABASE diiis WITH OWNER = postgres ENCODING = 'UTF8' LC_COLLATE = 'en_US.utf8' LC_CTYPE = 'en_US.utf8' TABLESPACE = pg_default;
+CREATE DATABASE diiis TEMPLATE template0 ENCODING 'UTF8';
 
-CREATE DATABASE worlds WITH OWNER = postgres ENCODING = 'UTF8' LC_COLLATE = 'en_US.utf8' LC_CTYPE = 'en_US.utf8' TABLESPACE = pg_default;
+CREATE DATABASE worlds TEMPLATE template0 ENCODING 'UTF8';
 --
 -- TOC entry 3546 (class 1262 OID 24881)
 -- Name: worlds; Type: DATABASE; Schema: -; Owner: postgres

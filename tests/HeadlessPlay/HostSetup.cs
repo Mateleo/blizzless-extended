@@ -49,12 +49,12 @@ public static class HostSetup
     static string SetIni(string ini, string section, string key, string value)
     {
         var header = $"[{section}]";
-        var start = ini.IndexOf(header, StringComparison.Ordinal);
-        if (start < 0) return ini.TrimEnd() + $"\n{header}\n{key} = {value}\n";
-        var bodyStart = start + header.Length;
+        var match = Regex.Match(ini, $@"(?m)^{Regex.Escape(header)}[ \t\r]*$");
+        if (!match.Success) return ini.TrimEnd() + $"\n{header}\n{key} = {value}\n";
+        var bodyStart = match.Index + match.Length;
         var next = ini.IndexOf("\n[", bodyStart, StringComparison.Ordinal);
         var body = next < 0 ? ini[bodyStart..] : ini[bodyStart..next];
-        var re = new Regex($@"(?im)^\s*{Regex.Escape(key)}\s*=.*$");
+        var re = new Regex($@"(?im)^[ \t]*{Regex.Escape(key)}[ \t]*=.*$");
         body = re.IsMatch(body) ? re.Replace(body, $"{key} = {value}", 1) : body.TrimEnd() + $"\n{key} = {value}\n";
         return ini[..bodyStart] + body + (next < 0 ? "" : ini[next..]);
     }

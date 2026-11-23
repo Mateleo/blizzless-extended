@@ -8,7 +8,7 @@ For older configs, it will be migrated from `config.ini` automatically.
 
 The parameters specified in the `config.mods.json` file will be created on the server folder, migrating from config.ini, to overwrite the default settings. For example, all values below use their default settings.
 
-The default configuration can be found at [config.mods.json](https://github.com/blizzless/blizzless-diiis/blob/community/configs/config.mods.json)
+The default configuration can be found at [config.mods.json](../src/DiIiS-NA/config.mods.json)
 
 ## Description
 

@@ -110,24 +110,6 @@
 		<None Update="DataBase\mpqdata.db">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
 		</None>
-		<None Update="DataBase\MPQ\Core.mpq">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="DataBase\MPQ\Core1.mpq">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="DataBase\MPQ\Core2.mpq">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="DataBase\MPQ\Core3.mpq">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="DataBase\MPQ\Core4.mpq">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="DiIiS_Battle.net.p12">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
 		<None Update="config.mods.json">
 		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
@@ -141,5 +123,12 @@
 	    <DependentUpon>CommandException.cs</DependentUpon>
 	  </Compile>
 	</ItemGroup>
+
+	<!-- Linux: build libCascLib.so from the external/CascLib submodule on the first build, so that
+	     "dotnet publish" is the only step. Needs cmake and a C++ compiler. -->
+	<Target Name="BuildCascLibLinux" BeforeTargets="BeforeBuild"
+	        Condition="!Exists('$(MSBuildThisFileDirectory)libs/libCascLib.so') And ('$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux'))))">
+		<Exec Command="bash &quot;$(MSBuildThisFileDirectory)../../tools/build-casclib.sh&quot;" />
+	</Target>
 
 </Project>

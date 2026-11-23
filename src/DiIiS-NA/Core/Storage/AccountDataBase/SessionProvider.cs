@@ -46,6 +46,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 					{
 						var newvalue = prop.Value;
 						newvalue = newvalue.Replace("{$ASSETBASE}", DBManager.AssetDirectory);
+						newvalue = DBManager.FromEnvironment(prop.Key, newvalue);
 						replacedProperties.Add(prop.Key, newvalue);
 					}
 					var dic = new Dictionary<string, string>();

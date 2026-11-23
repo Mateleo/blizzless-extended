@@ -14,7 +14,10 @@ $hostsPath = Join-Path $env:WINDIR 'System32\drivers\etc\hosts'
 # Login servers point at the local server; telemetry and the crash reporter's upload host go nowhere,
 # so nothing from an offline session is sent to Blizzard.
 $hostNames = 'us.actual.battle.net', 'eu.actual.battle.net', 'telemetry-in.battle.net', 'iir.blizzard.com'
-$caPath = Join-Path $env:LOCALAPPDATA 'D3Offline\D3Offline-LocalCA.cer'
+# Native server, or the Docker one (docker-compose.yml keeps its certificate in data\cert).
+$caPath = @((Join-Path $env:LOCALAPPDATA 'D3Offline\D3Offline-LocalCA.cer'),
+    (Join-Path (Split-Path $PSScriptRoot -Parent) 'data\cert\D3Offline-LocalCA.cer')) |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
 
 function Set-Redirect([bool]$enabled) {
     # Elevate only the hosts-file edit. The game, certificate store and meter
@@ -59,7 +62,7 @@ try {
     }
 
     $gameExe = Find-GameExe
-    if (-not (Test-Path $caPath)) { throw "No certificate at $caPath. Start the server once so it can generate one." }
+    if (-not $caPath) { throw 'No server certificate yet. Start the server once so it can generate one.' }
     if (-not (Get-NetTCPConnection -LocalPort 1119 -State Listen -ErrorAction SilentlyContinue)) {
         throw 'The D3Offline server is not running. Start it first, then run this again.'
     }

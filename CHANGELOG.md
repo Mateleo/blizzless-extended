@@ -14,6 +14,16 @@ The first version: getting DiIiS onto the 2.8.0 client, plus fixes for what I ra
 - Paragon bonuses saved by the old .NET 7 build don't carry over.
 - bnetserver.p12 is gone. The cert gets generated on first start.
 
+### Install
+
+- Runs natively on Linux. `dotnet publish` builds CascLib from the `external/CascLib` submodule the first time; it needs cmake, make and a C/C++ compiler.
+- The Docker setup runs the whole server, not only the database. `docker compose up -d --build` reads the game from `D3_GAME_DIR` in `.env` and keeps the login certificate in `data/cert`.
+- Any config.ini value can be set with an environment variable `DIIIS_<SECTION>_<KEY>`. `DIIIS_DB_HOST` sets the database host.
+- `play.sh` is the Linux counterpart of `play.bat`: it trusts the certificate in the system store, which Wine and Proton read, and toggles the hosts redirect around the game.
+- `db/initdb/dump.sql` sets up both databases in one step on any PostgreSQL, including Windows. It no longer asks for the `en_US.utf8` locale, and `worlds.backup` is gone.
+- REST listens on 8083 instead of 83, so the server doesn't need root on Linux.
+- Removed the unused `db_old`, `configs` and screenshot folders and a stray backup project.
+
 ### Runtime
 
 - Moved from .NET 7 to .NET 10. .NET 7 is out of support.
@@ -32,7 +42,8 @@ The first version: getting DiIiS onto the 2.8.0 client, plus fixes for what I ra
 
 ### Game data
 
-- The server reads the CASC storage of your installed game through CascLib (MIT). It finds the install by itself, or you can set `Storage.GameDataPath` in config.ini. Setting it to `mpq` still uses the 2.7.4 MPQs.
+- The server reads the CASC storage of your installed game through CascLib (MIT). It finds the install by itself on Windows; on Linux and in Docker you set `Storage.GameDataPath` in config.ini.
+- The bundled 2.7.4 MPQ archives (430 MB) and the hard-coded 2.7.4 asset name lists are gone. The installed game's table of contents lists every asset, so they were never used with 2.8.0. Without game data the server now stops with a message that says where to set it.
 - Parsers are updated for the 2.8.0 layouts: item records, paragon bonuses, GameBalance tables and cube recipes.
 - An offset that points outside a file is rejected. An asset that fails to parse isn't retried on every access.
 

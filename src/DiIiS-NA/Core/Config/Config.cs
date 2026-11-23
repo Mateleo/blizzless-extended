@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using DiIiS_NA.Core.Logging;
 using Nini.Config;
 
@@ -22,13 +23,17 @@ namespace DiIiS_NA.Core.Config
 			ConfigurationManager.Save();
 		}
 
-		protected bool GetBoolean(string key, bool defaultValue) => _section.GetBoolean(key, defaultValue);
-		protected double GetDouble(string key, double defaultValue) => _section.GetDouble(key, defaultValue);
-		protected float GetFloat(string key, float defaultValue) => _section.GetFloat(key, defaultValue);
-		protected int GetInt(string key, int defaultValue) => _section.GetInt(key, defaultValue);
-		protected int GetInt(string key, int defaultValue, bool fromAlias) => _section.GetInt(key, defaultValue, fromAlias);
-		protected long GetLong(string key, long defaultValue) => _section.GetLong(key, defaultValue);
-		protected string GetString(string key, string defaultValue) { return _section.Get(key, defaultValue); }
+		// DIIIS_<SECTION>_<KEY> overrides config.ini, e.g. DIIIS_GAMESERVER_BINDIP for [Game-Server] BindIP.
+		private string Env(string key) =>
+			Environment.GetEnvironmentVariable($"DIIIS_{_sectionName.Replace("-", "")}_{key}".ToUpperInvariant());
+
+		protected bool GetBoolean(string key, bool defaultValue) => Env(key) is { } v ? bool.Parse(v) : _section.GetBoolean(key, defaultValue);
+		protected double GetDouble(string key, double defaultValue) => Env(key) is { } v ? double.Parse(v, CultureInfo.InvariantCulture) : _section.GetDouble(key, defaultValue);
+		protected float GetFloat(string key, float defaultValue) => Env(key) is { } v ? float.Parse(v, CultureInfo.InvariantCulture) : _section.GetFloat(key, defaultValue);
+		protected int GetInt(string key, int defaultValue) => Env(key) is { } v ? int.Parse(v, CultureInfo.InvariantCulture) : _section.GetInt(key, defaultValue);
+		protected int GetInt(string key, int defaultValue, bool fromAlias) => Env(key) is { } v ? int.Parse(v, CultureInfo.InvariantCulture) : _section.GetInt(key, defaultValue, fromAlias);
+		protected long GetLong(string key, long defaultValue) => Env(key) is { } v ? long.Parse(v, CultureInfo.InvariantCulture) : _section.GetLong(key, defaultValue);
+		protected string GetString(string key, string defaultValue) => Env(key) ?? _section.Get(key, defaultValue);
 		protected string[] GetEntryKeys() { return _section.GetKeys(); }
 		protected void Set(string key, object value) { _section.Set(key, value); }
 	}
