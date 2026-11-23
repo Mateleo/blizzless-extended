@@ -125,7 +125,7 @@ Direct `72221/43` and `72221/35` both exited 0.
 - After opening the north gate, the ladder route (`d3-cemetery-verify.XARPdd`) passed `72221/25 → 37` solo in 23.4 s and with two bots in 57.3 s. Every bot decoded the ladder's arrival in the Weeping Hollow before walking to the cemetery. The crypt and Act II were not exercised.
 - A party hero can die to ordinary Act I trash before Adria's house; one party run ended at
   `72095/41 → 51` with `dead=True`.
-- Act II is not reached. The mixed route reached `72221/41`; the focused Crown route reached `72221/37` with both bot counts.
+- Act II is not reached. The mixed route reached `72221/41`; the continuous Crown route reached `72061/30` with both bot counts.
 
 ### Direct Defiled Crypt checkpoint (#67)
 
@@ -146,5 +146,33 @@ crown-holder check. `d3-crypt-holder.esTXxQ` completed both checks with exit 0:
 Solo defeated the Chancellor (`59 → 61`, 1.9 s) and recovered the crown (`61 → 54`,
 0.4 s). The party failed the 100-second fight after 174 attacks: both heroes were dead
 after one corpse revival each during the encounter. Crown pickup was not run in party.
-The solo server log warns that the Chancellor's death animation was not found; client
-rendering and the return to Haedrig are unverified.
+The solo server log warns that the Chancellor's death animation was not found; rendering
+is unverified. A fresh level-one repeat (`d3-crown-artisan.LtIxIE`, direct `72221/37`)
+passed the Chancellor fight, pickup, and town return for both counts, then failed the
+Haedrig reveal. This does not establish why the earlier reused-hero party wiped.
+
+### Crown return and turn-in (#69)
+
+The continuous cellar-to-turn-in run (`d3-crown-natural.1ac59g`, fresh heroes, direct
+`72221/43`) exited 0. It used Haedrig's cellar conversation to unlock the artisan,
+walked through the north gate and cemetery, and used the story crypt entrance without
+returning to the ladder. Selected rows:
+
+| Checkpoint | Solo | Two bots |
+| --- | --- | --- |
+| `72221/37` Defiled Crypt entry from the cemetery | PASS, 6.8 s | PASS, 11.3 s |
+| `72221/59 → 61` Chancellor Eamon | PASS, 3.3 s | PASS, 9.7 s |
+| `72221/61 → 54` Crown pickup | PASS, 0.4 s | PASS, 0.4 s |
+| `72221/54` Town portal return | PASS, 0.3 s | PASS, 0.6 s |
+| `72221/54 → 72061/30` Haedrig turn-in | PASS, 2.1 s | PASS, 2.1 s |
+
+Direct step 54 failed with either bot count because quest replay did not unlock the
+artisan for the heroes joining later. The natural run confirmed the artisan conversation
+and decoded the new quest for every bot. No server change was made for this checkpoint.
+
+### Reign of the Black King
+
+`d3-king-garden.9FvHYO` directly started `72061/30` and exited 0. The bots opened the
+town waypoint window, selected the Cathedral Garden (area 19938 in the same world),
+and each decoded step `28`: PASS in 0.7 s solo and 1.4 s with two bots. This direct
+run did not verify the transition from the Crown turn-in to the Garden.

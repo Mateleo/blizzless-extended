@@ -7,6 +7,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace HeadlessPlay;
 
@@ -109,9 +110,9 @@ internal static class ActOneCrown
         return WalkToCemetery(s) ?? ExpectStep(s, marks, 37);
     }
 
-    public static string EnterCrypt(Session s)
+    public static string EnterCrypt(Session s, bool fromCemetery)
     {
-        var failure = DescendToWeepingHollow(s);
+        var failure = fromCemetery ? null : DescendToWeepingHollow(s);
         if (failure != null) return failure;
         const WorldSno crypt = WorldSno.trdun_crypt_skeletonkingcrown_00;
         const int storyCrypt = 145182;
@@ -154,6 +155,37 @@ internal static class ActOneCrown
 
     public static string TakeCrown(Session s) =>
         InteractWithCrown(s, ActorSno._a1dun_crypts_leoric_crown_holder_crowntreasureclass, 54);
+
+    public static string ReturnToTown(Session s)
+    {
+        const int townPortal = 191590;
+        foreach (var bot in s.Bots)
+        {
+            var player = bot.Player;
+            if (player.Dead && !CampaignNavigation.TryReviveAtCorpse(s, bot))
+                return $"{bot.Name} could not revive before using the town portal";
+            var mark = bot.Client.MarkInbox();
+            bot.Use(townPortal, null);
+            if (!s.WaitUntil(() => bot.InWorld && player.World.SNO == WorldSno.trout_town &&
+                    bot.Client.MessagesAfter(mark).OfType<EnterWorldMessage>().Any(m => m.WorldSNO == (int)WorldSno.trout_town),
+                    TimeSpan.FromSeconds(12)))
+                return $"{bot.Name} used the town portal but did not decode New Tristram entry";
+            if (player.Attributes[GameAttributes.Loading]) bot.CompleteLoad();
+        }
+        return null;
+    }
+
+    public static string TurnInCrown(Session s)
+    {
+        const int nextQuest = 72061;
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        var failure = ActOneFallen.Talk(s, ActorSno._pt_blacksmith, 196041, 30, nextQuest, approachRadius: 8f);
+        if (failure != null) return $"{failure}; leader's artisan unlocked={s.Bot0.Player.BlacksmithUnlocked}";
+        return s.WaitUntil(() => s.Bots.All(bot =>
+            bot.Client.MessagesAfter(marks[bot]).OfType<QuestUpdateMessage>()
+                .Any(m => m.snoQuest == nextQuest && m.StepID == 30 && !m.Failed)), TimeSpan.FromSeconds(5))
+            ? null : "Not every bot decoded Reign of the Black King after the crown turn-in";
+    }
 
     static string InteractWithCrown(Session s, ActorSno sno, int nextStep)
     {

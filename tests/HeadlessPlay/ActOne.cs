@@ -17,7 +17,8 @@ internal static class ActOne
     {
         FallenStar => step is -1 or 66 or 42 or 75 or 46 or 50 or 60 or 27 or 55,
         ActOneRescue.Quest => step is 7 or 28 or 32,
-        ActOneCrown.Quest => step is 41 or 43 or 35 or 25 or 37,
+        ActOneCrown.Quest => step is 41 or 43 or 35 or 25 or 37 or 54,
+        ActOneKing.Quest => step == 30,
         _ => false,
     };
 
@@ -37,6 +38,11 @@ internal static class ActOne
             if (options.ActOneQuest == ActOneCrown.Quest)
             {
                 RunCrown(s, count);
+                continue;
+            }
+            if (options.ActOneQuest == ActOneKing.Quest)
+            {
+                RunKing(s, count);
                 continue;
             }
             if (options.ActOneQuest == ActOneRescue.Quest)
@@ -95,12 +101,14 @@ internal static class ActOne
 
         void RunCrown(Session s, int count)
         {
+            if (options.ActOneStep == 54)
+            {
+                Check("72221/54 → 72061/30", count, () => ActOneCrown.TurnInCrown(s), "Haedrig completed A Shattered Crown");
+                return;
+            }
             if (options.ActOneStep == 37)
             {
-                if (!Check("72221/37 crypt entry", count, () => ActOneCrown.EnterCrypt(s), "Every bot decoded entry to the Defiled Crypt")) return;
-                if (!Check("72221/37 → 59", count, () => ActOneCrown.FindCrownHolder(s), "Inspected Leoric's crown holder")) return;
-                if (!Check("72221/59 → 61", count, () => ActOneCrown.DefeatChancellor(s), "Defeated Chancellor Eamon")) return;
-                Check("72221/61 → 54", count, () => ActOneCrown.TakeCrown(s), "Recovered Leoric's crown");
+                RunCrypt(s, count, fromCemetery: false);
                 return;
             }
             if (options.ActOneStep == 41 && !Check("72221/41 → 43", count, () => ActOneCrown.TalkToHaedrig(s),
@@ -114,7 +122,25 @@ internal static class ActOne
             }
             if (options.ActOneStep != 25 && !Check("72221/35 → 25", count, () => ActOneCrown.OpenNorthGate(s),
                     "Opened the New Tristram north gate")) return;
-            Check("72221/25 → 37", count, () => ActOneCrown.ReachCemetery(s), "Walked to the Cemetery of the Forsaken");
+            if (Check("72221/25 → 37", count, () => ActOneCrown.ReachCemetery(s), "Walked to the Cemetery of the Forsaken") &&
+                options.ActOneStep is 41 or 43)
+                RunCrypt(s, count, fromCemetery: true);
+        }
+
+        void RunCrypt(Session s, int count, bool fromCemetery)
+        {
+            if (!Check("72221/37 crypt entry", count, () => ActOneCrown.EnterCrypt(s, fromCemetery), "Every bot decoded entry to the Defiled Crypt")) return;
+            if (!Check("72221/37 → 59", count, () => ActOneCrown.FindCrownHolder(s), "Inspected Leoric's crown holder")) return;
+            if (!Check("72221/59 → 61", count, () => ActOneCrown.DefeatChancellor(s), "Defeated Chancellor Eamon")) return;
+            if (!Check("72221/61 → 54", count, () => ActOneCrown.TakeCrown(s), "Recovered Leoric's crown")) return;
+            if (!Check("72221/54 return to town", count, () => ActOneCrown.ReturnToTown(s), "Every bot decoded New Tristram entry from its town portal")) return;
+            if (Check("72221/54 → 72061/30", count, () => ActOneCrown.TurnInCrown(s), "Haedrig completed A Shattered Crown"))
+                RunKing(s, count);
+        }
+
+        void RunKing(Session s, int count)
+        {
+            Check("72061/30 → 28", count, () => ActOneKing.ReachGarden(s), "Every bot used the town waypoint to reach the Cathedral Garden");
         }
 
         bool Check(string step, int bots, Func<string> run, string success)

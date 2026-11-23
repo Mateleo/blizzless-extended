@@ -60,7 +60,12 @@ the Weeping Hollow. It checks a decoded position sync and the destination level 
 before walking to the cemetery gate and expecting step `37` (#66).
 Step `37` starts at the Defiled Crypt objective and checks the story portal, both crypt
 transitions, the interaction with Leoric's crown holder (#67), the Chancellor fight,
-and the crown pickup (#68). It does not test the return to Haedrig.
+the crown pickup (#68), and the town portal back to Haedrig. Use step `41` or `43` to
+include the cellar conversation that unlocks the artisan before the turn-in. Direct starts
+at `37` or `54` can reach the turn-in without that unlock (#69); they do not replace the
+continuous Crown run.
+`--act1-quest 72061 --act1-step 30` tests the New Tristram waypoint trip to the
+Cathedral Garden and checks that each bot decodes step `28`.
 Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
