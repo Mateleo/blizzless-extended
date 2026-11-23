@@ -759,6 +759,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					}
 
 					joinedPlayer.LoadShownTutorials();
+					QuestManager.UnlockArtisansForJoined(joinedPlayer);
 					joinedPlayer.LoadCrafterData();
 					joinedPlayer.LoadCurrencyData();
 					//joinedPlayer.LoadMailData();

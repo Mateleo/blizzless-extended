@@ -758,6 +758,34 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public bool IsDone(int snoQuest) => Quests.ContainsKey(snoQuest) && Quests[snoQuest].Completed;
 
+		/// <summary>
+		/// Artisans are unlocked for the players present when the campaign reaches their step. A player who joins
+		/// later, or a game started past that step, would otherwise never see them (#69).
+		/// </summary>
+		public void UnlockArtisansForJoined(Player player)
+		{
+			if (!player.BlacksmithUnlocked && HasReached(72221, 35))
+			{
+				player.BlacksmithUnlocked = true;
+				player.GrantAchievement(74987243307766);
+			}
+			if (!player.JewelerUnlocked && HasReached(57335, 44))
+			{
+				player.JewelerUnlocked = true;
+				player.GrantAchievement(74987243307780);
+			}
+			if (!player.MysticUnlocked && HasReached(284683, 42))
+			{
+				player.MysticUnlocked = true;
+				player.GrantAchievement(74987247205955);
+			}
+		}
+
+		bool HasReached(int snoQuest, int step) =>
+			Quests.TryGetValue(snoQuest, out var quest) && (quest.Completed ||
+				quest.Steps.TryGetValue(step, out var questStep) && questStep.Completed ||
+				Game.CurrentQuest == snoQuest && Game.CurrentStep == step);
+
 		public bool IsInQuestRange(QuestRange range)
 		{
 			if (range.Header.SNOId == 312431) return (Game.CurrentAct == 3000);
