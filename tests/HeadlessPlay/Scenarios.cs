@@ -42,7 +42,9 @@ public static class Scenarios
         ["affixes"] = AffixChecks.Run,
         ["minimap"] = MinimapChecks.Run,
         ["itemcmd"] = ItemCommandChecks.Run,
+        ["monsterz"] = MonsterHeightChecks.Run,
         ["follower"] = FollowerChecks.Run,
+        ["northgate"] = NorthGateChecks.Run,
         ["rifts"] = RiftChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
