@@ -1,6 +1,8 @@
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
@@ -56,13 +58,46 @@ internal static class RiftChecks
             ok &= Scenarios.Expect(count > 0, $"the rift the hero entered ({riftWorld}) has {count} monsters");
         }
 
-        // Every tileset a rift can pick: generate it and count its monsters.
+        // Every tileset a rift can pick, generated in several new games (DRLG tilesets lay out differently each
+        // time): monsters, and the start point the rift portal enters at (Player.RiftEntryPoint, 172 when present).
+        var generations = int.TryParse(System.Environment.GetEnvironmentVariable("HEADLESS_RIFT_GENERATIONS"), out var n) ? n : 8;
         foreach (var tileset in Tilesets)
         {
-            var world = s.Game.GetWorld(tileset);
-            var count = world == null ? 0 : Monsters(world);
-            ok &= Scenarios.Expect(count > 0, $"rift tileset {tileset} generates with {count} monsters");
+            int empty = 0, without172 = 0, noEntry = 0;
+            for (var g = 0; g < generations; g++)
+            {
+                using var fresh = new Session(o, HostSetup.EnsureToons(o, 1, $"rift{Guid.NewGuid():N}"), act: 3000);
+                var world = fresh.Game.GetWorld(tileset);
+                if (world == null || Monsters(world) == 0) empty++;
+                if (world?.GetStartingPointById(172) == null) without172++;
+                if (world == null || world.GetStartingPointById(Player.RiftEntryPoint(world)) == null) noEntry++;
+            }
+            ok &= Scenarios.Expect(empty == 0 && noEntry == 0,
+                $"rift tileset {tileset}: {generations} generations, {empty} without monsters, {noEntry} without an entry start point " +
+                $"({without172} without start point 172)");
         }
+
+        // A crypt layout without start point 172: the rift portal still takes the hero in.
+        for (var attempt = 0; attempt < 16; attempt++)
+        {
+            using var fresh = new Session(o, HostSetup.EnsureToons(o, 1, $"rift{Guid.NewGuid():N}"), act: 3000);
+            var world = fresh.Game.GetWorld(WorldSno.x1_lr_tileset_crypt);
+            if (world.GetStartingPointById(172) != null) continue;
+            fresh.JoinAll(TimeSpan.FromSeconds(90));
+            var hero = fresh.Bot0.Player;
+            var tags = new TagMap();
+            tags.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)WorldSno.x1_lr_tileset_crypt, 0));
+            tags.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0));
+            tags.Add(new TagKeySNO(526851), new TagMapEntry(526851, Player.RiftEntryPoint(world), 0));
+            var riftPortal = new Portal(hero.World, ActorSno._x1_openworld_lootrunportal, tags);
+            riftPortal.EnterWorld(new DiIiS_NA.GameServer.Core.Types.Math.Vector3D(hero.Position.X + 3f, hero.Position.Y, hero.Position.Z));
+            fresh.WaitUntil(() => riftPortal.TryGetDynamicID(hero, out _), TimeSpan.FromSeconds(5));
+            fresh.Bot0.Use(-1, riftPortal);
+            return ok & Scenarios.Expect(fresh.WaitUntil(() => hero.World?.SNO == WorldSno.x1_lr_tileset_crypt && !hero.BetweenWorlds, TimeSpan.FromSeconds(15)),
+                $"a rift portal into a crypt layout without start point 172 (entry {Player.RiftEntryPoint(world)}, attempt {attempt + 1}) " +
+                $"takes the hero in (hero in {hero.World?.SNO} at {hero.Position})");
+        }
+        Log.Info("   no crypt layout without start point 172 came up in 16 generations");
         return ok;
     }
 }

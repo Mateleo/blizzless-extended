@@ -1757,6 +1757,19 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return true;
     }
 
+    /// <summary>
+    /// The start point a rift portal enters <paramref name="world"/> at: 172 when the layout has one. Some layouts of
+    /// the crypt tileset have none, and a portal to a missing start point does nothing (#19); use the start point in
+    /// the entrance scene, or any, instead.
+    /// </summary>
+    public static int RiftEntryPoint(World world)
+    {
+        var points = world.StartingPoints;
+        if (points.Any(p => p.TargetId == 172)) return 172;
+        var entrance = points.FirstOrDefault(p => p.CurrentScene?.SceneSNO.Name.ToLower().Contains("entrance") == true);
+        return (entrance ?? points.FirstOrDefault())?.TargetId ?? 172;
+    }
+
     public void OpenNephalem(GameClient client, RiftStartAcceptedMessage message)
     {
         //396751 - X1_OpenWorld_Tiered_Rifts_Portal - Великий портал
@@ -1801,7 +1814,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 //map = 288823;
                 newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0)); //World
                 newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
-                newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, 172, 0)); //Entry-Pointа
                 InGameClient.Game.WorldOfPortalNephalem = map;
 
                 while (true)
@@ -1813,6 +1825,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 InGameClient.Game.WorldOfPortalNephalemSec = map;
 
                 nephalemPWorld = InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalem);
+                newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
 
                 var exitSceneSno = -1;
                 foreach (var scene in nephalemPWorld.Scenes.Values)
@@ -1836,6 +1849,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                                 var nephalemPWorldS2 =
                                     InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalemSec);
+                                if (nephalemPWorldS2.GetStartingPointById(actor1.Destination.StartingPointActorTag) == null)
+                                    actor1.Destination.StartingPointActorTag = RiftEntryPoint(nephalemPWorldS2);
                                 foreach (var atr in nephalemPWorldS2.Actors.Values)
                                     if (atr is Portal portal1)
                                     {
@@ -1999,10 +2014,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 map = maps.PickRandom();
                 newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0)); //World
                 newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
-                newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, 172, 0)); //Entry-Pointа
                 InGameClient.Game.WorldOfPortalNephalem = map;
 
                 nephalemPWorld = InGameClient.Game.GetWorld(map);
+                newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
                 foreach (var actor in nephalemPWorld.Actors.Values)
                     if (actor is Portal portal1)
                     {
