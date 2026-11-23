@@ -16,7 +16,8 @@ internal static class ActOne
     public static bool SupportsCheckpoint(int quest, int step) => quest switch
     {
         FallenStar => step is -1 or 66 or 42 or 75 or 46 or 50 or 60 or 27 or 55,
-        ActOneRescue.Quest => step == 7,
+        ActOneRescue.Quest => step is 7 or 28 or 32,
+        ActOneCrown.Quest => step is 41 or 43,
         _ => false,
     };
 
@@ -29,9 +30,15 @@ internal static class ActOne
             using var s = new Session(options, HostSetup.EnsureToons(options, count), act: 0,
                 quest: options.ActOneQuest, step: options.ActOneStep, level: 1);
             s.JoinAll(JoinTimeout);
+            if (options.ActOneQuest == ActOneCrown.Quest)
+            {
+                RunCrown(s, count);
+                continue;
+            }
             if (options.ActOneQuest == ActOneRescue.Quest)
             {
-                RunRescue(s, count);
+                if (options.ActOneStep == 32) FinishRescue(s, count);
+                else RunRescue(s, count);
                 continue;
             }
             if (options.ActOneStep == -1 && !Check("87700/-1 → 66", count, () => TalkToRumford(s),
@@ -53,14 +60,15 @@ internal static class ActOne
             if (Check("87700/55 → 72095/7", count, () => ActOneFallen.Finish(s), "Rumford started Rescue Cain"))
                 RunRescue(s, count);
         }
-        rows.Add("| 72095/11 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
+        rows.Add($"| 72221/{(options.ActOneQuest == ActOneCrown.Quest ? 35 : 41)} → Act II | — | NOT RUN | — | Later checkpoints are not enabled for this route |");
         foreach (var row in rows) Log.Info(row);
-        if (options.ActOneReport != null) File.WriteAllLines(options.ActOneReport, rows);
+        WriteReport();
         return passed;
 
         void RunRescue(Session s, int count)
         {
-            if (!Check("72095/7 → 28", count, () => ActOneRescue.ReachRuins(s), "Entered the Old Tristram ruins on foot")) return;
+            if (s.Options.ActOneStep != 28 && !Check("72095/7 → 28", count, () => ActOneRescue.ReachRuins(s),
+                    "Entered the Old Tristram ruins on foot")) return;
             if (!Check("72095/28 → 49", count, () => ActOneRescue.OpenGate(s), "Reached Old Tristram's exit gate")) return;
             if (!Check("72095/49 → 39", count, () => ActOneRescue.FindCellar(s), "Walked to Adria's house")) return;
             if (!Check("72095/39 → 41", count, () => ActOneRescue.InspectHouse(s), "Approaching the house exposed the cellar objective")) return;
@@ -69,7 +77,25 @@ internal static class ActOne
             if (!Check("72095/43 → 45", count, () => Fight(s, 45, null, ActorSno._unique_captaindaltyn), "Defeated Captain Daltyn")) return;
             if (!Check("72095/45 → 47", count, () => ActOneRescue.TalkToLeah(s), "Leah advanced the quest after Daltyn")) return;
             if (!Check("72095/47 → 23", count, () => ActOneRescue.ReachCathedral(s), "Exited the cellar and reached the Cathedral exterior")) return;
-            Check("72095/23 → 11", count, () => ActOneRescue.EnterCathedral(s), "Entered the first Cathedral level");
+            if (!Check("72095/23 → 11", count, () => ActOneRescue.EnterCathedral(s), "Entered the first Cathedral level")) return;
+            if (!Check("72095/11 → 15", count, () => ActOneCain.EnterEncounter(s), "Accepted Cain's encounter and entered his world")) return;
+            if (!Check("72095/15 intro", count, () => ActOneCainRescue.WatchIntro(s), "Decoded the encounter camera start and stop for every bot")) return;
+            if (!Check("72095/15 → 17", count, () => ActOneCainRescue.DefeatSkeleton(s), "Defeated the skeleton threatening Cain")) return;
+            if (!Check("72095/17 → 19", count, () => ActOneCainRescue.TalkToCain(s), "Spoke with Cain after the fight")) return;
+            if (!Check("72095/19 → 32", count, () => ActOneCainRescue.FollowCain(s), "Followed Cain through the bookshelf exit to the Cathedral garden")) return;
+            FinishRescue(s, count);
+        }
+
+        void FinishRescue(Session s, int count) =>
+            Check("72095/32 → 72221/41", count, () => ActOneCainRescue.Finish(s), "Reported to Leah and started A Shattered Crown");
+
+        void RunCrown(Session s, int count)
+        {
+            if (options.ActOneStep == 41 && !Check("72221/41 → 43", count, () => ActOneCrown.TalkToHaedrig(s),
+                    "Haedrig asked the party to clear his cellar")) return;
+            if (!Check("72221/43 → 51", count, () => ActOneCrown.ClearCellar(s), "Entered Haedrig's cellar and cleared the zombies")) return;
+            if (!Check("72221/51 → 45", count, () => ActOneCrown.DefeatMira(s), "Heard Mira's conversation and defeated her")) return;
+            Check("72221/45 → 35", count, () => ActOneCrown.ReassureHaedrig(s), "Haedrig gave the north-gate objective");
         }
 
         bool Check(string step, int bots, Func<string> run, string success)
@@ -82,7 +108,13 @@ internal static class ActOne
             passed &= failure == null;
             var result = (failure ?? success).Replace('|', '/').Replace('\n', ' ');
             rows.Add($"| {step} | {bots} | {(failure == null ? "PASS" : "FAIL")} | {clock.Elapsed.TotalSeconds:0.0} | {result}; {BotLogTarget.WarningCount - mark} new warnings/errors |");
+            WriteReport(); // Keep completed checkpoints if the enclosing process reaches its timeout.
             return failure == null;
+        }
+
+        void WriteReport()
+        {
+            if (options.ActOneReport != null) File.WriteAllLines(options.ActOneReport, rows);
         }
     }
 

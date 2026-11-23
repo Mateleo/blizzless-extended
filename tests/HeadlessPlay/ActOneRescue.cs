@@ -30,7 +30,18 @@ internal static class ActOneRescue
         return ExpectStep(s, 28);
     }
 
-    public static string OpenGate(Session s) => ExpectStep(s, 49);
+    public static string OpenGate(Session s)
+    {
+        if (s.Options.ActOneQuest == Quest && s.Options.ActOneStep == 28)
+        {
+            var bot = s.Bot0;
+            var gate = bot.Player.World.GetActorBySNO(ActorSno._trout_oldtristram_exit_gate, true);
+            if (gate == null) return "The Old Tristram exit gate is missing";
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, gate.Position, 10f, out var pathFailure))
+                return $"{bot.Name} could not walk to the Old Tristram gate: {pathFailure}";
+        }
+        return ExpectStep(s, 49);
+    }
 
     public static string FindCellar(Session s)
     {
