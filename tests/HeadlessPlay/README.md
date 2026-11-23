@@ -59,7 +59,8 @@ cemetery approach, respectively. The cemetery checkpoint uses the in-world ladde
 the Weeping Hollow. It checks a decoded position sync and the destination level area
 before walking to the cemetery gate and expecting step `37` (#66).
 Step `37` starts at the Defiled Crypt objective and checks the story portal, both crypt
-transitions, and the interaction with Leoric's crown holder (#67).
+transitions, the interaction with Leoric's crown holder (#67), the Chancellor fight,
+and the crown pickup (#68). It does not test the return to Haedrig.
 Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).

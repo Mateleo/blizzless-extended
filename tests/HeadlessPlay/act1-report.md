@@ -140,4 +140,11 @@ crown-holder check. `d3-crypt-holder.esTXxQ` completed both checks with exit 0:
 | `72221/37` Defiled Crypt entry | PASS, 42.0 s | PASS, 76.3 s |
 | `72221/37 → 59` Leoric's crown holder | PASS, 39.9 s | PASS, 69.8 s |
 
-The Chancellor fight at step 59 and later quests are not exercised by this checkpoint.
+### Chancellor and crown pickup (#68)
+
+`d3-chancellor.yCtm6f` repeated crypt entry and the holder successfully for both counts.
+Solo defeated the Chancellor (`59 → 61`, 1.9 s) and recovered the crown (`61 → 54`,
+0.4 s). The party failed the 100-second fight after 174 attacks: both heroes were dead
+after one corpse revival each during the encounter. Crown pickup was not run in party.
+The solo server log warns that the Chancellor's death animation was not found; client
+rendering and the return to Haedrig are unverified.

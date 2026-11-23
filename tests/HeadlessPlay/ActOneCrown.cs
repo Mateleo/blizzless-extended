@@ -141,18 +141,33 @@ internal static class ActOneCrown
     {
         var failure = ActOneFallen.Travel(s, WorldSno.trdun_crypt_skeletonkingcrown_01, recover: true) ??
             ActOneFallen.Travel(s, WorldSno.trdun_crypt_skeletonkingcrown_02, recover: true);
-        if (failure != null) return failure;
+        return failure ?? InteractWithCrown(s, ActorSno._a1dun_crypts_leoric_crown_holder, 59);
+    }
+
+    public static string DefeatChancellor(Session s)
+    {
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        var failure = ActOne.Fight(s, 61, null, requireQuestMarker: false,
+            timeout: TimeSpan.FromSeconds(100), recover: true, ActorSno._ghost_a_unique_chancellor);
+        return failure ?? ExpectStep(s, marks, 61);
+    }
+
+    public static string TakeCrown(Session s) =>
+        InteractWithCrown(s, ActorSno._a1dun_crypts_leoric_crown_holder_crowntreasureclass, 54);
+
+    static string InteractWithCrown(Session s, ActorSno sno, int nextStep)
+    {
         var leader = s.Bot0;
-        var holder = leader.Player.World.GetActorsBySNO(ActorSno._a1dun_crypts_leoric_crown_holder)
+        var holder = leader.Player.World.GetActorsBySNO(sno)
             .FirstOrDefault(a => a.Visible && !a.Hidden);
-        if (holder == null) return "No visible crown holder in the Chancellor's Tomb";
+        if (holder == null) return $"No visible {sno} in the Chancellor's Tomb";
         if (!CampaignNavigation.ApproachWithRecovery(s, leader, holder.Position, 6f, out var pathFailure))
-            return $"Could not approach the crown holder: {pathFailure}";
+            return $"Could not approach {sno}: {pathFailure}";
         if (!s.WaitUntil(() => holder.TryGetDynamicID(leader.Player, out _), TimeSpan.FromSeconds(5)))
-            return "The crown holder was not revealed";
+            return $"{sno} was not revealed";
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
         leader.Use(-1, holder);
-        return ExpectStep(s, marks, 59);
+        return ExpectStep(s, marks, nextStep);
     }
 
     static string WalkToCemetery(Session s)

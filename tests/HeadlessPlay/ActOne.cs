@@ -94,7 +94,9 @@ internal static class ActOne
             if (options.ActOneStep == 37)
             {
                 if (!Check("72221/37 crypt entry", count, () => ActOneCrown.EnterCrypt(s), "Every bot decoded entry to the Defiled Crypt")) return;
-                Check("72221/37 → 59", count, () => ActOneCrown.FindCrownHolder(s), "Inspected Leoric's crown holder");
+                if (!Check("72221/37 → 59", count, () => ActOneCrown.FindCrownHolder(s), "Inspected Leoric's crown holder")) return;
+                if (!Check("72221/59 → 61", count, () => ActOneCrown.DefeatChancellor(s), "Defeated Chancellor Eamon")) return;
+                Check("72221/61 → 54", count, () => ActOneCrown.TakeCrown(s), "Recovered Leoric's crown");
                 return;
             }
             if (options.ActOneStep == 41 && !Check("72221/41 → 43", count, () => ActOneCrown.TalkToHaedrig(s),
