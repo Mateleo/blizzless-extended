@@ -1,5 +1,6 @@
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 
@@ -9,6 +10,9 @@ internal static class ActOneRescue
 {
     public const int Quest = 72095;
     const int OldTristramRuins = 101351;
+    const int CathedralLevelOne = 19780;
+    // The entrance marker is below the collapsed floor, outside the connected walkable mesh.
+    const float CathedralPortalApproach = 27.5f;
 
     public static string ReachRuins(Session s)
     {
@@ -17,7 +21,7 @@ internal static class ActOneRescue
         if (gate == null) return "The Old Tristram exit gate is missing";
         foreach (var bot in s.Bots)
         {
-            if (!CampaignNavigation.Approach(s, bot, gate.Position, 10f, out var pathFailure))
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, gate.Position, 10f, out var pathFailure))
                 return $"{bot.Name} could not walk to the ruins: {pathFailure}";
             var areas = Session.LevelAreasAt(world, bot.Player.Position);
             if (!areas.Contains(OldTristramRuins))
@@ -61,6 +65,65 @@ internal static class ActOneRescue
             return "Adria's cauldron was not revealed";
         bot.Use(-1, cauldron);
         return ExpectStep(s, 43);
+    }
+
+    public static string TalkToLeah(Session s) =>
+        ExpectStep(s, 45) ?? ActOneFallen.Talk(s, ActorSno._leah_adriacellar, 198588, 47, Quest, approachRadius: 8f);
+
+    public static string ReachCathedral(Session s)
+    {
+        var exitFailure = ActOneFallen.Travel(s, WorldSno.trout_town);
+        if (exitFailure != null) return exitFailure;
+        foreach (var bot in s.Bots)
+        {
+            var player = bot.Player;
+            var door = player.World.GetActorBySNO(ActorSno._trdun_cath_cathedraldoorexterior, true);
+            if (door == null) return "The Cathedral exterior door is missing";
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, door.Position, 10f, out var pathFailure))
+                return $"{bot.Name} could not reach the Cathedral exterior door: {pathFailure}";
+        }
+        return ExpectStep(s, 23);
+    }
+
+    public static string EnterCathedral(Session s)
+    {
+        var leader = s.Bot0;
+        var town = leader.Player.World;
+        bool PortalVisible() => town.Actors.Values.OfType<Portal>().Any(p =>
+            p.Destination?.WorldSNO == (int)WorldSno.a1trdun_level01 && p.Visible && !p.Hidden);
+
+        var entrance = town.GetActorBySNO(ActorSno._trdun_cath_cathedraldoorexterior, true);
+        if (entrance is Door { isOpened: false } || !PortalVisible())
+        {
+            if (entrance == null) return "The Cathedral exterior door is missing";
+            if (!s.WaitUntil(() => entrance.TryGetDynamicID(leader.Player, out _), TimeSpan.FromSeconds(5)))
+                return "The Cathedral exterior door was not revealed to the party leader";
+            leader.Use(-1, entrance);
+            if (!s.WaitUntil(() => entrance is not Door { isOpened: false } && PortalVisible(), TimeSpan.FromSeconds(8)))
+            {
+                var nearby = town.Actors.Values.OfType<Portal>()
+                    .Where(p => MovementHelpers.GetDistance(entrance.Position, p.Position) <= 150f)
+                    .Select(p => $"{p.SNO} → {p.Destination?.WorldSNO}/{p.Destination?.DestLevelAreaSNO}, visible={p.Visible}, hidden={p.Hidden}");
+                return $"The Cathedral door ({entrance.GetType().Name}) did not open or expose the entrance; nearby portals: {string.Join("; ", nearby)}";
+            }
+        }
+        var travelFailure = ActOneFallen.Travel(s, WorldSno.a1trdun_level01, approachRadius: CathedralPortalApproach, recover: true);
+        if (travelFailure != null)
+        {
+            var nearby = town.Actors.Values.Where(a => a is Portal || a.SNO == ActorSno._trout_oldtristram_cathedral_collapsingfloor_a)
+                .Where(a => MovementHelpers.GetDistance(entrance?.Position ?? leader.Player.Position, a.Position) <= 160f)
+                .OrderBy(a => MovementHelpers.GetDistance(entrance?.Position ?? leader.Player.Position, a.Position))
+                .Select(a => $"{a.SNO} at {a.Position} ({(a as Portal)?.Destination?.WorldSNO}/{(a as Portal)?.Destination?.DestLevelAreaSNO}, visible={a.Visible}, hidden={a.Hidden})");
+            return $"{travelFailure}; nearby: {string.Join("; ", nearby)}";
+        }
+        foreach (var bot in s.Bots)
+        {
+            var player = bot.Player;
+            var areas = Session.LevelAreasAt(player.World, player.Position);
+            if (!areas.Contains(CathedralLevelOne))
+                return $"{bot.Name} entered the Cathedral in level areas [{string.Join(", ", areas)}], not {CathedralLevelOne}";
+        }
+        return ExpectStep(s, 11);
     }
 
     static string ExpectStep(Session s, int step) => s.WaitUntil(() =>

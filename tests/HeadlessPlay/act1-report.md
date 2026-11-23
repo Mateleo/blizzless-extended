@@ -1,6 +1,6 @@
 # Headless Act I checkpoints — 2026-11-22
 
-Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a throwaway account database and no harness teleport shortcuts. Solo and two-bot runs completed The Fallen Star and defeated Captain Daltyn in Rescue Cain. They did not finish Act I.
+Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a throwaway account database and no harness teleport shortcuts. The initial solo and two-bot runs completed The Fallen Star and defeated Captain Daltyn in Rescue Cain; the follow-up below reached Cathedral Level 1. Neither run finished Act I.
 
 | Quest / step | Bots | Result | Time (s) | Detail |
 | --- | ---: | --- | ---: | --- |
@@ -43,6 +43,13 @@ Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a thro
 | 72095/41 → 51 | 2 | PASS | 0.1 | Both bots entered Adria's cellar; two portal activations at Warn. |
 | 72095/51 → 43 | 2 | PASS | 2.4 | Inspected the cauldron. |
 | 72095/43 → 45 | 2 | PASS | 7.4 | Defeated Captain Daltyn. |
-| 72095/45 → Act II | — | NOT RUN | — | Later checkpoints are not covered. |
+| 72095/45 → 47 | 1 | PASS | 1.7 | Leah advanced the quest after Daltyn. |
+| 72095/47 → 23 | 1 | PASS | 11.4 | Exited the cellar and reached the Cathedral exterior. |
+| 72095/23 → 11 | 1 | PASS | 2.3 | Entered Cathedral Level 1 and decoded the arrival. |
+| 72095/45 → 47 | 2 | PASS | 1.7 | Leah advanced the quest after Daltyn. |
+| 72095/47 → 23 | 2 | PASS | 24.6 | Both bots exited the cellar and reached the Cathedral exterior. |
+| 72095/23 → 11 | 2 | PASS | 3.6 | Both bots entered Cathedral Level 1 and decoded the arrival. |
+| 72095/11 → Act II | — | NOT RUN | — | Later checkpoints are not covered. |
 
-Direct starts at `72095/7` also passed through `72095/45` for both bot counts.
+The Cathedral rows are from the mixed gate `d3-night-gate.tL5Dtx/gate-report.md`. Direct starts at
+`72095/7` also reached Cathedral Level 1 in 2.4 s (solo) and 3.5 s (two bots) for the final portal step.

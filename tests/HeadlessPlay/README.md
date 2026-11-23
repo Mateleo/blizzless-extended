@@ -45,7 +45,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `reveal` | 1 | An actor missing from a player's revealed objects is named in a warning instead of throwing |
 | `revealstress` | 4 | Concurrent teleports, moves and broadcasts finish without missing reveals, duplicate dynamic IDs or game-logic exceptions |
 | `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
-| `act1` | Solo, then 2 (or solo with `--bots 1`) | Complete the Fallen Star, including the inn and Wretched Queen fights, then rescue Cain through Adria's cellar |
+| `act1` | Solo, then 2 (or solo with `--bots 1`) | Complete the Fallen Star, clear Adria's cellar in Rescue Cain and enter Cathedral Level 1 |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
 the checkpoint table. `--act1-step 66` starts at the gate-defense checkpoint, `--act1-step 42`
@@ -53,8 +53,8 @@ starts at the Tristram Inn entrance, and `--act1-step 75` starts at the inn figh
 start at Leah's follow-up and the return to Rumford, respectively. Steps `60`, `27`, and `55` start at
 the Wretched Mother, Wretched Queen, and Old Tristram waypoint objectives. Pass
 `--act1-quest 72095 --act1-step 7` to start directly at Rescue Cain; the route continues through Old
-Tristram, Adria's house, the cellar, and Captain Daltyn. Give each run a separate `--log` file outside
-the live publish directory.
+Tristram, Adria's cellar, and Cathedral Level 1 (`72095/11`). Give each run a separate `--log` file
+outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
 

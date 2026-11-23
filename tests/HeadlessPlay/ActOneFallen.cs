@@ -65,7 +65,7 @@ internal static class ActOneFallen
         return Talk(s, ActorSno._captainrumfoord, 198521, 7, 72095);
     }
 
-    internal static string Travel(Session s, WorldSno destination)
+    internal static string Travel(Session s, WorldSno destination, float approachRadius = 5f, bool recover = false)
     {
         foreach (var bot in s.Bots)
         {
@@ -75,8 +75,13 @@ internal static class ActOneFallen
                 .Where(p => p.Destination?.WorldSNO == (int)destination && p.Visible && !p.Hidden)
                 .OrderBy(p => MovementHelpers.GetDistance(player.Position, p.Position)).FirstOrDefault();
             if (portal == null) return $"No visible portal from {player.World.SNO} leads to {destination}";
-            if (!CampaignNavigation.Approach(s, bot, portal.Position, 5f) || !portal.TryGetDynamicID(player, out _))
-                return $"{bot.Name} could not walk to {portal.SNO}";
+            var reachedPortal = recover
+                ? CampaignNavigation.ApproachWithRecovery(s, bot, portal.Position, approachRadius, out var pathFailure)
+                : CampaignNavigation.Approach(s, bot, portal.Position, approachRadius, out pathFailure);
+            if (!reachedPortal)
+                return $"{bot.Name} could not walk from {player.Position} to {portal.SNO} at {portal.Position}: {pathFailure}";
+            if (!s.WaitUntil(() => portal.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
+                return $"{portal.SNO} was not revealed to {bot.Name}";
             var before = bot.Client.MarkInbox();
             bot.Use(-1, portal);
             if (!s.WaitUntil(() => bot.InWorld && player.World.SNO == destination &&
@@ -88,7 +93,8 @@ internal static class ActOneFallen
         return null;
     }
 
-    internal static string Talk(Session s, ActorSno actorSno, int conversation, int nextStep, int nextQuest = 87700)
+    internal static string Talk(Session s, ActorSno actorSno, int conversation, int nextStep, int nextQuest = 87700,
+        float approachRadius = 5f)
     {
         var bot = s.Bot0;
         var player = bot.Player;
@@ -96,7 +102,7 @@ internal static class ActOneFallen
         var npc = candidates.Where(a => a.Visible && !a.Hidden && !a.Dead)
             .OrderBy(a => MovementHelpers.GetDistance(player.Position, a.Position)).FirstOrDefault();
         if (npc == null) return $"No visible {actorSno} in {player.World.SNO} ({candidates.Length} matching actors)";
-        if (!CampaignNavigation.Approach(s, bot, npc.Position, 5f, out var pathFailure))
+        if (!CampaignNavigation.Approach(s, bot, npc.Position, approachRadius, out var pathFailure))
             return $"{bot.Name} could not walk from {player.Position} to {actorSno} at {npc.Position}: {pathFailure}";
         if (!s.WaitUntil(() => npc.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
             return $"{actorSno} was not revealed to {bot.Name} (visible={npc.Visible}, hidden={npc.Hidden})";

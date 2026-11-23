@@ -53,7 +53,7 @@ internal static class ActOne
             if (Check("87700/55 → 72095/7", count, () => ActOneFallen.Finish(s), "Rumford started Rescue Cain"))
                 RunRescue(s, count);
         }
-        rows.Add("| 72095/45 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
+        rows.Add("| 72095/11 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
         foreach (var row in rows) Log.Info(row);
         if (options.ActOneReport != null) File.WriteAllLines(options.ActOneReport, rows);
         return passed;
@@ -66,7 +66,10 @@ internal static class ActOne
             if (!Check("72095/39 → 41", count, () => ActOneRescue.InspectHouse(s), "Approaching the house exposed the cellar objective")) return;
             if (!Check("72095/41 → 51", count, () => ActOneRescue.EnterCellar(s), "The party entered Adria's cellar")) return;
             if (!Check("72095/51 → 43", count, () => ActOneRescue.InspectCauldron(s), "Inspected the cauldron")) return;
-            Check("72095/43 → 45", count, () => Fight(s, 45, null, ActorSno._unique_captaindaltyn), "Defeated Captain Daltyn");
+            if (!Check("72095/43 → 45", count, () => Fight(s, 45, null, ActorSno._unique_captaindaltyn), "Defeated Captain Daltyn")) return;
+            if (!Check("72095/45 → 47", count, () => ActOneRescue.TalkToLeah(s), "Leah advanced the quest after Daltyn")) return;
+            if (!Check("72095/47 → 23", count, () => ActOneRescue.ReachCathedral(s), "Exited the cellar and reached the Cathedral exterior")) return;
+            Check("72095/23 → 11", count, () => ActOneRescue.EnterCathedral(s), "Entered the first Cathedral level");
         }
 
         bool Check(string step, int bots, Func<string> run, string success)
