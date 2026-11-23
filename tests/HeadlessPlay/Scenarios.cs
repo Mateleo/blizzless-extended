@@ -38,6 +38,7 @@ public static class Scenarios
         ["questresume"] = QuestResume,
         ["act1"] = ActOne.Run,
         ["login"] = Login.Run,
+        ["inventory"] = InventoryTravel.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
