@@ -131,7 +131,8 @@ internal static class ActOne
             if (rumford == null || !CampaignNavigation.Approach(s, s.Bot0, rumford.Position, 8f))
                 return "Could not walk to the New Tristram gate from the checkpoint";
         }
-        return Fight(s, 42, null, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
+        // The crawler wave starts only once all six of the first wave are dead.
+        return Fight(s, 42, null, true, TimeSpan.FromSeconds(75), ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
     }
 
     internal static string Fight(Session s, int nextStep, Action update, params ActorSno[] targets) =>
