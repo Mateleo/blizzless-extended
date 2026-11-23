@@ -132,21 +132,21 @@ internal static class ActOne
                 return "Could not walk to the New Tristram gate from the checkpoint";
         }
         // The crawler wave starts only once all six of the first wave are dead.
-        return Fight(s, 42, null, true, TimeSpan.FromSeconds(75), ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
+        return Fight(s, 42, null, true, TimeSpan.FromSeconds(75), false, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
     }
 
     internal static string Fight(Session s, int nextStep, Action update, params ActorSno[] targets) =>
-        Fight(s, nextStep, update, true, TimeSpan.FromSeconds(40), targets);
+        Fight(s, nextStep, update, true, TimeSpan.FromSeconds(40), false, targets);
 
-    internal static string Fight(Session s, int nextStep, Action update, bool requireQuestMarker, TimeSpan timeout, params ActorSno[] targets)
+    internal static string Fight(Session s, int nextStep, Action update, bool requireQuestMarker, TimeSpan timeout,
+        bool recover, params ActorSno[] targets)
     {
         var bots = s.Bots;
         var world = s.Bot0.Player.World;
         var quest = s.Game.CurrentQuest;
         var seen = new HashSet<uint>();
         var clock = Stopwatch.StartNew();
-        var lastPotion = new TimeSpan[bots.Count];
-        Array.Fill(lastPotion, TimeSpan.FromSeconds(-30));
+        var reviveAttempted = new bool[bots.Count];
         var swings = 0;
         string blocked = null;
         while (clock.Elapsed < timeout)
@@ -161,15 +161,16 @@ internal static class ActOne
             {
                 var bot = bots[i];
                 var player = bot.Player;
-                if (player == null || player.Dead || player.World != world) continue;
+                if (player == null || player.World != world) continue;
+                if (player.Dead && recover && !reviveAttempted[i])
+                {
+                    reviveAttempted[i] = true;
+                    CampaignNavigation.TryReviveAtCorpse(s, bot);
+                }
+                if (player.Dead) continue;
                 var monster = mobs.OrderBy(m => MovementHelpers.GetDistance(m.Position, player.Position)).FirstOrDefault();
                 if (monster == null) continue;
-                if (player.Attributes[GameAttributes.Hitpoints_Cur] < player.Attributes[GameAttributes.Hitpoints_Max_Total] / 2f &&
-                    clock.Elapsed - lastPotion[i] >= TimeSpan.FromSeconds(30))
-                {
-                    bot.Use(30211, null);
-                    lastPotion[i] = clock.Elapsed;
-                }
+                bot.DrinkPotionIfLow();
                 if (!CampaignNavigation.Approach(s, bot, monster.Position, 5f, out var pathFailure))
                 {
                     blocked = $"{bot.Name} could not walk from {player.Position} to {monster.SNO} at {monster.Position}: {pathFailure}";
@@ -187,7 +188,10 @@ internal static class ActOne
             }
             Thread.Sleep(200);
         }
-        return $"Still at {s.Game.CurrentQuest}/{s.Game.CurrentStep}: saw {seen.Count} vulnerable targets and sent {swings} attacks" +
+        var status = bots.Select(bot => bot.Player is { } p
+            ? $"{bot.Name}: dead={p.Dead}, HP={p.Attributes[GameAttributes.Hitpoints_Cur]:0.0}, world={p.World?.SNO}"
+            : $"{bot.Name}: absent");
+        return $"Still at {s.Game.CurrentQuest}/{s.Game.CurrentStep}: saw {seen.Count} vulnerable targets and sent {swings} attacks; {string.Join("; ", status)}" +
             (blocked == null ? "" : $"; {blocked}");
     }
 }

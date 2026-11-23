@@ -1,3 +1,4 @@
+using DiIiS_NA.D3_GameServer;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
@@ -15,6 +16,8 @@ namespace HeadlessPlay;
 /// <summary>One bot: a hero, its wire connection and (once joined) its server-side Player.</summary>
 public sealed class Bot
 {
+    const int HealthPotion = 30211;
+    long? lastPotion;
     public readonly int Index;
     public readonly Toon Toon;
     public readonly Game Game;
@@ -38,6 +41,19 @@ public sealed class Bot
     public void Leave() => Client?.Close();
 
     public void CompleteLoad() => Client.Send(new LoadCompleteMessage { Id = (int)Opcodes.LoadCompleteMessage });
+
+    public void DrinkPotionIfLow()
+    {
+        var player = Player;
+        if (player == null || player.Dead || player.Attributes[GameAttributes.Hitpoints_Cur] >=
+            player.Attributes[GameAttributes.Hitpoints_Max_Total] / 2f) return;
+        if (lastPotion is long previous && System.Diagnostics.Stopwatch.GetElapsedTime(previous).TotalSeconds <
+            GameModsConfig.Instance.Health.PotionCooldown) return;
+
+        Use(HealthPotion, null);
+        lastPotion = System.Diagnostics.Stopwatch.GetTimestamp();
+        Log.Info($"{Name} requested a health potion at {Game.CurrentQuest}/{Game.CurrentStep}");
+    }
 
     /// <summary>Uses a power on an actor, addressing it by the dynamic ID this bot's client knows it by.</summary>
     public void Use(int powerSno, Actor target) => Client.Send(new TargetMessage

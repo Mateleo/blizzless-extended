@@ -1,6 +1,8 @@
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace HeadlessPlay;
@@ -8,21 +10,63 @@ namespace HeadlessPlay;
 internal static class CampaignNavigation
 {
     const float Cell = 2.5f;
+    const int LocalSearchBudget = 18000;
+    const int ExtendedSearchBudget = 100000;
     static readonly (int X, int Y)[] Neighbors = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
     public static bool Approach(Session session, Bot bot, Vector3D target, float radius) =>
         Approach(session, bot, target, radius, out _);
 
-    public static bool Approach(Session session, Bot bot, Vector3D target, float radius, out string failure)
+    public static bool ApproachWithRecovery(Session session, Bot bot, Vector3D target, float radius, out string failure)
     {
-        failure = null;
         var player = bot.Player;
         var world = player.World;
-        if (MovementHelpers.GetDistance(player.Position, target) <= radius) return true;
-        var path = FindPath(world, player.Position, target, radius, out var visited);
+        failure = null;
+        if (!player.Dead && Approach(session, bot, target, radius, out failure)) return true;
+        if (!player.Dead) return false;
+        if (player.World != world || !TryReviveAtCorpse(session, bot))
+        {
+            failure = $"{bot.Name} died during the approach and could not revive at the corpse";
+            return false;
+        }
+        return Approach(session, bot, target, radius, out failure);
+    }
+
+    public static bool TryReviveAtCorpse(Session session, Bot bot)
+    {
+        var player = bot.Player;
+        var world = player?.World;
+        if (world == null || !player.Dead || !bot.Client.Connected || session.Game.IsHardcore ||
+            player.Attributes[GameAttributes.Corpse_Resurrection_Charges] <= 0) return false;
+
+        bot.Client.Send(new RessurectionPlayerMessage(Opcodes.RessurectionPlayerMessage) { Choice = 2 });
+        if (!session.WaitUntil(() => bot.InWorld && player.World == world && !player.Dead, TimeSpan.FromSeconds(5)))
+            return false;
+        Log.Info($"{bot.Name} revived at the corpse at {session.Game.CurrentQuest}/{session.Game.CurrentStep}");
+        return true;
+    }
+
+    public static bool Approach(Session session, Bot bot, Vector3D target, float radius, out string failure)
+    {
+        if (WalkRoute(session, bot, target, radius, out failure, out var displaced)) return true;
+        // Combat can move a living hero off the planned line. Replan once from the actual position.
+        return displaced && WalkRoute(session, bot, target, radius, out failure, out _);
+    }
+
+    static bool WalkRoute(Session session, Bot bot, Vector3D target, float radius, out string failure, out bool displaced)
+    {
+        failure = null;
+        displaced = false;
+        var player = bot.Player;
+        var world = player.World;
+        if (!player.Dead && MovementHelpers.GetDistance(player.Position, target) <= radius) return true;
+        var budget = MovementHelpers.GetDistance(player.Position, target) > 250f ? ExtendedSearchBudget : LocalSearchBudget;
+        var path = FindPath(world, player.Position, target, radius, budget, out var visited, out var closest);
+        if (path == null && visited == LocalSearchBudget)
+            path = FindPath(world, player.Position, target, radius, ExtendedSearchBudget, out visited, out closest);
         if (path == null)
         {
-            failure = $"no walkable route after checking {visited} cells";
+            failure = $"no walkable route after checking {visited} cells (closest: {closest:0.0} units)";
             return false;
         }
         foreach (var point in path)
@@ -33,18 +77,28 @@ internal static class CampaignNavigation
                     $"dead={bot.Player.Dead}, world={bot.Player.World?.SNO.ToString() ?? "none"}, started in {world.SNO})";
                 return false;
             }
+            bot.DrinkPotionIfLow();
+            var before = new Vector3D(player.Position.X, player.Position.Y, player.Position.Z);
             bot.MoveTo(point);
             if (!session.WaitUntil(() => bot.Player.World == world &&
                     MovementHelpers.GetDistance(bot.Player.Position, point) < 0.5f, TimeSpan.FromSeconds(2)))
             {
-                failure = $"movement to {point} was not applied";
+                displaced = bot.Client.Connected && !player.Dead && player.World == world && !player.BetweenWorlds &&
+                    MovementHelpers.GetDistance(before, player.Position) > Cell;
+                failure = $"movement from {before} to {point} was not applied (connected={bot.Client.Connected}, dead={player.Dead}, " +
+                    $"world={player.World?.SNO}, betweenWorlds={player.BetweenWorlds}, at={player.Position})";
+                if (displaced) Log.Info($"{bot.Name} was displaced during a walk at {session.Game.CurrentQuest}/{session.Game.CurrentStep}: {failure}");
                 return false;
             }
         }
-        return MovementHelpers.GetDistance(bot.Player.Position, target) <= radius;
+        if (!player.Dead && player.World == world && MovementHelpers.GetDistance(player.Position, target) <= radius)
+            return true;
+        failure = $"bot did not finish the approach (dead={player.Dead}, world={player.World?.SNO}, at={player.Position})";
+        return false;
     }
 
-    static List<Vector3D> FindPath(World world, Vector3D start, Vector3D target, float radius, out int checkedCells)
+    static List<Vector3D> FindPath(World world, Vector3D start, Vector3D target, float radius, int budget,
+        out int checkedCells, out float closest)
     {
         (int X, int Y) CellAt(Vector3D point) => ((int)MathF.Floor(point.X / Cell), (int)MathF.Floor(point.Y / Cell));
         Vector3D Position((int X, int Y) cell) => new((cell.X + 0.5f) * Cell, (cell.Y + 0.5f) * Cell, start.Z);
@@ -58,12 +112,14 @@ internal static class CampaignNavigation
         var distances = new Dictionary<(int X, int Y), int> { [origin] = 0 };
         var previous = new Dictionary<(int X, int Y), (int X, int Y)>();
         queue.Enqueue(origin, Heuristic(origin));
-        var budget = Heuristic(origin) > 250f ? 100000 : 18000;
+        closest = MovementHelpers.GetDistance(start, target);
         while (queue.TryDequeue(out var current, out _) && visited.Count < budget)
         {
             if (!visited.Add(current)) continue;
             var p = current == origin ? start : Position(current);
-            if (MovementHelpers.GetDistance(p, target) <= radius && Walkable(p))
+            var remaining = MovementHelpers.GetDistance(p, target);
+            closest = Math.Min(closest, remaining);
+            if (remaining <= radius && Walkable(p))
             {
                 var path = new List<Vector3D>();
                 while (current != origin)

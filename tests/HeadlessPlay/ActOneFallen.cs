@@ -30,7 +30,7 @@ internal static class ActOneFallen
         ActOne.Fight(s, 27, null, ActorSno._zombiefemale_a_tristramquest_unique);
 
     public static string KillWretchedQueen(Session s) =>
-        ActOne.Fight(s, 55, null, false, TimeSpan.FromSeconds(100), ActorSno._zombiefemale_unique_wretchedqueen);
+        ActOne.Fight(s, 55, null, false, TimeSpan.FromSeconds(100), true, ActorSno._zombiefemale_unique_wretchedqueen);
 
     public static string Finish(Session s)
     {
@@ -39,7 +39,7 @@ internal static class ActOneFallen
             var player = bot.Player;
             var waypoint = player.World.GetActorBySNO(ActorSno._waypoint_oldtristram);
             if (waypoint == null) return $"The Old Tristram waypoint is missing from {player.World.SNO}";
-            if (!CampaignNavigation.Approach(s, bot, waypoint.Position, 5f, out var pathFailure))
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, waypoint.Position, 5f, out var pathFailure))
                 return $"{bot.Name} could not walk to the Old Tristram waypoint: {pathFailure}";
             if (!s.WaitUntil(() => waypoint.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
                 return $"The Old Tristram waypoint was not revealed to {bot.Name}";
