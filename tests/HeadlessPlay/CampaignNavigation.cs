@@ -80,8 +80,12 @@ internal static class CampaignNavigation
             bot.DrinkPotionIfLow();
             var before = new Vector3D(player.Position.X, player.Position.Y, player.Position.Z);
             bot.MoveTo(point);
+            var sent = DateTime.UtcNow;
+            // The server applies a move in its game update. A stalled database write in that update (quest saves
+            // are synchronous) can hold it for seconds; a real client keeps walking meanwhile, so only a move that
+            // is never applied counts as rejected.
             if (!session.WaitUntil(() => bot.Player.World == world &&
-                    MovementHelpers.GetDistance(bot.Player.Position, point) < 0.5f, TimeSpan.FromSeconds(2)))
+                    MovementHelpers.GetDistance(bot.Player.Position, point) < 0.5f, TimeSpan.FromSeconds(10)))
             {
                 displaced = bot.Client.Connected && !player.Dead && player.World == world && !player.BetweenWorlds &&
                     MovementHelpers.GetDistance(before, player.Position) > Cell;
@@ -90,6 +94,9 @@ internal static class CampaignNavigation
                 if (displaced) Log.Info($"{bot.Name} was displaced during a walk at {session.Game.CurrentQuest}/{session.Game.CurrentStep}: {failure}");
                 return false;
             }
+            var applied = DateTime.UtcNow - sent;
+            if (applied > TimeSpan.FromSeconds(2))
+                Log.Info($"{bot.Name}'s move to {point} took {applied.TotalSeconds:0.0} s to apply at {session.Game.CurrentQuest}/{session.Game.CurrentStep}");
         }
         if (!player.Dead && player.World == world && MovementHelpers.GetDistance(player.Position, target) <= radius)
             return true;
