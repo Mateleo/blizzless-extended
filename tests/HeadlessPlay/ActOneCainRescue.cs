@@ -72,17 +72,15 @@ internal static class ActOneCainRescue
         {
             if (bot != s.Bot0 && !CampaignNavigation.ApproachWithRecovery(s, bot, stagingPoint, 1.5f, out pathFailure))
                 return $"{bot.Name} could not reach the leader at the bookshelf portal: {pathFailure}";
-            // The exit sits in the next scene: standing still lets that scene drop out of range and the
-            // portal is unrevealed again. Walk up to it for real until the client knows the act.
-            var revealed = false;
-            foreach (var radius in new[] { 8f, 3f })
-            {
-                if (radius < 8f && !CampaignNavigation.ApproachWithRecovery(s, bot, portal.Position, radius, out pathFailure))
-                    return $"{bot.Name} could not walk up to the bookshelf portal: {pathFailure}";
-                if (s.WaitUntil(() => portal.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(3))) { revealed = true; break; }
-            }
-            if (!revealed)
+            if (!s.WaitUntil(() => portal.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(3)))
                 return $"The bookshelf portal was not revealed to {bot.Name} at {bot.Player.Position}; " +
+                    $"portal at {portal.Position}, sceneRevealed={portal.CurrentScene?.IsRevealedToPlayer(bot.Player)}";
+            // Standing at 8 units the portal can be revealed while the hero is still on the near side of
+            // the doorway, and that reveal is dropped again a moment later. Walk to the closest point the
+            // mesh allows (5.2 units is the best found so far) and require the reveal to survive there.
+            CampaignNavigation.ApproachWithRecovery(s, bot, portal.Position, 4f, out _);
+            if (!s.WaitUntil(() => portal.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(3)))
+                return $"The bookshelf portal was not revealed to {bot.Name} closer in at {bot.Player.Position}; " +
                     $"portal at {portal.Position}, sceneRevealed={portal.CurrentScene?.IsRevealedToPlayer(bot.Player)}";
         }
 

@@ -90,7 +90,9 @@ internal static class ActOneFallen
     {
         var player = bot.Player;
         if (!s.WaitUntil(() => portal.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
-            return $"{portal.SNO} (global ID {portal.GlobalID}) was not revealed to {bot.Name} at {player.Position}";
+            return $"{portal.SNO} (global ID {portal.GlobalID}) was not revealed to {bot.Name} at {player.Position}; " +
+                $"visible={portal.Visible}, hidden={portal.Hidden}, scene {portal.CurrentScene?.SceneSNO.Id} " +
+                $"revealed={portal.CurrentScene?.IsRevealedToPlayer(player)}";
         var before = bot.Client.MarkInbox();
         bot.Use(-1, portal);
         if (!s.WaitUntil(() => bot.InWorld && player.World.SNO == destination &&
