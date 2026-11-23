@@ -39,6 +39,8 @@ public static class Scenarios
         ["act1"] = ActOne.Run,
         ["login"] = Login.Run,
         ["inventory"] = InventoryTravel.Run,
+        ["affixes"] = AffixChecks.Run,
+        ["minimap"] = MinimapChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
