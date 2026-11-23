@@ -17,7 +17,7 @@ internal static class ActOne
     {
         FallenStar => step is -1 or 66 or 42 or 75 or 46 or 50 or 60 or 27 or 55,
         ActOneRescue.Quest => step is 7 or 28 or 32,
-        ActOneCrown.Quest => step is 41 or 43 or 35 or 25,
+        ActOneCrown.Quest => step is 41 or 43 or 35 or 25 or 37,
         _ => false,
     };
 
@@ -60,7 +60,7 @@ internal static class ActOne
             if (Check("87700/55 → 72095/7", count, () => ActOneFallen.Finish(s), "Rumford started Rescue Cain"))
                 RunRescue(s, count);
         }
-        rows.Add($"| 72221/{(options.ActOneQuest == ActOneCrown.Quest ? 37 : 41)} → Act II | — | NOT RUN | — | Later checkpoints are not enabled for this route |");
+        rows.Add("| Act II handoff | — | NOT RUN | — | Later checkpoints are not enabled for this route |");
         foreach (var row in rows) Log.Info(row);
         WriteReport();
         return passed;
@@ -91,6 +91,12 @@ internal static class ActOne
 
         void RunCrown(Session s, int count)
         {
+            if (options.ActOneStep == 37)
+            {
+                if (!Check("72221/37 crypt entry", count, () => ActOneCrown.EnterCrypt(s), "Every bot decoded entry to the Defiled Crypt")) return;
+                Check("72221/37 → 59", count, () => ActOneCrown.FindCrownHolder(s), "Inspected Leoric's crown holder");
+                return;
+            }
             if (options.ActOneStep == 41 && !Check("72221/41 → 43", count, () => ActOneCrown.TalkToHaedrig(s),
                     "Haedrig asked the party to clear his cellar")) return;
             if (options.ActOneStep is 41 or 43)

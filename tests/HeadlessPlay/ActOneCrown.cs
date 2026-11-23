@@ -5,6 +5,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 
 namespace HeadlessPlay;
@@ -104,17 +105,82 @@ internal static class ActOneCrown
 
     public static string ReachCemetery(Session s)
     {
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        return WalkToCemetery(s) ?? ExpectStep(s, marks, 37);
+    }
+
+    public static string EnterCrypt(Session s)
+    {
+        var failure = DescendToWeepingHollow(s);
+        if (failure != null) return failure;
+        const WorldSno crypt = WorldSno.trdun_crypt_skeletonkingcrown_00;
+        const int storyCrypt = 145182;
+        var world = s.Bot0.Player.World;
+        // The quest assigns a story destination. Co-located adventure portals can have
+        // the same world SNO but retain area 154588, which Portal.OnReveal suppresses.
+        var portal = world.Actors.Values.OfType<Portal>().FirstOrDefault(p => p.Visible && !p.Hidden &&
+            p.Destination?.WorldSNO == (int)crypt && p.Destination.DestLevelAreaSNO == storyCrypt);
+        if (portal == null) return "No quest-assigned entrance to the Defiled Crypt";
+        foreach (var bot in s.Bots)
+        {
+            var player = bot.Player;
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, portal.Position, 10f, out var pathFailure))
+                return $"{bot.Name} could not approach the Defiled Crypt portal at {portal.Position}: {pathFailure}";
+            if (!s.WaitUntil(() => portal.TryGetDynamicID(player, out var id) &&
+                    bot.Client.Inbox.OfType<PortalSpecifierMessage>().Any(m => m.ActorID == id &&
+                        m.Destination.WorldSNO == (int)crypt && m.Destination.DestLevelAreaSNO == storyCrypt),
+                    TimeSpan.FromSeconds(5)))
+                return $"{bot.Name} did not decode the quest-assigned crypt portal at {portal.Position}";
+            failure = ActOneFallen.UsePortal(s, bot, portal, crypt);
+            if (failure != null) return failure;
+        }
+        return null;
+    }
+
+    public static string FindCrownHolder(Session s)
+    {
+        var failure = ActOneFallen.Travel(s, WorldSno.trdun_crypt_skeletonkingcrown_01, recover: true) ??
+            ActOneFallen.Travel(s, WorldSno.trdun_crypt_skeletonkingcrown_02, recover: true);
+        if (failure != null) return failure;
+        var leader = s.Bot0;
+        var holder = leader.Player.World.GetActorsBySNO(ActorSno._a1dun_crypts_leoric_crown_holder)
+            .FirstOrDefault(a => a.Visible && !a.Hidden);
+        if (holder == null) return "No visible crown holder in the Chancellor's Tomb";
+        if (!CampaignNavigation.ApproachWithRecovery(s, leader, holder.Position, 6f, out var pathFailure))
+            return $"Could not approach the crown holder: {pathFailure}";
+        if (!s.WaitUntil(() => holder.TryGetDynamicID(leader.Player, out _), TimeSpan.FromSeconds(5)))
+            return "The crown holder was not revealed";
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        leader.Use(-1, holder);
+        return ExpectStep(s, marks, 59);
+    }
+
+    static string WalkToCemetery(Session s)
+    {
         var world = s.Bot0.Player.World;
         var gate = world.GetActorsBySNO(ActorSno._cemetary_gate_trout_wilderness_no_lock)
             .Where(a => a.Visible && !a.Hidden)
             .MinBy(a => MovementHelpers.GetDistance(s.Bot0.Player.Position, a.Position));
         if (gate == null) return "No visible gate leads to the Cemetery of the Forsaken";
+        var failure = DescendToWeepingHollow(s);
+        if (failure != null) return failure;
+        foreach (var bot in s.Bots)
+        {
+            // The quest's EnterTrigger listener checks nearby actors within 20 units.
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, gate.Position, 15f, out var pathFailure))
+                return $"{bot.Name} could not walk from {bot.Player.Position} to {gate.SNO} at {gate.Position}: {pathFailure}";
+        }
+        return null;
+    }
+
+    static string DescendToWeepingHollow(Session s)
+    {
+        var world = s.Bot0.Player.World;
         const int weepingHollow = 19954;
         var ladder = world.Actors.Values.OfType<Portal>().FirstOrDefault(p =>
             p.SNO == ActorSno._g_portal_ladder_orange_offcenter && p.Visible && !p.Hidden &&
             p.Destination?.WorldSNO == (int)world.SNO && p.Destination.DestLevelAreaSNO == weepingHollow);
         if (ladder == null) return "No visible ladder descends into the Weeping Hollow";
-        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
         foreach (var bot in s.Bots)
         {
             if (!CampaignNavigation.ApproachWithRecovery(s, bot, ladder.Position, 9f, out var ladderFailure))
@@ -134,13 +200,7 @@ internal static class ActOneCrown
                 return $"{bot.Name} did not decode the ladder descent into the Weeping Hollow (at {player.Position})";
             Log.Info($"{bot.Name} used the Weeping Hollow ladder and decoded arrival at {player.Position}");
         }
-        foreach (var bot in s.Bots)
-        {
-            // The quest's EnterTrigger listener checks nearby actors within 20 units.
-            if (!CampaignNavigation.ApproachWithRecovery(s, bot, gate.Position, 15f, out var failure))
-                return $"{bot.Name} could not walk from {bot.Player.Position} to {gate.SNO} at {gate.Position}: {failure}";
-        }
-        return ExpectStep(s, marks, 37);
+        return null;
     }
 
     static string ExpectStep(Session s, Dictionary<Bot, GameMessage> marks, int step) =>

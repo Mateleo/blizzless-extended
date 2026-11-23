@@ -126,3 +126,18 @@ Direct `72221/43` and `72221/35` both exited 0.
 - A party hero can die to ordinary Act I trash before Adria's house; one party run ended at
   `72095/41 → 51` with `dead=True`.
 - Act II is not reached. The mixed route reached `72221/41`; the focused Crown route reached `72221/37` with both bot counts.
+
+### Direct Defiled Crypt checkpoint (#67)
+
+`d3-crypt.PPOA8x` failed solo on an unrevealed portal selected by world alone. The party
+failed earlier on a rejected movement packet. Selecting the quest-assigned entrance
+and verifying its decoded destination fixed entry for both bot counts. In the first
+passing entry run (`d3-story-crypt.7U2Qqg`), the wrapper timed out before the party's
+crown-holder check. `d3-crypt-holder.esTXxQ` completed both checks with exit 0:
+
+| Checkpoint | Solo | Two bots |
+| --- | --- | --- |
+| `72221/37` Defiled Crypt entry | PASS, 42.0 s | PASS, 76.3 s |
+| `72221/37 → 59` Leoric's crown holder | PASS, 39.9 s | PASS, 69.8 s |
+
+The Chancellor fight at step 59 and later quests are not exercised by this checkpoint.

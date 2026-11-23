@@ -58,6 +58,8 @@ steps `41`, `43`, `35`, and `25` start at Haedrig, the cellar entrance, the nort
 cemetery approach, respectively. The cemetery checkpoint uses the in-world ladder into
 the Weeping Hollow. It checks a decoded position sync and the destination level area
 before walking to the cemetery gate and expecting step `37` (#66).
+Step `37` starts at the Defiled Crypt objective and checks the story portal, both crypt
+transitions, and the interaction with Leoric's crown holder (#67).
 Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
