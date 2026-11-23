@@ -12,13 +12,6 @@ namespace DiIiS_NA.Core.MPQ
     {
         //private static readonly Logger Logger = LogManager.CreateLogger();
         private static readonly Logger Logger = LogManager.CreateLogger("DataBaseSystem");
-        public static string MPQRoot
-        {
-            get { return "DataBase/"; }
-        }
-        private readonly static string MpqRoot = MPQRoot;
-
-        public static List<string> MPQList { get; private set; } = new List<string>();
         public static Data Data { get; private set; }
         public static bool Initialized { get; private set; }
 
@@ -26,7 +19,7 @@ namespace DiIiS_NA.Core.MPQ
         {
             Initialized = false;
 
-            Data = OpenInstalledGame() ?? OpenBundledMpq();
+            Data = OpenInstalledGame();
             if (Data == null || !Data.Loaded)
                 return;
 
@@ -37,19 +30,17 @@ namespace DiIiS_NA.Core.MPQ
 
         /// <summary>
         /// The installed game's data, so the server matches the player's client. Storage.GameDataPath picks the
-        /// Diablo III folder; empty finds the installed game, and "mpq" skips this for the bundled archives.
+        /// Diablo III folder; empty finds the installed game (Windows only).
         /// </summary>
         private static Data OpenInstalledGame()
         {
             var setting = Storage.Config.Instance.GameDataPath;
-            if (setting.Equals("mpq", StringComparison.OrdinalIgnoreCase))
-                return null;
-
             var gameDirectory = CascStorage.FindGameDirectory(setting);
             if (gameDirectory == null)
             {
-                Logger.Warn("No installed Diablo III found{0}; using the bundled MPQ archives.",
-                    string.IsNullOrWhiteSpace(setting) ? "" : $" at {setting}");
+                Logger.Fatal(string.IsNullOrWhiteSpace(setting)
+                    ? "No installed Diablo III found. Set GameDataPath under [Storage] in config.ini to your Diablo III folder."
+                    : $"GameDataPath {setting} does not exist. Point it at your Diablo III folder (the one with .build.info).");
                 return null;
             }
 
@@ -60,27 +51,9 @@ namespace DiIiS_NA.Core.MPQ
             }
             catch (Exception e) when (e is IOException or DllNotFoundException or BadImageFormatException)
             {
-                Logger.ErrorException(e, "Could not read the installed game's data; using the bundled MPQ archives.");
+                Logger.FatalException(e, "Could not read the game data in {0}.", gameDirectory);
                 return null;
             }
-        }
-
-        private static Data OpenBundledMpq()
-        {
-            if (!Directory.Exists(MpqRoot))
-            {
-                Logger.Error("MPQ archives not found: {0}.", MpqRoot);
-                return null;
-            }
-
-            Logger.Info("Initializing MPQ archives...");
-            MPQList = FileHelpers.GetFilesByExtensionRecursive(MpqRoot, ".mpq");
-            return new Data();
-        }
-
-        public static string GetMPQFile(string name)
-        {
-            return MPQList.FirstOrDefault(file => file.Contains(name));
         }
     }
 }

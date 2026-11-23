@@ -530,9 +530,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public void PlayEffectGroup(int effectGroupSNO)
 		{
 			#if DEBUG
-			if (Dicts.DictSNOEffectGroup.ContainsValue(effectGroupSNO))
+			if (DiIiS_NA.Core.MPQ.Data.DictSNOEffectGroup.ContainsValue(effectGroupSNO))
 			{
-				var effectGroupKey = Dicts.DictSNOEffectGroup.FirstOrDefault(x => x.Value == effectGroupSNO).Key;
+				var effectGroupKey = DiIiS_NA.Core.MPQ.Data.DictSNOEffectGroup.FirstOrDefault(x => x.Value == effectGroupSNO).Key;
 				Logger.MethodTrace($"{effectGroupSNO} on {GetType().Name}. Type: $[green]${effectGroupKey}$[/]$");
 			}
 			else

@@ -1,5 +1,4 @@
-﻿using CrystalMpq;
-using DiIiS_NA.Core.Logging;
+﻿using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using Gibbed.IO;
 using Microsoft.Data.Sqlite;
@@ -28,18 +27,6 @@ namespace DiIiS_NA.Core.MPQ
     }
     public class Data
     {
-        /// <summary>The bundled MPQ archives, used when no installed game is available.</summary>
-        private sealed class CoreMpqChain : MPQPatchChain
-        {
-            public CoreMpqChain()
-                //: base(0, new List<string> { "CoreData.mpq", "ClientData.mpq" }, "/base/d3-update-base-(?<version>.*?).mpq")
-                : base(0, new List<string> { "Core.mpq", "Core1.mpq", "Core2.mpq", "Core3.mpq", "Core4.mpq" },
-                    "/base/d3-update-base-(?<version>.*?).mpq")
-            {
-            }
-        }
-
-        private readonly CoreMpqChain _mpq;
         private readonly CascStorage _casc;
         // SNO id and name of every asset in the installed game's CoreTOC.dat, by group (CASC only).
         private readonly Dictionary<SNOGroup, List<(int SnoId, string Name)>> _toc;
@@ -50,7 +37,6 @@ namespace DiIiS_NA.Core.MPQ
         public Dictionary<SNOGroup, ConcurrentDictionary<int, Asset>> Assets = new Dictionary<SNOGroup, ConcurrentDictionary<int, Asset>>();
         public readonly Dictionary<SNOGroup, Type> Parsers = new Dictionary<SNOGroup, Type>();
         private readonly List<Task> _tasks = new List<Task>();
-        private static readonly SNOGroup[] PatchExceptions = new[] { SNOGroup.TimedEvent, SNOGroup.Script, SNOGroup.AiBehavior, SNOGroup.AiState, SNOGroup.Conductor, SNOGroup.FlagSet, SNOGroup.Code };
         #region Словари
         public static Dictionary<string, int> DictSNOAccolade = new Dictionary<string, int>();
         public static Dictionary<string, int> DictSNOAct = new Dictionary<string, int>();
@@ -88,14 +74,6 @@ namespace DiIiS_NA.Core.MPQ
 
         private static readonly Logger Logger = LogManager.CreateLogger("MPQWorker");
 
-        /// <summary>Game data from the bundled MPQ archives.</summary>
-        public Data()
-        {
-            _mpq = new CoreMpqChain();
-            Loaded = _mpq.Loaded;
-            Source = "bundled MPQ archives";
-        }
-
         /// <summary>Game data from an installed game's CASC storage.</summary>
         public Data(CascStorage casc)
         {
@@ -115,37 +93,6 @@ namespace DiIiS_NA.Core.MPQ
         public void Init()
         {
             Logger.Info("Loading Diablo III Assets...");
-            DictSNOAccolade = Dicts.LoadAccolade();
-            DictSNOAct = Dicts.LoadActs();
-            DictSNOActor = Dicts.LoadActors();
-            DictSNOAdventure = Dicts.LoadAdventure();
-            DictSNOAmbientSound = Dicts.LoadAmbientSound();
-            DictSNOAnim = Dicts.LoadAnim();
-            DictSNOAnimation2D = Dicts.LoadAnimation2D();
-            DictSNOAnimSet = Dicts.LoadAnimSet();
-            DictSNOBossEncounter = Dicts.LoadBossEncounter();
-            DictSNOCondition = Dicts.LoadCondition();
-            DictSNOConversation = Dicts.LoadConversation();
-            DictSNOEffectGroup = Dicts.LoadEffectGroup();
-            DictSNOEncounter = Dicts.LoadEncounter();
-            DictSNOGameBalance = Dicts.LoadGameBalance();
-            DictSNOMarkerSet = Dicts.LoadMarkerSet();
-            DictSNOMonster = Dicts.LoadMonster();
-            DictSNOMusic = Dicts.LoadMusic();
-            DictSNOObserver = Dicts.LoadObserver();
-            DictSNOLore = Dicts.LoadLore();
-            DictSNOLevelArea = Dicts.LoadLevelArea();
-            DictSNOPower = Dicts.LoadPower();
-            DictSNOPhysMesh = Dicts.LoadPhysMesh();
-            DictSNOQuest = Dicts.LoadQuest();
-            DictSNOQuestRange = Dicts.LoadQuestRange();
-            DictSNORecipe = Dicts.LoadRecipe();
-            DictSNORopes = Dicts.LoadRopes();
-            DictSNOScene = Dicts.LoadScene();
-            DictSNOSkillKit = Dicts.LoadSkillKit();
-            DictSNOTutorial = Dicts.LoadTutorial();
-            DictSNOWeathers = Dicts.LoadWeathers();
-            DictSNOWorlds = Dicts.LoadWorlds();
 
             this.InitCatalog();
             this.LoadCatalogs();
@@ -170,39 +117,6 @@ namespace DiIiS_NA.Core.MPQ
 
         private void LoadCatalogs()
         {
-            /*
-            string[] MyFiles = Directory.GetFiles(@"E:\\Unpacked\\2.7.1\\Rope\\", @"*", SearchOption.AllDirectories);
-            string writePath = @"E:\Unpacked\Rope.txt";
-            int i = 0;
-            using (StreamWriter sw = new StreamWriter(writePath, false, System.Text.Encoding.Default))
-            {
-
-                foreach (var file in MyFiles)
-                {
-                    var splited = file.Split('\\');
-                    string name = splited[8].Split('.')[0];
-
-                    if (name != "Axe Bad Data")
-                    {
-                        var asset = new MPQAsset(SNOGroup.Rope, i, name);
-                        asset.MpqFile = this.GetFile(asset.FileName, PatchExceptions.Contains(asset.Group));
-                        if (asset.MpqFile != null)
-                            this.ProcessAsset(asset);
-                        i++;
-
-                        try
-                        {
-                            sw.WriteLine(@"('{0}', {1});", name, (asset.Data as FileFormats.Rope).Header.SNOId);
-                        }
-                        catch
-                        {
-                            Console.WriteLine("Ошибка ассета {0}", name);
-                            sw.WriteLine(@"('{0}', {1});", name, (asset.Data as FileFormats.Rope).Header.SNOId);
-                        }
-                    }
-                }
-            }
-            //*/
             this.LoadSNODict(DictSNOAccolade, SNOGroup.Accolade);
             this.LoadSNODict(DictSNOAct, SNOGroup.Act);
             this.LoadSNODict(DictSNOActor, SNOGroup.Actor);
@@ -286,20 +200,16 @@ namespace DiIiS_NA.Core.MPQ
         }
         private void LoadSNODict(Dictionary<string, int> DictSNO, SNOGroup group)
         {
-            if (_toc != null)
-            {
-                // The installed game's table of contents is authoritative: the same ids as the built-in
-                // lists, plus everything added since.
-                DictSNO.Clear();
-                if (_toc.TryGetValue(group, out var entries))
-                    foreach (var (snoId, name) in entries)
-                        DictSNO[name] = snoId;
-            }
+            // The installed game's table of contents lists every asset and its id.
+            DictSNO.Clear();
+            if (_toc.TryGetValue(group, out var entries))
+                foreach (var (snoId, name) in entries)
+                    DictSNO[name] = snoId;
 
             foreach (var point in DictSNO)
             {
                 var asset = new MPQAsset(group, point.Value, point.Key);
-                asset.MpqFile = this.GetFile(asset.FileName, PatchExceptions.Contains(asset.Group));
+                asset.MpqFile = this.GetFile(asset.FileName);
                 if (asset.MpqFile != null)
                     this.ProcessAsset(asset);
             }
@@ -307,66 +217,6 @@ namespace DiIiS_NA.Core.MPQ
 
         }
 
-        private void LoadCatalog(string fileName, bool useBaseMPQ = false, List<SNOGroup> groupsToLoad = null)
-        {
-            var catalogFile = this.GetFile(fileName, useBaseMPQ);
-            this._tasks.Clear();
-
-            if (catalogFile == null)
-            {
-                Logger.Error("Couldn't load catalog file: {0}.", fileName);
-                return;
-            }
-
-            var stream = catalogFile.Open();
-            var assetsCount = stream.ReadValueS32();
-
-            var timerStart = DateTime.Now;
-
-            while (stream.Position < stream.Length)
-            {
-                stream.Position += 8;
-                var group = (SNOGroup)stream.ReadValueS32();
-                var snoId = stream.ReadValueS32();
-                var name = stream.ReadString(128, true);
-                if (groupsToLoad != null && !groupsToLoad.Contains(group))
-                    continue;
-
-                var asset = new MPQAsset(group, snoId, name);
-                asset.MpqFile = this.GetFile(asset.FileName, PatchExceptions.Contains(asset.Group)); 
-                
-                if (asset.MpqFile != null)
-                    this.ProcessAsset(asset); // process the asset.
-            }
-
-            stream.Close();
-                       
-            if (this._tasks.Count > 0) // if we're running in tasked mode, run the parser tasks.
-            {
-                foreach (var task in this._tasks)
-                {
-                    task.Start();
-                }
-
-                Task.WaitAll(this._tasks.ToArray()); // Wait all tasks to finish.
-            }
-
-            GC.Collect(); // force a garbage collection.
-            GC.WaitForPendingFinalizers();
-
-            var elapsedTime = DateTime.Now - timerStart;
-
-            //if (Storage.Config.Instance.LazyLoading)
-            Logger.Trace("Found a total of {0} assets from {1} catalog and postponed loading because lazy loading is activated.", assetsCount, fileName);
-            //else
-            //    Logger.Trace("Found a total of {0} assets from {1} catalog and parsed {2} of them in {3:c}.", assetsCount, fileName, this._tasks.Count, elapsedTime);
-        }
-
-        /// <summary>
-        /// Load the table of contents from the database. the database toc contains the sno ids of all objects
-        /// that should / can no longer be loaded from mpq because it is zeroed out or because we need to edit
-        /// some of the fields
-        /// </summary>
         private void LoadDBCatalog()
         {
             int assetCount = 0;
@@ -406,26 +256,6 @@ namespace DiIiS_NA.Core.MPQ
             this._tasks.Add(new Task(() => asset.RunParser()));
         }
 
-        private IAssetFile GetFile(string fileName, bool startSearchingFromBaseMPQ = false)
-        {
-            if (_casc != null)
-                return _casc.GetFile(@"Base\" + fileName);
-
-            MpqFile file = null;
-
-            if (!startSearchingFromBaseMPQ)
-                file = _mpq.FileSystem.FindFile(fileName);
-            else
-            {
-                foreach (MpqArchive archive in _mpq.FileSystem.Archives.Reverse()) //search mpqs starting from base
-                {
-                    file = archive.FindFile(fileName);
-                    if (file != null)
-                        break;
-                }
-            }
-
-            return file == null ? null : new MpqAssetFile(file);
-        }
+        private IAssetFile GetFile(string fileName) => _casc.GetFile(@"Base\" + fileName);
     }
 }
