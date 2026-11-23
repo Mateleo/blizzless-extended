@@ -1825,6 +1825,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 														.skeletonking_ghost_despawn); //Себаса
 													Task.Delay(1000).ContinueWith(delegate
 													{
+														// This asset does not always supply the monster that step 15 listens for.
+														if (CurrentQuest == 72095 && CurrentStep == 15 &&
+														    Players.Values.Any(player => player.World == encWorld) &&
+														    !encWorld.GetActorsBySNO(ActorSno._skeleton_a_cain_unique).Any(actor => !actor.Dead))
+														{
+															var skeleton = encWorld.SpawnMonster(ActorSno._skeleton_a_cain_unique,
+																new Vector3D(99.131f, 211.501f, 0.1f));
+															if (skeleton != null)
+																skeleton.Attributes[GameAttributes.Quest_Monster] = true;
+														}
+
 														foreach (var plr in Players.Values)
 														{
 															plr.InGameClient.SendMessage(
