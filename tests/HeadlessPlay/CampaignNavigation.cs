@@ -29,7 +29,8 @@ internal static class CampaignNavigation
         {
             if (!bot.Client.Connected || bot.Player.World != world || bot.Player.Dead)
             {
-                failure = "bot left the world or died during the walk";
+                failure = $"bot left the world or died during the walk (connected={bot.Client.Connected}, " +
+                    $"dead={bot.Player.Dead}, world={bot.Player.World?.SNO.ToString() ?? "none"}, started in {world.SNO})";
                 return false;
             }
             bot.MoveTo(point);

@@ -13,6 +13,13 @@ internal static class ActOne
     const int GateIntro = 151087;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
 
+    public static bool SupportsCheckpoint(int quest, int step) => quest switch
+    {
+        FallenStar => step is -1 or 66 or 42 or 75 or 46 or 50 or 60 or 27 or 55,
+        ActOneRescue.Quest => step == 7,
+        _ => false,
+    };
+
     public static bool Run(Options options)
     {
         var rows = new List<string> { "| Quest / step | Bots | Result | Time (s) | Detail |", "| --- | ---: | --- | ---: | --- |" };
@@ -20,8 +27,13 @@ internal static class ActOne
         foreach (var count in Enumerable.Range(1, Math.Clamp(options.Bots, 1, 2)))
         {
             using var s = new Session(options, HostSetup.EnsureToons(options, count), act: 0,
-                quest: FallenStar, step: options.ActOneStep, level: 1);
+                quest: options.ActOneQuest, step: options.ActOneStep, level: 1);
             s.JoinAll(JoinTimeout);
+            if (options.ActOneQuest == ActOneRescue.Quest)
+            {
+                RunRescue(s, count);
+                continue;
+            }
             if (options.ActOneStep == -1 && !Check("87700/-1 → 66", count, () => TalkToRumford(s),
                     "Rumford replied and the gate-defense step started")) continue;
             if (options.ActOneStep is -1 or 66 && !Check("87700/66 → 42", count, () => DefendGate(s),
@@ -38,12 +50,24 @@ internal static class ActOne
                     "Killed the first Wretched Mother")) continue;
             if (options.ActOneStep != 55 && !Check("87700/27 → 55", count, () => ActOneFallen.KillWretchedQueen(s),
                     "Killed the Wretched Queen")) continue;
-            Check("87700/55 → 72095/7", count, () => ActOneFallen.Finish(s), "Rumford started Rescue Cain");
+            if (Check("87700/55 → 72095/7", count, () => ActOneFallen.Finish(s), "Rumford started Rescue Cain"))
+                RunRescue(s, count);
         }
-        rows.Add("| 72095/7 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
+        rows.Add("| 72095/45 → Act II | — | NOT RUN | — | Later checkpoints are not implemented |");
         foreach (var row in rows) Log.Info(row);
         if (options.ActOneReport != null) File.WriteAllLines(options.ActOneReport, rows);
         return passed;
+
+        void RunRescue(Session s, int count)
+        {
+            if (!Check("72095/7 → 28", count, () => ActOneRescue.ReachRuins(s), "Entered the Old Tristram ruins on foot")) return;
+            if (!Check("72095/28 → 49", count, () => ActOneRescue.OpenGate(s), "Reached Old Tristram's exit gate")) return;
+            if (!Check("72095/49 → 39", count, () => ActOneRescue.FindCellar(s), "Walked to Adria's house")) return;
+            if (!Check("72095/39 → 41", count, () => ActOneRescue.InspectHouse(s), "Approaching the house exposed the cellar objective")) return;
+            if (!Check("72095/41 → 51", count, () => ActOneRescue.EnterCellar(s), "The party entered Adria's cellar")) return;
+            if (!Check("72095/51 → 43", count, () => ActOneRescue.InspectCauldron(s), "Inspected the cauldron")) return;
+            Check("72095/43 → 45", count, () => Fight(s, 45, null, ActorSno._unique_captaindaltyn), "Defeated Captain Daltyn");
+        }
 
         bool Check(string step, int bots, Func<string> run, string success)
         {
@@ -117,6 +141,7 @@ internal static class ActOne
     {
         var bots = s.Bots;
         var world = s.Bot0.Player.World;
+        var quest = s.Game.CurrentQuest;
         var seen = new HashSet<uint>();
         var clock = Stopwatch.StartNew();
         var lastPotion = new TimeSpan[bots.Count];
@@ -126,7 +151,7 @@ internal static class ActOne
         while (clock.Elapsed < timeout)
         {
             update?.Invoke();
-            if (s.Game.CurrentQuest == FallenStar && s.Game.CurrentStep == nextStep) return null;
+            if (s.Game.CurrentQuest == quest && s.Game.CurrentStep == nextStep) return null;
             var mobs = world.GetActorsBySNO(targets)
                 .OfType<Monster>().Where(m => !m.Dead && (!requireQuestMarker || m.Attributes[GameAttributes.Quest_Monster]) &&
                     !m.Attributes[GameAttributes.God]).ToArray();

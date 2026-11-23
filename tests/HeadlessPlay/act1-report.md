@@ -1,6 +1,6 @@
 # Headless Act I checkpoints — 2026-11-22
 
-Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a throwaway account database and no harness teleport shortcuts. Solo and two-bot runs completed The Fallen Star and reached the start of Rescue Cain, not the end of Act I.
+Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a throwaway account database and no harness teleport shortcuts. Solo and two-bot runs completed The Fallen Star and defeated Captain Daltyn in Rescue Cain. They did not finish Act I.
 
 | Quest / step | Bots | Result | Time (s) | Detail |
 | --- | ---: | --- | ---: | --- |
@@ -29,4 +29,20 @@ Tested over the local game TCP connection with `HEADLESS_FIRST_CHANCE=1`, a thro
 | 87700/27 → 55 | 2 | PASS | 64.6 | Walked to and killed the Wretched Queen. |
 | 87700/55 → 72095/7 | 1 | PASS | 2.4 | Activated Old Tristram, used the New Tristram waypoint, and spoke to Rumford. |
 | 87700/55 → 72095/7 | 2 | PASS | 3.8 | Both bots returned by waypoint after inbox eviction; Rumford started Rescue Cain. |
-| 72095/7 → Act II | — | NOT RUN | — | Later checkpoints are not covered. |
+| 72095/7 → 28 | 1 | PASS | 37.9 | Entered the Old Tristram ruins on foot. |
+| 72095/28 → 49 | 1 | PASS | 0.0 | Reached Old Tristram's exit gate. |
+| 72095/49 → 39 | 1 | PASS | 7.2 | Walked to Adria's house. |
+| 72095/39 → 41 | 1 | PASS | 0.0 | Approaching the house exposed the cellar objective. |
+| 72095/41 → 51 | 1 | PASS | 0.1 | Entered Adria's cellar; one portal activation at Warn. |
+| 72095/51 → 43 | 1 | PASS | 2.4 | Inspected the cauldron. |
+| 72095/43 → 45 | 1 | PASS | 2.2 | Defeated Captain Daltyn. |
+| 72095/7 → 28 | 2 | PASS | 76.3 | Both bots entered the Old Tristram ruins on foot. |
+| 72095/28 → 49 | 2 | PASS | 0.0 | Reached Old Tristram's exit gate. |
+| 72095/49 → 39 | 2 | PASS | 14.3 | Walked to Adria's house. |
+| 72095/39 → 41 | 2 | PASS | 0.0 | Approaching the house exposed the cellar objective. |
+| 72095/41 → 51 | 2 | PASS | 0.1 | Both bots entered Adria's cellar; two portal activations at Warn. |
+| 72095/51 → 43 | 2 | PASS | 2.4 | Inspected the cauldron. |
+| 72095/43 → 45 | 2 | PASS | 7.4 | Defeated Captain Daltyn. |
+| 72095/45 → Act II | — | NOT RUN | — | Later checkpoints are not covered. |
+
+Direct starts at `72095/7` also passed through `72095/45` for both bot counts.
