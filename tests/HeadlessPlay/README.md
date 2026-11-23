@@ -51,9 +51,9 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `minimap` | 1 | Every Act IV vendor scene revealed through the waypoints is visible on the minimap (#23) |
 | `follower` | 1 | The Templar, Scoundrel and Enchantress, set up as Hireling.OnHire does, attack a monster next to their idle player (#26) |
 | `itemcmd` | 2 | `!item` legendaries for level-70 heroes are level 70 and carry only the hero's class main stat (#28, #30) |
-| `rifts` | 1 | A Nephalem rift opens from the obelisk, leads into a populated rift world, and every rift tileset generates with monsters (#19, #20) |
+| `rifts` | 1 | A Nephalem rift opens from the obelisk and leads into a populated rift world; every rift tileset, generated eight times, has monsters and an entry start point, and a crypt layout without start point 172 can still be entered (#19, #20) |
 | `northgate` | 1 | Down the north-gate ladder into the Weeping Hollow and back up the far ladder, whose adventure-hub destination is redirected in the campaign (#14) |
-| `monsterz` | 1 | In every waypoint world of the act, no two monsters stand at the same spot at different heights (#38) |
+| `monsterz` | 1 | Diagnostic, not in the gate: in every waypoint world of the act, no two monsters stand at the same spot at different heights, and monsters off the navmesh height are listed. Some monster groups still share one height on uneven floors (#38) |
 | `login` | 0 | The REST login endpoint accepts an address in any case (#39) and answers a login post without a body, or with a truncated one, with 400 (#25) |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
