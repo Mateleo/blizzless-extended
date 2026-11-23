@@ -3,6 +3,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 
@@ -108,7 +109,31 @@ internal static class ActOneCrown
             .Where(a => a.Visible && !a.Hidden)
             .MinBy(a => MovementHelpers.GetDistance(s.Bot0.Player.Position, a.Position));
         if (gate == null) return "No visible gate leads to the Cemetery of the Forsaken";
+        const int weepingHollow = 19954;
+        var ladder = world.Actors.Values.OfType<Portal>().FirstOrDefault(p =>
+            p.SNO == ActorSno._g_portal_ladder_orange_offcenter && p.Visible && !p.Hidden &&
+            p.Destination?.WorldSNO == (int)world.SNO && p.Destination.DestLevelAreaSNO == weepingHollow);
+        if (ladder == null) return "No visible ladder descends into the Weeping Hollow";
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        foreach (var bot in s.Bots)
+        {
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, ladder.Position, 9f, out var ladderFailure))
+                return $"{bot.Name} could not approach the Weeping Hollow ladder: {ladderFailure}";
+            var player = bot.Player;
+            if (!s.WaitUntil(() => ladder.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
+                return $"The Weeping Hollow ladder was not revealed to {bot.Name}";
+            var destination = world.GetStartingPointById(ladder.Destination.StartingPointActorTag);
+            if (destination == null) return "The Weeping Hollow ladder has no destination starting point";
+            var before = bot.Client.MarkInbox();
+            bot.Use(-1, ladder);
+            if (!s.WaitUntil(() => player.World == world && player.TryGetDynamicID(player, out var id) &&
+                    Session.LevelAreasAt(world, player.Position).Contains(weepingHollow) &&
+                    bot.Client.MessagesAfter(before).OfType<ACDTranslateSyncMessage>().Any(m =>
+                        m.ActorId == id && MovementHelpers.GetDistance(m.Position, destination.Position) < 1f),
+                    TimeSpan.FromSeconds(5)))
+                return $"{bot.Name} did not decode the ladder descent into the Weeping Hollow (at {player.Position})";
+            Log.Info($"{bot.Name} used the Weeping Hollow ladder and decoded arrival at {player.Position}");
+        }
         foreach (var bot in s.Bots)
         {
             // The quest's EnterTrigger listener checks nearby actors within 20 units.

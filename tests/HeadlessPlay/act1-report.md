@@ -121,7 +121,8 @@ Direct `72221/43` and `72221/35` both exited 0.
 
 - `87700/66` gate-defense waves intermittently stall in mixed two-bot runs (#65); a direct party start cleared them in 43.2 s.
 - `87700/27` Wretched Queen ends with both heroes dead after their single revival (#56).
-- `72221/25 → 37` fails for both bot counts, directly (`d3-cemetery.05gkqU`) and after opening the north gate (`d3-cemetery-gate.qFaxzU`). The closest walkable point is 538.6 units from the cemetery gate marker (#66).
+- Before the ladder route, `72221/25 → 37` failed for both bot counts directly (`d3-cemetery.05gkqU`) and after opening the north gate (`d3-cemetery-gate.qFaxzU`). The closest walkable point was 538.6 units from the cemetery gate marker (#66).
+- After opening the north gate, the ladder route (`d3-cemetery-verify.XARPdd`) passed `72221/25 → 37` solo in 23.4 s and with two bots in 57.3 s. Every bot decoded the ladder's arrival in the Weeping Hollow before walking to the cemetery. The crypt and Act II were not exercised.
 - A party hero can die to ordinary Act I trash before Adria's house; one party run ended at
   `72095/41 → 51` with `dead=True`.
-- Act II is not reached. The mixed route reached `72221/41`; the direct Crown route reached `72221/25` with both bot counts.
+- Act II is not reached. The mixed route reached `72221/41`; the focused Crown route reached `72221/37` with both bot counts.

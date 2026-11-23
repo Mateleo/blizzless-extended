@@ -55,7 +55,9 @@ the Wretched Mother, Wretched Queen, and Old Tristram waypoint objectives. Pass
 `--act1-quest 72095 --act1-step 7` to start directly at Rescue Cain. Steps `28` and `32` start at
 the Old Tristram exit and the return to Leah, respectively. For A Shattered Crown (`--act1-quest 72221`),
 steps `41`, `43`, `35`, and `25` start at Haedrig, the cellar entrance, the north gate, and the
-cemetery approach, respectively. Step `25` reproduces the unverified cemetery route (#66).
+cemetery approach, respectively. The cemetery checkpoint uses the in-world ladder into
+the Weeping Hollow. It checks a decoded position sync and the destination level area
+before walking to the cemetery gate and expecting step `37` (#66).
 Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
