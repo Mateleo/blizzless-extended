@@ -46,6 +46,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `revealstress` | 4 | Concurrent teleports, moves and broadcasts finish without missing reveals, duplicate dynamic IDs or game-logic exceptions |
 | `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
 | `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
+| `login` | 0 | The REST login endpoint accepts an address in any case (#39) and answers a login post without a body, or with a truncated one, with 400 (#25) |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
 the checkpoint table. `--act1-step 66` starts at the gate-defense checkpoint, `--act1-step 42`

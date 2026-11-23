@@ -4,6 +4,7 @@ using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.LoginServer.Crypthography;
 using DiIiS_NA.LoginServer.Toons;
+using NHibernate.Linq;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -37,6 +38,8 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		#region AccountGetter
 		public static Account CreateAccount(string email, string password, string battleTag, Account.UserLevels userLevel = Account.UserLevels.User)
 		{
+			// Logins look up the salted ticket and the address in lower case.
+			email = email.ToLower();
 			if (password.Length > 16) password = password.Substring(0, 16); // make sure the password does not exceed 16 chars.
 			var hashCode = GetRandomHashCodeForBattleTag();
 			var salt = SRP6a.GetRandomBytes(32);
@@ -129,7 +132,10 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 				return LoadedAccounts[LoadedAccounts.Single(a => a.Value.Email.ToLower() == email.ToLower()).Key];
 			else
 			{
-				List<DBAccount> dbAcc = DBSessions.SessionQueryWhere<DBAccount>(dba => dba.Email == email);
+				var lowerEmail = email.ToLower();
+				// QueryOver cannot translate ToLower(); the LINQ provider can.
+				using var session = DiIiS_NA.Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
+				List<DBAccount> dbAcc = session.Query<DBAccount>().Where(dba => dba.Email.ToLower() == lowerEmail).ToList();
 				if (dbAcc.Count == 0)
 				{
 					Logger.Warn($"DBAccount is null from email {email}!");
