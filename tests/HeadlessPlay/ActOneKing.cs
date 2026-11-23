@@ -141,6 +141,30 @@ internal static class ActOneKing
         return ExpectStep(s, marks, step);
     }
 
+    public static string FreeTemplar(Session s) =>
+        ActOne.Fight(s, 40, null, false, TimeSpan.FromSeconds(75), true, ActorSno._triunecultist_a_templar);
+
+    public static string OpenStash(Session s) => Interact(s, ActorSno._templarintro_stash, 42);
+
+    // Step 56 unlocks the templar and advances straight to 44 (enter the King's crypt).
+    public static string KillJondar(Session s) =>
+        ActOne.Fight(s, 44, null, false, TimeSpan.FromSeconds(90), true, ActorSno._adventurer_d_templarintrounique);
+
+    static string Interact(Session s, ActorSno sno, int nextStep)
+    {
+        var leader = s.Bot0;
+        var target = leader.Player.World.GetActorsBySNO(sno).FirstOrDefault(a => a.Visible && !a.Hidden);
+        if (target == null)
+            return $"No visible {sno} in {leader.Player.World.SNO}";
+        if (!CampaignNavigation.ApproachWithRecovery(s, leader, target.Position, 6f, out var pathFailure))
+            return $"Could not approach {sno}: {pathFailure}";
+        if (!s.WaitUntil(() => target.TryGetDynamicID(leader.Player, out _), TimeSpan.FromSeconds(5)))
+            return $"{sno} was not revealed to {leader.Name} at {target.Position}";
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        leader.Use(-1, target);
+        return ExpectStep(s, marks, nextStep);
+    }
+
     static Portal? FindHallPortal(Bot bot) =>
         bot.Player.World.Actors.Values.OfType<Portal>()
             .Where(p => p.Destination?.DestLevelAreaSNO == HallOfLeoric && p.Visible && !p.Hidden)

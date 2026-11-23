@@ -143,7 +143,10 @@ internal static class ActOne
             if (!Check("72061/30 → 28", count, () => ActOneKing.ReachGarden(s), "Every bot used the town waypoint to reach the Cathedral Garden")) return;
             if (!Check("72061/28 → 3", count, () => ActOneKing.EnterHall(s), "Walked into the Hall of Leoric from the Cathedral Garden")) return;
             if (!Check("72061/3 → 6", count, () => ActOneKing.Descend(s, 19783, 6), "Opened the way down to the second Cathedral level")) return;
-            Check("72061/6 → 37", count, () => ActOneKing.Descend(s, 87907, 37), "Opened the way down to the third Cathedral level");
+            if (!Check("72061/6 → 37", count, () => ActOneKing.Descend(s, 87907, 37), "Opened the way down to the third Cathedral level")) return;
+            if (!Check("72061/37 → 40", count, () => ActOneKing.FreeTemplar(s), "Defeated the cultists holding the templar")) return;
+            if (!Check("72061/40 → 42", count, () => ActOneKing.OpenStash(s), "Opened the templar's stash")) return;
+            Check("72061/42 → 44", count, () => ActOneKing.KillJondar(s), "Defeated Jondar");
         }
 
         bool Check(string step, int bots, Func<string> run, string success)

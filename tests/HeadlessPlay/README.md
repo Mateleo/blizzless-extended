@@ -66,7 +66,9 @@ include the cellar conversation that unlocks the artisan before the turn-in. Dir
 at `37` or `54` can reach the turn-in without that unlock (#69); they do not replace the
 continuous Crown run.
 `--act1-quest 72061 --act1-step 30` tests the New Tristram waypoint trip to the
-Cathedral Garden and checks that each bot decodes step `28`.
+Cathedral Garden and checks that each bot decodes step `28`. It continues through the Hall of
+Leoric and the next two Cathedral levels, frees the templar, opens his stash and kills Jondar,
+ending at step `44` (step `56` advances straight to `44`).
 Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
