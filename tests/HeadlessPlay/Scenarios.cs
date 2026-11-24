@@ -47,6 +47,7 @@ public static class Scenarios
         ["northgate"] = NorthGateChecks.Run,
         ["rifts"] = RiftChecks.Run,
         ["autoplay"] = Autopilot.Run,
+        ["barbarian"] = BarbarianChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);

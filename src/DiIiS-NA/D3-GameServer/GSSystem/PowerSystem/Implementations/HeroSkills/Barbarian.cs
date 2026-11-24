@@ -1522,7 +1522,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			Target.Attributes[GameAttributes.Free_Cast, SkillsSystem.Skills.Barbarian.Situational.Revenge] = 0;
+			// The free cast is granted to the user (BarbarianRevengeBuff); Revenge has no target, so Target is null here.
+			User.Attributes[GameAttributes.Free_Cast, SkillsSystem.Skills.Barbarian.Situational.Revenge] = 0;
 			User.Attributes.BroadcastChangedIfRevealed();
 
 			AttackPayload attack = new AttackPayload(this);

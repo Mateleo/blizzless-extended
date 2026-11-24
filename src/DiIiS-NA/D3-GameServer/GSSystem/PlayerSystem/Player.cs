@@ -661,6 +661,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public float PercHPbeforeChange = 0;
 
+    private float _apsPercentFromItems, _apsBonusFromItems; // the gear's last share of these attributes
+
     public void SetAttributesByItems()
     {
         const float nonPhysDefault = 0f; //was 3.051758E-05f
@@ -775,11 +777,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Attributes[GameAttributes.Attacks_Per_Second] = Inventory.GetAPS();
 
-        Attributes[GameAttributes.Attacks_Per_Second_Percent] =
-            Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item_Percent) +
+        // Buffs (Frenzy, auras, passives) add to these two and take it back on Remove: replace only the
+        // gear's share, or a refresh mid-buff wipes the buff and its Remove leaves the hero below base speed.
+        var apsPercentItems = Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item_Percent) +
             Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Percent);
-        Attributes[GameAttributes.Attacks_Per_Second_Bonus] =
-            Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item_Bonus);
+        Attributes[GameAttributes.Attacks_Per_Second_Percent] += apsPercentItems - _apsPercentFromItems;
+        _apsPercentFromItems = apsPercentItems;
+        var apsBonusItems = Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item_Bonus);
+        Attributes[GameAttributes.Attacks_Per_Second_Bonus] += apsBonusItems - _apsBonusFromItems;
+        _apsBonusFromItems = apsBonusItems;
         Attributes[GameAttributes.Attacks_Per_Second_Item] =
             Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item);
         var a = Attributes[GameAttributes.Attacks_Per_Second];
@@ -2422,6 +2428,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         //this.Attributes[GameAttribute.Gold] = 1;
         //[GameAttribute.Damage_Weapon_Min_Total, 0]
         Attributes[GameAttributes.Attacks_Per_Second_Percent] = 0;
+        _apsPercentFromItems = 0;
         Attributes[GameAttributes.Attacks_Per_Second_Percent_Uncapped] = 0;
         Attributes[GameAttributes.Attacks_Per_Second_Percent_Reduction] = 0;
         Attributes[GameAttributes.Attacks_Per_Second_Percent_Cap] = 0;
