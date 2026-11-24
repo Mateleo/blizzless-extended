@@ -77,6 +77,7 @@ internal static class Autopilot
         readonly ConcurrentDictionary<Bot, ConcurrentDictionary<int, DateTime>> conversations = new();
         readonly Dictionary<string, int> failures = new();
         readonly Dictionary<string, string> lastFailure = new();
+        string lastNoRoute = ""; // this step's last walk that found no route, for the stall report
         readonly HashSet<uint> exploredScenes = new();
         readonly HashSet<WorldSno> visitedWorlds = new();
         readonly List<string> steps = new();
@@ -142,6 +143,7 @@ internal static class Autopilot
                     warningsAtStep = BotLogTarget.WarningCount;
                     failures.Clear();
                     lastFailure.Clear();
+                    lastNoRoute = "";
                     unreachable.Clear(); markerSpotsTried.Clear(); usedTargets.Clear(); dataHints.Clear();
                 }
                 lastLoadActions = loadActions;
@@ -209,6 +211,7 @@ internal static class Autopilot
                     if (lastFailure.GetValueOrDefault(key) != failure)
                         Log.Info($"autoplay {game.CurrentQuest}/{game.CurrentStep} {objective.Describe()}: {failure}");
                     lastFailure[key] = failure;
+                    if (failure.Contains("no walkable route")) lastNoRoute = failure;
                     Thread.Sleep(300);
                 }
             }
@@ -238,6 +241,9 @@ internal static class Autopilot
                 try
                 {
                     return game.QuestProgress.QuestTriggers
+                        // A step with several objectives keeps the trigger of one already done (CompleteObjective
+                        // marks itself outplayed): pursuing it again would never move the step.
+                        .Where(t => t.Value.QuestEvent?.GetType().GetField("outplayed")?.GetValue(t.Value.QuestEvent) is not true)
                         .Select(t => new Objective(t.Value.TriggerType, t.Key, t.Value.Counter, t.Value.Count))
                         .ToList();
                 }
@@ -262,8 +268,14 @@ internal static class Autopilot
         {
             var targets = FindActors(bot, a => a.SNO == sno && a is Monster && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
             var target = targets.FirstOrDefault(a => a.Attributes[GameAttributes.Quest_Monster]) ?? targets.FirstOrDefault();
-            if (target == null) return Search(bot, $"no living {sno} in the loaded worlds");
-            var travel = GoTo(bot, target.World, target.Position, 5f);
+            if (target == null) return Missing(bot, sno, $"no living {sno} in the loaded worlds");
+            // Big monsters (the Act III demon hearts) stand on ground nobody can walk: fight from the nearest edge.
+            string travel = null;
+            foreach (var r in new[] { 5f, 15f, 30f })
+            {
+                travel = GoTo(bot, target.World, target.Position, r);
+                if (travel == null || !travel.Contains("no walkable route")) break;
+            }
             if (travel != null) return Unreachable(target, travel);
             return Attack(bot, target, TimeSpan.FromSeconds(25));
         }
@@ -281,10 +293,7 @@ internal static class Autopilot
             }
             if (target == null)
             {
-                var toward = TowardsMarker(bot, sno);
-                if (toward != null) return toward;
-                dataHints.UnionWith(WorldsPlacing(sno).Where(w => !visitedWorlds.Contains(w)));
-                return Search(bot, $"no visible {sno} in the loaded worlds");
+                return Missing(bot, sno, $"no visible {sno} in the loaded worlds");
             }
             var travel = GoTo(bot, target.World, target.Position, 6f);
             if (travel != null) return Unreachable(target, travel);
@@ -298,6 +307,16 @@ internal static class Autopilot
 
         /// <summary>A target that hasn't spawned yet: walk to the spot where a loaded scene's marker set places it.
         /// Null when no loaded scene has such a marker.</summary>
+        /// <summary>A target in none of the loaded worlds: its marker in a loaded scene, its tileset, then the
+        /// worlds whose scenes place it, then a general search.</summary>
+        string Missing(Bot bot, ActorSno sno, string why)
+        {
+            var toward = TowardsMarker(bot, sno) ?? TowardsTileset(bot, sno);
+            if (toward != null) return toward;
+            dataHints.UnionWith(WorldsPlacing(sno).Where(w => !visitedWorlds.Contains(w)));
+            return Search(bot, why);
+        }
+
         string TowardsMarker(Bot bot, ActorSno sno)
         {
             var spots = WorldsByDistance(bot).SelectMany(w => w.Scenes.Values.SelectMany(sc =>
@@ -312,6 +331,24 @@ internal static class Autopilot
             markerSpotsTried.Add((spot.World.GlobalID, (int)spot.Position.X, (int)spot.Position.Y));
             var go = GoTo(bot, spot.World, spot.Position, 8f);
             return go == null ? $"walked to where a marker places {sno}" : $"walking to the marker for {sno}: {go}";
+        }
+
+        /// <summary>Actor names carry their tileset (_a3dunrmpt_signal_fire lives in a3dun_rmpt_level01): take an
+        /// unvisited exit of a loaded world into a world of that tileset. Null when there is none.</summary>
+        string TowardsTileset(Bot bot, ActorSno sno)
+        {
+            static string Flat(string name) => name.Replace("_", "").ToLowerInvariant();
+            var tileset = sno.ToString().TrimStart('_').Split('_')[0].ToLowerInvariant();
+            if (tileset.Length < 6) return null; // too generic ("a3dun", "x1") to point anywhere
+            var exit = WorldsByDistance(bot).SelectMany(Exits)
+                .Where(e => !visitedWorlds.Contains(e.To) && !failedExits.Contains(e.Actor.GlobalID) &&
+                    Flat(e.To.ToString()).StartsWith(tileset) && SeenBy(e, bot.Player))
+                .OrderBy(e => e.Actor.World == bot.Player.World ? MovementHelpers.GetDistance(e.Actor.Position, bot.Player.Position) : 1e6f)
+                .FirstOrDefault();
+            if (exit == null) return null;
+            var go = TakePortal(bot, exit);
+            if (go != null) FailExit(exit.Actor.GlobalID);
+            return go == null ? $"into {exit.To}, the tileset of {sno}" : $"into {exit.To}, the tileset of {sno}: {go}";
         }
 
         readonly HashSet<(uint, int, int)> markerSpotsTried = new();
@@ -364,7 +401,7 @@ internal static class Autopilot
             // Proximity targets are often invisible markers or not-yet-revealed NPCs.
             var target = FindActors(bot, a => a.SNO == sno).FirstOrDefault() ??
                 WorldsByDistance(bot).SelectMany(w => w.Actors.Values.Where(a => a.SNO == sno)).FirstOrDefault();
-            if (target == null) return Search(bot, $"no {sno} in the loaded worlds");
+            if (target == null) return Missing(bot, sno, $"no {sno} in the loaded worlds");
             var travel = GoTo(bot, target.World, target.Position, 2f);
             if (travel != null) return Unreachable(target, travel);
             var before = (game.CurrentQuest, game.CurrentStep);
@@ -996,7 +1033,18 @@ internal static class Autopilot
                 var open = game.Worlds.FirstOrDefault(w => w != player.World && Exits(w).Any(e =>
                     e.To != w.SNO && !visitedWorlds.Contains(e.To) && !failedExits.Contains(e.Actor.GlobalID)) &&
                     Route(player.World.SNO, w.SNO) != null);
-                if (open == null) return $"{why}; every loaded world is fully explored";
+                if (open == null)
+                {
+                    // Nothing left to explore: clear what still lives, as a player would. Some objectives only
+                    // appear when a monster dies (the Act IV hell rift opens from a Gardens of Hope corruption).
+                    var foe = FindActors(bot, a => a is Monster && !a.Dead && !a.Attributes[GameAttributes.God] &&
+                        !a.Attributes[GameAttributes.Untargetable] && visitedWorlds.Contains(a.World.SNO)).FirstOrDefault();
+                    if (foe == null) return $"{why}; every loaded world is fully explored and cleared";
+                    var hunt = GoTo(bot, foe.World, foe.Position, 5f);
+                    if (hunt != null) return $"{why}; clearing {foe.SNO}: {Unreachable(foe, hunt)}";
+                    var fight = Attack(bot, foe, TimeSpan.FromSeconds(25));
+                    return fight == null ? null : $"{why}; clearing {foe.SNO}: {fight}";
+                }
                 var back = Travel(bot, open.SNO);
                 return back == null ? null : $"{why}; back to {open.SNO}: {back}";
             }
@@ -1266,6 +1314,33 @@ internal static class Autopilot
                 b.AppendLine($"waiting for: {x.Describe()}; attempts {failures.GetValueOrDefault(Key(x))}; " +
                     $"last failure: {lastFailure.GetValueOrDefault(Key(x)) ?? "-"}");
             if (objectives.Count == 0) b.AppendLine("waiting for: no trigger registered (timer, event or script)");
+            // What the game data itself asks of this step, to compare with the script triggers.
+            if (MPQStorage.Data.Assets[SNOGroup.Quest].TryGetValue(game.CurrentQuest, out var questAsset) &&
+                questAsset.Data is DiIiS_NA.Core.MPQ.FileFormats.Quest questData)
+                foreach (var o in questData.QuestSteps.Where(q => q.ID == game.CurrentStep)
+                             .SelectMany(q => q.StepObjectiveSets).SelectMany(set => set.StepObjectives))
+                    b.AppendLine($"  game data objective: {o.ObjectiveType} x{o.CounterTarget} {o.SNOName1.Id}/{o.SNOName2.Id} group={o.Group1Name}");
+            // Every actor of an awaited kind (and its variants, e.g. a _prop twin), hidden ones included.
+            foreach (var name in objectives.Select(x => Enum.IsDefined(typeof(ActorSno), x.Key) ? ((ActorSno)x.Key).ToString() : null)
+                         .Where(n => n != null).Distinct())
+            {
+                var sno = Enum.Parse<ActorSno>(name!);
+                if (!game.Worlds.SelectMany(w => w.Actors.Values).Any(a => a.SNO == sno))
+                {
+                    // Not spawned anywhere: what the game data says about it and its markers in loaded scenes.
+                    var asset = MPQStorage.Data.Assets[SNOGroup.Actor].GetValueOrDefault((int)sno);
+                    b.AppendLine($"  objective actor {sno} spawned nowhere; asset {(asset == null ? "missing" : $"{asset.Name} type={(asset.Data as DiIiS_NA.Core.MPQ.FileFormats.ActorData)?.Type}")}");
+                    var id = ((int)sno).ToString();
+                    var loaded = game.Worlds.SelectMany(w => w.Scenes.Values.Select(sc => (w, sc))).ToLookup(x => x.sc.SceneSNO.Id);
+                    foreach (var (sceneId, ms) in Scene.PreCachedMarkers)
+                        foreach (var m in ms.Where(m => m.SNOHandle.Id == (int)sno || m.TagMap.ToString().Contains(id)).Take(3))
+                            b.AppendLine($"    marker {m.Type} {(ActorSno)m.SNOHandle.Id} in scene {sceneId} " +
+                                $"({(loaded.Contains(sceneId) ? string.Join(",", loaded[sceneId].Select(x => $"{x.w.SNO} at {m.PRTransform.Vector3D + x.sc.Position}")) : "not loaded")}) tags {m.TagMap}");
+                }
+                foreach (var a in game.Worlds.SelectMany(w => w.Actors.Values).Where(a => a.SNO.ToString().StartsWith(name!)).Take(15))
+                    b.AppendLine($"  objective actor {a.SNO} in {a.World.SNO} at {a.Position} visible={a.Visible} hidden={a.Hidden} " +
+                        $"dead={a.Dead} operated={a.Attributes[GameAttributes.Gizmo_Has_Been_Operated]} type={a.GetType().Name}");
+            }
             if (player != null)
                 b.AppendLine($"leader: {player.World?.SNO} areas [{string.Join(",", Session.LevelAreasAt(player.World, player.Position))}] " +
                     $"at {player.Position}, dead={player.Dead}, level {player.Level}");
@@ -1293,7 +1368,7 @@ internal static class Autopilot
                 }
             }
             // A walk that found no route: map the part of the world joined to its target.
-            var cut = System.Text.RegularExpressions.Regex.Match(string.Join("\n", lastFailure.Values),
+            var cut = System.Text.RegularExpressions.Regex.Match(string.Join("\n", lastFailure.Values.Append(lastNoRoute)),
                 @"walk to X:(-?[\d.]+), Y:(-?[\d.]+) Z:(-?[\d.]+)[^\n]*?no walkable route");
             if (player?.World != null && cut.Success)
             {
@@ -1312,6 +1387,21 @@ internal static class Autopilot
                     .Where(sc => sc != null).Distinct()
                     .SelectMany(sc => sc.Specification?.SNOLevelAreas.Where(a => a > 0) ?? Enumerable.Empty<int>()).Distinct();
                 b.AppendLine($"  target region areas: {string.Join(",", areas)}");
+                // The straight line from the leader to that part: which scenes have no walkable cell on it.
+                var shore = cells.OrderBy(c => MovementHelpers.GetDistance(c, player.Position)).First();
+                var runs = new List<string>();
+                var steps = (int)(MovementHelpers.GetDistance(shore, player.Position) / 2.5f);
+                (string Key, int From) run = ("", 0);
+                for (var i = 0; i <= steps; i++)
+                {
+                    var t = steps == 0 ? 1f : i / (float)steps;
+                    var q = new Vector3D(player.Position.X + (shore.X - player.Position.X) * t, player.Position.Y + (shore.Y - player.Position.Y) * t, player.Position.Z);
+                    var sc = world.Scenes.Values.FirstOrDefault(x => x.Bounds.Contains(q.X, q.Y));
+                    var key = $"{(world.CheckLocationForFlag(q, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) ? "walk" : "BLOCKED")} in scene {sc?.SceneSNO.Id.ToString() ?? "none"}";
+                    if (key != run.Key) { if (run.Key != "") runs.Add($"{(i - run.From) * 2.5f:0}u {run.Key}"); run = (key, i); }
+                }
+                runs.Add($"{(steps + 1 - run.From) * 2.5f:0}u {run.Key}");
+                b.AppendLine($"  line to it from the leader: {string.Join(", ", runs)}");
                 // The part the waypoints reach, and where it comes closest to the target's part.
                 var mainland = new HashSet<(int, int)>();
                 foreach (var wp in world.Actors.Values.OfType<Waypoint>())
