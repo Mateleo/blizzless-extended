@@ -2026,7 +2026,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				//Task.Delay(1000).ContinueWith(t => { if (!this.WorldGenerator.Actions.Contains(action)) loaded = true; }).Wait();
 				//}
 				world = WorldGenerator.Generate(worldSno);
-				if (world == null) Logger.Warn("Failed to generate world with sno: {0}", worldSno);
+				if (world == null)
+				{
+					Logger.Warn("Failed to generate world with sno: {0}", worldSno);
+					// The World constructor registered it before generation failed: drop the empty shell, or the
+					// portal sends the player into a world with no scenes.
+					_worlds.TryRemove(worldSno, out _);
+					return null;
+				}
 			}
 
 			_worlds.TryGetValue(worldSno, out world);

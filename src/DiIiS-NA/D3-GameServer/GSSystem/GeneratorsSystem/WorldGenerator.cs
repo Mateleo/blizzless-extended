@@ -230,6 +230,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			float minX = 0.0f;
 			float minY = 0.0f;
 
+			if (!world.worldData.SceneParams.SceneChunks.Any())
+			{
+				// Every tile of this generated world uses scenes the installed game lacks.
+				Logger.Error("World {0} has no scene to build it from.", worldSNO);
+				return null;
+			}
 			minX = world.worldData.SceneParams.SceneChunks.Min(x => x.PRTransform.Vector3D.X);
 			minY = world.worldData.SceneParams.SceneChunks.Min(x => x.PRTransform.Vector3D.Y);
 			
@@ -1746,6 +1752,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 				foreach (var tile in worldTiles)
 				{
+					// A slot whose tiles all use scenes the installed game lacks has no tile: leave it empty
+					// rather than throw out of the portal click.
+					if (tile.Value == null)
+					{
+						Logger.Warn("RandomGeneration: world {0} has no tile for the slot at {1}; left empty.", worldSNO, tile.Key);
+						continue;
+					}
 					AddTile(worldData, tile.Value, tile.Key);
 				}
 
