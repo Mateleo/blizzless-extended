@@ -69,7 +69,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		/// Gets the Actors summoning fields from the mpq's and returns them in format for Monsters.
 		/// Useful for the Monsters spawning/summoning skills.
 		/// </summary>
-		public ActorSno[] SnoSummons => ((MonsterFF)Monster.Target).SNOSummonActor.Select(x => (ActorSno)x).ToArray();
+		public ActorSno[] SnoSummons => (Monster.Target as MonsterFF)?.SNOSummonActor?.Select(x => (ActorSno)x).ToArray() ?? Array.Empty<ActorSno>();
+
+		/// <summary>The first summon, or __NONE for a monster without game data (it threw on every cast and
+		/// aborted the world update).</summary>
+		public ActorSno FirstSummon => SnoSummons.Length > 0 ? SnoSummons[0] : ActorSno.__NONE;
 
 		public Monster(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)

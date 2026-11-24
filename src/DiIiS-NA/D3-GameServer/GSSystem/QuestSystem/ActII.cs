@@ -121,6 +121,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					DestroyFollower(ActorSno._enchantressnpc);
 					//ListenProximity(85843, new LaunchConversation(85832));
 					var EnchNPC = (Game.GetWorld(WorldSno.caout_town).GetActorBySNO(ActorSno._enchantressnpc) as InteractiveNPC);
+					// Step 61 hid her when she became a follower; with the follower gone nobody could talk to her.
+					EnchNPC.Hidden = false;
+					EnchNPC.SetVisible(true);
 					EnchNPC.Conversations.Clear();
 					EnchNPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(85832));
 					ListenConversation(85832, new Advance());

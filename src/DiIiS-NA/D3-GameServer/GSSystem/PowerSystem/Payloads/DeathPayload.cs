@@ -334,7 +334,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 
 
-			if (Target.SNO == ActorSno._a4dun_garden_corruption_monster) //Gardens of Hope
+			// The hellrift corruption is the one that opens the rift to Hell; the others only may (#80).
+			if (Target.SNO is ActorSno._a4dun_garden_corruption_monster or ActorSno._a4dun_garden_corruption_hellrift_monster) //Gardens of Hope
 			{
 				//Garden of Hope
 				if (Target.World.SNO == WorldSno.a4dun_garden_of_hope_01)
@@ -346,7 +347,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					if (portalToHell.Count == 0)
 					{
 						var corruptions = Target.World.GetActorsBySNO(ActorSno._a4dun_garden_corruption_monster);
-						if (corruptions.Count > 1)
+						if (corruptions.Count > 1 && Target.SNO != ActorSno._a4dun_garden_corruption_hellrift_monster)
 						{
 							if (RandomHelper.Next(0, 30) > 26)
 							{
@@ -377,7 +378,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					if (portalToHell.Count == 0)
 					{
 						var corruptions = Target.World.GetActorsBySNO(ActorSno._a4dun_garden_corruption_monster);
-						if (corruptions.Count > 1)
+						if (corruptions.Count > 1 && Target.SNO != ActorSno._a4dun_garden_corruption_hellrift_monster)
 						{
 							if (RandomHelper.Next(0, 30) > 26)
 							{
