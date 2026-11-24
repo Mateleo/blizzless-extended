@@ -18,6 +18,14 @@ public sealed class Options
     public int ActOneQuest = 87700;
     public int ActOneStep = -1;
     public bool ActOneFreshHeroes;
+    public int AutoplayBots = 1;
+    public bool AutoplayAssist = true;
+    public string AutoplayReport;
+    public int AutoplayUntil;
+    public int AutoplayStallSeconds = 150;
+    public int AutoplayMinutes = 120;
+    public int AutoplayQuest = -1;
+    public int AutoplayStep = -1;
 
     public static Options Parse(string[] args)
     {
@@ -41,6 +49,14 @@ public sealed class Options
                 case "--act1-quest": o.ActOneQuest = int.Parse(Next()); break;
                 case "--act1-step": o.ActOneStep = int.Parse(Next()); break;
                 case "--act1-fresh-heroes": o.ActOneFreshHeroes = true; break;
+                case "--autoplay-bots": o.AutoplayBots = int.Parse(Next()); break;
+                case "--autoplay-no-assist": o.AutoplayAssist = false; break;
+                case "--autoplay-report": o.AutoplayReport = Path.GetFullPath(Next()); break;
+                case "--autoplay-until": o.AutoplayUntil = int.Parse(Next()); break;
+                case "--autoplay-stall": o.AutoplayStallSeconds = int.Parse(Next()); break;
+                case "--autoplay-minutes": o.AutoplayMinutes = int.Parse(Next()); break;
+                case "--autoplay-quest": o.AutoplayQuest = int.Parse(Next()); break;
+                case "--autoplay-step": o.AutoplayStep = int.Parse(Next()); break;
                 case "-v": case "--verbose": o.Verbose = true; break;
                 case "-h": case "--help": Usage(); return null;
                 default:
@@ -65,5 +81,7 @@ public sealed class Options
     static void Usage() => Console.Error.WriteLine(
         "usage: HeadlessPlay --publish <server/publish> --game <game dir> [--db diiis_headless] [--port 21345]\n" +
         "                    [--fresh] [--class Barbarian] [--act 0|100|200|300|400] [--difficulty 0] [--bots 2] [-v]\n" +
-        "                    [--act1-quest <SNO>] [--act1-step <ID>] [--act1-report <file>] [--act1-fresh-heroes] [scenario ...]   scenarios: " + string.Join(", ", HeadlessPlay.Scenarios.Names));
+        "                    [--act1-quest <SNO>] [--act1-step <ID>] [--act1-report <file>] [--act1-fresh-heroes]\n" +
+        "                    [--autoplay-bots 1] [--autoplay-until <quest SNO>] [--autoplay-report <file>] [--autoplay-stall 150]\n" +
+        "                    [--autoplay-minutes 120] [--autoplay-quest <SNO> --autoplay-step <ID>] [--autoplay-no-assist] [scenario ...]   scenarios: " + string.Join(", ", HeadlessPlay.Scenarios.Names));
 }

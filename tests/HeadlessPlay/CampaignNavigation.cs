@@ -108,6 +108,34 @@ internal static class CampaignNavigation
         return false;
     }
 
+    /// <summary>Diagnostics: the walkable cells joined to a point, flood-filled up to a budget.</summary>
+    public static List<Vector3D> Region(World world, Vector3D start, int budget)
+    {
+        (int X, int Y) CellAt(Vector3D point) => ((int)MathF.Floor(point.X / Cell), (int)MathF.Floor(point.Y / Cell));
+        Vector3D Position((int X, int Y) cell) => new((cell.X + 0.5f) * Cell, (cell.Y + 0.5f) * Cell, start.Z);
+        bool Walkable(Vector3D p) => world.CheckLocationForFlag(p, Scene.NavCellFlags.AllowWalk) &&
+                                        !world.CheckLocationForFlag(p, Scene.NavCellFlags.NoNavMeshIntersected);
+        var seen = new HashSet<(int X, int Y)> { CellAt(start) };
+        var queue = new Queue<(int X, int Y)>(seen);
+        var cells = new List<Vector3D>();
+        while (queue.TryDequeue(out var current) && cells.Count < budget)
+        {
+            var p = Position(current);
+            cells.Add(p);
+            foreach (var (x, y) in Neighbors)
+            {
+                var next = (current.X + x, current.Y + y);
+                if (seen.Contains(next)) continue;
+                var end = Position(next);
+                var mid = new Vector3D((p.X + end.X) / 2f, (p.Y + end.Y) / 2f, p.Z);
+                if (!Walkable(mid) || !Walkable(end)) continue;
+                seen.Add(next);
+                queue.Enqueue(next);
+            }
+        }
+        return cells;
+    }
+
     static List<Vector3D> FindPath(World world, Vector3D start, Vector3D target, float radius, int budget,
         out int checkedCells, out float closest)
     {
