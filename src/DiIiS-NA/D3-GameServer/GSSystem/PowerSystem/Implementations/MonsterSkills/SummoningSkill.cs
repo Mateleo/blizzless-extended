@@ -160,7 +160,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					SuicideTimer = null;
 					var dmgTargets = GetEnemiesInRadius(User.Position, 6f);
 					WeaponDamage(dmgTargets, 5.0f, DamageType.Physical);
-					User.PlayAnimation(11, (AnimationSno)User.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Attack]);
+					// Some suicide monsters (Act III) have no Attack animation: the lookup threw every tick and
+					// aborted the world update.
+					if (User.AnimationSet?.TagMapAnimDefault.ContainsKey(AnimationSetKeys.Attack) == true)
+						User.PlayAnimation(11, (AnimationSno)User.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Attack]);
 					WeaponDamage(User, 1000.0f, DamageType.Physical);
 					//(User as Living).Kill();
 					//foreach (var anim in Target.AnimationSet.TagMapAnimDefault)
