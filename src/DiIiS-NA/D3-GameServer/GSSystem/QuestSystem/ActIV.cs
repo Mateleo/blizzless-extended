@@ -344,7 +344,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 48,
 				OnAdvance = new Action(() => { //find another demonic rift
 					if (Game.Empty) UnlockTeleport(4);
-					ListenProximity(ActorSno._a4_heaven_gardens_hellportal, new Advance());
+					// The rift on the second floor: the player comes out of the first one standing next to it.
+					ListenProximity(ActorSno._a4_heaven_gardens_hellportal, new AdvanceInWorld(WorldSno.a4dun_garden_of_hope_random));
 				})
 			});
 

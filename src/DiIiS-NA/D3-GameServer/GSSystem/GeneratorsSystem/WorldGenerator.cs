@@ -1681,6 +1681,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				}
 				else
 					entrance = GetTileInfo(tiles, TileTypes.Entrance);
+				if (entrance == null)
+				{
+					// Every entrance tile was skipped above (scenes the installed game lacks): fail the generation
+					// instead of throwing out of the portal click (a3dun_keep_random_cellar_02).
+					Logger.Error("RandomGeneration: world {0} has no usable entrance tile.", worldSNO);
+					return false;
+				}
 
 				Dictionary<Vector3D, TileInfo> worldTiles = new Dictionary<Vector3D, TileInfo>();
 
@@ -2113,8 +2120,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		/// <returns></returns>
 		private TileInfo GetTileInfo(Dictionary<int, TileInfo> tiles, TileTypes tileType)
 		{
-			var tilesWithRightType = tiles.Values.Where(tile => tile.TileType == (int)tileType);
-			return tilesWithRightType.PickRandom();
+			var tilesWithRightType = tiles.Values.Where(tile => tile.TileType == (int)tileType).ToList();
+			return tilesWithRightType.Count == 0 ? null : tilesWithRightType.PickRandom();
 		}
 
 		private TileInfo GetTileInfo(Dictionary<int, TileInfo> tiles, TileTypes tileType, int exitDirectionBits)

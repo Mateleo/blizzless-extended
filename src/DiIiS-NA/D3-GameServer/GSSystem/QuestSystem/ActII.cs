@@ -420,6 +420,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						Open(Game.GetWorld(WorldSno.caout_cellar_alcarnus_main), ActorSno._caout_stingingwinds_arena_bridge);
 					});
 					ListenProximity(ActorSno._hearthportal, new Advance());
+					// The hearth portal only exists after a town portal: walking or a waypoint into the camp counts too.
+					ListenTeleport(168314, new Advance());
 				})
 			});
 
