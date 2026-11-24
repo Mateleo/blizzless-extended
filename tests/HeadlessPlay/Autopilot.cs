@@ -144,7 +144,7 @@ internal static class Autopilot
                     failures.Clear();
                     lastFailure.Clear();
                     lastNoRoute = "";
-                    unreachable.Clear(); markerSpotsTried.Clear(); usedTargets.Clear(); dataHints.Clear();
+                    unreachable.Clear(); markerSpotsTried.Clear(); usedTargets.Clear(); dataHints.Clear(); enterVia = null; enterViaTarget = null; enterViaDone = false;
                 }
                 lastLoadActions = loadActions;
                 lastDestinations = destinations;
@@ -203,7 +203,9 @@ internal static class Autopilot
                 if (open.Count == 0) open = objectives;
                 var here = leader.Player.World;
                 var objective = open
-                    .OrderBy(x => IsHere(x, here) ? 0 : 1)
+                    // One that keeps failing yields to the others, even when it is the one here.
+                    .OrderBy(x => failures.GetValueOrDefault(Key(x)) >= 3 ? 1 : 0)
+                    .ThenBy(x => IsHere(x, here) ? 0 : 1)
                     .ThenBy(x => failures.GetValueOrDefault(Key(x)))
                     .ThenBy(x => Priority(x.Type)).First();
                 lastAction = objective.Describe();
@@ -277,6 +279,19 @@ internal static class Autopilot
         {
             var targets = FindActors(bot, a => a.SNO == sno && a is Monster && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
             var target = targets.FirstOrDefault(a => a.Attributes[GameAttributes.Quest_Monster]) ?? targets.FirstOrDefault();
+            // One left here that no walk reaches: fight it from the edge before travelling to another world for one
+            // (the bot left Belial's palace, which has no way back, for the last snake-man guard).
+            var stuck = bot.Player.World.Actors.Values.FirstOrDefault(a => a.SNO == sno && a is Monster && !a.Dead &&
+                a.Visible && !a.Hidden && !a.Attributes[GameAttributes.God] && unreachable.Contains(a.GlobalID) &&
+                !edgeTried.Contains(a.GlobalID));
+            if (stuck != null && (target == null || target.World != bot.Player.World))
+            {
+                edgeTried.Add(stuck.GlobalID);
+                var edge = Walk(bot, stuck.Position, BigReach - 5f);
+                if (edge == null || MovementHelpers.GetDistance(bot.Player.Position, stuck.Position) < BigReach)
+                    return Attack(bot, stuck, TimeSpan.FromSeconds(25));
+                return $"no reach to {sno} at {stuck.Position}: {edge}";
+            }
             if (target == null) return Missing(bot, sno, $"no living {sno} in the loaded worlds");
             // Big monsters (the Act III demon hearts) stand on ground nobody can walk: fight from the nearest edge.
             string travel = null;
@@ -431,7 +446,9 @@ internal static class Autopilot
         string Talk(Bot bot, int conversation)
         {
             // A conversation the server started on its own is being answered by the daemon: wait for it.
-            if (conversations[bot].TryGetValue(conversation, out var heard) && DateTime.UtcNow - heard < TimeSpan.FromSeconds(20))
+            // Only early in the step: a conversation the server keeps relaunching must not hold the bot forever.
+            if (conversations[bot].TryGetValue(conversation, out var heard) && DateTime.UtcNow - heard < TimeSpan.FromSeconds(20) &&
+                DateTime.UtcNow - stepStarted < TimeSpan.FromSeconds(60))
             {
                 Thread.Sleep(500);
                 return null;
@@ -442,22 +459,33 @@ internal static class Autopilot
             if (npc == null)
             {
                 // The conversation's speakers, from the game data.
+                // No NPC offers it: the scene likely plays in a world this step prepared (Adria's tower), go there first.
+                // Once there, look around it: such scenes start when the player walks in (the tower's, below Y 140).
+                if (hintWorlds.Any(w => w != bot.Player.World.SNO && !visitedWorlds.Contains(w) && !failedHints.Contains(w)) ||
+                    hintWorlds.Contains(bot.Player.World.SNO) && bot.Player.World.Scenes.Values
+                        .Any(sc => sc.Specification != null && !exploredScenes.Contains(sc.GlobalID)))
+                    return Search(bot, $"no NPC offers conversation {conversation}");
                 var speakers = Speakers(conversation);
-                npc = FindActors(bot, a => speakers.Contains((int)a.SNO) && !a.Dead).FirstOrDefault();
+                npc = FindActors(bot, a => speakers.Contains((int)a.SNO) && !a.Dead && !usedTargets.Contains(a.GlobalID)).FirstOrDefault();
             }
             if (npc == null)
             {
                 // Often started by the step itself after a moment, or by walking near someone.
                 Thread.Sleep(1000);
-                return conversations[bot].ContainsKey(conversation) ? null
+                return conversations[bot].ContainsKey(conversation)
+                    ? $"conversation {conversation} was heard without moving the step"
                     : Search(bot, $"no NPC offers conversation {conversation}");
             }
             var travel = GoTo(bot, npc.World, npc.Position, 6f);
             if (travel != null) return Unreachable(npc, travel);
+            var asked = DateTime.UtcNow;
             var use = UseActor(bot, npc, conversation);
             if (use != null) return use;
-            return s.WaitUntil(() => conversations[bot].ContainsKey(conversation), TimeSpan.FromSeconds(5))
-                ? null : $"{npc.SNO} did not start conversation {conversation}";
+            // Heard after asking: an earlier hearing of the same conversation does not count.
+            if (s.WaitUntil(() => conversations[bot].TryGetValue(conversation, out var at) && at >= asked, TimeSpan.FromSeconds(5))) return null;
+            // A speaker elsewhere (Adria in the keep, not in her tower's event) is the wrong copy: try others, then search.
+            usedTargets.Add(npc.GlobalID);
+            return $"{npc.SNO} did not start conversation {conversation}";
         }
 
         static readonly ConcurrentDictionary<int, int[]> speakers = new();
@@ -524,7 +552,39 @@ internal static class Autopilot
                 return TakePortal(bot, new Exit(hidden, (WorldSno)hidden.Destination.WorldSNO, area));
             }
 
-            // 3. A loaded world that contains the area.
+            // 3. A loaded world that contains the area (unless already on the way in through another world).
+            if (enterVia is { } through && enterViaTarget is { } onto && !enterViaDone)
+            {
+                if (player.World.SNO != through)
+                {
+                    var via = Travel(bot, through);
+                    if (via == null || !via.StartsWith("no known route")) return via == null ? null : $"into {through}: {via}";
+                }
+                else
+                {
+                    // Inside: leave by its exit onto the area's world, exploring until that exit shows.
+                    var exit = Exits(player.World).Where(e => e.To == onto && !failedExits.Contains(e.Actor.GlobalID))
+                        .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, player.Position)).FirstOrDefault();
+                    if (exit != null)
+                    {
+                        enterViaDone = true;
+                        var go = TakePortal(bot, exit);
+                        return go == null ? null : $"out of {through} onto {onto}: {go}";
+                    }
+                    // Filler tiles with nothing walkable are skipped here, not counted as failures.
+                    for (var tries = 0; tries < 60; tries++)
+                    {
+                        var look = player.World.Scenes.Values.Where(sc => sc.Specification != null && !exploredScenes.Contains(sc.GlobalID))
+                            .OrderBy(sc => MovementHelpers.GetDistance(Center(sc), player.Position)).FirstOrDefault();
+                        if (look == null) break;
+                        var walk = WalkToScene(bot, look);
+                        if (walk != null && walk.EndsWith("has no walkable cell")) continue;
+                        return walk == null ? null : $"looking for the way out of {through}: {walk}";
+                    }
+                    if (player.World.Scenes.Values.Any(sc => sc.Specification != null && !exploredScenes.Contains(sc.GlobalID))) return null;
+                    enterViaDone = true;
+                }
+            }
             foreach (var world in WorldsByDistance(bot))
             {
                 var scene = world.Scenes.Values.Where(sc => sc.Specification?.SNOLevelAreas.Contains(area) == true)
@@ -546,6 +606,15 @@ internal static class Autopilot
                     .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, center)).FirstOrDefault();
                 if (entrance == null) return walk;
                 var go = TakePortal(bot, entrance);
+                // That entrance is on the same cut-off side: come in through its other end instead (the Oasis,
+                // reached from the causeway sewers, not across Caldeum).
+                if (go != null && go.Contains("no walkable route") && !enterViaDone)
+                {
+                    enterVia = entrance.To; // keep to it: re-deciding from the next world sent the bot straight back
+                    enterViaTarget = world.SNO;
+                    var via = Travel(bot, entrance.To);
+                    return via == null ? null : $"{walk}; into {entrance.To}, which opens onto the area: {via}";
+                }
                 return go == null ? null : $"{walk}; entrance beside the area: {go}";
             }
 
@@ -673,6 +742,11 @@ internal static class Autopilot
         // Worlds the game data says hold the objective; weaker than what the step itself prepared.
         HashSet<WorldSno> dataHints = new();
         HashSet<uint> hintExits = new();
+        WorldSno? enterVia; // this step: the world through which a cut-off level area is entered
+        WorldSno? enterViaTarget; // the area's world, which enterVia opens onto
+        bool enterViaDone;
+        readonly HashSet<uint> edgeTried = new(); // unreachable kill targets already fought from the edge
+        readonly HashSet<uint> revealTried = new(); // exits walked up to so the server reveals (and maybe rewires) them
         Dictionary<uint, (int, int)> lastDestinations = new();
 
         Dictionary<uint, (int, int)> PortalDestinations()
@@ -767,6 +841,18 @@ internal static class Autopilot
             var route = Route(from.SNO, target);
             if (route == null)
             {
+                // The server sets some exits' real destination when they are revealed (the Act III heart level's
+                // way out to Arreat Crater level 2): walk up to the exits here nobody has seen yet first.
+                var unseen = Exits(from)
+                    .Where(e => !e.Actor.IsRevealedToPlayer(bot.Player) && !revealTried.Contains(e.Actor.GlobalID) &&
+                        visitedWorlds.Contains(e.To) && MovementHelpers.GetDistance(e.Actor.Position, bot.Player.Position) < 400f)
+                    .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, bot.Player.Position)).FirstOrDefault();
+                if (unseen != null)
+                {
+                    revealTried.Add(unseen.Actor.GlobalID);
+                    Trace($"no route to {target}: revealing the exit at {unseen.Actor.Position} in {from.SNO}");
+                    return Walk(bot, unseen.Actor.Position, 20f);
+                }
                 // Unknown: explore a portal to a world nobody has visited yet.
                 // Unknown: explore a portal into a world not generated yet, from any world we can get to.
                 // Levels of one dungeon share a name (a1dun_spidercave_01, _02): try those first.
@@ -949,7 +1035,11 @@ internal static class Autopilot
                 if (d < bestDistance) { bestDistance = d; best = p; }
             }
             exploredScenes.Add(scene.GlobalID);
-            if (best == null) return $"scene {scene.SceneSNO.Id} has no walkable cell";
+            if (best == null)
+            {
+                exploredScenes.Add(scene.GlobalID); // nothing to walk to there: do not pick it again
+                return $"scene {scene.SceneSNO.Id} has no walkable cell";
+            }
             var target = MovementHelpers.OnGround(world, best);
             string failure = null;
             foreach (var r in new[] { 3f, 12f, 30f })
@@ -1446,6 +1536,9 @@ internal static class Autopilot
                 foreach (var pa in game.Worlds.Where(w => w != player.World || true).SelectMany(w => w.Actors.Values.OfType<Portal>()).Where(pa => pa.Destination is { WorldSNO: > 0 } && (pa.World != player.World || pa.Destination.WorldSNO == (int)WorldSno.trout_townattack)))
                     b.AppendLine($"  portal in {pa.World.SNO} {pa.SNO} at {pa.Position} -> {(WorldSno)pa.Destination.WorldSNO}/{pa.Destination.DestLevelAreaSNO} " +
                         $"visible={pa.Visible} hidden={pa.Hidden} failed={failedExits.Contains(pa.GlobalID)}");
+            foreach (var bp in game.Worlds.SelectMany(w => w.Actors.Values.OfType<DiIiS_NA.GameServer.GSSystem.ActorSystem.BossPortal>()))
+                b.AppendLine($"  boss portal in {bp.World.SNO} {bp.SNO} at {bp.Position} -> {(BossWorld == null ? "?" : BossWorld.GetValue(bp))} " +
+                    $"visible={bp.Visible} hidden={bp.Hidden} revealed={(player != null && bp.IsRevealedToPlayer(player))} failed={failedExits.Contains(bp.GlobalID)}");
             b.AppendLine($"loaded worlds: {string.Join(", ", game.Worlds.Select(w => w.SNO))}");
             b.AppendLine($"unlocked waypoints: {string.Join(",", game.OpenedWaypoints)}");
             b.AppendLine($"server warnings this step: {warnings.Length}");
