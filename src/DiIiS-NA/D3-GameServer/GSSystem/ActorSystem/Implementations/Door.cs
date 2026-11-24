@@ -134,10 +134,24 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			if (Attributes[GameAttributes.Disabled]) return;
+			if (LockedByQuest()) return;
 			Open();
             
 			base.OnTargeted(player, message);
 			Attributes[GameAttributes.Disabled] = true;
+		}
+
+		/// <summary>
+		/// New Tristram's north-west gate stays shut until The Shattered Crown asks for it (step 35): opened
+		/// earlier, it is disabled for good and that step could never complete.
+		/// </summary>
+		bool LockedByQuest()
+		{
+			if (SNO != ActorSno._trout_newtristram_gate_town_nw || World.SNO != WorldSno.trout_town) return false;
+			var game = World.Game;
+			if (game.CurrentAct != 0) return false;
+			if (game.CurrentQuest == 87700 || game.CurrentQuest == 72095) return true; // The Fallen Star, The Legacy of Cain
+			return game.CurrentQuest == 72221 && game.CurrentStep is -1 or 41 or 43 or 51 or 45; // the steps before 35
 		}
 
 		private bool WaitToSpawn(TickerSystem.TickTimer timer)

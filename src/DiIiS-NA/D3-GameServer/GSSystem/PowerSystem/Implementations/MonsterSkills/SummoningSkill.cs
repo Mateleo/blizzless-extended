@@ -39,6 +39,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (User.GetActorsInRange(80f).Count > 100) return;
 			var monster = ActorFactory.Create(User.World, actorSNO, new TagMap());
+			if (monster == null) return; // a summon the game data cannot build (the flesh pit flyers' one)
 			monster.Scale = 1f;  // TODO: look this up properly
 			monster.EnterWorld(SpawnPosition);
 			World.BuffManager.AddBuff(User, monster, new SummonedBuff());

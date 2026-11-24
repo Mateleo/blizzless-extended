@@ -265,8 +265,12 @@ namespace DiIiS_NA
                 while (!IsCancellationRequested())
                 {
                     var line = Console.ReadLine();
-                    if(line == null){
-                        continue;
+                    if (line == null)
+                    {
+                        // No console (Docker without -i, a service, nohup): ReadLine returns null at once,
+                        // so looping on it would spin a core at 100%. Wait for CTRL+C / SIGTERM instead.
+                        while (!IsCancellationRequested()) await Task.Delay(500);
+                        break;
                     }
                     if (line == "!q" || line == "!quit" || line == "!exit")
                     {
