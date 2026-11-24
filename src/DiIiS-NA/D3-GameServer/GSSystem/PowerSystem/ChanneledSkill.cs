@@ -83,6 +83,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			}
 		}
 
+		/// <summary>The tick the next effect is due, or -1 when none is scheduled.</summary>
+		public int NextEffectTick => _effectTimeout?.TimeoutTick ?? -1;
+
+		/// <summary>
+		/// A channel re-opened right after a cancel must not fire before the closed one would have:
+		/// otherwise each click (the client cancels the channel on every press) gets a fresh, immediate effect.
+		/// </summary>
+		public void HoldFirstEffectUntil(int tick)
+		{
+			if (tick > World.Game.TickCounter)
+				_effectTimeout = new TickTimer(World.Game, tick);
+		}
+
 		public void CloseChannel()
 		{
 			OnChannelClose();

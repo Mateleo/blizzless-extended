@@ -19,6 +19,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		// list of all actively channeled skills
 		private List<ChanneledSkill> _channeledSkills = new List<ChanneledSkill>();
+		private readonly Dictionary<(Actor, int), int> _channelResume = new();
 
 		// list of all executing power scripts
 		private class ExecutingScript
@@ -109,6 +110,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				else  // new channeled skill, add it to the list
 				{
 					_channeledSkills.Add((ChanneledSkill)power);
+					if (_channelResume.TryGetValue((user, power.PowerSNO), out var due))
+					{
+						_channelResume.Remove((user, power.PowerSNO));
+						power.World = user.World;
+						((ChanneledSkill)power).HoldFirstEffectUntil(due);
+					}
 				}
 			}
 			else
@@ -213,6 +220,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			var channeledSkill = _FindChannelingSkill(user, powerSNO);
 			if (channeledSkill != null)
 			{
+				// Remember when its next effect was due, for a channel of the same power re-opened next (#37).
+				if (channeledSkill.NextEffectTick > 0) _channelResume[(user, powerSNO)] = channeledSkill.NextEffectTick;
 				channeledSkill.CloseChannel();
 				_channeledSkills.Remove(channeledSkill);
 			}
@@ -282,6 +291,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 					return false;
 				});
 
+				foreach (var key in _channelResume.Keys.Where(k => k.Item1 == user).ToList()) _channelResume.Remove(key);
 				_executingScripts.RemoveAll((script) => script.Script.User == user);
 			}
 			catch { }

@@ -36,6 +36,22 @@ static class WizardChannelingChecks
             Near(Hit(unsupported.Player, Enemy(unsupported)).TotalDamage, 100);
         });
 
+        check("A channel re-opened right after a cancel waits for the effect the closed one had due (#37)", () =>
+        {
+            var f = Wizard(Torrent);
+            f.Channel.Run().ToArray();
+            var due = f.Channel.NextEffectTick;
+            Assert(due > 0, "the first effect schedules the next one");
+            f.Channel.CloseChannel();
+            Set(f.Game, "_tickCounter", 1);
+            f.Channel.HoldFirstEffectUntil(due);
+            f.Channel.Run().ToArray();
+            Assert(f.Channel.NextEffectTick == due, $"a click inside the interval fired at once (next {f.Channel.NextEffectTick}, held {due})");
+            Set(f.Game, "_tickCounter", due);
+            f.Channel.Run().ToArray();
+            Assert(f.Channel.NextEffectTick > due, "the held effect fires when due");
+        });
+
         check("Mantle reduces incoming damage by 25% and multiplies with Flame Ward", () =>
         {
             var f = Wizard(Torrent);
