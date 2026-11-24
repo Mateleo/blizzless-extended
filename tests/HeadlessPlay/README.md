@@ -55,6 +55,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `northgate` | 1 | Down the north-gate ladder into the Weeping Hollow and back up the far ladder, whose adventure-hub destination is redirected in the campaign (#14) |
 | `monsterz` | 1 | Diagnostic, not in the gate: in every waypoint world of the act, no two monsters stand at the same spot at different heights, and monsters off the navmesh height are listed. Some monster groups still share one height on uneven floors (#38) |
 | `login` | 0 | The REST login endpoint accepts an address in any case (#39) and answers a login post without a body, or with a truncated one, with 400 (#25) |
+| `autoplay` | `--autoplay-bots` (1) | Diagnostic, not in the gate: play the campaign from the quest data until `--autoplay-until <quest>`; see below |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
 the checkpoint table. `--act1-step 66` starts at the gate-defense checkpoint, `--act1-step 42`
@@ -83,6 +84,26 @@ Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, 
 Their levels and gear persist in the harness database. For a clean Act I comparison, use
 `--act1-fresh-heroes`; each bot count starts with its own level-one heroes on new test accounts.
 This does not reset the harness database or affect the other scenarios.
+
+## Autoplay
+
+`autoplay` plays the campaign without a script. Each step it reads the current quest triggers and does
+what they wait for: kill, use, approach, talk or enter an area. It travels over portals, waypoints and
+the Wortham ferryman, explores worlds it has not seen, and, when no walk reaches a target, tries the
+waypoints of that world and opens closed gates. Bots are kept alive (`--autoplay-no-assist` turns that off).
+
+```sh
+HeadlessPlay autoplay --autoplay-until 80322 --autoplay-stall 240 --autoplay-report act1.md
+```
+
+A fresh level-one hero plays Act I to the start of Act II (quest 80322) in about 35 minutes.
+`--autoplay-quest Q --autoplay-step S` starts at a quest step, but a jump does not unlock the waypoints
+a real save would have, so far-off areas (the Highlands) can be out of reach: prefer full runs.
+
+The report has one `OK` line per step. When no step completes for `--autoplay-stall` seconds it writes a
+`STALL` block (objectives, last failure, nearby actors, closed doors, the world's waypoints, the
+walkable region around an unreachable target and the portals on its edge) and exits 1.
+`AUTOPLAY_TRACE=1` logs every attempt.
 
 ## Writing a scenario
 
