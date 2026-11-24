@@ -26,6 +26,7 @@ public sealed class Options
     public int AutoplayMinutes = 120;
     public int AutoplayQuest = -1;
     public int AutoplayStep = -1;
+    public int AutoplayLevel = 1;
 
     public static Options Parse(string[] args)
     {
@@ -57,6 +58,7 @@ public sealed class Options
                 case "--autoplay-minutes": o.AutoplayMinutes = int.Parse(Next()); break;
                 case "--autoplay-quest": o.AutoplayQuest = int.Parse(Next()); break;
                 case "--autoplay-step": o.AutoplayStep = int.Parse(Next()); break;
+                case "--autoplay-level": o.AutoplayLevel = int.Parse(Next()); break;
                 case "-v": case "--verbose": o.Verbose = true; break;
                 case "-h": case "--help": Usage(); return null;
                 default:

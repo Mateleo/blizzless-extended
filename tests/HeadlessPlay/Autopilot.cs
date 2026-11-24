@@ -57,7 +57,7 @@ internal static class Autopilot
     {
         var bots = Math.Clamp(o.AutoplayBots, 1, 4);
         var toons = HostSetup.EnsureToons(o, bots, $"auto{Guid.NewGuid():N}"[..20]);
-        using var s = new Session(o, toons, act: o.Act, quest: o.AutoplayQuest, step: o.AutoplayStep, level: 1);
+        using var s = new Session(o, toons, act: o.Act, quest: o.AutoplayQuest, step: o.AutoplayStep, level: o.AutoplayLevel);
         s.JoinAll(JoinTimeout);
         var pilot = new Pilot(s, o);
         try { return pilot.Play(); }
