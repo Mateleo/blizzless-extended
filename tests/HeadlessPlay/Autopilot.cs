@@ -186,7 +186,16 @@ internal static class Autopilot
                 {
                     lastAction = "wait (no trigger)";
                     // Timed or scripted steps: stay alive and clear what attacks.
-                    if (!FightNearby(leader, 30f, TimeSpan.FromSeconds(2))) Thread.Sleep(500);
+                    if (FightNearby(leader, 30f, TimeSpan.FromSeconds(2))) continue;
+                    // A boss fight the boss's own script advances (Diablo's first phase): go and fight it.
+                    var boss = FindActors(leader, a => a.World == leader.Player.World && a is Monster && !a.Dead &&
+                        (a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Boss || a.Attributes[GameAttributes.Quest_Monster]) &&
+                        !a.Attributes[GameAttributes.God] && !a.Attributes[GameAttributes.Untargetable]).FirstOrDefault();
+                    if (boss == null) { Thread.Sleep(500); continue; }
+                    lastAction = $"fight {boss.SNO} (no trigger)";
+                    var reach = GoTo(leader, boss.World, boss.Position, 8f);
+                    if (reach == null || MovementHelpers.GetDistance(leader.Player.Position, boss.Position) < BigReach)
+                        Attack(leader, boss, TimeSpan.FromSeconds(10));
                     continue;
                 }
                 // A trigger stays registered after its count is reached (the next wave or event follows): skip it.
@@ -271,7 +280,8 @@ internal static class Autopilot
             if (target == null) return Missing(bot, sno, $"no living {sno} in the loaded worlds");
             // Big monsters (the Act III demon hearts) stand on ground nobody can walk: fight from the nearest edge.
             string travel = null;
-            foreach (var r in new[] { 5f, 15f, 30f })
+            var near = bot.Player.World == target.World && MovementHelpers.GetDistance(bot.Player.Position, target.Position) < BigReach;
+            foreach (var r in near ? Array.Empty<float>() : new[] { 5f, 15f, 30f })
             {
                 travel = GoTo(bot, target.World, target.Position, r);
                 if (travel == null || !travel.Contains("no walkable route")) break;
@@ -399,10 +409,13 @@ internal static class Autopilot
         string Approach(Bot bot, ActorSno sno)
         {
             // Proximity targets are often invisible markers or not-yet-revealed NPCs.
-            var target = FindActors(bot, a => a.SNO == sno).FirstOrDefault() ??
-                WorldsByDistance(bot).SelectMany(w => w.Actors.Values.Where(a => a.SNO == sno)).FirstOrDefault();
+            // A copy already stood at without effect is the wrong one (the first hell rift when the step wants the second).
+            var target = FindActors(bot, a => a.SNO == sno && !usedTargets.Contains(a.GlobalID)).FirstOrDefault() ??
+                WorldsByDistance(bot).SelectMany(w => w.Actors.Values.Where(a => a.SNO == sno && !usedTargets.Contains(a.GlobalID))).FirstOrDefault();
             if (target == null) return Missing(bot, sno, $"no {sno} in the loaded worlds");
+            // The server fires proximity triggers within 20 units: decoration on unwalkable ground counts from nearby.
             var travel = GoTo(bot, target.World, target.Position, 2f);
+            if (travel != null && travel.Contains("no walkable route")) travel = GoTo(bot, target.World, target.Position, 15f);
             if (travel != null) return Unreachable(target, travel);
             var before = (game.CurrentQuest, game.CurrentStep);
             if (s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))) return null;
@@ -410,8 +423,9 @@ internal static class Autopilot
             var p = bot.Player.Position;
             CampaignNavigation.Approach(s, bot, new Vector3D(p.X + 4f, p.Y, p.Z), 2f, out _);
             CampaignNavigation.Approach(s, bot, target.Position, 1.5f, out _);
-            return s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))
-                ? null : $"stood at {sno} ({target.Position}) without effect";
+            if (s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))) return null;
+            usedTargets.Add(target.GlobalID);
+            return $"stood at {sno} ({target.Position}) without effect";
         }
 
         string Talk(Bot bot, int conversation)
@@ -1093,10 +1107,12 @@ internal static class Autopilot
             {
                 if (player.Dead) return "died while attacking";
                 if (player.World != target.World) return $"left {target.World.SNO} while attacking";
-                if (MovementHelpers.GetDistance(player.Position, target.Position) > 6f)
+                var distance = MovementHelpers.GetDistance(player.Position, target.Position);
+                if (distance > 6f)
                 {
                     var walk = Walk(bot, target.Position, 5f);
-                    if (walk != null) return walk;
+                    // A big monster on unwalkable ground: swing from the edge.
+                    if (walk != null && !(walk.Contains("no walkable route") && distance < BigReach)) return walk;
                 }
                 if (!target.TryGetDynamicID(player, out _)) { Thread.Sleep(200); continue; }
                 bot.DrinkPotionIfLow();
@@ -1106,6 +1122,8 @@ internal static class Autopilot
             return target.Dead ? null : $"{target.SNO} survived {swings} attacks " +
                 $"(HP {target.Attributes[GameAttributes.Hitpoints_Cur]:0}/{target.Attributes[GameAttributes.Hitpoints_Max_Total]:0})";
         }
+
+        const float BigReach = 35f; // how far from a monster on unwalkable ground the bot still swings at it
 
         static int PrimaryPower(DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player player, int swing)
         {
