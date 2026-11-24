@@ -1309,15 +1309,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 					if (World.worldData.DynamicWorld)
 						if (scene.TileType == 300)
+						{
 							if (World.NextLocation.WorldSNO != (int)WorldSno.__NONE)
 								Destination = World.NextLocation;
 							else if (World.PrevLocation.WorldSNO != (int)WorldSno.__NONE)
 								Destination = World.PrevLocation;
-							else
-							{
-								if (World.PrevLocation.WorldSNO != (int)WorldSno.__NONE)
-									Destination = World.PrevLocation;
-							}
+						}
+						// An entrance tile leads back where the world is entered from. Left to SmartExitGenerate, it
+						// pointed at the player's own world: the Act II sewer to the Oasis looped into itself.
+						else if (scene.TileType is 200 or 201 && World.PrevLocation.WorldSNO != (int)WorldSno.__NONE)
+							Destination = World.PrevLocation;
 				}
 			}
 

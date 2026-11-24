@@ -1383,13 +1383,19 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							//Старт катсцены
 							System.Threading.Tasks.Task.Run(() => 
 							{
-								while (true)
-									if (Game.Players.First().Value.World.SNO == WorldSno.a2_belial_room_01)
-										break;
-
-								while (true)
-									if (world.GetActorBySNO(ActorSno._belialboyemperor).IsRevealedToPlayer(Game.Players.First().Value))
-										break;
+								// Polled, not spun: these loops held a core at 100% until the player arrived, and threw
+								// (dropping the cutscene) when the player list changed under them.
+								bool Ready(Func<Player, bool> test) => Game.Players.Values.Any(test);
+								while (!Ready(p => p.World?.SNO == WorldSno.a2_belial_room_01))
+								{
+									if (!Game.Working) return;
+									System.Threading.Thread.Sleep(100);
+								}
+								while (!Ready(p => world.GetActorBySNO(ActorSno._belialboyemperor)?.IsRevealedToPlayer(p) == true))
+								{
+									if (!Game.Working) return;
+									System.Threading.Thread.Sleep(100);
+								}
 
 								foreach (var plr in Game.Players.Values)
 									plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraCriptedSequenceStartMessage() { Activate = true });

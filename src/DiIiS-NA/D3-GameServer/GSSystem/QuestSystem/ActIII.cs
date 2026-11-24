@@ -757,12 +757,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						}
 
 						script = new LeahTransformation_Line1();
-						Task.Run(() => 
+						// Wait for a player to walk into the scene. This spun a core flat out, and threw (ending the
+						// task, so the scene never played) whenever the tower had no player in it.
+						Task.Run(async () =>
 						{
-							while (true)
+							while (!World.Players.Values.Any(p => p.Position.Y < 140))
 							{
-								if (World.Players.Values.First().Position.Y < 140)
-									break;
+								if (!Game.Working) return;
+								await Task.Delay(100);
 							}
 							script.Execute(World);
 						});
