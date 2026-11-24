@@ -293,6 +293,13 @@ internal static class Autopilot
                 return $"no reach to {sno} at {stuck.Position}: {edge}";
             }
             if (target == null) return Missing(bot, sno, $"no living {sno} in the loaded worlds");
+            // The last kill here may not have counted yet (death takes a moment): give it time before leaving the
+            // world for another one (the bot left Belial's palace for a snake-man in town just before the step moved).
+            if (target.World != bot.Player.World)
+            {
+                var before = (game.CurrentQuest, game.CurrentStep, Counter());
+                if (s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep, Counter()) != before, TimeSpan.FromSeconds(4))) return null;
+            }
             // Big monsters (the Act III demon hearts) stand on ground nobody can walk: fight from the nearest edge.
             string travel = null;
             var near = bot.Player.World == target.World && MovementHelpers.GetDistance(bot.Player.Position, target.Position) < BigReach;
@@ -1446,8 +1453,17 @@ internal static class Autopilot
                                 $"({(loaded.Contains(sceneId) ? string.Join(",", loaded[sceneId].Select(x => $"{x.w.SNO} at {m.PRTransform.Vector3D + x.sc.Position}")) : "not loaded")}) tags {m.TagMap}");
                 }
                 foreach (var a in game.Worlds.SelectMany(w => w.Actors.Values).Where(a => a.SNO.ToString().StartsWith(name!)).Take(15))
+                {
                     b.AppendLine($"  objective actor {a.SNO} in {a.World.SNO} at {a.Position} visible={a.Visible} hidden={a.Hidden} " +
                         $"dead={a.Dead} operated={a.Attributes[GameAttributes.Gizmo_Has_Been_Operated]} type={a.GetType().Name}");
+                    // What may wall it off: closed doors and operable gizmos of its world around it.
+                    foreach (var g in a.World.Actors.Values.Where(g => g != a && (g is Door { isOpened: false } ||
+                                 g is Gizmo && g.Attributes[GameAttributes.Operatable]) &&
+                                 MovementHelpers.GetDistance(g.Position, a.Position) < 250f)
+                                 .OrderBy(g => MovementHelpers.GetDistance(g.Position, a.Position)).Take(8))
+                        b.AppendLine($"    near it: {g.GetType().Name} {g.SNO} at {g.Position} visible={g.Visible} " +
+                            $"operatable={g.Attributes[GameAttributes.Operatable]} {MovementHelpers.GetDistance(g.Position, a.Position):0} away");
+                }
             }
             if (player != null)
                 b.AppendLine($"leader: {player.World?.SNO} areas [{string.Join(",", Session.LevelAreasAt(player.World, player.Position))}] " +
