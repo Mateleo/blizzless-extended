@@ -19,11 +19,24 @@ internal static class ItemCommandChecks
         [ToonClass.Necromancer] = "Int", [ToonClass.DemonHunter] = "Dex", [ToonClass.Monk] = "Dex",
     };
 
+    // #34: gold above 2,147,483,647 must not wrap; the client shows the 64-bit stack quantity (Lo/Hi).
+    static bool GoldPastInt32(Player player)
+    {
+        var inv = player.Inventory;
+        var start = inv.GetGoldAmount();
+        inv.AddGoldAmount(int.MaxValue);
+        inv.AddGoldAmount(int.MaxValue);
+        inv.RemoveGoldAmount(1000);
+        var expected = start + 2L * int.MaxValue - 1000;
+        return Scenarios.Expect(inv.GetGoldAmount() == expected && (long)player.Toon.GameAccount.Gold == expected,
+            $"gold passes 2^32 without wrapping ({inv.GetGoldAmount()}, account {player.Toon.GameAccount.Gold}, expected {expected})");
+    }
+
     public static bool Run(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"itm{Guid.NewGuid():N}"));
         s.JoinAll(TimeSpan.FromSeconds(90));
-        var ok = true;
+        var ok = GoldPastInt32(s.Bot0.Player);
         foreach (var bot in s.Bots)
         {
             var player = bot.Player;

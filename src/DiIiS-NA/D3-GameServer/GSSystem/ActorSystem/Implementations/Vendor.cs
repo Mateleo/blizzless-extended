@@ -171,7 +171,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public virtual void OnRequestBuyItem(Player player, uint itemId)
 		{
 			bool buyback = false;
-			int currentGold = player.Inventory.GetGoldAmount();
+			long currentGold = player.Inventory.GetGoldAmount();
 			Item item = _vendorGrid.GetItemByDynId(player, itemId);
 			if (item == null)
 			{

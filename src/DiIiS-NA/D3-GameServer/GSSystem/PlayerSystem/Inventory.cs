@@ -2258,7 +2258,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public bool HasGold(int amount)
 		{
-			return _inventoryGold.Attributes[GameAttributes.Gold] >= amount;
+			return GetGoldAmount() >= amount;
 		}
 
 		public Item GetEquippedWeapon()
@@ -2275,9 +2275,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void AddGoldAmount(int amount, bool immediately = true)
 		{
-			_inventoryGold.Attributes[GameAttributes.Gold] += amount;
-			_inventoryGold.Attributes[GameAttributes.ItemStackQuantityLo] = _inventoryGold.Attributes[GameAttributes.Gold];
-			_inventoryGold.Attributes.SendChangedMessage(_owner.InGameClient);
+			SetGold(GetGoldAmount() + amount);
 			if (immediately)
 			{
 				_owner.Toon.GameAccount.Gold += (ulong)amount;
@@ -2289,27 +2287,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void RemoveGoldAmount(int amount)
 		{
-			_inventoryGold.Attributes[GameAttributes.Gold] -= amount;
-			_inventoryGold.Attributes[GameAttributes.ItemStackQuantityLo] = _inventoryGold.Attributes[GameAttributes.Gold];
-			_inventoryGold.Attributes.SendChangedMessage(_owner.InGameClient);
+			SetGold(GetGoldAmount() - amount);
 			_owner.Toon.GameAccount.Gold -= (ulong)amount;
 			UpdateCurrencies();
 		}
 
-		public int GetGoldAmount()
+		// Gold can pass 2^31 (#34): the client reads the 64-bit stack quantity, split over Lo and Hi.
+		public long GetGoldAmount() => _inventoryGold == null ? -1
+			: (uint)_inventoryGold.Attributes[GameAttributes.ItemStackQuantityLo] | (long)_inventoryGold.Attributes[GameAttributes.ItemStackQuantityHi] << 32;
+
+		private void SetGold(long amount)
 		{
-
-			if (_inventoryGold != null)
-			{
-				//Logger.Warn($"InventoryGold is not null: $[yellow]${_inventoryGold.Attributes[GameAttribute.Gold]} / {_owner.Toon.GameAccount.Gold}$[/]$");
-				return _inventoryGold.Attributes[GameAttributes.Gold];
-			}
-			else
-			{
-				//Logger.Warn($"InventoryGold is null");
-
-				return -1;
-			}
+			_inventoryGold.Attributes[GameAttributes.Gold] = (int)Math.Min(amount, int.MaxValue);
+			_inventoryGold.Attributes[GameAttributes.ItemStackQuantityLo] = unchecked((int)amount);
+			_inventoryGold.Attributes[GameAttributes.ItemStackQuantityHi] = (int)(amount >> 32);
+			_inventoryGold.Attributes.SendChangedMessage(_owner.InGameClient);
 		}
 
 		public void AddBloodShardsAmount(int amount, bool immediately = true)
@@ -2400,7 +2392,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			//load everything and make a switch on slot_id
 
 			Item item = null;
-			int goldAmount = (int)_owner.World.Game.GameDbSession.SessionGet<DBGameAccount>(_owner.Toon.GameAccount.PersistentID).Gold;
+			long goldAmount = (long)_owner.World.Game.GameDbSession.SessionGet<DBGameAccount>(_owner.Toon.GameAccount.PersistentID).Gold;
 			// Logger.Warn($"User {this._owner.Toon.PersistentID} has {goldAmount} gold.");
 			// Clear already present items
 			// LoadFromDB is called every time World is changed, even entering a dungeon
@@ -2463,14 +2455,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 
 			//}).ContinueWith((a) =>{
-			_inventoryGold = ItemGenerator.CreateGold(_owner, goldAmount);
-			_inventoryGold.Attributes[GameAttributes.Gold] = goldAmount;
-			// Logger.Warn($"User {this._owner.Toon.PersistentID} - inventory gold has {_inventoryGold.Attributes[GameAttribute.Gold]} gold.");
-
-			_inventoryGold.Attributes[GameAttributes.ItemStackQuantityLo] = goldAmount; // This is the attribute that makes the gold visible in gamethe gold visible in game
+			_inventoryGold = ItemGenerator.CreateGold(_owner, (int)Math.Min(goldAmount, int.MaxValue));
 			_inventoryGold.Owner = _owner;
 			_inventoryGold.SetInventoryLocation((int)EquipmentSlotId.Gold, 0, 0);
-			_inventoryGold.Attributes.SendChangedMessage(_owner.InGameClient);
+			SetGold(goldAmount);
 
 			//this.inventoryPotion = ItemGenerator.CreateItem(this._owner, ItemGenerator.GetItemDefinition(DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("HealthPotionBottomless")));
 			//this.inventoryPotion.Owner = _owner;
