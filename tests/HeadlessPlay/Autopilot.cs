@@ -144,7 +144,7 @@ internal static class Autopilot
                     failures.Clear();
                     lastFailure.Clear();
                     lastNoRoute = "";
-                    unreachable.Clear(); markerSpotsTried.Clear(); usedTargets.Clear(); dataHints.Clear(); enterVia = null; enterViaTarget = null; enterViaDone = false;
+                    unreachable.Clear(); detoursTried.Clear(); markerSpotsTried.Clear(); usedTargets.Clear(); dataHints.Clear(); enterVia = null; enterViaTarget = null; enterViaDone = false;
                 }
                 lastLoadActions = loadActions;
                 lastDestinations = destinations;
@@ -663,6 +663,9 @@ internal static class Autopilot
             // Ladders and other same-world portals join parts of a world that no walk connects.
             if (failure != null && failure.Contains("no walkable route") && TakeLadderTowards(bot, position) &&
                 CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
+            // A part of this world reached only through another one (the Ancient Waterway levers, up the side channels' ladders).
+            if (failure != null && failure.Contains("no walkable route") && TakeDetourTowards(bot, position) &&
+                CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
             // Story gizmos (a cathedral door, a lever) open the way or reveal a portal: use each once.
             if (UseGizmosNear(bot, position) &&
                 CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
@@ -744,6 +747,48 @@ internal static class Autopilot
             }
             return false;
         }
+        /// <summary>Out of this world and back in beside <paramref name="goal"/>: a portal standing near the goal leads to a
+        /// world whose way back lands beside it, so enter that world by a portal reachable from here and take its exit back
+        /// whose landing is nearest the goal. True when the bot is back in this world within reach of the goal.</summary>
+        bool TakeDetourTowards(Bot bot, Vector3D goal)
+        {
+            if (detouring) return false;
+            var player = bot.Player;
+            var home = player.World;
+            var here = MovementHelpers.GetDistance(player.Position, goal);
+            var via = Exits(home).Where(e => e.Actor is Portal && e.To != home.SNO && MovementHelpers.GetDistance(e.Actor.Position, goal) < DetourReach)
+                .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, goal)).Select(e => e.To).Distinct()
+                .Where(w => detoursTried.Add((Key(goal), w))).ToList();
+            detouring = true;
+            try
+            {
+                foreach (var to in via)
+                {
+                    var entries = Exits(home).Where(e => e.Actor is Portal && e.To == to)
+                        .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, player.Position)).ToList();
+                    if (!entries.Any(e => TakePortal(bot, e) == null && player.World.SNO == to)) continue;
+                    var side = player.World;
+                    var backs = Exits(side).Where(e => e.Actor is Portal && e.To == home.SNO)
+                        .Select(e => (Exit: e, Landing: home.GetStartingPointById(((Portal)e.Actor).Destination.StartingPointActorTag)?.Position))
+                        .OrderBy(x => x.Landing == null ? float.MaxValue : MovementHelpers.GetDistance(x.Landing, goal)).ToList();
+                    foreach (var (exit, landing) in backs)
+                    {
+                        if (landing != null && MovementHelpers.GetDistance(landing, goal) >= DetourReach) continue;
+                        if (player.World != side || TakePortal(bot, exit) != null || player.World != home) continue;
+                        var near = MovementHelpers.GetDistance(player.Position, goal);
+                        Trace($"detour through {to}: back in {home.SNO} at {player.Position}, {near:0} from {goal} (was {here:0})");
+                        if (near < DetourReach) return true; // the caller's walk tells whether this is the goal's island
+                        break;
+                    }
+                }
+                return false;
+            }
+            finally { detouring = false; }
+        }
+
+        const float DetourReach = 80f; // the side channels' ladders stand about 55 units from the levers
+        bool detouring;
+        readonly HashSet<(string, WorldSno)> detoursTried = new();
         DateTime stepStarted = DateTime.MinValue; // markers sent at join count for the first step
         HashSet<WorldSno> hintWorlds = new();
         // Worlds the game data says hold the objective; weaker than what the step itself prepared.
@@ -969,6 +1014,13 @@ internal static class Autopilot
             var destination = exit.To;
             var player = bot.Player;
             var from = player.World;
+            // A closed door hides the portal behind it (the Ancient Waterway grate): open it first.
+            if (!portal.Visible)
+                foreach (var door in from.Actors.Values.OfType<Door>().Where(d => !d.isOpened && d.NearestPortal == portal))
+                {
+                    UseActor(bot, door, null);
+                    s.WaitUntil(() => door.isOpened && portal.Visible, TimeSpan.FromSeconds(4));
+                }
             if (!s.WaitUntil(() => portal.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
             {
                 FailExit(portal.GlobalID);

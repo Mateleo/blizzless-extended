@@ -427,6 +427,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
+			// Western Channel: the end by the arrival point leads back to the entrance it is entered from (tag 90), the far end
+			// up the ladder by the west lever (tag 92). They used to be worked out only when
+			// used (#87).
+			else if (world.SNO == WorldSno.a2dun_aqd_special_a && SNO == ActorSno._g_portal_square_blue)
+			{
+				Destination = new ResolvedPortalDestination
+				{
+					WorldSNO = (int)WorldSno.a2dun_aqd_special_01,
+					DestLevelAreaSNO = 62752,
+					StartingPointActorTag = world.GetActorBySNO(ActorSno._g_portal_square_blue) == null ? 90 : 92
+				};
+			}
+
 			#region Нижние этажи крепости: Уровень 2
 			if (world.SNO == WorldSno.a3dun_keep_level04)
 			{
