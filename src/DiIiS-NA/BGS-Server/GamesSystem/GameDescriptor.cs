@@ -88,7 +88,10 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 				owner.CurrentQuestId,
 				owner.CurrentQuestStepId,
 				owner.isHardcore,
-				this.GameCreateParams.GameType,
+				// Battle.net's game type 1 covers campaign and adventure alike; the game server's modes are
+				// Campaign 0 and Bounties 1. Sent as is, every game ran as Bounties and skipped the campaign
+				// cutscenes (the Cain intro, #31).
+				this.GameCreateParams.GameType == 1 ? (owner.CurrentAct == 3000 ? 1 : 0) : this.GameCreateParams.GameType,
 				owner.isSeasoned
 			);
 
