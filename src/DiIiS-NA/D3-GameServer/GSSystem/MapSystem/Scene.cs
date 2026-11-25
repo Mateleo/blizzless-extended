@@ -136,6 +136,11 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 		}
 
+		private bool? _hasWalkableNavMesh;
+		/// <summary>Whether any square of the navmesh can be walked on.</summary>
+		public bool HasWalkableNavMesh => _hasWalkableNavMesh ??= NavMesh?.Squares?.Any(q =>
+			(q.Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) != 0) == true;
+
 		/// <summary>
 		/// Markersets for the scene.
 		/// </summary>

@@ -1441,88 +1441,55 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 		#endregion
 
+		/// <summary>
+		/// The scene whose navmesh covers a point. A world can stack two scenes on one spot (Westmarch's intro street
+		/// and an empty hub scene in x1_westm_intro): the one with walkable ground wins, whatever order they were added in.
+		/// </summary>
+		private Scene NavSceneAt(Vector3D location)
+		{
+			Scene found = null;
+			foreach (var s in Scenes.Values)
+			{
+				if (!s.Bounds.Contains(location.X, location.Y)) continue;
+				var scene = s.Parent ?? s;
+				foreach (var subScene in s.Subscenes.Where(subScene => subScene.Bounds.Contains(location.X, location.Y)))
+					scene = subScene;
+				if (scene.HasWalkableNavMesh) return scene;
+				found ??= scene;
+			}
+			return found;
+		}
+
+		/// <summary>The navmesh square under a point, or null outside every scene.</summary>
+		private DiIiS_NA.Core.MPQ.FileFormats.Scene.NavMeshSquare NavSquareAt(Vector3D location, out Scene scene)
+		{
+			scene = NavSceneAt(location);
+			if (scene == null) return null;
+			int x = (int)((location.X - scene.Bounds.Left) / 2.5f);
+			int y = (int)((location.Y - scene.Bounds.Top) / 2.5f);
+			int total = (y * scene.NavMesh.SquaresCountX) + x;
+			if (total < 0 || total >= scene.NavMesh.Squares.Count)
+			{
+				Logger.Error("Navmesh overflow!");
+				return null;
+			}
+			return scene.NavMesh.Squares[total];
+		}
+
 		public bool CheckLocationForFlag(Vector3D location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags flags)
 		{
-			// We loop Scenes as its far quicker than looking thru the QuadTree - DarkLotus
-
-			foreach (Scene s in Scenes.Values)
-			{
-				if (s.Bounds.Contains(location.X, location.Y))
-				{
-					Scene scene = s;
-					if (s.Parent != null) { scene = s.Parent; }
-					if (s.Subscenes.Count > 0)
-					{
-						foreach (var subScene in s.Subscenes.Where(subScene => subScene.Bounds.Contains(location.X, location.Y)))
-						{
-							scene = subScene;
-						}
-					}
-
-					int x = (int)((location.X - scene.Bounds.Left) / 2.5f);
-					int y = (int)((location.Y - scene.Bounds.Top) / 2.5f);
-					int total = (y * scene.NavMesh.SquaresCountX) + x;
-					if (total < 0 || total >= scene.NavMesh.Squares.Count)
-					{
-						Logger.Error("Navmesh overflow!");
-						return false;
-					}
-					try
-					{
-						return (scene.NavMesh.Squares[total].Flags & flags) == flags;
-					}
-					catch { }
-				}
-			}
-			return false;
+			var square = NavSquareAt(location, out _);
+			return square != null && (square.Flags & flags) == flags;
 		}
 
 		public float GetZForLocation(Vector3D location, float defaultZ)
 		{
-			foreach (Scene s in Scenes.Values.Where(s => s.Bounds.Contains(location.X, location.Y)))
-			{
-				Scene scene = s;
-				if (s.Parent != null)
-				{
-					scene = s.Parent;
-				}
-
-				if (s.Subscenes.Count > 0)
-				{
-					foreach (var subScene in s.Subscenes)
-					{
-						if (subScene.Bounds.Contains(location.X, location.Y))
-						{
-							scene = subScene;
-						}
-					}
-				}
-
-				int x = (int)((location.X - scene.Bounds.Left) / 2.5f);
-				int y = (int)((location.Y - scene.Bounds.Top) / 2.5f);
-				int total = (y * scene.NavMesh.SquaresCountX) + x;
-				if (total < 0 || total >= scene.NavMesh.NavMeshSquareCount)
-				{
-					Logger.Error("Navmesh overflow!");
-					return defaultZ;
-				}
-
-				try
-				{
-					// Squares hold the height within the scene; scenes outdoors sit above the world's zero.
-					// A square nothing can walk on has no useful height.
-					var square = scene.NavMesh.Squares[total];
-					if ((square.Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) == 0)
-						return defaultZ;
-					return square.Z + scene.Position.Z;
-				}
-				catch
-				{
-					return defaultZ;
-				}
-			}
-
-			return defaultZ;
+			// Squares hold the height within the scene; scenes outdoors sit above the world's zero.
+			// A square nothing can walk on has no useful height.
+			var square = NavSquareAt(location, out var scene);
+			if (square == null || (square.Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) == 0)
+				return defaultZ;
+			return square.Z + scene.Position.Z;
 		}
 
 		[Obsolete("Isn't used anymore")] // made obsolete by @iamdroppy on 28/01/2023
