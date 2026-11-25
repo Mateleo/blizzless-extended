@@ -144,6 +144,8 @@ internal static class Autopilot
                     failures.Clear();
                     lastFailure.Clear();
                     lastNoRoute = "";
+                    // An exit no walk reached is only walled off from where that walk started.
+                    failedExits.Clear(); exitFailures.Clear();
                     unreachable.Clear(); detoursTried.Clear(); markerSpotsTried.Clear(); usedTargets.Clear(); dataHints.Clear(); enterVia = null; enterViaTarget = null; enterViaDone = false;
                 }
                 lastLoadActions = loadActions;
