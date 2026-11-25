@@ -572,78 +572,64 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				});
 		}
 
+		const int MaxQuestMarkers = 8;
+		static readonly int[] QuestMarkerHashes = Enumerable.Range(0, MaxQuestMarkers)
+			.Select(i => StringHashHelper.HashItemName(i == 0 ? "QuestMarker" : $"QuestMarker{i}")).ToArray();
+
+		/// <summary>Actors in <paramref name="world"/> that the current step's triggers point at:
+		/// actors to use, NPCs to talk to, and portals into a level area the step asks to enter.</summary>
+		IEnumerable<Actor> QuestMarkerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world)
+		{
+			foreach (var (sno, trigger) in Game.QuestProgress.QuestTriggers.ToArray())
+			{
+				IEnumerable<Actor> targets = trigger.TriggerType switch
+				{
+					QuestStepObjectiveType.InteractWithActor => world.GetActorsBySNO((ActorSno)sno).Where(a => a.Visible),
+					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
+						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
+					// A closed door hides the portal behind it until it opens (the Ancient Waterway grate): mark it anyway.
+					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
+						(p.Visible || world.Actors.Values.Any(a => a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door { isOpened: false } d && d.NearestPortal == p))),
+					_ => Enumerable.Empty<Actor>()
+				};
+				foreach (var actor in targets) yield return actor;
+			}
+		}
+
+		static MapMarkerInfoMessage QuestMarker(int index, DiIiS_NA.GameServer.Core.Types.Math.Vector3D position, uint worldId, bool active) => new()
+		{
+			HashedName = QuestMarkerHashes[index],
+			Place = new WorldPlace { Position = position, WorldID = worldId },
+			ImageInfo = active ? 81058 : -1,
+			Label = -1,
+			snoStringList = -1,
+			snoKnownActorOverride = -1,
+			snoQuestSource = -1,
+			Image = -1,
+			Active = active,
+			CanBecomeArrow = true,
+			RespectsFoW = false,
+			IsPing = true,
+			PlayerUseFlags = 0
+		};
+
+		/// <summary>Shows <paramref name="player"/> the current step's markers in their world and clears the rest.</summary>
+		public void SetQuestMarkers(Player player)
+		{
+			if (player.World == null || player.InGameClient == null) return;
+			var world = player.World;
+			var i = 0;
+			foreach (var actor in QuestMarkerTargets(world).Take(MaxQuestMarkers))
+				player.InGameClient.SendMessage(QuestMarker(i++, actor.Position, world.GlobalID, true));
+			for (; i < MaxQuestMarkers; i++)
+				player.InGameClient.SendMessage(QuestMarker(i, player.Position, world.GlobalID, false));
+		}
+
 		public void AutoSetQuestMarker()
 		{
 			Logger.MethodTrace(
 				$"{Game.QuestProgress.QuestTriggers.Count} triggers found on {Game.CurrentActEnum.ToString()} - quest {Game.CurrentQuest} step {Game.CurrentStep}");
-
-			// TODO: more triggers?
-			#if DEBUG
-			if (Game.QuestProgress.QuestTriggers.Count > 1)
-				Logger.Warn($"Found {Game.QuestProgress.QuestTriggers.Count} triggers on {Game.CurrentActEnum.ToString()} - quest {Game.CurrentQuest} step {Game.CurrentStep} but only one is supported");
-			#endif
-			if (Game.QuestProgress.QuestTriggers.Count == 1)
-			{
-				var trigger = Game.QuestProgress.QuestTriggers.First();
-				switch (trigger.Value.TriggerType)
-				{
-					case QuestStepObjectiveType.InteractWithActor:
-					{
-						foreach (var world in Game.Worlds)
-						{
-							var actor = world.GetActorsBySNO((ActorSno)trigger.Key).FirstOrDefault(d => d.Visible);
-							if (actor != null)
-								world.BroadcastOperation(player =>
-									player.InGameClient.SendMessage(new MapMarkerInfoMessage
-									{
-										HashedName = StringHashHelper.HashItemName("QuestMarker"),
-										Place = new WorldPlace { Position = actor.Position, WorldID = world.GlobalID },
-										ImageInfo = 81058,
-										Label = -1,
-										snoStringList = -1,
-										snoKnownActorOverride = -1,
-										snoQuestSource = -1,
-										Image = -1,
-										Active = true,
-										CanBecomeArrow = true,
-										RespectsFoW = false,
-										IsPing = true,
-										PlayerUseFlags = 0
-									}));
-						}
-
-						break;
-					}
-					case QuestStepObjectiveType.HadConversation:
-					{
-						foreach (var world in Game.Worlds)
-						{
-							var actor = world.Actors.Values.FirstOrDefault(d => d.Visible && (d is InteractiveNPC npc) 
-								&& npc.Conversations.Any(c => c.ConversationSNO == trigger.Key));
-							if (actor != null)
-								world.BroadcastOperation(player =>
-									player.InGameClient.SendMessage(new MapMarkerInfoMessage
-									{
-										HashedName = StringHashHelper.HashItemName("QuestMarker"),
-										Place = new WorldPlace { Position = actor.Position, WorldID = world.GlobalID },
-										ImageInfo = 81058,
-										Label = -1,
-										snoStringList = -1,
-										snoKnownActorOverride = -1,
-										snoQuestSource = -1,
-										Image = -1,
-										Active = true,
-										CanBecomeArrow = true,
-										RespectsFoW = false,
-										IsPing = true,
-										PlayerUseFlags = 0
-									}));
-						}
-
-						break;
-					}
-				}
-			}
+			foreach (var plr in Game.Players.Values) SetQuestMarkers(plr);
 		}
 
 		public void SetBountyMarker(Player player)
@@ -700,22 +686,11 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		public void ClearQuestMarker()
 		{
 			foreach (var plr in Game.Players.Values)
-				plr.InGameClient.SendMessage(new MapMarkerInfoMessage
-				{
-					HashedName = StringHashHelper.HashItemName("QuestMarker"),
-					Place = new WorldPlace { Position = plr.Position, WorldID = plr.World.GlobalID },
-					ImageInfo = -1,
-					Label = -1,
-					snoStringList = -1,
-					snoKnownActorOverride = -1,
-					snoQuestSource = -1,
-					Image = -1,
-					Active = false,
-					CanBecomeArrow = true,
-					RespectsFoW = false,
-					IsPing = true,
-					PlayerUseFlags = 0
-				});
+			{
+				if (plr.World == null || plr.InGameClient == null) continue;
+				for (var i = 0; i < MaxQuestMarkers; i++)
+					plr.InGameClient.SendMessage(QuestMarker(i, plr.Position, plr.World.GlobalID, false));
+			}
 		}
 
 		public bool HasCurrentQuest(int snoQuest, int Step, bool strictFilter)

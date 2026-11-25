@@ -3882,6 +3882,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
 
         World.Game.QuestManager.SetBountyMarker(this);
+        World.Game.QuestManager.SetQuestMarkers(this);
 
 
         //System.Threading.Tasks.Task.Delay(1000).ContinueWith(a => {this.BetweenWorlds = false;});

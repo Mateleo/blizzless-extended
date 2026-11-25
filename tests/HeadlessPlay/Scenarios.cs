@@ -48,6 +48,7 @@ public static class Scenarios
         ["rifts"] = RiftChecks.Run,
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,
+        ["questmarkers"] = QuestMarkerChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
