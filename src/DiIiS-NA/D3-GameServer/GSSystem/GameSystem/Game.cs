@@ -2060,11 +2060,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 
 		/// <summary>
-		/// Returns World with given Waypoint id.
+		/// Returns the act data entry of the waypoint with the given map id, or null.
 		/// </summary>
-		/// <param name="id">The id of the WayPoint</param>
-		/// <returns><see cref="World"/></returns>
-		public World GetWayPointWorldById(int id)
+		public WaypointInfo GetWayPointInfoById(int id)
 		{
 			Logger.MethodTrace($"id {id}");
 			bool isOpenWorld = CurrentAct == 3000;
@@ -2085,8 +2083,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 			var wayPointInfo = actData.Where(w => w.Flags == 3 || (isOpenWorld ? (w.Flags == 2) : (w.Flags == 1)))
 				.ToList();
-			//Logger.Debug("GetWayPointWorldById: world id {0}", wayPointInfo[id].SNOWorld);
-			return GetWorld((WorldSno)wayPointInfo[id].SNOWorld);
+			return id >= 0 && id < wayPointInfo.Count ? wayPointInfo[id] : null;
 		}
 
 		#endregion

@@ -1398,13 +1398,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return null;
 		}
 
-		/// <summary>
-		/// Returns WayPoint with given id.
-		/// </summary>
-		/// <param name="id">The id of the WayPoint</param>
-		/// <returns><see cref="Waypoint"/></returns>
-		public Waypoint GetWayPointById(int id) => id < 0 ? null : Actors.Values.OfType<Waypoint>().FirstOrDefault(waypoint => waypoint.WaypointId == id);
-
 		public Waypoint[] GetAllWaypoints() => Actors.Values.OfType<Waypoint>().ToArray();
 
 		public Waypoint[] GetAllWaypointsInWorld(WorldSno worldSno) => Actors.Values.OfType<Waypoint>().Where(waypoint => waypoint.World.SNO == worldSno).ToArray();

@@ -29,7 +29,7 @@ internal static class ActOneKing
             var player = bot.Player;
             var world = player.World;
             if (world.SNO != WorldSno.trout_town) return $"{bot.Name} is not in New Tristram";
-            var waypoint = world.GetWayPointById(townWaypoint);
+            var waypoint = world.GetAllWaypoints().FirstOrDefault(wp => wp.WaypointId == townWaypoint);
             if (waypoint == null) return "The New Tristram waypoint is missing";
             if (!CampaignNavigation.ApproachWithRecovery(s, bot, waypoint.Position, 5f, out var pathFailure))
                 return $"{bot.Name} could not walk to the New Tristram waypoint: {pathFailure}";

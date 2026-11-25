@@ -2757,11 +2757,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void TeleportToWaypoint(int waypointId)
     {
-        var wpWorld = World.Game.GetWayPointWorldById(waypointId);
-        var wayPoint = wpWorld?.GetWayPointById(waypointId);
-        if (wayPoint == null) return;
+        var info = World.Game.GetWayPointInfoById(waypointId);
+        var wpWorld = info == null ? null : World.Game.GetWorld((WorldSno)info.SNOWorld);
+        var destination = wpWorld == null ? null : WaypointDestination(wpWorld, waypointId, info.SNOLevelArea);
+        if (destination == null)
+        {
+            Logger.Warn($"TeleportToWaypoint: no destination for waypoint {waypointId} ({(WorldSno?)info?.SNOWorld}/{info?.SNOLevelArea})");
+            return;
+        }
         Logger.Debug("---Waypoint Debug---");
-        var proximity = new RectangleF(wayPoint.Position.X - 1f, wayPoint.Position.Y - 1f, 2f, 2f);
+        var proximity = new RectangleF(destination.X - 1f, destination.Y - 1f, 2f, 2f);
         var scenes = wpWorld.QuadTree.Query<Scene>(proximity);
         if (scenes.Count == 0) return; // cork (is it real?)
 
@@ -2774,12 +2779,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var levelArea = scene.Specification.SNOLevelAreas[0];
         Logger.Debug(
             $"TeleportToWaypoint: Id: {waypointId}, WorldId: {wpWorld.SNO}, levelArea: {levelArea}");
-        Logger.Debug($"WpWorld: {wpWorld}, wayPoint: {wayPoint}");
         InGameClient.SendMessage(new SimpleMessage(Opcodes.LoadingWarping));
         if (wpWorld == World)
-            Teleport(wayPoint.Position);
+            Teleport(destination);
         else
-            ChangeWorld(wpWorld, wayPoint.Position);
+            ChangeWorld(wpWorld, destination);
 
         //handling quest triggers
         if (World.Game.QuestProgress.QuestTriggers.ContainsKey(levelArea)) //EnterLevelArea
@@ -2806,6 +2810,22 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
         SendLastWaypointLevelArea(levelArea);
         Logger.Debug("---Waypoint Debug End---");
+    }
+
+    /// <summary>
+    /// Where a map waypoint lands. Adventure Mode lists Bastion's Keep twice, and puts some waypoints in level areas
+    /// whose generated layout has no waypoint actor (random dungeons, the Howling Plateau canyon) (#74).
+    /// </summary>
+    private static Vector3D WaypointDestination(World world, int waypointId, int levelArea)
+    {
+        var waypoints = world.GetAllWaypoints();
+        var waypoint = waypoints.FirstOrDefault(wp => wp.WaypointId == waypointId) ??
+                       waypoints.FirstOrDefault(wp => wp.SNOLevelArea == levelArea);
+        if (waypoint != null) return waypoint.Position;
+        var start = world.StartingPoints.FirstOrDefault(sp => world.QuadTree
+            .Query<Scene>(new RectangleF(sp.Position.X - 1f, sp.Position.Y - 1f, 2f, 2f))
+            .Any(sc => sc.Specification?.SNOLevelAreas.Contains(levelArea) == true));
+        return start?.Position ?? waypoints.FirstOrDefault(wp => wp.WaypointId == -1)?.Position;
     }
 
     /// <summary>
