@@ -348,11 +348,11 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 							achievement.Criteria = SerializeBytes(crits);
 							DBSessions.SessionUpdate(achievement);
 
-							var alreadycrits = client.Account.GameAccount.AchievementCriteria.Where(c => c.CriteriaId32AndFlags8 == 3367569).First();
-							uint alcount = alreadycrits.CriteriaId32AndFlags8;
+							// The bounty counter's quantity is one more than before, not the criteria ID (#23).
+							var alreadycrits = client.Account.GameAccount.AchievementCriteria.FirstOrDefault(c => c.CriteriaId32AndFlags8 == 3367569);
 							var newrecord = D3.Achievements.CriteriaUpdateRecord.CreateBuilder()
 								.SetCriteriaId32AndFlags8(UCriteriaId)
-								.SetQuantity32(alcount++)
+								.SetQuantity32((alreadycrits?.Quantity32 ?? 0) + 1)
 								.Build();
 							int critCount = UnserializeBytes(achievement.Criteria).Count;
 
@@ -360,7 +360,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 							{
 								GrantCriteria(client, 74987246353740);
 							}
-							client.Account.GameAccount.AchievementCriteria.Remove(alreadycrits);
+							if (alreadycrits != null) client.Account.GameAccount.AchievementCriteria.Remove(alreadycrits);
 							client.Account.GameAccount.AchievementCriteria.Add(newrecord);
 						}
 						
