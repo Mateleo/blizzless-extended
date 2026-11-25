@@ -65,7 +65,18 @@ public static class Scenarios
             $"completed Fallen Star resumes at Rescue Cain 72095/7 (actual {game.CurrentQuest}/{game.CurrentStep})");
         return resumed && Expect(s.WaitUntil(() => s.Bot0.Client.Inbox.OfType<QuestUpdateMessage>()
                 .Any(m => m.snoQuest == 72095 && m.StepID == 7), TimeSpan.FromSeconds(5)),
-            "the resumed bot receives the Rescue Cain checkpoint");
+            "the resumed bot receives the Rescue Cain checkpoint") && ResumeActV(o);
+    }
+
+    // #73: a Fall of Westmarch save at Tyrael Arrives resumes in the Survivors' Enclave, without the intro cinematic.
+    static bool ResumeActV(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 400, quest: 251355, step: 7, level: 1);
+        s.JoinAll(JoinTimeout);
+        var p = s.Bot0.Player;
+        return Expect(p.World.SNO == WorldSno.x1_westm_intro && Session.LevelAreasAt(p.World, p.Position).Contains(270011),
+                $"Act V 251355/7 resumes in the Survivors' Enclave (actual {p.World.SNO} at {Fmt(p.Position)})") &
+            Expect(!s.Bot0.Client.Received.ContainsKey("PlayCutsceneMessage"), "no intro cinematic on resume");
     }
 
     /// <summary>Join over the wire, enter the world, receive ticks and the hero's own actor.</summary>

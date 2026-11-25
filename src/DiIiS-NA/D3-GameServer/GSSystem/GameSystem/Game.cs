@@ -833,6 +833,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 										GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight_entrance).StartingPoints
 											.First().Position);
 									break;
+								case 400 when CurrentStep != -1:
+									// A Fall of Westmarch save past the intro resumes in the Survivors' Enclave, next to Tyrael (#73).
+									var enclave = GetWorld(WorldSno.x1_westm_intro);
+									joinedPlayer.ChangeWorld(enclave, enclave.GetStartingPointById(542).Position);
+									break;
 								case 400:
 									joinedPlayer.ChangeWorld(GetWorld(WorldSno.x1_westmarch_overlook_d),
 										GetWorld(WorldSno.x1_westmarch_overlook_d).StartingPoints.First().Position);
@@ -841,7 +846,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 									break;
 							}
 
-							joinedPlayer.PlayCutscene(0);
+							if (CurrentStep == -1)
+								joinedPlayer.PlayCutscene(0);
 						}
 						else
 						{
