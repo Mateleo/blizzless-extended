@@ -17,8 +17,25 @@ internal static class PortalDestinationChecks
         WorldSno.x1_catacombs_fakeentrance_03, WorldSno.x1_catacombs_fakeentrance_04,
     };
 
+    // #32: the Old Ruins portal (tag 172) always lands in Cathedral Level 1's entrance tile, the Stranger's room,
+    // although some layouts repeat marker 172 in a dead end.
+    static bool CathedralEntry(Options o)
+    {
+        var landed = new List<string>();
+        for (var n = 0; n < 10; n++)
+        {
+            using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 0, quest: 72095, step: 23, level: 5);
+            var cath = s.Game.GetWorld(WorldSno.a1trdun_level01);
+            var sp = cath.GetStartingPointById(172);
+            landed.Add(cath.QuadTree.Query<DiIiS_NA.GameServer.GSSystem.MapSystem.Scene>(sp.Bounds).First().SceneSNO.Name);
+        }
+        return Scenarios.Expect(landed.All(n => n == "trDun_Cath_S_02_Stranger"),
+            $"the ruins portal lands in the Stranger's room in 10 generated Cathedrals ({string.Join(", ", landed.Distinct())})");
+    }
+
     public static bool Run(Options o)
     {
+        if (!CathedralEntry(o)) return false;
         using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 400, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
         var player = s.Bot0.Player;

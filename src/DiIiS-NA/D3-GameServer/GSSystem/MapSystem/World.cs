@@ -1379,7 +1379,15 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// <param name="id">The id of the StartingPoint.</param>
 		/// <returns><see cref="StartingPoint"/></returns>
 
-		public StartingPoint GetStartingPointById(int id) => Actors.Values.OfType<StartingPoint>().Where(sp => sp.TargetId == id).ToList().FirstOrDefault();
+		public StartingPoint GetStartingPointById(int id)
+		{
+			var points = Actors.Values.OfType<StartingPoint>().Where(sp => sp.TargetId == id).ToList();
+			if (points.Count < 2 || worldData?.DRLGParams == null) return points.FirstOrDefault();
+			// A generated level can repeat a marker in a dead end: arrivals belong in its entrance or exit tile (#32).
+			var arrivalTiles = worldData.DRLGParams.SelectMany(d => d.Tiles)
+				.Where(t => t.TileType is (int)TileTypes.Entrance or (int)TileTypes.Exit).Select(t => t.SNOScene).ToHashSet();
+			return points.FirstOrDefault(sp => QuadTree.Query<Scene>(sp.Bounds).Any(sc => arrivalTiles.Contains(sc.SceneSNO.Id))) ?? points[0];
+		}
 
 		public Actor FindActorAt(ActorSno actorSno, Vector3D position, float radius = 3.0f)
 		{
