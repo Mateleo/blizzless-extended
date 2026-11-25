@@ -1172,8 +1172,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			List<Affix> ListWithoutNo = new List<Affix>();
 			Affix ReloadAffix = null;
 
-			var EnchData = //(DiIiS_NA.Core.MPQ.FileFormats.GameBalance.EnchantItemAffixUseCountCostScalarsTables)
-				MPQStorage.Data.Assets[SNOGroup.GameBalance][346698].Data;
 
 			var Item = GetItemByDynId(_owner, (uint)msg.Field0);
 			foreach (var aff in Item.AffixList)
@@ -1183,6 +1181,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					ReloadAffix = aff;
 
 			if (ReloadAffix == null) return;
+
+			// The item's enchant cost, scaled by how often it was already enchanted (#18).
+			var useCount = (int)Item.Attributes[GameAttributes.EnchantedAffixCount];
+			var costScale = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][346698].Data).EnchantItemAffixUseCountCostScalarsTables
+				.Where(t => t.UseCount <= useCount).OrderBy(t => t.UseCount).LastOrDefault()?.CostMultiplier ?? 1f;
+			var enchantGold = (int)(Item.ItemDefinition.EnchantAffixCostX1 * costScale);
+			var enchantIngredients = Item.ItemDefinition.EnchantAffixIngredientsX1;
+			if (!HasIngredients(enchantGold, enchantIngredients, costScale)) return;
 			#region Поиск аффикса
 			bool IsUnique = Item.ItemDefinition.Name.Contains("Unique_");
 			List<int> itemTypes = ItemGroup.HierarchyToHashList(Item.ItemType);
@@ -1253,6 +1259,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				}
 				else
 					return;
+			TakeIngredients(enchantGold, enchantIngredients, costScale);
 
 			#region Удаление действующего аффикса
 			foreach (var effect in ReloadAffix.Definition.AttributeSpecifier)
@@ -1387,6 +1394,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				}
 			}
 			#endregion
+			Item.Attributes[GameAttributes.EnchantedAffixCount] = useCount + 1;
+			Item.Attributes.BroadcastChangedIfRevealed();
+			// Inventory reloads from the database on every world change, so the reroll must be saved (#18).
+			if (Item.DBInventory != null)
+			{
+				ItemGenerator.SaveToDB(Item);
+				_owner.World.Game.GameDbSession.SessionUpdate(Item.DBInventory);
+			}
 			_owner.GrantCriteria(74987255495718);
 
 		}
@@ -1807,21 +1822,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private static bool IsUsedIngredient(RecipeIngredient ingredient) =>
 			ingredient.ItemsGBID != 0 && ingredient.ItemsGBID != -1 && ingredient.Count > 0;
 
-		private bool HasIngredients(RecipeTable recipeDefinition) =>
-			GetGoldAmount() >= recipeDefinition.Gold &&
-			recipeDefinition.Ingredients.Where(IsUsedIngredient).All(ingredient => CountIngredient(ingredient) >= ingredient.Count);
+		private bool HasIngredients(RecipeTable recipeDefinition) => HasIngredients(recipeDefinition.Gold, recipeDefinition.Ingredients);
 
-		private void TakeIngredients(RecipeTable recipeDefinition)
+		private void TakeIngredients(RecipeTable recipeDefinition) => TakeIngredients(recipeDefinition.Gold, recipeDefinition.Ingredients);
+
+		private static int ScaledCount(RecipeIngredient ingredient, float scale) => (int)Math.Round(ingredient.Count * scale);
+
+		private bool HasIngredients(int gold, IEnumerable<RecipeIngredient> ingredients, float scale = 1f) =>
+			GetGoldAmount() >= gold &&
+			ingredients.Where(IsUsedIngredient).All(ingredient => CountIngredient(ingredient) >= ScaledCount(ingredient, scale));
+
+		private void TakeIngredients(int gold, IEnumerable<RecipeIngredient> ingredients, float scale = 1f)
 		{
-			foreach (var ingredient in recipeDefinition.Ingredients.Where(IsUsedIngredient))
+			foreach (var ingredient in ingredients.Where(IsUsedIngredient))
 			{
+				var count = ScaledCount(ingredient, scale);
 				var name = ItemGenerator.GetItemDefinition(ingredient.ItemsGBID)?.Name;
 				if (name != null && CraftingCurrencies.TryGetValue(name, out var currency))
-					currency.Set(_owner.Toon.GameAccount, currency.Get(_owner.Toon.GameAccount) - ingredient.Count);
+					currency.Set(_owner.Toon.GameAccount, currency.Get(_owner.Toon.GameAccount) - count);
 				else
-					GrabSomeItems(ingredient.ItemsGBID, ingredient.Count);
+					GrabSomeItems(ingredient.ItemsGBID, count);
 			}
-			RemoveGoldAmount(recipeDefinition.Gold);
+			RemoveGoldAmount(gold);
 		}
 
 		private Item CreateCraftedItem(RecipeTable recipeDefinition, Recipe recipe, ItemTable rewardDefinition)

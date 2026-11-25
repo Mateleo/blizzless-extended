@@ -1,3 +1,4 @@
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.LoginServer.Toons;
@@ -32,11 +33,38 @@ internal static class ItemCommandChecks
             $"gold passes 2^32 without wrapping ({inv.GetGoldAmount()}, account {player.Toon.GameAccount.Gold}, expected {expected})");
     }
 
+    // #18: the mystic charges the item's enchant cost, and the reroll survives the inventory reload of a world change.
+    static bool MysticEnchant(Player player)
+    {
+        var inv = player.Inventory;
+        foreach (var (get, set) in Inventory.CraftingCurrencies.Values) set(player.Toon.GameAccount, 1000);
+        // A level-70 rare whose enchant cost is gold and crafting materials only (jewelry also takes a gem).
+        var item = Enumerable.Range(0, 50).Select(_ => ItemGenerator.GenerateRandomEquip(player, 70, 6, 6, canBeUnidentified: false))
+            .First(i => i.AffixList.Count > 0 && i.ItemDefinition.EnchantAffixCostX1 > 0 && i.ItemDefinition.EnchantAffixIngredientsX1
+                .All(g => g.Count <= 0 || Inventory.CraftingCurrencies.ContainsKey(ItemGenerator.GetItemDefinition(g.ItemsGBID)?.Name ?? "")));
+        inv.PickUp(item);
+        var rerolled = item.AffixList.First().AffixGbid;
+        var gold = inv.GetGoldAmount();
+        var dust = Inventory.CraftingCurrencies.Values.Sum(c => c.Get(player.Toon.GameAccount));
+        inv.Consume(player.InGameClient, new EnchantAffixMessage { Field0 = (int)item.DynamicID(player), GBIDAffixToReroll = rerolled });
+        var paid = gold - inv.GetGoldAmount();
+        var used = dust - Inventory.CraftingCurrencies.Values.Sum(c => c.Get(player.Toon.GameAccount));
+        var after = item.AffixList.Select(a => a.AffixGbid).OrderBy(g => g).ToArray();
+        Log.Info($"mystic: cost {paid} gold and {used} materials (data: {item.ItemDefinition.EnchantAffixCostX1} gold), use count {item.Attributes[GameAttributes.EnchantedAffixCount]}");
+        var ok = Scenarios.Expect(paid > 0 && paid == item.ItemDefinition.EnchantAffixCostX1 && used > 0 && !after.Contains(rerolled),
+            $"enchanting rerolls the affix and charges the item's enchant cost ({paid} gold, {used} materials)");
+        inv.LoadFromDB();
+        var reloaded = inv.GetBackPackItems().FirstOrDefault(i => i.DBInventory?.Id == item.DBInventory.Id);
+        return ok & Scenarios.Expect(reloaded != null && reloaded.AffixList.Select(a => a.AffixGbid).OrderBy(g => g).SequenceEqual(after)
+                && reloaded.Attributes[GameAttributes.EnchantedAffixCount] == 1,
+            "the enchanted affix and use count are still there after the inventory reloads from the database");
+    }
+
     public static bool Run(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"itm{Guid.NewGuid():N}"));
         s.JoinAll(TimeSpan.FromSeconds(90));
-        var ok = GoldPastInt32(s.Bot0.Player);
+        var ok = GoldPastInt32(s.Bot0.Player) & MysticEnchant(s.Bot0.Player);
         foreach (var bot in s.Bots)
         {
             var player = bot.Player;
