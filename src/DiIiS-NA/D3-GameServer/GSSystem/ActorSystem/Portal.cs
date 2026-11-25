@@ -989,6 +989,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					};
 				}
 			}
+			// The three dead-end entrances the Blood Marsh picks at random: the ladder back up leads to the marsh, as in
+			// the real one (it had no destination: "Portal's destination world does not exist (WorldSNO = -1)", #35).
+			else if (world.SNO is WorldSno.x1_catacombs_fakeentrance_02 or WorldSno.x1_catacombs_fakeentrance_03 or WorldSno.x1_catacombs_fakeentrance_04
+			         && SNO == ActorSno._g_portal_ladder_veryshort_blue && NumberInWorld != 0)
+			{
+				Destination = new ResolvedPortalDestination
+				{
+					WorldSNO = (int)WorldSno.x1_bog_01,
+					DestLevelAreaSNO = 258142,
+					StartingPointActorTag = 171
+				};
+			}
 			//Второй уровень
 			else if (world.SNO == WorldSno.x1_catacombs_level02 && SNO == ActorSno._g_portal_ladder_veryshort_blue)
 			{

@@ -49,6 +49,7 @@ public static class Scenarios
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,
         ["questmarkers"] = QuestMarkerChecks.Run,
+        ["portaldest"] = PortalDestinationChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
