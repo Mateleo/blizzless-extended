@@ -44,12 +44,21 @@ public class AnsiTarget : LogTarget
                     currentConsoleSize = Console.WindowHeight * Console.WindowWidth;
                 }
                 catch {}
-                if (lastCount != _table.Rows.Count || consoleSize != currentConsoleSize)
+                // Render under the lock AddRow takes: a row added mid-render throws, which used to end the
+                // live view for good and silence the console (#89).
+                try
                 {
-                    lastCount = _table.Rows.Count;
-                    consoleSize = currentConsoleSize;
-                    ctx.UpdateTarget(_table);
+                    lock (_table)
+                    {
+                        if (lastCount != _table.Rows.Count || consoleSize != currentConsoleSize)
+                        {
+                            lastCount = _table.Rows.Count;
+                            consoleSize = currentConsoleSize;
+                            ctx.UpdateTarget(_table);
+                        }
+                    }
                 }
+                catch (Exception) { lastCount = -1; }
                 await Task.Delay(100);
             }
 
