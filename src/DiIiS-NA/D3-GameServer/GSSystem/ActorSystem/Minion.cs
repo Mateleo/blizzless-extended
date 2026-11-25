@@ -179,17 +179,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			{
 				int TypeID = 7;
 				int PlusIndex = 0;
-				bool isGolem = false;
 				if (this is BaseGolem ||
 					this is IceGolem ||
 					this is BoneGolem ||
 					this is DecayGolem ||
 					this is ConsumeFleshGolem ||
 					this is BloodGolem)
-				{
-					TypeID = 27;
-					isGolem = false;
-				}
+					TypeID = 27; // the client shows the golem's pet frame at the follower index (#23)
 				if (this is SkeletalMage)
 				{
 					PlusIndex += 10;
@@ -204,7 +200,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					player.InGameClient.SendMessage(new PetMessage()
 					{
 						Owner = player.PlayerIndex,
-						Index = isGolem ? 9 : player.CountFollowers(SNO) + PlusIndex,
+						Index = player.CountFollowers(SNO) + PlusIndex,
 						PetId = DynamicID(player),
 						Type = TypeID,
 					});
