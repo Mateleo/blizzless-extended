@@ -1952,7 +1952,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Logger.Trace("AddOnLoadWorldAction: {0}", worldSno);
 			if (Players.Values.Any(p => p.World?.SNO == worldSno))
 			{
-				action.Invoke();
+				// A failing action must not abort the rest of the caller (usually a quest step's OnAdvance).
+				try { action.Invoke(); }
+				catch (Exception ex) { Logger.WarnException(ex, $"OnLoadWorldAction for {worldSno}"); }
 			}
 			else
 			{
