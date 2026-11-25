@@ -146,7 +146,7 @@ internal static class Autopilot
                     lastNoRoute = "";
                     // An exit no walk reached is only walled off from where that walk started.
                     failedExits.Clear(); exitFailures.Clear();
-                    unreachable.Clear(); detoursTried.Clear(); markerSpotsTried.Clear(); usedTargets.Clear(); dataHints.Clear(); enterVia = null; enterViaTarget = null; enterViaDone = false;
+                    unreachable.Clear(); detoursTried.Clear(); markerSpotsTried.Clear(); markersReached.Clear(); usedTargets.Clear(); dataHints.Clear(); enterVia = null; enterViaTarget = null; enterViaDone = false;
                 }
                 lastLoadActions = loadActions;
                 lastDestinations = destinations;
@@ -386,27 +386,33 @@ internal static class Autopilot
         }
 
         readonly HashSet<(uint, int, int)> markerSpotsTried = new();
+        readonly HashSet<(uint, int, int)> markersReached = new();
         readonly HashSet<uint> usedTargets = new();
 
-        /// <summary>Worlds with a scene whose marker set places the actor: the world's fixed scene list, or the
-        /// DRLG tiles of a generated world.</summary>
+        /// <summary>Worlds with a scene whose marker set places the actor: the world's fixed scene list, its DRLG
+        /// tile set (the templates use it), or the DRLG-Emu tiles of a generated world.</summary>
         static IReadOnlyList<WorldSno> WorldsPlacing(ActorSno sno) => worldsPlacing.GetOrAdd(sno, _ =>
         {
             var scenes = Scene.PreCachedMarkers
                 .Where(kv => kv.Value.Any(m => m.Type == DiIiS_NA.Core.MPQ.FileFormats.MarkerType.Actor && m.SNOHandle.Id == (int)sno))
                 .Select(kv => kv.Key).ToHashSet();
             var worlds = new HashSet<WorldSno>();
+            var tileSets = new List<WorldSno>();
             foreach (var (id, asset) in MPQStorage.Data.Assets[SNOGroup.Worlds])
-                if (asset.Data is DiIiS_NA.Core.MPQ.FileFormats.World data &&
-                    data.SceneParams?.SceneChunks?.Any(c => scenes.Contains(c.SNOHandle.Id)) == true)
-                    worlds.Add((WorldSno)id);
+                if (asset.Data is DiIiS_NA.Core.MPQ.FileFormats.World data)
+                {
+                    if (data.SceneParams?.SceneChunks?.Any(c => scenes.Contains(c.SNOHandle.Id)) == true) worlds.Add((WorldSno)id);
+                    else if (data.DRLGParams?.Any(d => d.Tiles?.Any(t => scenes.Contains(t.SNOScene)) == true) == true) tileSets.Add((WorldSno)id);
+                }
             var session = DiIiS_NA.Core.Storage.DBSessions.WorldSession;
             var containers = session.Query<DiIiS_NA.Core.Storage.WorldSceneBase.Entities.DRLG_Tile>()
                 .Where(t => scenes.Contains(t.SNOHandle_Id)).Select(t => t.Head_Container).ToList().ToHashSet();
             foreach (var c in session.Query<DiIiS_NA.Core.Storage.WorldSceneBase.Entities.DRLG_Container>().ToList())
                 if (containers.Contains((int)c.Id)) worlds.Add((WorldSno)c.WorldSNO);
-            Log.Info($"autoplay {sno} is placed by scenes {string.Join(",", scenes)} in worlds {string.Join(", ", worlds)}");
-            return worlds.ToList();
+            // A tile set only says the scene may be picked, and many caves share one: try those last.
+            var ordered = worlds.Concat(tileSets.Where(w => !worlds.Contains(w))).ToList();
+            Log.Info($"autoplay {sno} is placed by scenes {string.Join(",", scenes)} in worlds {string.Join(", ", ordered)}");
+            return ordered;
         });
 
         static readonly ConcurrentDictionary<ActorSno, IReadOnlyList<WorldSno>> worldsPlacing = new();
@@ -980,7 +986,7 @@ internal static class Autopilot
             foreach (var a in world.Actors.Values)
             {
                 if (!a.Visible || a.Hidden) continue;
-                if (a is Portal p && p.Destination is { WorldSNO: > 0 } d)
+                if (a is Portal p && (p.Destination is { WorldSNO: > 0 } ? p.Destination : TileDestination(p)) is { WorldSNO: > 0 } d)
                     yield return new Exit(a, (WorldSno)d.WorldSNO, d.DestLevelAreaSNO);
                 else if (a is BossPortal b && BossWorld != null)
                     yield return new Exit(a, (WorldSno)(int)BossWorld.GetValue(b), (int)BossArea.GetValue(b));
@@ -989,6 +995,15 @@ internal static class Autopilot
                              .Any(c => c.ConversationSNO == FerryConversation))
                     yield return new Exit(a, WorldSno.trout_townattack, 19935);
             }
+        }
+
+        /// <summary>A portal of a generated level gets its destination when it is revealed: the exit tile's leads to
+        /// the next level, the entrance tile's back to the previous one (Portal.OnReveal). Predict it before then.</summary>
+        static DiIiS_NA.GameServer.MessageSystem.Message.Fields.ResolvedPortalDestination TileDestination(Portal p)
+        {
+            if (p.World.worldData?.DynamicWorld != true) return null;
+            var tile = p.World.Scenes.Values.FirstOrDefault(sc => sc.Bounds.Contains(p.Position.X, p.Position.Y))?.TileType;
+            return tile switch { 300 => p.World.NextLocation, 200 or 201 => p.World.PrevLocation, _ => null };
         }
 
         /// <summary>Stacked portals share a spot and the server reveals only the one meant for the player:
@@ -1142,9 +1157,14 @@ internal static class Autopilot
                 return go == null ? null : $"{why}; portal rewired by this step: {go}";
             }
             // Only a marker placed during this step points at this step's objective.
-            if (markers.TryGetValue(bot, out var marker) && marker.Seen >= stepStarted)
+            if (markers.TryGetValue(bot, out var marker) && marker.Seen >= stepStarted &&
+                !markersReached.Contains((marker.WorldId, (int)marker.Position.X, (int)marker.Position.Y)))
             {
                 var world = game.Worlds.FirstOrDefault(w => w.GlobalID == marker.WorldId);
+                // Reached once without effect: the marker stays on a done objective (the first of Blood and Sand's
+                // two vials) and the rest of the step is elsewhere.
+                if (world == player.World && MovementHelpers.GetDistance(player.Position, marker.Position) <= 8f)
+                    markersReached.Add((marker.WorldId, (int)marker.Position.X, (int)marker.Position.Y));
                 if (world != null && (world != player.World || MovementHelpers.GetDistance(player.Position, marker.Position) > 8f))
                 {
                     var go = GoTo(bot, world, marker.Position, 6f);
@@ -1262,7 +1282,8 @@ internal static class Autopilot
                 if (distance > 6f)
                 {
                     var walk = Walk(bot, target.Position, 5f);
-                    // A big monster on unwalkable ground: swing from the edge.
+                    // A big monster on unwalkable ground (Kerwin's Row's death orb): swing from the nearest edge.
+                    if (walk != null && walk.Contains("no walkable route") && Walk(bot, target.Position, BigReach) == null) walk = null;
                     if (walk != null && !(walk.Contains("no walkable route") && distance < BigReach)) return walk;
                 }
                 if (!target.TryGetDynamicID(player, out _)) { Thread.Sleep(200); continue; }
@@ -1274,7 +1295,7 @@ internal static class Autopilot
                 $"(HP {target.Attributes[GameAttributes.Hitpoints_Cur]:0}/{target.Attributes[GameAttributes.Hitpoints_Max_Total]:0})";
         }
 
-        const float BigReach = 35f; // how far from a monster on unwalkable ground the bot still swings at it
+        const float BigReach = 45f; // how far from a monster on unwalkable ground the bot still swings at it
 
         static int PrimaryPower(DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player player, int swing)
         {
