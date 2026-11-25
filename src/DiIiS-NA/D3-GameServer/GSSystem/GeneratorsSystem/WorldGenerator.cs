@@ -2376,12 +2376,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							randomUnique,
 							new PRTransform
 							{
-								Vector3D = new Vector3D
-								{
-									X = (float)(x * 2.4 + scene.Position.X) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-									Y = (float)(y * 2.4 + scene.Position.Y) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-									Z = scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Z + scene.Position.Z
-								},
+								Vector3D = ScatteredSpawnPosition(world, scene, x, y),
 								Quaternion = Quaternion.FacingRotation((float)(FastRandom.Instance.NextDouble() * Math.PI * 2))
 							},
 							world,
@@ -2419,12 +2414,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							randomGoblin,
 							new PRTransform
 							{
-								Vector3D = new Vector3D
-								{
-									X = (float)(x * 2.4 + scene.Position.X) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-									Y = (float)(y * 2.4 + scene.Position.Y) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-									Z = scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Z + scene.Position.Z
-								},
+								Vector3D = ScatteredSpawnPosition(world, scene, x, y),
 								Quaternion = Quaternion.FacingRotation((float)(FastRandom.Instance.NextDouble() * Math.PI * 2))
 							},
 							world,
@@ -2473,12 +2463,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							randomUnique,
 							new PRTransform
 							{
-								Vector3D = new Vector3D
-								{
-									X = (float)(x * 2.4 + scene.Position.X) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-									Y = (float)(y * 2.4 + scene.Position.Y) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-									Z = scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Z + scene.Position.Z
-								},
+								Vector3D = ScatteredSpawnPosition(world, scene, x, y),
 								Quaternion = Quaternion.FacingRotation((float)(FastRandom.Instance.NextDouble() * Math.PI * 2))
 							},
 							world,
@@ -2516,12 +2501,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							randomGoblin,
 							new PRTransform
 							{
-								Vector3D = new Vector3D
-								{
-									X = (float)(x * 2.4 + scene.Position.X) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-									Y = (float)(y * 2.4 + scene.Position.Y) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-									Z = scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Z + scene.Position.Z
-								},
+								Vector3D = ScatteredSpawnPosition(world, scene, x, y),
 								Quaternion = Quaternion.FacingRotation((float)(FastRandom.Instance.NextDouble() * Math.PI * 2))
 							},
 							world,
@@ -2587,12 +2567,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								(n == 0 ? (FastRandom.Instance.NextDouble() < 0.5 ? meleeMonsterHandle : rangedMonsterHandle) : meleeMonsterHandle),
 									new PRTransform
 									{
-										Vector3D = new Vector3D
-										{
-											X = (float)(x * 2.4 + scene.Position.X) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-											Y = (float)(y * 2.4 + scene.Position.Y) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-											Z = scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Z + scene.Position.Z
-										},
+										Vector3D = ScatteredSpawnPosition(world, scene, x, y),
 										Quaternion = Quaternion.FacingRotation((float)(FastRandom.Instance.NextDouble() * Math.PI * 2))
 									},
 									world,
@@ -2630,12 +2605,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 										(meleeMonsterHandle == null ? rangedMonsterHandle : (rangedMonsterHandle == null ? meleeMonsterHandle : (FastRandom.Instance.NextDouble() < 0.65 ? meleeMonsterHandle : rangedMonsterHandle))),
 										new PRTransform
 										{
-											Vector3D = new Vector3D
-											{
-												X = (float)(x * 2.4 + scene.Position.X) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-												Y = (float)(y * 2.4 + scene.Position.Y) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-												Z = scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Z + scene.Position.Z
-											},
+											Vector3D = ScatteredSpawnPosition(world, scene, x, y),
 											Quaternion = Quaternion.FacingRotation((float)(FastRandom.Instance.NextDouble() * Math.PI * 2))
 										},
 										world,
@@ -2659,12 +2629,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 										championHandle,
 										new PRTransform
 										{
-											Vector3D = new Vector3D
-											{
-												X = (float)(x * 2.4 + scene.Position.X) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-												Y = (float)(y * 2.4 + scene.Position.Y) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
-												Z = scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Z + scene.Position.Z
-											},
+											Vector3D = ScatteredSpawnPosition(world, scene, x, y),
 											Quaternion = Quaternion.FacingRotation((float)(FastRandom.Instance.NextDouble() * Math.PI * 2))
 										},
 										world,
@@ -2685,6 +2650,36 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				}
 				else i--;
 			}
+		}
+
+		/// <summary>
+		/// A random spawn (pack member, unique, goblin) scattered around a navmesh cell, on a walkable spot and at the
+		/// navmesh height there. The cell's own height put whole packs metres above or below the floor: the cell is often
+		/// not walkable, and the spawn code steps cells by 2.4 units while they are 2.5 wide (#38).
+		/// </summary>
+		private static Vector3D ScatteredSpawnPosition(World world, Scene scene, int x, int y)
+		{
+			var cellZ = scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Z + scene.Position.Z;
+			Vector3D position = null;
+			for (var attempt = 0; attempt < 8; attempt++)
+			{
+				position = new Vector3D(
+					(float)(x * 2.4 + scene.Position.X) + (float)(FastRandom.Instance.NextDouble() * 20 - 10),
+					(float)(y * 2.4 + scene.Position.Y) + (float)(FastRandom.Instance.NextDouble() * 20 - 10), cellZ);
+				var z = world.GetZForLocation(position, float.NaN);
+				if (float.IsNaN(z)) continue;
+				position.Z = z;
+				return position;
+			}
+
+			// Nothing walkable around the cell (uniques and goblins pick any cell of any scene): any walkable square.
+			var walkable = Enumerable.Range(0, scene.NavMesh.Squares.Count).Where(i =>
+				(scene.NavMesh.Squares[i].Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) != 0).ToList();
+			if (walkable.Count == 0) return position;
+			var square = walkable.PickRandom();
+			return new Vector3D(scene.Position.X + (square % scene.NavMesh.SquaresCountX) * 2.5f + 1.25f,
+				scene.Position.Y + square / scene.NavMesh.SquaresCountX * 2.5f + 1.25f,
+				scene.NavMesh.Squares[square].Z + scene.Position.Z);
 		}
 
 		//TODO: Move this out as loading actors can happen even after world was generated
