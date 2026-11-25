@@ -1927,6 +1927,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 { //go to Southern Highlands
                     ListenTeleport(93632, new Advance());
+                    if (Game.Empty) UnlockTeleport(11); // a save resumed here starts in town, cut off from the Highlands (#81)
                 }
             });
 

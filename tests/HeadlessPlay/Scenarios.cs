@@ -65,7 +65,16 @@ public static class Scenarios
             $"completed Fallen Star resumes at Rescue Cain 72095/7 (actual {game.CurrentQuest}/{game.CurrentStep})");
         return resumed && Expect(s.WaitUntil(() => s.Bot0.Client.Inbox.OfType<QuestUpdateMessage>()
                 .Any(m => m.snoQuest == 72095 && m.StepID == 7), TimeSpan.FromSeconds(5)),
-            "the resumed bot receives the Rescue Cain checkpoint") && ResumeActV(o);
+            "the resumed bot receives the Rescue Cain checkpoint") && ResumeActV(o) && ResumeHighlands(o);
+    }
+
+    // #81: a save resumed after the Spider Queen, before the cave exit, starts in town with the Highlands waypoint.
+    static bool ResumeHighlands(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 0, quest: 72546, step: 26, level: 1);
+        s.JoinAll(JoinTimeout);
+        return Expect(s.Game.OpenedWaypoints.Contains(11),
+            $"72546/26 resumes with the Southern Highlands waypoint open ({string.Join(",", s.Game.OpenedWaypoints)})");
     }
 
     // #73: a Fall of Westmarch save at Tyrael Arrives resumes in the Survivors' Enclave, without the intro cinematic.
