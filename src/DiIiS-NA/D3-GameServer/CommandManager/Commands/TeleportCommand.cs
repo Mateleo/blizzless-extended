@@ -28,6 +28,9 @@ public class TeleportCommand : CommandGroup
             if (world == null)
                 return "Can't teleport you to world with snoId " + worldId;
 
+            // As a portal does: show the loading screen while the client loads the new world.
+            if (world != invokerClient.InGameClient.Player.World)
+                invokerClient.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(MessageSystem.Opcodes.LoadingWarping));
             invokerClient.InGameClient.Player.ChangeWorld(world, world.StartingPoints.First().Position);
 
             var proximity = new System.Drawing.RectangleF(invokerClient.InGameClient.Player.Position.X - 1f,
@@ -44,21 +47,18 @@ public class TeleportCommand : CommandGroup
 
             var levelArea = scene.Specification.SNOLevelAreas[0];
 
-            //handling quest triggers
-            if (invokerClient.InGameClient.Player.World.Game.SideQuestProgress.GlobalQuestTriggers
-                .ContainsKey(levelArea)) //EnterLevelArea
-            {
-                var trigger =
-                    invokerClient.InGameClient.Player.World.Game.SideQuestProgress.GlobalQuestTriggers[levelArea];
-                if (trigger.TriggerType == QuestStepObjectiveType.EnterLevelArea)
+            // Entering the level area, as through a portal: main-quest, side-quest and global triggers.
+            var game = invokerClient.InGameClient.Player.World.Game;
+            foreach (var triggers in new[] { game.QuestProgress.QuestTriggers, game.SideQuestProgress.QuestTriggers,
+                         game.SideQuestProgress.GlobalQuestTriggers })
+                if (triggers.TryGetValue(levelArea, out var trigger) && trigger.TriggerType == QuestStepObjectiveType.EnterLevelArea)
                     try
                     {
-                        trigger.QuestEvent.Execute(invokerClient.InGameClient.Player.World); // launch a questEvent
+                        trigger.QuestEvent.Execute(invokerClient.InGameClient.Player.World);
                     }
                     catch
                     {
                     }
-            }
 
             foreach (var bounty in invokerClient.InGameClient.Player.World.Game.QuestManager.Bounties)
                 bounty.CheckLevelArea(levelArea);
