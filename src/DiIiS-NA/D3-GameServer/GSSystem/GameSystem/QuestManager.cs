@@ -850,34 +850,32 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public void SaveQuestProgress(bool questCompleted)
 		{
+			int act = CurrentAct, quest = Game.CurrentQuest, step = Game.CurrentStep;
+			var completedSteps = Quests[quest].Steps.Where(s => s.Value.Completed).Select(s => s.Key).ToHashSet();
 			Game.BroadcastPlayers((client, player) =>
 			{
-				player.Toon.CurrentAct = CurrentAct;
-				player.Toon.CurrentQuestId = Game.CurrentQuest;
-				player.Toon.CurrentQuestStepId = Game.CurrentStep;
+				var dbToon = player.Toon.DbToon;
+				lock (dbToon)
+				{
+					dbToon.CurrentAct = act;
+					dbToon.CurrentQuestId = quest;
+					dbToon.CurrentQuestStepId = step;
+				}
 
-				List<DBQuestHistory> query = Game.GameDbSession.SessionQueryWhere<DBQuestHistory>(
-					dbi => dbi.DBToon.Id == player.Toon.PersistentID && dbi.QuestId == Game.CurrentQuest);
-				if (query.Count == 0)
+				Game.GameDbSession.Enqueue(session =>
 				{
-					var questHistory = new DBQuestHistory
+					lock (dbToon) session.Update(dbToon);
+					var history = session.QueryOver<DBQuestHistory>()
+						.Where(h => h.DBToon.Id == dbToon.Id && h.QuestId == quest).List().FirstOrDefault();
+					if (history == null)
+						session.Insert(new DBQuestHistory { DBToon = dbToon, QuestId = quest, QuestStep = step });
+					else if (completedSteps.Contains(history.QuestStep))
 					{
-						DBToon = player.Toon.DbToon,
-						QuestId = Game.CurrentQuest,
-						QuestStep = Game.CurrentStep
-					};
-					Game.GameDbSession.SessionSave(questHistory);
-				}
-				else
-				{
-					var questHistory = query.First();
-					if (Quests[Game.CurrentQuest].Steps[questHistory.QuestStep].Completed)
-					{
-						questHistory.QuestStep = Game.CurrentStep;
-						if (questCompleted) questHistory.isCompleted = true;
-						Game.GameDbSession.SessionUpdate(questHistory);
+						history.QuestStep = step;
+						if (questCompleted) history.isCompleted = true;
+						session.Update(history);
 					}
-				}
+				});
 			});
 		}
 	}

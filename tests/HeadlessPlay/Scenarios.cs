@@ -3,6 +3,8 @@ using System.Runtime.CompilerServices;
 using bgs.protocol.matchmaking.v1;
 using D3.OnlineService;
 using DiIiS_NA.Core.MPQ;
+using DiIiS_NA.Core.Storage;
+using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
@@ -74,8 +76,15 @@ public static class Scenarios
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 0, quest: 72546, step: 26, level: 1);
         s.JoinAll(JoinTimeout);
-        return Expect(s.Game.OpenedWaypoints.Contains(11),
+        var ok = Expect(s.Game.OpenedWaypoints.Contains(11),
             $"72546/26 resumes with the Southern Highlands waypoint open ({string.Join(",", s.Game.OpenedWaypoints)})");
+        // #70: the step reached through the waypoint is saved by the background writer.
+        var id = s.Bot0.Player.Toon.PersistentID;
+        s.Bot0.Client.Send(new DWordDataMessage { Id = (int)Opcodes.TeleportToWaypoint, Field0 = 11 });
+        return ok & Expect(s.WaitUntil(() => DBSessions.SessionGet<DBToon>(id)?.CurrentQuestStepId == 47 &&
+                    DBSessions.SessionQueryWhere<DBQuestHistory>(h => h.DBToon.Id == id && h.QuestId == 72546).Any(h => h.QuestStep == 47),
+                TimeSpan.FromSeconds(10)),
+            $"the Highlands waypoint advances 72546 to step 47 and saves it (game {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
     }
 
     // #73: a Fall of Westmarch save at Tyrael Arrives resumes in the Survivors' Enclave, without the intro cinematic.

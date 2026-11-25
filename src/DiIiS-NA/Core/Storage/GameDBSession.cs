@@ -24,6 +24,31 @@ namespace DiIiS_NA.Core.Storage
 		}
 
 		private IStatelessSession GameSession => _gameSession;
+		private readonly object _queueLock = new();
+		private Task _queue = Task.CompletedTask;
+
+		/// <summary>
+		/// Runs <paramref name="work"/> on this game's session off the calling thread, after the work queued before
+		/// it, so the game update never waits on the database (#70).
+		/// </summary>
+		public void Enqueue(Action<IStatelessSession> work)
+		{
+			lock (_queueLock)
+				_queue = _queue.ContinueWith(_ =>
+				{
+					lock (_sessionLock)
+					{
+						try
+						{
+							work(GameSession);
+						}
+						catch (Exception e)
+						{
+							Logger.WarnException(e, "Queued DB write failed:");
+						}
+					}
+				}, TaskScheduler.Default);
+		}
 
 		public void SessionSave(Object obj)
 		{
@@ -132,6 +157,9 @@ namespace DiIiS_NA.Core.Storage
 
 		public void SessionDispose()
 		{
+			Task queue;
+			lock (_queueLock) queue = _queue;
+			queue.Wait(TimeSpan.FromSeconds(30));
 			lock (_sessionLock)
 			{
 				try
