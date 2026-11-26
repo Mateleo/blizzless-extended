@@ -120,7 +120,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				else
 				{
 					Logger.Warn("DRLG-Emu v{2} - World - {0} [{1}] is dynamic! DRLG Engine can't find container! Template system is started.", worldAsset.Name, worldAsset.SNOId, DRLGVersion);
-					if (world.worldData.DRLGParams != null)
+					// An empty list (caOut_StingingWinds_RandomCellar_3) keeps the world's default "none" ends.
+					if (world.worldData.DRLGParams is { Count: > 0 })
 					{
 						world.NextLocation = new MessageSystem.Message.Fields.ResolvedPortalDestination
 						{
@@ -135,7 +136,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							StartingPointActorTag = world.worldData.DRLGParams[0].PrevStartingPoint
 						};
 					}
-					else
+					else if (world.worldData.DRLGParams == null)
 					{
 						Logger.Warn("DRLG-Emu v{2} - World - {0} [{1}] is dynamic! DRLG Engine can't find container! Template system is not configured for this world.", worldAsset.Name, worldAsset.SNOId, DRLGVersion);
 						return null;
