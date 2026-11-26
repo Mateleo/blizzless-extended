@@ -1311,7 +1311,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					ListenKill(ActorSno._x1_westmarchranged_b, 2, new Advance());
 					Game.AddOnLoadWorldAction(WorldSno.x1_pand_batteringram, () =>
 					{
-						SetActorVisible(Game.GetWorld(WorldSno.x1_pand_batteringram), ActorSno._x1_westmarchbrute_batteringramboss, false);
+						var ram = Game.GetWorld(WorldSno.x1_pand_batteringram);
+						SetActorVisible(ram, ActorSno._x1_westmarchbrute_batteringramboss, false);
+						// The soldiers this step counts: otherwise only step 29's first wave spawns them.
+						if (Game.CurrentQuest == 269552 && Game.CurrentStep == 25 &&
+							!ram.GetActorsBySNO(ActorSno._x1_westmarchranged_b).Any(a => !a.Dead))
+							for (int i = 0; i < 4; i++)
+								ram.SpawnMonster(ActorSno._x1_westmarchranged_b, FirstWaveRam.RandomDirection(new Vector3D(96.4f, 147.71f, 0f), 5f, 15f));
 					});
 				})
 			});
