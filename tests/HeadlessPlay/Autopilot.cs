@@ -125,8 +125,9 @@ internal static class Autopilot
                 {
                     // Worlds the new step prepared on-load actions for: that is where it happens.
                     // A hint stays until a bot has been in that world: later steps often happen there too.
-                    hintWorlds.UnionWith(loadActions.Where(kv => kv.Value > lastLoadActions.GetValueOrDefault(kv.Key))
-                        .Select(kv => kv.Key));
+                    stepLoadWorlds = loadActions.Where(kv => kv.Value > lastLoadActions.GetValueOrDefault(kv.Key))
+                        .Select(kv => kv.Key).ToHashSet();
+                    hintWorlds.UnionWith(stepLoadWorlds);
                     hintWorlds.ExceptWith(visitedWorlds);
                     // Portals the new step rewired (a random crypt entrance becomes the story one).
                     hintExits = destinations.Where(kv => lastDestinations.TryGetValue(kv.Key, out var before) && before != kv.Value)
@@ -146,7 +147,7 @@ internal static class Autopilot
                     lastNoRoute = "";
                     // An exit no walk reached is only walled off from where that walk started.
                     failedExits.Clear(); exitFailures.Clear();
-                    unreachable.Clear(); detoursTried.Clear(); markerSpotsTried.Clear(); markersReached.Clear(); usedTargets.Clear(); dataHints.Clear(); enterVia = null; enterViaTarget = null; enterViaDone = false;
+                    unreachable.Clear(); detoursTried.Clear(); markerSpotsTried.Clear(); markersReached.Clear(); usedTargets.Clear(); dataHints.Clear(); dataHintsFor = null; enterVia = null; enterViaTarget = null; enterViaDone = false;
                 }
                 lastLoadActions = loadActions;
                 lastDestinations = destinations;
@@ -193,7 +194,33 @@ internal static class Autopilot
                     var boss = FindActors(leader, a => a.World == leader.Player.World && a is Monster && !a.Dead &&
                         (a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Boss || a.Attributes[GameAttributes.Quest_Monster]) &&
                         !a.Attributes[GameAttributes.God] && !a.Attributes[GameAttributes.Untargetable]).FirstOrDefault();
-                    if (boss == null) { Thread.Sleep(500); continue; }
+                    if (boss == null)
+                    {
+                        // A step the server advances when a world loads (121792/34 waits for Caldeum after
+                        // Kulle's chamber): go back there, even if a bot was there before.
+                        // The server runs those actions on player movement: one who arrived by waypoint and stands
+                        // still never triggers them, so take a step.
+                        if (stepLoadWorlds.Contains(leader.Player.World.SNO) &&
+                            LoadActionCounts().GetValueOrDefault(leader.Player.World.SNO) > 0)
+                        {
+                            lastAction = $"step in {leader.Player.World.SNO} (no trigger)";
+                            var p = leader.Player.Position;
+                            foreach (var (dx, dy) in new[] { (8f, 0f), (-8f, 0f), (0f, 8f), (0f, -8f) })
+                                if (Walk(leader, new Vector3D(p.X + dx, p.Y + dy, p.Z), 3f) == null) break;
+                            Thread.Sleep(500);
+                            continue;
+                        }
+                        var back = stepLoadWorlds.FirstOrDefault(w => w != leader.Player.World.SNO && !failedHints.Contains(w));
+                        if (back != default)
+                        {
+                            lastAction = $"enter {back} (no trigger)";
+                            var go = Travel(leader, back);
+                            if (go != null) { failedHints.Add(back); Log.Info($"autoplay {now.CurrentQuest}/{now.CurrentStep} no route back to {back}: {go}"); }
+                            continue;
+                        }
+                        Thread.Sleep(500);
+                        continue;
+                    }
                     lastAction = $"fight {boss.SNO} (no trigger)";
                     var reach = GoTo(leader, boss.World, boss.Position, 8f);
                     if (reach == null || MovementHelpers.GetDistance(leader.Player.Position, boss.Position) < BigReach)
@@ -329,7 +356,14 @@ internal static class Autopilot
             {
                 return Missing(bot, sno, $"no visible {sno} in the loaded worlds");
             }
-            var travel = GoTo(bot, target.World, target.Position, 6f);
+            // Big gizmos stand on their own unwalkable footprint (the Storm Halls centerpiece is 16 units from the
+            // nearest walkable cell): use them from the edge, as a player clicking one would.
+            string travel = null;
+            foreach (var r in new[] { 6f, 15f, 25f })
+            {
+                travel = GoTo(bot, target.World, target.Position, r);
+                if (travel == null || !travel.Contains("no walkable route")) break;
+            }
             if (travel != null) return Unreachable(target, travel);
             var before = (game.CurrentQuest, game.CurrentStep, Counter());
             var use = UseActor(bot, target, null);
@@ -347,6 +381,7 @@ internal static class Autopilot
         {
             var toward = TowardsMarker(bot, sno) ?? TowardsTileset(bot, sno);
             if (toward != null) return toward;
+            HintsFor(sno);
             dataHints.UnionWith(WorldsPlacing(sno).Where(w => !visitedWorlds.Contains(w)));
             return Search(bot, why);
         }
@@ -636,6 +671,7 @@ internal static class Autopilot
             // 4. The area's world from the act data (waypoint table), then route there.
             var dataWorld = Waypoints().Where(w => w.Area == area).Select(w => (WorldSno?)w.World).FirstOrDefault();
             if (dataWorld is { } w2 && w2 != player.World.SNO) return Travel(bot, w2);
+            HintsFor(area);
             dataHints.UnionWith(WorldsWithArea(area).Where(w => !visitedWorlds.Contains(w)));
             return Search(bot, $"level area {area} is not in any loaded world");
         }
@@ -799,8 +835,19 @@ internal static class Autopilot
         readonly HashSet<(string, WorldSno)> detoursTried = new();
         DateTime stepStarted = DateTime.MinValue; // markers sent at join count for the first step
         HashSet<WorldSno> hintWorlds = new();
+        HashSet<WorldSno> stepLoadWorlds = new(); // worlds the current step queued on-load actions for
         // Worlds the game data says hold the objective; weaker than what the step itself prepared.
         HashSet<WorldSno> dataHints = new();
+        object dataHintsFor; // the target or level area the hints were gathered for
+
+        /// <summary>Drops hints gathered for another objective of the same step: after the first blood vial, the
+        /// caves that place it sent the bot after the second vial in the wrong worlds.</summary>
+        void HintsFor(object goal)
+        {
+            if (Equals(dataHintsFor, goal)) return;
+            dataHints.Clear();
+            dataHintsFor = goal;
+        }
         HashSet<uint> hintExits = new();
         WorldSno? enterVia; // this step: the world through which a cut-off level area is entered
         WorldSno? enterViaTarget; // the area's world, which enterVia opens onto
@@ -1282,8 +1329,11 @@ internal static class Autopilot
                 if (distance > 6f)
                 {
                     var walk = Walk(bot, target.Position, 5f);
-                    // A big monster on unwalkable ground (Kerwin's Row's death orb): swing from the nearest edge.
-                    if (walk != null && walk.Contains("no walkable route") && Walk(bot, target.Position, BigReach) == null) walk = null;
+                    // A big monster on unwalkable ground (Kerwin's Row's death orb): swing from the nearest edge. Get as
+                    // close as the ground allows: "within 45" held where the bot stood, 44.6 from the Heart of Sin,
+                    // out of melee reach though walkable ground came within 21.
+                    if (walk != null && walk.Contains("no walkable route") &&
+                        new[] { 15f, 25f, 35f, BigReach }.Any(r => Walk(bot, target.Position, r) == null)) walk = null;
                     if (walk != null && !(walk.Contains("no walkable route") && distance < BigReach)) return walk;
                 }
                 if (!target.TryGetDynamicID(player, out _)) { Thread.Sleep(200); continue; }
