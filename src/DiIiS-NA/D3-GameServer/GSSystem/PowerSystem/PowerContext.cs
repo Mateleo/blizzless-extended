@@ -230,7 +230,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			Vector3D beamEnd = PowerMath.TranslateDirection2D(startPoint, direction, startPoint, length);
 
 			return _GetTargetsInRadiusHelper(startPoint, length + thickness, -1,
-				actor => PowerMath.CircleInBeam(new Circle(actor.Position.X, actor.Position.Y, actor.ActorData.Cylinder.Ax2),
+				actor => PowerMath.CircleInBeam(new Circle(actor.Position.X, actor.Position.Y, actor.HitRadius),
 												startPoint, beamEnd, thickness),
 				_EnemyActorFilter);
 		}
@@ -243,7 +243,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			return _GetTargetsInRadiusHelper(center, radius, -1,
 				actor => PowerMath.ArcCircleCollides(arcCenter2D, arcDirection2D, radius, arcLength,
-													 new Circle(actor.Position.X, actor.Position.Y, actor.ActorData.Cylinder.Ax2)),
+													 new Circle(actor.Position.X, actor.Position.Y, actor.HitRadius)),
 				_EnemyActorFilter);
 		}
 
@@ -256,7 +256,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			float radiusCompensation = 5f;
 			foreach (Actor actor in World.QuadTree.Query<Actor>(new Circle(center.X, center.Y, radius + radiusCompensation + 25f)))
 			{
-				if (filter(actor) && !actor.Attributes[GameAttributes.Untargetable] && !World.PowerManager.IsDeletingActor(actor) && actor != User && (PowerMath.Distance2D(center, actor.Position) - (actor.ActorData.Cylinder.Ax2 + 5f)) <= radius + radiusCompensation)
+				if (filter(actor) && !actor.Attributes[GameAttributes.Untargetable] && !World.PowerManager.IsDeletingActor(actor) && actor != User && (PowerMath.Distance2D(center, actor.Position) - (actor.HitRadius + 5f)) <= radius + radiusCompensation)
 				{
 					if (targetFilter(actor))
 					{

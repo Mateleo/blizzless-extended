@@ -172,6 +172,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		/// <summary>
 		/// The info set for actor. (erekose)
 		/// </summary>
+		/// <summary>
+		/// How far from its position an attack reaches this actor: the cylinder radius, except for Westmarch's death
+		/// orbs. Those float over a pit whose rim is 37+ units from their centre (cylinder 12, sphere 41.8); the client
+		/// lets a player attack them from the rim, so the server counts their sphere.
+		/// </summary>
+		public float HitRadius => SNO is ActorSno._x1_death_orb_monster or ActorSno._x1_death_orb_master_monster
+			? ActorData.Sphere.Radius
+			: ActorData.Cylinder.Ax2;
+
 		public DiIiS_NA.Core.MPQ.FileFormats.ActorData ActorData 
 			=> (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][(int)SNO].Data;
 

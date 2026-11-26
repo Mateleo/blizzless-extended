@@ -313,7 +313,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			foreach (Actor target in targets.Actors)
 			{
-				float targetRadius = target.ActorData.Cylinder.Ax2 + 5f;//target.ActorData.Cylinder.Ax2;
+				float targetRadius = target.HitRadius + 5f;
 				if (PowerMath.MovingCircleCollides(startCircle, velocity, new Circle(target.Position.X, target.Position.Y, targetRadius)))
 				{
 					hit = target;
