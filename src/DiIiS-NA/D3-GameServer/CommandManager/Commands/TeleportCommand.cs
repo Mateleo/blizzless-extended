@@ -7,7 +7,7 @@ using DiIiS_NA.LoginServer.Battle;
 
 namespace DiIiS_NA.GameServer.CommandManager;
 
-[CommandGroup("tp", "Transfers your character to another world.", inGameOnly: true)]
+[CommandGroup("tp", "Transfers your character to another world: !tp <worldSno> [x y].", inGameOnly: true)]
 public class TeleportCommand : CommandGroup
 {
     [DefaultCommand(inGameOnly: true)]
@@ -28,10 +28,20 @@ public class TeleportCommand : CommandGroup
             if (world == null)
                 return "Can't teleport you to world with snoId " + worldId;
 
+            // Optional x y: that spot of the world, at its ground height.
+            var position = world.StartingPoints.First().Position;
+            if (@params.Length >= 3 && float.TryParse(@params[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x) &&
+                float.TryParse(@params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y))
+                position = new Core.Types.Math.Vector3D(x, y, world.GetZForLocation(new Core.Types.Math.Vector3D(x, y, 0), position.Z));
+
             // As a portal does: show the loading screen while the client loads the new world.
             if (world != invokerClient.InGameClient.Player.World)
+            {
                 invokerClient.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(MessageSystem.Opcodes.LoadingWarping));
-            invokerClient.InGameClient.Player.ChangeWorld(world, world.StartingPoints.First().Position);
+                invokerClient.InGameClient.Player.ChangeWorld(world, position);
+            }
+            else
+                invokerClient.InGameClient.Player.Teleport(position);
 
             var proximity = new System.Drawing.RectangleF(invokerClient.InGameClient.Player.Position.X - 1f,
                 invokerClient.InGameClient.Player.Position.Y - 1f, 2f, 2f);
