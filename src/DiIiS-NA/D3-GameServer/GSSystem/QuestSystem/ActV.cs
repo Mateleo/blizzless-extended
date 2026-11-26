@@ -1,4 +1,5 @@
 ﻿using DiIiS_NA.Core.Logging;
+using System.Linq;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.MessageSystem;
@@ -972,20 +973,21 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Game.CurrentEncounter.Activated = false;
 					var world = Game.GetWorld(WorldSno.x1_adria_boss_arena_02);
 
-					foreach (var Myst in world.GetActorsBySNO(ActorSno._x1_npc_lorathnahr)) //284530
+					// Lorath came along as a follower, which can't hold a conversation: an NPC takes his place.
+					var lorath = world.GetActorsBySNO(ActorSno._x1_npc_lorathnahr).OfType<InteractiveNPC>().FirstOrDefault();
+					if (lorath == null)
 					{
-						AddQuestConversation(Myst, 260191);
-						(Myst as InteractiveNPC).Conversations.Clear();
-						(Myst as InteractiveNPC).Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(260191));
-						(Myst as InteractiveNPC).Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-						(Myst as InteractiveNPC).Attributes.BroadcastChangedIfRevealed();
-						(Myst as InteractiveNPC).ForceConversationSNO = 260191;
+						var at = world.GetActorBySNO(ActorSno._x1_npc_lorathnahr)?.Position ??
+							world.Players.Values.FirstOrDefault()?.Position ?? world.StartingPoints.First().Position;
+						DestroyFollower(ActorSno._x1_npc_lorathnahr);
+						lorath = world.SpawnMonster(ActorSno._x1_npc_lorathnahr, at) as InteractiveNPC;
 					}
-
-					Game.AddOnLoadWorldAction(WorldSno.x1_adria_boss_arena_02, () =>
+					if (lorath != null)
 					{
-						world.GetActorBySNO(ActorSno._x1_npc_lorathnahr).NotifyConversation(1);
-					});
+						AddQuestConversation(lorath, 260191);
+						lorath.ForceConversationSNO = 260191;
+						lorath.NotifyConversation(1);
+					}
 					Game.CurrentEncounter.Activated = false;
 
 					//ListenInteract(284530, 1, new LaunchConversation(260191));
@@ -1000,11 +1002,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 3,
 				OnAdvance = new Action(() => {
 					//talk to Tyrael
-					foreach (var Myst in Game.GetWorld(WorldSno.x1_adria_boss_arena_02).GetActorsBySNO(ActorSno._x1_npc_lorathnahr)) //284530
+					foreach (var lorath in Game.GetWorld(WorldSno.x1_adria_boss_arena_02).GetActorsBySNO(ActorSno._x1_npc_lorathnahr).OfType<InteractiveNPC>())
 					{
-						(Myst as InteractiveNPC).Conversations.Clear();
-						(Myst as InteractiveNPC).Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-						(Myst as InteractiveNPC).Attributes.BroadcastChangedIfRevealed();
+						lorath.Conversations.Clear();
+						lorath.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
+						lorath.Attributes.BroadcastChangedIfRevealed();
 					}
 					ListenInteract(ActorSno._x1_tyrael_hurt, 1, new LaunchConversation(274440));
 					ListenConversation(274440, new Advance());
