@@ -21,7 +21,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
-		public int refugees = 0; //temp
 
 		public ActII(Game game) : base(game)
 		{
@@ -1287,14 +1286,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //todo: timed event 115494
+				OnAdvance = new Action(() => { //evacuate Caldeum; retail runs timed event 115494 with refugees as a bonus
 					var world = Game.GetWorld(WorldSno.caout_town);
 					try { (world.FindActorAt(ActorSno._a2dun_cald_exit_gate, new Vector3D { X = 3135.3f, Y = 1546.1f, Z = 250.545f }, 15.0f) as Door).Open(); } catch { }
 					foreach (var Ashe in world.GetActorsBySNO(ActorSno._asheara))
 						RemoveConversations(Ashe);
 					StartConversation(world, 178852);
-					ListenConversation(178852, new RefugeesRescue());
-					//ListenProximity(162378, new RefugeesRescue());
+					// The step used to wait for 8 refugees from carts that Caldeum never spawns, so it never ended.
+					ListenConversation(178852, new Advance());
 				})
 			});
 
