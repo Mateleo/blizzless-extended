@@ -146,6 +146,14 @@ internal static class CampaignNavigation
                                         !world.CheckLocationForFlag(p, Scene.NavCellFlags.NoNavMeshIntersected);
 
         var origin = CellAt(start);
+        // Knocked or pushed onto a square nothing walks on: start from the nearest walkable one.
+        if (!Walkable(start))
+            for (var ring = 1; ring <= 4 && !Walkable(Position(origin)); ring++)
+            {
+                var near = Enumerable.Range(-ring, 2 * ring + 1).SelectMany(dx => Enumerable.Range(-ring, 2 * ring + 1), (dx, dy) => (origin.X + dx, origin.Y + dy))
+                    .Where(c => Walkable(Position(c))).OrderBy(c => MovementHelpers.GetDistance(Position(c), start)).ToArray();
+                if (near.Length > 0) { origin = near[0]; start = Position(origin); }
+            }
         var queue = new PriorityQueue<(int X, int Y), float>();
         var visited = new HashSet<(int X, int Y)>();
         var distances = new Dictionary<(int X, int Y), int> { [origin] = 0 };

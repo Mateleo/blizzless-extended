@@ -304,13 +304,16 @@ internal static class Autopilot
 
         // ------------------------------------------------------------------ objectives
 
+        /// <summary>What a kill objective counts: monsters, and breakables such as the Fortress's soul grinder.</summary>
+        static bool Killable(Actor a) => a is Monster or DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.DesctructibleLootContainer;
+
         string Kill(Bot bot, ActorSno sno)
         {
-            var targets = FindActors(bot, a => a.SNO == sno && a is Monster && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
+            var targets = FindActors(bot, a => a.SNO == sno && Killable(a) && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
             var target = targets.FirstOrDefault(a => a.Attributes[GameAttributes.Quest_Monster]) ?? targets.FirstOrDefault();
             // One left here that no walk reaches: fight it from the edge before travelling to another world for one
             // (the bot left Belial's palace, which has no way back, for the last snake-man guard).
-            var stuck = bot.Player.World.Actors.Values.FirstOrDefault(a => a.SNO == sno && a is Monster && !a.Dead &&
+            var stuck = bot.Player.World.Actors.Values.FirstOrDefault(a => a.SNO == sno && Killable(a) && !a.Dead &&
                 a.Visible && !a.Hidden && !a.Attributes[GameAttributes.God] && unreachable.Contains(a.GlobalID) &&
                 !edgeTried.Contains(a.GlobalID));
             if (stuck != null && (target == null || target.World != bot.Player.World))
@@ -707,6 +710,9 @@ internal static class Autopilot
             // Ladders and other same-world portals join parts of a world that no walk connects.
             if (failure != null && failure.Contains("no walkable route") && TakeLadderTowards(bot, position) &&
                 CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
+            // The Pandemonium Fortress's teleport pads join parts of a level no walk connects.
+            while (failure != null && failure.Contains("no walkable route") && TakeTeleportPad(bot, position))
+                if (CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
             // A part of this world reached only through another one (the Ancient Waterway levers, up the side channels' ladders).
             if (failure != null && failure.Contains("no walkable route") && TakeDetourTowards(bot, position) &&
                 CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
@@ -767,6 +773,34 @@ internal static class Autopilot
         }
 
         readonly HashSet<uint> usedGizmos = new();
+
+        /// <summary>Uses the nearest reachable teleport pad not yet tried for this goal. True when it moved the bot.</summary>
+        bool TakeTeleportPad(Bot bot, Vector3D goal)
+        {
+            var player = bot.Player;
+            var pads = player.World.Actors.Values
+                .OfType<DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects.ActVFortressPortal>()
+                .Where(p => p.Visible && !p.Hidden && !triedPads.Contains((Key(goal), p.GlobalID)))
+                .OrderBy(p => MovementHelpers.GetDistance(p.Position, player.Position)).ToArray();
+            foreach (var pad in pads)
+            {
+                triedPads.Add((Key(goal), pad.GlobalID));
+                if (!CampaignNavigation.ApproachWithRecovery(s, bot, pad.Position, 6f, out _)) continue;
+                if (!s.WaitUntil(() => pad.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5))) continue;
+                var from = player.Position;
+                bot.Use(-1, pad);
+                if (s.WaitUntil(() => MovementHelpers.GetDistance(player.Position, from) > 20f, TimeSpan.FromSeconds(5)))
+                {
+                    Log.Info($"autoplay took the pad at {pad.Position} to {player.Position} towards {goal}");
+                    // The pad landed on only leads back.
+                    foreach (var back in pads.Where(p => MovementHelpers.GetDistance(p.Position, player.Position) < 20f))
+                        triedPads.Add((Key(goal), back.GlobalID));
+                    return true;
+                }
+            }
+            return false;
+        }
+        readonly HashSet<(string, uint)> triedPads = new();
 
         bool TakeLadderTowards(Bot bot, Vector3D goal)
         {
