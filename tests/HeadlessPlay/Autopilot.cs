@@ -425,6 +425,7 @@ internal static class Autopilot
 
         readonly HashSet<(uint, int, int)> markerSpotsTried = new();
         readonly HashSet<(uint, int, int)> markersReached = new();
+        (int Counter, DateTime At) progress;
         readonly HashSet<uint> usedTargets = new();
 
         /// <summary>Worlds with a scene whose marker set places the actor: the world's fixed scene list, its DRLG
@@ -982,18 +983,6 @@ internal static class Autopilot
             var route = Route(from.SNO, target);
             if (route == null)
             {
-                // The server sets some exits' real destination when they are revealed (the Act III heart level's
-                // way out to Arreat Crater level 2): walk up to the exits here nobody has seen yet first.
-                var unseen = Exits(from)
-                    .Where(e => !e.Actor.IsRevealedToPlayer(bot.Player) && !revealTried.Contains(e.Actor.GlobalID) &&
-                        visitedWorlds.Contains(e.To) && MovementHelpers.GetDistance(e.Actor.Position, bot.Player.Position) < 400f)
-                    .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, bot.Player.Position)).FirstOrDefault();
-                if (unseen != null)
-                {
-                    revealTried.Add(unseen.Actor.GlobalID);
-                    Trace($"no route to {target}: revealing the exit at {unseen.Actor.Position} in {from.SNO}");
-                    return Walk(bot, unseen.Actor.Position, 20f);
-                }
                 // Unknown: explore a portal to a world nobody has visited yet.
                 // Unknown: explore a portal into a world not generated yet, from any world we can get to.
                 // Levels of one dungeon share a name (a1dun_spidercave_01, _02): try those first.
@@ -1008,6 +997,24 @@ internal static class Autopilot
                     .OrderByDescending(x => x.Shared).ThenBy(x => x.Hops)
                     .ThenBy(x => x.Hops == 0 ? MovementHelpers.GetDistance(x.Exit.Actor.Position, bot.Player.Position) : 0f)
                     .Select(x => x.Exit).FirstOrDefault();
+                // Another level of the same dungeon (Cave of the Betrayer level 1 on the way to level 2): take it first.
+                if (unexplored != null && SharedPrefix(unexplored.To.ToString(), name) >= name.Length - 2)
+                {
+                    Trace($"no route to {target}: entering its sibling level {unexplored.To}");
+                    return unexplored.Actor.World == from ? TakePortal(bot, unexplored) : Travel(bot, unexplored.Actor.World.SNO);
+                }
+                // The server sets some exits' real destination when they are revealed (the Act III heart level's
+                // way out to Arreat Crater level 2): walk up to the exits here nobody has seen yet first.
+                var unseen = Exits(from)
+                    .Where(e => !e.Actor.IsRevealedToPlayer(bot.Player) && !revealTried.Contains(e.Actor.GlobalID) &&
+                        visitedWorlds.Contains(e.To) && MovementHelpers.GetDistance(e.Actor.Position, bot.Player.Position) < 400f)
+                    .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, bot.Player.Position)).FirstOrDefault();
+                if (unseen != null)
+                {
+                    revealTried.Add(unseen.Actor.GlobalID);
+                    Trace($"no route to {target}: revealing the exit at {unseen.Actor.Position} in {from.SNO}");
+                    return Walk(bot, unseen.Actor.Position, 20f);
+                }
                 if (unexplored == null) return $"no known route from {from.SNO} to {target}";
                 Trace($"no route to {target}: exploring {unexplored.To} from {unexplored.Actor.World.SNO}");
                 return unexplored.Actor.World == from ? TakePortal(bot, unexplored) : Travel(bot, unexplored.Actor.World.SNO);
@@ -1238,7 +1245,10 @@ internal static class Autopilot
                 return go == null ? null : $"{why}; portal rewired by this step: {go}";
             }
             // Only a marker placed during this step points at this step's objective.
-            if (markers.TryGetValue(bot, out var marker) && marker.Seen >= stepStarted &&
+            // A marker from before an objective of this step was done points at that one (Blood and Sand's first vial).
+            var counter = Counter();
+            if (counter != progress.Counter) progress = (counter, DateTime.UtcNow);
+            if (markers.TryGetValue(bot, out var marker) && marker.Seen >= stepStarted && marker.Seen >= progress.At &&
                 !markersReached.Contains((marker.WorldId, (int)marker.Position.X, (int)marker.Position.Y)))
             {
                 var world = game.Worlds.FirstOrDefault(w => w.GlobalID == marker.WorldId);
