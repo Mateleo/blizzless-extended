@@ -147,7 +147,7 @@ internal static class Autopilot
                     lastNoRoute = "";
                     // An exit no walk reached is only walled off from where that walk started.
                     failedExits.Clear(); exitFailures.Clear();
-                    unreachable.Clear(); pendingVisits.Clear(); detoursTried.Clear(); markerSpotsTried.Clear(); markersReached.Clear(); usedTargets.Clear(); dataHints.Clear(); dataHintsFor = null; enterVia = null; enterViaTarget = null; enterViaDone = false;
+                    unreachable.Clear(); pendingVisits.Clear(); bounced.Clear(); lastWaypointHop = null; detoursTried.Clear(); markerSpotsTried.Clear(); markersReached.Clear(); usedTargets.Clear(); dataHints.Clear(); dataHintsFor = null; enterVia = null; enterViaTarget = null; enterViaDone = false;
                 }
                 lastLoadActions = loadActions;
                 lastDestinations = destinations;
@@ -1052,8 +1052,19 @@ internal static class Autopilot
                 return unexplored.Actor.World == from ? TakePortal(bot, unexplored) : Travel(bot, unexplored.Actor.World.SNO);
             }
             var (portal, waypoint) = route.Value;
-            return portal != null ? TakePortal(bot, portal) : TeleportToWaypoint(bot, waypoint);
+            if (portal != null) return TakePortal(bot, portal);
+            // A waypoint lands in the open part of a world, not always joined to the exit the search counts on: in the
+            // Gardens of Hope the bot went garden -> keep -> garden for 15 min. Taking a waypoint straight back to where
+            // the last one came from, for the same target, switches that target to portals first for this step.
+            var to = Waypoints().FirstOrDefault(w => w.Index == waypoint).World;
+            if (bot == s.Bot0 && lastWaypointHop is { } h && h.Target == target && h.To == from.SNO && h.From == to && bounced.Add(target))
+                Trace($"bounced between {from.SNO} and {to} on the way to {target}: portals first");
+            if (bot == s.Bot0) lastWaypointHop = (from.SNO, to, target);
+            return TeleportToWaypoint(bot, waypoint);
         }
+
+        readonly HashSet<WorldSno> bounced = new();
+        (WorldSno From, WorldSno To, WorldSno Target)? lastWaypointHop;
 
         static int SharedPrefix(string a, string b)
         {
@@ -1062,11 +1073,16 @@ internal static class Autopilot
             return n;
         }
 
-        /// <summary>Breadth-first search over the portals of loaded worlds and the unlocked waypoints.</summary>
-        (Exit Portal, int Waypoint)? Route(WorldSno from, WorldSno target)
+        /// <summary>Breadth-first search over the portals of loaded worlds and the unlocked waypoints. For a target the
+        /// bot already bounced on between two waypoints, portals first.</summary>
+        (Exit Portal, int Waypoint)? Route(WorldSno from, WorldSno target) => bounced.Contains(target)
+            ? Route(from, target, false) ?? Route(from, target, true)
+            : Route(from, target, true);
+
+        (Exit Portal, int Waypoint)? Route(WorldSno from, WorldSno target, bool waypoints)
         {
             var worlds = game.Worlds;
-            var unlocked = Waypoints().Where(w => game.OpenedWaypoints.Contains(w.Index)).ToArray();
+            var unlocked = waypoints ? Waypoints().Where(w => game.OpenedWaypoints.Contains(w.Index)).ToArray() : Array.Empty<WaypointRow>();
             var first = new Dictionary<WorldSno, (Exit, int)>();
             var queue = new Queue<WorldSno>();
             var seen = new HashSet<WorldSno> { from };
@@ -1201,6 +1217,7 @@ internal static class Autopilot
         bool PickUpWaypoint(Bot bot)
         {
             var player = bot.Player;
+            if (System.Environment.GetEnvironmentVariable("AUTOPLAY_WAYPOINT_PICKUP") == "0") return false;
             var wp = player.World.Actors.Values.OfType<Waypoint>()
                 .Where(w => w.WaypointId >= 0 && !game.OpenedWaypoints.Contains(w.WaypointId) && !waypointVisits.Contains(w.GlobalID) &&
                     MovementHelpers.GetDistance(w.Position, player.Position) < 300f)
@@ -1441,6 +1458,7 @@ internal static class Autopilot
             while (clock.Elapsed < timeout && !target.Dead && !stopping)
             {
                 if (player.Dead) return "died while attacking";
+                if (target.World == null) return null; // gone from its world (destroyed by a script)
                 if (player.World != target.World) return $"left {target.World.SNO} while attacking";
                 var distance = MovementHelpers.GetDistance(player.Position, target.Position);
                 if (distance > 6f)
