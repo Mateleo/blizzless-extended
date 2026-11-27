@@ -379,6 +379,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 54,
 				OnAdvance = new Action(() => { //find portal to Crystal Collonade
 					ListenProximity(ActorSno._coreelitedemon_a_nopod_unique, new Advance());
+					// The unique guarding the portal can die before this step (a hero clearing the Gardens during the
+					// hell rift steps), and a dead one never triggers: Tyrael waits at the same portal (#97).
+					ListenProximity(ActorSno._tyrael_heaven_spire, new Advance());
 				})
 			});
 
