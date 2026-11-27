@@ -1396,7 +1396,18 @@ internal static class Autopilot
         {
             var player = bot.Player;
             if (!s.WaitUntil(() => actor.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
-                return $"{actor.SNO} at {actor.Position} was not revealed (visible={actor.Visible}, hidden={actor.Hidden})";
+            {
+                // The server reveals actors to a player as they move: one that appeared beside a bot standing still
+                // (Belial's soulstone after the fight) stays unknown to it until it takes a step, on foot only.
+                var p = player.Position;
+                foreach (var (dx, dy) in new[] { (6f, 0f), (-6f, 0f), (0f, 6f), (0f, -6f) })
+                {
+                    CampaignNavigation.ApproachWithRecovery(s, bot, new Vector3D(p.X + dx, p.Y + dy, p.Z), 3f, out _);
+                    if (s.WaitUntil(() => actor.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(1))) break;
+                }
+                if (!actor.TryGetDynamicID(player, out _))
+                    return $"{actor.SNO} at {actor.Position} was not revealed (visible={actor.Visible}, hidden={actor.Hidden})";
+            }
             actor.TryGetDynamicID(player, out var id);
             var mark = bot.Client.MarkInbox();
             bot.Use(-1, actor);
