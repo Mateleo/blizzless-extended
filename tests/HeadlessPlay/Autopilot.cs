@@ -147,10 +147,11 @@ internal static class Autopilot
                     lastNoRoute = "";
                     // An exit no walk reached is only walled off from where that walk started.
                     failedExits.Clear(); exitFailures.Clear();
-                    unreachable.Clear(); detoursTried.Clear(); markerSpotsTried.Clear(); markersReached.Clear(); usedTargets.Clear(); dataHints.Clear(); dataHintsFor = null; enterVia = null; enterViaTarget = null; enterViaDone = false;
+                    unreachable.Clear(); pendingVisits.Clear(); detoursTried.Clear(); markerSpotsTried.Clear(); markersReached.Clear(); usedTargets.Clear(); dataHints.Clear(); dataHintsFor = null; enterVia = null; enterViaTarget = null; enterViaDone = false;
                 }
                 lastLoadActions = loadActions;
                 lastDestinations = destinations;
+                actingStep = now;
                 if (o.AutoplayUntil != 0 && game.CurrentQuest == o.AutoplayUntil)
                 {
                     Write($"DONE reached quest {o.AutoplayUntil} in {clock.Elapsed.TotalMinutes:0.0} min");
@@ -185,6 +186,35 @@ internal static class Autopilot
                     Thread.Sleep(500);
                     continue;
                 }
+                // A player unlocks the waypoints they walk past. One the bot never stepped on can leave it no way back
+                // to that part of a world later (Desolate Sands for the Vault of the Assassin, Caldeum for the sewers).
+                if (PickUpWaypoint(leader)) continue;
+                // This step's on-load actions run when a player moves in their world. One the bot only passed through
+                // (in by a portal, straight out by the next) never ran them, and they often create the objective
+                // (the Archives' second centerpiece in a2dun_zolt_level01): go back and take a few steps there.
+                // Only once the objective is nowhere to be found: an action left by a step the server skipped
+                // (a2dun_cald after 57331/7) would otherwise pull the bot out of the sewers 78264/9 happens in.
+                if (objectives.Count > 0 && lastFailure.Values.Any(f => f.StartsWith("no visible")))
+                {
+                    var counts = LoadActionCounts();
+                    var pending = stepLoadWorlds.FirstOrDefault(w => counts.GetValueOrDefault(w) > 0 &&
+                        pendingVisits.GetValueOrDefault(w) < 3 && game.Worlds.Any(x => x.SNO == w));
+                    if (pending != default)
+                    {
+                        pendingVisits[pending] = pendingVisits.GetValueOrDefault(pending) + 1;
+                        lastAction = $"run the on-load actions of {pending}";
+                        var go = Travel(leader, pending);
+                        if (go == null && leader.Player.World.SNO == pending)
+                        {
+                            var p = leader.Player.Position;
+                            foreach (var (dx, dy) in new[] { (8f, 0f), (-8f, 0f), (0f, 8f), (0f, -8f) })
+                                if (Walk(leader, new Vector3D(p.X + dx, p.Y + dy, p.Z), 3f) == null) break;
+                        }
+                        Log.Info($"autoplay {now.CurrentQuest}/{now.CurrentStep} on-load actions of {pending}: {go ?? "visited"}, " +
+                            $"left {LoadActionCounts().GetValueOrDefault(pending)}");
+                        continue;
+                    }
+                }
                 if (objectives.Count == 0)
                 {
                     lastAction = "wait (no trigger)";
@@ -211,7 +241,9 @@ internal static class Autopilot
                             continue;
                         }
                         var back = stepLoadWorlds.FirstOrDefault(w => w != leader.Player.World.SNO && !failedHints.Contains(w));
-                        if (back != default)
+                        // The server often ends such a step by itself a moment later (57331/7 -> 78264/9 after 0.14 s):
+                        // leaving at once took the bot out of the sewers the next step happens in.
+                        if (back != default && stepClock.Elapsed > TimeSpan.FromSeconds(3))
                         {
                             lastAction = $"enter {back} (no trigger)";
                             var go = Travel(leader, back);
@@ -1131,6 +1163,7 @@ internal static class Autopilot
                 FailExit(portal.GlobalID);
                 return $"{portal.SNO} to {exit.To} was not revealed";
             }
+            if (StepEnded(bot)) return "the quest step it was for has ended";
             if (portal is InteractiveNPC)
             {
                 var talk = UseActor(bot, portal, FerryConversation);
@@ -1155,10 +1188,39 @@ internal static class Autopilot
             return null;
         }
 
+        /// <summary>The quest step the leader's current action was planned for. A walk planned for a step that has
+        /// ended must not change world: it would leave the place the next step happens in.</summary>
+        (int CurrentQuest, int CurrentStep) actingStep;
+        bool StepEnded(Bot bot) => bot == s.Bot0 && (game.CurrentQuest, game.CurrentStep) != actingStep;
+
+        readonly HashSet<uint> waypointVisits = new();
+        readonly Dictionary<WorldSno, int> pendingVisits = new();
+
+        /// <summary>Walks to the nearest locked waypoint of this world within 300 units, once per waypoint.
+        /// True when it tried one.</summary>
+        bool PickUpWaypoint(Bot bot)
+        {
+            var player = bot.Player;
+            var wp = player.World.Actors.Values.OfType<Waypoint>()
+                .Where(w => w.WaypointId >= 0 && !game.OpenedWaypoints.Contains(w.WaypointId) && !waypointVisits.Contains(w.GlobalID) &&
+                    MovementHelpers.GetDistance(w.Position, player.Position) < 300f)
+                .OrderBy(w => MovementHelpers.GetDistance(w.Position, player.Position)).FirstOrDefault();
+            if (wp == null) return false;
+            waypointVisits.Add(wp.GlobalID);
+            // On foot only: a waypoint or portal hop here would take the bot away from the step it is on.
+            string failure = null;
+            foreach (var r in new[] { 3f, 8f })
+                if (CampaignNavigation.ApproachWithRecovery(s, bot, wp.Position, r, out failure)) { failure = null; break; }
+            if (failure == null) s.WaitUntil(() => game.OpenedWaypoints.Contains(wp.WaypointId), TimeSpan.FromSeconds(2));
+            Log.Info($"autoplay waypoint {wp.WaypointId} in {player.World.SNO}: {failure ?? "reached"}, unlocked={game.OpenedWaypoints.Contains(wp.WaypointId)}");
+            return true;
+        }
+
         string TeleportToWaypoint(Bot bot, int index)
         {
             var player = bot.Player;
             var from = (player.World, player.Position);
+            if (StepEnded(bot)) return "the quest step it was for has ended";
             // The map lets a player pick any unlocked waypoint, as the 2.8 client does.
             bot.Client.Send(new DWordDataMessage((int)Opcodes.TeleportToWaypoint) { Field0 = index });
             if (!s.WaitUntil(() => bot.InWorld && (player.World != from.World ||
