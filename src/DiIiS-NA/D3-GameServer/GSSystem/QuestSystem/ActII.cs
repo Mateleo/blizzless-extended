@@ -1374,6 +1374,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (Game.CurrentQuest == 57339 && Game.CurrentStep == 29)
 						{
 							DisableEveryone(world, true);
+							// The boy emperor only talks: BelialStageOne takes his place and destroys him. Killed before the
+							// cutscene (a hero who runs in and attacks), he left nothing for the fight to start from (#96).
+							foreach (var boy in world.GetActorsBySNO(ActorSno._belialboyemperor))
+							{
+								boy.Attributes[GameAttributes.Invulnerable] = true;
+								boy.Attributes.BroadcastChangedIfRevealed();
+							}
 							// Adria and Leah are not always a Minion and a TownLeah here (their follower copies can be):
 							// a failed cast threw and dropped the cutscene and Belial's first talk (#95).
 							foreach (var Adr in world.GetActorsBySNO(ActorSno._adria))
