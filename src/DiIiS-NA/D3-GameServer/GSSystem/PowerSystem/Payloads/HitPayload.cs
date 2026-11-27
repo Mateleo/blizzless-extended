@@ -104,7 +104,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			// calculate and add up damage amount for each element type
 			ElementDamages = new Dictionary<DamageType, float>();
 			var elementalOwner = (Context.User as Minion)?.Master ?? Context.User;
-			var convention = elementalOwner.World.BuffManager.GetFirstBuff<ConventionBuff>(elementalOwner);
+			var convention = elementalOwner.World?.BuffManager.GetFirstBuff<ConventionBuff>(elementalOwner);
 
 			foreach (var entry in attackPayload.DamageEntries)
 			{
@@ -512,10 +512,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							mstr.World.BuffManager.AddBuff(mstr, mstr, new VisionQuestBuff());
 
 						if (mn.SNO == ActorSno._dh_companion_spider)
-							if (!Context.Target.World.BuffManager.HasBuff<Companion.SpiderWebbedDebuff>(Context.Target))
-								Context.Target.World.BuffManager.AddBuff(Context.Target, Context.Target, new Companion.SpiderWebbedDebuff());
+							if (!Target.World.BuffManager.HasBuff<Companion.SpiderWebbedDebuff>(Target))
+								Target.World.BuffManager.AddBuff(Target, Target, new Companion.SpiderWebbedDebuff());
 
-						if (Context.Target.World.BuffManager.HasBuff<Fragile.Rune_D_Buff>(Context.Target))
+						if (Target.World.BuffManager.HasBuff<Fragile.Rune_D_Buff>(Target))
 							TotalDamage *= 1.15f;
 					}
 					break;
