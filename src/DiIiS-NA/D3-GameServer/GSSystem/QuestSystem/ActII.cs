@@ -1374,10 +1374,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (Game.CurrentQuest == 57339 && Game.CurrentStep == 29)
 						{
 							DisableEveryone(world, true);
+							// Adria and Leah are not always a Minion and a TownLeah here (their follower copies can be):
+							// a failed cast threw and dropped the cutscene and Belial's first talk (#95).
 							foreach (var Adr in world.GetActorsBySNO(ActorSno._adria))
-								(Adr as Minion).Brain.DeActivate();
+								(Adr as Living)?.Brain?.DeActivate();
 							foreach (var Adr in world.GetActorsBySNO(ActorSno._leah))
-								(Adr as TownLeah).Brain.DeActivate();
+								(Adr as Living)?.Brain?.DeActivate();
 							//Старт катсцены
 							System.Threading.Tasks.Task.Run(() => 
 							{
