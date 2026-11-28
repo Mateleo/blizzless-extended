@@ -599,7 +599,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 
 			//handling quest triggers
-			if (Target.World.Game.QuestProgress.QuestTriggers.ContainsKey((int)Target.SNO))
+			if (Target.World.Game.QuestProgress.QuestTriggers.TryGetValue((int)Target.SNO, out var questTrigger) &&
+			    questTrigger.World is { } triggerWorld && triggerWorld != Target.World.SNO)
+			{
+				// A kill trigger tied to one world (Belial's snakemen, #100): the same monster elsewhere doesn't count.
+			}
+			else if (Target.World.Game.QuestProgress.QuestTriggers.ContainsKey((int)Target.SNO))
 			{
 				var trigger = Target.World.Game.QuestProgress.QuestTriggers[(int)Target.SNO];
 				if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.KillMonster)

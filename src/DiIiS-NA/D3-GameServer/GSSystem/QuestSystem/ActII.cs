@@ -1420,11 +1420,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					ListenConversation(61130, new BelialStageOne());
 
 					//stage 2
-					ListenKill(ActorSno._khamsin_snakeman_melee, 4, new LaunchConversationWithCutScene(68408, ActorSno._belial_trueform));
+					// Only the four snakemen in his room: Caldeum and the palace have the same monster (#100).
+					ListenKill(ActorSno._khamsin_snakeman_melee, 4, new LaunchConversationWithCutScene(68408, ActorSno._belial_trueform), WorldSno.a2_belial_room_01);
 					ListenConversation(68408, new BelialStageTwo());
 
 					//stage 3
-					ListenKill(ActorSno._belial_trueform, 1, new LaunchConversationWithCutScene(62229, ActorSno._belial_trueform));
+					ListenKill(ActorSno._belial_trueform, 1, new LaunchConversationWithCutScene(62229, ActorSno._belial_trueform), WorldSno.a2_belial_room_01);
 					ListenConversation(62229, new BelialStageThree());
 					ListenKill(ActorSno._belial, 1, new Advance());
 				})
