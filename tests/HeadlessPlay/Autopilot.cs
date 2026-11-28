@@ -805,16 +805,23 @@ internal static class Autopilot
             if (System.Environment.GetEnvironmentVariable("AUTOPLAY_TRACE") == "1") Log.Info("trace " + line);
         }
 
+        /// <summary>The quest steps that show an actor with a quest range, for stall reports: " range 1234 [57339/12..57339/29]".</summary>
+        static string QuestRangeText(Actor a) => a._questRange == null ? "" :
+            $" range {a._questRange.Header.SNOId} " + string.Join(" ", a._questRange.Enitys.Where(e => e != null)
+                .Select(e => $"[{e.Start.SNOQuest}/{e.Start.StepID}..{e.End.SNOQuest}/{e.End.StepID}]"));
+
         readonly HashSet<uint> usedGizmos = new();
 
-        /// <summary>Uses the nearest reachable teleport pad not yet tried for this goal. True when it moved the bot.</summary>
+        /// <summary>Uses the reachable teleport pad not yet tried for this goal with the shortest way through it (to the pad, then
+        /// from the pad to the goal). True when it moved the bot. Nearest-first sent the bot to the far end of the Pandemonium
+        /// Fortress when the first pad fell short (273408/36: /tmp/o5/ap/p5, q5a).</summary>
         bool TakeTeleportPad(Bot bot, Vector3D goal)
         {
             var player = bot.Player;
             var pads = player.World.Actors.Values
                 .OfType<DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects.ActVFortressPortal>()
                 .Where(p => p.Visible && !p.Hidden && !triedPads.Contains((Key(goal), p.GlobalID)))
-                .OrderBy(p => MovementHelpers.GetDistance(p.Position, player.Position)).ToArray();
+                .OrderBy(p => MovementHelpers.GetDistance(p.Position, player.Position) + MovementHelpers.GetDistance(p.Position, goal)).ToArray();
             foreach (var pad in pads)
             {
                 triedPads.Add((Key(goal), pad.GlobalID));
@@ -1169,7 +1176,7 @@ internal static class Autopilot
             var from = player.World;
             // A closed door hides the portal behind it (the Ancient Waterway grate): open it first.
             if (!portal.Visible)
-                foreach (var door in from.Actors.Values.OfType<Door>().Where(d => !d.isOpened && d.NearestPortal == portal))
+                foreach (var door in from.Actors.Values.OfType<Door>().Where(d => !d.isOpened && portal is Portal behind && d.Hides(behind)))
                 {
                     UseActor(bot, door, null);
                     s.WaitUntil(() => door.isOpened && portal.Visible, TimeSpan.FromSeconds(4));
@@ -1811,7 +1818,7 @@ internal static class Autopilot
             if (player?.World != null)
                 foreach (var pa in game.Worlds.Where(w => w != player.World || true).SelectMany(w => w.Actors.Values.OfType<Portal>()).Where(pa => pa.Destination is { WorldSNO: > 0 } && (pa.World != player.World || pa.Destination.WorldSNO == (int)WorldSno.trout_townattack)))
                     b.AppendLine($"  portal in {pa.World.SNO} {pa.SNO} at {pa.Position} -> {(WorldSno)pa.Destination.WorldSNO}/{pa.Destination.DestLevelAreaSNO} " +
-                        $"visible={pa.Visible} hidden={pa.Hidden} failed={failedExits.Contains(pa.GlobalID)}");
+                        $"visible={pa.Visible} hidden={pa.Hidden} failed={failedExits.Contains(pa.GlobalID)}{QuestRangeText(pa)}");
             foreach (var bp in game.Worlds.SelectMany(w => w.Actors.Values.OfType<DiIiS_NA.GameServer.GSSystem.ActorSystem.BossPortal>()))
                 b.AppendLine($"  boss portal in {bp.World.SNO} {bp.SNO} at {bp.Position} -> {(BossWorld == null ? "?" : BossWorld.GetValue(bp))} " +
                     $"visible={bp.Visible} hidden={bp.Hidden} revealed={(player != null && bp.IsRevealedToPlayer(player))} failed={failedExits.Contains(bp.GlobalID)}");
