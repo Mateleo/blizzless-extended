@@ -231,9 +231,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			float minX = 0.0f;
 			float minY = 0.0f;
 
-			if (!world.worldData.SceneParams.SceneChunks.Any())
+			// No scene list at all (x1_westm_int_blacksmith), or every tile of a generated world uses scenes the installed game
+			// lacks: fail the generation instead of throwing out of the portal click.
+			if (world.worldData.SceneParams?.SceneChunks is not { Count: > 0 })
 			{
-				// Every tile of this generated world uses scenes the installed game lacks.
 				Logger.Error("World {0} has no scene to build it from.", worldSNO);
 				return null;
 			}
