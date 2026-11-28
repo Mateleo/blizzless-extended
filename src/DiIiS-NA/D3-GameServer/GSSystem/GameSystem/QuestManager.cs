@@ -589,7 +589,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
 					// A closed door hides the portal behind it until it opens (the Ancient Waterway grate): mark it anyway.
 					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
-						(p.Visible || world.Actors.Values.Any(a => a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door { isOpened: false } d && d.NearestPortal == p))),
+						(p.Visible || world.Actors.Values.Any(a => a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door { isOpened: false } d && d.Hides(p)))),
 					_ => Enumerable.Empty<Actor>()
 				};
 				foreach (var actor in targets) yield return actor;

@@ -46,7 +46,7 @@ internal static class QuestMarkerChecks
             $"57335/34 marks the entrance {entrance.SNO} at {entrance.Position} (markers: {string.Join(" ", markers ?? new())})");
 
         // Open the grate in front of it, then into the Ancient Waterway; entering the area advances to the levers.
-        var grate = town.Actors.Values.OfType<Door>().FirstOrDefault(d => d.NearestPortal == entrance);
+        var grate = town.Actors.Values.OfType<Door>().FirstOrDefault(d => d.Hides(entrance));
         if (grate != null && s.WaitUntil(() => grate.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(10))) bot.Use(-1, grate);
         if (!Scenarios.Expect(s.WaitUntil(() => !player.BetweenWorlds && entrance.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(10)),
                 "the entrance is revealed to the hero next to it")) return false;

@@ -7,6 +7,8 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
@@ -16,17 +18,26 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	{
 		public bool isOpened = false;
 		public Portal NearestPortal = null;
+		/// <summary>Every portal this door stands in front of. Two can share a spot (Belial's palace gate: the intro room and
+		/// the throne room); keeping only the first, in hash order, left the throne room hidden after the gate opened (#101).</summary>
+		public List<Portal> HiddenPortals = new();
+		public bool Hides(Portal portal) => HiddenPortals.Contains(portal);
+
 		public Door(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			var Portals = GetObjectsInRange<Portal>(10f);
-			if (Portals.Count > 0)
-				NearestPortal = Portals[0];
-			if (NearestPortal != null)
+			HidePortalsBehind();
+		}
+
+		void HidePortalsBehind()
+		{
+			HiddenPortals = GetObjectsInRange<Portal>(10f).ToList();
+			NearestPortal = HiddenPortals.FirstOrDefault();
+			foreach (var portal in HiddenPortals)
 			{
-				NearestPortal.SetVisible(false);
+				portal.SetVisible(false);
 				foreach (var plr in World.Players.Values)
-					NearestPortal.Unreveal(plr);
+					portal.Unreveal(plr);
 			}
 		}
 
@@ -55,17 +66,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}
 
 			if (NearestPortal == null)
-			{
-				var Portals = GetObjectsInRange<Portal>(10f);
-				if (Portals.Count > 0)
-					NearestPortal = Portals[0];
-				if (NearestPortal != null)
-				{
-					NearestPortal.SetVisible(false);
-					foreach (var plr in World.Players.Values)
-						NearestPortal.Unreveal(plr);
-				}
-			}
+				HidePortalsBehind();
 			return true;
 		}
 
@@ -110,20 +111,24 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			isOpened = true;
 
 			TickerSystem.TickTimer Timeout = new TickerSystem.SecondsTickTimer(World.Game, 1.8f);
-			if (NearestPortal is { } portal)
+			if (HiddenPortals.Count > 0)
 			{
 				var world = World;
+				var portals = HiddenPortals.ToList();
 				var nearestPortalOpen = Task<bool>.Factory.StartNew(() => WaitToSpawn(Timeout));
 				nearestPortalOpen.ContinueWith(delegate
 				{
 					lock (world.Game.RevealSync)
 					{
-						if (!world.Game.Working || World != world || portal.World != world) return;
-						portal.SetVisible(true);
-						// Publish the portal immediately, even for players standing still while the door opens.
-						foreach (var plr in world.Players.Values)
-							if (plr.World == world && plr.GetActorsInRange(200f).Contains(portal))
-								portal.Reveal(plr);
+						if (!world.Game.Working || World != world) return;
+						foreach (var portal in portals.Where(p => p.World == world))
+						{
+							portal.SetVisible(true);
+							// Publish the portal immediately, even for players standing still while the door opens.
+							foreach (var plr in world.Players.Values)
+								if (plr.World == world && plr.GetActorsInRange(200f).Contains(portal))
+									portal.Reveal(plr);
+						}
 					}
 				});
 			}
