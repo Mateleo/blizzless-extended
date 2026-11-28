@@ -824,13 +824,27 @@ internal static class Autopilot
                 .OrderBy(p => MovementHelpers.GetDistance(p.Position, player.Position) + MovementHelpers.GetDistance(p.Position, goal)).ToArray();
             foreach (var pad in pads)
             {
+                // A pad out of reach from here stays a candidate: past the next pad it often is in reach, and marking it
+                // tried left the bot no way on after the first jump (273408/3: s5a, s5b, u52-u54).
+                if (!CampaignNavigation.ApproachWithRecovery(s, bot, pad.Position, 6f, out var padFailure))
+                {
+                    Trace($"pad at {pad.Position} towards {goal}: {padFailure}");
+                    continue;
+                }
                 triedPads.Add((Key(goal), pad.GlobalID));
-                if (!CampaignNavigation.ApproachWithRecovery(s, bot, pad.Position, 6f, out _)) continue;
-                if (!s.WaitUntil(() => pad.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5))) continue;
+                if (!s.WaitUntil(() => pad.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
+                {
+                    Trace($"pad at {pad.Position} towards {goal}: not revealed to the bot");
+                    continue;
+                }
                 var from = player.Position;
                 bot.Use(-1, pad);
                 if (s.WaitUntil(() => MovementHelpers.GetDistance(player.Position, from) > 20f, TimeSpan.FromSeconds(5)))
                 {
+                    // Let the move settle before planning from the landing spot: right after the jump the walk and every
+                    // other pad failed within the same second, and the bot fell back to a waypoint (273408/3: s5a, s5b).
+                    s.WaitUntil(() => !player.BetweenWorlds && MovementHelpers.GetDistance(player.Position, from) > 20f, TimeSpan.FromSeconds(2));
+                    System.Threading.Thread.Sleep(1000);
                     Log.Info($"autoplay took the pad at {pad.Position} to {player.Position} towards {goal}");
                     // The pad landed on only leads back.
                     foreach (var back in pads.Where(p => MovementHelpers.GetDistance(p.Position, player.Position) < 20f))
