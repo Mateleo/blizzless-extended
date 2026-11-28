@@ -30,7 +30,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			}
 
 			world.GetActorBySNO(ActorSno._belial_trueform).Destroy();
-			var Belial = world.SpawnMonster(ActorSno._belial_trueform, world.GetActorBySNO(ActorSno._belialboyemperor).Position);
+			// Two boy emperors stand in the room, one invisible: Belial rises where the visible one stood (#98).
+			var boy = world.GetActorBySNO(ActorSno._belialboyemperor, true) ?? world.GetActorBySNO(ActorSno._belialboyemperor);
+			var Belial = world.SpawnMonster(ActorSno._belial_trueform, boy.Position);
 			
 			Belial.Attributes[GameAttributes.Invulnerable] = true;
 			Belial.Attributes.BroadcastChangedIfRevealed();
@@ -40,7 +42,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			foreach (var Adr in world.GetActorsBySNO(ActorSno._leah))
 				Adr.Destroy();
 
-			world.GetActorBySNO(ActorSno._belialboyemperor).Destroy(); //hakan boy
+			foreach (var emperor in world.GetActorsBySNO(ActorSno._belialboyemperor))
+				emperor.Destroy(); //hakan boy
 			var guard = world.GetActorBySNO(ActorSno._caldeumguard_spear_imperial, true);
 			while (guard != null)
 			{

@@ -484,7 +484,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						foreach (var plr in Game.Players.Values)
 						{
 							plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraCriptedSequenceStartMessage() { Activate = true });
-							plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraFocusMessage() { ActorID = (int)world.GetActorBySNO(ActorSno._belialboyemperor).DynamicID(plr), Duration = 1f, Snap = false });
+							plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraFocusMessage() { ActorID = (int)(world.GetActorBySNO(ActorSno._belialboyemperor, true) ?? world.GetActorBySNO(ActorSno._belialboyemperor)).DynamicID(plr), Duration = 1f, Snap = false });
 						}
 						foreach (var leah in world.GetActorsBySNO(ActorSno._leah))
 							if (leah is TownLeah)
@@ -1398,7 +1398,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 									if (!Game.Working) return;
 									System.Threading.Thread.Sleep(100);
 								}
-								while (!Ready(p => world.GetActorBySNO(ActorSno._belialboyemperor)?.IsRevealedToPlayer(p) == true))
+								// The room holds two boy emperors, one of them invisible; World.Actors is hash-ordered, so a plain
+								// lookup sometimes waited on the invisible one, which is never revealed (#98).
+								Actor Boy() => world.GetActorBySNO(ActorSno._belialboyemperor, true) ?? world.GetActorBySNO(ActorSno._belialboyemperor);
+								while (!Ready(p => Boy()?.IsRevealedToPlayer(p) == true))
 								{
 									if (!Game.Working) return;
 									System.Threading.Thread.Sleep(100);
@@ -1408,7 +1411,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 									plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraCriptedSequenceStartMessage() { Activate = true });
 
 								foreach (var plr in Game.Players.Values)
-									plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraFocusMessage() { ActorID = (int)world.GetActorBySNO(ActorSno._belialboyemperor).DynamicID(plr), Duration = 1f, Snap = false });
+									plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraFocusMessage() { ActorID = (int)Boy().DynamicID(plr), Duration = 1f, Snap = false });
 								StartConversation(world, 61130);
 							});
 							
