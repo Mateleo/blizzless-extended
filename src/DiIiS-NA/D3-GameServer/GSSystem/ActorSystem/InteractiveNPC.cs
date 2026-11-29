@@ -79,6 +79,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			return base.OnReveal(player);
 		}
 
+		const int WorthamFerryConversation = 72817;
+		static readonly int[] WorthamFerrySteps = { 20, 59, 11, 16, 63, 65, 67 };
+
 		private void UpdateConversationList()
 		{
 			ImportantConversationSNO = -1;
@@ -102,6 +105,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 					if (entry.Type != ConversationTypes.GlobalFloat)
 						withames = true;
+
+					// The Tristram ferryman's crossing is the only way into Wortham while it is under attack (trout_townattack,
+					// The Doom in Wortham steps 20 to 67; its waypoint opens at step 9). The game data offers it at step 34 only,
+					// so a hero who left Wortham mid-fight, or rejoined, could never get back.
+					if (entry.SNOConversation == WorthamFerryConversation && World.Game.CurrentQuest == 73236 &&
+						WorthamFerrySteps.Contains(World.Game.CurrentStep))
+						ConversationsNew.Add(entry.SNOConversation);
 
 					if (World.Game.QuestManager.HasCurrentQuest(entry.SNOQuestActive, entry.SNOQuestRange, (entry.ConditionReqs == 1)) || World.Game.QuestProgress.QuestTriggers.ContainsKey(entry.SNOConversation))
 					{
