@@ -292,7 +292,12 @@ internal static class Autopilot
         bool CampaignFinished()
         {
             var quests = game.QuestManager.Quests;
-            return quests.TryGetValue(game.CurrentQuest, out var q) && q.Completed && q.NextQuest == -1;
+            if (!quests.TryGetValue(game.CurrentQuest, out var q) || !q.Completed || q.NextQuest != -1) return false;
+            // Acts I to III end the same way: their last step advances the quest, then changes act (ChangeAct).
+            // Act IV's end does not change act (the game ends there, as in the real one; Act V is a new game).
+            if (game.CurrentAct == 400) return true;
+            var act = game.CurrentAct;
+            return !s.WaitUntil(() => game.CurrentAct != act, TimeSpan.FromSeconds(15));
         }
 
         static string Key(Objective x) => $"{x.Type}:{x.Key}";
@@ -509,10 +514,19 @@ internal static class Autopilot
 
         string Approach(Bot bot, ActorSno sno)
         {
+            // The Gardens of Hope open a floor's rift to Hell when a corruption there dies (the hellrift one always,
+            // the others at random; DeathPayload). Exploring only met them by chance: the second floor took ~10 min.
+            if (sno == ActorSno._a4_heaven_gardens_hellportal && !bot.Player.World.Actors.Values.Any(a => a.SNO == sno))
+                foreach (var corruption in new[] { ActorSno._a4dun_garden_corruption_hellrift_monster, ActorSno._a4dun_garden_corruption_monster })
+                    if (bot.Player.World.Actors.Values.Any(a => a.SNO == corruption && Killable(a) && !a.Dead && !unreachable.Contains(a.GlobalID)))
+                    {
+                        var hunt = Kill(bot, corruption);
+                        return hunt == null ? null : $"opening the rift: {hunt}";
+                    }
             // Proximity targets are often invisible markers or not-yet-revealed NPCs.
             // A copy already stood at without effect is the wrong one (the first hell rift when the step wants the second).
             var target = FindActors(bot, a => a.SNO == sno && !usedTargets.Contains(a.GlobalID)).FirstOrDefault() ??
-                WorldsByDistance(bot).SelectMany(w => w.Actors.Values.Where(a => a.SNO == sno && !usedTargets.Contains(a.GlobalID))).FirstOrDefault();
+                WorldsByDistance(bot).SelectMany(w => w.Actors.Values.Where(a => a.SNO == sno && !usedTargets.Contains(a.GlobalID) && !unreachable.Contains(a.GlobalID))).FirstOrDefault();
             if (target == null) return Missing(bot, sno, $"no {sno} in the loaded worlds");
             // The server fires proximity triggers within 20 units: decoration on unwalkable ground counts from nearby.
             var travel = GoTo(bot, target.World, target.Position, 2f);
@@ -636,6 +650,19 @@ internal static class Autopilot
                     return $"{hidden.SNO} to level area {area} stayed hidden after opening the doors near it";
                 }
                 return TakePortal(bot, new Exit(hidden, (WorldSno)hidden.Destination.WorldSNO, area));
+            }
+
+            // 2c. A way into the area right here that no walk reaches yet: the step may still be opening it (the
+            // Ancient Waterway's second lever drains the channel over ~20 s). Wait, then retry it once, before leaving
+            // by another world (a party run had loaded the Oasis early and left for town by waypoint, #80).
+            var walled = Exits(player.World).Where(e => e.Area == area && failedExits.Contains(e.Actor.GlobalID)).ToList();
+            if (walled.Count > 0 && openingWaited.Add((game.CurrentQuest, game.CurrentStep, area)))
+            {
+                var waited = DateTime.UtcNow - stepStarted;
+                if (waited < TimeSpan.FromSeconds(25)) Thread.Sleep(TimeSpan.FromSeconds(25) - waited);
+                foreach (var e in walled) failedExits.Remove(e.Actor.GlobalID);
+                Trace($"way into {area} walled off at the start of the step: waited {Math.Max(25, (int)waited.TotalSeconds)} s, retrying it");
+                return null;
             }
 
             // 3. A loaded world that contains the area (unless already on the way in through another world).
@@ -968,6 +995,7 @@ internal static class Autopilot
             return lastLoadActions;
         }
         readonly HashSet<uint> failedExits = new();
+        readonly HashSet<(int, int, int)> openingWaited = new();
         readonly Dictionary<uint, int> exitFailures = new();
         /// <summary>Portal use is occasionally flaky: give up on an exit after its second failure.</summary>
         void FailExit(uint id) { if ((exitFailures[id] = exitFailures.GetValueOrDefault(id) + 1) >= 2) failedExits.Add(id); }
@@ -987,7 +1015,9 @@ internal static class Autopilot
 
         string Unreachable(Actor target, string failure)
         {
-            if (failure.Contains("no walkable route")) unreachable.Add(target.GlobalID);
+            // No known route at all: a copy left in a world of the act before (the Act IV hell portal standing in Act
+            // III's crater level 2 after the act changed). Look for another one instead.
+            if (failure.Contains("no walkable route") || failure.StartsWith("no known route")) unreachable.Add(target.GlobalID);
             return failure;
         }
         readonly HashSet<WorldSno> failedHints = new();
