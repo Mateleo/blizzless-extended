@@ -356,6 +356,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (!(destination_slot == 13 || destination_slot == 24) && Item.IsAmulet(target_item.ItemType)) return false; //can't equip amulets in another slots
 			if (!(destination_slot == 11 || destination_slot == 12 || destination_slot == 25 || destination_slot == 26) && Item.IsRing(target_item.ItemType)) return false; //can't equip rings in another slots
 
+			// A hero's own slots take only what the item's type names as its body slots in the game data. A move request
+			// put soulshards on the head, a shield on the wrists and a belt on a finger.
+			if (destination_slot is >= 1 and <= 13)
+			{
+				var type = target_item.ItemType;
+				if ((int)type.BodySlot1 != destination_slot && (int)type.BodySlot2 != destination_slot &&
+				    (int)type.BodySlot3 != destination_slot && (int)type.BodySlot4 != destination_slot)
+					return false;
+			}
+
 			return true;
 		}
 
