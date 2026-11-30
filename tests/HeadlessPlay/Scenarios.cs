@@ -34,6 +34,8 @@ public static class Scenarios
         ["rejoin"] = Rejoin,
         ["combat"] = Combat,
         ["probe"] = Probe,
+        ["assets"] = DataDump.Run,
+        ["sidedungeons"] = SideDungeonChecks.Run,
         ["full"] = Full,
         ["reveal"] = Reveal,
         ["revealstress"] = RevealStress,

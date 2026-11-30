@@ -1404,6 +1404,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		}
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
+			// A side dungeon built from its tileset (#99) has no stored way out: every portal in it leads back through
+			// the one the hero came in by.
+			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && World.PrevLocation is { } back && back.WorldSNO != (int)WorldSno.__NONE)
+				Destination = back;
 			if (Destination.WorldSNO == (int)World.Game.WorldOfPortalNephalemSec)
 			{
 				Destination.StartingPointActorTag = 172;
@@ -1425,6 +1429,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (World.IsPvP)
 				Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
 			var world = World.Game.GetWorld((WorldSno)Destination.WorldSNO);
+			if (world != null && world != World && GeneratorsSystem.SyntheticTilesets.Covers(world.SNO) &&
+			    GeneratorsSystem.SyntheticTilesets.Through(this, world) is { } wayBack)
+				world.PrevLocation = wayBack;
 
 			if (Destination.DestLevelAreaSNO == 288482 && World.Game.ActiveNephalemTimer == false && World.Game.NephalemGreater == false)
 			{
@@ -1487,6 +1494,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Logger.Info("World - {0} - {1}", world.SNO, world.WorldSNO.Name);
 
 			var startingPoint = world.GetStartingPointById(Destination.StartingPointActorTag);
+			// Out of a side dungeon built from its tileset: the very point beside the portal taken in, as the world
+			// outside can repeat its tag (the Blood Marsh's ladders).
+			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && GeneratorsSystem.SyntheticTilesets.ReturnPoint(World) is { } returnPoint &&
+			    returnPoint.World == world)
+				startingPoint = returnPoint;
 			if (startingPoint == null)
 				startingPoint = GetSmartStartingPoint(world);
 			// An untagged exit of a generated level (the Halls of Agony to the Butcher's lair): use the world's own entrance.

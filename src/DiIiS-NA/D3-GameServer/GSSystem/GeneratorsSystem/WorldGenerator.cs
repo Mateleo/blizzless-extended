@@ -99,6 +99,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			world.worldData = (DiIiS_NA.Core.MPQ.FileFormats.World)worldAsset.Data;
 			if (worldSNO == WorldSno.a2dun_swr_swr_to_oasis_level01)
 				world.worldData.DynamicWorld = true;
+			// Side dungeons without layout data get one from their tileset's scenes (#99).
+			SyntheticTilesets.Layout synthetic = null;
+			if (SyntheticTilesets.IsTileset(worldSNO))
+				world.worldData.DynamicWorld = true;
 
 			//445736 - p4_forest_snow_icecave_01
 			if (world.worldData.DynamicWorld && !worldSNO.IsNotDynamicWorld()) //Gardens of Hope - 2 lvl is NOT random
@@ -111,6 +115,19 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				{
 					DRLGEmuActive = true;
 					Logger.Warn("World - {0} [{1}] is dynamic! Found container, DRLG-Emu v{2} Activated!", worldAsset.Name, worldAsset.SNOId, DRLGVersion);
+				}
+				else if (WorldContainer.Count == 0 && world.worldData.DRLGParams is not { Count: > 0 } &&
+				         (synthetic = SyntheticTilesets.Build(worldSNO, worldAsset.Name)) != null)
+				{
+					DRLGEmuActive = true;
+					world.PrevLocation = SyntheticTilesets.WayBack(Game, worldSNO) ?? new MessageSystem.Message.Fields.ResolvedPortalDestination
+					{
+						WorldSNO = (int)WorldSno.__NONE,
+						DestLevelAreaSNO = -1,
+						StartingPointActorTag = -1
+					};
+					Logger.Info("World {0}: built from its tileset's scenes; way back {1}/{2}/{3}.", worldSNO,
+						(WorldSno)world.PrevLocation.WorldSNO, world.PrevLocation.DestLevelAreaSNO, world.PrevLocation.StartingPointActorTag);
 				}
 				else if (!GenerateRandomDungeon(worldSNO, world.worldData))
 				{
@@ -155,7 +172,29 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				};
 			}
 
-			if (DRLGEmuActive)
+			if (DRLGEmuActive && synthetic != null)
+			{
+				// The generator throws on a dead-end draw it can't place: draw again, as for stored containers.
+				var built = false;
+				for (var attempt = 0; attempt < 50 && !built; attempt++)
+				{
+					try
+					{
+						DRLGGenerateProcess(world, synthetic.Containers, synthetic.Containers[4], synthetic.Range);
+						built = world.worldData.SceneParams.SceneChunks.Count > 0;
+					}
+					catch (Exception e)
+					{
+						Logger.Debug("Synthetic layout for {0}, attempt {1}: {2}", worldSNO, attempt, e.Message);
+					}
+				}
+				if (!built)
+				{
+					Logger.Error("World {0}: no layout from its tileset's scenes after 50 attempts.", worldSNO);
+					return null;
+				}
+			}
+			else if (DRLGEmuActive)
 			{
 				List<List<DRLGEmuScene>> containers = new List<List<DRLGEmuScene>> { };
 				List<DRLGEmuScene> enterChunks = new List<DRLGEmuScene> { };
@@ -233,6 +272,26 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			// No scene list at all (x1_westm_int_blacksmith), or every tile of a generated world uses scenes the installed game
 			// lacks: fail the generation instead of throwing out of the portal click.
+			if (world.worldData.SceneParams?.SceneChunks is not { Count: > 0 } && SyntheticTilesets.Covers(worldSNO) &&
+			    SyntheticTilesets.NamedScene(worldAsset.Name) is { } named)
+			{
+				// A cellar whose world lists no scene, built from the scene of its name (#99).
+				var area = SyntheticTilesets.LevelAreaFor(Game, worldSNO, worldAsset.Name);
+				world.worldData.CreateNewSceneParams();
+				world.worldData.SceneParams.SceneChunks.Add(new SceneChunk
+				{
+					SNOHandle = new SNOHandle(SNOGroup.Scene, named),
+					PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), new Vector3D(0, 0, 0)),
+					SceneSpecification = new SceneSpecification(
+						0, new Vector2D(0, 0), new int[4] { area, -1, -1, -1 },
+						-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
+							new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
+							new int[4] { 0, 0, 0, 0 }, 0))
+				});
+				world.worldData.SceneParams.ChunkCount = 1;
+				world.PrevLocation = SyntheticTilesets.WayBack(Game, worldSNO) ?? world.PrevLocation;
+				Logger.Info("World {0}: built from scene {1}, level area {2}.", worldSNO, named, area);
+			}
 			if (world.worldData.SceneParams?.SceneChunks is not { Count: > 0 })
 			{
 				Logger.Error("World {0} has no scene to build it from.", worldSNO);
@@ -1657,6 +1716,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					}
 				};
 			}
+			// No tile the installed game has, but a fixed scene list: keep it (the Oasis random cellars name their
+			// cellar, the Stinging Winds cellar its four rooms; #99).
+			if (worldData.SceneParams.SceneChunks.Count > 0 &&
+			    worldData.DRLGParams?.Any(d => d.Tiles?.Any(t => MPQStorage.Data.Assets[SNOGroup.Scene].ContainsKey(t.SNOScene)) == true) != true)
+			{
+				Logger.Info("RandomGeneration: world {0} has no usable tile; building its {1} listed scenes.", worldSNO, worldData.SceneParams.SceneChunks.Count);
+				return true;
+			}
 			worldData.SceneParams.ChunkCount = 0;
 			worldData.SceneParams.SceneChunks.Clear();
 			Dictionary<int, TileInfo> tiles = new Dictionary<int, TileInfo>();
@@ -2340,7 +2407,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 				if (world.DRLGEmuActive)
 				{
-					int wid = (int)world.SNO;
+					int wid = SyntheticTilesets.SpawnTable(world.SNO) ?? (int)world.SNO;
 					// Load monsters for level area
 					foreach (var scene in levelAreas.First().Value)
 					{

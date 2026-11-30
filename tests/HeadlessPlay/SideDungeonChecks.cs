@@ -1,0 +1,105 @@
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+
+namespace HeadlessPlay;
+
+/// <summary>
+/// #99: side dungeons whose layout data the installed game lacks are built from their tileset's scenes. Each one
+/// is generated, the hero can stand in it, and when the world leading in is loaded, its way back takes the hero there.
+/// </summary>
+internal static class SideDungeonChecks
+{
+    static readonly (int Act, WorldSno From, WorldSno[] Dungeons)[] Cases =
+    {
+        (400, WorldSno.x1_bog_01, new[] { WorldSno.x1_bogcave_random01, WorldSno.x1_bogcave_random02, WorldSno.x1_bogcave_random_connector }),
+        // No world leads into these two: generated only.
+        (400, WorldSno.__NONE, new[] { WorldSno.x1_bogcave_random01_b, WorldSno.x1_bogcave_random02_b }),
+        (100, WorldSno.caout_town, new[] { WorldSno.a2dun_portalroulette_a, WorldSno.a2dun_zolt_random_portalroulette_02 }),
+        // Cellars that list one scene, or none but have a scene of their name.
+        (100, WorldSno.__NONE, new[] { WorldSno.caout_mine_abandoned_cellara, WorldSno.caout_oasis_cellar_d_refugeecellar,
+            WorldSno.caout_oasis_randomcellar_1, WorldSno.caout_oasis_randomcellar_2, WorldSno.caout_oasis_randomcellar_3,
+            WorldSno.caout_oasis_randomcellar_4, WorldSno.caout_stingingwinds_randomcellar_1 }),
+        // Still without data (#99): caout_stingingwinds_randomcellar_2/_3, a2_event_priceofmercy_cellar, a3dun_keep_random_cellar_01-03.
+    };
+
+    public static bool Run(Options o)
+    {
+        var ok = true;
+        foreach (var (act, from, dungeons) in Cases)
+        {
+            using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: act, level: 60);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            var player = s.Bot0.Player;
+            var source = from == WorldSno.__NONE ? null : s.Game.GetWorld(from);
+            if (source != null)
+                foreach (var p in source.Portals.Where(p => dungeons.Any(d => p.Destination?.WorldSNO == (int)d)))
+                    Log.Info($"   {from}: {p.SNO} at {p.Position} -> {(WorldSno)p.Destination.WorldSNO} tag {p.Destination.StartingPointActorTag}");
+            foreach (var sno in dungeons)
+            {
+                var world = s.Game.GetWorld(sno);
+                if (!Scenarios.Expect(world != null && world.Scenes.Count > 0, $"{sno} is generated ({world?.Scenes.Count ?? 0} scenes)"))
+                {
+                    ok = false;
+                    continue;
+                }
+                Log.Info($"   {sno}: {world.Actors.Values.OfType<DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster>().Count()} monsters");
+                foreach (var p in world.Portals)
+                    Log.Info($"   {sno}: {p.SNO} at {p.Position} -> {(WorldSno)(p.Destination?.WorldSNO ?? -1)}/{p.Destination?.DestLevelAreaSNO} tag {p.Destination?.StartingPointActorTag}");
+                if (source == null)
+                {
+                    var start = world.StartingPoints.FirstOrDefault();
+                    if (!Scenarios.Expect(start != null, $"{sno} has a starting point")) { ok = false; continue; }
+                    player.ChangeWorld(world, new Vector3D(start.Position.X, start.Position.Y, start.Position.Z));
+                    ok &= Scenarios.Expect(s.WaitUntil(() => player.World == world && !player.BetweenWorlds, TimeSpan.FromSeconds(15)),
+                        $"the hero stands in {sno} at {player.Position}");
+                    continue;
+                }
+                // In through a portal of the world outside, and back out by the nearest portal inside: the hero comes
+                // out beside the portal taken in.
+                var door = source.Portals.FirstOrDefault(p => p.Destination?.WorldSNO == (int)sno);
+                if (door == null)
+                    foreach (var w in s.Game.Worlds)
+                        foreach (var p in w.Portals.Where(p => p.Destination?.WorldSNO == (int)sno))
+                            Log.Info($"   into {sno}: {p.SNO} in {w.SNO} at {p.Position}");
+                // Caldeum's roulette portals spawn at random, one at a time: a game may have neither, or the other one.
+                var random = from == WorldSno.caout_town;
+                if (random && (door == null || !door.Visible || door.Hidden))
+                {
+                    Log.Info($"   no visible portal into {sno} in this {from}: generated only");
+                    continue;
+                }
+                if (!Scenarios.Expect(door != null, $"{from} has a portal into {sno}")) { ok = false; continue; }
+                if (!Enter(s, door, sno, $"{door.SNO} at {door.Position} in {from}", soft: random))
+                {
+                    // The plain and chicken roulette portals can stand on one spot, and only one of them answers.
+                    if (!random) ok = false;
+                    continue;
+                }
+                var exit = world.Portals.OrderBy(p => Distance(p.Position, player.Position)).FirstOrDefault();
+                if (!Scenarios.Expect(exit != null, $"{sno} has a portal near the arrival at {player.Position}")) { ok = false; continue; }
+                if (!Enter(s, exit, from, $"{exit.SNO} at {exit.Position} in {sno}")) { ok = false; continue; }
+                ok &= Scenarios.Expect(Distance(player.Position, door.Position) < 50f,
+                    $"the way back out of {sno} lands beside the portal taken in ({Distance(player.Position, door.Position):0} from it)");
+            }
+        }
+        return ok;
+    }
+
+    static float Distance(Vector3D a, Vector3D b) => DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement.MovementHelpers.GetDistance(a, b);
+
+    /// <summary>Stands the hero at the portal, uses it, and waits for the arrival in <paramref name="to"/>.</summary>
+    static bool Enter(Session s, Portal portal, WorldSno to, string what, bool soft = false)
+    {
+        var player = s.Bot0.Player;
+        var at = new Vector3D(portal.Position.X, portal.Position.Y, portal.Position.Z);
+        if (player.World == portal.World) player.Teleport(at); // ChangeWorld into the same world doesn't move the hero
+        else player.ChangeWorld(portal.World, at);
+        var revealed = s.WaitUntil(() => player.World == portal.World && !player.BetweenWorlds && portal.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(15));
+        if (revealed) s.Bot0.Use(-1, portal);
+        var arrived = revealed && s.WaitUntil(() => !player.BetweenWorlds && player.World?.SNO == to, TimeSpan.FromSeconds(15));
+        var message = $"{what} takes the hero to {to} (now in {player.World?.SNO} at {player.Position})";
+        if (soft && !arrived) { Log.Info($"   not checked: {message}"); return false; }
+        return Scenarios.Expect(arrived, message);
+    }
+}
