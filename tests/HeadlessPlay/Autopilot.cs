@@ -1389,6 +1389,10 @@ internal static class Autopilot
                 if (world != null && (world != player.World || MovementHelpers.GetDistance(player.Position, marker.Position) > 8f))
                 {
                     var go = GoTo(bot, world, marker.Position, 6f);
+                    // A walk that "arrives" somewhere else (a portal on the marker bounced the hero back, the hub
+                    // portal to Adria's ritual on a save at 273408/65) would be retried forever: drop the marker.
+                    if (go == null && (player.World != world || MovementHelpers.GetDistance(player.Position, marker.Position) > 8f))
+                        markersReached.Add((marker.WorldId, (int)marker.Position.X, (int)marker.Position.Y));
                     return go == null ? null : $"{why}; quest marker: {go}";
                 }
                 // Standing on the marker: it usually marks an entrance.
