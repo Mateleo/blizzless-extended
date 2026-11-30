@@ -93,6 +93,8 @@ This does not reset the harness database or affect the other scenarios.
 what they wait for: kill, use, approach, talk or enter an area. It travels over portals, waypoints and
 the Wortham ferryman, explores worlds it has not seen, and, when no walk reaches a target, tries the
 waypoints of that world and opens closed gates. Bots are kept alive (`--autoplay-no-assist` turns that off).
+`--autoplay-level N` sets the game's level only; with `--autoplay-gear` the hero also levels to N through
+experience and gets a magic or rare item of its level and class in every slot, which a run without assist needs.
 
 ```sh
 HeadlessPlay autoplay --autoplay-until 80322 --autoplay-stall 240 --autoplay-report act1.md

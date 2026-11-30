@@ -103,6 +103,7 @@ internal static class Autopilot
         {
             foreach (var bot in s.Bots)
             {
+                if (o.AutoplayGear) AutoplayGear.Equip(s, bot, o.AutoplayLevel);
                 if (o.AutoplayAssist) Assist(bot);
                 StartDaemon(bot);
                 if (bot != s.Bot0) StartFollower(bot);

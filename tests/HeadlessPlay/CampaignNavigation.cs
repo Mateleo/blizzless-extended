@@ -36,13 +36,14 @@ internal static class CampaignNavigation
     {
         var player = bot.Player;
         var world = player?.World;
-        if (world == null || !player.Dead || !bot.Client.Connected || session.Game.IsHardcore ||
-            player.Attributes[GameAttributes.Corpse_Resurrection_Charges] <= 0) return false;
+        if (world == null || !player.Dead || !bot.Client.Connected || session.Game.IsHardcore) return false;
 
-        bot.Client.Send(new RessurectionPlayerMessage(Opcodes.RessurectionPlayerMessage) { Choice = 2 });
+        // Out of corpse revives (three deaths in a row at Adria's ritual brute), a player revives at the checkpoint.
+        var atCorpse = player.Attributes[GameAttributes.Corpse_Resurrection_Charges] > 0;
+        bot.Client.Send(new RessurectionPlayerMessage(Opcodes.RessurectionPlayerMessage) { Choice = atCorpse ? 2 : 1 });
         if (!session.WaitUntil(() => bot.InWorld && player.World == world && !player.Dead, TimeSpan.FromSeconds(5)))
             return false;
-        Log.Info($"{bot.Name} revived at the corpse at {session.Game.CurrentQuest}/{session.Game.CurrentStep}");
+        Log.Info($"{bot.Name} revived at the {(atCorpse ? "corpse" : "checkpoint")} at {session.Game.CurrentQuest}/{session.Game.CurrentStep}");
         return true;
     }
 
