@@ -2744,11 +2744,35 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			// Nothing walkable around the cell (uniques and goblins pick any cell of any scene): any walkable square.
 			var walkable = Enumerable.Range(0, scene.NavMesh.Squares.Count).Where(i =>
 				(scene.NavMesh.Squares[i].Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) != 0).ToList();
-			if (walkable.Count == 0) return position;
-			var square = walkable.PickRandom();
-			return new Vector3D(scene.Position.X + (square % scene.NavMesh.SquaresCountX) * 2.5f + 1.25f,
-				scene.Position.Y + square / scene.NavMesh.SquaresCountX * 2.5f + 1.25f,
-				scene.NavMesh.Squares[square].Z + scene.Position.Z);
+			// The height comes from the world, as for a scatter: a subscene's own square can disagree with the scene the
+			// world finds at that spot (#38: a unique at Z -173 over ground at 14 in Leoric's manor, one at 26 over -1 in
+			// Tristram).
+			foreach (var square in walkable.OrderBy(_ => FastRandom.Instance.Next()).Take(64))
+			{
+				var spot = new Vector3D(scene.Position.X + (square % scene.NavMesh.SquaresCountX) * 2.5f + 1.25f,
+					scene.Position.Y + square / scene.NavMesh.SquaresCountX * 2.5f + 1.25f, 0);
+				var z = world.GetZForLocation(spot, float.NaN);
+				if (float.IsNaN(z)) continue;
+				spot.Z = z;
+				return spot;
+			}
+			// None that the world walks there (trOut_Highlands_Sub240_POI: the world resolves its spots to another
+			// scene): any spot of the scene's area that the world does walk.
+			var width = scene.NavMesh.SquaresCountX * 2.5f;
+			var height = scene.NavMesh.SquaresCountY * 2.5f;
+			for (var attempt = 0; attempt < 200; attempt++)
+			{
+				var spot = new Vector3D(scene.Position.X + (float)FastRandom.Instance.NextDouble() * width,
+					scene.Position.Y + (float)FastRandom.Instance.NextDouble() * height, 0);
+				var z = world.GetZForLocation(spot, float.NaN);
+				if (float.IsNaN(z)) continue;
+				spot.Z = z;
+				return spot;
+			}
+			// Nowhere the world walks: placed at the cell's height, the monster stood in the air or under the ground
+			// (#38). Skipped instead.
+			Logger.Debug("No walkable spot in scene {0} for a spawn: skipped.", scene.SceneSNO.Name);
+			return null;
 		}
 
 		//TODO: Move this out as loading actors can happen even after world was generated
@@ -2757,6 +2781,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			try
 			{
 				var actorSno = (ActorSno)actorHandle.Id; // TODO: maybe we can replace SNOHandle
+				if (location.Vector3D == null) return 0; // no walkable spot for a random spawn (ScatteredSpawnPosition)
 				if (world.QuadTree
 					    .Query<Waypoint>(new Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 60f))
 					    .Count > 0 ||
@@ -2808,6 +2833,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		public void LazyLoadActor(SNOHandle actorHandle, PRTransform location, World world, TagMap tagMap, MonsterType monsterType = MonsterType.Default)
 		{
 			var actorSno = (ActorSno)actorHandle.Id; // TODO: maybe we can replace SNOHandle
+			if (location.Vector3D == null) return; // no walkable spot for a random spawn (ScatteredSpawnPosition)
 			if (world.QuadTree.Query<Waypoint>(new DiIiS_NA.GameServer.Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 60f)).Count > 0 ||
 				world.QuadTree.Query<Portal>(new DiIiS_NA.GameServer.Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 40f)).Count > 0)
 			{
