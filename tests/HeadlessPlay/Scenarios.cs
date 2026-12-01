@@ -321,6 +321,18 @@ public static class Scenarios
         ok &= Expect(slots.SequenceEqual(Enumerable.Range(0, Game.PlayerSlots)), $"the players take slots 0-{Game.PlayerSlots - 1} ([{string.Join(",", slots)}])");
         var extra = s.Bots[Game.PlayerSlots];
         extra.Join(o.Port);
+        // The client shows a bare "Network Disconnect" if the game socket drops before the battle.net
+        // session hears "game full", so the result has to arrive while the socket is still open (#6).
+        bool told = false, openWhenTold = false;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (watch.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            var connected = extra.Client.Connected;
+            if (extra.Bnet.MatchmakingResults.Contains(GameFactoryManager.ErrorGameFull)) { told = true; openWhenTold = connected; break; }
+            if (!connected) break;
+            Thread.Sleep(1);
+        }
+        ok &= Expect(told && openWhenTold, $"the fifth player hears \"game full\" before the game socket closes (told={told}, socket open then={openWhenTold}, after {watch.ElapsedMilliseconds} ms)");
         ok &= Expect(s.WaitUntil(() => !extra.Client.Connected, TimeSpan.FromSeconds(30)),
             $"the fifth player is disconnected ({extra.Client.CloseReason ?? "still connected"})");
         ok &= Expect(extra.Player == null, "the fifth player never becomes a player of the game");

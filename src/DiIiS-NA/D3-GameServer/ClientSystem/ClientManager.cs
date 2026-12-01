@@ -92,11 +92,19 @@ namespace DiIiS_NA.GameServer.ClientSystem
 					Logger.Warn("Game {0} already has {1} players, dropping client...", game.GameId, Game.PlayerSlots);
 					// Matchmaking does not hand out full games; a join that raced past it still gets the
 					// client's "game full" error on its battle.net session rather than a bare disconnect.
-					if (client.BnetClient != null)
+					var told = client.BnetClient != null;
+					if (told)
 						LoginServer.GamesSystem.GameFactoryManager.SendGameFull(client.BnetClient, 0);
 					// Disconnect() only flags the connection; close the socket so the client is really dropped.
-					if (client.Connection is Base.Connection connection) connection.Close();
-					else client.Connection.Disconnect();
+					// Give the "game full" result a head start: if the socket drops first, the client shows a bare
+					// "Network Disconnect" dialog before the 31003 message (#6).
+					void Drop()
+					{
+						if (client.Connection is Base.Connection connection) connection.Close();
+						else client.Connection.Disconnect();
+					}
+					if (told) System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(1)).ContinueWith(_ => Drop());
+					else Drop();
 					return;
 				}
 
