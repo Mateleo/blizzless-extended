@@ -44,15 +44,26 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			WorldSno.caout_mine_abandoned_cellara, WorldSno.caout_oasis_cellar_d_refugeecellar,
 		};
 
+		/// <summary>Cellars built from their own fixed scene list (no usable tile, see GenerateRandomDungeon). Their
+		/// portal out leads nowhere else: it took the hero back to the cellar's own entrance.</summary>
+		static readonly HashSet<WorldSno> Listed = new()
+		{
+			WorldSno.caout_oasis_randomcellar_1, WorldSno.caout_oasis_randomcellar_2, WorldSno.caout_oasis_randomcellar_3,
+			WorldSno.caout_oasis_randomcellar_4, WorldSno.caout_stingingwinds_randomcellar_1,
+		};
+
 		public static bool IsTileset(WorldSno world) => Tilesets.ContainsKey(world);
 
 		/// <summary>The spawn table (SpawnGenerator, by level area) a tileset's dungeons borrow: none of their own
-		/// level areas has one. The bog caves take the Blood Marsh's.</summary>
-		public static int? SpawnTable(WorldSno world) =>
-			Tilesets.TryGetValue(world, out var prefix) && prefix == BogCave ? 258142 : null;
+		/// level areas has one. The bog caves take the Blood Marsh's, the Portal Roulette the Storm Halls' (the
+		/// Archives of Zoltun Kulle, built from the same tiles).</summary>
+		public static int? SpawnTable(WorldSno world) => !Tilesets.TryGetValue(world, out var prefix) ? null
+			: prefix == BogCave ? 258142
+			: prefix == ZoltRandom ? 19798
+			: null;
 
 		/// <summary>Worlds this class builds: their portals lead back through the one taken in.</summary>
-		public static bool Covers(WorldSno world) => Tilesets.ContainsKey(world) || Named.Contains(world);
+		public static bool Covers(WorldSno world) => Tilesets.ContainsKey(world) || Named.Contains(world) || Listed.Contains(world);
 
 		/// <summary>The scene the world is named after: caOut_Mine_Abandoned_CellarA, or caOut_Oasis_Cellar_D for
 		/// caOut_Oasis_Cellar_D_RefugeeCellar. Null when there is none.</summary>

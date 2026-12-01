@@ -1348,6 +1348,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 
 
+			// A side dungeon built from its tileset (#99): every portal leads back through the one taken in, and the
+			// client is told so. Left alone, the way out named the dungeon itself on its tooltip.
+			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && World.PrevLocation is { } back && back.WorldSNO != (int)WorldSno.__NONE)
+				Destination = back;
+
 			//if (this.Destination == null || this.Destination.DestLevelAreaSNO == -1) this.Destination = SmartExitGenerate(); //return false;
 			if (Destination.WorldSNO == (int)WorldSno.a3dun_hub_adria_tower_intro && World.Game.CurrentQuest == 101758) return false;
 

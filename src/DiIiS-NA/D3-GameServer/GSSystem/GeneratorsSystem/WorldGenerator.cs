@@ -1640,9 +1640,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 
 			//Forming Range
-			float chunkMinX = -480;
+			// Fillers sit on the tiles' grid, which starts at the entrance (0, 0). A fixed -480 only matched 240-unit
+			// tiles: with the 200-unit Zolt tiles they landed 80 units off and covered the rooms, and the client would
+			// not move the hero there (#99, Portal Roulette).
+			float chunkMinX = -(float)Math.Ceiling(480f / RangetoNext) * RangetoNext;
 			float chunkMaxX = 0;
-			float chunkMinY = -480;
+			float chunkMinY = chunkMinX;
 			float chunkMaxY = 0;
 			foreach (var chunk in world.worldData.SceneParams.SceneChunks)
 			{
