@@ -35,8 +35,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			set { }
 		}
 
+		/// <summary>
+		/// The tables below stop at Torment VI (difficulty 9); Torment VII-XVI (10-19) use its values instead of falling
+		/// through to "common items only" and "no blood shards".
+		/// </summary>
+		internal static int TabledDifficulty(int difficulty) => Math.Clamp(difficulty, 0, 9);
+
 		public static int GetLootQuality(int MonsterQuality, int difficulty)
 		{
+			difficulty = TabledDifficulty(difficulty);
 			float roll = (float)DiIiS_NA.Core.Helpers.Math.FastRandom.Instance.NextDouble();
 			switch (MonsterQuality)
 			{
@@ -304,6 +311,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		public static int GetSeasonalLootQuality(int MonsterQuality, int difficulty)
 		{
+			difficulty = TabledDifficulty(difficulty);
 			float roll = (float)DiIiS_NA.Core.Helpers.Math.FastRandom.Instance.NextDouble();
 			switch (MonsterQuality)
 			{
@@ -634,6 +642,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		public static int GetBloodShardsAmount(int difficulty)
 		{
+			difficulty = TabledDifficulty(difficulty);
 			switch (difficulty)
 			{
 				case 0:
@@ -659,6 +668,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		public static float GetEssenceDropChance(int difficulty)
 		{
+			difficulty = TabledDifficulty(difficulty);
 			switch (difficulty)
 			{
 				case 0:

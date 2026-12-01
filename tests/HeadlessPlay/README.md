@@ -50,7 +50,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `affixes` | 1 | Legendaries with a fixed weapon or elemental damage affix roll no further random damage affix (#23) |
 | `minimap` | 1 | Every Act IV vendor scene revealed through the waypoints is visible on the minimap (#23) |
 | `follower` | 1 | The Templar, Scoundrel and Enchantress, set up as Hireling.OnHire does, attack a monster next to their idle player (#26) |
-| `itemcmd` | 2 | `!item` legendaries for level-70 heroes are level 70 and carry only the hero's class main stat (#28, #30) ; artisans train to level 12 for their recipes' cost, crafted items up to level 35 can be worn at 35, picked-up materials go to the currency tab with their whole stack, and gems stack (#35) |
+| `itemcmd` | 2 | `!item` legendaries for level-70 heroes are level 70 and carry only the hero's class main stat (#28, #30) ; artisans train to level 12 for their recipes' cost, crafted items up to level 35 can be worn at 35, picked-up materials go to the currency tab with their whole stack, and gems stack (#35); quality rolls give magic or better items and blood shards on every Torment level (#18) |
 | `necro` | 1 | A Necromancer commanding the golem with each rune starts the Command Golem cooldown from the power data (45 s) (#35) |
 | `rifts` | 1 | A Nephalem rift opens from the obelisk and leads into a populated rift world; every rift tileset, generated eight times, has monsters and an entry start point, and a crypt layout without start point 172 can still be entered (#19, #20) |
 | `northgate` | 1 | Down the north-gate ladder into the Weeping Hollow and back up the far ladder, whose adventure-hub destination is redirected in the campaign (#14) |

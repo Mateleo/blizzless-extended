@@ -175,6 +175,26 @@ internal static class ItemCommandChecks
         return ok;
     }
 
+    // #18 (upstream 40, item 7): on every Torment level, normal monsters still drop magic and rare items. Above
+    // Torment VI the quality table used to answer "common" for every drop, and elites gave no blood shards.
+    static bool TormentLoot()
+    {
+        var ok = true;
+        var worst = new List<string>();
+        for (var difficulty = 0; difficulty <= 19; difficulty++)
+        {
+            int better = 0, rolls = 20000;
+            for (var i = 0; i < rolls; i++)
+                if (LootManager.GetLootQuality(0, difficulty) >= 3) better++; // 1 is common; 3-4 magic, 5-7 rare, 8+ legendary
+            var share = better / (float)rolls;
+            if (share < 0.3f) worst.Add($"difficulty {difficulty}: {share:P1}");
+        }
+        ok &= Scenarios.Expect(worst.Count == 0, $"normal monsters drop magic or better on every difficulty up to Torment XVI ({worst.Count} without: {string.Join(", ", worst)})");
+        var noShards = Enumerable.Range(4, 16).Where(d => Enumerable.Range(0, 50).Sum(_ => LootManager.GetBloodShardsAmount(d)) == 0).ToList();
+        ok &= Scenarios.Expect(noShards.Count == 0, $"elites give blood shards on every Torment level ({string.Join(", ", noShards.Select(d => $"difficulty {d}"))} give none)");
+        return ok;
+    }
+
     // #18: the mystic charges the item's enchant cost, and the reroll survives the inventory reload of a world change.
     static bool MysticEnchant(Player player)
     {
@@ -206,7 +226,7 @@ internal static class ItemCommandChecks
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"itm{Guid.NewGuid():N}"));
         s.JoinAll(TimeSpan.FromSeconds(90));
-        var ok = GoldPastInt32(s.Bot0.Player) & MysticEnchant(s.Bot0.Player) & ArtisanTraining(s.Bot0.Player) & CraftedItemLevels(s.Bot0.Player) & PickUpMaterialsAndGems(s.Bot0.Player);
+        var ok = GoldPastInt32(s.Bot0.Player) & MysticEnchant(s.Bot0.Player) & ArtisanTraining(s.Bot0.Player) & CraftedItemLevels(s.Bot0.Player) & PickUpMaterialsAndGems(s.Bot0.Player) & TormentLoot();
         foreach (var bot in s.Bots)
         {
             var player = bot.Player;
