@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System;
+using System.Linq;
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
@@ -28,11 +29,31 @@ public class TeleportCommand : CommandGroup
             if (world == null)
                 return "Can't teleport you to world with snoId " + worldId;
 
-            // Optional x y: that spot of the world, at its ground height.
+            // Optional x y: that spot of the world, at its ground height. A spot nothing walks on (a wall, a roof, a
+            // cliff) has no height: take the nearest walkable one within 40 units, else the spot at the start point's
+            // height. Kept at that height, the hero stood inside the scenery and the client drew nothing around him.
             var position = world.StartingPoints.First().Position;
             if (@params.Length >= 3 && float.TryParse(@params[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x) &&
                 float.TryParse(@params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y))
-                position = new Core.Types.Math.Vector3D(x, y, world.GetZForLocation(new Core.Types.Math.Vector3D(x, y, 0), position.Z));
+            {
+                var spot = new Core.Types.Math.Vector3D(x, y, position.Z);
+                for (var r = 0f; r <= 40f; r += 2.5f)
+                {
+                    var found = false;
+                    var steps = r == 0f ? 1 : (int)(r * 2.5f);
+                    for (var i = 0; i < steps && !found; i++)
+                    {
+                        var a = i * 2 * System.Math.PI / steps;
+                        var at = new Core.Types.Math.Vector3D(x + r * (float)System.Math.Cos(a), y + r * (float)System.Math.Sin(a), 0);
+                        var z = world.GetZForLocation(at, float.NaN);
+                        if (float.IsNaN(z)) continue;
+                        spot = new Core.Types.Math.Vector3D(at.X, at.Y, z);
+                        found = true;
+                    }
+                    if (found) break;
+                }
+                position = spot;
+            }
 
             // As a portal does: show the loading screen while the client loads the new world.
             if (world != invokerClient.InGameClient.Player.World)
