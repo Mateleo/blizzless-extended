@@ -2117,8 +2117,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             //AddBuff(User, new FrBuff());
             //*/
             var Golem = ((Player) User).ActiveGolem;
+            if (Golem == null) yield break;
+            // Every rune uses the power's own cooldown (45 s in the game data); it starts with the command, and a
+            // spent golem is summoned again only once it's over (Player's Necromancer summons).
+            StartDefaultCooldown();
             int countofFlesh = 5;
-            float cooldown = 5f;
             if (Rune_D > 0)
                 countofFlesh = 8;
 
@@ -2143,7 +2146,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             else if (Rune_A > 0)
             {
-                cooldown = 0f;
                 (Golem as Minion).Brain.DeActivate();
                 #region Сам вихрь
                 Golem.WalkSpeed *= 2;
@@ -2190,7 +2192,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             else if (Rune_B > 0)
             {
-                cooldown = 0f;
                 ((Player) User).AddPercentageHP(25f);
 
                 if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
@@ -2272,7 +2273,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     });
                 }
             }
-            StartCooldown(cooldown);
             yield break;
         }
         class PlayerHasGolemBuff : PowerBuff

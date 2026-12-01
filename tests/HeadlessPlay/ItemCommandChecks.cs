@@ -1,3 +1,9 @@
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
+using DiIiS_NA.GameServer.Core.Types.SNO;
+using DiIiS_NA.Core.MPQ.FileFormats;
+using DiIiS_NA.Core.MPQ;
+using System.Reflection;
+using DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -33,6 +39,142 @@ internal static class ItemCommandChecks
             $"gold passes 2^32 without wrapping ({inv.GetGoldAmount()}, account {player.Toon.GameAccount.Gold}, expected {expected})");
     }
 
+    // #35 (upstream 38): the artisans train up to level 12, paying each level's recipe (gold, and materials from
+    // the currency tab) and nothing else.
+    static bool ArtisanTraining(Player player)
+    {
+        var account = player.Toon.GameAccount;
+        var inv = player.Inventory;
+        player.SetArtisanLevel(1);
+        player.LoadCrafterData();
+        inv.AddGoldAmount(100_000_000);
+        foreach (var (get, set) in Inventory.CraftingCurrencies.Values) set(account, 1000);
+        var ok = true;
+        foreach (var type in new[] { ArtisanType.Blacksmith, ArtisanType.Jeweler, ArtisanType.Mystic })
+        {
+            long gold = 0;
+            var materials = new Dictionary<string, int>();
+            var missing = new List<string>();
+            var template = type switch
+            {
+                ArtisanType.Blacksmith => "BlackSmith_Train_Level{0}",
+                ArtisanType.Jeweler => "Jeweler_Train_Level{0}",
+                _ => "Mystic_Train_Level{0}"
+            };
+            for (var level = 1; level < 12; level++)
+            {
+                var name = string.Format(template, level);
+                var recipe = ItemGenerator.GetRecipeDefinition(name);
+                if (recipe == null) { missing.Add(name); continue; }
+                gold += recipe.Gold;
+                foreach (var ingredient in recipe.Ingredients.Where(i => i.ItemsGBID > 0 && i.Count > 0))
+                {
+                    var itemName = ItemGenerator.GetItemDefinition(ingredient.ItemsGBID)?.Name ?? ingredient.ItemsGBID.ToString();
+                    materials[itemName] = materials.GetValueOrDefault(itemName) + ingredient.Count;
+                }
+            }
+            var goldBefore = inv.GetGoldAmount();
+            var before = Inventory.CraftingCurrencies.ToDictionary(c => c.Key, c => c.Value.Get(account));
+            player.CurrentArtisan = type;
+            for (var i = 0; i < 14; i++) player.Consume(player.InGameClient, new RequestTrainArtisanMessage());
+            player.CurrentArtisan = null;
+            var reached = player.GetArtisanLevel(type);
+            var spent = Inventory.CraftingCurrencies.Where(c => before[c.Key] != c.Value.Get(account))
+                .ToDictionary(c => c.Key, c => before[c.Key] - c.Value.Get(account));
+            var paid = goldBefore - inv.GetGoldAmount();
+            static string Show(Dictionary<string, int> d) => string.Join(", ", d.OrderBy(k => k.Key).Select(k => $"{k.Key} {k.Value}"));
+            Log.Info($"{type} training: level {reached}, paid {paid} gold and [{Show(spent)}]; recipes ask {gold} gold and [{Show(materials)}]; missing recipes [{string.Join(", ", missing)}]");
+            ok &= Scenarios.Expect(reached == 12, $"{type} trains from 1 to 12 (reached {reached})");
+            ok &= Scenarios.Expect(paid == gold && Show(spent) == Show(materials) && missing.Count == 0,
+                $"{type} training costs what its recipes ask ({paid} gold and [{Show(spent)}], want {gold} gold and [{Show(materials)}])");
+        }
+        return ok;
+    }
+
+    // #35 (upstream 38): an item crafted for a level-35 hero from a recipe of level 35 or less can be worn: its level
+    // requirement doesn't exceed the recipe item's.
+    static bool CraftedItemLevels(Player player)
+    {
+        const int heroLevel = 35;
+        var account = player.Toon.GameAccount;
+        var inv = player.Inventory;
+        var oldLevel = player.Attributes[GameAttributes.Level];
+        player.Attributes[GameAttributes.Level] = heroLevel;
+        inv.AddGoldAmount(100_000_000);
+        var recipes = (System.Collections.Concurrent.ConcurrentDictionary<int, DiIiS_NA.Core.MPQ.FileFormats.GameBalance.RecipeTable>)
+            typeof(ItemGenerator).GetField("Recipes", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        int crafted = 0;
+        var tooHigh = new List<string>();
+        foreach (var (gbid, recipe) in recipes.OrderBy(r => r.Value.Name))
+        {
+            if (recipe.Name.Contains("_Train_")) continue;
+            if (!MPQStorage.Data.Assets[SNOGroup.Recipe].TryGetValue(recipe.SNORecipe, out var asset) || asset.Data is not Recipe data) continue;
+            var reward = ItemGenerator.GetItemDefinition(data.ItemSpecifierData.ItemGBId);
+            if (reward == null || reward.MaxStackSize > 1 || reward.RequiredLevel < 2 || reward.RequiredLevel > heroLevel) continue;
+            foreach (var (get, set) in Inventory.CraftingCurrencies.Values) set(account, 1000);
+            foreach (var old in inv.GetBackPackItems().ToList()) inv.DestroyInventoryItem(old);
+            inv.Consume(player.InGameClient, new CraftItemsMessage { GBIDRecipe = gbid, Count = 1 });
+            foreach (var item in inv.GetBackPackItems())
+            {
+                crafted++;
+                var requirement = (int)item.Attributes[GameAttributes.Requirement, 57];
+                if (requirement > reward.RequiredLevel || requirement > heroLevel)
+                    tooHigh.Add($"{recipe.Name} ({reward.Name}, level {reward.RequiredLevel}) requires {requirement}");
+            }
+        }
+        player.Attributes[GameAttributes.Level] = oldLevel;
+        Log.Info($"crafted {crafted} items at hero level {heroLevel}; too high: {string.Join("; ", tooHigh.Take(15))}");
+        return Scenarios.Expect(crafted > 0 && tooHigh.Count == 0,
+            $"{crafted} items crafted from recipes up to level {heroLevel} can be worn at level {heroLevel} ({tooHigh.Count} require more)");
+    }
+
+    // #35 (upstream 38): crafting materials and bounty reagents picked up from the ground (drops, or `!item <name>`)
+    // go to the currency tab with their whole stack, not to a backpack slot; gems of one kind stack in the backpack.
+    static bool PickUpMaterialsAndGems(Player player)
+    {
+        var account = player.Toon.GameAccount;
+        var inv = player.Inventory;
+        foreach (var old in inv.GetBackPackItems().ToList()) inv.DestroyInventoryItem(old);
+        Item Drop(string name, int stack)
+        {
+            var item = ItemGenerator.Cook(player, name);
+            if (stack > 1) item.Attributes[GameAttributes.ItemStackQuantityLo] = stack;
+            item.EnterWorld(player.Position);
+            return item;
+        }
+        var wrong = new List<string>();
+        var checkedCount = 0;
+        foreach (var (name, (get, set)) in Inventory.CraftingCurrencies)
+        {
+            if (!ItemGenerator.IsValidItem(name)) { wrong.Add($"{name}: not an item"); continue; }
+            set(account, 10);
+            var item = Drop(name, 3);
+            var stack = (int)item.Attributes[GameAttributes.ItemStackQuantityLo];
+            item.OnTargeted(player, new TargetMessage());
+            checkedCount++;
+            var inBag = inv.GetBackPackItems().Any(i => i.ItemDefinition.Name == name);
+            if (get(account) != 10 + stack || inBag)
+                wrong.Add($"{name}: currency 10 -> {get(account)} for a stack of {stack}{(inBag ? ", and it went to the backpack" : "")}");
+            foreach (var old in inv.GetBackPackItems().ToList()) inv.DestroyInventoryItem(old);
+        }
+        Log.Info($"pickup: {checkedCount} materials; wrong: {string.Join("; ", wrong)}");
+        var ok = Scenarios.Expect(checkedCount > 0 && wrong.Count == 0,
+            $"{checkedCount} materials picked up go to the currency tab with their stack ({wrong.Count} wrong: {string.Join("; ", wrong.Take(6))})");
+
+        const string gem = "Ruby_05";
+        if (ItemGenerator.IsValidItem(gem))
+        {
+            Drop(gem, 1).OnTargeted(player, new TargetMessage());
+            Drop(gem, 1).OnTargeted(player, new TargetMessage());
+            var gems = inv.GetBackPackItems().Where(i => i.ItemDefinition.Name == gem).ToList();
+            ok &= Scenarios.Expect(gems.Count == 1 && gems[0].Attributes[GameAttributes.ItemStackQuantityLo] == 2,
+                $"two {gem} picked up make one stack of 2 ({gems.Count} stacks: {string.Join(", ", gems.Select(g => g.Attributes[GameAttributes.ItemStackQuantityLo]))})");
+            foreach (var old in inv.GetBackPackItems().ToList()) inv.DestroyInventoryItem(old);
+        }
+        else ok &= Scenarios.Expect(false, $"{gem} is an item");
+        return ok;
+    }
+
     // #18: the mystic charges the item's enchant cost, and the reroll survives the inventory reload of a world change.
     static bool MysticEnchant(Player player)
     {
@@ -64,7 +206,7 @@ internal static class ItemCommandChecks
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"itm{Guid.NewGuid():N}"));
         s.JoinAll(TimeSpan.FromSeconds(90));
-        var ok = GoldPastInt32(s.Bot0.Player) & MysticEnchant(s.Bot0.Player);
+        var ok = GoldPastInt32(s.Bot0.Player) & MysticEnchant(s.Bot0.Player) & ArtisanTraining(s.Bot0.Player) & CraftedItemLevels(s.Bot0.Player) & PickUpMaterialsAndGems(s.Bot0.Player);
         foreach (var bot in s.Bots)
         {
             var player = bot.Player;

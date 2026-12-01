@@ -52,6 +52,7 @@ public static class Scenarios
         ["rifts"] = RiftChecks.Run,
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,
+        ["necro"] = NecromancerChecks.Run,
         ["questmarkers"] = QuestMarkerChecks.Run,
         ["portaldest"] = PortalDestinationChecks.Run,
         ["advwaypoints"] = AdventureWaypointChecks.Run,

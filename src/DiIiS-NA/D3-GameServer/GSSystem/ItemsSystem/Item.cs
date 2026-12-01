@@ -887,83 +887,85 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
             player.Inventory.RefreshInventoryToClient();
             var playerAcc = player.InGameClient.BnetClient.Account.GameAccount;
+            // Materials, reagents and keys go to the currency tab with their whole stack.
+            var stack = Math.Max(1, (int)Attributes[GameAttributes.ItemStackQuantityLo]);
             switch (SNO)
             {
                 case ActorSno._tieredlootrunkey_0: //Greater Rift Key
-                    playerAcc.BigPortalKey++;
+                    playerAcc.BigPortalKey += stack;
                     Destroy();
                     break;
                 case ActorSno._crafting_assortedparts_05: //Reusable Parts
-                    playerAcc.CraftItem1++;
+                    playerAcc.CraftItem1 += stack;
                     Destroy();
                     break;
 
                 case ActorSno._crafting_magic_05: //Arcanes Dust
-                    playerAcc.CraftItem2++;
+                    playerAcc.CraftItem2 += stack;
                     Destroy();
                     break;
 
                 case ActorSno._crafting_rare_05: //Veiled Crystal
-                    playerAcc.CraftItem3++;
+                    playerAcc.CraftItem3 += stack;
                     Destroy();
                     break;
 
                 case ActorSno._crafting_looted_reagent_05: //Death's Breath GBID? 2087837753
-                    playerAcc.CraftItem4++;
+                    playerAcc.CraftItem4 += stack;
                     Destroy();
                     break;
 
                 case ActorSno._crafting_legendary_05: //Forgotten Soul
-                    playerAcc.CraftItem5++;
+                    playerAcc.CraftItem5 += stack;
                     Destroy();
                     break;
 
                 case ActorSno._craftingreagent_legendary_set_borns_x1: //Khanduran Rune Bounty itens Act I.
-                    playerAcc.HoradricA1Res++;
+                    playerAcc.HoradricA1Res += stack;
                     Destroy();
                     break;
 
                 case ActorSno._craftingreagent_legendary_set_cains_x1: //Caldeum Nightshade Bounty itens Act II.
-                    playerAcc.HoradricA2Res++;
+                    playerAcc.HoradricA2Res += stack;
                     Destroy();
                     break;
 
                 case ActorSno._craftingreagent_legendary_set_demon_x1: //Arreat War Tapestry Bounty itens Act III.
-                    playerAcc.HoradricA3Res++;
+                    playerAcc.HoradricA3Res += stack;
                     Destroy();
                     break;
 
                 case ActorSno._craftingreagent_legendary_set_hallowed_x1: //Corrupted Angel Flesh Bounty itens Act IV.
-                    playerAcc.HoradricA4Res++;
+                    playerAcc.HoradricA4Res += stack;
                     Destroy();
                     break;
 
                 case ActorSno._craftingreagent_legendary_set_captaincrimsons_x1: //Westmarch Holy Water Bounty itens Act V.
-                    playerAcc.HoradricA5Res++;
+                    playerAcc.HoradricA5Res += stack;
                     Destroy();
                     break;
 
                 case ActorSno._demonorgan_skeletonking_x1: //Leorik Regret.
-                    playerAcc.LeorikKey++;
+                    playerAcc.LeorikKey += stack;
                     Destroy();
                     break;
 
                 case ActorSno._demonorgan_ghom_x1: //Vial of Putridness.
-                    playerAcc.VialofPutridness++;
+                    playerAcc.VialofPutridness += stack;
                     Destroy();
                     break;
 
                 case ActorSno._demonorgan_siegebreaker_x1: //Idol of Terror.
-                    playerAcc.IdolofTerror++;
+                    playerAcc.IdolofTerror += stack;
                     Destroy();
                     break;
 
                 case ActorSno._demonorgan_diablo_x1: //Heart of Fright.
-                    playerAcc.HeartofFright++;
+                    playerAcc.HeartofFright += stack;
                     Destroy();
                     break;
                 //case ActorSno._currency_platinum_flippy: //Platinum coin
-                //    playerAcc.Platinum++;
+                //    playerAcc.Platinum += stack;
                 //    Destroy();
                 //    break;
                 default:

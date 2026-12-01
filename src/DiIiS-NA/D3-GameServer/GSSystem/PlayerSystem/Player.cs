@@ -2998,6 +2998,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
+    /// <summary>The level of a trainable artisan in this game's mode, or 0 if it has none.</summary>
+    internal int GetArtisanLevel(ArtisanType type)
+    {
+        if (_artisanTrainHelpers.Count == 0)
+            LoadCrafterData();
+        return _artisanTrainHelpers.TryGetValue(type, out var trainHelper) ? trainHelper.DbRef.Level : 0;
+    }
+
     /// <summary>
     /// The idle animation tag that shows <paramref name="type"/>'s workshop at this player's artisan level,
     /// or null while that artisan is locked.
