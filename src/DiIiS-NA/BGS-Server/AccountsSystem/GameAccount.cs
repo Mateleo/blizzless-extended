@@ -1014,11 +1014,13 @@ public class GameAccount : PersistentRPCObject
         foreach (var ach in achs)
             if (ach.AchievementId == 1)
             {
-                ;
-                uint countOfTravels = 0;
-                foreach (var criteria in GameServer.AchievementSystem.AchievementManager.UnserializeBytes(ach.Criteria))
-                    if (criteria == 3367569)
-                        countOfTravels++;
+                // The bounty criteria, one entry per bounty. Older saves have a copy of this row per bounty (#23):
+                // the longest one is the count.
+                var countOfTravels = (uint)GameServer.AchievementSystem.AchievementManager.UnserializeBytes(ach.Criteria)
+                    .Count(criteria => criteria == 3367569);
+                var previous = AchievementCriteria.FirstOrDefault(c => c.CriteriaId32AndFlags8 == 3367569);
+                if (previous != null && previous.Quantity32 >= countOfTravels) continue;
+                if (previous != null) AchievementCriteria.Remove(previous);
                 AchievementCriteria.Add(CriteriaUpdateRecord.CreateBuilder()
                     .SetCriteriaId32AndFlags8(3367569)
                     .SetQuantity32(countOfTravels)

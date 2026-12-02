@@ -126,11 +126,13 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 				);
 		}
 
+		/// <summary>The criteria an achievement's quantity counts on: the one that needs the most. Tiered achievements
+		/// such as Complete 10,000 Bounties also have a quantity-1 criteria, listed first for some of them (#23).</summary>
 		public static ulong GetMainCriteria(ulong achievementId)
 		{
 			return _achievements.CriteriaList.Where(c =>
 				c.ParentAchievementId == achievementId
-			).Select(c => c.CriteriaId).FirstOrDefault();
+			).OrderByDescending(c => c.NecessaryQuantity).Select(c => c.CriteriaId).FirstOrDefault();
 		}
 
 		public static List<D3.AchievementsStaticData.StaticCriteriaDefinition> GetCriterias(ulong achievementId)
@@ -306,11 +308,12 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 								.Build();
 
 							client.Account.GameAccount.AchievementCriteria.Add(record);
-
+							DBSessions.SessionSave(achievement);
 						}
 						else
 						{
-							achievement = achs.First();
+							// Older saves inserted a copy of this row on every bounty (#23): continue the longest one.
+							achievement = achs.OrderByDescending(a => UnserializeBytes(a.Criteria).Count).First();
 							
 							Logger.MethodTrace($"editing ach data, id: {achievement.Id}");
 							List<uint> crits = UnserializeBytes(achievement.Criteria);
@@ -333,16 +336,12 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 							if (alreadycrits != null) client.Account.GameAccount.AchievementCriteria.Remove(alreadycrits);
 							client.Account.GameAccount.AchievementCriteria.Add(newrecord);
 						}
-						
-
-						DBSessions.SessionSave(achievement);
-
 					}
 				}
 			});
 		}
 
-		public static void UpdateQuantity(BattleClient client, ulong achievementId, uint additionalQuantity)
+		public static void UpdateQuantity(BattleClient client, ulong achievementId, uint additionalQuantity, ulong criteriaId = 0)
 		{
 			Task.Run(() =>
 			{
@@ -352,7 +351,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 					Logger.MethodTrace($"id {achievementId}");
 					if (client.Account.GameAccount.Achievements.Any(a => a.AchievementId == achievementId && a.Completion != -1)) return;
 
-					ulong mainCriteriaId = GetMainCriteria(achievementId);
+					ulong mainCriteriaId = criteriaId != 0 ? criteriaId : GetMainCriteria(achievementId);
 					var aa = client.Account.GameAccount.AchievementCriteria;
 					D3.Achievements.CriteriaUpdateRecord mainCriteria;
 					lock (client.Account.GameAccount.AchievementCriteria)
@@ -420,7 +419,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 				criterias = criterias.Where(c => c.AdvanceEvent.ModifierList.First().Comparand == (ulong)comparand);
 			foreach (var criteria in criterias)
 			{
-				UpdateQuantity(client, criteria.ParentAchievementId, addCounter);
+				UpdateQuantity(client, criteria.ParentAchievementId, addCounter, criteria.CriteriaId);
 			}
 		}
 
