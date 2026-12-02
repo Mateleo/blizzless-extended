@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [linux-port]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

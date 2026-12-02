@@ -1,0 +1,75 @@
+name: Release
+
+# Push a tag such as v1.0.0 to build the Linux and Windows servers and publish a GitHub release.
+# The release notes are the tag's "# Patch X.Y.Z" section of CHANGELOG.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: windows-latest
+            rid: win-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: bash
+        run: |
+          name="blizzless-extended-${GITHUB_REF_NAME}-${{ matrix.rid }}"
+          dotnet publish src/DiIiS-NA/Blizzless.csproj -c Release -r ${{ matrix.rid }} --self-contained false -o "dist/$name/server"
+          rm -f "dist/$name"/server/*.pdb
+          mkdir -p "dist/$name/db"
+          cp db/initdb/dump.sql "dist/$name/db/"
+          cp README.md CHANGELOG.md LICENSE disclaimer.md "dist/$name/"
+          if [ "${{ matrix.rid }}" = win-x64 ]; then
+            cp play.bat "dist/$name/"
+            (cd dist && 7z a -tzip "$name.zip" "$name" >/dev/null)
+          else
+            cp play.sh "dist/$name/"
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v h="# Patch $version" '
+            index($0, h) == 1 { on = 1; next }
+            on && /^# Patch / { exit }
+            on && $0 != "---" { print }' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "no '# Patch $version' section in CHANGELOG.md"; exit 1; }
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "Blizzless Extended $version" --notes-file notes.md
+          fi

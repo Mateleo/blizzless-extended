@@ -178,9 +178,12 @@ First, find your **Diablo III folder**: the one with `.build.info` and `x64/Diab
 Then grab the code:
 
 ```sh
-git clone --recursive https://github.com/Mateleo/blizzless-diiis-linux.git
-cd blizzless-diiis-linux
+git clone --recursive https://github.com/Mateleo/blizzless-extended.git
+cd blizzless-extended
 ```
+
+> [!TIP]
+> Rather not build it? Each [release](https://github.com/Mateleo/blizzless-extended/releases) has the server ready-built for Linux and Windows. Unpack it, set up PostgreSQL as in the steps below (the database script is `db/dump.sql`), and run `server/Blizzless` or `server\Blizzless.exe`. It needs the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) instead of the SDK.
 
 ### 1. Start the server
 
@@ -299,7 +302,7 @@ The server uses ports 1119 (login), 1345 (game), 8083 and 9800.
 - [CombatRegression](tests/CombatRegression/README.md) checks combat and item rules.
 - [2.8.0 compatibility notes](docs/2.8.0-compatibility.md) explain what changed in the client protocol.
 
-Found a bug? Open an [issue](https://github.com/Mateleo/blizzless-diiis-linux/issues) with the [report form](docs/report-form.md).
+Found a bug? Open an [issue](https://github.com/Mateleo/blizzless-extended/issues) with the [report form](docs/report-form.md).
 
 ## Credits
 
