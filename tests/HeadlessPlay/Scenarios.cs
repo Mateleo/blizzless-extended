@@ -42,6 +42,7 @@ public static class Scenarios
         ["questresume"] = QuestResume,
         ["act1"] = ActOne.Run,
         ["login"] = Login.Run,
+        ["depot"] = DepotChecks.Run,
         ["inventory"] = InventoryTravel.Run,
         ["affixes"] = AffixChecks.Run,
         ["minimap"] = MinimapChecks.Run,

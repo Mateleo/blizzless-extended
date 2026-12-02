@@ -103,14 +103,14 @@ namespace D3.OnlineService {
           "YW1lGAEgAigJUgRuYW1lEiEKCmdiaWRfY2xhc3MYAiACKA86Ai0xUglnYmlk" + 
           "Q2xhc3MSJgoLaXNfaGFyZGNvcmUYAyACKAg6BWZhbHNlUgppc0hhcmRjb3Jl" + 
           "EiIKCWlzX2ZlbWFsZRgEIAIoCDoFZmFsc2VSCGlzRmVtYWxlEiIKCWlzX3Nl" + 
-          "YXNvbhgFIAIoCDoFZmFsc2VSCGlzU2Vhc29uIlEKDUNvbnRlbnRIYW5kbGUS" + 
+          "YXNvbhgFIAIoCDoFZmFsc2VSCGlzU2Vhc29uIm4KDUNvbnRlbnRIYW5kbGUS" + 
           "EgoEaGFzaBgBIAEoCVIEaGFzaBIUCgV1c2FnZRgCIAEoCVIFdXNhZ2USFgoG" + 
-          "cmVnaW9uGAMgASgJUgZyZWdpb24ihAEKDkNvbnRlbnRMaWNlbnNlEg4KAmlk" + 
-          "GAEgAigFUgJpZBIfCgtleHBpcmVfdGltZRgCIAEoBFIKZXhwaXJlVGltZRIa" + 
-          "CghxdWFudGl0eRgDIAEoDVIIcXVhbnRpdHkSJQoOcHJvcGVydHlfZmxhZ3MY" + 
-          "BCABKA1SDXByb3BlcnR5RmxhZ3MiTwoPQ29udGVudExpY2Vuc2VzEjwKCGxp" + 
-          "Y2Vuc2VzGAEgAygLMiAuRDMuT25saW5lU2VydmljZS5Db250ZW50TGljZW5z" + 
-          "ZVIIbGljZW5zZXM=");
+          "cmVnaW9uGAMgASgJUgZyZWdpb24SGwoJcHJvdG9fdXJsGAQgASgJUghwcm90" + 
+          "b1VybCKEAQoOQ29udGVudExpY2Vuc2USDgoCaWQYASACKAVSAmlkEh8KC2V4" + 
+          "cGlyZV90aW1lGAIgASgEUgpleHBpcmVUaW1lEhoKCHF1YW50aXR5GAMgASgN" + 
+          "UghxdWFudGl0eRIlCg5wcm9wZXJ0eV9mbGFncxgEIAEoDVINcHJvcGVydHlG" + 
+          "bGFncyJPCg9Db250ZW50TGljZW5zZXMSPAoIbGljZW5zZXMYASADKAsyIC5E" + 
+          "My5PbmxpbmVTZXJ2aWNlLkNvbnRlbnRMaWNlbnNlUghsaWNlbnNlcw==");
       pbd::FileDescriptor.InternalDescriptorAssigner assigner = delegate(pbd::FileDescriptor root) {
         descriptor = root;
         internal__static_D3_OnlineService_EntityId__Descriptor = Descriptor.MessageTypes[0];
@@ -164,7 +164,7 @@ namespace D3.OnlineService {
         internal__static_D3_OnlineService_ContentHandle__Descriptor = Descriptor.MessageTypes[11];
         internal__static_D3_OnlineService_ContentHandle__FieldAccessorTable = 
             new pb::FieldAccess.FieldAccessorTable<global::D3.OnlineService.ContentHandle, global::D3.OnlineService.ContentHandle.Builder>(internal__static_D3_OnlineService_ContentHandle__Descriptor,
-                new string[] { "Hash", "Usage", "Region", });
+                new string[] { "Hash", "Usage", "Region", "ProtoUrl", });
         internal__static_D3_OnlineService_ContentLicense__Descriptor = Descriptor.MessageTypes[12];
         internal__static_D3_OnlineService_ContentLicense__FieldAccessorTable = 
             new pb::FieldAccess.FieldAccessorTable<global::D3.OnlineService.ContentLicense, global::D3.OnlineService.ContentLicense.Builder>(internal__static_D3_OnlineService_ContentLicense__Descriptor,
@@ -5098,8 +5098,8 @@ namespace D3.OnlineService {
   public sealed partial class ContentHandle : pb::GeneratedMessage<ContentHandle, ContentHandle.Builder> {
     private ContentHandle() { }
     private static readonly ContentHandle defaultInstance = new ContentHandle().MakeReadOnly();
-    private static readonly string[] _contentHandleFieldNames = new string[] { "hash", "region", "usage" };
-    private static readonly uint[] _contentHandleFieldTags = new uint[] { 10, 26, 18 };
+    private static readonly string[] _contentHandleFieldNames = new string[] { "hash", "proto_url", "region", "usage" };
+    private static readonly uint[] _contentHandleFieldTags = new uint[] { 10, 34, 26, 18 };
     public static ContentHandle DefaultInstance {
       get { return defaultInstance; }
     }
@@ -5149,6 +5149,16 @@ namespace D3.OnlineService {
     public string Region {
       get { return region_; }
     }
+
+    public const int ProtoUrlFieldNumber = 4;
+    private bool hasProtoUrl;
+    private string protoUrl_ = "";
+    public bool HasProtoUrl {
+      get { return hasProtoUrl; }
+    }
+    public string ProtoUrl {
+      get { return protoUrl_; }
+    }
     
     public override bool IsInitialized {
       get {
@@ -5163,10 +5173,13 @@ namespace D3.OnlineService {
         output.WriteString(1, field_names[0], Hash);
       }
       if (hasUsage) {
-        output.WriteString(2, field_names[2], Usage);
+        output.WriteString(2, field_names[3], Usage);
       }
       if (hasRegion) {
-        output.WriteString(3, field_names[1], Region);
+        output.WriteString(3, field_names[2], Region);
+      }
+      if (hasProtoUrl) {
+        output.WriteString(4, field_names[1], ProtoUrl);
       }
       UnknownFields.WriteTo(output);
     }
@@ -5186,6 +5199,9 @@ namespace D3.OnlineService {
         }
         if (hasRegion) {
           size += pb::CodedOutputStream.ComputeStringSize(3, Region);
+        }
+        if (hasProtoUrl) {
+          size += pb::CodedOutputStream.ComputeStringSize(4, ProtoUrl);
         }
         size += UnknownFields.SerializedSize;
         memoizedSerializedSize = size;
@@ -5322,6 +5338,9 @@ namespace D3.OnlineService {
         if (other.HasRegion) {
           Region = other.Region;
         }
+        if (other.HasProtoUrl) {
+          ProtoUrl = other.ProtoUrl;
+        }
         this.MergeUnknownFields(other.UnknownFields);
         return this;
       }
@@ -5375,6 +5394,10 @@ namespace D3.OnlineService {
             }
             case 26: {
               result.hasRegion = input.ReadString(ref result.region_);
+              break;
+            }
+            case 34: {
+              result.hasProtoUrl = input.ReadString(ref result.protoUrl_);
               break;
             }
           }
@@ -5447,6 +5470,27 @@ namespace D3.OnlineService {
         PrepareBuilder();
         result.hasRegion = false;
         result.region_ = "";
+        return this;
+      }
+
+      public bool HasProtoUrl {
+        get { return result.hasProtoUrl; }
+      }
+      public string ProtoUrl {
+        get { return result.ProtoUrl; }
+        set { SetProtoUrl(value); }
+      }
+      public Builder SetProtoUrl(string value) {
+        pb::ThrowHelper.ThrowIfNull(value, "value");
+        PrepareBuilder();
+        result.hasProtoUrl = true;
+        result.protoUrl_ = value;
+        return this;
+      }
+      public Builder ClearProtoUrl() {
+        PrepareBuilder();
+        result.hasProtoUrl = false;
+        result.protoUrl_ = "";
         return this;
       }
     }

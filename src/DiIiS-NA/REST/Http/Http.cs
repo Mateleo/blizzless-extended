@@ -51,6 +51,22 @@ namespace DiIiS_NA.REST.Http
             return Encoding.UTF8.GetBytes(sb.ToString());
         }
 
+        /// <summary>A response with a binary body (null for none); the connection closes after it.</summary>
+        public static byte[] CreateBinaryResponse(HttpCode httpCode, byte[] body, long contentLength = -1, string contentType = "application/octet-stream")
+        {
+            if (contentLength < 0) contentLength = body?.Length ?? 0;
+            var head = Encoding.ASCII.GetBytes(
+                $"HTTP/1.1 {(int)httpCode} {httpCode}\r\n" +
+                $"Content-Type: {contentType}\r\n" +
+                $"Content-Length: {contentLength}\r\n" +
+                "Connection: close\r\n\r\n");
+            if (body == null || body.Length == 0) return head;
+            var response = new byte[head.Length + body.Length];
+            head.CopyTo(response, 0);
+            body.CopyTo(response, head.Length);
+            return response;
+        }
+
         public static byte[] CreateResponse(HttpCode httpCode, string content, bool closeConnection = false, string contentType = "application/json;charset=UTF-8")
         {
             var sb = new StringBuilder();

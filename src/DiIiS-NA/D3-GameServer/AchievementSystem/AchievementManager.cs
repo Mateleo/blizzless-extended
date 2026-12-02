@@ -20,70 +20,40 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 	public class AchievementManager : RPCObject
 	{
 		public static AchievementManager Instance = new();
-		private static readonly string _achievementFileHash = "2c11c0ec90a821ecc3dac6b81db355b2a2ff9f15e1d4f9512f3a96380c980887";
-		private static readonly string _achievementFilename = $"{_achievementFileHash}.achu";
-		private static readonly string _achievementHost = $"eu.depot.battle.net";
-		private static readonly string _achievementUrl = $"http://{_achievementHost}:1119/{_achievementFilename}";
+		/// <summary>
+		/// sha256 of the achievements static data file (2.8.0). The server reads its table from it and
+		/// the client downloads the same file from depot/ through the content handle below.
+		/// </summary>
+		public const string AchievementFileHash = "20375546335da13e31554a104fe036b5bcc878d715108f1fceb50ab85bd87478";
+		private const string AchievementFileName = AchievementFileHash + ".achu";
 
-		private static D3.AchievementsStaticData.AchievementFile _achievements;
+		private static D3.AchievementsStaticData.AchievementFile _achievements = D3.AchievementsStaticData.AchievementFile.DefaultInstance;
+
+		/// <summary>The handle InitialLoginData gives the client for downloading the achievements file.</summary>
+		public static D3.OnlineService.ContentHandle ContentHandle() =>
+			D3.OnlineService.ContentHandle.CreateBuilder()
+				.SetHash(AchievementFileHash.ToUpperInvariant())
+				.SetRegion("EU")
+				.SetUsage(".achu")
+				.SetProtoUrl(REST.Depot.ProtoUrl)
+				.Build();
 
 		public static void Initialize()
 		{
-			if (File.Exists(Path.Combine(FileHelpers.AssemblyRoot, _achievementFilename)))
+			var path = Path.Combine(REST.Depot.Folder, AchievementFileName);
+			if (!File.Exists(path))
 			{
-				var br = new BinaryReader(File.Open(Path.Combine(FileHelpers.AssemblyRoot, _achievementFilename), FileMode.Open));
-				_achievements = D3.AchievementsStaticData.AchievementFile.ParseFrom(br.ReadBytes((int)br.BaseStream.Length));
-				br.Close();
+				Logger.Error($"Achievements file {path} is missing: no achievement can be granted and the client's Achievements panel stays empty.");
+				return;
+			}
+			try
+			{
+				_achievements = D3.AchievementsStaticData.AchievementFile.ParseFrom(File.ReadAllBytes(path));
 				Logger.Info($"$[underline white]${_achievements.AchievementCount} achievements$[/]$ loaded from file.");
 			}
-			else
+			catch (Google.ProtocolBuffers.InvalidProtocolBufferException)
 			{
-				Logger.Info("Achievement file not found! Trying to download...");
-				var hostEntry = Dns.GetHostEntry(_achievementHost);
-				if (hostEntry.AddressList.Length == 0)
-				{
-					Logger.Fatal($"Unable to resolve host $[darkred]${_achievementHost}$[/]$!");
-					return;
-				}
-				var attempts = 0;
-				byte[] data = new byte[] { };
-				while (attempts < 5)
-				{
-					try
-					{
-						data = new System.Net.WebClient().DownloadData(_achievementUrl);
-						break;
-					}
-					catch (System.Net.WebException)
-					{
-						attempts++;
-					}
-				}
-				try
-				{
-					_achievements = D3.AchievementsStaticData.AchievementFile.ParseFrom(data);
-					if (attempts < 5)
-					{
-						var br = new BinaryWriter(File.Open(_achievementFilename, FileMode.CreateNew));
-						br.Write(data);
-						br.Close();
-
-					}
-					else
-					{
-						Logger.Error("Error Downloading achievement (.achu).");
-					}
-				}
-				catch (Google.ProtocolBuffers.InvalidProtocolBufferException)
-				{
-					_achievements = D3.AchievementsStaticData.AchievementFile.CreateBuilder().Build();
-					Logger.Error("File was downloaded, but there was an error of read.");
-				}
-				catch (IOException)
-				{
-					Logger.Error("{0} IO error.", _achievementFilename);
-				}
-
+				Logger.Error($"Achievements file {path} could not be read.");
 			}
 		}
 

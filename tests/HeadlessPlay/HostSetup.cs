@@ -39,9 +39,15 @@ public static class HostSetup
         foreach (var extra in new[] { "config.mods.json" })
             if (File.Exists(Path.Combine(o.PublishDir, extra)))
                 File.Copy(Path.Combine(o.PublishDir, extra), Path.Combine(dest, extra), true);
-        // The achievement table Program.StartAsync loads; without it GrantAchievement throws.
-        foreach (var achu in Directory.GetFiles(o.PublishDir, "*.achu"))
-            File.Copy(achu, Path.Combine(dest, Path.GetFileName(achu)), true);
+        // The depot files: the achievement table (without it GrantAchievement throws) and the files the
+        // REST listener serves for content handles (#104).
+        var depot = Path.Combine(o.PublishDir, "depot");
+        if (Directory.Exists(depot))
+        {
+            Directory.CreateDirectory(Path.Combine(dest, "depot"));
+            foreach (var file in Directory.GetFiles(depot))
+                File.Copy(file, Path.Combine(dest, "depot", Path.GetFileName(file)), true);
+        }
         var casc = Path.Combine(o.PublishDir, "libCascLib.so");
         if (File.Exists(casc)) File.Copy(casc, Path.Combine(dest, "libCascLib.so"), true);
     }
@@ -101,9 +107,7 @@ public static class HostSetup
         AccountManager.PreLoadAccounts();
         GameAccountManager.PreLoadGameAccounts();
         ToonManager.PreLoadToons();
-        // Only from the copied file: without one, Initialize would download it from battle.net.
-        if (Directory.GetFiles(AppContext.BaseDirectory, "*.achu").Length > 0)
-            DiIiS_NA.GameServer.AchievementSystem.AchievementManager.Initialize();
+        DiIiS_NA.GameServer.AchievementSystem.AchievementManager.Initialize();
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
         if (!MPQStorage.Initialized) throw new InvalidOperationException("CASC game data did not load; check --game.");

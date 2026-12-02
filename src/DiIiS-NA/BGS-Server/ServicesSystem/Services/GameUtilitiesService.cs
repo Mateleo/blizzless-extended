@@ -60,9 +60,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
             Init.SetChatRestrictionContentLicenseId(0);
 
-            Init.SetAchievementsContentHandle(D3.OnlineService.ContentHandle.CreateBuilder()
-                .SetHash("20375546335DA13E31554A104FE036B5BCC878D715108F1FCEB50AB85BD87478").SetRegion("EU")
-                .SetUsage(".achu"));
+            Init.SetAchievementsContentHandle(AchievementManager.ContentHandle());
             HeroDigestListResponse.Builder d = HeroDigestListResponse.CreateBuilder();
             foreach (Toon t in Client.Account.GameAccount.Toons)
             {
