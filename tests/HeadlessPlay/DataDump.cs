@@ -4,7 +4,8 @@ using DiIiS_NA.GameServer.Core.Types.SNO;
 
 namespace HeadlessPlay;
 
-/// <summary>Lists game-data assets for development: ASSET_GROUP (an SNOGroup name, default Scene) and
+/// <summary>Lists game-data assets for development: ASSET_GROUP (an SNOGroup name, default Scene; Actor adds the gizmo
+/// group and treasure class, TreasureClass its entries) and
 /// ASSET_MATCH (a case-insensitive regex on the asset name). Worlds also show whether they carry a scene
 /// list or DRLG tiles.</summary>
 public static class DataDump
@@ -31,6 +32,21 @@ public static class DataDump
             var extra = asset.Data is DiIiS_NA.Core.MPQ.FileFormats.World w
                 ? $" dynamic={w.DynamicWorld} chunks={w.SceneParams?.SceneChunks?.Count.ToString() ?? "null"} drlg={w.DRLGParams?.Count.ToString() ?? "null"}"
                 : "";
+            if (asset.Data is DiIiS_NA.Core.MPQ.FileFormats.ActorData actor)
+            {
+                var tags = actor.TagMap;
+                string Tag(DiIiS_NA.GameServer.Core.Types.TagMap.TagKey k) => tags.ContainsKey(k.ID) ? tags[k.ID].Int.ToString() : "-";
+                var tc = tags.ContainsKey(DiIiS_NA.GameServer.Core.Types.TagMap.ActorKeys.LootTreasureClass.ID)
+                    ? tags[DiIiS_NA.GameServer.Core.Types.TagMap.ActorKeys.LootTreasureClass.ID].Int : -1;
+                var tcName = tc > 0 && MPQStorage.Data.Assets[SNOGroup.TreasureClass].TryGetValue(tc, out var tca) ? tca.Name : "-";
+                extra += $" type={actor.Type} gizmo={Tag(DiIiS_NA.GameServer.Core.Types.TagMap.ActorKeys.GizmoGroup)} treasure={tc} {tcName} lore={Tag(DiIiS_NA.GameServer.Core.Types.TagMap.ActorKeys.Lore)}";
+            }
+            if (asset.Data is DiIiS_NA.Core.MPQ.FileFormats.TreasureClass tcl)
+            {
+                extra += $" pct={tcl.Percentage} i0={tcl.I0} mods={tcl.LootDropModifiersCount}";
+                foreach (var m in tcl.LootDropModifiers ?? new())
+                    extra += $"\n    mod sub={m.SNOSubTreasureClass} pct={m.Percentage} quality={m.GBIdQualityClass} cond={m.SNOCondition} item={m.ItemSpecifier?.ItemGBId} i0={m.I0} i1={m.I1} i2={m.I2} i3={m.I3} i5={m.I5} i6={m.I6}";
+            }
             Console.WriteLine($"ASSET {id} {asset.Name}{extra}");
             if (asset.Data is not DiIiS_NA.Core.MPQ.FileFormats.World world) continue;
             static string Scene(int sno) => MPQStorage.Data.Assets[SNOGroup.Scene].TryGetValue(sno, out var a) ? a.Name : $"{sno} (missing)";
