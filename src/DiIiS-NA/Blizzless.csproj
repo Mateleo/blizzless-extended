@@ -87,8 +87,9 @@
   </ItemGroup>
 
 	<ItemGroup>
-		<None Update="2c11c0ec90a821ecc3dac6b81db355b2a2ff9f15e1d4f9512f3a96380c980887.achu">
-		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+		<!-- Depot files (achievements table, rich presence, profanity filter), served to the client by REST/Depot.cs -->
+		<None Update="depot\**">
+		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
 		<None Include="libs\CascLib.dll" Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">
 			<Link>CascLib.dll</Link>

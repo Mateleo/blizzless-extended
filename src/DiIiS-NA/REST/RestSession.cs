@@ -48,6 +48,11 @@ namespace DiIiS_NA.REST
                 {
 
                 }
+                else if (httpRequest.Path.StartsWith(Depot.Route) && (httpRequest.Method == "GET" || httpRequest.Method == "HEAD"))
+                {
+                    HandleDepotRequest(httpRequest);
+                    return;
+                }
                 else if (httpRequest.Path.Contains("/client/alert"))
                 {
                     HandleInfoRequest(httpRequest);
@@ -83,6 +88,23 @@ namespace DiIiS_NA.REST
         void HandleConnectRequest(HttpHeader request)
         {
             SendResponse(HttpCode.OK, SessionManager.Instance.GetFormInput());
+        }
+
+        void HandleDepotRequest(HttpHeader request)
+        {
+            var path = Depot.Find(request.Path);
+            if (path == null)
+            {
+                Logger.Warn($"Depot file not found: {request.Path.SafeAnsi()} (put it in {Depot.Folder})");
+                SendtoSocket(HttpHelper.CreateBinaryResponse(HttpCode.NotFound, null));
+            }
+            else
+            {
+                var body = File.ReadAllBytes(path);
+                Logger.Info($"Depot: sending {Path.GetFileName(path)} ({body.Length} bytes)");
+                SendtoSocket(HttpHelper.CreateBinaryResponse(HttpCode.OK, request.Method == "HEAD" ? null : body, body.Length));
+            }
+            CloseSocket();
         }
 
         void HandleInfoRequest(HttpHeader request)
