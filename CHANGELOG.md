@@ -2,31 +2,27 @@
 
 **Blizzless Extended** is a fork of [Blizzless DiIiS](https://github.com/blizzless/blizzless-diiis), the open-source Diablo III server, which targets the 2.7.4.84161 client. These notes list everything that has changed since upstream. All credit for the original server goes to the DiIiS developers.
 
-The work comes from two forks:
+The work comes in two versions:
 
-- **Blizzless Extended** (this fork): Linux and Docker, the whole campaign made playable, multiplayer, adventure mode, loot and combat fixes, and the test bots. [Jump to it](#blizzless-extended).
-- **[Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis)**, the fork this one started from: the move to the 2.8.0 client and .NET 10, the generated certificate, the first loot, crafting, Kanai's Cube and Wizard work. [Jump to it](#from-noxeramas-fork).
+- **[Patch 1.0.0](#patch-100)**, Blizzless Extended: Linux and Docker, the whole campaign made playable, multiplayer, adventure mode, loot and combat fixes, and the test bots.
+- **[Patch 0.1.0](#patch-010-from-noxeramas-fork)**, [Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis), the fork this one started from: the move to the 2.8.0 client and .NET 10, the generated certificate, the first loot, crafting, Kanai's Cube and Wizard work.
 
-For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-diiis-linux/issues).
+For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
-Versions stay at 0.x until the server is complete. New changes go under the newest version. Once a version is tagged, it gets a date and a new version starts above it.
+New changes go under a new version at the top. Once a version is tagged, it gets a date.
 
 ---
 
-# Patch 0.1.0 (in progress)
+# Patch 1.0.0
 
-The first version: Diablo III's latest client, 2.8.0.99920, on your own server, on Linux, Windows or Docker.
+*December 2, 2026*
+
+The first Blizzless Extended release: Diablo III's latest client, 2.8.0.99920, on your own server, on Linux, Windows or Docker, with the whole campaign playable from start to finish.
 
 ## Before You Update
 
-- Only the 2.8.0 client can connect. A 2.7.4 client no longer works.
-- Paragon bonuses saved by the old .NET 7 build don't carry over.
-- `bnetserver.p12` has been removed. The server generates its own certificate on first start.
 - The bundled 2.7.4 game data has been removed. The server needs your Diablo III install; set `GameDataPath` in `config.ini` if it doesn't find it.
-
----
-
-# Blizzless Extended
+- The web login has moved from port 83 to 8083. If you changed the `[REST]` port in `config.ini`, check it.
 
 ## General
 
@@ -177,9 +173,17 @@ The first version: Diablo III's latest client, 2.8.0.99920, on your own server, 
 
 ---
 
-# From Noxeramas' Fork
+# Patch 0.1.0: From Noxeramas' Fork
 
-These changes come from [Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis) (October 2026), which Blizzless Extended is built on.
+*October 2026*
+
+These changes come from [Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis), which Blizzless Extended is built on. It moved the server to Diablo III's latest client, 2.8.0.99920.
+
+## Before You Update
+
+- Only the 2.8.0 client can connect. A 2.7.4 client no longer works.
+- Paragon bonuses saved by the old .NET 7 build don't carry over.
+- `bnetserver.p12` has been removed. The server generates its own certificate on first start.
 
 ## General
 
