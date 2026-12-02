@@ -1,181 +1,303 @@
-# Changelog
+# Blizzless Extended Patch Notes
 
-This is a fork of [Blizzless DiIiS](https://github.com/blizzless/blizzless-diiis), which targets the 2.7.4.84161 client. It runs the current Battle.net client (2.8.0.99920) and reads game data from your own D3 install. All credit for the server itself goes to the DiIiS devs.
+**Blizzless Extended** is a fork of [Blizzless DiIiS](https://github.com/blizzless/blizzless-diiis), the open-source Diablo III server, which targets the 2.7.4.84161 client. These notes list everything that has changed since upstream. All credit for the original server goes to the DiIiS developers.
 
-This is a work in progress. It's playable, but there's a lot left to do. Versions stay at 0.x until it's in a state I'd call done. New changes go under the newest version. Once that version is tagged, it gets a date and a new version starts above it.
+The work comes from two forks:
 
-## 0.1.0 (in progress)
+- **Blizzless Extended** (this fork): Linux and Docker, the whole campaign made playable, multiplayer, adventure mode, loot and combat fixes, and the test bots. [Jump to it](#blizzless-extended).
+- **[Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis)**, the fork this one started from: the move to the 2.8.0 client and .NET 10, the generated certificate, the first loot, crafting, Kanai's Cube and Wizard work. [Jump to it](#from-noxeramas-fork).
 
-The first version: getting DiIiS onto the 2.8.0 client, plus fixes for what I ran into while playing.
+For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-diiis-linux/issues).
 
-### Before you update
+Versions stay at 0.x until the server is complete. New changes go under the newest version. Once a version is tagged, it gets a date and a new version starts above it.
 
-- Only the 2.8.0 client works. A 2.7.4 client can't connect anymore.
+---
+
+# Patch 0.1.0 (in progress)
+
+The first version: Diablo III's latest client, 2.8.0.99920, on your own server, on Linux, Windows or Docker.
+
+## Before You Update
+
+- Only the 2.8.0 client can connect. A 2.7.4 client no longer works.
 - Paragon bonuses saved by the old .NET 7 build don't carry over.
-- bnetserver.p12 is gone. The cert gets generated on first start.
+- `bnetserver.p12` has been removed. The server generates its own certificate on first start.
+- The bundled 2.7.4 game data has been removed. The server needs your Diablo III install; set `GameDataPath` in `config.ini` if it doesn't find it.
 
-### Install
+---
 
-- Runs natively on Linux. `dotnet publish` builds CascLib from the `external/CascLib` submodule the first time; it needs cmake, make and a C/C++ compiler.
-- The Docker setup runs the whole server, not only the database. `docker compose up -d --build` reads the game from `D3_GAME_DIR` in `.env` and keeps the login certificate in `data/cert`.
-- Any config.ini value can be set with an environment variable `DIIIS_<SECTION>_<KEY>`. `DIIIS_DB_HOST` sets the database host.
-- `play.sh` is the Linux counterpart of `play.bat`: it trusts the certificate in the system store, which Wine and Proton read, and toggles the hosts redirect around the game.
-- `db/initdb/dump.sql` sets up both databases in one step on any PostgreSQL, including Windows. It no longer asks for the `en_US.utf8` locale, and `worlds.backup` is gone.
-- REST listens on 8083 instead of 83, so the server doesn't need root on Linux.
-- Removed the unused `db_old`, `configs` and screenshot folders and a stray backup project.
+# Blizzless Extended
 
-### Runtime
+## General
 
-- Moved from .NET 7 to .NET 10. .NET 7 is out of support.
-- DotNetty 0.7.6. The TLS handshake in 0.7.5 hangs on .NET 8+.
-- NHibernate 5.5.4. Versions before 5.5.2 reject every entity on .NET 9+. 5.5.4 also fixes a SQL injection advisory.
-- Npgsql 7.0.10, for a security advisory.
-- Paragon bonuses are saved as plain bytes now. They used to go through BinaryFormatter, which .NET 8 disables.
+- **Linux support.** The server now runs natively on Linux. `dotnet publish` builds the CascLib library from source on first build.
+- **Docker support.** `docker compose up -d --build` now runs the whole server and its database, reading the game from the folder set in `.env`.
+- **New Linux launcher.** `play.sh` trusts the server's certificate in the system store that Wine and Proton read, and points the game at the server only while it runs. It's the Linux counterpart of `play.bat`.
+- Any `config.ini` setting can now be set with an environment variable named `DIIIS_<SECTION>_<KEY>`.
+- The databases can now be set up in one step on any PostgreSQL, including on Windows, with `db/initdb/dump.sql`.
+- The web login now listens on port 8083 instead of 83, so the server doesn't need root on Linux.
+- The bundled 2.7.4 game archives (430 MB) and their asset name lists have been removed. They were never used with the 2.8.0 client. Without game data, the server now stops and says where to set it.
+- Logins now work whatever the case of the email you type. An account created with an upper-case letter could never log in (#39).
+- Linux, Windows and Docker builds are now made automatically for each change.
 
-### Login / offline
+## Achievements
 
-- The server makes its own login certificate on first start, signed by a local CA. The old bundled bnetserver.p12 was the same for everyone, and its private key is public. The CA key only ever exists in memory.
-- play.bat trusts the CA once and points the Battle.net login hosts at 127.0.0.1 while the game is running.
-- The telemetry and crash report hosts are redirected too, so nothing from an offline session gets sent to Blizzard.
-- The redirect is removed when the game closes. `play.bat -Undo` removes the CA as well.
-- The login server logs the TLS handshake, the websocket upgrade and the first data a client sends. That helps when a new client version won't connect.
+- **The Achievements panel is now filled in.** The server now hands the 2.8.0 client the achievements, rich presence and chat filter files it downloads. The client previously had no address to download them from (#104).
+- Bounty achievements now count up correctly (#23).
 
-### Game data
+## Quests
 
-- The server reads the CASC storage of your installed game through CascLib (MIT). It finds the install by itself on Windows; on Linux and in Docker you set `Storage.GameDataPath` in config.ini.
-- The bundled 2.7.4 MPQ archives (430 MB) and the hard-coded 2.7.4 asset name lists are gone. The installed game's table of contents lists every asset, so they were never used with 2.8.0. Without game data the server now stops with a message that says where to set it.
-- Parsers are updated for the 2.8.0 layouts: item records, paragon bonuses, GameBalance tables and cube recipes.
-- An offset that points outside a file is rejected. An asset that fails to parse isn't retried on every access.
+> **Developer's Note:** Upstream's quest scripts could get stuck in many places, with no way to finish the act. We built a bot that plays the campaign by itself, reading each quest's objectives the way the game does. It now plays all five acts, and almost every fix below is a place where it got stuck.
 
-### Protocol
+**General**
 
-- 2.8.0 sends game requests through GameUtilities v2. Those get translated to the old v1 requests.
-- Updated message layouts:
-  - hero state (new field)
-  - game-synced flags
-  - saved quest updates
-  - saved conversations
-  - loadouts (4 legendary power slots)
-  - loadout items
-  - trickle
-- Attributes:
-  - Narrow ints are packed the way the client reads them.
-  - Two attributes changed type.
-  - Eight attributes that were being shifted twice are sent as-is.
-- Unknown messages get logged and the rest of their packet is dropped. Before, their data was read as garbage messages.
-- tools/protocol has the scripts I used to compare the client's message layouts, attribute table and data formats against DiIiS. They should make the next patch easier.
+- Campaign games started from the game client now run as campaign games. Every game used to start in Bounties mode, so campaign cutscenes such as Cain's intro never played (#31).
+- A saved game now resumes at the next step you can play. Resuming at a finished quest step could replay the rest of the act (#49).
+- Quest markers on the map now show every objective of a step: objects to use, people to talk to, and the way into an area, even one behind a closed door. Up to eight markers can show at once (#84).
+- Opening a door now reveals every portal behind it, including for a player standing still next to it (#61, #64, #101).
+- An error in an area's scripted event no longer stops the quest step that set it up (#82, #83).
 
-### Performance
+**Act I**
 
-- Client messages were cancelling the running game update. The client sends messages nonstop while you move and fight, so most updates got skipped. Messages wait for the update now.
-- Updates run every 50 ms instead of 100 ms, still at 60 ticks/s. That halves the delay the loop adds.
-- The Windows timer resolution is set to 1 ms, and Nagle is off on game connections.
-- Logging was a big chunk of the lag:
-  - The console table redrew every row ever logged. It keeps the last 100 now.
-  - The log file is written in batches.
-  - Packet dumps only get built if something records them.
-  - One attribute warning was logged thousands of times, each with a slow source lookup. It's logged once now.
-- Monsters froze and the game lagged when you hit lots of them (Energy Twister on a pack, for example). On a third of the hits that didn't kill, a monster flinched, and the server stopped it for 0.3 seconds by tying up a worker thread in a busy loop. Your own actions are handled on those same threads. A second hit during that time saved the stopped speed and put it back afterwards, so monsters could stay stuck in place. The pause now runs on the game's own timers, and a second hit only extends it.
-- Monsters no longer send a hit effect every time the server checks what's near you. Every monster within 200 yards played a hit effect (a sound and a flash) five times a second, whether or not anything hit it. In a rift that came to around 500 messages a second, more than all the real damage numbers.
-- Teleport moves you right away. DiIiS waited 0.3 seconds first, on every cast. The power's only delay in the game data (0.4 seconds) is for the effects after you land. Wormhole's follow-up teleports still wait 0.3 seconds, as on live. Reversal's jump back keeps DiIiS's 0.3 seconds, since I don't know live's timing for it.
-- Arcane Torrent ticks at live's rate: 3 times per attack (2 with Death Blossom, 1.5 with Arcane Mines), so faster attack speed means more, smaller hits. DiIiS ticked every 0.3 seconds whatever your attack speed. Damage per second is the same.
-- The server knows where walking monsters are. It used to update a monster's position only at the end of each walk step, and skipped the update if the monster was flinching just then. Your client still walked the whole step. In a fight, monsters ended up a step or two (20 to 40 yards) away from where you saw them. So Arcane Torrent aimed at a monster landed somewhere else, sometimes off screen, and tornadoes and other area hits damaged monsters that weren't near them on your screen. The server now follows each step as it happens, the same way your client draws it.
-- Energy Twister's damage follows the tornado. It used to stay where the tornado spawned.
-- Tornadoes keep moving. Once the server tracked them, each new point they headed for was closer than the last, so they stood still for about 4 of their 6 seconds, mostly once they reached a pack. They go back to DiIiS's path (out to where you cast, then wandering around the spot you cast from), and pick their next point when they reach one instead of every half second.
-- Every 30 seconds the server logs how long your client's data waited before it was handled (at Debug level, next to the update timings). Long waits there mean the server delayed your actions.
+- Fixed an issue where the Tristram gate waves would not start in a game created at that quest step (#43).
+- Fixed an issue where the Tristram Inn fight would not start (#45).
+- Fixed an issue where the Old Tristram waypoint would not complete its objective (#47, #48).
+- **Rescue Cain:** Cain's skeleton now always spawns, Leah now appears in Adria's cellar after Captain Daltyn dies, and loading a save mid-quest no longer breaks the step (#58, #59, #63).
+- **A Shattered Crown:** New Tristram's north-west gate now stays locked until the quest asks for it. Opening it early made the quest impossible to finish (#76).
+- **A Shattered Crown:** The blacksmith's cellar now loads from its door in town (#64).
+- The Blacksmith, Jeweler and Mystic are now unlocked for players who join a game after their quest. Haedrig used to hide from them, so the crown couldn't be turned in (#69).
+- The red portal from the Halls of Agony to the Butcher's lair now works (#77).
+- The Cathedral Level 1 portal from the ruins now always lands at the entrance instead of in a dead end (#32).
+- Resuming a save after the Spider Queen now opens the Southern Highlands waypoint. The Highlands were unreachable on foot (#81).
 
-### Fixes from play testing
+**Act II**
 
-- Stuck on the loading screen. Item levels were read from the wrong offset, so vendors had nothing to stock and world gen crashed.
-- Crash going back to the local map.
-- The first waypoint click on the map did nothing.
-- Projectiles hit only after they'd already passed the target.
-- Ray of Frost aimed into the ground.
-- Loot and projectiles ended up inside the ground in outdoor areas.
-- No arc or sound on item drops.
-- No animation or sound when identifying.
-- "Select A Play Mode" popped up at every login. Account settings, options and hero settings are saved now.
-- Tutorials showed with tutorials off, and seen ones came back.
-- The Ruins of Corvus waypoint sometimes stopped working until you restarted the game. DiIiS's saved map tiles for Corvus (and Path to Corvus) include a scene that 2.8.0 doesn't have. When the random layout picked it, the map failed to build, and the half-built world stayed around for the rest of the session. Tiles whose scene isn't in your game data are skipped now. Two other maps had one such tile each (three Act II caves, Arreat Crater level 1), but they never ended up using it.
-- Ruins of Sescheron and the Eternal Woods had no monsters. DiIiS has no spawn list for either, since they were added after DiIiS's data. Sescheron now spawns Ice Clan Warriors, Impalers and Shamans, Glacial Monstrosities and Colossi, Frost Maggots and Ice Porcupines. The Eternal Woods spawn Frozen Corpses, Shuffling Corpses, Decaying Remains, Glacial Monstrosities and Colossi and Ice Porcupines, plus its uniques Kashyyk, Lap'yin, Deadeye and Quillflurry. The Icy Pit inside the woods still has none.
-- Exceptions and freezes:
-  - entering some level areas
-  - killing a bounty unique in some areas
-  - breaking a container that was already destroyed
-  - creating an item with no item definition
+- **Shadows in the Desert:** The Enchantress is now visible, so you can talk to her and continue the quest.
+- **The Road to Alcarnus:** Walking or taking a waypoint back to camp now completes the step, not only a Town Portal.
+- **The Scouring of Caldeum:** The evacuation of Caldeum now ends when Asheara's conversation ends. It waited for refugees who never spawned.
+- **Blood and Sand:** The Waterlogged Passage now opens (#82). The Ancient Waterway's levers and grate now work, and the Western Channel's ladders lead somewhere (#84, #87).
+- **Lord of Lies:** Fixed five issues that could prevent the fight with Belial from starting (#95, #96, #98, #100, #101):
+  - The palace gate now always shows the portal to his room.
+  - His cutscene no longer waits on a hidden copy of the boy emperor.
+  - The boy emperor can no longer be killed before the cutscene.
+  - Snakemen killed elsewhere, even in Caldeum, no longer start his second stage.
+  - Adria and Leah no longer break the room's opening event.
+- Fixed a crash when entering the Stinging Winds random cellar (#93).
 
-### Crafting
+**Act III and Act IV**
 
-- Crafting multiple items made one no matter the count. Now it makes as many as you asked for and pulls materials from the currency tab, backpack and stash. It stops when something runs out or your bag is full.
-- Crafting a single item works too. It had no handler before.
-- Artisan workshops show your own artisan level instead of always looking like level 1. Training plays the right animation from level 10 up.
-- Training an artisan to level 11 no longer needs an extra Death's Breath.
+- The cutscenes in Adria's tower and Belial's room now play, and no longer use a full CPU core while waiting for you.
+- **Gardens of Hope:** Killing the hellrift corruption now always opens the rift to Hell. It was a 10% chance. Only the second demonic rift now counts for the "find another rift" step.
+- **Gardens of Hope:** Fixed an issue where killing the unique demon at the Crystal Colonnade portal too early made Act IV impossible to finish (#97).
 
-### Kadala
+**Act V**
 
-- Gambling works now. Nothing handled the request before.
-- Blood shards you pick up count right away. Before, she only counted what you had when the world loaded.
+- A game saved in the Survivors' Enclave now resumes there, without replaying the intro (#73).
+- The street to Westmarch's giant iron door is now walkable in every layout.
+- The soldiers that the battering ram step waits for now spawn (#92).
+- **Souls of the Dead:** Melee attacks can now hit the Master Soul Crucible from the edge of its pit, as the client allows (#90).
+- After defeating Adria, talking to Lorath now ends the step instead of breaking the act (#91).
+- The Wortham ferryman now keeps his crossing during the attack on Wortham. Leaving during the attack could lock you out (#102).
+
+## Adventure Mode
+
+- Nephalem and Greater Rifts now always have an entrance. Some crypt layouts had none, so the rift portal did nothing (#19).
+- Map waypoints now work after you switch acts on the world map, and in worlds with no waypoint (#74).
+- Torment VII to XVI now drop proper loot and blood shards (see [Items](#items)).
+
+## Worlds and Dungeons
+
+- **Six optional dungeons are now open.** The installed game has no layout data for the Act V bog caves, the Portal Roulette worlds and some Act II cellars, so their entrances did nothing. They're now built from their own tiles, filled with monsters, and their exits lead back to where you came in (#99).
+- Random dungeons that use tiles missing from the game now fail cleanly instead of crashing, and no longer send you into an empty world (#80).
+- The ladders out of the Path to Corvus dead ends now lead back to the Blood Marsh (#35).
+- Monster packs, uniques and treasure goblins now spawn on walkable ground at the right height, not inside the floor or stacked on each other (#38).
+- The last Act IV vendor area now shows on the minimap (#23).
+
+## Multiplayer
+
+- Up to four players per game. A fifth player now gets the "game full" message instead of being disconnected with no reason (#6).
+- Monster health now scales with the number of players as they join and leave (#2, #5).
+- Players who leave and rejoin now get their slot back, and two players joining at once can no longer take the same slot (#1).
+- A player whose join fails is now dropped cleanly (#3, #4).
+- Monsters and objects now appear reliably for every player in a game (#7).
+- Games now tell the client the right port to connect to, so games from matchmaking and party invites connect.
+
+## Items
+
+- **Torment VII to XVI** now use Torment VI's item quality and blood shard tables. Every drop above Torment VI was a common item, and elites dropped no blood shards (#18).
+- The Mystic now charges the enchanting cost and saves the rerolled item (#18).
+- Crafting materials, bounty materials and keys you pick up now count their whole stack (#35).
+- Gold above 2,147,483,647 is now kept (#34).
+- Items can now only be equipped in the slots they belong in. A shield could go on your wrists and a belt on a finger (#103).
+
+## Classes and Combat
+
+**Barbarian**
+
+- Attack speed from buffs such as Frenzy, auras and passives is no longer lost when you change gear. Heroes could end up attacking slower than with no buff at all (#18).
+- Fixed an error on every Revenge cast.
+
+**Monk**
+
+- The Guardian's Path now applies to the right Monk loadout.
+
+**Necromancer**
+
+- Command Golem now uses its 45-second cooldown for every rune. It was 5 seconds, and none with Bone Golem or Blood Golem (#35).
+- Clicking repeatedly on a channelled skill such as Bone Spikes no longer attacks faster than holding it (#37).
+
+**Followers**
+
+- The Templar now attacks. He had no attack skill at all (#26).
+- Followers' projectiles no longer cause errors when they hit.
+
+**Monsters**
+
+- Monster damage and health on Normal difficulty now match the game data.
+- Monsters whose summon or suicide attack is missing from the game data no longer interrupt the game.
+
+## Performance and Stability
+
+- Quest progress is now saved in the background, so a slow database never holds up the game (#70).
+- The server no longer uses a full CPU core when it runs without a console, such as in Docker or as a service (#79).
+- The server console and log no longer stop updating after a while (#89).
+
+## GM Commands
+
+- `!tp <worldSno> [x y]` now teleports like a portal, with a loading screen and the area's quest triggers, and lands on the nearest walkable spot.
+- New: `!encounter <snoBossEncounter>` offers a boss encounter the way its portal does.
+
+## Testing Tools
+
+> **Developer's Note:** These tools are why the quest list above is so long. Bots run the real server and play it the way a client does, so a bug found once stays fixed.
+
+- **HeadlessPlay** ([guide](tests/HeadlessPlay/README.md)) runs the real game server with bot players: login, waypoints, parties, rejoining, combat, followers, rifts, inventory, side dungeons and more. A set of these checks runs before every release.
+- **Autoplay** plays the campaign from the quest data: it kills, uses, talks and explores across portals, waypoints and teleport pads. It plays Act I to Act V, and a new hero finishes Act I in about 35 minutes. When it gets stuck, it writes a report of what it was looking for and what stood in the way (#75, #80).
+- `tools/casc_probe` reads and compares game data outside the server.
+
+---
+
+# From Noxeramas' Fork
+
+These changes come from [Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis) (October 2026), which Blizzless Extended is built on.
+
+## General
+
+- **The server now runs the 2.8.0.99920 client.** It reads the game data of your installed Diablo III through CascLib, and finds the install by itself on Windows.
+- Moved from .NET 7, which is out of support, to .NET 10.
+- Updated DotNetty to 0.7.6 (the TLS handshake in 0.7.5 hangs on .NET 8 and later), NHibernate to 5.5.4 (earlier versions reject every entity on .NET 9, and 5.5.4 fixes a SQL injection advisory) and Npgsql to 7.0.10 (security advisory).
+- Paragon bonuses are now saved as plain bytes. They used BinaryFormatter, which .NET 8 disables.
+
+## Login and Privacy
+
+- **The server now makes its own login certificate** on first start, signed by a local certificate authority whose key only exists in memory. The old bundled `bnetserver.p12` was the same for everyone, and its private key is public.
+- `play.bat` trusts the certificate once and points the Battle.net login at the server while the game runs, then removes the redirect when the game closes. `play.bat -Undo` also removes the certificate.
+- Telemetry and crash reports are now redirected too, so nothing from an offline session reaches Blizzard.
+- The login server now logs the connection steps of a new client, to help when a new client version won't connect.
+
+## Game Data and Protocol
+
+- Game data readers have been updated for 2.8.0: item records, Paragon bonuses, game balance tables and cube recipes.
+- 2.8.0's new game requests are now translated to the ones the server knows.
+- Updated message layouts for hero state, game flags, saved quests and conversations, loadouts with four legendary power slots, loadout items and trickle updates.
+- Fixed attribute encoding: narrow values are packed the way the client reads them, two attributes changed type, and eight attributes are no longer shifted twice.
+- Unknown messages are now logged and skipped instead of being read as garbage.
+- `tools/protocol` holds the scripts used to compare the client's message layouts and data formats with the server's.
+
+## Performance
+
+> **Developer's Note:** Most of the lag in fights came from the server, not the network. These changes make big pulls feel like live.
+
+- Messages from the client no longer cancel the running game update. The client sends messages constantly while you move and fight, so most updates were being skipped.
+- The game now updates every 50 ms instead of 100 ms, which halves the delay the loop adds.
+- The Windows timer now runs at 1 ms, and game connections send packets right away.
+- Logging is much lighter: the console keeps the last 100 rows, the log file is written in batches, packet dumps are only built when recorded, and a warning that was logged thousands of times is logged once.
+- Fixed monsters freezing and the game lagging when you hit many monsters at once. Monster flinches no longer block the threads that handle your actions, and monsters no longer stay stuck in place after a second hit.
+- Monsters no longer send a hit effect five times a second when nothing hits them. In a rift this was about 500 messages a second.
+- **Teleport** now moves you right away instead of after 0.3 seconds. Wormhole's follow-up teleports keep their 0.3 seconds, as on live.
+- **Arcane Torrent** now ticks with your attack speed, as on live: more attack speed means more, smaller hits for the same damage per second.
+- The server now tracks walking monsters step by step. Monsters used to be 20 to 40 yards from where you saw them, so attacks landed elsewhere and area damage hit monsters that weren't near it on screen.
+- **Energy Twister**'s damage now follows the tornado, and tornadoes keep moving instead of standing still for most of their duration.
+- The server now logs how long your actions wait before they're handled.
+
+## Bug Fixes
+
+- Fixed being stuck on the loading screen. Vendors had nothing to stock and world generation crashed.
+- Fixed a crash when going back to the local map.
+- Fixed the first waypoint click on the map doing nothing.
+- Fixed projectiles hitting only after they had passed their target.
+- Fixed Ray of Frost aiming into the ground.
+- Fixed loot and projectiles ending up inside the ground in outdoor areas.
+- Item drops have their arc and sound again, and identifying an item has its animation and sound.
+- "Select a Play Mode" no longer appears at every login. Account settings, options and hero settings are now saved.
+- Tutorials no longer show with tutorials turned off, and ones you've seen no longer come back.
+- Fixed the Ruins of Corvus waypoint sometimes not working until you restarted the game.
+- The Ruins of Sescheron and the Eternal Woods now have monsters, including the Eternal Woods' uniques Kashyyk, Lap'yin, Deadeye and Quillflurry.
+- Fixed errors and freezes when entering some areas, killing a bounty unique, breaking a container twice, and creating an item with no item definition.
+
+## Crafting
+
+- Crafting several items now makes as many as you asked for, pulling materials from your materials tab, backpack and stash, and stops when something runs out or your bags are full.
+- Crafting a single item now works.
+- Artisan workshops now show your artisan's real level, and training plays the right animation from level 10.
+- Training an artisan to level 11 no longer costs an extra Death's Breath.
+
+## Kadala
+
+- **Kadala now gambles.** Nothing handled the request before.
+- Blood shards you pick up now count right away.
 - The phylactery is back in her stock.
 
-### Kanai's Cube
+## Kanai's Cube
 
-Before this, only the cow portal worked. Everything else either kept your stuff or gave you something for free.
+> **Developer's Note:** Before this, only the cow level portal worked. Every other recipe either kept your items or gave you something for free.
 
-- Recipes come from the game's TransmuteRecipes table.
-- These recipes work:
-  - Reforge Legendary
-  - Upgrade Rare
-  - Convert Set Item
-  - converting crafting materials
-  - the cow level portal
-- Rare helms, chests and belts can be upgraded. Their rares use a different item type than the legendaries.
-- A failed transmute shows the real client error ("Missing core ingredients." etc.) and resets the cube. Before, it animated and did nothing.
+- Recipes now come from the game's own recipe table.
+- These recipes now work: Reforge Legendary, Upgrade Rare Item, Convert Set Item, crafting material conversion and the cow level portal.
+- Rare helms, chests and belts can now be upgraded.
+- A failed transmute now shows the game's error message, such as "Missing core ingredients.", and resets the cube.
 
-### Loot
+## Loot
 
-- Smart Loot: 85% of drops are for your class, with your main stat. Before, drops ignored class.
-- Legendaries come from the game's own drop table (weights and class flags). DiIiS picked them by name, which caused two problems:
-  - Firebird's, Raekor's, Marauder's, Inna's, Akkhan's, the Necro sets and items like Nilfur's Boast never dropped.
-  - Crafted sets and old item versions did drop.
+- **Smart Loot:** 85% of drops are now for your class, with your main stat. Drops used to ignore your class.
+- **Legendaries now come from the game's own drop table.** Firebird's, Raekor's, Marauder's, Inna's, Akkhan's, the Necromancer sets and items like Nilfur's Boast now drop. Crafted sets and old item versions no longer do. The drop pool matches live, except one item where the installed game is a patch newer.
+- Ancestors' Grace is now Hardcore-only, as on live. Season theme items don't drop, since there are no seasons.
+- Six legendaries that DiIiS had disabled are back, because live drops them.
+- Legendary affixes: fixed affixes are applied, primary and secondary counts are right, skill bonuses are for your class, tiers match the item level, and Cooldown Reduction and Area Damage roll again.
+- Drops, Kadala and the cube now share the same item pool.
+- Legendary stats now roll in live's ranges. They were a tier too low.
+- **Ancient items:** 10% of level 70 legendary and set items are now Ancient, with live's higher stat ranges. Primal Ancients are not in yet.
+- Cosmetic items with no stats, such as Conqueror's Shako and the Helm of the Hierarch, no longer drop or come from gambling.
+- Level 70 magic and rare items now only use level 70 bases.
+- Magic and rare items now always drop identified, and legendary and set items always drop unidentified, as on live. An existing `config.mods.json` keeps its old values: set `UnidentifiedDropChances` to 100 and 0 there.
 
-  The pool now matches maxroll's drop data except for one item, where the installed game is a patch newer.
-- Ancestors' Grace is hardcore only, like on live. Season theme items don't drop, since there are no seasons.
-- Six legendaries that DiIiS had flagged as bugged (no reason given) are back, because live drops them. I haven't tested these yet.
-- Legendary affixes:
-  - Fixed affixes are actually applied (Nilfur's has its Int now).
-  - Primary and secondary counts are right.
-  - Skill bonuses are for your class.
-  - Tiers match the item level.
-  - CDR and area damage roll again.
-- Drops, Kadala and the cube all pull from the same pool.
-- Legendary stats roll in live's ranges. They were a tier low before (350-415 Intelligence on boots instead of 416-500).
-- Ancient items: 10% of level 70 legendaries and set items are ancient, with live's higher ranges (550-650 Intelligence on boots). Primal ancients aren't in yet.
-- Cosmetic rewards with no stats (Conqueror's Shako and the rest of that season set, Helm of the Hierarch) don't drop or come from gambling anymore.
-- Level 70 magic and rare items use level 70 bases only. Before, they could get level 60 to 65 bases with less armor or damage.
-- Magic and rare items are always identified, and legendary and set items always drop unidentified, like on live. Before, 5% of magic and rare items came unidentified, and only 30% of legendaries did. An existing `config.mods.json` keeps its old values, so set `UnidentifiedDropChances` to 100 and 0 there.
+## Legendary Powers
 
-### Legendary powers
+**Wizard**
 
-- Wire the remaining equipped Wizard powers: Aquila Cuirass, Stone Gauntlets/Ice Climbers, Hergbrash's Binding, Ashnagarr's Blood Bracer, Stone of Jordan, Convention of Elements, Squirt's Necklace, and Leoric's Crown's helmet-gem multiplier. Add supported buff icons and meter labels; correct channel flat-cost splitting and Ward capacity display/absorption. The [implementation registry](docs/legendary-powers.md) tracks all fourteen audited item powers and Legacy of Dreams, including incomplete/live-unverified behavior.
-- Add the current equipped Etched Sigil's free Energy Twisters and damage bonus. Casts follow channel ticks and the published attack-speed breakpoints, keep the cursor aim, and suppress secondary on-hit procs. The three channels use client formulas for timing and resource cost per tick. Twister damage radii come from game data, and Raging Storm merges one matching twister from the same player. Exact live parity still needs verification; see [implementation, evidence, and remaining work](docs/etched-sigil.md).
-- Add the current equipped Twisted Sword's rolled Energy Twister damage bonus with the 2.7.7 three-stack cap, automatic Raging Storm, and up to five merged casts. Merged tornadoes retain the selected rune and count their contributing casts toward the sword bonus. Wicked Wind's merge damage follows published live measurements. See [evidence, regression checks, and remaining parity work](docs/twisted-sword.md).
-- Add Mantle of Channeling for the three Wizard channels, with the item's damage roll, 25% damage reduction and no startup delay. Correct Twisted Sword/Galvanizing Ward icon slots, Flame Ward's element and reduction, Arcane Torrent's damage ramp, Deflection's stacking shields, Wormhole's single follow-up, and the outdated Astral Presence/Audacity values. See the [selected-rune audit, evidence and remaining Wizard work](docs/wizard-status.md); these changes do not establish complete live parity.
-- Add current Valthek's Rebuke and Ranslor's Folly handlers for equipped and cubed powers: independent Twister damage bonuses, straight travel with the Wicked Wind exception, and periodic lesser-enemy pulls with per-target cooldowns. The combat meter names both multipliers. See [client evidence, regression checks and remaining timing/collision work](docs/twister-cube.md).
+- New equipped powers: Aquila Cuirass, Stone Gauntlets, Ice Climbers, Hergbrash's Binding, Ashnagarr's Blood Bracer, Stone of Jordan, Convention of Elements, Squirt's Necklace and Leoric's Crown, with their buff icons and combat meter labels. Ward capacity and channelled skill costs have been fixed. See the [legendary powers registry](docs/legendary-powers.md).
+- **Etched Sigil:** Now casts its free Energy Twisters and adds its damage bonus, following channel ticks and attack speed breakpoints. See [Etched Sigil](docs/etched-sigil.md).
+- **The Twisted Sword:** Now adds its Energy Twister damage bonus, with the three-stack cap, automatic Raging Storm and up to five merged casts. See [Twisted Sword](docs/twisted-sword.md).
+- **Mantle of Channeling:** Now works for the three Wizard channelled skills. Also fixed: the Twisted Sword and Galvanizing Ward icons, Flame Ward's element and damage reduction, Arcane Torrent's damage ramp, Deflection's stacking shields, Wormhole's single follow-up, and Astral Presence and Audacity's values. See [Wizard status](docs/wizard-status.md).
+- **Valthek's Rebuke** and **Ranslor's Folly** now work, equipped or in the cube. See [Twister cube](docs/twister-cube.md).
 
-### Legendary gems
+## Legendary Gems
 
-- Legacy of Dreams works. While you have no set bonus, each legendary or set item you wear adds 3.75% damage per rank + 1 (375% at rank 99) and 2% damage reduction. From rank 25, ancient items count double. The items add up: 13 ancients at rank 99 give 9750% more damage and 52% less damage taken. It boosts your pets' damage too. The other legendary gems still do nothing.
-- Gem ranks are saved. A socketed gem used to go back to rank 1 after a relog or when you took it out, and an Urshi upgrade on a gem in your bags was lost on relog.
-- Upgrading a gem socketed in equipped jewelry with Urshi works. It used to fail.
-- Greater rift guardians can drop Legacy of Dreams. They only picked from the first 22 gems before.
-- Taking the gems out of an equipped item removes their bonuses right away.
+- **Legacy of Dreams now works.** With no set bonus active, each legendary or set item you wear adds damage and damage reduction, and Ancient items count double from rank 25. It boosts your pets too. Other legendary gems don't do anything yet.
+- Gem ranks are now saved. A socketed gem used to go back to rank 1 after a relog.
+- Upgrading a gem socketed in equipped jewelry with Urshi now works.
+- Greater Rift Guardians can now drop Legacy of Dreams.
+- Removing gems from an equipped item now removes their bonuses right away.
 
-### GM commands
+## Combat Meter
 
-- `!materials [count]` adds every crafting material.
-- `!shards [count]` adds blood shards.
-- `!lootpool <type> [class] [level]` lists which legendaries an item type can roll for a class.
-- `!unlockart [level]` now takes a level.
-- `!item` rolls an item's random affixes for your class. Before, they rolled for no class: any main stat, and never your class's skill bonuses.
-- `!item <name> [amount] ancient` spawns ancient legendaries. Without `ancient`, they aren't.
+- New [combat meter](docs/combat-meter.md) overlay for Windows: shows every hit the server calculates, outgoing and incoming, per player. Press F8 to show or hide it.
+
+## GM Commands
+
+- New: `!materials [count]` adds every crafting material.
+- New: `!shards [count]` adds blood shards.
+- New: `!lootpool <type> [class] [level]` lists which legendaries an item type can roll for a class.
+- `!unlockart` now takes a level.
+- `!item` now rolls an item's affixes for your class, and `!item <name> [amount] ancient` spawns Ancient legendaries.
 - `!item <gem> rank <rank>` spawns a legendary gem at that rank, for example `!item Unique_Gem_023_x1 rank 99` for Legacy of Dreams.
