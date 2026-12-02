@@ -1500,16 +1500,27 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			var startingPoint = world.GetStartingPointById(Destination.StartingPointActorTag);
 			// Out of a side dungeon built from its tileset: the very point beside the portal taken in, as the world
-			// outside can repeat its tag (the Blood Marsh's ladders).
-			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && GeneratorsSystem.SyntheticTilesets.ReturnPoint(World) is { } returnPoint &&
-			    returnPoint.World == world)
-				startingPoint = returnPoint;
-			if (startingPoint == null)
+			// outside can repeat its tag (the Blood Marsh's ladders), or a spot beside it when no point stands close.
+			Vector3D landing = null;
+			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && GeneratorsSystem.SyntheticTilesets.ReturnTo(World) is { } returnSpot &&
+			    returnSpot.World == world)
+			{
+				startingPoint = returnSpot.Point;
+				if (startingPoint == null) landing = returnSpot.Position;
+			}
+			if (startingPoint == null && landing == null)
 				startingPoint = GetSmartStartingPoint(world);
 			// An untagged exit of a generated level (the Halls of Agony to the Butcher's lair): use the world's own entrance.
-			if (startingPoint == null && Destination.StartingPointActorTag == -1)
+			if (startingPoint == null && landing == null && Destination.StartingPointActorTag == -1)
 				startingPoint = world.Actors.Values.OfType<StartingPoint>().OrderBy(sp => sp.SNO != ActorSno._start_location_0).FirstOrDefault();
-			if (startingPoint != null)
+			if (landing != null)
+			{
+				if (world == World) player.Teleport(landing);
+				else player.ChangeWorld(world, landing);
+				foreach (var bounty in World.Game.QuestManager.Bounties)
+					bounty.CheckLevelArea(Destination.DestLevelAreaSNO);
+			}
+			else if (startingPoint != null)
 			{
 				if (SNO == ActorSno._a2dun_zolt_portal_timedevent) //a2 timed event
 				{

@@ -36,23 +36,7 @@ public class TeleportCommand : CommandGroup
             if (@params.Length >= 3 && float.TryParse(@params[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x) &&
                 float.TryParse(@params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y))
             {
-                var spot = new Core.Types.Math.Vector3D(x, y, position.Z);
-                for (var r = 0f; r <= 40f; r += 2.5f)
-                {
-                    var found = false;
-                    var steps = r == 0f ? 1 : (int)(r * 2.5f);
-                    for (var i = 0; i < steps && !found; i++)
-                    {
-                        var a = i * 2 * System.Math.PI / steps;
-                        var at = new Core.Types.Math.Vector3D(x + r * (float)System.Math.Cos(a), y + r * (float)System.Math.Sin(a), 0);
-                        var z = world.GetZForLocation(at, float.NaN);
-                        if (float.IsNaN(z)) continue;
-                        spot = new Core.Types.Math.Vector3D(at.X, at.Y, z);
-                        found = true;
-                    }
-                    if (found) break;
-                }
-                position = spot;
+                position = world.NearestWalkable(x, y, 0f, 40f) ?? new Core.Types.Math.Vector3D(x, y, position.Z);
             }
 
             // As a portal does: show the loading screen while the client loads the new world.

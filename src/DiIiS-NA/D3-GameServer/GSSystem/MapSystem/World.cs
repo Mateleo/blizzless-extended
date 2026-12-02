@@ -1492,6 +1492,25 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return square.Z + scene.Position.Z;
 		}
 
+		/// <summary>The walkable spot nearest (<paramref name="x"/>, <paramref name="y"/>) at least
+		/// <paramref name="minRadius"/> and at most <paramref name="maxRadius"/> away, at its ground height; null when
+		/// there is none.</summary>
+		public Vector3D NearestWalkable(float x, float y, float minRadius, float maxRadius)
+		{
+			for (var r = minRadius; r <= maxRadius; r += 2.5f)
+			{
+				var steps = r == 0f ? 1 : (int)(r * 2.5f);
+				for (var i = 0; i < steps; i++)
+				{
+					var a = i * 2 * Math.PI / steps;
+					var at = new Vector3D(x + r * (float)Math.Cos(a), y + r * (float)Math.Sin(a), 0);
+					var z = GetZForLocation(at, float.NaN);
+					if (!float.IsNaN(z)) return new Vector3D(at.X, at.Y, z);
+				}
+			}
+			return null;
+		}
+
 		[Obsolete("Isn't used anymore")] // made obsolete by @iamdroppy on 28/01/2023
 		public bool CheckRayPath(Vector3D start, Vector3D destination)
 		{

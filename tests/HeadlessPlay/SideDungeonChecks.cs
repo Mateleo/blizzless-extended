@@ -69,26 +69,35 @@ internal static class SideDungeonChecks
                         foreach (var p in w.Portals.Where(p => p.Destination?.WorldSNO == (int)sno))
                             Log.Info($"   into {sno}: {p.SNO} in {w.SNO} at {p.Position}");
                 // Caldeum's roulette portals spawn at random, one at a time: a game may have neither, or the other one.
-                // The abandoned mine and refugee cellars' doors also stand at one of several spots.
+                // The abandoned mine and refugee cellars' doors also stand at one of several spots, and some Blood
+                // Marsh layouts have no way into the bog cave connector.
                 var random = sno is WorldSno.a2dun_portalroulette_a or WorldSno.a2dun_zolt_random_portalroulette_02 or
                     WorldSno.caout_mine_abandoned_cellara or WorldSno.caout_oasis_cellar_d_refugeecellar;
-                if (random && (door == null || !door.Visible || door.Hidden))
+                if ((random || sno == WorldSno.x1_bogcave_random_connector) && (door == null || !door.Visible || door.Hidden))
                 {
                     Log.Info($"   no visible portal into {sno} in this {from}: generated only");
                     continue;
                 }
                 if (!Scenarios.Expect(door != null, $"{from} has a portal into {sno}")) { ok = false; continue; }
-                if (!Enter(s, door, sno, $"{door.SNO} at {door.Position} in {from}", soft: random))
+                // In and out again through a second door of the other kind when there is one: a door with a starting
+                // point beside it (a ladder), and one without (a Blood Marsh cave mouth, whose way out once led back in).
+                bool NearPoint(Portal p) => source.StartingPoints.Any(sp => Distance(sp.Position, p.Position) < 40f);
+                var other = source.Portals.FirstOrDefault(p => p.Destination?.WorldSNO == (int)sno && p.Visible && !p.Hidden &&
+                    NearPoint(p) != NearPoint(door));
+                foreach (var d in other == null ? new[] { door } : new[] { door, other })
                 {
-                    // The plain and chicken roulette portals can stand on one spot, and only one of them answers.
-                    if (!random) ok = false;
-                    continue;
+                    if (!Enter(s, d, sno, $"{d.SNO} at {d.Position} in {from}", soft: random))
+                    {
+                        // The plain and chicken roulette portals can stand on one spot, and only one of them answers.
+                        if (!random) ok = false;
+                        break;
+                    }
+                    var exit = world.Portals.OrderBy(p => Distance(p.Position, player.Position)).FirstOrDefault();
+                    if (!Scenarios.Expect(exit != null, $"{sno} has a portal near the arrival at {player.Position}")) { ok = false; break; }
+                    if (!Enter(s, exit, from, $"{exit.SNO} at {exit.Position} in {sno}")) { ok = false; break; }
+                    ok &= Scenarios.Expect(Distance(player.Position, d.Position) < 50f,
+                        $"the way back out of {sno} lands beside the portal taken in ({Distance(player.Position, d.Position):0} from it)");
                 }
-                var exit = world.Portals.OrderBy(p => Distance(p.Position, player.Position)).FirstOrDefault();
-                if (!Scenarios.Expect(exit != null, $"{sno} has a portal near the arrival at {player.Position}")) { ok = false; continue; }
-                if (!Enter(s, exit, from, $"{exit.SNO} at {exit.Position} in {sno}")) { ok = false; continue; }
-                ok &= Scenarios.Expect(Distance(player.Position, door.Position) < 50f,
-                    $"the way back out of {sno} lands beside the portal taken in ({Distance(player.Position, door.Position):0} from it)");
             }
         }
         return ok;

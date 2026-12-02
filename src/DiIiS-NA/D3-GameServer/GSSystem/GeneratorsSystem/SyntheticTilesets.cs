@@ -158,10 +158,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return best;
 		}
 
-		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, StartingPoint> returnPoints = new();
+		/// <summary>Where the way out of a side dungeon lands: the starting point beside the portal taken in, or, when
+		/// none stands close (the Blood Marsh's cave mouths), a walkable spot beside that portal.</summary>
+		public sealed record ReturnSpot(World World, StartingPoint Point, Core.Types.Math.Vector3D Position);
 
-		/// <summary>The starting point beside the portal the hero last took into <paramref name="dungeon"/>.</summary>
-		public static StartingPoint ReturnPoint(World dungeon) => returnPoints.TryGetValue(dungeon, out var point) ? point : null;
+		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, ReturnSpot> returnSpots = new();
+
+		/// <summary>Where the way out of <paramref name="dungeon"/> lands, after the hero took a portal into it.</summary>
+		public static ReturnSpot ReturnTo(World dungeon) => returnSpots.TryGetValue(dungeon, out var spot) ? spot : null;
 
 		/// <summary>Back out at a loaded portal that leads in, until the hero takes one (<see cref="Through"/>).
 		/// Null when no loaded world has such a portal.</summary>
@@ -170,17 +174,20 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			.SelectMany(w => w.Portals.Where(p => p.Destination?.WorldSNO == (int)world))
 			.Select(p => Through(p, null)).FirstOrDefault(d => d != null);
 
-		/// <summary>Back out at this portal: its world, its scene's level area, and the starting point beside it.
-		/// Null when it has none close by.</summary>
+		/// <summary>Back out at this portal: its world, its scene's level area, and the starting point beside it, else
+		/// a walkable spot beside it (untagged). Null when it has neither close by.</summary>
 		public static ResolvedPortalDestination Through(Portal portal, World dungeon)
 		{
 			static float Distance(Actor a, Actor b) => ActorSystem.Movement.MovementHelpers.GetDistance(a.Position, b.Position);
 			var point = portal.World.StartingPoints.Where(sp => Distance(sp, portal) < 40f)
 				.OrderBy(sp => Distance(sp, portal)).FirstOrDefault();
-			if (point == null) return null;
-			if (dungeon != null) returnPoints.AddOrUpdate(dungeon, point);
+			// A cave mouth has no starting point near it. Left without a way back, the dungeon's exits fell through to
+			// SmartExitGenerate, which picks the hero's own world: the way out of the bog cave connector led back into it.
+			var position = point?.Position ?? portal.World.NearestWalkable(portal.Position.X, portal.Position.Y, 5f, 40f);
+			if (position == null) return null;
+			if (dungeon != null) returnSpots.AddOrUpdate(dungeon, new ReturnSpot(portal.World, point, position));
 			var area = portal.CurrentScene?.Specification?.SNOLevelAreas?.FirstOrDefault(a => a != -1) ?? -1;
-			return new ResolvedPortalDestination { WorldSNO = (int)portal.World.SNO, DestLevelAreaSNO = area, StartingPointActorTag = point.TargetId };
+			return new ResolvedPortalDestination { WorldSNO = (int)portal.World.SNO, DestLevelAreaSNO = area, StartingPointActorTag = point?.TargetId ?? -1 };
 		}
 	}
 }
