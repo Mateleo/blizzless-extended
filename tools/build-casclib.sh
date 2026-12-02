@@ -24,7 +24,8 @@ if ! grep -qE 'typedef DWORD\s+\* LPDWORD;' "$casc/src/CascPort.h"; then
 fi
 
 build="$repo/external/casclib-build"
-cmake -S "$casc" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCASC_BUILD_SHARED_LIB=ON -DCASC_BUILD_STATIC_LIB=OFF -Wno-dev -Wno-deprecated >/dev/null
+cmake -S "$casc" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCASC_BUILD_SHARED_LIB=ON -DCASC_BUILD_STATIC_LIB=OFF \
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -Wno-dev -Wno-deprecated >/dev/null
 cmake --build "$build" -j "$(nproc)" >/dev/null
 cp -f "$(readlink -f "$build/libcasc.so")" "$repo/src/DiIiS-NA/libs/libCascLib.so"
 echo "built src/DiIiS-NA/libs/libCascLib.so"
