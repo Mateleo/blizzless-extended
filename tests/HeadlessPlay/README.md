@@ -59,6 +59,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `assets` | 0 | Development: lists game-data assets (`ASSET_GROUP`, default `Scene`; `ASSET_MATCH` regex). Worlds also show their scene list and DRLG tiles; `ITEMTYPES=1` lists item types with their body slots |
 | `login` | 0 | The REST login endpoint accepts an address in any case (#39) and answers a login post without a body, or with a truncated one, with 400 (#25) |
 | `depot` | 0 | Every content handle the server gives out (achievements, rich presence, profanity filter) carries a `proto_url` that, expanded as the 2.8.0 client does, is a URL on the REST listener answering the file whose sha256 is the handle hash; the server loads the same achievements table (#104) |
+| `bountyach` | 1 | Five bounties completed in Adventure Mode: each advances every bounty-count achievement by one and the bounty criteria 3367569 by one, only the 5-bounty achievements are earned, and the counts are the same after reloading from the database (#23) |
 | `autoplay` | `--autoplay-bots` (1) | Diagnostic, not in the gate: play the campaign from the quest data until `--autoplay-until <quest>`; see below |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save

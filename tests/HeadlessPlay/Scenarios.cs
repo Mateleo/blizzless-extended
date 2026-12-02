@@ -57,6 +57,7 @@ public static class Scenarios
         ["questmarkers"] = QuestMarkerChecks.Run,
         ["portaldest"] = PortalDestinationChecks.Run,
         ["advwaypoints"] = AdventureWaypointChecks.Run,
+        ["bountyach"] = BountyAchievementChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);

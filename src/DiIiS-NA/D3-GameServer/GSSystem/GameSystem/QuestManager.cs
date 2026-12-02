@@ -1089,8 +1089,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 							.Build()
 							).Build()
 				});
-				// Adding the criterion!
-				player.GrantCriteria(3367569);
+				// The bounty criteria counts every bounty, so it skips Player.GrantCriteria, which reports a criteria once a game (#23).
+				GameServer.ClientSystem.GameServer.GSBackend.GrantCriteria(player.Toon.GameAccount.PersistentID, 3367569);
 				// Increase for the completion of the assignment.
 				player.UpdateExp((int)xpReward);
 				player.Inventory.AddGoldAmount((int)goldReward);
