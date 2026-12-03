@@ -2,14 +2,24 @@
 
 **Blizzless Extended** is a fork of [Blizzless DiIiS](https://github.com/blizzless/blizzless-diiis), the open-source Diablo III server, which targets the 2.7.4.84161 client. These notes list everything that has changed since upstream. All credit for the original server goes to the DiIiS developers.
 
-The work comes in two versions:
+The work comes in these versions:
 
+- **[Patch 1.1.0](#patch-110)**, not yet released: friends see what you are doing.
 - **[Patch 1.0.0](#patch-100)**, Blizzless Extended: Linux and Docker, the whole campaign made playable, multiplayer, adventure mode, loot and combat fixes, and the test bots.
 - **[Patch 0.1.0](#patch-010-from-noxeramas-fork)**, [Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis), the fork this one started from: the move to the 2.8.0 client and .NET 10, the generated certificate, the first loot, crafting, Kanai's Cube and Wizard work.
 
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 1.1.0
+
+## Friends
+
+- **Status lines are back.** Your friends list now shows what each friend is doing, as the game showed it on Battle.net: "Torment I - Act I - The Fallen Star", "Master - In Town", "Torment VI - Nephalem Rift" or "Greater Rift Level 70", next to their hero. The server now hands out the text for these lines, which Blizzard no longer serves (#107).
+- A friend who logs in after you now sees your current status right away, not only when it next changes.
 
 ---
 

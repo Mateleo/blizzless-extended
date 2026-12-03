@@ -1064,12 +1064,18 @@ public class GameAccount : PersistentRPCObject
 
     private BattleClient _loggedInClient;
 
+    // The client's rich presence fields (BNet, GameAccount, 8), by field id: the status line friends see.
+    // Kept so that a friend who subscribes later gets the current line, not only later changes.
+    private readonly Dictionary<ulong, Field> _richPresence = new();
+
     public BattleClient LoggedInClient
     {
         get => _loggedInClient;
         set
         {
             _loggedInClient = value;
+            if (value == null)
+                lock (_richPresence) _richPresence.Clear();
 
             GameAccountStatusField.Value = IsOnline;
 
@@ -1202,6 +1208,9 @@ public class GameAccount : PersistentRPCObject
         operationList.Add(JoinPermissionField.GetFieldOperation());
         operationList.Add(CallToArmsField.GetFieldOperation());
         operationList.Add(ActivityField.GetFieldOperation());
+        lock (_richPresence)
+            operationList.AddRange(_richPresence.Values.Select(field =>
+                FieldOperation.CreateBuilder().SetOperation(FieldOperation.Types.OperationType.SET).SetField(field).Build()));
         return operationList;
     }
 
@@ -1362,6 +1371,8 @@ public class GameAccount : PersistentRPCObject
                 else if (field.Key.Group == 2 && field.Key.Field == 8) // RichPresence
                 {
                     returnField.SetValue(field.Value);
+                    lock (_richPresence) _richPresence[field.Key.UniqueId] = field;
+                    LogRichPresence(field);
                 }
                 else if (field.Key.Group == 2 && field.Key.Field == 10) // AFK
                 {
@@ -1380,6 +1391,19 @@ public class GameAccount : PersistentRPCObject
         //We only update subscribers on fields that actually change values.
         return returnField;
     }
+
+    // One rich presence field: its index is the field id (0 = the line in stream rprs, 0x7000N = a value)
+    // and its value a localization key {program, stream, localization_id} that friends' clients look up.
+    private void LogRichPresence(Field field)
+    {
+        if (!field.Value.HasMessageValue) return;
+        var key = RichPresenceLocalizationKey.ParseFrom(field.Value.MessageValue);
+        Logger.Debug("{0} set RichPresence 0x{1:X}: stream {2}, localization_id {3}", this, field.Key.UniqueId,
+            FourCC(key.Stream), key.LocalizationId);
+    }
+
+    private static string FourCC(uint value) =>
+        new(new[] { (char)(value >> 24), (char)(value >> 16 & 0xFF), (char)(value >> 8 & 0xFF), (char)(value & 0xFF) });
 
     private void DoClear(Field field)
     {

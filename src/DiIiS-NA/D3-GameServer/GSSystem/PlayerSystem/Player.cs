@@ -105,6 +105,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public bool LevelingBoosted { get; set; }
 
     public int PreSceneId = -1;
+    private int _trickleLevelArea = -1;
 
     public List<Actor> NecromancerSkeletons = new() { };
     public bool ActiveSkeletons = false;
@@ -2706,6 +2707,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         Logger.WarnException(e, "questEvent()");
                     }
             }
+            if (levelArea != _trickleLevelArea)
+            {
+                _trickleLevelArea = levelArea;
+                SendOwnTrickle(levelArea);
+            }
             // Reset resurrection charges on zone change
             // TODO: do not reset charges on reentering the same zone
             Attributes[GameAttributes.Corpse_Resurrection_Charges] = GameModsConfig.Instance.Health.ResurrectionCharges;
@@ -2716,6 +2722,27 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
 
         LastMovementTick = World.Game.TickCounter;
+    }
+
+    /// <summary>
+    /// The player's own trickle (map info) for the level area they just entered. In Adventure Mode the client sets
+    /// its rich presence from it: in town, in adventure, in a rift, or the greater rift level (#107). Its handler
+    /// takes only trickle types 1, 3 and 6 and only the local player's own (matched by player index).
+    /// </summary>
+    private void SendOwnTrickle(int levelArea)
+    {
+        var maxHealth = Attributes[GameAttributes.Hitpoints_Max_Total];
+        InGameClient?.SendMessage(new TrickleMessage
+        {
+            ActorId = DynamicID(this),
+            ActorSNO = (int)SNO,
+            WorldLocation = new WorldPlace { WorldID = World.GlobalID, Position = Position },
+            PlayerIndex = PlayerIndex,
+            LevelAreaSNO = levelArea,
+            HealthPercent = maxHealth > 0 ? Attributes[GameAttributes.Hitpoints_Cur] / maxHealth : 1f,
+            TrickleInfoType = 1,
+            TieredRiftRank = World.Game.NephalemGreater ? World.Game.NephalemGreaterLevel + 1 : null,
+        });
     }
 
     private void OnCancelChanneledSkill(GameClient client, CancelChanneledSkillMessage message)
