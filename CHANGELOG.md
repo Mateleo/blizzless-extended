@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 1.1.0](#patch-110)**, not yet released: friends see what you are doing.
+- **[Patch 1.1.0](#patch-110)**: your friends list shows what each friend is doing again.
 - **[Patch 1.0.0](#patch-100)**, Blizzless Extended: Linux and Docker, the whole campaign made playable, multiplayer, adventure mode, loot and combat fixes, and the test bots.
 - **[Patch 0.1.0](#patch-010-from-noxeramas-fork)**, [Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis), the fork this one started from: the move to the 2.8.0 client and .NET 10, the generated certificate, the first loot, crafting, Kanai's Cube and Wizard work.
 
@@ -15,6 +15,8 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ---
 
 # Patch 1.1.0
+
+*December 3, 2026*
 
 ## Friends
 
