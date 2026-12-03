@@ -5,7 +5,9 @@ using var writer = new StringWriter();
 AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
 {
     Ansi = AnsiSupport.No,
-    Out = new AnsiConsoleOutput(writer)
+    Out = new AnsiConsoleOutput(writer),
+    // Spectre detects CI hosts (GITHUB_ACTIONS and others) and turns colours back on; the checks compare plain text.
+    Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false }
 });
 
 var logger = new ConsoleTarget(Logger.Level.Trace, Logger.Level.Fatal, false, "HH:mm:ss");
