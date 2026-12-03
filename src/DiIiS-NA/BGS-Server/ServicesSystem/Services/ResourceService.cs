@@ -19,10 +19,14 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		// the files' sha256, sent as the raw 32 bytes: the client fills ${hash} in proto_url only from a
 		// 32-byte hash.
 		public const string ProfanityFilterHash = "06cd1b9a6ec580e4cff7b042a053190759c3a1454bc79dbb6d3eff2cb4168b61"; // BNet pfty
-		public const string RichPresenceHash = "8f9d8409ea441140e5676823ba867ec56cb2d3d4df6fc187ba46cbd2855ef799";   // D3 rprs
+		// Rich presence streams: the status line friends see ("Torment I - Act I - The Fallen Star"). Blizzard's
+		// depot no longer has them; tools/rich-presence.py writes these enUS files and prints their hashes.
+		public const string RichPresenceHash = "060ab239a47be6943a3583bb7b5b00197e866701e260329ec2eb6fea3c241f6c"; // D3 rprs, the lines
+		public const string DifficultyHash = "9d2d6d6f39ce243fcdb00510957d6d22e87252cfe25347b22b4d190024fcdd9e";   // D3 hlvl, difficulty names
+		public const string ActsHash = "0a802e65a99fc3b81fd4e9eabd3a13ed5a4f7613efa6fcc5503bf8a551c561ec";         // D3 acts, act names
+		public const string QuestsHash = "c442d67f4bf003675a51295687959ff096d5b353cd1c7f719b1f19682e1f6b98";       // D3 ques, campaign quest names
+		public const string RiftLevelsHash = "fa4451795dd5ff2fcae95b6eaa75d2c87aa6a12d2f042df46e4c86084bb8076a";   // D3 rlvl, greater rift levels
 		// No longer on Blizzard's depot and never requested by the 2.8.0 client; kept so the answer stays the same.
-		const string AvailableActsHash = "bd9e8fc323fe1dbc1ef2e0e95e46355953040488621933d0685feba5e1163a25";
-		const string AvailableQuestsHash = "9303df8f917e2db14ec20724c04ea5d2af4e4cb6c72606b67a262178b7e18104";
 		const string D3ProfanityFilterHash = "de1862793fdbabb6eb1edec6ad1c95dd99e2fd3fc6ca730ab95091d694318a24";
 
 		/// <summary>The content handle for a program's stream, or null when the stream is unknown.</summary>
@@ -34,9 +38,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				return null;
 			var hash = stream switch
 			{
-				0x61637473 => AvailableActsHash,   // acts - Available Acts
-				0x71756573 => AvailableQuestsHash, // ques - Available Quests
-				0x72707273 => RichPresenceHash,    // rprs - RichPresence
+				0x72707273 => RichPresenceHash,    // rprs - rich presence lines
+				0x686C766C => DifficultyHash,      // hlvl
+				0x61637473 => ActsHash,            // acts
+				0x71756573 => QuestsHash,          // ques
+				0x726C766C => RiftLevelsHash,      // rlvl
 				0x61706674 => D3ProfanityFilterHash, // apft - ProfanityFilter
 				_ => null,
 			};
