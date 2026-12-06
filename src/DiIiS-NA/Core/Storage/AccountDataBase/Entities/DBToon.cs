@@ -30,6 +30,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int CurrentAct { get; set; }
 		public virtual int CurrentQuestId { get; set; }
 		public virtual int CurrentQuestStepId { get; set; }
+		public virtual int CampaignResetCount { get; set; }
 		public virtual int CurrentDifficulty { get; set; }
 		public virtual DBGameAccount DBGameAccount { get; set; }
 		public virtual int TimePlayed { get; set; }

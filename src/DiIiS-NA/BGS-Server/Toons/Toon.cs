@@ -135,8 +135,9 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		public IntPresenceField HighestUnlockedAct =
-			new IntPresenceField(FieldKeyHelper.Program.D3, FieldKeyHelper.OriginatingClass.Hero, 6, 0, 3000);
+		public IntPresenceField HighestUnlockedAct =>
+			new IntPresenceField(FieldKeyHelper.Program.D3, FieldKeyHelper.OriginatingClass.Hero, 6, 0,
+				DbToon.CampaignResetCount == 0 ? 3000 : HighestCampaignAct(ReadCampaignHistory()));
 
 		public IntPresenceField HeroParagonLevelField
 		{
@@ -772,6 +773,51 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
+		public void ResetCampaignProgress()
+		{
+			var dbToon = DbToon;
+			lock (dbToon)
+			{
+				using var session = Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
+				using var transaction = session.BeginTransaction();
+				var persisted = session.Get<DBToon>(PersistentID, NHibernate.LockMode.Upgrade);
+				var campaignHistory = session.QueryOver<DBQuestHistory>()
+					.Where(h => h.DBToon.Id == PersistentID)
+					.WhereRestrictionOn(h => h.QuestId).IsIn(_allQuests)
+					.List();
+				foreach (var quest in campaignHistory)
+					session.Delete(quest);
+
+				persisted.CurrentAct = 0;
+				persisted.CurrentQuestId = 87700;
+				persisted.CurrentQuestStepId = -1;
+				persisted.CampaignResetCount++;
+				persisted.Settings = Settings.ToBuilder().SetLastPlayedMode(0).Build().ToByteArray();
+				session.Update(persisted);
+				transaction.Commit();
+
+				dbToon.CurrentAct = persisted.CurrentAct;
+				dbToon.CurrentQuestId = persisted.CurrentQuestId;
+				dbToon.CurrentQuestStepId = persisted.CurrentQuestStepId;
+				dbToon.CampaignResetCount = persisted.CampaignResetCount;
+				dbToon.Settings = persisted.Settings;
+			}
+		}
+
+		private IEnumerable<DBQuestHistory> ReadCampaignHistory() =>
+			DBSessions.SessionQueryWhere<DBQuestHistory>(h => h.DBToon.Id == PersistentID)
+				.Where(h => _allQuests.Contains(h.QuestId));
+
+		private static int HighestCampaignAct(IEnumerable<DBQuestHistory> history)
+		{
+			var completedQuests = history.Where(h => h.isCompleted).Select(h => h.QuestId).ToHashSet();
+			if (completedQuests.Contains(114901)) return 400;
+			if (completedQuests.Contains(101758)) return 300;
+			if (completedQuests.Contains(57339)) return 200;
+			if (completedQuests.Contains(136656)) return 100;
+			return 0;
+		}
+
 		/// <summary>
 		/// Toon digest.
 		/// </summary>
@@ -804,7 +850,19 @@ namespace DiIiS_NA.LoginServer.Toons
 					.SetLastPlayedQuestStep(dbToon.CurrentQuestStepId)
 					.SetTimePlayed((uint)dbToon.TimePlayed);
 
-				if (!IsHardcore)
+				if (dbToon.CampaignResetCount > 0)
+				{
+					var history = ReadCampaignHistory().ToList();
+					digest.SetHighestUnlockedAct(HighestCampaignAct(history));
+					foreach (var entry in history)
+					{
+						var quest = D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(entry.QuestId);
+						if (!entry.isCompleted)
+							quest.SetHighestPlayedQuestStep(entry.QuestStep);
+						digest.AddQuestHistory(quest);
+					}
+				}
+				else if (!IsHardcore)
 				{
 					foreach (var quest in _allQuests)
 					{

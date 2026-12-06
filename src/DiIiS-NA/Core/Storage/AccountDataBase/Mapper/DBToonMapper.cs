@@ -31,6 +31,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.CurrentAct);
 			Map(e => e.CurrentQuestId);
 			Map(e => e.CurrentQuestStepId);
+			Map(e => e.CampaignResetCount).Not.Nullable().Default("0");
 			Map(e => e.CurrentDifficulty);
 			Map(e => e.Flags);
 			Map(e => e.Level);

@@ -40,6 +40,7 @@ public static class Scenarios
         ["reveal"] = Reveal,
         ["revealstress"] = RevealStress,
         ["questresume"] = QuestResume,
+        ["campaignreset"] = CampaignResetChecks.Run,
         ["act1"] = ActOne.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,

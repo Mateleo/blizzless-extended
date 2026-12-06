@@ -335,9 +335,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             attr2.SetName("CustomMessage2");
                             builder.AddAttribute(attr2);
                             break;
-                        case 27: //GetAchievementsInfo
-                            //ByteString ClearActsResponse = ClearMissions(Client.Connect, request.GetAttribute(2).Value.MessageValue);
-                            //attr.SetValue(Variant.CreateBuilder().SetMessageValue(ClearActsResponse));
+                        case 27: // ResetHeroStoryProgress
+                            var reset = ResetStoryProgress(((HandlerController)controller).Client,
+                                request.GetAttribute(2).Value.MessageValue);
+                            if (reset != null)
+                                attr.SetValue(Variant.CreateBuilder().SetMessageValue(reset));
                             break;
                         case 29: //Set Cosmetic
                             ByteString Current1 = SetCollection(((HandlerController)controller).Client,
@@ -4587,10 +4589,28 @@ challenge_end_time_unix_seconds: 1583200800
             return response.Build().ToByteString();
         }
 
-        private ByteString ClearMissions(BattleClient client, ByteString data)
+        private ByteString ResetStoryProgress(BattleClient client, ByteString data)
         {
-            var request = ResetHeroStoryProgress.ParseFrom(data);
-            return request.ToByteString();
+            try
+            {
+                var request = ResetHeroStoryProgress.ParseFrom(data);
+                var toon = request.HasHeroId ? ToonManager.GetToonByLowId(request.HeroId) : null;
+                if (toon == null || toon.DbToon.Deleted ||
+                    toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
+                    return null;
+
+                var gameClient = client.InGameClient;
+                if (gameClient?.Game?.Players.ContainsKey(gameClient) == true)
+                    return null;
+
+                toon.ResetCampaignProgress();
+                return HeroDigestListResponse.CreateBuilder().AddDigestList(toon.Digest).Build().ToByteString();
+            }
+            catch (Exception ex)
+            {
+                Logger.WarnException(ex, "Could not reset hero story progress.");
+                return null;
+            }
         }
 
         private static byte[] StringToByteArray(string hex)

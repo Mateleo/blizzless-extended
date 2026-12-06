@@ -855,25 +855,34 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Game.BroadcastPlayers((client, player) =>
 			{
 				var dbToon = player.Toon.DbToon;
+				int campaignResetCount;
 				lock (dbToon)
 				{
 					dbToon.CurrentAct = act;
 					dbToon.CurrentQuestId = quest;
 					dbToon.CurrentQuestStepId = step;
+					campaignResetCount = dbToon.CampaignResetCount;
 				}
 
 				Game.GameDbSession.Enqueue(session =>
 				{
-					lock (dbToon) session.Update(dbToon);
-					var history = session.QueryOver<DBQuestHistory>()
-						.Where(h => h.DBToon.Id == dbToon.Id && h.QuestId == quest).List().FirstOrDefault();
-					if (history == null)
-						session.Insert(new DBQuestHistory { DBToon = dbToon, QuestId = quest, QuestStep = step });
-					else if (completedSteps.Contains(history.QuestStep))
+					lock (dbToon)
 					{
-						history.QuestStep = step;
-						if (questCompleted) history.isCompleted = true;
-						session.Update(history);
+						// A save queued before Reset Quests must not recreate old history.
+						if (dbToon.CampaignResetCount != campaignResetCount) return;
+
+						session.Update(dbToon);
+						var history = session.QueryOver<DBQuestHistory>()
+							.Where(h => h.DBToon.Id == dbToon.Id && h.QuestId == quest).List().FirstOrDefault();
+						if (history == null)
+							session.Insert(new DBQuestHistory
+								{ DBToon = dbToon, QuestId = quest, QuestStep = step, isCompleted = questCompleted });
+						else if (questCompleted || completedSteps.Contains(history.QuestStep))
+						{
+							history.QuestStep = step;
+							if (questCompleted) history.isCompleted = true;
+							session.Update(history);
+						}
 					}
 				});
 			});
