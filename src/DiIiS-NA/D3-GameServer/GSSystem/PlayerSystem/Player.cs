@@ -3160,15 +3160,22 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         TimedActions.Add(TickTimer.WaitSeconds(World.Game, seconds, onTimeout));
     }
 
+    private bool _afkDisconnected;
+
     private bool DisconnectIdle()
     {
         if (!GameServerConfig.Instance.AfkDisconnect || InGameClient.Game.TickCounter - LastMovementTick <= 54000)
             return false;
 
+        // Update() keeps running until the client is actually gone, so kick only once instead of sending the close
+        // message on every tick (#116).
+        if (_afkDisconnected)
+            return true;
+
+        _afkDisconnected = true;
         Logger.Warn($"Player $[underline white]${Name}$[/]$ disconnected for being AFK.");
         Opcodes.CloseGameMessage.SendTo(InGameClient);
         return true;
-
     }
 
     /// <summary>
@@ -3719,6 +3726,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private bool _motdSent;
     public override void OnEnter(World world)
     {
+        // Entering a world counts as the player having just moved: a player joining a game that is already older
+        // than the AFK timeout must not be kicked on their first tick, and the passives that read this tick must
+        // not see a huge "time since move" either (#116).
+        LastMovementTick = world.Game.TickCounter;
+
         world.Reveal(this);
         Unreveal(this);
 
