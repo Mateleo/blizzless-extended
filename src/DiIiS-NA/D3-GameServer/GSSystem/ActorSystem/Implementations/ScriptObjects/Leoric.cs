@@ -4,6 +4,7 @@ using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
@@ -18,8 +19,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		}
 
 
+		/// <summary>The quest range of the Adventure Mode throne; see <see cref="OnReveal"/>.</summary>
+		private const int AdventureModeQuestRange = 312431;
+
 		protected override bool OnReveal(Player player)
 		{
+			// The crypt holds two thrones on the same spot: the campaign's (quest range 176864) and Adventure Mode's
+			// (312431). Adventure Mode reveals every gizmo whatever its quest range, so both showed: each raised its own
+			// Skeleton King, and the one left targetable caught every click around the dais.
+			if (World.Game.CurrentAct == 3000 && _questRange != null && _questRange.Header.SNOId != AdventureModeQuestRange)
+				return false;
+
 			if (!base.OnReveal(player))
 				return false;
 
@@ -34,8 +44,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			return true;
 		}
 
+		private int _rising;
+
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
+			// Each use of the throne queued its own rise: a second click queued a second one, which threw once the
+			// first had removed the throne.
+			if (Interlocked.Exchange(ref _rising, 1) != 0) return;
 			base.OnTargeted(player, message);
 			this.PlayAnimation(5, AnimationSno.skeletonking_spawn_from_throne, 1f);
 
@@ -48,11 +63,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			Attributes[GameAttributes.Operatable_Story_Gizmo] = status;
 			Attributes[GameAttributes.Disabled] = !status;
 			Attributes[GameAttributes.Immunity] = !status;
-			Attributes.BroadcastChangedIfRevealed();
-
+			// Mark the throne used, as every other operated gizmo does: without it the hero stood stuck at the throne
+			// until it was removed 16 seconds later, as Leoric rose.
+			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
+			Attributes[GameAttributes.Gizmo_State] = 1;
 			Attributes.BroadcastChangedIfRevealed();
 			var ListenerKingSkeletons = Task.Delay(16000).ContinueWith(delegate {
-				World.SpawnMonster(ActorSno._skeletonking, Position);
+				var world = World;
+				if (world == null) return; // the game ended while Leoric was rising
+				world.SpawnMonster(ActorSno._skeletonking, Position);
 				Destroy();
 			});
 		}
