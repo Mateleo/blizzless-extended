@@ -149,7 +149,7 @@ public class GameAccount : PersistentRPCObject
         3, 0, Owner.BattleTagName);
 
     public StringPresenceField BattleTagField => new(FieldKeyHelper.Program.BNet,
-        FieldKeyHelper.OriginatingClass.GameAccount, 5, 0, Owner.BattleTag);
+        FieldKeyHelper.OriginatingClass.GameAccount, 5, 0, Owner.BattleTagRaw);
 
     public StringPresenceField GameAccountNameField => new(FieldKeyHelper.Program.BNet,
         FieldKeyHelper.OriginatingClass.GameAccount, 6, 0, Owner.BnetEntityId.Low.ToString() + "#1");
@@ -1517,7 +1517,7 @@ public class GameAccount : PersistentRPCObject
                 //S2 = 21298,
                 //WoW = 5730135,
                 else if (queryKey.Group == 2 && queryKey.Field == 5) // BattleTag
-                    field.SetValue(bgs.protocol.Variant.CreateBuilder().SetStringValue(Owner.BattleTag).Build());
+                    field.SetValue(bgs.protocol.Variant.CreateBuilder().SetStringValue(Owner.BattleTagRaw).Build());
                 else if (queryKey.Group == 2 && queryKey.Field == 7) // DBAccount.EntityId
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetEntityIdValue(Owner.BnetEntityId).Build());
                 else if (queryKey.Group == 2 && queryKey.Field == 10) // AFK

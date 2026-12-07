@@ -88,7 +88,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			this.Roles = new List<Role>();
 			AddRoles(roles);
 			this.Info = MemberAccountInfo.CreateBuilder()
-				.SetBattleTag(account.Owner.BattleTag)
+				.SetBattleTag(account.Owner.BattleTagRaw)
 				.Build();
 		}
 

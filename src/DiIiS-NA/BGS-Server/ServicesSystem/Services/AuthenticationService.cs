@@ -201,7 +201,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 var complete = LogonResult.CreateBuilder()
                     .SetAccountId(((HandlerController)controller).Client.Account.BnetEntityId)
                     .SetEmail(((HandlerController)controller).Client.Account.Email)
-                    .SetBattleTag(((HandlerController)controller).Client.Account.BattleTag)
+                    .SetBattleTag(((HandlerController)controller).Client.Account.BattleTagRaw)
                     .AddAvailableRegion(1)
                     .SetConnectedRegion(1)
                     .SetGeoipCountry("RU")

@@ -72,7 +72,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				return;
 			}
 
-			if (friendRequest.TargetBattleTag == (((HandlerController) controller).Client).Account.BattleTag)
+			// The client may echo back the decorated tag it was shown (#113), so compare plain tags.
+			if (string.Equals(AccountManager.StripBattleTagMarkup(friendRequest.TargetBattleTag),
+				(((HandlerController) controller).Client).Account.BattleTagRaw, StringComparison.OrdinalIgnoreCase))
 			{
 				(((HandlerController) controller).Status) = 317202;
 				done(response.Build());
@@ -200,7 +202,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				var friend = AccountManager.GetAccountByPersistentID(dbidFriend);
 				var resp = FriendOfFriend.CreateBuilder()
 					.SetAccountId(EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.AccountId).SetLow(dbidFriend))
-					.SetBattleTag(friend.BattleTag)
+					.SetBattleTag(friend.BattleTagRaw)
 					.SetFullName(friend.BattleTagName)
 					.SetPrivileges(384)
 					.AddRole(1);

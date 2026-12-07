@@ -48,7 +48,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     level.SetCountry("RUS");
                     level.SetPreferredRegion(1);
                     level.SetFullName("Name LastName");
-                    level.SetBattleTag(((HandlerController) controller).Client.Account.BattleTag);
+                    level.SetBattleTag(((HandlerController) controller).Client.Account.BattleTagRaw);
                     level.SetAccountPaidAny(true);
                     level.SetEmail(((HandlerController) controller).Client.Account.Email).SetHeadlessAccount(false);
 

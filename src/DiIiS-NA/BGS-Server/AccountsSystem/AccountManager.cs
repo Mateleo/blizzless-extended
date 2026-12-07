@@ -152,23 +152,28 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			}
 		}
 
+		/// <summary>
+		/// Strips the display markup (<c>{icon:bnet} </c>, <c>{c_epic}...{/c}</c>) that
+		/// <see cref="Account.BattleTagName"/> adds, so a decorated tag still resolves to its account.
+		/// </summary>
+		public static string StripBattleTagMarkup(string battleTag)
+		{
+			if (string.IsNullOrWhiteSpace(battleTag)) return string.Empty;
+			return Regex.Replace(battleTag, @"\s*?{[^}]+}\s*?", string.Empty).Trim();
+		}
+
 		public static Account GetAccountByBattletag(string battletag)
 		{
-			string[] tagparts = battletag.Split(new[] { '#' }, StringSplitOptions.RemoveEmptyEntries);
-			int taghash = Convert.ToInt32(tagparts[1], 10);
+			// Accept the plain Name#1234 identifier and defensively strip any display markup the
+			// client echoed back from the Add Friend dialog (#113).
+			string[] tagparts = StripBattleTagMarkup(battletag).Split(new[] { '#' }, StringSplitOptions.RemoveEmptyEntries);
+			if (tagparts.Length != 2 || !int.TryParse(tagparts[1], out int taghash))
+			{
+				Logger.Warn($"$[olive]$GetAccountByBattleTag(\"{battletag})$[/]$ is not a valid BattleTag!");
+				return null;
+			}
+			tagparts[0] = tagparts[0].Trim();
 
-			// remove everything inside the brackets and empty spaces in tagparts[0] using regex
-			tagparts[0] = Regex.Replace(tagparts[0], @"\s*?{[^}]+}\s*?", string.Empty).Trim();
-			tagparts[0] = Regex.Replace(tagparts[0], @"\s*?", string.Empty).Trim();
-			
-			// if (tagparts[0].StartsWith(" {icon"))
-			// 	tagparts[0] = tagparts[0].Substring(13);
-			// //Logger.Debug("trying GetAccountByBattletag {0}", battletag);
-			// if (tagparts[0].StartsWith("{c_legendary"))
-			// {
-			// 	tagparts[0] = tagparts[0].Substring(13);
-			// 	tagparts[0] = tagparts[0].Split('{')[0];
-			// }
 			List<DBAccount> dbAcc = DBSessions.SessionQueryWhere<DBAccount>(dba => dba.BattleTagName == tagparts[0] && dba.HashCode == taghash);
 			if (dbAcc.Count == 0)
 			{

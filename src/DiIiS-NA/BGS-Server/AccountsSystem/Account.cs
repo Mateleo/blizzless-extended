@@ -63,7 +63,7 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		{
 			get
 			{
-				var val = new StringPresenceField(FieldKeyHelper.Program.BNet, FieldKeyHelper.OriginatingClass.Account, 4, 0, BattleTagName + "#" + HashCode.ToString("D4"));
+				var val = new StringPresenceField(FieldKeyHelper.Program.BNet, FieldKeyHelper.OriginatingClass.Account, 4, 0, BattleTagRaw);
 				return val;
 			}
 		}
@@ -198,6 +198,14 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 				DBSessions.SessionUpdate(DBAccount);
 			}
 		}
+
+		/// <summary>
+		/// Markup-free BattleTag identifier (<c>Name#1234</c>).
+		/// Use this for any protobuf field the client treats as an identifier (logon, account info,
+		/// presence, friend lists). <see cref="BattleTag"/> and <see cref="BattleTagName"/> keep the
+		/// icon/colour markup and belong in display text only (chat, invitations, logs).
+		/// </summary>
+		public string BattleTagRaw => DBAccount.BattleTagName + "#" + HashCode.ToString("D4");
 
 		public string BattleTag
 		{
