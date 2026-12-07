@@ -14,17 +14,22 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Connection
 
         public void Handle(GameClient client)
         {
-            client.IsLoggingOut = !client.IsLoggingOut;
-
-            if (client.IsLoggingOut)
+            // Opcode 27 starts the leave-game countdown, opcode 30 (LogoutCancel) cancels it. This used
+            // to toggle a single flag for both, so every second start request was read as a cancel and
+            // went unanswered: the client's retried "Esc -> Leave Game" never got its countdown (#115).
+            if (Id == (int)Opcodes.LogoutCancel)
             {
-                client.SendMessage(new LogoutTickTimeMessage()
-                {
-                    Field0 = false, // true - logout with party?
-                    Ticks = 100, // delay 1, make this equal to 0 for instant logout
-                    Field2 = 0, // delay 2
-                });
+                client.IsLoggingOut = false;
+                return;
             }
+
+            client.IsLoggingOut = true;
+            client.SendMessage(new LogoutTickTimeMessage()
+            {
+                Field0 = false, // true - logout with party?
+                Ticks = 100, // delay 1, make this equal to 0 for instant logout
+                Field2 = 0, // delay 2
+            });
         }
 
         public override void Parse(GameBitBuffer buffer)

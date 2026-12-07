@@ -39,6 +39,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `waypoints` | 1 | Every waypoint of the act through `TryWaypointMessage` lands in the waypoint's world and level area |
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster HP scales with party size and keeps injuries; leaving is clean |
 | `rejoin` | 2 | Leave and rejoin the same game 8 times; the host is told about the returning player each time, and the returning player's index stays in 0-3 |
+| `logout` | 1 | The client's own Leave Game flow twice on one connection: LogoutContextMessage gets the countdown, LogoutComplete gets the QuitGameMessage, and a retried pair is answered even after the player and the game session are gone (#115) |
 | `full` | 5 | Four players take slots 0-3; a fifth connection is refused and its battle.net session gets matchmaking result 31003 (game full); matchmaking stops offering the game until a slot frees up |
 | `combat` | 1 | A nearby monster hurts the hero and the hero's primary attack hurts it |
 | `probe` | 0 | Connections that open and close without joining are dropped without an error in the server log |

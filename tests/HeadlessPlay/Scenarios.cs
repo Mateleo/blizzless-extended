@@ -14,6 +14,8 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Connection;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using DiIiS_NA.LoginServer.Battle;
@@ -32,6 +34,7 @@ public static class Scenarios
         ["waypoints"] = Waypoints,
         ["party"] = Party,
         ["rejoin"] = Rejoin,
+        ["logout"] = Logout,
         ["combat"] = Combat,
         ["probe"] = Probe,
         ["assets"] = DataDump.Run,
@@ -309,6 +312,36 @@ public static class Scenarios
             ok &= Expect(s.WaitUntil(() => host.Client.Inbox.Any(m => m.GetType().Name == "NewPlayerMessage" && (int)m.GetType().GetField("PlayerIndex").GetValue(m) == idx), TimeSpan.FromSeconds(10)),
                 $"round {round}: the host sees the returning player (index {idx})");
         }
+        return ok;
+    }
+
+    /// <summary>
+    /// The 2.8 client's own Leave Game flow, twice on the same connection: LogoutContextMessage starts
+    /// the countdown and LogoutComplete finishes it and must be answered with QuitGameMessage every
+    /// time. The retry arrives after the player and the whole game session are gone, and used to be
+    /// dropped, leaving the client to wait for its own Timeout_LeaveGame (#115).
+    /// </summary>
+    static bool Logout(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1));
+        s.JoinAll(JoinTimeout);
+        var bot = s.Bot0;
+        var ok = true;
+        for (var round = 1; round <= 2; round++)
+        {
+            var mark = bot.Client.MarkInbox();
+            bot.Client.Send(new LogoutContextMessage { Id = (int)Opcodes.LogoutContextMessage });
+            ok &= Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).Any(m => m is LogoutTickTimeMessage), TimeSpan.FromSeconds(5)),
+                $"round {round}: the leave countdown request is answered");
+
+            mark = bot.Client.MarkInbox();
+            bot.Client.Send(new LogoutComplete { Id = (int)Opcodes.LogoutComplete });
+            ok &= Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).Any(m => m is QuitGameMessage), TimeSpan.FromSeconds(5)),
+                $"round {round}: the finished leave is answered with QuitGameMessage");
+            ok &= Expect(s.WaitUntil(() => s.Game.Players.IsEmpty, TimeSpan.FromSeconds(5)),
+                $"round {round}: the player is out of the game");
+        }
+        ok &= Expect(bot.Client.Connected, "the client is still on its game socket, so a retry can be answered");
         return ok;
     }
 

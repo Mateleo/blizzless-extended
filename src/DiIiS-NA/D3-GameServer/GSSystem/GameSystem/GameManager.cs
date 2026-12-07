@@ -57,28 +57,42 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                     return;
                 }
 
-                foreach (var player in gameClient.Game.Players.Keys)
+                var game = gameClient.Game;
+                var playerIndex = gameClient.Player.PlayerIndex;
+
+                // The leaving client is waiting for this message to finish its own leave, so it goes
+                // out even when the player was already removed from the game or the game session is
+                // already gone: a retried logout must still be answered (#115).
+                gameClient.SendMessage(new QuitGameMessage()
                 {
-                    if (player == gameClient)
-                        player.SendMessage(new QuitGameMessage()
+                    PlayerIndex = playerIndex,
+                });
+
+                foreach (var player in game.Players.Keys)
+                {
+                    if (player == gameClient) continue;
+                    player.SendMessage(
+                        new PlayerIndexMessage(Opcodes.PlayerLeaveGameMessage) //PlayerLeaveGameMessage
                         {
-                            PlayerIndex = gameClient.Player.PlayerIndex,
+                            PlayerIndex = playerIndex,
                         });
-                    else
-                        player.SendMessage(
-                            new PlayerIndexMessage(Opcodes.PlayerLeaveGameMessage) //PlayerLeaveGameMessage
-                            {
-                                PlayerIndex = gameClient.Player.PlayerIndex,
-                            });
                 }
 
-                if (gameClient.Game != null)
+                if (game != null)
                 {
-                    var gameId = gameClient.Game.GameId;
-                    if (!Games.ContainsKey(gameId)) return;
+                    var gameId = game.GameId;
+                    if (!Games.ContainsKey(gameId))
+                    {
+                        Logger.Trace("RemovePlayerFromGame() game {0} is already closed; the logout was still answered.", gameId);
+                        return;
+                    }
 
-                    var game = Games[gameId];
-                    if (!game.Players.ContainsKey(gameClient)) return;
+                    if (!game.Players.ContainsKey(gameClient))
+                    {
+                        Logger.Trace("RemovePlayerFromGame() player ({0}) already left game {1}; the repeated logout was still answered.",
+                            gameClient.Player.Toon.Name, gameId);
+                        return;
+                    }
 
                     Player p = null;
                     if (!game.Players.TryRemove(gameClient, out p))

@@ -1,11 +1,6 @@
 ﻿using DiIiS_NA.GameServer.ClientSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
-using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Connection
 {
@@ -14,16 +9,13 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Connection
     {
         public void Handle(GameClient client)
         {
-            if (client.IsLoggingOut)
-            {
-                /*
-                client.SendMessage(new QuitGameMessage() // should be sent to all players i guess /raist.
-                {
-                    PlayerIndex = client.Player.PlayerIndex,
-                });
-                //*/
-                GameManager.RemovePlayerFromGame(client);
-            }
+            // The client only finishes Leave Game after the QuitGameMessage that RemovePlayerFromGame
+            // sends, so answer every LogoutComplete, not just the first one. A retried leave arrives
+            // after the player, and usually the whole game session, is already gone; it used to be
+            // dropped here and by the removal itself, leaving the client to wait until its own
+            // "Timeout_LeaveGame force leaving now." (#115).
+            client.IsLoggingOut = false;
+            GameManager.RemovePlayerFromGame(client);
         }
 
         public override void Parse(GameBitBuffer buffer)
