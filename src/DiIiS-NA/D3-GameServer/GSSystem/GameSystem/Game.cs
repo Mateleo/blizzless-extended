@@ -694,6 +694,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					case PauseGameMessage gameMessage:
 						OnPause(client, gameMessage);
 						break;
+					case OpenGameToPublicMessage openGameToPublic:
+						OnOpenGameToPublic(client, openGameToPublic);
+						break;
 					case RaiseGameDifficulty difficulty:
 						RaiseDifficulty(client, difficulty);
 						break;
@@ -1431,6 +1434,22 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public Actor GetHearthPortal()
 		{
 			return StartingWorld.Actors.Values.Where(x => x.SNO == ActorSno._hearthportal).First();
+		}
+
+		/// <summary>
+		/// The player picked Esc -> Make Game Public. The battle server owns the game descriptor and its
+		/// public flag, which is what matchmaking filters on, so report it over the same link that already
+		/// carries the player count, then confirm to the client.
+		/// </summary>
+		private void OnOpenGameToPublic(GameClient client, OpenGameToPublicMessage message)
+		{
+			Logger.Info("Game #{0} opened to public by {1}.", GameId, client.Player.Toon.Name);
+			ClientSystem.GameServer.GSBackend.SetGamePublic(GameId);
+			client.SendMessage(new OpenGameToPublicMessage(Opcodes.OpenedGameToPublicMessage)
+			{
+				Field0 = message.Field0,
+				Field1 = message.Field1
+			});
 		}
 
 		private void OnPause(GameClient client, PauseGameMessage message)

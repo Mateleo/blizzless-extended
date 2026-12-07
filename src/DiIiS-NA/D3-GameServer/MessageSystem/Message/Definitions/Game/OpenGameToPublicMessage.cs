@@ -6,14 +6,18 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game
 {
-    [Message(new[] { Opcodes.OpenGameToPublicMessage, Opcodes.OpenedGameToPublicMessage }//, Consumers.Game 
-        )]
+    [Message(new[] { Opcodes.OpenGameToPublicMessage, Opcodes.OpenedGameToPublicMessage }, Consumers.Game)]
     public class OpenGameToPublicMessage : GameMessage
     {
         public string Field0;
         public bool Field1;
 
         public OpenGameToPublicMessage() : base(Opcodes.OpenGameToPublicMessage) { }
+
+        /// <summary>
+        /// The server's reply to the request, so a running game can be opened to matchmaking.
+        /// </summary>
+        public OpenGameToPublicMessage(Opcodes opcode) : base(opcode) { }
 
         public override void Parse(GameBitBuffer buffer)
         {
