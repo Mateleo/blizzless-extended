@@ -65,7 +65,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                 // already gone: a retried logout must still be answered (#115).
                 gameClient.SendMessage(new QuitGameMessage() { PlayerIndex = -1 }); // -1: a normal leave, not a removal (#118)
 
-                foreach (var player in game.Players.Keys)
+                // A leave runs twice (Leave Game, then the socket closing). Only the first one may tell the
+                // others: a second PlayerLeaveGameMessage for a freed slot shows "[Unknown] has left the game".
+                var stillInGame = Games.ContainsKey(game.GameId) && game.Players.ContainsKey(gameClient);
+                foreach (var player in stillInGame ? game.Players.Keys : Enumerable.Empty<GameClient>())
                 {
                     if (player == gameClient) continue;
                     player.SendMessage(
