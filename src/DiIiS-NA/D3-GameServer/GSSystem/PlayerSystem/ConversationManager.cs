@@ -565,7 +565,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				PlayLineParams = new PlayLineParams()
 				{
 					SNOConversation = asset.Header.SNOId,
-					SpeakingPlayerIndex = 0x00000000,
+					SpeakingPlayerIndex = player.PlayerIndex, // the hero whose portrait and voice play the line (Field1[0])
 					Zoom = false,
 					FirstLine = true,
 					Hostiile = false,
