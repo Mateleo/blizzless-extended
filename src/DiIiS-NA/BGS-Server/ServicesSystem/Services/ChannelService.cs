@@ -270,6 +270,23 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty) //Sometimes not present -Egris
 					{
 						var members = D3.PartyMessage.EnterGamePartyMemberList.ParseFrom(attribute.Value.MessageValue);
+						// The leader's client writes hero_id 0 for members whose selected hero it doesn't know. A
+						// member waits for its own hero in this list before entering ("waiting for GameEntry
+						// PartyMembers attribute"), times out after 6 s and stays stuck in a party operation, so it
+						// can neither leave the party nor rejoin the game. Fill in the hero each member has selected.
+						if (members.MemberList.Any(m => m.HeroId == 0))
+						{
+							var fixedList = members.ToBuilder();
+							for (int i = 0; i < fixedList.MemberCount; i++)
+							{
+								var m = fixedList.GetMember(i);
+								if (m.HeroId != 0 || !m.HasAccountId) continue;
+								var toon = GameAccountManager.GetAccountByPersistentID(m.AccountId.Id)?.CurrentToon;
+								if (toon != null)
+									fixedList.SetMember(i, m.ToBuilder().SetHeroId(toon.D3EntityId.IdLow).Build());
+							}
+							members = fixedList.Build();
+						}
 						var attr = bgs.protocol.Attribute.CreateBuilder()
 							.SetName("D3.Party.EnterGame.Members")
 							.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(members.ToByteString()).Build());
