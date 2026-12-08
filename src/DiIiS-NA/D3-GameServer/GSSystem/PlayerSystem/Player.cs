@@ -1622,7 +1622,35 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Data = LoginServer.ServicesSystem.Services.GameUtilitiesService.CollectAchivementsSnapshot(
                     client.BnetClient, Google.ProtocolBuffers.ByteString.CopyFrom(achievementsRequest.Data)).ToByteArray()
             });
+        else if (message is UpdateBannerMessage updateBanner) UpdateBanner(updateBanner.Data);
         else Logger.Warn("Player {0}: no handler for {1} (opcode {2}).", Toon?.Name, message.GetType().Name, message.Id);
+    }
+
+    /// <summary>
+    /// Customize Banner -> Save in game (opcode 447): keep the new banner on the account, as the lobby's
+    /// SaveBannerConfiguration does, and show it to everyone in the game.
+    /// </summary>
+    private void UpdateBanner(byte[] data)
+    {
+        D3.Account.BannerConfiguration banner;
+        try
+        {
+            banner = D3.GameMessage.SaveBannerConfiguration.ParseFrom(data).Banner;
+        }
+        catch (InvalidProtocolBufferException)
+        {
+            try { banner = D3.Account.BannerConfiguration.ParseFrom(data); }
+            catch (InvalidProtocolBufferException e)
+            {
+                Logger.Warn("UpdateBanner: unreadable banner from {0}: {1}", Toon?.Name, e.Message);
+                return;
+            }
+        }
+
+        Toon.GameAccount.BannerConfiguration = banner;
+        Toon.GameAccount.NotifyUpdate();
+        foreach (var plr in World.Game.Players.Values)
+            plr.InGameClient?.SendMessage(GetPlayerBanner());
     }
 
     /// <summary>

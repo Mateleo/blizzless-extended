@@ -55,46 +55,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
         public override void OnTargeted(Player player, TargetMessage message)
 		{
-			Logger.Trace("(OnTargeted) Banner has been activated ");
+			Logger.Trace("(OnTargeted) Banner {0} of player {1} activated by player {2}", SNO, BannerPlayerIndex, player.PlayerIndex);
 
-			if (World.Game.Players.Count == 1 || BannerPlayerIndex == 0)
+			// Your own banner opens Customize Banner; a party member's banner takes you to them, the same short cast
+			// as the portrait's Teleport to Player (no confirmation, as in the real game).
+			if (World.Game.Players.Count == 1 || BannerPlayerIndex == player.PlayerIndex)
 			{
-                player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(Opcodes.OpenBannerCustomizationMessage));
-                return;
-			}
-			
-			var banner_player = World.Game.Players.Values.Single(p => p.PlayerIndex == BannerPlayerIndex);
-
-			if (banner_player == null || banner_player.World == null)
-			{
-				Logger.Warn("Banner's destination world does not exist");
+				player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(Opcodes.OpenBannerCustomizationMessage));
 				return;
 			}
 
-			//if banner has been disabled for events like active greater active swarm  /advocaite
-			if(!player.Attributes[GameAttributes.Banner_Usable])
-			{
-				return;
-			}
-
-			player.ShowConfirmation(DynamicID(player), (() => {
-				player.StartCasting(150, new Action(() => {
-					if (banner_player.PlayerDirectBanner == null)
-					{
-						if (banner_player.World == World)
-							player.Teleport(banner_player.Position);
-						else
-							player.ChangeWorld(banner_player.World, banner_player.Position);
-					}
-					else
-					{
-						if (banner_player.PlayerDirectBanner.World == World)
-							player.Teleport(banner_player.PlayerDirectBanner.Position);
-						else
-							player.ChangeWorld(banner_player.PlayerDirectBanner.World, banner_player.PlayerDirectBanner.Position);
-					}
-				}));
-			}));
+			player.TeleportToPlayer(BannerPlayerIndex);
 		}
 	}
 }
