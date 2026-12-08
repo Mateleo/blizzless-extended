@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+"""d3pilot CLIENT HERO COMMAND ... - play a real Diablo III client with mouse/keyboard input only.
+
+State comes from the server's opt-in /debug/pilot endpoint ([REST] PilotDebug = true): hero position,
+quest triggers, nearby monsters/actors and a navmesh route. Input goes through xdotool on the client's
+X display, exactly like a player's mouse. Coordinates are in the 1280x720 screenshot space.
+
+commands:
+  state                      print the endpoint JSON (compact)
+  goto X Y [NEAR]            walk to world X,Y, fighting on the way
+  to SNO[,SNO] [NEAR]        walk to the nearest actor whose SNO contains the text, then click it
+  clear [RADIUS] [SECS]      fight until no monster within RADIUS
+  follow LEADER [SECS]       stay near LEADER and fight (for the second client)
+"""
+import json
+import re, math, os, subprocess, sys, time, urllib.request
+
+PORT = int(os.environ.get("D3PILOT_PORT", "8083"))
+CLIENTS = {
+    "1": {"DISPLAY": ":0", "XDG_RUNTIME_DIR": "/run/user/1000"},
+    "2": {"DISPLAY": ":1", "XDG_RUNTIME_DIR": "/run/user/1000/diablo-party"},
+}
+CX, CY = 640, 345          # hero's feet on screen
+KU, KV, KZ = 10.9, 6.7, 9.0  # px per world unit: screen-right axis, screen-down axis, height
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+class Pilot:
+    def __init__(self, client, hero):
+        self.client, self.hero = client, hero
+        self.env = dict(os.environ, **CLIENTS[client], WAYLAND_DISPLAY="wayland-1")
+        self.down = False
+        self.last_potion = 0
+        self.last_skill = 0
+        self.win = None
+
+    # ---------------------------------------------------------------- input
+    def x(self, *args):
+        subprocess.run(["xdotool", *args], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def focus(self):
+        if not self.win:
+            r = subprocess.run(["xdotool", "search", "--name", "^Diablo III$"], env=self.env, capture_output=True, text=True)
+            self.win = (r.stdout.split() or [None])[0]
+        if self.win:
+            self.x("windowactivate", self.win)
+
+    def move(self, sx, sy):
+        self.x("mousemove", str(round(sx * 1.5)), str(round(sy * 1.5)))
+
+    def press(self):
+        if not self.down:
+            self.x("mousedown", "1"); self.down = True
+
+    def release(self):
+        if self.down:
+            self.x("mouseup", "1"); self.down = False
+
+    def click(self, sx, sy, button="1"):
+        self.release(); self.move(sx, sy); time.sleep(0.08)
+        self.x("mousedown", button); time.sleep(0.07); self.x("mouseup", button)
+
+    def key(self, k):
+        self.x("key", k)
+
+    # ---------------------------------------------------------------- state
+    def state(self, **q):
+        q = {"name": self.hero, **{k: v for k, v in q.items() if v is not None}}
+        url = f"http://127.0.0.1:{PORT}/debug/pilot?" + "&".join(f"{k}={v}" for k, v in q.items())
+        for _ in range(5):
+            try:
+                with urllib.request.urlopen(url, timeout=5) as r:
+                    s = json.loads(r.read())
+                if "error" not in s:
+                    return s
+            except Exception:
+                pass
+            time.sleep(1)
+        return None
+
+    @staticmethod
+    def screen(p, t, lift=0.0):
+        dx, dy, dz = t["x"] - p["x"], t["y"] - p["y"], t.get("z", p["z"]) - p["z"]
+        # least-squares fit of eight 90 px clicks on open ground (New Tristram square)
+        sx, sy = CX - 9.08 * dx + 8.31 * dy, CY + 4.42 * dx + 5.25 * dy - KZ * dz - lift
+        # keep clear of the HUD (bottom bar, minimap, portraits): shrink the vector towards the hero
+        for _ in range(20):
+            if 30 <= sx <= 1250 and 70 <= sy <= 600 and not (sx > 1040 and sy < 250) and not (sx < 90 and sy < 220):
+                break
+            sx, sy = CX + (sx - CX) * 0.85, CY + (sy - CY) * 0.85
+        return sx, sy
+
+    # ---------------------------------------------------------------- behaviours
+    def upkeep(self, s):
+        p = s["player"]
+        if p["dead"]:
+            self.release(); log("dead"); return "dead"
+        if p["hp"] < 0.4 and time.time() - self.last_potion > 31:
+            self.key("q"); self.last_potion = time.time(); log("potion", p["hp"])
+        return None
+
+    def fight(self, s, radius):
+        p = s["player"]
+        now = time.time()
+        if not hasattr(self, "seen"):
+            self.seen, self.ignored = {}, {}
+        foes = [m for m in s["monsters"] if m["d"] <= radius and m["hp"] > 0 and m.get("vis", True)
+                and self.ignored.get(m["id"], 0) < now]
+        if not foes:
+            return False
+        m = foes[0]
+        # a monster whose hit points never move while we hit it (unrevealed, stuck in a wall): skip it for a minute
+        hp0, t0 = self.seen.get(m["id"], (m["hp"], now))
+        if m["hp"] != hp0:
+            self.seen[m["id"]] = (m["hp"], now)
+        else:
+            self.seen.setdefault(m["id"], (hp0, t0))
+            if now - t0 > 8:
+                log("ignoring unhittable", m["sno"], m["id"]); self.ignored[m["id"]] = now + 60
+                self.seen.pop(m["id"], None); return False
+        sx, sy = self.screen(p, m, lift=25)
+        self.release(); self.move(sx, sy); time.sleep(0.05); self.press()
+        if time.time() - self.last_skill > 2.5 and p["level"] >= 2:
+            self.x("click", "3"); self.last_skill = time.time()  # secondary skill on the target
+        if time.time() - getattr(self, "last_slot1", 0) > 8 and p["level"] >= 4:
+            self.key("1"); self.last_slot1 = time.time()  # action bar skill 1 (defensive / corpse skill)
+        return True
+
+    def goto(self, tx, ty, near=4.0, timeout=240, fight_radius=18, target_id=None):
+        t0 = time.time(); last_pos = None; still = 0; path = None; path_at = 0
+        self.focus()
+        while time.time() - t0 < timeout:
+            fresh = path is None or time.time() - path_at > 4 or still >= 5
+            q = {"actor": target_id} if target_id else {"tx": tx, "ty": ty}
+            s = self.state(near=near, **(q if fresh else {}))
+            if s is None:
+                log("no state"); time.sleep(1); continue
+            if self.upkeep(s) == "dead":
+                return "dead"
+            p = s["player"]
+            if p["between"] or p["conv"]:
+                self.release(); time.sleep(0.5); continue
+            if fresh:
+                path = s.get("path"); path_at = time.time(); still = 0
+                if path is None:
+                    # doorways and gates the server's navmesh keeps closed: head straight for the target
+                    if not getattr(self, "_direct_logged", False):
+                        log(f"no route to {tx:.0f},{ty:.0f} from {p['x']:.0f},{p['y']:.0f}; walking straight")
+                        self._direct_logged = True
+                    nd = max(1.0, math.hypot(tx - p["x"], ty - p["y"]))
+                    k = min(1.0, 12 / nd)
+                    path = [[p["x"] + (tx - p["x"]) * k * f, p["y"] + (ty - p["y"]) * k * f, p["z"]] for f in (0.5, 1.0)]
+                    path_at = time.time() - 2.5  # ask for a real route again soon
+            if target_id:
+                tgt = next((a for a in s["actors"] if a["id"] == target_id), None) if s.get("actors") else None
+            d = math.hypot(tx - p["x"], ty - p["y"])
+            if d <= near or (still >= 6 and d <= near + 6):  # objects set into walls can't be reached exactly
+                self.release(); return "ok"
+            if self.fight(s, fight_radius):
+                time.sleep(0.4); continue
+            # farthest route point within reach that still lies ahead of the hero; shorter when stuck
+            reach = (14, 7, 4, 10)[min(still, 3)] if still else 14
+            # a waypoint's platform is wide: pressing anywhere on it opens the waypoint map
+            wps = [a for a in s.get("actors", []) if a["type"] == "Waypoint" and a["d"] < 30
+                   and math.hypot(a["x"] - tx, a["y"] - ty) > 3]
+            def on_wp(q_): return any(math.hypot(q_["x"] - w["x"], q_["y"] - w["y"]) < 10 for w in wps)
+            if on_wp(p):
+                if still >= 1:
+                    self.release(); self.click(1041, 52); time.sleep(0.3)  # close the waypoint map it opened
+                reach = 30
+            pts = [{"x": a, "y": b, "z": c} for a, b, c in path]
+            ahead = [i for i, q_ in enumerate(pts) if math.hypot(q_["x"] - p["x"], q_["y"] - p["y"]) <= reach]
+            if ahead:
+                i = max(ahead)
+                path = path[max(0, min(ahead)):]
+                pts = pts[max(0, min(ahead)):]; i -= min(ahead)
+                while on_wp(pts[i]) and i + 1 < len(pts) and math.hypot(pts[i]["x"] - p["x"], pts[i]["y"] - p["y"]) < 30:
+                    i += 1
+                goal = pts[i]
+            else:
+                goal = pts[0] if pts else {"x": tx, "y": ty, "z": p["z"]}
+            sx, sy = self.screen(p, goal)
+            if not self.down or still >= 2:
+                # pressing on a waypoint, NPC or portal would use it instead of walking
+                for alt in (0, 30, -30, 60, -60):
+                    ax, ay = sx + alt * 0.6, sy - alt
+                    if not self.over_object(s, ax, ay, target_xy=(tx, ty)):
+                        sx, sy = ax, ay; break
+            if still >= 2:  # re-press: a held button that started on an obstacle does nothing
+                self.release(); sx += (still % 3 - 1) * 25
+            self.move(sx, sy); self.press()
+            pos = (round(p["x"]), round(p["y"]))
+            still = still + 1 if pos == last_pos else 0
+            last_pos = pos
+            if still in (2, 6):
+                self.release(); self.open_doors(s)
+            time.sleep(0.35)
+        self.release()
+        return "timeout"
+
+    INTERACTIVE = ("Waypoint", "Portal", "InteractiveNPC", "NPC", "TownLeah", "CaptainRumford", "Healer", "Vendor",
+                   "Gizmo", "Door", "Chest", "LootContainer", "Banner", "Hireling", "WhimsyshirePortal", "Checkpoint",
+                   "Stash", "ArtisanShortcut", "CainBook")
+
+    def over_object(self, s, sx, sy, target_xy=None):
+        p = s["player"]
+        for a in s.get("actors", []):
+            if a["d"] > 40 or not any(k in a["type"] for k in self.INTERACTIVE):
+                continue
+            if target_xy and math.hypot(a["x"] - target_xy[0], a["y"] - target_xy[1]) < 3:
+                continue
+            ax, ay = self.screen(p, a, lift=30)
+            if math.hypot(ax - sx, ay - sy) < 38:
+                return True
+        for o in s.get("others", []):  # pressing on another hero doesn't walk
+            if o.get("world") == p["world"]:
+                ox, oy = self.screen(p, o, lift=30)
+                if math.hypot(ox - sx, oy - sy) < 30:
+                    return True
+        return False
+
+    def open_doors(self, s, radius=14):
+        p = s["player"]
+        for a in s["actors"]:
+            if a["type"] in ("Door", "Gizmo", "BreakableDoor") and a["d"] < radius and "door" in a["sno"].lower():
+                log("door", a["sno"])
+                for lift in (90, 60, 120):  # a door's anchor is at its foot; click its leaf
+                    sx, sy = self.screen(p, a, lift=lift); self.click(sx, sy); time.sleep(0.8)
+                return
+
+    def to(self, names, near=7.0, timeout=300):
+        s = self.state(find=names)
+        if not s or not s["actors"]:
+            log("no actor", names); return "none"
+        a = s["actors"][0]
+        log(f"to {a['sno']} ({a['type']}) d={a['d']} at {a['x']:.0f},{a['y']:.0f}")
+        r = self.goto(a["x"], a["y"], near=near, timeout=timeout)
+        if r != "ok":
+            return r
+        s = self.state(find=names)
+        a = next((b for b in s["actors"] if b["id"] == a["id"]), s["actors"][0] if s["actors"] else a)
+        sx, sy = self.screen(s["player"], a, lift=45)
+        self.click(sx, sy); log("clicked", a["sno"])
+        return "ok"
+
+    def portal(self, dest, timeout=300):
+        s = self.state(find="portal,door,entrance,exit,stairs,ladder")
+        # the server hides portals whose destination area is adventure-only or unused in the campaign
+        # (Portal.Reveal); several entrances stack such hidden copies on top of the visible one
+        hidden = {154588, 83264, 83265, 161964, 81178}
+        cands = [a for a in s["actors"] if dest.lower() in a.get("to", "").lower() and a.get("la") not in hidden]
+        exact = [a for a in cands if a["to"].lower() == dest.lower()]
+        cands = exact or cands  # "trout_town" must not pick trout_townattack_chapelcellar_a
+        if not cands:
+            log("no portal to", dest); return "none"
+        a = cands[0]
+        log(f"portal {a['sno']} -> {a['to']} d={a['d']} at {a['x']:.0f},{a['y']:.0f}")
+        return self.enter(a, s["player"]["world"], timeout)
+
+    def direct(self, a, world, reach=90):
+        """Click portal a from where the hero stands: the server's navmesh misses some stairs and ramps,
+        and the client finds its own way to a clicked portal within a screen or so."""
+        s = self.state()
+        if math.hypot(a["x"] - s["player"]["x"], a["y"] - s["player"]["y"]) >= reach:
+            return "far"
+        self.release()
+        for lift in (60, 40, 90, 60):
+            sx, sy = self.screen(s["player"], a, lift=lift); self.click(sx, sy); time.sleep(5)
+            while (s := self.state())["player"]["between"]:
+                time.sleep(0.5)
+            if s["player"]["world"] != world:
+                log("now in", s["player"]["world"]); return "ok"
+        return "stuck"
+
+    def enter(self, a, world, timeout=300):
+        """Walk to portal actor a and click it until the hero leaves world."""
+        s = self.state(tx=a["x"], ty=a["y"], near=8)
+        if s.get("path") is None and self.direct(a, world) == "ok":
+            return "ok"
+        r = self.goto(a["x"], a["y"], near=8, timeout=timeout)
+        if r != "ok":
+            return "ok" if self.direct(a, world) == "ok" else r
+        for _ in range(4):
+            s = self.state()
+            b = next((b for b in s["actors"] if b["id"] == a["id"]), a)
+            if b.get("shown") is False:  # a closed door in front of the portal hides it
+                self.open_doors(s, radius=20); time.sleep(1.5)
+            # walking onto it may already have used it: let a world change finish before clicking again
+            for _ in range(8):
+                s = self.state(find=a["sno"])
+                if s["player"]["world"] != world or s["player"]["between"]:
+                    time.sleep(1.5)
+                    while (s := self.state())["player"]["between"]:
+                        time.sleep(0.5)
+                    if s["player"]["world"] != world:
+                        log("now in", s["player"]["world"]); return "ok"
+                time.sleep(0.4)
+            b = next((b for b in s["actors"] if b["id"] == a["id"]), a)
+            sx, sy = self.screen(s["player"], b, lift=40)
+            self.click(sx, sy); time.sleep(4)
+        s = self.state()
+        return "ok" if s["player"]["world"] != world else "stuck"
+
+    def use(self, a, near=7.0, lift=45):
+        """Walk to an actor (from a trigger's targets) and click it."""
+        r = self.goto(a["x"], a["y"], near=near, timeout=240)
+        if r != "ok":
+            return r
+        s = self.state()
+        sx, sy = self.screen(s["player"], a, lift=lift)
+        self.click(sx, sy)
+        return "ok"
+
+    def auto(self, secs=3600, stall=240):
+        """Play the current quest steps: each loop handles the first open trigger's nearest target."""
+        t0 = time.time(); last = None; since = time.time(); self.focus(); tries = {}; skip = set()
+        while time.time() - t0 < secs:
+            s = self.state()
+            if s is None:
+                time.sleep(2); continue
+            p = s["player"]
+            now = (s["quest"], s["step"])
+            if now != last:
+                log("STEP", f"{now[0]}/{now[1]}", [(t["type"], t["key"], f"{t['counter']}/{t['count']}") for t in s["triggers"]])
+                last = now; since = time.time(); tries = {}; skip = set()
+            if time.time() - since > stall:
+                log("STALL at", now); self.release(); return "stall"
+            if self.upkeep(s) == "dead":
+                self.revive(); continue
+            if p["between"] or p["conv"]:
+                self.release(); time.sleep(1); continue
+            if self.fight(s, 20):
+                time.sleep(0.4); continue
+            self.release()
+            open_ = [t for t in s["triggers"] if t["counter"] < t["count"]]
+            # a reached EnterTrigger whose listener fired a scripted event keeps 0/1: work on the others
+            open_ = [t for t in open_ if t["key"] not in skip] or open_
+            here = [t for t in open_ if any(a["world"] == p["world"] for a in t["targets"])]
+            trig = next((t for t in here + open_ if t["targets"]), open_[0] if open_ else None)
+            if trig is None:
+                time.sleep(2); continue
+            targets = trig["targets"]
+            if not targets and trig["type"] in ("KillMonster", "MonsterFromGroup"):
+                # a boss between phases or not yet spawned: fight whatever is around, never leave
+                if not self.fight(s, 40):
+                    time.sleep(1)
+                continue
+            if not targets:
+                # the target may live in a deeper level that isn't loaded yet: take the portal to <world>_NN+1
+                m = re.match(r"(.*?)(\d+)$", p["world"])
+                if m:
+                    nxt = f"{m.group(1)}{int(m.group(2)) + 1:0{len(m.group(2))}d}"
+                    s2 = self.state(find="portal,stairs,entrance")
+                    if any(a.get("to") == nxt for a in s2["actors"]):
+                        log("no target here; going down to", nxt)
+                        if self.portal(nxt, timeout=600) == "ok":
+                            continue
+                # otherwise take the one revealed portal onwards (not back to where we came from, not to town)
+                s2 = self.state(find="portal,stairs,entrance")
+                ahead = [a for a in s2["actors"] if a.get("vis") and a.get("to") and a["to"] != p["world"]
+                         and a["to"] != getattr(self, "came_from", None) and "town" not in a["to"]]
+                def level(w):
+                    m_ = re.search(r"level(\d+)", w or "")
+                    return int(m_.group(1)) if m_ else None
+                if len(ahead) > 1 and level(p["world"]) is not None:  # several ways: the next level down
+                    ahead = [a for a in ahead if (level(a["to"]) or -1) > level(p["world"])][:1]
+                if len(ahead) == 1 and tries.get(("onward", ahead[0]["id"]), 0) < 2:
+                    tries[("onward", ahead[0]["id"])] = tries.get(("onward", ahead[0]["id"]), 0) + 1
+                    log("no target here; onward to", ahead[0]["to"])
+                    if self.enter(ahead[0], p["world"], timeout=600) == "ok":
+                        self.came_from = p["world"]; continue
+                log("no target for", trig["type"], trig["key"]); time.sleep(5)
+                if time.time() - since > 60:
+                    return "notarget"
+                continue
+            a = targets[0]
+            key = (trig["type"], a["id"]); tries[key] = tries.get(key, 0) + 1
+            if tries[key] > 6:
+                log("giving up on", a["sno"])
+                if len(open_) == 1:
+                    return "stuck"
+                skip.add(trig["key"]); continue
+            if a["world"] != p["world"]:
+                log(f"{trig['type']} target {a['sno']} is in {a['world']}")
+                if self.portal(a["world"], timeout=300) != "ok":
+                    return "need-route"
+                continue
+            kind = trig["type"]
+            log(f"{kind} {a['sno']} at {a['x']:.0f},{a['y']:.0f}")
+            if kind == "HadConversation":
+                if self.use(a, near=7, lift=(45, 70, 95, 30, 120, 55)[(tries[key] - 1) % 6]) == "ok":
+                    for _ in range(40):  # let the conversation play out
+                        time.sleep(1)
+                        s2 = self.state()
+                        if not s2 or (s2["quest"], s2["step"]) != now or not any(
+                                t["key"] == trig["key"] and t["counter"] < t["count"] for t in s2["triggers"]):
+                            break
+            elif kind in ("KillMonster", "MonsterFromGroup"):
+                self.goto(a["x"], a["y"], near=14, timeout=240, fight_radius=25)
+                self.clear(45, 60)
+            elif kind == "InteractWithActor":
+                # objects on altars or in walls render well above their anchor: raise the click on each retry
+                self.use(a, near=6, lift=(45, 90, 65, 120, 30, 150)[(tries[key] - 1) % 6]); time.sleep(3)
+            elif kind == "EnterTrigger":
+                if self.goto(a["x"], a["y"], near=4, timeout=240) == "ok" and len(open_) > 1:
+                    skip.add(trig["key"])
+                time.sleep(2)
+            elif kind == "EnterLevelArea":
+                if self.enter(a, p["world"], timeout=300) != "ok":
+                    # an area inside the same world: walking there is enough
+                    self.goto(a["x"], a["y"], near=4, timeout=60)
+            else:
+                log("unhandled trigger", kind); time.sleep(5)
+        return "timeout"
+
+    def revive(self):
+        """Death dialog: Revive at Corpse / at Last Checkpoint buttons."""
+        log("dead: reviving")
+        for xy in ((640, 470), (640, 510), (640, 550)):
+            self.click(*xy); time.sleep(1.5)
+            s = self.state()
+            if s and not s["player"]["dead"]:
+                return
+        time.sleep(5)
+
+    def clear(self, radius=30, timeout=120):
+        t0 = time.time(); self.focus()
+        while time.time() - t0 < timeout:
+            s = self.state()
+            if s is None or self.upkeep(s) == "dead":
+                return "dead"
+            if not self.fight(s, radius):
+                self.release(); return "ok"
+            time.sleep(0.4)
+        self.release(); return "timeout"
+
+    def teleport_to_leader(self):
+        """Native portrait menu: right-click the other party member's portrait, Teleport to Player."""
+        if time.time() - getattr(self, "last_tp", 0) < 30:
+            time.sleep(1); return  # never spin: the caller loops straight back here
+        self.last_tp = time.time()
+        log("teleport to leader")
+        self.click(1052, 74); time.sleep(0.5)  # close a panel the walking may have opened (banner, achievements)
+        self.click(40, 160, button="3"); time.sleep(0.8)
+        self.click(100, 254); time.sleep(8)
+
+    def follow(self, leader, secs=3600):
+        t0 = time.time(); self.focus(); moved_at = time.time(); last_pos = None
+        while time.time() - t0 < secs:
+            s = self.state()
+            if s is None:
+                time.sleep(2); continue
+            if self.upkeep(s) == "dead":
+                time.sleep(2); self.revive(); continue
+            p = s["player"]
+            pos = (p["world"], round(p["x"]), round(p["y"]))
+            if pos != last_pos:
+                last_pos, moved_at = pos, time.time()
+            elif time.time() - moved_at > 240 and not p["between"]:
+                # the server kicks a hero that hasn't moved for 15 minutes: step aside when the leader is unreachable
+                log("idle: stepping aside"); self.release()
+                self.click(CX + 60, CY + 20); time.sleep(1.5); self.click(CX - 60, CY - 20); moved_at = time.time()
+            if p["between"] or p["conv"]:
+                self.release(); time.sleep(1); continue
+            if self.fight(s, 25):
+                time.sleep(0.4); continue
+            lead = next((o for o in s["others"] if o["name"].lower() == leader.lower()), None)
+            if lead and lead["world"] != p["world"] and lead["world"] != "None":
+                time.sleep(3)  # the leader may be loading or just passing through
+                s2 = self.state()
+                l2 = next((o for o in s2["others"] if o["name"].lower() == leader.lower()), None) if s2 else None
+                if l2 and l2["world"] == lead["world"] and l2["world"] != s2["player"]["world"]:
+                    log("leader in", l2["world"])
+                    if self.portal(l2["world"], timeout=120) != "ok":
+                        self.teleport_to_leader()
+            elif lead and lead["world"] == p["world"] and math.hypot(lead["x"] - p["x"], lead["y"] - p["y"]) > 200:
+                self.teleport_to_leader()
+            elif lead and lead["world"] == p["world"] and math.hypot(lead["x"] - p["x"], lead["y"] - p["y"]) > 12:
+                self.goto(lead["x"], lead["y"], near=8, timeout=20, fight_radius=25)
+            else:
+                self.release(); time.sleep(1)
+
+
+def main():
+    if len(sys.argv) < 4:
+        print(__doc__); sys.exit(2)
+    client, hero, cmd, *args = sys.argv[1:]
+    pl = Pilot(client, hero)
+    try:
+        if cmd == "state":
+            s = pl.state(**dict(a.split("=", 1) for a in args))
+            print(json.dumps(s))
+        elif cmd == "find":
+            s = pl.state(find=args[0])
+            p = s["player"]
+            print(f"{p['world']} {p['x']:.0f},{p['y']:.0f} q={s['quest']}/{s['step']} trig={s['triggers']}")
+            for a in s["actors"][:int(args[1]) if len(args) > 1 else 15]:
+                print(f"  {a['id']} {a['sno']} {a['type']} {a['x']:.0f},{a['y']:.0f},{a['z']:.0f} d={a['d']:.0f} {a.get('to', '')}")
+        elif cmd == "goto":
+            print(pl.goto(float(args[0]), float(args[1]), float(args[2]) if len(args) > 2 else 4.0))
+        elif cmd == "to":
+            print(pl.to(args[0], float(args[1]) if len(args) > 1 else 7.0))
+        elif cmd == "auto":
+            print(pl.auto(float(args[0]) if args else 3600, float(args[1]) if len(args) > 1 else 240))
+        elif cmd == "use":
+            a = next(a for a in pl.state(actor=args[0], r=5000)["actors"] if str(a["id"]) == args[0])
+            print(pl.use(a, lift=float(args[1]) if len(args) > 1 else 45))
+        elif cmd == "click":  # click actor ID from where the hero stands (portals the navmesh can't reach)
+            s = pl.state(actor=args[0], r=5000)
+            a = next(a for a in s["actors"] if str(a["id"]) == args[0])
+            print(pl.direct(a, s["player"]["world"]) if a.get("to") else
+                  pl.click(*pl.screen(s["player"], a, lift=float(args[1]) if len(args) > 1 else 45)))
+        elif cmd == "portal":
+            print(pl.portal(args[0]))
+        elif cmd == "clear":
+            print(pl.clear(float(args[0]) if args else 30, float(args[1]) if len(args) > 1 else 120))
+        elif cmd == "follow":
+            pl.follow(args[0], float(args[1]) if len(args) > 1 else 3600)
+        else:
+            print(__doc__); sys.exit(2)
+    finally:
+        pl.release()
+
+
+if __name__ == "__main__":
+    main()

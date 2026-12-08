@@ -1,0 +1,7 @@
+#!/bin/bash
+# d3follow [LEADER] [FOLLOWER] [CLIENT]: run the second client as a follower (systemd unit d3follow).
+cd ~/mimas-dev/d3offline
+systemctl --user stop d3follow 2>/dev/null; systemctl --user reset-failed d3follow 2>/dev/null
+: > logs/d3follow.log
+systemd-run --user --unit=d3follow --working-directory=$PWD -p StandardOutput=append:$PWD/logs/d3follow.log \
+  -p StandardError=append:$PWD/logs/d3follow.log /usr/bin/python3 -u tools/d3pilot ${3:-2} ${2:-Neris} follow ${1:-Taren} 14400

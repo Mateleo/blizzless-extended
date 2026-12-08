@@ -1,0 +1,26 @@
+#!/bin/bash
+# d3redeploy [--no-build]: rebuild and restart the server under two running clients, then log both back in,
+# re-form the party (client 2 = leader invites, client 1 accepts) and Resume Game, all through native UI clicks.
+cd ~/mimas-dev/d3offline || exit 1
+D=tools/d3c
+systemctl --user stop d3auto d3follow 2>/dev/null
+if [ "$1" != "--no-build" ]; then ./d3off build >/dev/null 2>&1 || { echo "build failed"; exit 1; }; fi
+./d3off server stop >/dev/null 2>&1
+./d3off server start 2>&1 | tail -1
+sleep 8
+for n in 1 2; do $D $n click 640 438; done; sleep 4      # Network Disconnect -> OK
+for n in 1 2; do $D $n click 640 438; done; sleep 4      # Lost Connection (1016) -> OK
+$D 1 login .secrets/agents/alder.env
+$D 2 login .secrets/agents/brynn.env
+sleep 25
+for n in 1 2; do $D $n click 1052 74; done; sleep 1      # close the anniversary popup if shown
+$D 2 click 1245 675; sleep 2      # social panel
+$D 2 click 1219 167; sleep 3      # invite-to-party icon on first friend row
+$D 1 click 1151 618; sleep 3      # accept checkmark on the invite toast
+$D 2 click 1263 12; sleep 1       # close social panel
+$D 2 click 157 343                # leader: Resume Game
+for _ in $(seq 60); do
+  curl -sf "http://127.0.0.1:8083/debug/pilot?name=Taren" | grep -q '"world":"' && break; sleep 2
+done
+sleep 5
+curl -s "http://127.0.0.1:8083/debug/pilot?name=Taren" | python3 -c 'import json,sys;d=json.load(sys.stdin);print("in game:",d["quest"],d["step"],d["player"]["world"])'

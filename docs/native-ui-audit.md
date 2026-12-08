@@ -1,0 +1,83 @@
+# Native UI audit (real 2.8.0 client)
+
+Every button and menu of the real client checked against this server. Each entry was clicked on a real
+client (`tools/d3c`) with two accounts in a party, without `!commands`.
+
+Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed in this pass · **—** not tested yet.
+
+## Login and main menu
+
+| UI | Result |
+| --- | --- |
+| Login (account name, password, Login) | OK |
+| Lost Connection (Code 1016) → OK, back to login | OK |
+| Anniversary / season popup close (X) | OK |
+| Start Game / Resume Game (leader) | FIXED #125 (703a70f): resumes the hero's own save |
+| Game Settings → Campaign → choose act / quest | OK. A fresh hero's list lacks the "Any quest" entries (side effect of 703a70f, retail-accurate) |
+| Game Settings → Private / Public | — |
+| Switch Hero | OK |
+| Hero select: Create Hero (class, gender, name, Create) | OK |
+| Hero select: Delete | BUG #126 (always disabled) |
+| Hero select: Current Play Time | BUG #127 (always 0) |
+| Hero select: Buy Hero Slot, Rebirth | — |
+| Party: Leave Party (hero menu), Leave Game & Party (own portrait, in game) → confirm | OK |
+| Hero menu after leaving a game | BUG #133 (shows Act V / Start Game until the next login) |
+| Quick Join (open game of a friend) | BUG #132 (after the leader's disconnect, joins a stale party and never enters the game) |
+| Logout (Esc on the hero menu) → login again | OK |
+| Profile (left-click own portrait in the menu): career, heroes, class list | OK |
+| Social: friend row → Invite to Party; invite toast ✓ Accept | OK |
+| Accept an invite while the leader is in a game → join that game in progress | OK |
+| Social panel, Clan Finder | OK (open) |
+| Friends list presence for a player in game | FIXED #124 (fb4dedf) |
+| Achievements (panel, achievement toast click) | OK |
+
+## In game: panels and keys
+
+| UI | Result |
+| --- | --- |
+| Inventory (I) | OK |
+| Skills (S): assign secondary / action-bar skills, attune a rune, Accept, Close | OK |
+| Quests journal (J) | OK |
+| Paragon (P) | OK |
+| Map (M) | — |
+| Potion (Q), left/right mouse skills | OK |
+| Town Portal (T, action-bar button) | OK (one unexplained no-cast in the Fields of Misery, not reproduced) |
+| Stash (open, tabs, "Buy a New Tab from the Shop") | OK |
+| Hireling dialogs ("I shall wait in town" → OK), "Inventory is limited" tutorial | OK |
+| Quest Complete dialog → Continue | OK |
+| NPC menu (Haedrig: Talk / Craft), Talk topic list | OK |
+| Death dialog → revive | OK |
+| Town banner: own banner → Customize Banner panel (X closes); party member's banner → teleport to them | OK |
+| Waypoint map: open, travel, you-are-here arrow | FIXED 238f231 (arrow stayed on New Tristram); verified again for the Drowned Temple |
+| NPC conversations, speaker names | FIXED d2c513d (second player saw the leader speak) |
+| Boss encounter Accept dialog (Cain / Skeleton King events) | OK |
+| Game menu (Esc) → Return to Game | OK |
+| Game menu → Current Settings | BUG #129 (shows the quest the game started at) |
+| Game menu → Options, Achievements, Customer Service, Leave Game, Exit, Open Game to Public | — |
+
+## In game: party portrait menu (right-click the other player's portrait)
+
+| UI | Result |
+| --- | --- |
+| Teleport to Player | OK in the overworld and dungeons; failed repeatedly into Wortham (`trout_townattack`), not investigated |
+| Menu of a disconnected party member (ghost entry, leader crown kept) | BUG #132 |
+| Own portrait menu: Invite Players (opens Social), Leave Game & Party | OK |
+| Send Message, Invite to Conversation, Set Friend Note, View Profile, View Achievements, View Friends, Report, Promote to Party Leader, Vote Kick | — |
+
+## Gameplay seen while playing Act I
+
+| Behaviour | Result |
+| --- | --- |
+| Duplicate actors at identical positions (Cain-intro spawners, Leah, crypt portals) | BUG #128 |
+| Floating dungeon Cain in New Tristram repeats a Legacy of Cain line | BUG #130 |
+| Cemetery crypt entrances: one entrance has no revealed portal | OK (3 destinations for 4 entrances, as retail) |
+| AFK kick after 15 minutes without moving | BUG #131 (closes the whole client instead of returning to the menu) |
+| Heavy REST polling of /debug/pilot crashed the server (NetworkThread race) | FIXED 0c111a8 |
+| Ferryman in New Tristram → Wortham | OK |
+
+## Act I progress with two fresh heroes (native flow only)
+
+Played with Taren (Monk) and Neris (Necromancer), created through the hero-creation UI, no `!commands`:
+The Fallen Star, The Legacy of Cain, A Shattered Crown, Reign of the Black King, Sword of the Stranger,
+The Broken Blade, The Doom in Wortham: done. Stopped at Trailing the Coven 72546/8 (enter the Caverns of
+Araneae above Wortham). Remaining: Trailing the Coven, The Imprisoned Angel, Return to New Tristram.
