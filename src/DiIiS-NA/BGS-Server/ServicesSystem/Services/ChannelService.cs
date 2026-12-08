@@ -426,6 +426,13 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			channelMember.SetIdentity(request.GetStateChange(0).Identity);
 			channelMember.SetState(state);
 
+			var stored = channel.Members.Values.FirstOrDefault(m =>
+				m.Identity.GameAccountId.Low == request.GetStateChange(0).Identity.GameAccountId.Low);
+			if (stored != null)
+				lock (stored.Attributes)
+					foreach (var attribute in state.AttributeList)
+						stored.Attributes[attribute.Name] = attribute;
+
 			var notification = bgs.protocol.channel.v1.UpdateMemberStateNotification.CreateBuilder()
 				.SetAgentId((((HandlerController) controller).Client).Account.GameAccount.BnetEntityId)
 				.SetChannelId(channel.ClientChannelId)

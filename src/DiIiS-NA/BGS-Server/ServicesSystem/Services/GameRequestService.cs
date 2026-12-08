@@ -21,10 +21,17 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         }
         private static readonly DiIiS_NA.Core.Logging.Logger Logger = DiIiS_NA.Core.Logging.LogManager.CreateLogger();
 
-        // Resume Game: a party member who left the party's game asks to rejoin it by its game handle (#123).
+        // Two callers: a party member's Resume Game asks to rejoin the party game itself (#123), and a party leader
+        // pulls a member who just joined the party into the leader's game, naming that member in PlayerList.
         public override void JoinGame(IRpcController controller, JoinGameRequest request, Action<JoinGameResponse> done)
         {
             var client = ((HandlerController) controller).Client;
+            var joiners = request.PlayerList
+                .Select(player => GameAccountManager.GetAccountByPersistentID(player.GameAccount.Id)?.LoggedInClient)
+                .Where(c => c != null)
+                .Distinct()
+                .ToList();
+            if (joiners.Count == 0) joiners.Add(client);
             var id = RequestId.CreateBuilder().SetId(Counter++).Build();
             done(JoinGameResponse.CreateBuilder().SetRequestId(id).Build());
 
@@ -37,15 +44,16 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             }
             if (!GameFactoryManager.HasFreePlayerSlot(game))
             {
-                GameFactoryManager.SendGameFull(client, id.Id);
+                foreach (var joiner in joiners)
+                    GameFactoryManager.SendGameFull(joiner, id.Id);
                 return;
             }
 
-            game.JoinGame(new System.Collections.Generic.List<DiIiS_NA.LoginServer.Battle.BattleClient> { client }, game.DynamicId);
+            game.JoinGame(joiners, game.DynamicId);
             var gameCreateParams = bgs.protocol.v2.Attribute.CreateBuilder().SetName("GameCreateParams")
                 .SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetBlobValue(game.GameCreateParams.ToByteString()))
                 .Build();
-            SendMatchmakingResult(new[] { client }, id, game, gameCreateParams, client, 0);
+            SendMatchmakingResult(joiners, id, game, gameCreateParams, client, 0);
         }
 
         /// <summary>Tells each client the game server address and game to enter.</summary>

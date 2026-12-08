@@ -39,6 +39,12 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 		public List<Role> Roles { get; private set; }
 		public MemberAccountInfo Info { get; private set; }
 
+		/// <summary>
+		/// Attributes the member set on itself (D3.PartyMember.GameId). Kept so that members who join later see
+		/// them too: without the leader's game id a new party member could not rejoin the party game (#119).
+		/// </summary>
+		public Dictionary<string, bgs.protocol.Attribute> Attributes { get; } = new();
+
 		public MemberState BnetMemberState
 		{
 			get
@@ -67,6 +73,8 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 					if (this.Privileges != Privilege.None)
 						builder.SetPrivileges(
 							(ulong)this.Privileges); // We don't have to set this if it is the default (0)
+					lock (this.Attributes)
+						builder.AddRangeAttribute(this.Attributes.Values);
 				}
 
 				return builder.Build();
