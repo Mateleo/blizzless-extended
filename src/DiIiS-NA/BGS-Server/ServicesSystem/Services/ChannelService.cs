@@ -375,8 +375,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 					}
 					else
 					{
-						Logger.Debug("$[underline]$D3.PartyMember.GameId$[/]$ is null");
-						channel.RemoveMember(((HandlerController) controller).Client, Channel.GetRemoveReasonForRequest((Channel.RemoveRequestReason)2));
+						// A cleared game id means the member left the game, not the party. Removing the member here
+						// dissolved a two-player party as soon as one of them pressed Leave Game.
+						state.AddAttribute(attribute);
+						Logger.Debug("$[underline]$D3.PartyMember.GameId$[/]$ cleared");
 					}
 			}
 
