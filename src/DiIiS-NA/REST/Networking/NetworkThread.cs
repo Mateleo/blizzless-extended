@@ -38,7 +38,10 @@ namespace DiIiS_NA.REST.Networking
         public virtual void AddSocket(TSocketType sock)
         {
             Interlocked.Increment(ref _connections);
-            _newSockets.Add(sock);
+            // the acceptor thread adds sockets while Run() drains the list: an unlocked List.Add racing with
+            // ToArray/Clear can store a null, and Run() then dies on it and takes the whole server down
+            lock (_newSockets)
+                _newSockets.Add(sock);
             SocketAdded(sock);
         }
 
@@ -47,7 +50,13 @@ namespace DiIiS_NA.REST.Networking
 
         void AddNewSockets()
         {
-            foreach (var socket in _newSockets.ToArray())
+            TSocketType[] added;
+            lock (_newSockets)
+            {
+                added = _newSockets.ToArray();
+                _newSockets.Clear();
+            }
+            foreach (var socket in added)
             {
                 if (!socket.IsOpen())
                 {
@@ -58,8 +67,6 @@ namespace DiIiS_NA.REST.Networking
                 else
                     _Sockets.Add(socket);
             }
-
-            _newSockets.Clear();
         }
 
         void Run()
@@ -82,7 +89,7 @@ namespace DiIiS_NA.REST.Networking
 
                         SocketRemoved(socket);
 
-                        --_connections;
+                        Interlocked.Decrement(ref _connections);
                         _Sockets.Remove(socket);
                     }
                 }
