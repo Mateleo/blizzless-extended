@@ -268,7 +268,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		//Launch Conversations.
 		protected bool StartConversation(World world, Int32 conversationId)
 		{
-			if (Game.QuestManager.IsFastForwarding) return false; // a step already played before the save
 			foreach (var plr in world.Players)
 				plr.Value.Conversations.StartConversation(conversationId);
 			return true;

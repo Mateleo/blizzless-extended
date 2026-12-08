@@ -34,14 +34,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public readonly Dictionary<int, QuestRegistry.Quest> SideQuests = new();
 
-		/// <summary>
-		/// The step AdvanceTo is replaying towards (null otherwise). Loading a save replays every earlier step's
-		/// OnAdvance; their conversations must not play on arrival.
-		/// </summary>
-		public (int Quest, int Step)? FastForwardTarget { get; private set; }
-
-		public bool IsFastForwarding => FastForwardTarget is { } t && !(Game.CurrentQuest == t.Quest && Game.CurrentStep == t.Step);
-
 		public readonly List<Bounty> Bounties = new(); 
 		
 		public Game Game { get; set; }
@@ -442,19 +434,11 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				stepId = nextQuest.Steps[-1].NextStep;
 			}
 			int cycle = 0;
-			FastForwardTarget = (snoQuest, stepId);
-			try
+			while (!(Game.CurrentQuest == snoQuest && Game.CurrentStep == stepId) && Game.Working) //adjusting completed quests
 			{
-				while (!(Game.CurrentQuest == snoQuest && Game.CurrentStep == stepId) && Game.Working) //adjusting completed quests
-				{
-					Advance();
-					cycle++;
-					if (cycle > 200) break;
-				}
-			}
-			finally
-			{
-				FastForwardTarget = null;
+				Advance();
+				cycle++;
+				if (cycle > 200) break;
 			}
 		}
 		public void AdvanceToFirstStep(int snoQuest)
