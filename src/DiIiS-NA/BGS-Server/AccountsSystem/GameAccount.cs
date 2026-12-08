@@ -1075,7 +1075,10 @@ public class GameAccount : PersistentRPCObject
         {
             _loggedInClient = value;
             if (value == null)
+            {
                 lock (_richPresence) _richPresence.Clear();
+                lock (_clientSetFields) _clientSetFields.Clear();
+            }
 
             GameAccountStatusField.Value = IsOnline;
 
@@ -1203,7 +1206,15 @@ public class GameAccount : PersistentRPCObject
         operationList.Add(OwnerIdField.GetFieldOperation());
         if (Clan != null)
             operationList.Add(ClanIdField.GetFieldOperation());
-        operationList.Add(GameVersionField.GetFieldOperation());
+        lock (_clientSetFields)
+        {
+            // The values this client set itself (license flags, version, ...): a friend who subscribes after
+            // the login must get them too, or their client treats this account as a Starter Edition (#119).
+            if (!_clientSetFields.ContainsKey(GameVersionField.GetFieldOperation().Field.Key))
+                operationList.Add(GameVersionField.GetFieldOperation());
+            operationList.AddRange(_clientSetFields.Values.Select(field =>
+                FieldOperation.CreateBuilder().SetOperation(FieldOperation.Types.OperationType.SET).SetField(field).Build()));
+        }
         operationList.Add(PartyIdField.GetFieldOperation());
         operationList.Add(JoinPermissionField.GetFieldOperation());
         operationList.Add(CallToArmsField.GetFieldOperation());
@@ -1388,9 +1399,17 @@ public class GameAccount : PersistentRPCObject
                 break;
         }
 
+        // Remember the account fields the client owns (D3 group 2 except Activity, BNet away/AFK) so new
+        // subscribers and queries see them as well (#119).
+        if (returnField.HasValue && field.Key.Group == 2 &&
+            ((FieldKeyHelper.Program)field.Key.Program == FieldKeyHelper.Program.D3 ? field.Key.Field != 3 : field.Key.Field is 2 or 10))
+            lock (_clientSetFields) _clientSetFields[field.Key] = returnField.Clone().Build();
+
         //We only update subscribers on fields that actually change values.
         return returnField;
     }
+
+    private readonly Dictionary<FieldKey, Field> _clientSetFields = new();
 
     // One rich presence field: its index is the field id (0 = the line in stream rprs, 0x7000N = a value)
     // and its value a localization key {program, stream, localization_id} that friends' clients look up.
@@ -1423,6 +1442,9 @@ public class GameAccount : PersistentRPCObject
     public Field QueryField(FieldKey queryKey)
     {
         var field = Field.CreateBuilder().SetKey(queryKey);
+        lock (_clientSetFields)
+            if (_clientSetFields.TryGetValue(queryKey, out var clientSet) && (FieldKeyHelper.Program)queryKey.Program == FieldKeyHelper.Program.D3)
+                return clientSet;
 
         switch ((FieldKeyHelper.Program)queryKey.Program)
         {
