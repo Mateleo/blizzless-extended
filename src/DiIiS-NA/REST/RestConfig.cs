@@ -30,6 +30,13 @@ namespace DiIiS_NA.REST
             set => Set("PORT", value);
         } //8081
 
+        /// <summary>Serves /debug/pilot (PilotDebug) for test harnesses. Off by default.</summary>
+        public bool PilotDebug
+        {
+            get => GetBoolean("PilotDebug", false);
+            set => Set("PilotDebug", value);
+        }
+
         public static RestConfig Instance { get; } = new();
 
         private RestConfig() : base("REST")

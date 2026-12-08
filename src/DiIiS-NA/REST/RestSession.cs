@@ -53,6 +53,15 @@ namespace DiIiS_NA.REST
                     HandleDepotRequest(httpRequest);
                     return;
                 }
+                else if (PilotDebug.Enabled && httpRequest.Path.StartsWith(PilotDebug.Route) && httpRequest.Method == "GET")
+                {
+                    string body;
+                    try { body = PilotDebug.Handle(httpRequest.Path); }
+                    catch (Exception e) { body = "{\"error\":\"" + e.GetType().Name + "\"}"; }
+                    SendtoSocket(HttpHelper.CreateResponse(HttpCode.OK, body, closeConnection: true));
+                    CloseSocket();
+                    return;
+                }
                 else if (httpRequest.Path.Contains("/client/alert"))
                 {
                     HandleInfoRequest(httpRequest);
