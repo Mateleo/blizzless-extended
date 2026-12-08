@@ -107,6 +107,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					}
 			}, this);
 
+			// The map's "you are here" arrow follows the last waypoint level area; without this it shows the
+			// first waypoint of the world (New Tristram's at the Old Ruins).
+			if (SNOLevelArea != -1) player.SendLastWaypointLevelArea(SNOLevelArea);
 			player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.OpenWaypointSelectionWindowMessage)
 			{
 				ActorID = DynamicID(player)
@@ -195,6 +198,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					
 				}
 
+				if (SNOLevelArea != -1) player.SendLastWaypointLevelArea(SNOLevelArea);
 				player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.OpenWaypointSelectionWindowMessage)
 				{
 					ActorID = DynamicID(player)
