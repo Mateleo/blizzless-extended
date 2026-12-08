@@ -703,6 +703,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					case LowGameDifficulty gameDifficulty:
 						LowDifficulty(client, gameDifficulty);
 						break;
+					default:
+						Logger.Warn("Game: no handler for {0} (opcode {1}).", message.GetType().Name, message.Id);
+						break;
 				}
 			}
 		}

@@ -902,6 +902,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		/// <param name="message"></param>
 		public void Consume(GameClient client, GameMessage message)
 		{
+			if (message is not (RequestCloseConversationWindowMessage or UpdateConvAutoAdvanceMessage or AdvanceConvMessage))
+				Logger.Warn("Conversations: no handler for {0} (opcode {1}).", message.GetType().Name, message.Id);
 			if (message is RequestCloseConversationWindowMessage)
 			{
 				foreach (var pair in openConversations)

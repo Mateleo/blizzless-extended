@@ -35,6 +35,7 @@ namespace DiIiS_NA.GameServer.ClientSystem
         public void Consume(GameClient client, GameMessage message)
         {
             if (message is JoinBNetGameMessage gameMessage) OnJoinGame(client, gameMessage);
+            else Logger.Warn("ClientManager: no handler for {0} (opcode {1}).", message.GetType().Name, message.Id);
         }
 
 		public void OnJoinGame(GameClient client, JoinBNetGameMessage message)

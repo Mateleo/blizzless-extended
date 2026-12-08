@@ -1146,6 +1146,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			else if (message is DyeItemMessage dyeItemMessage) OnDyeItemMessage(client, dyeItemMessage);
 			else if (message is InventoryRepairAllMessage) RepairAll();
 			else if (message is InventoryRepairEquippedMessage) RepairEquipment();
+			else Logger.Warn("Inventory: no handler for {0} (opcode {1}).", message.GetType().Name, message.Id);
 
 			if (_equipment.EquipmentChanged)
 			{

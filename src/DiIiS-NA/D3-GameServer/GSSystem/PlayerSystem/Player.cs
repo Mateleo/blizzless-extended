@@ -1601,8 +1601,52 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             DeactivateCamera(client, mode);
         else if (message is JewelUpgradeMessage upgradeMessage) JewelUpgrade(client, upgradeMessage);
         else if (message is SwitchCosmeticMessage cosmeticMessage) SwitchCosmetic(client, cosmeticMessage);
+        else if (message is PlayerIndexMessage { Id: (int)Opcodes.TeleportToPlayerMessage } teleportToPlayer)
+            TeleportToPlayer(teleportToPlayer.PlayerIndex);
+        else if (message is PlayerIndexMessage { Id: (int)Opcodes.InspectStartMessage }) { } // the client reads the profile over bnet
+        else if (message is BoolDataMessage { Id: (int)Opcodes.PlayerBusyMessage } busy)
+        {
+            // Inventory, skills, map... open: the other players' portraits show this player as busy.
+            Attributes[GameAttributes.Busy] = busy.Field0;
+            Attributes.BroadcastChangedIfRevealed();
+        }
+        else if (message is BoolDataMessage { Id: (int)Opcodes.PlayerLorePlayingMessage } lore)
+        {
+            Attributes[GameAttributes.LorePlaying] = lore.Field0;
+            Attributes.BroadcastChangedIfRevealed();
+        }
+        else if (message is SimpleMessage { Id: (int)Opcodes.NPCInteractCancel }) { } // the client closed an NPC dialog itself
+        else if (message is GenericBlobMessage { Id: (int)Opcodes.AchievementsGetSnapshot } achievementsRequest)
+            client.SendMessage(new GenericBlobMessage(Opcodes.AchievementsSnapshot)
+            {
+                Data = LoginServer.ServicesSystem.Services.GameUtilitiesService.CollectAchivementsSnapshot(
+                    client.BnetClient, Google.ProtocolBuffers.ByteString.CopyFrom(achievementsRequest.Data)).ToByteArray()
+            });
+        else Logger.Warn("Player {0}: no handler for {1} (opcode {2}).", Toon?.Name, message.GetType().Name, message.Id);
+    }
 
-        else return;
+    /// <summary>
+    /// Co-op portrait menu -> Teleport to Player (opcode 476). Same rules as the player's banner: a short
+    /// cast, then a jump to the other player (or to their banner override), across worlds if needed (#120).
+    /// </summary>
+    public void TeleportToPlayer(int playerIndex)
+    {
+        var target = World?.Game?.Players.Values.FirstOrDefault(p => p.PlayerIndex == playerIndex);
+        if (target == null || target == this || target.World == null)
+        {
+            Logger.Warn("TeleportToPlayer: no player with index {0} for {1}.", playerIndex, Toon?.Name);
+            return;
+        }
+        if (!Attributes[GameAttributes.Banner_Usable]) return;
+
+        Logger.Info("{0} teleports to {1}.", Toon?.Name, target.Toon?.Name);
+        StartCasting(150, () =>
+        {
+            var destination = target.PlayerDirectBanner ?? (Actor)target;
+            if (destination.World == null) return;
+            if (destination.World == World) Teleport(destination.Position);
+            else ChangeWorld(destination.World, destination.Position);
+        });
     }
 
     public void SwitchCosmetic(GameClient client, SwitchCosmeticMessage message)

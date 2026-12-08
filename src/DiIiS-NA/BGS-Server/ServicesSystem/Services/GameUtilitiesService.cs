@@ -506,7 +506,13 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(TestResponse));
                             break;
+                        default:
+                            Logger.Warn("GameUtilities: no handler for client request {0} from {1}.", messageId,
+                                ((HandlerController)controller).Client.Account?.GameAccount?.CurrentToon?.Name);
+                            break;
                     }
+                    if (messageId != 270)
+                        Logger.Debug("GameUtilities client request {0}{1}", messageId, attr.HasValue ? "" : " (no payload in the answer)");
 
                     if (attr.HasValue)
                     {
@@ -1546,7 +1552,8 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             }
         }
 
-        private ByteString CollectAchivementsSnapshot(BattleClient client, ByteString data)
+        /// <summary>Also answers the in-game request (game message 450 -> 451).</summary>
+        internal static ByteString CollectAchivementsSnapshot(BattleClient client, ByteString data)
         {
             var request = AchievementsGetSnapshot.ParseFrom(data);
             var snapshot = D3.Achievements.Snapshot.CreateBuilder();

@@ -111,6 +111,10 @@ namespace DiIiS_NA.GameServer.ClientSystem
 									message.Consumer = Consumers.Inventory;
 								if (message.Id is (int)Opcodes.TeleportToWaypoint or (int)Opcodes.GambleMessage)
 									message.Consumer = Consumers.Player;
+								// Client requests without their own consumer (busy flag, NPC cancel, in-game achievements,
+								// ...) go to the player, who handles them or logs that nothing answers that button.
+								if (message.Consumer == Consumers.None && message is not ISelfHandler && message.Id != 217 && Player != null && Game != null)
+									message.Consumer = Consumers.Player;
 								if (message.Consumer != Consumers.None)
 								{
 									if (message.Consumer == Consumers.ClientManager) ClientManager.Instance.Consume(this, message);
