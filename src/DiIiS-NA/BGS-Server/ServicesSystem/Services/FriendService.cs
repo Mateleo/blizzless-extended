@@ -9,6 +9,7 @@ using DiIiS_NA.LoginServer.Helpers;
 using Google.ProtocolBuffers;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace DiIiS_NA.LoginServer.ServicesSystem.Services
@@ -157,7 +158,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		}
 		public override void RevokeInvitation(IRpcController controller, RevokeInvitationRequest request, Action<NoData> done)
 		{
-			throw new NotImplementedException();
+			Logger.Trace("{0} revoked friend invitation {1}.", (((HandlerController) controller).Client).Account, request.InvitationId);
+			done(NoData.DefaultInstance);
+			FriendManager.RemoveInvitation(request.InvitationId, InvitationRemoveReason.Revoked);
 		}
 		public override void DeclineInvitation(IRpcController controller, DeclineInvitationRequest request, Action<NoData> done)
 		{
@@ -218,11 +221,16 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		}
 		public override void Unsubscribe(IRpcController controller, UnsubscribeRequest request, Action<NoData> done)
 		{
-			throw new NotImplementedException();
+			FriendManager.Instance.RemoveSubscriber((((HandlerController) controller).Client));
+			done(NoData.DefaultInstance);
 		}
 		public override void RevokeAllInvitations(IRpcController controller, RevokeAllInvitationsRequest request, Action<NoData> done)
 		{
-			throw new NotImplementedException();
+			var account = (((HandlerController) controller).Client).Account;
+			done(NoData.DefaultInstance);
+			foreach (var pair in FriendManager.OnGoingInvitations.ToList())
+				if (pair.Value.InviterIdentity.AccountId.Low == account.PersistentID)
+					FriendManager.RemoveInvitation(pair.Key, InvitationRemoveReason.Revoked);
 		}
 		public override void GetFriendList(IRpcController controller, GetFriendListRequest request, Action<GetFriendListResponse> done)
 		{

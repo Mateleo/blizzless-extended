@@ -131,9 +131,15 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 				.SetReason((uint)InvitationRemoveReason.Accepted)
 				.Build();
 
+			// Friendship is mutual: both in-memory lists must change, or AreFriends disagrees with the
+			// database until the next restart (#117).
 			if (!inviter.FriendsIds.Contains(invitee.PersistentID))
 				inviter.FriendsIds.Add(invitee.PersistentID);
+			if (!invitee.FriendsIds.Contains(inviter.PersistentID))
+				invitee.FriendsIds.Add(inviter.PersistentID);
 			AddFriendshipToDB(inviter, invitee);
+			// Any other pending invitation between the two (e.g. both sent one) is settled by this one.
+			RemoveInvitationsBetween(inviter, invitee, request.InvitationId);
 
 			// send friend added notifications
 			var friendAddedNotificationToInviter = bgs.protocol.friends.v1.FriendNotification.CreateBuilder()
@@ -205,8 +211,8 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 				.AddRole(1)
 				.Build();
 
-			if (remover.FriendsIds.Contains(removee.PersistentID))
-				remover.FriendsIds.Remove(removee.PersistentID);
+			remover.FriendsIds.Remove(removee.PersistentID);
+			removee.FriendsIds.Remove(remover.PersistentID); // #117: the removee could not re-add the remover
 			RemoveFriendshipFromDB(remover, removee);
 
 			var notifyRemover = bgs.protocol.friends.v1.FriendNotification.CreateBuilder()
@@ -222,6 +228,40 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 				var notifyRemovee = bgs.protocol.friends.v1.FriendNotification.CreateBuilder().SetTarget(removerAsFriend).SetAccountId(removee.BnetEntityId).Build();
 				removee.GameAccount.LoggedInClient.MakeTargetedRpc(FriendManager.Instance, (lid) => bgs.protocol.friends.v1.FriendsListener.CreateStub(removee.GameAccount.LoggedInClient).OnFriendRemoved(new HandlerController() { ListenerId = lid }, notifyRemovee, callback => { }));
 			}
+		}
+
+		/// <summary>Drops pending invitations between two accounts, either way, except <paramref name="keepId"/>.</summary>
+		private static void RemoveInvitationsBetween(Account a, Account b, ulong keepId)
+		{
+			var stale = OnGoingInvitations.Where(pair => pair.Key != keepId &&
+				((pair.Value.InviterIdentity.AccountId.Low == a.PersistentID && pair.Value.InviteeIdentity.AccountId.Low == b.PersistentID) ||
+				 (pair.Value.InviterIdentity.AccountId.Low == b.PersistentID && pair.Value.InviteeIdentity.AccountId.Low == a.PersistentID)))
+				.Select(pair => pair.Key).ToList();
+			foreach (var id in stale)
+				RemoveInvitation(id, InvitationRemoveReason.Accepted);
+		}
+
+		/// <summary>
+		/// Withdraws an invitation and tells both sides, so the inviter's "sent" entry and the invitee's
+		/// request disappear (Revoke from the sender, or a duplicate settled by an accept).
+		/// </summary>
+		public static bool RemoveInvitation(ulong invitationId, InvitationRemoveReason reason)
+		{
+			if (!OnGoingInvitations.TryGetValue(invitationId, out var invitation)) return false;
+			OnGoingInvitations.Remove(invitationId);
+			foreach (var accountId in new[] { invitation.InviterIdentity.AccountId, invitation.InviteeIdentity.AccountId })
+			{
+				var account = AccountManager.GetAccountByPersistentID(accountId.Low);
+				if (account?.GameAccount?.IsOnline != true) continue;
+				var notification = bgs.protocol.friends.v1.InvitationNotification.CreateBuilder()
+					.SetInvitation(invitation)
+					.SetAccountId(account.BnetEntityId)
+					.SetReason((uint)reason).Build();
+				var client = account.GameAccount.LoggedInClient;
+				client.MakeTargetedRpc(Instance, (lid) =>
+					bgs.protocol.friends.v1.FriendsListener.CreateStub(client).OnReceivedInvitationRemoved(new HandlerController() { ListenerId = lid }, notification, callback => { }));
+			}
+			return true;
 		}
 
 		private static void AddFriendshipToDB(Account inviter, Account invitee)
@@ -275,6 +315,7 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 	{
 		Accepted = 0x0,
 		Declined = 0x1,
+		Revoked = 0x2,
 		Ignored = 0x3
 	}
 }
