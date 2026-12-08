@@ -864,10 +864,17 @@ namespace DiIiS_NA.LoginServer.Toons
 				}
 				else if (!IsHardcore)
 				{
+					// Every campaign quest is listed as completed so any act can be picked, except the hero's
+					// current quest: the client derives its resume point (Resume Game, ResumeFromSave) from this
+					// history, and with all of it completed a fresh hero resumes at Act V's first quest.
 					foreach (var quest in _allQuests)
 					{
+						if (quest == dbToon.CurrentQuestId) continue;
 						digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(quest));
 					}
+					if (_allQuests.Contains(dbToon.CurrentQuestId))
+						digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(dbToon.CurrentQuestId)
+							.SetHighestPlayedQuestStep(dbToon.CurrentQuestStepId));
 				}
 				else
 				{

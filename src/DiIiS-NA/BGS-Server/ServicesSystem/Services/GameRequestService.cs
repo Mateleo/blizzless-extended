@@ -223,6 +223,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 bgs.protocol.notification.v1.NotificationListener.CreateStub((((HandlerController) controller).Client)).OnNotificationReceived(new HandlerController() { ListenerId = lid }, notificationFound.Build(), callback => { }));
 
 
+            // The game's params, not the request's: a resumed game starts from the hero's save (GameDescriptor).
+            if (gameFound.GameCreateParams != null)
+                attributeOfServer = bgs.protocol.v2.Attribute.CreateBuilder().SetName("GameCreateParams")
+                    .SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetBlobValue(gameFound.GameCreateParams.ToByteString()))
+                    .Build();
             SendMatchmakingResult(queuedClients, id.Build(), gameFound, attributeOfServer, ((HandlerController) controller).Client, 2000);
         }
     }

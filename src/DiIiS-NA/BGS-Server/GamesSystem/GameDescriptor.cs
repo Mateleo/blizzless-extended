@@ -49,10 +49,26 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 					lock (owner.Account.GameAccount.CurrentToon.DbToon)
 					{
 						var toonByClient = owner.Account.GameAccount.CurrentToon.DbToon;
-						toonByClient.CurrentAct = this.GameCreateParams.CampaignOrAdventureMode.Act;
-						toonByClient.CurrentQuestId = (this.GameCreateParams.CampaignOrAdventureMode.SnoQuest == 0 ? 87700 : this.GameCreateParams.CampaignOrAdventureMode.SnoQuest);
-						toonByClient.CurrentQuestStepId = (this.GameCreateParams.CampaignOrAdventureMode.QuestStepId == 0 ? -1 : this.GameCreateParams.CampaignOrAdventureMode.QuestStepId);
-						toonByClient.CurrentDifficulty = this.GameCreateParams.CampaignOrAdventureMode.HandicapLevel;
+						var mode = this.GameCreateParams.CampaignOrAdventureMode;
+						// Resume Game (ResumeFromSave) names the hero whose save to load; the act and quest the client
+						// sends with it are whatever Game Settings last held, e.g. another hero's quest. Start from the
+						// hero's save instead, as Battle.net did.
+						bool resume = mode.HasResumeFromSaveHeroId && mode.ResumeFromSaveHeroId.IdLow == (ulong)toonByClient.Id
+							&& mode.Act != 3000 && toonByClient.CurrentAct != 3000 && toonByClient.CurrentQuestId > 0;
+						if (resume)
+						{
+							this.GameCreateParams = this.GameCreateParams.ToBuilder().SetCampaignOrAdventureMode(mode.ToBuilder()
+								.SetAct(toonByClient.CurrentAct)
+								.SetSnoQuest(toonByClient.CurrentQuestId)
+								.SetQuestStepId(toonByClient.CurrentQuestStepId)).Build();
+						}
+						else
+						{
+							toonByClient.CurrentAct = mode.Act;
+							toonByClient.CurrentQuestId = (mode.SnoQuest == 0 ? 87700 : mode.SnoQuest);
+							toonByClient.CurrentQuestStepId = (mode.QuestStepId == 0 ? -1 : mode.QuestStepId);
+						}
+						toonByClient.CurrentDifficulty = mode.HandicapLevel;
 						DBSessions.SessionUpdate(toonByClient);
 					}
 				}
