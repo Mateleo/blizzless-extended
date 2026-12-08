@@ -257,11 +257,9 @@ namespace DiIiS_NA.LoginServer.Battle
 									Status = 0,
 									ListenerId = 0
 								};
-#if DEBUG
-								Logger.Debug(
-									$"Call: $[underline white]${service.GetType().Name}$[/]$, Service hash: $[underline white]${header.ServiceHash}$[/]$, Method: $[underline white]${method.Name}$[/]$, ID: $[olive]${header.MethodId}$[/]$");
-
-#endif
+								// Every client call lands in packet.log, so a UI action that gets no answer is visible.
+								if (!QuietMethods.Contains(method.Name))
+									Logger.Debug("RPC call {0}.{1} from {2}", service.GetType().Name, method.Name, Account?.GameAccount?.CurrentToon?.Name ?? Account?.Email);
 
 								service.CallMethod(method, controller, message,
 									(IMessage m) => { SendResponse(ctx, (int)header.Token, m, controller.Status); });
@@ -271,6 +269,10 @@ namespace DiIiS_NA.LoginServer.Battle
 						{
 							Logger.Warn("Unimplemented service method:$[red]$ {0}.{1} $[/]$", service.GetType().Name, method.Name);
 						}
+						catch (Exception e)
+						{
+							Logger.WarnException(e, $"RPC {service.GetType().Name}.{method.Name} threw");
+						}
 					}
 					else
 					{
@@ -279,6 +281,8 @@ namespace DiIiS_NA.LoginServer.Battle
 					}
 			}
 		}
+
+		private static readonly HashSet<string> QuietMethods = new() { "ProcessClientRequest", "Update", "Query" };
 
 		/// <summary>
 		/// Platform enum for clients.
@@ -369,40 +373,42 @@ namespace DiIiS_NA.LoginServer.Battle
 			/// </summary>
 			ZH_TW
 		}
+		// Outgoing RPCs to one client run one after another, in the order the server issued them. Each used to
+		// get its own Task.Run, so a party member could see e.g. OnMemberAdded and the invitation state update in
+		// either order, and the client's channel tracker would sometimes drop the new member.
+		private readonly object _rpcQueueLock = new();
+		private Task _rpcQueue = Task.CompletedTask;
+
+		private void EnqueueRpc(Action send)
+		{
+			lock (_rpcQueueLock)
+				_rpcQueue = _rpcQueue.ContinueWith(_ =>
+				{
+					try { send(); }
+					catch (Exception e) { Logger.WarnException(e, "Outgoing RPC failed"); }
+				}, TaskScheduler.Default);
+		}
+
 		public virtual void MakeTargetedRpc(RPCObject targetObject, Action<ulong> rpc)
 		{
-			Task.Run(() =>
+			EnqueueRpc(() =>
 			{
-				//lock (this.clientLock)
-				//{
-				try
-				{
-					if (SocketConnection == null || !SocketConnection.Active) return;
-					var listenerId = GetRemoteObjectId(targetObject.DynamicId);
-					Logger.Debug("[$[underline yellow]$RPC: {0}$[/]$] Method: $[underline white]${1}$[/]$ Target: $[underline white]${2}$[/]$ " +
-					             "[localId: $[underline white]${3}$[/]$, remoteId: $[underline white]${4}$[/]$].", GetType().Name, rpc.Method.Name,
-								 targetObject.ToString(), targetObject.DynamicId, listenerId);
+				if (SocketConnection == null || !SocketConnection.Active) return;
+				var listenerId = GetRemoteObjectId(targetObject.DynamicId);
+				Logger.Debug("[$[underline yellow]$RPC: {0}$[/]$] Method: $[underline white]${1}$[/]$ Target: $[underline white]${2}$[/]$ " +
+				             "[localId: $[underline white]${3}$[/]$, remoteId: $[underline white]${4}$[/]$].", GetType().Name, rpc.Method.Name,
+							 targetObject.ToString(), targetObject.DynamicId, listenerId);
 
-					rpc(listenerId);
-				}
-				catch { }
-				//}
+				rpc(listenerId);
 			});
 		}
 		public virtual void MakeRpc(Action<ulong> rpc)
 		{
-			Task.Run(() =>
+			EnqueueRpc(() =>
 			{
-				//lock (this.clientLock)
-				//{
-				try
-				{
-					if (SocketConnection == null || !SocketConnection.Active) return;
-					Logger.Debug("[$[underline yellow]$RPC: {0}$[/]$] Method: $[underline yellow]${1}$[/]$ Target: $[underline red]$N/A$[/]$", GetType().Name, rpc.Method.Name);
-					rpc(0);
-				}
-				catch { }
-				//}
+				if (SocketConnection == null || !SocketConnection.Active) return;
+				Logger.Debug("[$[underline yellow]$RPC: {0}$[/]$] Method: $[underline yellow]${1}$[/]$ Target: $[underline red]$N/A$[/]$", GetType().Name, rpc.Method.Name);
+				rpc(0);
 			});
 		}
 		public void CallMethod(MethodDescriptor method, IRpcController controller, IMessage request, IMessage responsePrototype, Action<IMessage> done)

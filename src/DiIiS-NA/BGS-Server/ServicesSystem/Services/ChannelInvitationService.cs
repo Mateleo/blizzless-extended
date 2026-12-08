@@ -94,16 +94,18 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			var respone = NoData.CreateBuilder();
 			done(respone.Build());
 
+			// Tell the inviter's party about the pending invitation. This used to be followed by an OnJoin
+			// carrying only the invitation (no channel id, no members): the client re-joined a phantom party
+			// from it and then ignored the invitee's OnMemberAdded, so the leader never saw the new member
+			// (and in game got "You are not in a party", #121).
 			var notification = UpdateChannelStateNotification.CreateBuilder()
-				.SetAgentId(EntityId.CreateBuilder().SetHigh(0).SetLow(1))
-				.SetStateChange(ChannelState.CreateBuilder().AddInvitation(invitation.Clone()));
-
-			var builder = JoinNotification.CreateBuilder().SetChannelState(ChannelState.CreateBuilder().AddInvitation(invitation.Clone()));
-
-			((HandlerController) controller).Client.MakeTargetedRpc(channel, (lid) => ChannelListener.CreateStub(((HandlerController) controller).Client)
-			.OnUpdateChannelState(controller, notification.Build(), callback => { }));
-			((HandlerController) controller).Client.MakeTargetedRpc(channel, (lid) =>
-				ChannelListener.CreateStub(((HandlerController) controller).Client).OnJoin(new HandlerController() { ListenerId = lid }, builder.Build(), callback => { }));
+				.SetAgentId(((HandlerController) controller).Client.Account.GameAccount.BnetEntityId)
+				.SetChannelId(channel.ClientChannelId)
+				.SetStateChange(ChannelState.CreateBuilder().AddInvitation(invitation.Clone()))
+				.Build();
+			var inviter = ((HandlerController) controller).Client;
+			inviter.MakeTargetedRpc(channel, (lid) => ChannelListener.CreateStub(inviter)
+				.OnUpdateChannelState(new HandlerController() { ListenerId = lid }, notification, callback => { }));
 
 			_invitationManager.HandleInvitation(((HandlerController) controller).Client, invitation.Build());
 

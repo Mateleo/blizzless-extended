@@ -171,6 +171,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			channelMember.SetState(state);
 
 			var notification = bgs.protocol.channel.v1.UpdateMemberStateNotification.CreateBuilder()
+				.SetChannelId(this.ClientChannelId)
 				.AddStateChange(channelMember)
 				.Build();
 
@@ -194,6 +195,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				channelMember.SetState(state);
 
 				var notification = bgs.protocol.channel.v1.UpdateMemberStateNotification.CreateBuilder()
+					.SetChannelId(this.ClientChannelId)
 					.AddStateChange(channelMember)
 					.Build();
 
@@ -209,6 +211,18 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 		#endregion
 
 		#region member functinality
+
+		/// <summary>
+		/// Channel id in the shape the client's channel tracker keys parties by (type 0, host label 1 epoch 0),
+		/// matching GameAccount.PartyChannelId in presence. Notifications carrying any other shape are
+		/// dropped by the client (member added ignored, OnLeave "missing channel id").
+		/// </summary>
+		public bgs.protocol.channel.v1.ChannelId ClientChannelId =>
+			bgs.protocol.channel.v1.ChannelId.CreateBuilder()
+				.SetType(0)
+				.SetId((uint)this.D3EntityId.IdLow)
+				.SetHost(bgs.protocol.ProcessId.CreateBuilder().SetLabel(1).SetEpoch(0))
+				.Build();
 
 		public void Join(BattleClient client, ulong remoteObjectId)
 		{
@@ -240,10 +254,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				members = this.Guild.Members.Keys.ToList().Select(account => new Member(this, account, Member.Privilege.JoinedMember).BnetMember).ToList();
 			var joinNotification = bgs.protocol.channel.v1.JoinNotification.CreateBuilder()
 				.SetChannelState(channelState.Build())
-				.SetChannelId(bgs.protocol.channel.v1.ChannelId.CreateBuilder()
-				.SetId((uint)this.D3EntityId.IdLow)
-				.SetType(1)
-				.SetHost(bgs.protocol.ProcessId.CreateBuilder().SetLabel(4041445648).SetEpoch(DateTime.Today.ToUnixTime())))
+				.SetChannelId(this.ClientChannelId)
 				.SetSelf(addedMember.BnetMember)
 				.AddRangeMember(members)
 				.Build();
@@ -265,13 +276,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			}
 			
 			var addNotification = bgs.protocol.channel.v1.MemberAddedNotification.CreateBuilder()
-				.SetMember(addedMember.BnetMember).SetChannelId(bgs.protocol.channel.v1.ChannelId.CreateBuilder()
-				.SetId((uint)this.D3EntityId.IdLow)
-				.SetType(1)
-				.SetHost(bgs.protocol.ProcessId.CreateBuilder().SetLabel(4041445648).SetEpoch(DateTime.Today.ToUnixTime()))
-				//.SetChannelState(channelState.Build())
-				//.SetSelf(addedMember.BnetMember)
-				).Build();
+				.SetMember(addedMember.BnetMember).SetChannelId(this.ClientChannelId).Build();
 
 			foreach (var pair in this.Members.Where(pair => pair.Value != addedMember)) // only send this to previous members of the channel.
 			{
@@ -325,8 +330,10 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			{
 				var memberId = this.Members[client].Identity.GameAccountId;
 				var leaveMessage = bgs.protocol.channel.v1.LeaveNotification.CreateBuilder()
-					//.SetAgentId(memberId)
-					//.SetChannelId(bgs.protocol.channel.v1.ChannelId.CreateBuilder() .SetId((uint)this.D3EntityId.IdLow) .SetType(1) .SetHost(bgs.protocol.ProcessId.CreateBuilder().SetLabel(4041445648).SetEpoch(DateTime.Today.ToUnixTime())))
+					// The client's channel tracker drops an OnLeave without a channel id ("OnLeave notification
+					// missing channel id"), which leaves a party switch stuck in "join in progress". Use the same
+					// id shape the client tracks for parties (type 0, host label 1 epoch 0; see GameAccount.PartyChannelId).
+					.SetChannelId(this.ClientChannelId)
 					.SetMemberId(memberId)
 					//.SetReason((uint)reason)
 					.Build();
@@ -334,6 +341,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				var removeMessage = bgs.protocol.channel.v1.MemberRemovedNotification.CreateBuilder()
 					.SetAgentId(memberId)
 					.SetMemberId(memberId)
+					.SetChannelId(this.ClientChannelId)
 					.SetReason((uint)reason).Build();
 
 				if (this.Members.Count <= 2 && !_dissolved && !this.IsChatChannel)
@@ -414,13 +422,16 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			}
 			GameServer.CommandManager.CommandManager.TryParse(message.AttributeList[0].Value.StringValue, client); // try parsing it as a command and respond it if so.
 
-			var notification =
+			var notificationBuilder =
 				bgs.protocol.channel.v1.SendMessageNotification.CreateBuilder()
 					.SetAgentId(client.Account.GameAccount.BnetEntityId)
 					.SetBattleTag(client.Account.BattleTag)
 					.SetRequiredPrivileges(0)
-					.SetMessage(message)
-					.Build();
+					.SetMessage(message);
+			// Party messages are matched to the party tracker by channel id; public chat channels keep the old shape.
+			if (!this.IsChatChannel)
+				notificationBuilder.SetChannelId(this.ClientChannelId);
+			var notification = notificationBuilder.Build();
 
 			if (this.Name == "")
 				Logger.ChatMessage("[Group][{0}]: {1}", client.Account.BattleTagName, message.AttributeList[0].Value.StringValue);

@@ -66,12 +66,33 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             QueueWaitTimes.Builder timers = QueueWaitTimes.CreateBuilder();
             timers.SetMinWait(0).SetMaxWait(120).SetAvgWait(60).SetStdDevWait(0);
 
+            var initiator = ((HandlerController) controller).Client;
             var member = bgs.protocol.account.v1.GameAccountHandle.CreateBuilder();
-            member.SetId((uint)((HandlerController) controller).Client.Account.GameAccount.BnetEntityId.Low).SetProgram(0x00004433).SetRegion(1);
+            member.SetId((uint)initiator.Account.GameAccount.BnetEntityId.Low).SetProgram(0x00004433).SetRegion(1);
+
+            // Everyone the leader queued (the party, from Options.PlayerList) has to be told about the queue and
+            // the result: a party member who only sees D3.Party.EnterGame.Members waits in "already in progress"
+            // for these notifications and never enters the leader's game otherwise.
+            var queuedClients = request.Options.PlayerList
+                .Select(player => GameAccountManager.GetAccountByPersistentID(player.GameAccount.Id)?.LoggedInClient)
+                .Where(c => c != null)
+                .Append(initiator)
+                // The 2.8 client lists only the leader in PlayerList (the party roster follows later in
+                // D3.Party.EnterGame.Members), so take the leader's party members from the party channel.
+                .Concat(initiator.PartyChannel != null && !initiator.PartyChannel.IsChatChannel
+                    ? initiator.PartyChannel.Members.Keys.Where(c => c.Account?.GameAccount != null)
+                    : Enumerable.Empty<DiIiS_NA.LoginServer.Battle.BattleClient>())
+                .Distinct()
+                .ToList();
 
             QueueEntryNotification.Builder qen = QueueEntryNotification.CreateBuilder();
-            qen.SetRequestId(id).SetWaitTimes(timers).AddMember(member).SetRequestInitiator(member);
-            ((HandlerController) controller).Client.MakeRpc((lid) => GameRequestListener.CreateStub(((HandlerController) controller).Client).OnQueueEntry(new HandlerController() { ListenerId = lid }, qen.Build(), callback => { }));
+            qen.SetRequestId(id).SetWaitTimes(timers).SetRequestInitiator(member);
+            foreach (var queued in queuedClients)
+                qen.AddMember(bgs.protocol.account.v1.GameAccountHandle.CreateBuilder()
+                    .SetId((uint)queued.Account.GameAccount.BnetEntityId.Low).SetProgram(0x00004433).SetRegion(1));
+            var queueEntry = qen.Build();
+            foreach (var queued in queuedClients)
+                queued.MakeRpc((lid) => GameRequestListener.CreateStub(queued).OnQueueEntry(new HandlerController() { ListenerId = lid }, queueEntry, callback => { }));
             #endregion
 
             #region Update Queue
@@ -79,7 +100,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             qun.SetRequestId(id)
                 .SetWaitTimes(timers)
                 .SetIsMatchmaking(true);
-            ((HandlerController) controller).Client.MakeRpc((lid) => GameRequestListener.CreateStub(((HandlerController) controller).Client).OnQueueUpdate(new HandlerController() { ListenerId = lid }, qun.Build(), callback => { }));
+            var queueUpdate = qun.Build();
+            foreach (var queued in queuedClients)
+                queued.MakeRpc((lid) => GameRequestListener.CreateStub(queued).OnQueueUpdate(new HandlerController() { ListenerId = lid }, queueUpdate, callback => { }));
             #endregion
 
 
@@ -91,7 +114,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             MatchmakingResultNotification.Builder notification = MatchmakingResultNotification.CreateBuilder();
             ConnectInfo.Builder connectInfo = ConnectInfo.CreateBuilder();
             connectInfo.SetAddress(Address.CreateBuilder().SetAddress_(gameServerIp).SetPort(gameServerPort));
-            connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("GameAccount").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetBlobValue(member.Build().ToByteString())));
             connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("Token").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetUintValue(0xEEF4364684EE186E))); // FIXME
             connectInfo.AddAttribute(attributeOfServer); // GameCreateParams
 
@@ -125,7 +147,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
                 (((HandlerController) controller).Client).MakeTargetedRpc((((HandlerController) controller).Client).CurrentChannel, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub((((HandlerController) controller).Client)).OnUpdateChannelState(new HandlerController() { ListenerId = lid }, notificationPermission, callback => { }));
             }            
-            gameFound.StartGame(clients, gameFound.DynamicId);
+            gameFound.StartGame(gameFound != null ? queuedClients : clients, gameFound.DynamicId);
             
             var notificationFound = bgs.protocol.notification.v1.Notification.CreateBuilder()
                 .SetSenderId(bgs.protocol.EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.GameAccountId).SetLow(0).Build())
@@ -150,8 +172,18 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             notification.SetConnectInfo(connectInfo);
             notification.SetGameHandle(gh);
 
+            var results = queuedClients.Select(queued =>
+            {
+                var handle = bgs.protocol.account.v1.GameAccountHandle.CreateBuilder()
+                    .SetId((uint)queued.Account.GameAccount.BnetEntityId.Low).SetProgram(0x00004433).SetRegion(1).Build();
+                var memberInfo = connectInfo.Clone()
+                    .AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("GameAccount").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetBlobValue(handle.ToByteString())));
+                return (queued, result: notification.Clone().SetConnectInfo(memberInfo).Build());
+            }).ToList();
+
             System.Threading.Tasks.Task.Delay(2000).ContinueWith(delegate {
-                ((HandlerController) controller).Client.MakeRpc((lid) => GameRequestListener.CreateStub(((HandlerController) controller).Client).OnMatchmakingResult(new HandlerController() { ListenerId = lid }, notification.Build(), callback => { }));
+                foreach (var (queued, result) in results)
+                    queued.MakeRpc((lid) => GameRequestListener.CreateStub(queued).OnMatchmakingResult(new HandlerController() { ListenerId = lid }, result, callback => { }));
             });
         }
     }

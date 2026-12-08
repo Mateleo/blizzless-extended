@@ -36,7 +36,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			done(builder.Build());
 
 			channel.RemoveMember(gameAccount.LoggedInClient, Channel.GetRemoveReasonForRequest((Channel.RemoveRequestReason)request.Reason));
-			if (request.Reason == 0)
+			// Leaving the current party to accept an invite: the client now gets a proper OnLeave and sends
+			// ChannelInvitationService.AcceptInvitation itself, so the old server-side join hack is off.
+			if (false && request.Reason == 0)
 			{
 				ulong invId = ChannelInvitationManager.FindInvAsForClient(((HandlerController) controller).Client);
 				if (invId != UInt64.MaxValue)
@@ -281,15 +283,13 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else if (attribute.Name == "D3.Party.JoinPermission")
 				{
-					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty) //Sometimes not present -Egris
+					// The 2.8 client sends this as an int (BnetParty join permission enum, e.g. CLOSED=1,
+					// ASK_TO_JOIN=3); it used to be parsed as a message, dropped as "null", and members never
+					// saw the leader's game as joinable.
+					if (attribute.HasValue)
 					{
-						var permission = D3.PartyMessage.EnterGamePartyMemberList.ParseFrom(attribute.Value.MessageValue);
-						var attr = bgs.protocol.Attribute.CreateBuilder()
-							.SetName("D3.Party.JoinPermission")
-							.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(permission.ToByteString()).Build());
-
-						channel.AddAttribute(attr.Build());
-						Logger.Debug("$[underline]$D3.Party.JoinPermission$[/]$ = {0}", permission.ToString());
+						channel.AddAttribute(attribute);
+						Logger.Debug("$[underline]$D3.Party.JoinPermission$[/]$ = {0}", attribute.Value.HasIntValue ? attribute.Value.IntValue.ToString() : attribute.Value.ToString());
 					}
 					else
 						Logger.Debug("$[underline]$D3.Party.JoinPermission$[/]$ is null");
@@ -313,6 +313,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else
 				{
+					// Keep unknown party attributes so other members see what the leader set.
+					if (attribute.HasValue)
+						channel.AddAttribute(attribute);
 					Logger.MethodTrace($"Unknown attribute: {attribute.Name}");
 				}
 			}
@@ -335,6 +338,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 						.SetRegion(1))
 					.SetProcess(bgs.protocol.ProcessId.CreateBuilder().SetLabel(0).SetEpoch(DateTime.Today.ToUnixTime())))
 				//*/
+				.SetChannelId(channel.ClientChannelId)
 				.SetStateChange(channel.State) //channelState
 				.Build();
 
@@ -385,6 +389,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 			var notification = bgs.protocol.channel.v1.UpdateMemberStateNotification.CreateBuilder()
 				.SetAgentId((((HandlerController) controller).Client).Account.GameAccount.BnetEntityId)
+				.SetChannelId(channel.ClientChannelId)
 				.AddStateChange(channelMember)
 				.Build();
 
