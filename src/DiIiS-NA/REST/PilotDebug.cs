@@ -80,9 +80,9 @@ namespace DiIiS_NA.REST
 				? a is not Monster && (D(a) < radius || a is Portal)
 				: find.Split(',').Any(f => a.SNO.ToString().Contains(f, StringComparison.OrdinalIgnoreCase));
 			sb.Append(string.Join(",", actors.Where(a => a is not Player && Wanted(a))
-				.OrderBy(D).Take(120).Select(a =>
+				.OrderBy(D).Take(300).Select(a =>
 				{
-					var dest = a is Portal portal && portal.Destination != null ? $",\"to\":\"{(DiIiS_NA.D3_GameServer.Core.Types.SNO.WorldSno)portal.Destination.WorldSNO}\"" : "";
+					var dest = a is Portal portal && portal.Destination != null ? $",\"to\":\"{(DiIiS_NA.D3_GameServer.Core.Types.SNO.WorldSno)portal.Destination.WorldSNO}\",\"la\":{portal.Destination.DestLevelAreaSNO},\"vis\":{(portal.IsRevealedToPlayer(player) ? "true" : "false")}" : "";
 					return $"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"type\":\"{a.GetType().Name}\",{P(a.Position)},\"d\":{F(D(a))}{dest}}}";
 				})));
 			sb.Append("]");
