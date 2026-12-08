@@ -54,7 +54,7 @@ namespace DiIiS_NA.REST
 			sb.Append(string.Join(",", game.QuestProgress.QuestTriggers.ToArray().Select(t =>
 				$"{{\"type\":\"{t.Value.TriggerType}\",\"key\":{t.Key},\"counter\":{t.Value.Counter},\"count\":{t.Value.Count}," +
 				$"\"targets\":[{string.Join(",", Targets(game, t.Value.TriggerType, t.Key, player).Take(6).Select(a =>
-					$"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"world\":\"{a.World.SNO}\",{P(a.Position)}}}"))}]}}")));
+					$"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"world\":\"{a.World.SNO}\",{P(a.Position)},\"shown\":{B(a.Visible)}}}"))}]}}")));
 			sb.Append("],");
 			float hp = player.Attributes[GameAttributes.Hitpoints_Cur] / Math.Max(1f, player.Attributes[GameAttributes.Hitpoints_Max_Total]);
 			sb.Append($"\"player\":{{\"world\":\"{world.SNO}\",\"wid\":{world.GlobalID},{P(pos)},\"hp\":{F(hp)},\"dead\":{B(player.Dead)}," +
@@ -65,13 +65,14 @@ namespace DiIiS_NA.REST
 				$"{{\"name\":\"{p.Toon?.Name}\",\"world\":\"{p.World?.SNO}\",{P(p.Position)},\"dead\":{B(p.Dead)}}}")));
 			sb.Append("],");
 
-			var actors = world.Actors.Values.ToArray().Where(a => a.Visible && !a.Hidden && a != player).ToArray();
+			// portals stay listed while hidden: a closed door in front of one makes it invisible until the door opens
+			var actors = world.Actors.Values.ToArray().Where(a => (a.Visible || a is Portal) && !a.Hidden && a != player).ToArray();
 			float D(Actor a) => MovementHelpers.GetDistance(a.Position, pos);
 			sb.Append("\"monsters\":[");
 			sb.Append(string.Join(",", actors.Where(a => a is Monster && !a.Dead && !a.Attributes[GameAttributes.God] &&
 					!a.Attributes[GameAttributes.Untargetable] && D(a) < 60f).OrderBy(D).Take(25)
 				.Select(a => $"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",{P(a.Position)},\"d\":{F(D(a))}," +
-					$"\"hp\":{F(a.Attributes[GameAttributes.Hitpoints_Cur])}}}")));
+					$"\"hp\":{F(a.Attributes[GameAttributes.Hitpoints_Cur])},\"vis\":{(a.IsRevealedToPlayer(player) ? "true" : "false")}}}")));
 			sb.Append("],");
 			var radius = query.TryGetValue("r", out var rs) ? float.Parse(rs, CultureInfo.InvariantCulture) : 120f;
 			sb.Append("\"actors\":[");
@@ -82,10 +83,20 @@ namespace DiIiS_NA.REST
 			sb.Append(string.Join(",", actors.Where(a => a is not Player && Wanted(a))
 				.OrderBy(D).Take(300).Select(a =>
 				{
-					var dest = a is Portal portal && portal.Destination != null ? $",\"to\":\"{(DiIiS_NA.D3_GameServer.Core.Types.SNO.WorldSno)portal.Destination.WorldSNO}\",\"la\":{portal.Destination.DestLevelAreaSNO},\"vis\":{(portal.IsRevealedToPlayer(player) ? "true" : "false")}" : "";
+					var dest = a is Portal portal && portal.Destination != null ? $",\"to\":\"{(DiIiS_NA.D3_GameServer.Core.Types.SNO.WorldSno)portal.Destination.WorldSNO}\",\"la\":{portal.Destination.DestLevelAreaSNO},\"vis\":{(portal.IsRevealedToPlayer(player) ? "true" : "false")},\"shown\":{B(portal.Visible)}" : "";
 					return $"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"type\":\"{a.GetType().Name}\",{P(a.Position)},\"d\":{F(D(a))}{dest}}}";
 				})));
 			sb.Append("]");
+
+			if (query.ContainsKey("scenes"))
+			{
+				// scene instances sharing an SNO and position: their markers spawn every actor more than once
+				var dup = world.Scenes.Values.Concat(world.Scenes.Values.SelectMany(sc => sc.Subscenes)).Distinct()
+					.GroupBy(sc => (sc.SceneSNO.Id, (int)sc.Position.X, (int)sc.Position.Y))
+					.Where(g => g.Count() > 1)
+					.Select(g => $"{{\"sno\":{g.Key.Item1},\"x\":{g.Key.Item2},\"y\":{g.Key.Item3},\"n\":{g.Count()},\"sub\":{g.Count(sc => sc.Parent != null)}}}");
+				sb.Append(",\"scenes\":{\"total\":").Append(world.Scenes.Count).Append(",\"dup\":[").Append(string.Join(",", dup)).Append("]}");
+			}
 
 			Vector3D target = null;
 			if (query.TryGetValue("actor", out var ids) && uint.TryParse(ids, out var id) && world.Actors.TryGetValue(id, out var ta))
@@ -119,7 +130,7 @@ namespace DiIiS_NA.REST
 				_ => a => false,
 			};
 			return game.Worlds.ToArray().OrderBy(w => w == player.World ? 0 : 1)
-				.SelectMany(w => w.Actors.Values.ToArray().Where(a => a.Visible && !a.Hidden && match(a))
+				.SelectMany(w => w.Actors.Values.ToArray().Where(a => (a.Visible || a is Portal) && !a.Hidden && match(a))
 					.OrderBy(a => w == player.World ? MovementHelpers.GetDistance(a.Position, player.Position) : 0f));
 		}
 
