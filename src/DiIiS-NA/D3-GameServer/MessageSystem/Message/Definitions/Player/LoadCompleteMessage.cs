@@ -1,5 +1,7 @@
 ﻿using DiIiS_NA.GameServer.ClientSystem;
+using System;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 {
@@ -7,19 +9,25 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     public class LoadCompleteMessage : GameMessage, ISelfHandler
     {
 
+        // The 30 s arrival buff (power 0x20CBE) a load starts. Its ticks used to be the absolute 0xC1..0x7C9 from a
+        // capture of a fresh game, so after any later world change it never ran out and stayed on the hero for good.
+        private const int ArrivalBuffTicks = 0x7C9 - 0xC1;
+
         public void Handle(GameClient client)
         {
+            var player = client.Player;
+            var start = player.World?.Game?.TickCounter ?? 0;
             client.Player.Attributes[GameAttributes.Banter_Cooldown, 0xFFFFF] = 0x000007C9;
             client.Player.Attributes[GameAttributes.Buff_Visual_Effect, 0x20CBE] = true;
             client.Player.Attributes[GameAttributes.Buff_Visual_Effect, 0x33C40] = false;
             client.Player.Attributes[GameAttributes.Immobolize] = false;
             client.Player.Attributes[GameAttributes.Untargetable] = false;
             client.Player.Attributes[GameAttributes.CantStartDisplayedPowers] = false;
-            client.Player.Attributes[GameAttributes.Buff_Icon_Start_Tick0, 0x20CBE] = 0xC1;
+            client.Player.Attributes[GameAttributes.Buff_Icon_Start_Tick0, 0x20CBE] = start;
             client.Player.Attributes[GameAttributes.Disabled] = false;
             client.Player.Attributes[GameAttributes.Hidden] = false;
             client.Player.Attributes[GameAttributes.Buff_Icon_Count0, 0x33C40] = 0;
-            client.Player.Attributes[GameAttributes.Buff_Icon_End_Tick0, 0x20CBE] = 0x7C9;
+            client.Player.Attributes[GameAttributes.Buff_Icon_End_Tick0, 0x20CBE] = start + ArrivalBuffTicks;
             client.Player.Attributes[GameAttributes.Loading] = false;
             client.Player.Attributes[GameAttributes.Buff_Icon_End_Tick0, 0x33C40] = 0;
             client.Player.Attributes[GameAttributes.Invulnerable] = false;
@@ -27,6 +35,17 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
             client.Player.Attributes[GameAttributes.Buff_Icon_Start_Tick0, 0x33C40] = 0;
 
             client.Player.Attributes.BroadcastChangedIfRevealed();
+
+            Task.Delay(TimeSpan.FromSeconds(ArrivalBuffTicks / 60.0)).ContinueWith(_ =>
+            {
+                // a later load restarted it
+                if (player.Attributes[GameAttributes.Buff_Icon_Start_Tick0, 0x20CBE] != start) return;
+                player.Attributes[GameAttributes.Buff_Visual_Effect, 0x20CBE] = false;
+                player.Attributes[GameAttributes.Buff_Icon_Count0, 0x20CBE] = 0;
+                player.Attributes[GameAttributes.Buff_Icon_Start_Tick0, 0x20CBE] = 0;
+                player.Attributes[GameAttributes.Buff_Icon_End_Tick0, 0x20CBE] = 0;
+                if (player.World != null) player.Attributes.BroadcastChangedIfRevealed();
+            });
         }
 
         public override void Parse(GameBitBuffer buffer)
