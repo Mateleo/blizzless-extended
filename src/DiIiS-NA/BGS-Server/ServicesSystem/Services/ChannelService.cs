@@ -67,6 +67,17 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				channel.SendMessage((((HandlerController) controller).Client), request.Message); // if it's not parsed as an command - let channel itself to broadcast message to it's members.			  
 		}
 
+		// A client clears a party attribute by sending it without a value. Dropping the clear left every member
+		// with the old value: after Leave Game a member still found itself in EnterGame.Members and waited
+		// forever to be pulled into the game (#123). Store the empty value so the broadcast state clears it.
+		private static void ClearPartyAttribute(Channel channel, string name)
+		{
+			channel.AddAttribute(bgs.protocol.Attribute.CreateBuilder()
+				.SetName(name)
+				.SetValue(bgs.protocol.Variant.CreateBuilder())
+				.Build());
+		}
+
 		public override void UpdateChannelState(Google.ProtocolBuffers.IRpcController controller, bgs.protocol.channel.v1.UpdateChannelStateRequest request, Action<bgs.protocol.NoData> done)
 		{
 			/*
@@ -262,7 +273,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 						Logger.Debug("$[underline]$D3.Party.GameId$[/]$ = {0}", gameId.GameInstanceId);
 					}
 					else
+					{
+						ClearPartyAttribute(channel, "D3.Party.GameId");
 						Logger.Debug("$[underline]$D3.Party.GameId$[/]$ is null");
+					}
 
 				}
 				else if (attribute.Name == "D3.Party.EnterGame.Members")
@@ -295,7 +309,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 						Logger.Debug("$[underline]$D3.Party.EnterGame.Members$[/]$ = {0}", members.ToString());
 					}
 					else
+					{
+						ClearPartyAttribute(channel, "D3.Party.EnterGame.Members");
 						Logger.Debug("$[underline]$D3.Party.EnterGame.Members$[/]$ is null");
+					}
 
 				}
 				else if (attribute.Name == "D3.Party.JoinPermission")
@@ -325,7 +342,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 						Logger.Debug("$[underline]$D3.Party.EnterGame.Leader.AtQueueStart$[/]$ = {0}", queueStart.ToString());
 					}
 					else
+					{
+						ClearPartyAttribute(channel, "D3.Party.EnterGame.Leader.AtQueueStart");
 						Logger.Debug("$[underline]$D3.Party.EnterGame.Leader.AtQueueStart$[/]$ = null");
+					}
 
 				}
 				else

@@ -101,6 +101,7 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 				this.SendConnectionInfo(client);
 				client.Account.GameAccount.ScreenStatus = D3.PartyMessage.ScreenStatus.CreateBuilder().SetScreen(0).SetStatus(0).Build();
 				client.Account.GameAccount.NotifyUpdate();
+				client.Account.GameAccount.EnterGameSession(this);
 			}
 
 			this.Started = true;
@@ -115,6 +116,7 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 				this.SendConnectionInfo(client);
 				client.Account.GameAccount.ScreenStatus = D3.PartyMessage.ScreenStatus.CreateBuilder().SetScreen(1).SetStatus(1).Build();
 				client.Account.GameAccount.NotifyUpdate();
+				client.Account.GameAccount.EnterGameSession(this);
 			}
 		}
 

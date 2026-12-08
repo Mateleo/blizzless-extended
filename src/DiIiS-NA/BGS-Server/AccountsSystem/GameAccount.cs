@@ -68,11 +68,16 @@ public class GameAccount : PersistentRPCObject
         FieldKeyHelper.OriginatingClass.GameAccount, 1, 0, BannerConfiguration);
 
 
-    public ByteStringPresenceField<EntityId> LastPlayedHeroIdField =>
+    // The client reads D3 GameAccount field 2 as D3.OnlineService.HeroId { hero_id = 1 }. An EntityId puts
+    // id_high (0 for heroes) in field 1, so party leaders saw hero 0 and never re-joined a member to their game (#123).
+    public ByteStringPresenceField<D3.OnlineService.HeroId> LastPlayedHeroIdField =>
         new(FieldKeyHelper.Program.D3, FieldKeyHelper.OriginatingClass.GameAccount, 2, 0)
         {
-            Value = LastPlayedHeroId
+            Value = LastPlayedHeroIdMessage
         };
+
+    public D3.OnlineService.HeroId LastPlayedHeroIdMessage =>
+        D3.OnlineService.HeroId.CreateBuilder().SetHeroId_(LastPlayedHeroId.IdLow).Build();
 
     public IntPresenceField ActivityField => new(FieldKeyHelper.Program.D3, FieldKeyHelper.OriginatingClass.GameAccount,
         3, 0, CurrentActivity);
@@ -141,6 +146,48 @@ public class GameAccount : PersistentRPCObject
 
     public IntPresenceField JoinPermissionField
         = new(FieldKeyHelper.Program.D3, FieldKeyHelper.OriginatingClass.Party, 2, 0);
+
+    // D3 GameSession presence (group 5) describes the game this account is in. A party member outside the
+    // leader's game reads the leader's fields 1-4 to decide whether Resume Game can rejoin it (#123):
+    // 1 difficulty (handicap level), 2 act, 3 game type, 4 a non-zero game id. The client sets field 5 (private).
+    private static IntPresenceField GameSessionField(uint field, long value) =>
+        new(FieldKeyHelper.Program.D3, FieldKeyHelper.OriginatingClass.GameSession, field, 0, value);
+
+    private List<IntPresenceField> GameSessionFields()
+    {
+        var game = CurrentGameSession;
+        var p = game?.GameCreateParams;
+        return new List<IntPresenceField>
+        {
+            GameSessionField(1, p?.CampaignOrAdventureMode.HandicapLevel ?? -1),
+            GameSessionField(2, p?.CampaignOrAdventureMode.Act ?? -1),
+            GameSessionField(3, p?.GameType ?? -1),
+            GameSessionField(4, game != null ? (long)game.DynamicId : 0)
+        };
+    }
+
+    /// <summary>The game this account was sent into, until the game server removes its player.</summary>
+    public GamesSystem.GameDescriptor CurrentGameSession { get; private set; }
+
+    public void EnterGameSession(GamesSystem.GameDescriptor game)
+    {
+        CurrentGameSession = game;
+        UpdateGameSessionPresence();
+    }
+
+    public void LeaveGameSession(ulong gameId)
+    {
+        if (CurrentGameSession == null || CurrentGameSession.DynamicId != gameId) return;
+        CurrentGameSession = null;
+        UpdateGameSessionPresence();
+    }
+
+    private void UpdateGameSessionPresence()
+    {
+        foreach (var field in GameSessionFields())
+            ChangedFields.SetPresenceFieldValue(field);
+        NotifyUpdate();
+    }
 
     public FourCCPresenceField ProgramField
         = new(FieldKeyHelper.Program.BNet, FieldKeyHelper.OriginatingClass.GameAccount, 3, 0);
@@ -1219,6 +1266,7 @@ public class GameAccount : PersistentRPCObject
         operationList.Add(JoinPermissionField.GetFieldOperation());
         operationList.Add(CallToArmsField.GetFieldOperation());
         operationList.Add(ActivityField.GetFieldOperation());
+        operationList.AddRange(GameSessionFields().Select(field => field.GetFieldOperation()));
         lock (_richPresence)
             operationList.AddRange(_richPresence.Values.Select(field =>
                 FieldOperation.CreateBuilder().SetOperation(FieldOperation.Types.OperationType.SET).SetField(field).Build()));
@@ -1456,9 +1504,9 @@ public class GameAccount : PersistentRPCObject
                             .SetMessageValue(BannerConfigurationField.Value.ToByteString()).Build
                                 ());
                 }
-                else if (queryKey.Group == 2 && queryKey.Field == 2) //Hero's EntityId
+                else if (queryKey.Group == 2 && queryKey.Field == 2) // Selected hero (HeroId)
                 {
-                    field.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(LastPlayedHeroId.ToByteString())
+                    field.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(LastPlayedHeroIdMessage.ToByteString())
                         .Build());
                 }
                 else if (queryKey.Group == 2 && queryKey.Field == 4) //Unknown Bool
@@ -1468,6 +1516,10 @@ public class GameAccount : PersistentRPCObject
                 else if (queryKey.Group == 2 && queryKey.Field == 8)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetBoolValue(true).Build());
+                }
+                else if (queryKey.Group == 5 && queryKey.Field is >= 1 and <= 4) // GameSession
+                {
+                    field.SetValue(GameSessionFields()[(int)queryKey.Field - 1].GetField().Value);
                 }
                 else if (queryKey.Group == 3 && queryKey.Field == 1) // Hero's class (GbidClass)
                 {

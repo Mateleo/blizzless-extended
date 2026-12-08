@@ -99,6 +99,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                         return;
                     }
 
+                    // Party members read this to tell whether they can rejoin the game (#123).
+                    gameClient.BnetClient?.Account?.GameAccount?.LeaveGameSession((ulong)gameId);
+
                     if (p != null)
                     {
 
