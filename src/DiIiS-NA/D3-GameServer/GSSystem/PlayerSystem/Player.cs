@@ -5423,11 +5423,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 if (World.Game.MonsterLevel + 1 == Attributes[GameAttributes.Level]) //if this is suitable level to update
                     World.Game.UpdateLevel(Attributes[GameAttributes.Level]);
 
-                InGameClient.SendMessage(new PlayerLevel()
-                {
-                    PlayerIndex = PlayerIndex,
-                    Level = Level
-                });
+                // Everyone in the game, so party portraits show the new level too.
+                foreach (var plr in World.Game.Players.Values)
+                    plr.InGameClient?.SendMessage(new PlayerLevel()
+                    {
+                        PlayerIndex = PlayerIndex,
+                        Level = Level
+                    });
 
 
                 //Test Update Monster Level
