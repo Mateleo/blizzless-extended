@@ -938,7 +938,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					}
 					/**/
 
-					if (!PvP && !((CurrentStep == -1) && (CurrentQuest == QuestsOrder[0])))
+					// Also at The Fallen Star step -1 (Overlook Road start): the client reports campaign rich presence only
+					// while its quest list holds an open campaign quest, so without this it stays "In Menus" (#124).
+					if (!PvP)
 					{
 						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage()
 						{
