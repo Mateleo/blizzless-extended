@@ -152,6 +152,8 @@ class Pilot:
                 self.release(); time.sleep(0.5); continue
             if fresh:
                 path = s.get("path"); path_at = time.time(); still = 0
+                if path is None and not getattr(self, "_in_wp", False) and self.waypoint_travel(s, tx, ty):
+                    path = None; still = 0; continue
                 if path is None:
                     # doorways and gates the server's navmesh keeps closed: head straight for the target
                     if not getattr(self, "_direct_logged", False):
@@ -237,6 +239,37 @@ class Pilot:
                 for lift in (90, 60, 120):  # a door's anchor is at its foot; click its leaf
                     sx, sy = self.screen(p, a, lift=lift); self.click(sx, sy); time.sleep(0.8)
                 return
+
+    # Act I waypoint map positions (1280x720) of waypoints by world position; extend as more are verified.
+    WAYPOINTS = {
+        ("trout_town", 2982, 2835): (678, 322),   # New Tristram
+        ("trout_town", 1977, 2788): (592, 226),   # The Old Ruins
+        ("trout_town", 2310, 4770): (540, 528),   # Highlands Crossing
+    }
+
+    def waypoint_travel(self, s, tx, ty):
+        """No route to a far target in the same world: take the waypoint nearest to it, once per target."""
+        p = s["player"]; here = math.hypot(tx - p["x"], ty - p["y"])
+        key = (round(tx), round(ty))
+        if here < 300 or getattr(self, "_wp_tried", None) == key:
+            return False
+        self._wp_tried = key
+        cands = [(math.hypot(tx - x, ty - y), (x, y), xy) for (w, x, y), xy in self.WAYPOINTS.items() if w == p["world"]]
+        if not cands:
+            return False
+        dist, wpos, (mx, my) = min(cands)
+        if dist + 150 > here:
+            return False
+        log(f"taking the waypoint at {wpos[0]},{wpos[1]} toward {tx:.0f},{ty:.0f}")
+        self._in_wp = True
+        try:
+            if self.to("_waypoint", near=10, timeout=120) != "ok":
+                return False
+            time.sleep(1.5); self.click(mx, my); time.sleep(7)
+        finally:
+            self._in_wp = False
+        q = self.state()
+        return bool(q) and math.hypot(q["player"]["x"] - wpos[0], q["player"]["y"] - wpos[1]) < 60
 
     def to(self, names, near=7.0, timeout=300):
         s = self.state(find=names)

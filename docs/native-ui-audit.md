@@ -17,12 +17,12 @@ Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed
 | Game Settings → Private / Public | — |
 | Switch Hero | OK |
 | Hero select: Create Hero (class, gender, name, Create) | OK |
-| Hero select: Delete | BUG #126 (always disabled) |
-| Hero select: Current Play Time | BUG #127 (always 0) |
+| Hero select: Delete | OK: the retail client greys it out while the account is in a party with more than one member (#126, not a bug) |
+| Hero select: Current Play Time | FIXED #127 (1404645): banked every 5 minutes |
 | Hero select: Buy Hero Slot, Rebirth | — |
 | Party: Leave Party (hero menu), Leave Game & Party (own portrait, in game) → confirm | OK |
-| Hero menu after leaving a game | BUG #133 (shows Act V / Start Game until the next login) |
-| Quick Join (open game of a friend) | BUG #132 (after the leader's disconnect, joins a stale party and never enters the game) |
+| Hero menu after leaving a game | FIXED #133 (edbf183), live check pending |
+| Quick Join (open game of a friend) | FIXED #132 (c5081df): a disconnected client leaves its party; invites reach the live connection |
 | Logout (Esc on the hero menu) → login again | OK |
 | Profile (left-click own portrait in the menu): career, heroes, class list | OK |
 | Social: friend row → Invite to Party; invite toast ✓ Accept | OK |
@@ -52,7 +52,7 @@ Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed
 | NPC conversations, speaker names | FIXED d2c513d (second player saw the leader speak) |
 | Boss encounter Accept dialog (Cain / Skeleton King events) | OK |
 | Game menu (Esc) → Return to Game | OK |
-| Game menu → Current Settings | BUG #129 (shows the quest the game started at) |
+| Game menu → Current Settings | #129 open (shows the quest the game started at; retail behaviour unconfirmed) |
 | Game menu → Options, Achievements, Customer Service, Leave Game, Exit, Open Game to Public | — |
 
 ## In game: party portrait menu (right-click the other player's portrait)
@@ -60,7 +60,7 @@ Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed
 | UI | Result |
 | --- | --- |
 | Teleport to Player | OK in the overworld and dungeons; failed repeatedly into Wortham (`trout_townattack`), not investigated |
-| Menu of a disconnected party member (ghost entry, leader crown kept) | BUG #132 |
+| Menu of a disconnected party member (ghost entry, leader crown kept) | FIXED #132 (c5081df) |
 | Own portrait menu: Invite Players (opens Social), Leave Game & Party | OK |
 | Send Message, Invite to Conversation, Set Friend Note, View Profile, View Achievements, View Friends, Report, Promote to Party Leader, Vote Kick | — |
 
@@ -68,10 +68,13 @@ Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed
 
 | Behaviour | Result |
 | --- | --- |
-| Duplicate actors at identical positions (Cain-intro spawners, Leah, crypt portals) | BUG #128 |
-| Floating dungeon Cain in New Tristram repeats a Legacy of Cain line | BUG #130 |
+| Duplicate actors at identical positions (Cain-intro spawners, Leah, crypt portals) | FIXED #128 (b4dcfb8): repeated scene markers load once |
+| Floating dungeon Cain in New Tristram repeats a Legacy of Cain line | FIXED #130 (995466c) |
 | Cemetery crypt entrances: one entrance has no revealed portal | OK (3 destinations for 4 entrances, as retail) |
-| AFK kick after 15 minutes without moving | BUG #131 (closes the whole client instead of returning to the menu) |
+| AFK kick after 15 minutes without moving | FIXED #131 (1404645): "removed from the game", back to the hero menu, still in the party |
+| Rejoin the leader's game after an AFK kick | BUG #134 (Resume Game greyed out: the leader client clears the party game id) |
+| Melee monsters standing inside the hero | FIXED 4afaec5 |
+| Boss Event vote dialog at a boss portal (Spider Queen) | OK |
 | Heavy REST polling of /debug/pilot crashed the server (NetworkThread race) | FIXED 0c111a8 |
 | Ferryman in New Tristram → Wortham | OK |
 
