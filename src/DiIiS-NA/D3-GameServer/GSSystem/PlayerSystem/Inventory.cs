@@ -856,8 +856,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			Item itemMainHand = _equipment.GetEquipment(EquipmentSlotId.Main_Hand);
 			Item itemOffHand = _equipment.GetEquipment(EquipmentSlotId.Off_Hand);
-			if (itemMainHand != null)
-				if (itemOffHand != null && !Item.IsOffhand(itemOffHand.ItemType))
+			if (itemMainHand != null && Counts(itemMainHand))
+				if (itemOffHand != null && Counts(itemOffHand) && !Item.IsOffhand(itemOffHand.ItemType))
 				{
 					mainDmgMin = itemMainHand.Attributes[GameAttributes.Damage_Weapon_Min_Total, damageType.AttributeKey];
 					offDmgMin = itemOffHand.Attributes[GameAttributes.Damage_Weapon_Min_Total, damageType.AttributeKey];
@@ -873,8 +873,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			Item itemMainHand = _equipment.GetEquipment(EquipmentSlotId.Main_Hand);
 			Item itemOffHand = _equipment.GetEquipment(EquipmentSlotId.Off_Hand);
-			if (itemMainHand != null)
-				if (itemOffHand != null && !Item.IsOffhand(itemOffHand.ItemType))
+			if (itemMainHand != null && Counts(itemMainHand))
+				if (itemOffHand != null && Counts(itemOffHand) && !Item.IsOffhand(itemOffHand.ItemType))
 				{
 					mainDmgDelta = itemMainHand.Attributes[GameAttributes.Damage_Weapon_Delta_Total, damageType.AttributeKey];
 					offDmgDelta = itemOffHand.Attributes[GameAttributes.Damage_Weapon_Delta_Total, damageType.AttributeKey];
@@ -2177,13 +2177,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		public void RepairEquipment()
 		{
 			int cost = 0;
+			var fixedBroken = false;
 			foreach (var item in GetEquippedItems())
 				if (item.Attributes[GameAttributes.Durability_Cur] < item.Attributes[GameAttributes.Durability_Max])
 				{
+					fixedBroken |= !Counts(item);
 					cost += (int)((item.GetPrice() * (item.Attributes[GameAttributes.Durability_Max] - item.Attributes[GameAttributes.Durability_Cur])) / (item.Attributes[GameAttributes.Durability_Max] * 25));
 					item.UpdateDurability(item.Attributes[GameAttributes.Durability_Max]);
 				}
 			RemoveGoldAmount(cost);
+			if (fixedBroken) _owner.SetAttributesByItems();
 			_owner.GrantAchievement(74987243307773);
 		}
 
@@ -2694,18 +2697,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		}
 
 		#region EqupimentStats
+		/// <summary>A broken item gives no stats.</summary>
+		static bool Counts(Item item) => item.Attributes[GameAttributes.Durability_Cur] > 0 || item.Attributes[GameAttributes.Durability_Max] == 0;
+
 		public float GetItemBonus(GameAttributeF attributeF)
 		{
 			if (!Loaded) return _owner.Attributes[attributeF];
 
-			var stats = GetEquippedItems().Where(item => item.Attributes[GameAttributes.Durability_Cur] > 0 || item.Attributes[GameAttributes.Durability_Max] == 0);
+			var stats = GetEquippedItems().Where(Counts);
 
 			return stats.Sum(item => item.Attributes[attributeF]);
 		}
 
 		public int GetItemBonus(GameAttributeI attributeI)
 		{
-			return Loaded ? GetEquippedItems().Where(item => item.Attributes[GameAttributes.Durability_Cur] > 0 || item.Attributes[GameAttributes.Durability_Max] == 0).Sum(item => item.Attributes[attributeI]) : _owner.Attributes[attributeI];
+			return Loaded ? GetEquippedItems().Where(Counts).Sum(item => item.Attributes[attributeI]) : _owner.Attributes[attributeI];
 		}
 
 		public bool GetItemBonus(GameAttributeB attributeB)
@@ -2718,12 +2724,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (attributeF == GameAttributes.Item_Power_Passive &&
 				_owner.CubedPowerValues != null && _owner.CubedPowerValues.TryGetValue(attributeKey, out var cubed))
 				return cubed; // A cubed power replaces the same equipped effect; it never adds a second copy.
-			return Loaded ? GetEquippedItems().Where(item => item.Attributes[GameAttributes.Durability_Cur] > 0 || item.Attributes[GameAttributes.Durability_Max] == 0).Sum(item => item.Attributes[attributeF, attributeKey]) : _owner.Attributes[attributeF];
+			return Loaded ? GetEquippedItems().Where(Counts).Sum(item => item.Attributes[attributeF, attributeKey]) : _owner.Attributes[attributeF];
 		}
 
 		public int GetItemBonus(GameAttributeI attributeI, int attributeKey)
 		{
-			return Loaded ? GetEquippedItems().Where(item => item.Attributes[GameAttributes.Durability_Cur] > 0 || item.Attributes[GameAttributes.Durability_Max] == 0).Sum(item => item.Attributes[attributeI, attributeKey]) : _owner.Attributes[attributeI];
+			return Loaded ? GetEquippedItems().Where(Counts).Sum(item => item.Attributes[attributeI, attributeKey]) : _owner.Attributes[attributeI];
 		}
 
 		public void SetGemBonuses()
@@ -2796,14 +2802,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void DecreaseDurability(float percent)
 		{
+			var broke = false;
 			foreach (var equip in GetEquippedItems())
 			{
 				if (equip.Attributes[GameAttributes.Item_Indestructible] == false)
 				{
+					var counted = Counts(equip);
 					equip.UpdateDurability(Math.Max(0, (equip.Attributes[GameAttributes.Durability_Cur] - (int)((float)equip.Attributes[GameAttributes.Durability_Max] * percent))));
 					equip.Attributes.SendChangedMessage(_owner.InGameClient);
+					broke |= counted && !Counts(equip);
 				}
 			}
+			if (broke) _owner.SetAttributesByItems();
 		}
 
 		#endregion

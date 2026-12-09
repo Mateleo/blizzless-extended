@@ -1,3 +1,5 @@
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ.FileFormats;
@@ -222,11 +224,49 @@ internal static class ItemCommandChecks
             "the enchanted affix and use count are still there after the inventory reloads from the database");
     }
 
+    // Broken gear gives no stats and repairing gives them back; a broken pair of dual-wielded weapons once left
+    // the hero with negative damage, kept after the repair.
+    static bool BrokenWeapons(Session s, Bot bot)
+    {
+        var player = bot.Player;
+        var inv = player.Inventory;
+        foreach (var slot in new[] { EquipmentSlotId.Main_Hand, EquipmentSlotId.Off_Hand })
+        {
+            Item weapon = null;
+            for (var n = 0; n < 500 && weapon == null; n++)
+            {
+                var candidate = ItemGenerator.GenerateRandomEquip(player, player.Level, 1, 1, ownerClass: player.Toon.Class, canBeUnidentified: false);
+                if (candidate != null && Item.IsWeapon(candidate.ItemType) && !Item.Is2H(candidate.ItemType) &&
+                    candidate.Attributes[GameAttributes.Durability_Max] > 0 && candidate.Attributes[GameAttributes.Requirement, 67] <= player.Level)
+                    weapon = candidate;
+            }
+            if (weapon == null) return Scenarios.Expect(false, $"a one-handed weapon for {slot}");
+            inv.PickUp(weapon);
+            if (!s.WaitUntil(() => weapon.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5))) return Scenarios.Expect(false, "weapon revealed");
+            weapon.TryGetDynamicID(player, out var id);
+            bot.Client.Send(new InventoryRequestMoveMessage
+            {
+                Id = (int)Opcodes.InventoryRequestMoveMessage,
+                ItemID = id,
+                Location = new InvLoc { OwnerID = player.DynamicID(player), EquipmentSlot = (int)slot, Column = 0, Row = 0 },
+            });
+            if (!s.WaitUntil(() => inv.GetEquippedItems().Contains(weapon), TimeSpan.FromSeconds(5))) return Scenarios.Expect(false, $"weapon goes on {slot}");
+        }
+        float Min() => player.Attributes[GameAttributes.Damage_Weapon_Min_Total_All];
+        var whole = Min();
+        inv.DecreaseDurability(1f);
+        var broken = Min();
+        inv.RepairEquipment();
+        var repaired = Min();
+        return Scenarios.Expect(broken >= 0 && broken < whole && repaired == whole,
+            $"dual-wielded weapons: minimum damage {whole}, broken {broken} (no less than 0), repaired {repaired}");
+    }
+
     public static bool Run(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"itm{Guid.NewGuid():N}"));
         s.JoinAll(TimeSpan.FromSeconds(90));
-        var ok = GoldPastInt32(s.Bot0.Player) & MysticEnchant(s.Bot0.Player) & ArtisanTraining(s.Bot0.Player) & CraftedItemLevels(s.Bot0.Player) & PickUpMaterialsAndGems(s.Bot0.Player) & TormentLoot();
+        var ok = GoldPastInt32(s.Bot0.Player) & MysticEnchant(s.Bot0.Player) & ArtisanTraining(s.Bot0.Player) & CraftedItemLevels(s.Bot0.Player) & PickUpMaterialsAndGems(s.Bot0.Player) & TormentLoot() & BrokenWeapons(s, s.Bot0);
         foreach (var bot in s.Bots)
         {
             var player = bot.Player;

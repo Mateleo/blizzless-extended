@@ -15,6 +15,18 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 1.2.1
+
+## Adventure Mode
+
+- **The Skeleton King fight works.** The throne room gate opens, the crypt holds one throne instead of two, using it raises one Skeleton King, and the exit portal behind the throne opens once he dies. Adventure Mode no longer shows campaign actors whose quest step is over (#122).
+
+## Items
+
+- Broken weapons no longer leave a dual-wielding hero with negative damage, and repairing or breaking gear now updates the hero's stats right away.
+
+---
+
 # Patch 1.2.0
 
 *December 9, 2026*
