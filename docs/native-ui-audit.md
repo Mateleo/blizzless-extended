@@ -77,10 +77,13 @@ Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed
 | Boss Event vote dialog at a boss portal (Spider Queen) | OK |
 | Heavy REST polling of /debug/pilot crashed the server (NetworkThread race) | FIXED 0c111a8 |
 | Ferryman in New Tristram → Wortham | OK |
+| Halls of Agony 3: red portal straight into the Butcher's chamber (skips the boss vote) | FIXED 67bc995 (map-data dev portal removed, as on the Cathedral levels) |
+| Caravan Leader "travel to the next Act?" → OK | FIXED (this commit): the client dropped the game with "game assets between the client and the server don't match" (server sent the client-only opcode 534); now plays the Act II intro in the Refugee Camp |
+| Act change saved | FIXED (this commit): saved at ChangeAct; a disconnect right after it left heroes at Act I's finished last quest |
 
 ## Act I progress with two fresh heroes (native flow only)
 
 Played with Taren (Monk) and Neris (Necromancer), created through the hero-creation UI, no `!commands`:
 The Fallen Star, The Legacy of Cain, A Shattered Crown, Reign of the Black King, Sword of the Stranger,
-The Broken Blade, The Doom in Wortham: done. Stopped at Trailing the Coven 72546/8 (enter the Caverns of
-Araneae above Wortham). Remaining: Trailing the Coven, The Imprisoned Angel, Return to New Tristram.
+The Broken Blade, The Doom in Wortham, Trailing the Coven, The Imprisoned Angel (Butcher killed with the
+party), Return to New Tristram: done on 2026-12-09, through the Caravan Leader into Act II (80322).

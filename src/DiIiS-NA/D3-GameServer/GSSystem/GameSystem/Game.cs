@@ -1239,6 +1239,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			CurrentQuest = QuestsOrder[0];
 			CurrentStep = -1;
 			QuestManager.ReloadQuests();
+			if (act < 3000) QuestManager.SaveQuestProgress(false); // the new act is saved now: a disconnect before its first step left heroes at the old act's finished last quest, with nothing left to do
 			OpenedWaypoints = new List<int>() { };
 			foreach (var plr in Players)
 			{
@@ -1337,7 +1338,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 				for (int i = 0; i < 10; i++)
 				{
-					plr.Key.SendMessage(new PlayerLoadoutTabIconMessage(Opcodes.PlayerLoadoutTabIconMessage)
+					plr.Key.SendMessage(new PlayerLoadoutTabIconMessage(Opcodes.PlayerLoadoutTabIconMessage1) // 534 is the client's request: the client drops a game that sends it ("game assets don't match")
 					{
 						Field0 = i,
 						TabIcon = i
