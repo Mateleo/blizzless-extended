@@ -76,7 +76,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		private void Move()
 		{
 			Stucked = true;
-			Vector3D destPoint = PowerMath.TranslateDirection2D(Owner.Position, Target.Position, Owner.Position, Math.Min(MovementHelpers.GetDistance(Owner.Position, Target.Position), Owner.WalkSpeed * 30));
+			// Stop where the two collision cylinders touch, not on the target's position: walking to the target's
+			// exact position put melee monsters inside the hero. AttackRadius already counts both radii, so the
+			// walk still ends inside attack range.
+			float contact = Owner.ActorData.Cylinder.Ax2 + Target.ActorData.Cylinder.Ax2;
+			float travel = Math.Max(0f, MovementHelpers.GetDistance(Owner.Position, Target.Position) - Math.Min(contact, AttackRadius * 0.5f));
+			Vector3D destPoint = PowerMath.TranslateDirection2D(Owner.Position, Target.Position, Owner.Position, Math.Min(travel, Owner.WalkSpeed * 30));
 			//int searchLimit = 0;
 			var points = PowerMath.GenerateSpreadPositions(Owner.Position, destPoint, 30f, 6).OrderBy((pos) => MovementHelpers.GetDistance(pos, destPoint)).ToList();
 			foreach (var point in points)
