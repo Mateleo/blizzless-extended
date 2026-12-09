@@ -3,7 +3,6 @@
 Usage: python -I trace_client_clock.py <output.jsonl> [--seconds 120]
 Start while Diablo III is running, then reproduce the lag. This never launches,
 pauses, patches, or terminates the game. Samples are approximate, not atomic.
-See docs/combat-lag-investigation.md for the native address evidence.
 """
 import argparse
 import ctypes

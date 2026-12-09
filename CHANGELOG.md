@@ -294,7 +294,7 @@ These changes come from [Noxeramas' fork](https://github.com/Noxeramas/blizzless
 - New equipped powers: Aquila Cuirass, Stone Gauntlets, Ice Climbers, Hergbrash's Binding, Ashnagarr's Blood Bracer, Stone of Jordan, Convention of Elements, Squirt's Necklace and Leoric's Crown, with their buff icons and combat meter labels. Ward capacity and channelled skill costs have been fixed. See the [legendary powers registry](docs/legendary-powers.md).
 - **Etched Sigil:** Now casts its free Energy Twisters and adds its damage bonus, following channel ticks and attack speed breakpoints. See [Etched Sigil](docs/etched-sigil.md).
 - **The Twisted Sword:** Now adds its Energy Twister damage bonus, with the three-stack cap, automatic Raging Storm and up to five merged casts. See [Twisted Sword](docs/twisted-sword.md).
-- **Mantle of Channeling:** Now works for the three Wizard channelled skills. Also fixed: the Twisted Sword and Galvanizing Ward icons, Flame Ward's element and damage reduction, Arcane Torrent's damage ramp, Deflection's stacking shields, Wormhole's single follow-up, and Astral Presence and Audacity's values. See [Wizard status](docs/wizard-status.md).
+- **Mantle of Channeling:** Now works for the three Wizard channelled skills. Also fixed: the Twisted Sword and Galvanizing Ward icons, Flame Ward's element and damage reduction, Arcane Torrent's damage ramp, Deflection's stacking shields, Wormhole's single follow-up, and Astral Presence and Audacity's values.
 - **Valthek's Rebuke** and **Ranslor's Folly** now work, equipped or in the cube. See [Twister cube](docs/twister-cube.md).
 
 ## Legendary Gems

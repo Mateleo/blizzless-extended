@@ -80,8 +80,8 @@ the shared additive grouping; Flame Blades and Absolute Zero use elemental;
 Spark and Arcane Attunement are independent despite being element-restricted.
 Audacity's independent multiplier also has
 [first-person damage measurements](https://us.forums.blizzard.com/en/d3/t/d3-planner-audacity/16067).
-See [Twisted Sword](twisted-sword.md), [Etched Sigil](etched-sigil.md), and
-[Mantle](wizard-status.md) for installed-client identities, rolls and limitations.
+See [Twisted Sword](twisted-sword.md) and [Etched Sigil](etched-sigil.md) for installed-client identities,
+rolls and limitations.
 
 These are published historical references, **not a verified full 2.8.0.99920
 retail model**. The UI says so. Unknown attribute mappings, arbitrary payload

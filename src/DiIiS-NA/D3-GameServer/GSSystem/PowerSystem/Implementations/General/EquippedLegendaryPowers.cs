@@ -10,7 +10,6 @@ using DiIiS_NA.LoginServer.Toons;
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
 	// Values and display slots: installed PC 2.8.0.99920 powers/BuffTooltips.
-	// Evidence and remaining live-comparison limits: docs/equipped-legendaries.md.
 	internal static class EquippedLegendaryPowers
 	{
 		internal const int Aquila = 449064, StoneGauntlets = 483519, Hergbrash = 449048,
