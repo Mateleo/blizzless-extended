@@ -765,7 +765,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				if (!Hidden)
 				{
 					if (_questRange != null)
-						Visible = (World.Game.CurrentAct == 3000 && !(this is Monster)) || World.Game.QuestManager.IsInQuestRange(_questRange);
+						// Adventure Mode shows the world as the campaign leaves it: what a campaign step ends stays gone
+						Visible = World.Game.QuestManager.IsInQuestRange(_questRange) || World.Game.CurrentAct == 3000 && !(this is Monster) &&
+							_questRange.Enitys.Any(e => e != null && (e.End.SNOQuest == -1 || e.End.StepID < 0));
 					else
 						Visible = true;
 				}

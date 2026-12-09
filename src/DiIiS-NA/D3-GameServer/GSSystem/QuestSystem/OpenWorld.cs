@@ -43,6 +43,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{ 
 						Game.GetWorld(WorldSno.trdun_butcherslair_02).SpawnMonster(ActorSno._butcher, new Vector3D { X = 93.022f, Y = 89.86f, Z = 0.1f }); 
 					});//spawn Butcher
+					Game.AddOnLoadWorldAction(WorldSno.a1trdun_king_level08, () =>
+					{
+						var world = Game.GetWorld(WorldSno.a1trdun_king_level08);
+						Open(world, ActorSno._trdun_cath_gate_b_skeletonking);
+						Open(world, ActorSno._trdun_cath_gate_b_skeletonking_lion);
+					});//the throne room gate only opens on a campaign step
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_spire_exterior, () =>
 					{
 						Game.GetWorld(WorldSno.a4dun_spire_exterior).SpawnMonster(ActorSno._bigred_izual, new Vector3D { X = 585.439f, Y = 560.823f, Z = 0.1f }); 

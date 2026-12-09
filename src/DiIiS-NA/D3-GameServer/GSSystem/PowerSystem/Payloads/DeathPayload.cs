@@ -598,6 +598,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				Target.SNO, Target.Attributes[GameAttributes.Level]);
 
 
+			(Target as Living)?.OnKilled?.Invoke();
+
 			//handling quest triggers
 			if (Target.World.Game.QuestProgress.QuestTriggers.TryGetValue((int)Target.SNO, out var questTrigger) &&
 			    questTrigger.World is { } triggerWorld && triggerWorld != Target.World.SNO)

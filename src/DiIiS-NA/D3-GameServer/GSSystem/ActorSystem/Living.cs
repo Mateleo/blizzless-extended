@@ -23,6 +23,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		/// </summary>
 		public AISystem.Brain Brain { get; set; }
 
+		/// <summary>Runs once when this actor is killed.</summary>
+		public Action OnKilled;
+
 		public Living(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{

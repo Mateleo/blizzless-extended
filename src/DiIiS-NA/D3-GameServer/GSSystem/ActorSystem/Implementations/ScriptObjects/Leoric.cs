@@ -4,7 +4,6 @@ using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
@@ -19,21 +18,22 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		}
 
 
-		/// <summary>The quest range of the Adventure Mode throne; see <see cref="OnReveal"/>.</summary>
-		private const int AdventureModeQuestRange = 312431;
-
 		protected override bool OnReveal(Player player)
 		{
-			// The crypt holds two thrones on the same spot: the campaign's (quest range 176864) and Adventure Mode's
-			// (312431). Adventure Mode reveals every gizmo whatever its quest range, so both showed: each raised its own
-			// Skeleton King, and the one left targetable caught every click around the dais.
-			if (World.Game.CurrentAct == 3000 && _questRange != null && _questRange.Header.SNOId != AdventureModeQuestRange)
-				return false;
-
 			if (!base.OnReveal(player))
 				return false;
 
+			// The exit portal stands behind the throne and catches clicks on it. The campaign's quest steps keep it
+			// shut until Leoric dies; Adventure Mode has no such steps.
+			if (World.Game.CurrentAct == 3000)
+				SetExitUsable(false);
 			return true;
+		}
+
+		void SetExitUsable(bool usable)
+		{
+			foreach (var portal in GetObjectsInRange<Portal>(10f))
+				portal.SetUsable(usable);
 		}
 
 		protected override bool OnUnreveal(Player player)
@@ -44,13 +44,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			return true;
 		}
 
-		private int _rising;
-
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
-			// Each use of the throne queued its own rise: a second click queued a second one, which threw once the
-			// first had removed the throne.
-			if (Interlocked.Exchange(ref _rising, 1) != 0) return;
+			if (Attributes[GameAttributes.Disabled]) return; // already rising
 			base.OnTargeted(player, message);
 			this.PlayAnimation(5, AnimationSno.skeletonking_spawn_from_throne, 1f);
 
@@ -63,15 +59,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			Attributes[GameAttributes.Operatable_Story_Gizmo] = status;
 			Attributes[GameAttributes.Disabled] = !status;
 			Attributes[GameAttributes.Immunity] = !status;
-			// Mark the throne used, as every other operated gizmo does: without it the hero stood stuck at the throne
-			// until it was removed 16 seconds later, as Leoric rose.
-			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
+			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true; // lets the hero walk off the dais
 			Attributes[GameAttributes.Gizmo_State] = 1;
 			Attributes.BroadcastChangedIfRevealed();
 			var ListenerKingSkeletons = Task.Delay(16000).ContinueWith(delegate {
+				if (World == null) return;
 				var world = World;
-				if (world == null) return; // the game ended while Leoric was rising
-				world.SpawnMonster(ActorSno._skeletonking, Position);
+				var exits = GetObjectsInRange<Portal>(10f);
+				if (world.SpawnMonster(ActorSno._skeletonking, Position) is Living king && world.Game.CurrentAct == 3000)
+					king.OnKilled = () =>
+					{
+						foreach (var portal in exits) portal.SetUsable(true);
+						foreach (var parts in world.GetAllDoors(ActorSno._trdun_crypt_skeleton_king_throne_parts)) parts.Open();
+					};
 				Destroy();
 			});
 		}
