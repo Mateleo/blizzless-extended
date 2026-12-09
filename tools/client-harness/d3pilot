@@ -131,13 +131,15 @@ class Pilot:
             self.key("2"); self.last_slot2 = time.time()  # action bar skill 2 (unlocked at level 9)
         return True
 
-    def goto(self, tx, ty, near=4.0, timeout=240, fight_radius=18, target_id=None):
+    def goto(self, tx, ty, near=4.0, timeout=240, fight_radius=18, target_id=None, tz=None):
         t0 = time.time(); last_pos = None; still = 0; path = None; path_at = 0; step0 = None
         self.focus()
         while time.time() - t0 < timeout:
             fresh = path is None or time.time() - path_at > 4 or still >= 5
             q = {"actor": target_id} if target_id else {"tx": tx, "ty": ty}
-            s = self.state(near=near, **(q if fresh else {}))
+            # the server route ends at the first cell within near of the target in 2D: for a portal below a ledge
+            # that is the ledge, so ask for a route to the portal's own cell
+            s = self.state(near=near if tz is None else min(near, 3), **(q if fresh else {}))
             if s is None:
                 log("no state"); time.sleep(1); continue
             if self.upkeep(s) == "dead":
@@ -166,6 +168,9 @@ class Pilot:
             if target_id:
                 tgt = next((a for a in s["actors"] if a["id"] == target_id), None) if s.get("actors") else None
             d = math.hypot(tx - p["x"], ty - p["y"])
+            # a portal at the foot of stairs lies right below the walkway above it: count height too
+            if tz is not None and abs(tz - p["z"]) > 12:
+                d = max(d, near + 7)
             if d <= near or (still >= 6 and d <= near + 6):  # objects set into walls can't be reached exactly
                 self.release(); return "ok"
             if self.fight(s, fight_radius):
@@ -196,7 +201,7 @@ class Pilot:
                 # pressing on a waypoint, NPC or portal would use it instead of walking
                 for alt in (0, 30, -30, 60, -60):
                     ax, ay = sx + alt * 0.6, sy - alt
-                    if not self.over_object(s, ax, ay, target_xy=(tx, ty)):
+                    if not self.over_object(s, ax, ay, target_xy=(tx, ty) if tz is None or abs(tz - p["z"]) <= 12 else None):
                         sx, sy = ax, ay; break
             if still >= 2:  # re-press: a held button that started on an obstacle does nothing
                 self.release(); sx += (still % 3 - 1) * 25
@@ -348,7 +353,7 @@ class Pilot:
         s = self.state(tx=a["x"], ty=a["y"], near=8)
         if s.get("path") is None and self.direct(a, world) == "ok":
             return "ok"
-        r = self.goto(a["x"], a["y"], near=8, timeout=timeout)
+        r = self.goto(a["x"], a["y"], near=8, timeout=timeout, tz=a.get("z"))
         if r != "ok":
             return "ok" if self.direct(a, world) == "ok" else r
         for attempt in range(4):
