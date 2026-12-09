@@ -245,6 +245,7 @@ class Pilot:
         ("trout_town", 2982, 2835): (678, 322),   # New Tristram
         ("trout_town", 1977, 2788): (592, 226),   # The Old Ruins
         ("trout_town", 2310, 4770): (540, 528),   # Highlands Crossing
+        ("a1dun_leor_manor", 370, 331): (411, 378),  # Leoric's Manor
     }
 
     def waypoint_travel(self, s, tx, ty):
