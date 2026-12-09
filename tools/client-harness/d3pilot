@@ -262,6 +262,13 @@ class Pilot:
         if dist + 150 > here:
             return False
         log(f"taking the waypoint at {wpos[0]},{wpos[1]} toward {tx:.0f},{ty:.0f}")
+        return self.take_waypoint((p["world"], wpos[0], wpos[1]))
+
+    LASTWP = os.path.expanduser("~/.cache/d3pilot-lastwp.json")
+
+    def take_waypoint(self, key):
+        """Walk to the nearest waypoint, open its map and travel to the WAYPOINTS entry KEY."""
+        mx, my = self.WAYPOINTS[key]
         self._in_wp = True
         try:
             if self.to("_waypoint", near=10, timeout=120) != "ok":
@@ -270,7 +277,27 @@ class Pilot:
         finally:
             self._in_wp = False
         q = self.state()
-        return bool(q) and math.hypot(q["player"]["x"] - wpos[0], q["player"]["y"] - wpos[1]) < 60
+        ok = bool(q) and q["player"]["world"] == key[0] and math.hypot(q["player"]["x"] - key[1], q["player"]["y"] - key[2]) < 60
+        if ok:
+            try:
+                os.makedirs(os.path.dirname(self.LASTWP), exist_ok=True)
+                d = json.load(open(self.LASTWP)) if os.path.exists(self.LASTWP) else {}
+                d[self.hero] = list(key); json.dump(d, open(self.LASTWP, "w"))
+            except Exception:
+                pass
+        return ok
+
+    def back_to_last_waypoint(self, world):
+        """The quest target's level isn't loaded (Resume Game starts in town): go back to the last waypoint taken."""
+        try:
+            key = tuple(json.load(open(self.LASTWP)).get(self.hero) or ())
+        except Exception:
+            return False
+        if len(key) != 3 or key not in self.WAYPOINTS or key[0] == world or getattr(self, "_lastwp_tried", None) == key:
+            return False
+        self._lastwp_tried = key
+        log("no target here; back to the last waypoint", key)
+        return self.take_waypoint(key)
 
     def to(self, names, near=7.0, timeout=300):
         s = self.state(find=names)
@@ -424,6 +451,8 @@ class Pilot:
                     log("no target here; onward to", ahead[0]["to"])
                     if self.enter(ahead[0], p["world"], timeout=600) == "ok":
                         self.came_from = p["world"]; continue
+                if self.back_to_last_waypoint(p["world"]):
+                    continue
                 log("no target for", trig["type"], trig["key"]); time.sleep(5)
                 if time.time() - since > 60:
                     return "notarget"
