@@ -78,8 +78,8 @@ Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed
 | Heavy REST polling of /debug/pilot crashed the server (NetworkThread race) | FIXED 0c111a8 |
 | Ferryman in New Tristram → Wortham | OK |
 | Halls of Agony 3: red portal straight into the Butcher's chamber (skips the boss vote) | FIXED 67bc995 (map-data dev portal removed, as on the Cathedral levels) |
-| Caravan Leader "travel to the next Act?" → OK | FIXED (this commit): the client dropped the game with "game assets between the client and the server don't match" (server sent the client-only opcode 534); now plays the Act II intro in the Refugee Camp |
-| Act change saved | FIXED (this commit): saved at ChangeAct; a disconnect right after it left heroes at Act I's finished last quest |
+| Caravan Leader "travel to the next Act?" → OK | FIXED 20e53ef: the client dropped the game with "game assets between the client and the server don't match" (server sent the client-only opcode 534); now plays the Act II intro in the Refugee Camp |
+| Act change saved | FIXED 20e53ef: saved at ChangeAct; a disconnect right after it left heroes at Act I's finished last quest |
 
 ## Act I progress with two fresh heroes (native flow only)
 
