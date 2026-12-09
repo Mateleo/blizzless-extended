@@ -66,6 +66,15 @@ namespace DiIiS_NA.GameServer
 			set => Set(nameof(AfkDisconnect), value);
 		}
 
+		/// <summary>
+		/// Seconds a hero may stand still before the AFK kick (default 15 minutes).
+		/// </summary>
+		public int AfkTimeoutSeconds
+		{
+			get => GetInt(nameof(AfkTimeoutSeconds), 900);
+			set => Set(nameof(AfkTimeoutSeconds), value);
+		}
+
 		#region Game Mods
 
 		/// <summary>

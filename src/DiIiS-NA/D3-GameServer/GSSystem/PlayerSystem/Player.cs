@@ -3236,7 +3236,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private bool DisconnectIdle()
     {
-        if (!GameServerConfig.Instance.AfkDisconnect || InGameClient.Game.TickCounter - LastMovementTick <= 54000)
+        if (!GameServerConfig.Instance.AfkDisconnect ||
+            InGameClient.Game.TickCounter - LastMovementTick <= GameServerConfig.Instance.AfkTimeoutSeconds * 60)
             return false;
 
         // Update() keeps running until the client is actually gone, so kick only once instead of sending the close
@@ -3246,7 +3247,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         _afkDisconnected = true;
         Logger.Warn($"Player $[underline white]${Name}$[/]$ disconnected for being AFK.");
-        Opcodes.CloseGameMessage.SendTo(InGameClient);
+        // A QuitGameMessage carrying the players own index is the clients "removed from the game": it shows that
+        // dialog and goes back to the hero menu, still logged in and in its party. CloseGameMessage quit the whole
+        // client (#131). The connection closing afterwards removes the player from the game.
+        InGameClient.SendMessage(new QuitGameMessage { PlayerIndex = PlayerIndex });
         return true;
     }
 
@@ -3285,6 +3289,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         // Check the blood shards
         if (InGameClient.Game.TickCounter % 120 == 0 && World != null)
             SaveCollectedBloodShards();
+
+        // Bank the play time every 5 minutes: it was only added on leaving, so a server restart or crash lost the
+        // whole session and the hero menu kept showing 0 seconds (#127).
+        if (InGameClient.Game.TickCounter % 18000 == 0 && Toon.LoginTime > 0)
+        {
+            var now = DateTime.UtcNow.ToUnixTime();
+            Toon.TimePlayed += (int)(now - Toon.LoginTime);
+            Toon.LoginTime = now;
+        }
 
         if (World != null && SkillSet.HasPassive(298038) && InGameClient.Game.TickCounter - LastMovementTick > 90)
             World.BuffManager.AddBuff(this, this, new UnwaveringWillBuff());
