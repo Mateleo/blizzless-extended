@@ -555,6 +555,14 @@ namespace DiIiS_NA.LoginServer.Battle
 		private void DisconnectClient()
 		{
 			if (Account != null && Account.GameAccount != null) Account.GameAccount.LoggedInClient = null;
+			// A dropped connection leaves its party. Otherwise the party kept a dead member, as its leader if it led,
+			// and nobody could invite the player back after they logged in again (#132).
+			var party = PartyChannel;
+			if (party != null && !party.IsChatChannel && !party.IsGameChannel && party.HasUser(this))
+			{
+				try { party.RemoveMember(this, DiIiS_NA.LoginServer.ChannelSystem.Channel.RemoveReason.Left, true); }
+				catch (Exception e) { Logger.WarnException(e, "DisconnectClient(): leaving the party failed"); }
+			}
 			PlayerManager.PlayerDisconnected(this);
 		}
 	}

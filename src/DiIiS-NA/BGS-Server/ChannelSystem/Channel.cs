@@ -146,7 +146,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 			this.NotifyRoles();
 
-			var owner = this.Members.Keys.FirstOrDefault(c => c != this.Owner && c.SocketConnection != null);
+			var owner = this.Members.Keys.FirstOrDefault(c => c != this.Owner && c.SocketConnection != null && c.SocketConnection.Active);
 
 			if (owner != null)
 			{

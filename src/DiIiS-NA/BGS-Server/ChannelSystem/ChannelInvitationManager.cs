@@ -45,7 +45,11 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 		public void HandleInvitation(BattleClient client, Invitation invitation)
 		{
-			var invitee = Subscribers.FirstOrDefault(subscriber => subscriber.Key.Account.GameAccount.BnetEntityId.Low == invitation.InviteeIdentity.GameAccountId.Low).Key;
+			// A client that quit without logging out stays subscribed until the next CheckSubscribers(): skip those
+			// stale connections, or the invitation goes to the dead one and the logged-in client never sees it.
+			CheckSubscribers();
+			var invitee = Subscribers.FirstOrDefault(subscriber => subscriber.Key.SocketConnection?.Active == true &&
+				subscriber.Key.Account.GameAccount.BnetEntityId.Low == invitation.InviteeIdentity.GameAccountId.Low).Key;
 			if (invitee == null) return;
 
 			_onGoingInvitations.Add(invitation.Id, invitation);
