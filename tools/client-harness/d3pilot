@@ -351,7 +351,7 @@ class Pilot:
         r = self.goto(a["x"], a["y"], near=8, timeout=timeout)
         if r != "ok":
             return "ok" if self.direct(a, world) == "ok" else r
-        for _ in range(4):
+        for attempt in range(4):
             s = self.state()
             b = next((b for b in s["actors"] if b["id"] == a["id"]), a)
             if b.get("shown") is False:  # a closed door in front of the portal hides it
@@ -367,7 +367,8 @@ class Pilot:
                         log("now in", s["player"]["world"]); return "ok"
                 time.sleep(0.4)
             b = next((b for b in s["actors"] if b["id"] == a["id"]), a)
-            sx, sy = self.screen(s["player"], b, lift=40)
+            # stairs going down sit below their anchor, and the hero or pets standing on it catch a click above it
+            sx, sy = self.screen(s["player"], b, lift=(40, -60, 80, -110)[attempt])
             self.click(sx, sy); time.sleep(4)
             if a["sno"].startswith("_boss_portal"):
                 self.accept_boss_vote()
