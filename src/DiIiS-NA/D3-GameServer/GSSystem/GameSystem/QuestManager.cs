@@ -852,6 +852,15 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		{
 			int act = CurrentAct, quest = Game.CurrentQuest, step = Game.CurrentStep;
 			var completedSteps = Quests[quest].Steps.Where(s => s.Value.Completed).Select(s => s.Key).ToHashSet();
+			// A finished quest is saved at its last step until the next quest saves its own first step. Leaving in
+			// between left the hero menu reading every quest as done and offering Act V (#133): name the next quest
+			// of this act instead (Quests holds only the current act, so a quest that changes act keeps the old save).
+			int savedQuest = quest, savedStep = step;
+			if (questCompleted && Quests[quest].NextQuest != -1 && Quests.ContainsKey(Quests[quest].NextQuest))
+			{
+				savedQuest = Quests[quest].NextQuest;
+				savedStep = -1;
+			}
 			Game.BroadcastPlayers((client, player) =>
 			{
 				var dbToon = player.Toon.DbToon;
@@ -859,8 +868,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				lock (dbToon)
 				{
 					dbToon.CurrentAct = act;
-					dbToon.CurrentQuestId = quest;
-					dbToon.CurrentQuestStepId = step;
+					dbToon.CurrentQuestId = savedQuest;
+					dbToon.CurrentQuestStepId = savedStep;
 					campaignResetCount = dbToon.CampaignResetCount;
 				}
 
