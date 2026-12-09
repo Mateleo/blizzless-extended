@@ -127,10 +127,12 @@ class Pilot:
             self.x("click", "3"); self.last_skill = time.time()  # secondary skill on the target
         if time.time() - getattr(self, "last_slot1", 0) > 8 and p["level"] >= 4:
             self.key("1"); self.last_slot1 = time.time()  # action bar skill 1 (defensive / corpse skill)
+        if time.time() - getattr(self, "last_slot2", 0) > 6 and p["level"] >= 9:
+            self.key("2"); self.last_slot2 = time.time()  # action bar skill 2 (unlocked at level 9)
         return True
 
     def goto(self, tx, ty, near=4.0, timeout=240, fight_radius=18, target_id=None):
-        t0 = time.time(); last_pos = None; still = 0; path = None; path_at = 0
+        t0 = time.time(); last_pos = None; still = 0; path = None; path_at = 0; step0 = None
         self.focus()
         while time.time() - t0 < timeout:
             fresh = path is None or time.time() - path_at > 4 or still >= 5
@@ -140,6 +142,11 @@ class Pilot:
                 log("no state"); time.sleep(1); continue
             if self.upkeep(s) == "dead":
                 return "dead"
+            # the walk's quest step finished on the way (an EnterTrigger fired early): let the caller re-plan
+            if step0 is None:
+                step0 = (s["quest"], s["step"])
+            elif (s["quest"], s["step"]) != step0 and getattr(self, "abort_on_step", False):
+                self.release(); log("step changed during walk"); return "step"
             p = s["player"]
             if p["between"] or p["conv"]:
                 self.release(); time.sleep(0.5); continue
@@ -301,8 +308,18 @@ class Pilot:
             b = next((b for b in s["actors"] if b["id"] == a["id"]), a)
             sx, sy = self.screen(s["player"], b, lift=40)
             self.click(sx, sy); time.sleep(4)
+            if a["sno"].startswith("_boss_portal"):
+                self.accept_boss_vote()
         s = self.state()
         return "ok" if s["player"]["world"] != world else "stuck"
+
+    def accept_boss_vote(self):
+        """A boss portal asks every party member to Accept (Boss Event dialog, 60 s): answer it on both clients."""
+        d3c = os.path.join(os.path.dirname(os.path.abspath(__file__)), "d3c")
+        log("boss event: accepting on both clients")
+        for n in ("1", "2"):
+            subprocess.run([d3c, n, "click", "543", "609"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(6)
 
     def use(self, a, near=7.0, lift=45):
         """Walk to an actor (from a trigger's targets) and click it."""
@@ -317,6 +334,7 @@ class Pilot:
     def auto(self, secs=3600, stall=240):
         """Play the current quest steps: each loop handles the first open trigger's nearest target."""
         t0 = time.time(); last = None; since = time.time(); self.focus(); tries = {}; skip = set()
+        self.abort_on_step = True
         while time.time() - t0 < secs:
             s = self.state()
             if s is None:

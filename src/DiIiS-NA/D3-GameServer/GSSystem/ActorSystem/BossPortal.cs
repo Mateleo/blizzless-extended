@@ -33,7 +33,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private int DestArea;
 		private int DestWorld;
 		private int DestPoint;
-		private ResolvedPortalDestination Destination { get; set; }
+		public ResolvedPortalDestination Destination { get; private set; }
 
 		public BossPortal(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)

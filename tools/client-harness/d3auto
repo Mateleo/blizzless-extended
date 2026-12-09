@@ -3,4 +3,4 @@
 cd ~/mimas-dev/d3offline
 systemctl --user stop d3auto 2>/dev/null; systemctl --user reset-failed d3auto 2>/dev/null
 systemd-run --user --unit=d3auto --working-directory=$PWD -p StandardOutput=append:$PWD/logs/d3auto.log \
-  -p StandardError=append:$PWD/logs/d3auto.log /usr/bin/python3 -u tools/d3pilot ${HERO_CLIENT:-1} ${HERO:-Taren} auto ${1:-7200} ${2:-1200}
+  -p StandardError=append:$PWD/logs/d3auto.log /usr/bin/python3 -u tools/d3pilot ${HERO_CLIENT:-1} ${HERO:-Taren} auto ${1:-7200} ${2:-2400}

@@ -11,6 +11,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using ResolvedPortalDestination = DiIiS_NA.GameServer.MessageSystem.Message.Fields.ResolvedPortalDestination;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace DiIiS_NA.REST
@@ -66,7 +67,7 @@ namespace DiIiS_NA.REST
 			sb.Append("],");
 
 			// portals stay listed while hidden: a closed door in front of one makes it invisible until the door opens
-			var actors = world.Actors.Values.ToArray().Where(a => (a.Visible || a is Portal) && !a.Hidden && a != player).ToArray();
+			var actors = world.Actors.Values.ToArray().Where(a => (a.Visible || IsExit(a)) && !a.Hidden && a != player).ToArray();
 			float D(Actor a) => MovementHelpers.GetDistance(a.Position, pos);
 			sb.Append("\"monsters\":[");
 			sb.Append(string.Join(",", actors.Where(a => a is Monster && !a.Dead && !a.Attributes[GameAttributes.God] &&
@@ -78,15 +79,34 @@ namespace DiIiS_NA.REST
 			sb.Append("\"actors\":[");
 			query.TryGetValue("find", out var find);
 			bool Wanted(Actor a) => string.IsNullOrEmpty(find)
-				? a is not Monster && (D(a) < radius || a is Portal)
+				? a is not Monster && (D(a) < radius || IsExit(a))
 				: find.Split(',').Any(f => a.SNO.ToString().Contains(f, StringComparison.OrdinalIgnoreCase));
 			sb.Append(string.Join(",", actors.Where(a => a is not Player && Wanted(a))
 				.OrderBy(D).Take(300).Select(a =>
 				{
-					var dest = a is Portal portal && portal.Destination != null ? $",\"to\":\"{(DiIiS_NA.D3_GameServer.Core.Types.SNO.WorldSno)portal.Destination.WorldSNO}\",\"la\":{portal.Destination.DestLevelAreaSNO},\"vis\":{(portal.IsRevealedToPlayer(player) ? "true" : "false")},\"shown\":{B(portal.Visible)}" : "";
+					var to = Dest(a);
+					var dest = to != null ? $",\"to\":\"{(DiIiS_NA.D3_GameServer.Core.Types.SNO.WorldSno)to.WorldSNO}\",\"la\":{to.DestLevelAreaSNO},\"vis\":{(a.IsRevealedToPlayer(player) ? "true" : "false")},\"shown\":{B(a.Visible)}" : "";
 					return $"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"type\":\"{a.GetType().Name}\",{P(a.Position)},\"d\":{F(D(a))}{dest}}}";
 				})));
 			sb.Append("]");
+
+			// find=NAME&all=1: matching actors of every world, hidden ones too, with the quest range that decides
+			// their visibility (start quest/step to end quest/step per entry)
+			if (!string.IsNullOrEmpty(find) && query.ContainsKey("all"))
+			{
+				sb.Append(",\"found\":[");
+				sb.Append(string.Join(",", game.Worlds.ToArray().SelectMany(w => w.Actors.Values.ToArray())
+					.Where(a => find.Split(',').Any(f => a.SNO.ToString().Contains(f, StringComparison.OrdinalIgnoreCase))).Take(100)
+					.Select(a =>
+					{
+						var qr = a._questRange == null ? "null" : $"{{\"sno\":{a._questRange.Header.SNOId},\"e\":[" +
+							string.Join(",", a._questRange.Enitys.Where(e => e != null).Select(e =>
+								$"[{e.Start.SNOQuest},{e.Start.StepID},{e.End.SNOQuest},{e.End.StepID}]")) + "]}";
+						return $"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"world\":\"{a.World.SNO}\",{P(a.Position)}," +
+							$"\"shown\":{B(a.Visible)},\"hidden\":{B(a.Hidden)},\"qr\":{qr}}}";
+					})));
+				sb.Append("]");
+			}
 
 			if (query.ContainsKey("scenes"))
 			{
@@ -122,7 +142,7 @@ namespace DiIiS_NA.REST
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.HadConversation =>
 					a => a is InteractiveNPC npc && npc.Conversations.ToArray().Any(c => c.ConversationSNO == key),
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea =>
-					a => a is Portal portal && portal.Destination != null && portal.Destination.DestLevelAreaSNO == key,
+					a => Dest(a)?.DestLevelAreaSNO == key,
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.KillMonster or
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.MonsterFromGroup or
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor or
@@ -130,9 +150,19 @@ namespace DiIiS_NA.REST
 				_ => a => false,
 			};
 			return game.Worlds.ToArray().OrderBy(w => w == player.World ? 0 : 1)
-				.SelectMany(w => w.Actors.Values.ToArray().Where(a => (a.Visible || a is Portal) && !a.Hidden && match(a))
+				.SelectMany(w => w.Actors.Values.ToArray().Where(a => (a.Visible || IsExit(a)) && !a.Hidden && match(a))
 					.OrderBy(a => w == player.World ? MovementHelpers.GetDistance(a.Position, player.Position) : 0f));
 		}
+
+		/// <summary>Where a portal leads; boss portals (the Spider Queens lair, Leorics chamber) are not <see cref="Portal"/>s.</summary>
+		static ResolvedPortalDestination Dest(Actor a) => a switch
+		{
+			Portal portal => portal.Destination,
+			BossPortal boss => boss.Destination,
+			_ => null,
+		};
+
+		static bool IsExit(Actor a) => a is Portal or BossPortal;
 
 		static string F(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 		static string B(bool v) => v ? "true" : "false";
