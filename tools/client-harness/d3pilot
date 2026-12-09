@@ -422,7 +422,9 @@ class Pilot:
             trig = next((t for t in here + open_ if t["targets"]), open_[0] if open_ else None)
             if trig is None:
                 time.sleep(2); continue
-            targets = trig["targets"]
+            # several targets (free 6 prisoners): the server keeps a used one listed, so leave out the ones done
+            done = getattr(self, "done_ids", set())
+            targets = [t for t in trig["targets"] if t["id"] not in done] or trig["targets"]
             if not targets and trig["type"] in ("KillMonster", "MonsterFromGroup"):
                 # a boss between phases or not yet spawned: fight whatever is around, never leave
                 if not self.fight(s, 40):
@@ -460,6 +462,8 @@ class Pilot:
                 continue
             a = targets[0]
             key = (trig["type"], a["id"]); tries[key] = tries.get(key, 0) + 1
+            if tries[key] > 6 and trig["count"] > 1 and len(targets) > 1:
+                log("skipping", a["sno"], a["id"]); self.done_ids = done | {a["id"]}; continue
             if tries[key] > 6:
                 log("giving up on", a["sno"])
                 if len(open_) == 1:
@@ -486,6 +490,9 @@ class Pilot:
             elif kind == "InteractWithActor":
                 # objects on altars or in walls render well above their anchor: raise the click on each retry
                 self.use(a, near=6, lift=(45, 90, 65, 120, 30, 150)[(tries[key] - 1) % 6]); time.sleep(3)
+                s2 = self.state()
+                if s2 and any(t["key"] == trig["key"] and t["counter"] > trig["counter"] for t in s2["triggers"]):
+                    self.done_ids = done | {a["id"]}
             elif kind == "EnterTrigger":
                 if self.goto(a["x"], a["y"], near=4, timeout=240) == "ok" and len(open_) > 1:
                     skip.add(trig["key"])
