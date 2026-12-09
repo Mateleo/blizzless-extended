@@ -305,8 +305,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 							GizmoSpawningLocations[index] ??= new List<PRTransform>();
 
-							marker.PRTransform.Vector3D += Position;
-							GizmoSpawningLocations[index].Add(marker.PRTransform);
+							// Copy: the cached marker is shared by every instance of this scene.
+							GizmoSpawningLocations[index].Add(new PRTransform(marker.PRTransform.Quaternion, marker.PRTransform.Vector3D + Position));
 						}
 						//else
 						//Logger.Warn("Unhandled marker type {0} - {1} - {2} in actor loading", marker.Type, marker.Name, markerSetData.FileName);
@@ -322,6 +322,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public static void PreCacheMarkers()
 		{
 			//Logger.Info("Pre-caching markers for scenes...");
+			int duplicates = 0;
 			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Scene].Values)
 			{
 				DiIiS_NA.Core.MPQ.FileFormats.Scene data = asset.Data as DiIiS_NA.Core.MPQ.FileFormats.Scene;
@@ -330,10 +331,14 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				if (!PreCachedMarkers.ContainsKey(data.Header.SNOId))
 					PreCachedMarkers.Add(data.Header.SNOId, new List<Marker>());
 
-				foreach (var markerSet in data.MarkerSets)
+				// Some scenes list marker sets that repeat each other's markers (#128: crypt entrances
+				// in trout_town spawned every portal three times). Load each marker once.
+				var seen = new HashSet<(MarkerType, int, string, float, float, float, string)>();
+				foreach (var markerSet in data.MarkerSets.Distinct())
 				{
-					var markerSetData = MPQStorage.Data.Assets[SNOGroup.MarkerSet][markerSet].Data as MarkerSet;
-					if (markerSetData == null) return;
+					if (!MPQStorage.Data.Assets[SNOGroup.MarkerSet].TryGetValue(markerSet, out var markerSetAsset)) continue;
+					var markerSetData = markerSetAsset.Data as MarkerSet;
+					if (markerSetData == null) continue;
 					/*Logger.Info("-------------------------------------");
 					Logger.Info("Marker set name {0}", markerSet);
 					Logger.Info("I0 {0}", markerSetData.I0);*/
@@ -352,6 +357,10 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 							case MarkerType.Event:
 								break;
 							default:
+								var v = marker.PRTransform.Vector3D;
+								// Same-spot markers with different tags (e.g. one portal per possible destination) are distinct.
+								var tags = string.Join(";", marker.TagMap.Select(t => t.ToString()));
+								if (!seen.Add((marker.Type, marker.SNOHandle.Id, marker.Name, v.X, v.Y, v.Z, tags))) { duplicates++; break; }
 								PreCachedMarkers[data.Header.SNOId].Add(marker);
 								if (marker.TagMap.ContainsKey(MarkerKeys.ConversationList))
 								{
@@ -374,6 +383,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					}
 				}
 			}
+			if (duplicates > 0) Logger.Info("Skipped {0} duplicate scene markers.", duplicates);
 		}
 
 		#endregion
