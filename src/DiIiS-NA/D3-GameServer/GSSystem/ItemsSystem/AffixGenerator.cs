@@ -399,10 +399,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 								else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeI)
 								{
 									var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeI;
+									// Two affixes can add to the same capped attribute (a crafted item rolled 1 + 3 sockets
+									// against a cap of 3 and the craft threw): stop at the cap.
+									int Capped(int v) => attr.EncodingType == GameAttributeEncoding.IntMinMax
+										? Math.Clamp(v, attr.MinAttributeValue.Value, attr.MaxAttributeValue.Value) : v;
 									if (effect.SNOParam != -1)
-										item.Attributes[attr, effect.SNOParam] += (int)result;
+										item.Attributes[attr, effect.SNOParam] = Capped(item.Attributes[attr, effect.SNOParam] + (int)result);
 									else
-										item.Attributes[attr] += (int)result;
+										item.Attributes[attr] = Capped(item.Attributes[attr] + (int)result);
 								}
 								//Logger.Debug("{0} - Str: {1} ({2})", n, result, item.Attributes[GameAttribute.Attributes[effect.AttributeId] as GameAttributeF]);
 							}
