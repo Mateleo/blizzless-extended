@@ -61,6 +61,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `login` | 0 | The REST login endpoint accepts an address in any case (#39) and answers a login post without a body, or with a truncated one, with 400 (#25) |
 | `depot` | 0 | Every content handle the server gives out (achievements, rich presence, profanity filter) carries a `proto_url` that, expanded as the 2.8.0 client does, is a URL on the REST listener answering the file whose sha256 is the handle hash; the server loads the same achievements table (#104) |
 | `bountyach` | 1 | Five bounties completed in Adventure Mode: each advances every bounty-count achievement by one and the bounty criteria 3367569 by one, only the 5-bounty achievements are earned, and the counts are the same after reloading from the database (#23) |
+| `skeletonking` | 1 | Adventure Mode, Crypt of the Skeleton King: the gate to the throne room opens; the hero sees one throne, not the campaign's and Adventure Mode's stacked on the same spot; using it twice, as a double click does, marks it used and raises one Skeleton King |
 | `autoplay` | `--autoplay-bots` (1) | Diagnostic, not in the gate: play the campaign from the quest data until `--autoplay-until <quest>`; see below |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save

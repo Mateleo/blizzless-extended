@@ -2067,6 +2067,20 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					_worlds.TryRemove(worldSno, out _);
 					return null;
 				}
+
+				// Adventure mode: the gate to Leoric's throne room only opens on a campaign quest step, so the
+				// "Kill the Skeleton King" bounty ran into a gate that never opened. Open it when a player arrives.
+				if (CurrentAct == 3000 && worldSno == WorldSno.a1trdun_king_level08)
+				{
+					var crypt = world;
+					AddOnLoadWorldAction(worldSno, () =>
+					{
+						foreach (var gate in crypt.GetAllDoors())
+							if (!gate.isOpened && gate.SNO is ActorSno._trdun_cath_gate_b_skeletonking
+								    or ActorSno._trdun_cath_gate_b_skeletonking_lion)
+								gate.Open();
+					});
+				}
 			}
 
 			_worlds.TryGetValue(worldSno, out world);
