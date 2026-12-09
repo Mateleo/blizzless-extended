@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.2.0](#patch-120)**: parties, friends and menus work natively, and Act I leads into Act II.
 - **[Patch 1.1.0](#patch-110)**: your friends list shows what each friend is doing again.
 - **[Patch 1.0.0](#patch-100)**, Blizzless Extended: Linux and Docker, the whole campaign made playable, multiplayer, adventure mode, loot and combat fixes, and the test bots.
 - **[Patch 0.1.0](#patch-010-from-noxeramas-fork)**, [Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis), the fork this one started from: the move to the 2.8.0 client and .NET 10, the generated certificate, the first loot, crafting, Kanai's Cube and Wizard work.
@@ -11,6 +12,76 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 1.2.0
+
+*December 9, 2026*
+
+Parties, friends and the in-game menus now work the way the 2.8.0 client expects. These fixes were tested on two real clients in a party, and Act I was played from two new heroes into Act II with no GM commands.
+
+## Parties
+
+- **Party invites work natively.** Inviting a friend, accepting, following the leader into their game and party chat now work from the client's own buttons (#121).
+- Party members now enter the leader's game right away instead of after a 6-second wait (#123).
+- The party leader can now pull a new member into a game in progress. Members who join the party after the leader enters a game can now see and join that game (#119).
+- **Leave Game** now keeps you in the party, and **Resume Game** takes you back to the party's game (#118, #123).
+- A member who disconnects now leaves the party. Before, a kicked leader left a ghost party that both accounts had to log out of (#132).
+- Party portraits now show a member's new level when they level up.
+- Other players now see one "has left the game" message, not a second "[Unknown] has left the game".
+- In a party, each hero now speaks their own lines in conversations. The second player used to hear the leader's voice and name.
+- **Teleport to Player** on a party portrait now works (#120).
+
+## Friends
+
+- **Add Friend** now works with a BattleTag (#113).
+- A removed friend can now be added again, and a friend invitation can now be revoked (#117).
+
+## Games and Menus
+
+- **Resume Game** now starts from the hero's own save, not from the act and quest another hero last left in Game Settings (#125).
+- **Make Game Public** now opens a running game to matchmaking (#114).
+- **Reset Quests** now works on the 2.8.0 client (#112).
+- **Leave Game** now completes even after a repeated logout (#115).
+- The hero menu now shows the next quest after you finish one. It used to show Act V until the next save (#133).
+- Your campaign status shows from the first step of Act I, not "In Menus" (#124).
+- Saving a banner design in game now keeps it, and clicking a banner now opens the customizer only for your own.
+- The waypoint map now marks the waypoint you're standing at, not always New Tristram's.
+- Play time is now saved every 5 minutes, so a server restart or crash no longer loses it (#127).
+
+## AFK
+
+- A hero idle for 15 minutes now goes back to the hero menu with "Removed from game" and stays in the party. The client used to close, or show a version mismatch message (#131).
+- Fighting in place now counts as activity, so you're no longer kicked mid-fight.
+- Players joining a game older than 15 minutes are no longer kicked while loading (#116).
+- The timeout is `AfkTimeoutSeconds` in `config.ini` (900 by default).
+
+## Quests
+
+- **Travelling to Act II works.** Accepting the Caravan Leader's offer used to disconnect both players with "The game assets between the client and the server don't match". The act change is now also saved right away.
+- **The Imprisoned Angel:** The Halls of Agony no longer have red portals that skip to the Butcher, past the boss vote.
+- Stand-in speakers no longer stay in the world after a conversation, and resuming a game no longer replays Cain's line about the fallen star (#130).
+- The arrival buff now ends 30 seconds after each load. After a world change it used to never end.
+
+## Worlds and Monsters
+
+- Scenes no longer place the same object more than once. New Tristram's crypt entrances had every portal three times (#128).
+- Melee monsters now stop at your edge instead of standing inside your hero.
+
+## Items
+
+- Fixed a crash when an item rolled more sockets than its type allows.
+
+## Server
+
+- Fixed a crash when the web login received a burst of connections.
+- Messages from the client the server doesn't handle are now logged.
+
+## Documentation
+
+- Removed outdated docs: the October Wizard audits, the combat lag investigation, the commands list, the world settings page, the item naming guide and the report form. In game, `!commands` lists the GM commands.
+- `docs/native-ui-audit.md` lists every client menu and button checked against the server, with results.
 
 ---
 

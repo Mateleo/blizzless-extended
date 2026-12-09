@@ -245,7 +245,7 @@ Type this in the server console (with Docker, open it with `docker attach diiis-
 !account add you@ YourPassword YourTag owner
 ```
 
-That's the login `you@`, a password of 8 to 16 characters, and the BattleTag `YourTag`. `owner` unlocks the [GM commands](docs/commands-list.md) (spawn items, teleport, level up…). Leave it off for friends' accounts.
+That's the login `you@`, a password of 8 to 16 characters, and the BattleTag `YourTag`. `owner` unlocks the GM commands (`!commands` lists them in game: spawn items, teleport, level up…). Leave it off for friends' accounts.
 
 ### 3. Launch the game
 
@@ -290,7 +290,7 @@ Monster health scales with the party, like on live.
 
 ## Tweak your world
 
-`config.mods.json` holds the [game world settings](docs/game-world-settings.md): XP, gold and drop rates, monster and boss strength, potions, unlocking every waypoint and more.
+`config.mods.json` holds the game world settings: XP, gold and drop rates, monster and boss strength, potions, unlocking every waypoint and more.
 
 `config.ini` holds the network settings. Any of its values can also come from an environment variable named `DIIIS_<SECTION>_<KEY>`, for example `DIIIS_GAMESERVER_BINDIP=0.0.0.0`.
 
@@ -302,7 +302,7 @@ The server uses ports 1119 (login), 1345 (game), 8083 and 9800.
 - [CombatRegression](tests/CombatRegression/README.md) checks combat and item rules.
 - [2.8.0 compatibility notes](docs/2.8.0-compatibility.md) explain what changed in the client protocol.
 
-Found a bug? Open an [issue](https://github.com/Mateleo/blizzless-extended/issues) with the [report form](docs/report-form.md).
+Found a bug? Open an [issue](https://github.com/Mateleo/blizzless-extended/issues).
 
 ## Credits
 
