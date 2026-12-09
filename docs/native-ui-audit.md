@@ -21,7 +21,7 @@ Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed
 | Hero select: Current Play Time | FIXED #127 (1404645): banked every 5 minutes |
 | Hero select: Buy Hero Slot, Rebirth | — |
 | Party: Leave Party (hero menu), Leave Game & Party (own portrait, in game) → confirm | OK |
-| Hero menu after leaving a game | FIXED #133 (edbf183), live check pending |
+| Hero menu after leaving a game | FIXED #133 (edbf183), verified live: Resume returns to The Imprisoned Angel; the menu label still shows the create-params quest (#129) |
 | Quick Join (open game of a friend) | FIXED #132 (c5081df): a disconnected client leaves its party; invites reach the live connection |
 | Logout (Esc on the hero menu) → login again | OK |
 | Profile (left-click own portrait in the menu): career, heroes, class list | OK |
@@ -71,7 +71,7 @@ Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed
 | Duplicate actors at identical positions (Cain-intro spawners, Leah, crypt portals) | FIXED #128 (b4dcfb8): repeated scene markers load once |
 | Floating dungeon Cain in New Tristram repeats a Legacy of Cain line | FIXED #130 (995466c) |
 | Cemetery crypt entrances: one entrance has no revealed portal | OK (3 destinations for 4 entrances, as retail) |
-| AFK kick after 15 minutes without moving | FIXED #131 (1404645): "removed from the game", back to the hero menu, still in the party |
+| AFK kick after 15 minutes without moving or acting | FIXED #131 (1404645, 38ac308): "Removed from game" (was "version mismatch"), back to the hero menu, still in the party; fighting in place counts as activity |
 | Rejoin the leader's game after an AFK kick | BUG #134 (Resume Game greyed out: the leader client clears the party game id) |
 | Melee monsters standing inside the hero | FIXED 4afaec5 |
 | Boss Event vote dialog at a boss portal (Spider Queen) | OK |

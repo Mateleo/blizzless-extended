@@ -459,6 +459,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				case WorldSno.trdun_leoric_level03: //Setting portal to the third floor of the Agony's Halls near the entrance to the Butcher.
 					Vector3D sceneOfPos = world.GetSceneBySnoId(78824).Position;
 					world.SpawnMonster(ActorSno._waypoint, new Vector3D(sceneOfPos.X + 149.0907f, sceneOfPos.Y + 106.7075f, sceneOfPos.Z));
+					RemoveRedTownPortals(world); // its red portal drops the party in the Butcher's chamber, past the boss vote
+					break;
+				case WorldSno.trdun_leoric_level02: //Halls of Agony Level 2
+					RemoveRedTownPortals(world);
 					break;
 				case WorldSno.x1_westm_graveyard_deathorb:
 					FilterWaypoints(world);
@@ -647,6 +651,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					break;
 			}
 			world.SpawnMonster(monsterSno, startingPoint);
+		}
+
+		/// <summary>Map data leaves red town portals (designer shortcuts) in some dungeon levels; retail has none.</summary>
+		private static void RemoveRedTownPortals(World world)
+		{
+			foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
+			{
+				foreach (var sp in actor.GetActorsInRange<StartingPoint>(20f)) sp.Destroy();
+				actor.Destroy();
+			}
 		}
 
 		public void FilterWaypoints(World world, int sceneSno = -1)
