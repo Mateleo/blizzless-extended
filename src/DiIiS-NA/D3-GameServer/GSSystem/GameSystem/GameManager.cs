@@ -63,7 +63,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                 // The leaving client is waiting for this message to finish its own leave, so it goes
                 // out even when the player was already removed from the game or the game session is
                 // already gone: a retried logout must still be answered (#115).
-                gameClient.SendMessage(new QuitGameMessage() { PlayerIndex = -1 }); // -1: a normal leave, not a removal (#118)
+                gameClient.SendMessage(new QuitGameMessage() { Reason = QuitGameMessage.LeftGame }); // a normal leave, not a removal (#118)
 
                 // A leave runs twice (Leave Game, then the socket closing). Only the first one may tell the
                 // others: a second PlayerLeaveGameMessage for a freed slot shows "[Unknown] has left the game".

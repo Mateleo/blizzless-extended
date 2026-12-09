@@ -203,6 +203,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public int LastMovementTick = 0;
 
+    /// <summary>Last tick the player used a skill or targeted something; with LastMovementTick it keeps a fighting
+    /// player from the AFK kick. (LastMovementTick alone drives the stand-still passives.)</summary>
+    public int LastActionTick = 0;
+
     public int _spiritGenHit = 0;
 
     public int _SpiritGeneratorHit
@@ -2537,6 +2541,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void OnObjectTargeted(GameClient client, TargetMessage message)
     {
+        LastActionTick = World.Game.TickCounter;
         if (message.TargetID != 0xffffffff)
             message.TargetID = World.GetGlobalId(this, message.TargetID);
 
@@ -3237,7 +3242,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private bool DisconnectIdle()
     {
         if (!GameServerConfig.Instance.AfkDisconnect ||
-            InGameClient.Game.TickCounter - LastMovementTick <= GameServerConfig.Instance.AfkTimeoutSeconds * 60)
+            InGameClient.Game.TickCounter - Math.Max(LastMovementTick, LastActionTick) <= GameServerConfig.Instance.AfkTimeoutSeconds * 60)
             return false;
 
         // Update() keeps running until the client is actually gone, so kick only once instead of sending the close
@@ -3247,10 +3252,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         _afkDisconnected = true;
         Logger.Warn($"Player $[underline white]${Name}$[/]$ disconnected for being AFK.");
-        // A QuitGameMessage carrying the players own index is the clients "removed from the game": it shows that
-        // dialog and goes back to the hero menu, still logged in and in its party. CloseGameMessage quit the whole
-        // client (#131). The connection closing afterwards removes the player from the game.
-        InGameClient.SendMessage(new QuitGameMessage { PlayerIndex = PlayerIndex });
+        // QuitGameMessage reason 1 is the client's "removed from the game": it shows that dialog and goes back to the
+        // hero menu, still logged in and in its party. CloseGameMessage quit the whole client (#131). The connection
+        // closing afterwards removes the player from the game.
+        InGameClient.SendMessage(new QuitGameMessage { Reason = QuitGameMessage.RemovedFromGame });
         return true;
     }
 
