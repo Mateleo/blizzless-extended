@@ -59,6 +59,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private int currentUniqueLineID; // id used to identify the current line clientside
 		private int startTick = 0; // start tick of the current line. used to determine, when to start the next line
 		private ConversationTreeNode currentLineNode = null;
+		private readonly System.Collections.Generic.List<ActorSystem.Actor> standIns = new();
 		private int endTick = 0;
 
 		// Find a childnode with a matching class id, that one holds information about how long the speaker talks
@@ -131,8 +132,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				result = SearchFunc(sno);
 				if (result == null)
 					//return player;
-					return player.World.SpawnMonster(sno,
+				{
+					// No such actor here: a stand-in voices the line from above the hero. It goes away with the
+					// conversation; left in place it kept replaying its ambient lines next to the hero (#130).
+					var standIn = player.World.SpawnMonster(sno,
 						new Vector3D(player.Position.X, player.Position.Y, player.Position.Z + 150));
+					if (standIn != null) standIns.Add(standIn);
+					return standIn;
+				}
 				else
 				{
 					result.Reveal(player);
@@ -324,6 +331,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					}
 				}
 			}
+
+			foreach (var standIn in standIns)
+				if (standIn.World != null) standIn.Destroy();
+			standIns.Clear();
 
 			if (ConversationEnded != null)
 				ConversationEnded(this, null);

@@ -531,7 +531,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     });
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
                     {
-                        StartConversation(tristramWorld, 72498);
+                        // Resuming a later quest replays this step: Cain's "follow me to Tristram" then played
+                        // on every resume in New Tristram, voiced by a stand-in Cain (#130).
+                        if (Game.CurrentQuest == 72095 && Game.CurrentStep == 32)
+                            StartConversation(tristramWorld, 72498);
                     });
                     //StartConversation(this.Game.GetWorld(71150), 72496);
                     DestroyFollower(ActorSno._leah);
