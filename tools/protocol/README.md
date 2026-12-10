@@ -15,6 +15,12 @@ python -I snapshot.py "<Diablo III>\x64\Diablo III64.exe" <snapshot-dir> 25
 This starts the game, waits 25 seconds, saves its `.data`/`.rdata` plus every attribute encoder object to
 `<snapshot-dir>`, and closes it.
 
+On Linux (Wine/Proton), snapshot a client that is already running; attribute encoders are not saved:
+
+```
+python3 -I snapshot_linux.py <pid> "<Diablo III>/x64/Diablo III64.exe" <snapshot-dir>
+```
+
 ## Compare with DiIiS
 
 | Script | What it checks |
