@@ -3307,6 +3307,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             var now = DateTime.UtcNow.ToUnixTime();
             Toon.TimePlayed += (int)(now - Toon.LoginTime);
             Toon.LoginTime = now;
+            if (World != null) SaveStats();
         }
 
         if (World != null && SkillSet.HasPassive(298038) && InGameClient.Game.TickCounter - LastMovementTick > 90)
@@ -4474,7 +4475,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     };
 
-    public void SaveStats() //Save 6 primary stats into DB for showing on hero screen
+    /// <summary>Saves the stats the hero profile shows (Strength, Dexterity, Intelligence, Vitality, Armor, damage).</summary>
+    public void SaveStats()
     {
         //Logger.MethodTrace("Strength {0}", this.Inventory.GetItemBonus(GameAttribute.Strength_Item).ToString("F0"));
         var damageFromWeapon =
@@ -4487,18 +4489,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
              (1.5f + Inventory.GetItemBonus(GameAttributes.Crit_Damage_Percent)))
             * Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Total);
 
-        var serialized = "";
-        serialized += Inventory.GetItemBonus(GameAttributes.Strength_Item).ToString("F0");
-        serialized += ";";
-        serialized += Inventory.GetItemBonus(GameAttributes.Dexterity_Item).ToString("F0");
-        serialized += ";";
-        serialized += Inventory.GetItemBonus(GameAttributes.Intelligence_Item).ToString("F0");
-        serialized += ";";
-        serialized += Inventory.GetItemBonus(GameAttributes.Vitality_Item).ToString("F0");
-        serialized += ";";
-        serialized += Inventory.GetItemBonus(GameAttributes.Armor_Item).ToString("F0");
-        serialized += ";";
-        serialized += totalDamage.ToString("F0");
+        // The profile shows these as the character sheet does: totals, not just the item bonuses.
+        var serialized = string.Join(";",
+            Attributes[GameAttributes.Strength_Total].ToString("F0"),
+            Attributes[GameAttributes.Dexterity_Total].ToString("F0"),
+            Attributes[GameAttributes.Intelligence_Total].ToString("F0"),
+            Attributes[GameAttributes.Vitality_Total].ToString("F0"),
+            Attributes[GameAttributes.Armor_Total].ToString("F0"),
+            totalDamage.ToString("F0"));
         var dbStats = Toon.DbToon;
         dbStats.Stats = serialized;
         World.Game.GameDbSession.SessionUpdate(dbStats);
@@ -5569,6 +5567,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Level - 35, 0);
 
                 Attributes.BroadcastChangedIfRevealed();
+                SaveStats();
 
                 PlayEffect(Effect.LevelUp, null, false);
                 World.PowerManager.RunPower(this, 85954); //g_LevelUp.pow 85954

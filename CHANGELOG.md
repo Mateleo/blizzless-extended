@@ -28,6 +28,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ## Menus
 
 - **Raise Difficulty and Lower Difficulty work from the game menu.** Both buttons were always greyed out, with "Difficulty Changing Disabled while an Echoing Nightmare is Active": the server told the client an Echoing Nightmare was running.
+- A hero's profile now shows the Strength, Dexterity, Intelligence and Vitality from the character sheet. It showed only the bonuses from gear, and 0 for a hero whose gear had never changed.
 
 ## Items
 
