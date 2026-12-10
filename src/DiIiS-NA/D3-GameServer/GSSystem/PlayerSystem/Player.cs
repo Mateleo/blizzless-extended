@@ -2738,14 +2738,24 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
         }
 
-        if (World.Game.OnLoadSceneActions.ContainsKey(CurrentScene.SceneSNO.Id))
+        // Right after a teleport the position can lie outside every scene of the new world
+        // (or a world action can move the player); the scene checks wait for the next move.
+        if (World?.Game == null) return;
+        var scene = CurrentScene;
+        if (scene == null)
         {
-            Logger.MethodTrace($"OnLoadSceneActions: {CurrentScene.SceneSNO.Id}");
+            LastMovementTick = World.Game.TickCounter;
+            return;
+        }
+
+        if (World.Game.OnLoadSceneActions.ContainsKey(scene.SceneSNO.Id))
+        {
+            Logger.MethodTrace($"OnLoadSceneActions: {scene.SceneSNO.Id}");
 
             Logger.MethodTrace(World.SNO.ToString());
-            lock (World.Game.OnLoadSceneActions[CurrentScene.SceneSNO.Id])
+            lock (World.Game.OnLoadSceneActions[scene.SceneSNO.Id])
             {
-                foreach (var action in World.Game.OnLoadSceneActions[CurrentScene.SceneSNO.Id])
+                foreach (var action in World.Game.OnLoadSceneActions[scene.SceneSNO.Id])
                 {
                     try
                     {
@@ -2757,14 +2767,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     }
                 }
 
-                World.Game.OnLoadSceneActions[CurrentScene.SceneSNO.Id].Clear();
+                World.Game.OnLoadSceneActions[scene.SceneSNO.Id].Clear();
             }
         }
 
-        if (CurrentScene.SceneSNO.Id != PreSceneId)
+        if (scene.SceneSNO.Id != PreSceneId)
         {
-            PreSceneId = CurrentScene.SceneSNO.Id;
-            var levelArea = CurrentScene.Specification.SNOLevelAreas[0];
+            PreSceneId = scene.SceneSNO.Id;
+            var levelArea = scene.Specification.SNOLevelAreas[0];
             if (World.Game.QuestProgress.QuestTriggers.ContainsKey(levelArea)) //EnterLevelArea
             {
                 var trigger = World.Game.QuestProgress.QuestTriggers[levelArea];
@@ -2789,7 +2799,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Attributes[GameAttributes.Corpse_Resurrection_Charges] = GameModsConfig.Instance.Health.ResurrectionCharges;
 
 #if DEBUG
-            Logger.Warn($"Player Location {Toon.Name}, Scene: {CurrentScene.SceneSNO.Name} SNO: {CurrentScene.SceneSNO.Id} LevelArea: {CurrentScene.Specification.SNOLevelAreas[0]}");
+            Logger.Warn($"Player Location {Toon.Name}, Scene: {scene.SceneSNO.Name} SNO: {scene.SceneSNO.Id} LevelArea: {scene.Specification.SNOLevelAreas[0]}");
 #endif
         }
 
