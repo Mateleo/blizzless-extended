@@ -99,6 +99,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             buffer.WriteInt(32, SNODungeonFinderLevelArea);
             buffer.WriteInt(32, LootRunOpen);
             buffer.WriteInt(32, OpenLootRunLevel);
+            // The 2.8.0 client stores this field and the next one at +72 and +76 of GameSyncedData and reads them
+            // as "set dungeon active" and "swarm (Echoing Nightmare) rift active": either one non-zero greys out
+            // Raise/Lower Difficulty (tooltip FUN_140285250). LootRunOpen (+48) below 0 means no tiered rift.
             buffer.WriteInt(32, LootRunBossDead);
             buffer.WriteInt(32, HunterPlayerIdx);
             buffer.WriteInt(32, LootRunBossActive);

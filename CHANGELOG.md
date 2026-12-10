@@ -25,6 +25,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **The boss vote handles a decline.** When a party member declines to enter a boss fight, the players who accepted are asked whether to continue without them, as on retail: Continue takes only them in, Cancel closes the vote, and a vote everyone declines closes for all. Declining used to do nothing, and the window stayed open.
 
+## Menus
+
+- **Raise Difficulty and Lower Difficulty work from the game menu.** Both buttons were always greyed out, with "Difficulty Changing Disabled while an Echoing Nightmare is Active": the server told the client an Echoing Nightmare was running.
+
 ## Items
 
 - Broken weapons no longer leave a dual-wielding hero with negative damage, and repairing or breaking gear now updates the hero's stats right away.

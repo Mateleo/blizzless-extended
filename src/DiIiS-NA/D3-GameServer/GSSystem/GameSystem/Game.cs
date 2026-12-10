@@ -800,7 +800,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 								LootRunOpen = GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
 								OpenLootRunLevel = 0, //OpenLootRunLevel
 								LootRunBossDead = 0, //LootRunBossDead
-								HunterPlayerIdx = -1, //HunterPlayerIdx
+								HunterPlayerIdx = 0, //HunterPlayerIdx
 								LootRunBossActive = 0, //LootRunBossActive
 								TieredLootRunFailed = 0, //TieredLootRunFailed
 								LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
@@ -1295,7 +1295,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						LootRunOpen = GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
 						OpenLootRunLevel = 0, //OpenLootRunLevel
 						LootRunBossDead = 0, //LootRunBossDead
-						HunterPlayerIdx = -1, //HunterPlayerIdx
+						HunterPlayerIdx = 0, //HunterPlayerIdx
 						LootRunBossActive = 0, //LootRunBossActive
 						TieredLootRunFailed = 0, //TieredLootRunFailed
 						LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
