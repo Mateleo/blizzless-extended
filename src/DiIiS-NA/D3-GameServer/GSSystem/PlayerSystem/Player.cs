@@ -1601,6 +1601,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is AssignLegendaryPowerMessage legendaryPowerMessage) KanaiCube.AssignPower(this, legendaryPowerMessage);
         else if (message is RiftStartAcceptedMessage acceptedMessage) OpenNephalem(client, acceptedMessage);
         else if (message is BossEncounterAcceptMessage) AcceptBossEncounter();
+        else if (message is ANNDataMessage { Id: (int)Opcodes.RepairMessage } repair) Inventory.RepairItem(repair.ActorID);
+        else if (message is SimpleMessage { Id: (int)Opcodes.TriedSalvage }) { } // sent when salvaging; nothing to answer
         else if (message is DeActivateCameraCutsceneMode mode)
             DeactivateCamera(client, mode);
         else if (message is JewelUpgradeMessage upgradeMessage) JewelUpgrade(client, upgradeMessage);

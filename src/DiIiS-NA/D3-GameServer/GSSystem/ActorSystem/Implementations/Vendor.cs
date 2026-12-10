@@ -186,7 +186,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				return;
 			}
 
-			int cost = (int)((item.GetPrice() * (1f + item.Attributes[GameAttributes.Item_Cost_Percent_Bonus])) * Math.Max(1, item.Attributes[GameAttributes.ItemStackQuantityLo]));
+			// buying back costs what the item sold for, as the buyback tab shows
+			int cost = buyback ? item.SellValue()
+				: item.BuyValue() * Math.Max(1, item.Attributes[GameAttributes.ItemStackQuantityLo]);
 			//Check gold here
 			if (currentGold < cost)
 				return;

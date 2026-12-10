@@ -1,0 +1,95 @@
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Trade;
+
+namespace HeadlessPlay;
+
+/// <summary>
+/// Gold a vendor and a repair take match what the 2.8.0 client shows: an item sells for 4% of its value (75% of that
+/// when inferior, 125% when superior), buying it back costs the same,
+/// repairs cost (1 - durability) x value x 2% below item level 50, and the single-item repair slot works.
+/// </summary>
+internal static class VendorChecks
+{
+    static Item Weapon(Player player)
+    {
+        for (var n = 0; n < 500; n++)
+        {
+            var item = ItemGenerator.GenerateRandomEquip(player, 40, 3, 6, ownerClass: player.Toon.Class, canBeUnidentified: false);
+            if (item != null && Item.IsWeapon(item.ItemType) && !Item.Is2H(item.ItemType) && item.Attributes[GameAttributes.Durability_Max] > 0 &&
+                item.Attributes[GameAttributes.Sockets] == 0 && item.ItemDefinition.SellOverrideCost <= 0 &&
+                item.ItemDefinition.ItemLevel < 50 && item.GetPrice() >= 1000)
+                return item;
+        }
+        return null;
+    }
+
+    static uint Reveal(Session s, Player player, Item item)
+    {
+        s.WaitUntil(() => item.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5));
+        item.TryGetDynamicID(player, out var id);
+        return id;
+    }
+
+    public static bool Run(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"vnd{Guid.NewGuid():N}"), act: 3000);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var inv = player.Inventory;
+        inv.AddGoldAmount(1_000_000);
+
+        var vendor = player.World.Actors.Values.OfType<Vendor>().FirstOrDefault();
+        if (!Scenarios.Expect(vendor != null, "a vendor in New Tristram")) return false;
+        player.SelectedNPC = vendor;
+
+        var item = Weapon(player);
+        if (!Scenarios.Expect(item != null, "a one-handed weapon")) return false;
+        int price = item.GetPrice(), sell = item.SellValue(), quality = item.Attributes[GameAttributes.Item_Quality_Level];
+        float factor = quality switch { 0 => 0.75f, 2 => 1.25f, _ => 1f }; // inferior, superior
+        int expectedSell = Math.Max(1, (int)Math.Floor((int)Math.Floor(price * 0.04f + 0.5f) * factor + 0.5f));
+        var ok = Scenarios.Expect(sell == expectedSell, $"a quality {quality} item worth {price} sells for {expectedSell} ({sell})");
+
+        inv.PickUp(item);
+        var id = Reveal(s, player, item);
+        var gold = inv.GetGoldAmount();
+        bot.Client.Send(new RequestSellItemMessage(id));
+        ok &= Scenarios.Expect(s.WaitUntil(() => inv.GetGoldAmount() == gold + sell, TimeSpan.FromSeconds(5)),
+            $"selling pays {sell} (gold {gold} -> {inv.GetGoldAmount()})");
+        ok &= Scenarios.Expect(inv.GetBuybackItems().Contains(item), "the sold item is in the buyback tab");
+
+        gold = inv.GetGoldAmount();
+        id = Reveal(s, player, item);
+        bot.Client.Send(new RequestBuyItemMessage(id));
+        ok &= Scenarios.Expect(s.WaitUntil(() => inv.GetBackPackItems().Contains(item), TimeSpan.FromSeconds(5)) && inv.GetGoldAmount() == gold - sell,
+            $"buying it back costs the {sell} it sold for (gold {gold} -> {inv.GetGoldAmount()})");
+
+        // half durability, item level below 50: (1 - 0.5) x value x 0.02, rounded
+        int max = item.Attributes[GameAttributes.Durability_Max];
+        item.Attributes[GameAttributes.Durability_Cur] = max / 2 / 10 * 10;
+        float fraction = (float)(max / 2 / 10) / (max / 10);
+        int expected = Math.Max(1, (int)((1f - fraction) * item.BuyValue() * 0.02f + 0.5f));
+        ok &= Scenarios.Expect(item.RepairCost(0) == expected, $"repair cost {item.RepairCost(0)}, expected {expected} (value {item.BuyValue()}, durability {fraction:0.00})");
+
+        gold = inv.GetGoldAmount();
+        id = Reveal(s, player, item);
+        bot.Client.Send(new ANNDataMessage(Opcodes.RepairMessage) { ActorID = id });
+        ok &= Scenarios.Expect(s.WaitUntil(() => item.Attributes[GameAttributes.Durability_Cur] == max, TimeSpan.FromSeconds(5)) && inv.GetGoldAmount() == gold - expected,
+            $"the repair slot repairs the item for {expected} (gold {gold} -> {inv.GetGoldAmount()}, durability {item.Attributes[GameAttributes.Durability_Cur]}/{max})");
+
+        item.Attributes[GameAttributes.Durability_Cur] = max / 2 / 10 * 10;
+        gold = inv.GetGoldAmount();
+        bot.Client.Send(new SimpleMessage(Opcodes.RepairAllMessage));
+        ok &= Scenarios.Expect(s.WaitUntil(() => item.Attributes[GameAttributes.Durability_Cur] == max, TimeSpan.FromSeconds(5)) && inv.GetGoldAmount() == gold - expected,
+            $"Repair All charges {expected} for it (gold {gold} -> {inv.GetGoldAmount()})");
+        return ok;
+    }
+}

@@ -332,7 +332,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		{
 			Item item = _inventoryGrid.GetItemByDynId(_owner, (uint)itemId);
 			if (item == null) return;
-			int cost = (int)Math.Floor(item.GetPrice() / 25f) * Math.Max(1, item.Attributes[GameAttributes.Gold]);
+			int cost = item.SellValue();
 			_inventoryGrid.RemoveItem(item);
 			item.Unreveal(_owner);
 			AddGoldAmount(cost);
@@ -2161,30 +2161,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.GrantAchievement(74987243307789);
 		}
 		//*/
-		public void RepairAll()
+		public void RepairAll() => Repair(GetEquippedItems().Concat(GetBackPackItems()));
+
+		public void RepairEquipment() => Repair(GetEquippedItems());
+
+		/// <summary>Repairs one item placed in the repair slot (RepairMessage).</summary>
+		public void RepairItem(uint itemId)
 		{
-			RepairEquipment();
-			int cost = 0;
-			foreach (var item in GetBackPackItems())
-				if (item.Attributes[GameAttributes.Durability_Cur] < item.Attributes[GameAttributes.Durability_Max])
-				{
-					cost += (int)((item.GetPrice() * (item.Attributes[GameAttributes.Durability_Max] - item.Attributes[GameAttributes.Durability_Cur])) / (item.Attributes[GameAttributes.Durability_Max] * 25));
-					item.UpdateDurability(item.Attributes[GameAttributes.Durability_Max]);
-				}
-			RemoveGoldAmount(cost);
+			var item = GetItemByDynId(_owner, itemId);
+			if (item != null) Repair(new[] { item });
 		}
 
-		public void RepairEquipment()
+		// Charges what the repair dialog shows (Item.RepairCost); the client greys the button out without the gold.
+		private void Repair(IEnumerable<Item> items)
 		{
-			int cost = 0;
-			var fixedBroken = false;
-			foreach (var item in GetEquippedItems())
-				if (item.Attributes[GameAttributes.Durability_Cur] < item.Attributes[GameAttributes.Durability_Max])
-				{
-					fixedBroken |= !Counts(item);
-					cost += (int)((item.GetPrice() * (item.Attributes[GameAttributes.Durability_Max] - item.Attributes[GameAttributes.Durability_Cur])) / (item.Attributes[GameAttributes.Durability_Max] * 25));
-					item.UpdateDurability(item.Attributes[GameAttributes.Durability_Max]);
-				}
+			float discount = _owner.Attributes[GameAttributes.Repair_Discount_Percent];
+			var damaged = items.Where(item => item.RepairCost(discount) > 0).ToList();
+			if (damaged.Count == 0) return;
+			int cost = damaged.Sum(item => item.RepairCost(discount));
+			if (GetGoldAmount() < cost) return;
+			var fixedBroken = damaged.Any(item => item.Attributes[GameAttributes.Item_Equipped] && !Counts(item));
+			foreach (var item in damaged)
+				item.UpdateDurability(item.Attributes[GameAttributes.Durability_Max]);
 			RemoveGoldAmount(cost);
 			if (fixedBroken) _owner.SetAttributesByItems();
 			_owner.GrantAchievement(74987243307773);

@@ -24,6 +24,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ## Items
 
 - Broken weapons no longer leave a dual-wielding hero with negative damage, and repairing or breaking gear now updates the hero's stats right away.
+- Vendors now charge what the client shows. An item sells for 4% of its value, and buying it back costs what it sold for; it used to cost the full price. Repair All and Repair Equipped charge the repair window's price, and the single-item repair slot works.
 
 ---
 

@@ -64,6 +64,7 @@ public static class Scenarios
         ["advwaypoints"] = AdventureWaypointChecks.Run,
         ["bountyach"] = BountyAchievementChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,
+        ["vendor"] = VendorChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);

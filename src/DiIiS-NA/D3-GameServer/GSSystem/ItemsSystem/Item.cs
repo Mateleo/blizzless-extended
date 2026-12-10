@@ -720,11 +720,63 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         public int GetPrice()
         {
             var price = ItemDefinition.Cost;
-            //if (this.AffixList.Count == 0)
-            //	price *= (1 + this.ItemDefinition.BuyCostMultiplier);
             foreach (var affix in AffixList) price += affix.Price;
-
             return price;
+        }
+
+        // Gold values as the 2.8.0 client computes them (FUN_1407596b0), so the gold taken matches the price it shows.
+        // Multipliers are from globals.glo: sell 0.04, repair 0.02 rising to 0.06 between item levels 50 and 58.
+        private const float SellMultiplier = 0.04f, RepairMultiplierLow = 0.02f, RepairMultiplierHigh = 0.06f;
+
+        private static int RoundHalfUp(float value) => (int)Math.Floor(value + 0.5f);
+
+        private int BaseValue(bool sell, bool withSockets)
+        {
+            int value = GetPrice();
+            int sockets = Attributes[GameAttributes.Sockets];
+            if (withSockets && sockets > 0)
+            {
+                value = RoundHalfUp((sockets * 0.05f + 1.1f) * value);
+                foreach (var gem in Gems.Take(Math.Min(sockets, 3)))
+                    value += sell ? gem.SellValue() : gem.BuyValue();
+            }
+            float bonus = Attributes[GameAttributes.Item_Cost_Percent_Bonus];
+            if (bonus > 0) value += RoundHalfUp(value * bonus);
+            return value;
+        }
+
+        // Inferior items are worth 75%, superior ones 125%.
+        private int QualityAdjusted(int value)
+        {
+            float quality = Attributes[GameAttributes.Item_Quality_Level] switch { 0 => 0.75f, 2 => 1.25f, _ => 1f };
+            return Math.Max(1, RoundHalfUp(value * quality));
+        }
+
+        private int StackSize => Math.Max(1, Attributes[GameAttributes.ItemStackQuantityLo]);
+
+        /// <summary>Gold a vendor asks for this item, per item of a stack.</summary>
+        public int BuyValue() => QualityAdjusted(BaseValue(false, true));
+
+        /// <summary>Gold a vendor pays for the whole stack; buying it back costs the same.</summary>
+        public int SellValue()
+        {
+            int value = RoundHalfUp(BaseValue(true, true) * SellMultiplier);
+            if (ItemDefinition.SellOverrideCost > 0) value = ItemDefinition.SellOverrideCost;
+            return QualityAdjusted(value) * StackSize;
+        }
+
+        /// <summary>Gold to restore full durability, 0 when the item is not damaged.</summary>
+        public int RepairCost(float discountPercent)
+        {
+            int max = Attributes[GameAttributes.Durability_Max], cur = Attributes[GameAttributes.Durability_Cur];
+            if (max <= 0 || cur >= max) return 0;
+            // durability is stored in tenths
+            float fraction = max / 10 == 0 ? 1f : (float)(cur / 10) / (max / 10);
+            float multiplier = RepairMultiplierLow;
+            if (ItemDefinition.ItemLevel > 49)
+                multiplier += (RepairMultiplierHigh - RepairMultiplierLow) * Math.Clamp((ItemDefinition.ItemLevel - 50) * 0.125f, 0f, 1f);
+            int cost = (int)((1f - fraction) * QualityAdjusted(BaseValue(false, false)) * StackSize * multiplier + 0.5f);
+            return Math.Max(1, RoundHalfUp(cost * Math.Max(0f, 1f - discountPercent)));
         }
 
         #region Is*
