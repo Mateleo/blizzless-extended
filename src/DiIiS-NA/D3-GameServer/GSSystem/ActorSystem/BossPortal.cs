@@ -231,6 +231,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			World.Game.CurrentEncounter.Activated = true;
 			World.Game.CurrentEncounter.SnoId = Encounter;
+			World.Game.ResetBossVote();
 
 			foreach (Player plr in World.Game.Players.Values)
 				plr.InGameClient.SendMessage(new BossEncounterMessage(Opcodes.BossJoinEncounterMessage)

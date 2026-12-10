@@ -63,6 +63,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `bountyach` | 1 | Five bounties completed in Adventure Mode: each advances every bounty-count achievement by one and the bounty criteria 3367569 by one, only the 5-bounty achievements are earned, and the counts are the same after reloading from the database (#23) |
 | `skeletonking` | 1 | Adventure Mode crypt: the throne room gate is open, one throne shows, and a double use raises one Skeleton King |
 | `vendor` | 1 | Selling pays 4% of a magic item's value and buying it back costs the same; the repair slot and Repair All charge the client's repair price, (1 - durability) x value x 2% below item level 50 |
+| `bossvote` | 2 | Boss vote: when one player declines, the one who accepted is asked to continue without them, and Continue takes only that player in; a vote everyone declines is cancelled for both |
 | `autoplay` | `--autoplay-bots` (1) | Diagnostic, not in the gate: play the campaign from the quest data until `--autoplay-until <quest>`; see below |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save

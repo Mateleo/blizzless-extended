@@ -136,6 +136,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			public int SnoId;
 			public bool Activated;
 			public int AcceptedPlayers;
+			// Boss vote answers, one bit per PlayerIndex.
+			public int AcceptedMask;
+			public int DeclinedMask;
 		};
 
 		public readonly Dictionary<WorldSno, List<System.Action>> OnLoadWorldActions = new();
@@ -1626,8 +1629,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			GameManager.Games.Remove(GameId);
 		}
 
-		public void TeleportToBossEncounter(int snoId)
+		public void TeleportToBossEncounter(int snoId, IEnumerable<Player> entering = null)
 		{
+			ResetBossVote();
 			foreach (var player in Players.Values)
 			{
 				player.ClearDoorAnimations();
@@ -1707,12 +1711,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 			var levelArea = scene.Specification.SNOLevelAreas[0];
 
-			foreach (var gPlayer in Players)
+			foreach (var player in entering ?? Players.Values.ToList())
 			{
-				if (gPlayer.Value.World == encWorld)
-					gPlayer.Value.Teleport(startPoint);
+				if (player.World == encWorld)
+					player.Teleport(startPoint);
 				else
-					gPlayer.Value.ChangeWorld(encWorld, startPoint);
+					player.ChangeWorld(encWorld, startPoint);
 			}
 
 
@@ -1965,17 +1969,59 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			CurrentEncounter.Activated = false;
 		}
 
-		public void AcceptBossEncounter()
+		// Boss vote (BossJoinEncounterMessage): once every player has answered, the party enters if nobody declined.
+		// The client sends BossJoinDeclinedMessage whenever its vote window closes, right after an accept too, so it
+		// counts as a decline only from a player who has not accepted.
+		// If some declined, those who accepted get "Continue without <player>?" (BossEncounterOneDeclinedMessage,
+		// a mask of the decliners) and answer Continue (enter without them) or Cancel (the vote closes for everyone).
+		public void AcceptBossEncounter(Player player)
 		{
-			CurrentEncounter.AcceptedPlayers++;
-			if (CurrentEncounter.AcceptedPlayers >= Players.Count)
-				TeleportToBossEncounter(CurrentEncounter.SnoId);
+			CurrentEncounter.AcceptedMask |= 1 << player.PlayerIndex;
+			CurrentEncounter.DeclinedMask &= ~(1 << player.PlayerIndex);
+			CurrentEncounter.AcceptedPlayers = System.Numerics.BitOperations.PopCount((uint)CurrentEncounter.AcceptedMask);
+			ResolveBossVote();
 		}
 
-		public void DeclineBossEncounter()
+		public void DeclineBossEncounter(Player player)
 		{
+			if ((CurrentEncounter.AcceptedMask & (1 << player.PlayerIndex)) != 0) return;
+			CurrentEncounter.DeclinedMask |= 1 << player.PlayerIndex;
+			ResolveBossVote();
+		}
+
+		private void ResolveBossVote()
+		{
+			int accepted = CurrentEncounter.AcceptedMask, declined = CurrentEncounter.DeclinedMask;
+			if (Players.Values.Any(p => ((accepted | declined) & (1 << p.PlayerIndex)) == 0)) return; // still voting
+			if (declined == 0)
+				TeleportToBossEncounter(CurrentEncounter.SnoId);
+			else if (accepted == 0)
+				CancelBossEncounter();
+			else
+				foreach (var plr in Players.Values.Where(p => (accepted & (1 << p.PlayerIndex)) != 0))
+					plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.BossEncounterOneDeclinedMessage) { Field0 = declined });
+		}
+
+		public void ContinueBossEncounter()
+		{
+			if (!CurrentEncounter.Activated || CurrentEncounter.AcceptedMask == 0) return;
+			int accepted = CurrentEncounter.AcceptedMask;
+			TeleportToBossEncounter(CurrentEncounter.SnoId, Players.Values.Where(p => (accepted & (1 << p.PlayerIndex)) != 0).ToList());
+		}
+
+		public void CancelBossEncounter()
+		{
+			foreach (var plr in Players.Values)
+				plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.BossEncounterCanceledMessagge));
+			ResetBossVote();
 			CurrentEncounter.Activated = false;
+		}
+
+		public void ResetBossVote()
+		{
 			CurrentEncounter.AcceptedPlayers = 0;
+			CurrentEncounter.AcceptedMask = 0;
+			CurrentEncounter.DeclinedMask = 0;
 		}
 
 		public void AddOnLoadWorldAction(WorldSno worldSno, Action action)

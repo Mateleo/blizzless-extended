@@ -92,4 +92,57 @@ internal static class VendorChecks
             $"Repair All charges {expected} for it (gold {gold} -> {inv.GetGoldAmount()})");
         return ok;
     }
+
+    /// <summary>
+    /// Boss vote: a decline offers the players who accepted "Continue without ..."; Continue takes only them in,
+    /// a vote everyone declines closes, and one everyone accepts takes everyone in.
+    /// </summary>
+    public static bool BossVote(Options o)
+    {
+        const int leoric = 159592;
+        using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"bvt{Guid.NewGuid():N}"), act: 3000);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var game = s.Game;
+        var (yes, no) = (s.Bots[0], s.Bots[1]);
+        var start = no.Player.World;
+
+        void Offer()
+        {
+            game.CurrentEncounter.Activated = true;
+            game.CurrentEncounter.SnoId = leoric;
+            game.ResetBossVote();
+        }
+
+        Offer();
+        var mark = yes.Client.MarkInbox();
+        yes.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossJoinAcceptMessage });
+        yes.Client.Send(new SimpleMessage(Opcodes.BossJoinDeclinedMessage)); // the client sends this after an accept too
+        no.Client.Send(new SimpleMessage(Opcodes.BossJoinDeclinedMessage));
+        var mask = 1 << no.Player.PlayerIndex;
+        var ok = Scenarios.Expect(s.WaitUntil(() => yes.Client.MessagesAfter(mark).OfType<IntDataMessage>()
+                .Any(m => m.Id == (int)Opcodes.BossEncounterOneDeclinedMessage && m.Field0 == mask), TimeSpan.FromSeconds(5)),
+            $"the accepting player is asked to continue without the other (mask {mask})");
+        yes.Client.Send(new SimpleMessage(Opcodes.BossVoteContinueMessage));
+        ok &= Scenarios.Expect(s.WaitUntil(() => yes.Player.World?.SNO == WorldSno.a1trdun_king_level08, TimeSpan.FromSeconds(15)),
+            $"Continue takes the accepting player to Leoric's crypt ({yes.Player.World?.SNO})");
+        ok &= Scenarios.Expect(no.Player.World == start, $"the declining player stays ({no.Player.World?.SNO})");
+
+        Offer();
+        var marks = s.Bots.Select(b => b.Client.MarkInbox()).ToList();
+        foreach (var bot in s.Bots) bot.Client.Send(new SimpleMessage(Opcodes.BossJoinDeclinedMessage));
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Bots.Select((b, i) => b.Client.MessagesAfter(marks[i])
+                .Any(m => m.Id == (int)Opcodes.BossEncounterCanceledMessagge)).All(x => x), TimeSpan.FromSeconds(5)),
+            "a vote everyone declines is cancelled for everyone");
+
+        // As the real client does: accept, then the window-closed message. Everyone accepting takes everyone in.
+        Offer();
+        foreach (var bot in s.Bots)
+        {
+            bot.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossJoinAcceptMessage });
+            bot.Client.Send(new SimpleMessage(Opcodes.BossJoinDeclinedMessage));
+        }
+        ok &= Scenarios.Expect(s.WaitUntil(() => no.Player.World?.SNO == WorldSno.a1trdun_king_level08, TimeSpan.FromSeconds(15)),
+            $"when everyone accepts, everyone enters ({no.Player.World?.SNO})");
+        return ok;
+    }
 }

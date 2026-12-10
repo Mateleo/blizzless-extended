@@ -17,7 +17,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter
 
         public void Handle(GameClient client)
         {
-            client.Game.AcceptBossEncounter();
+            client.Game.AcceptBossEncounter(client.Player);
         }
 
         public override void Parse(GameBitBuffer buffer)

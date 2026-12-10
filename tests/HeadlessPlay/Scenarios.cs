@@ -65,6 +65,7 @@ public static class Scenarios
         ["bountyach"] = BountyAchievementChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,
         ["vendor"] = VendorChecks.Run,
+        ["bossvote"] = VendorChecks.BossVote,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);

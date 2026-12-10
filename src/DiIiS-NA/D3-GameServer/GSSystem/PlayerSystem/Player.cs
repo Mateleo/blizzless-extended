@@ -1600,7 +1600,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is TransmuteItemsMessage itemsMessage) TransmuteItemsPlayer(client, itemsMessage);
         else if (message is AssignLegendaryPowerMessage legendaryPowerMessage) KanaiCube.AssignPower(this, legendaryPowerMessage);
         else if (message is RiftStartAcceptedMessage acceptedMessage) OpenNephalem(client, acceptedMessage);
-        else if (message is BossEncounterAcceptMessage) AcceptBossEncounter();
+        else if (message is BossEncounterAcceptMessage) InGameClient.Game.AcceptBossEncounter(this);
+        else if (message is SimpleMessage { Id: (int)Opcodes.BossJoinDeclinedMessage }) InGameClient.Game.DeclineBossEncounter(this);
+        else if (message is SimpleMessage { Id: (int)Opcodes.BossVoteContinueMessage }) InGameClient.Game.ContinueBossEncounter();
+        else if (message is SimpleMessage { Id: (int)Opcodes.BossVoteCancelMessagge }) InGameClient.Game.CancelBossEncounter();
         else if (message is ANNDataMessage { Id: (int)Opcodes.RepairMessage } repair) Inventory.RepairItem(repair.ActorID);
         else if (message is SimpleMessage { Id: (int)Opcodes.TriedSalvage }) { } // sent when salvaging; nothing to answer
         else if (message is DeActivateCameraCutsceneMode mode)
@@ -1820,16 +1823,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         InGameClient.SendMessage(new BoolDataMessage(Opcodes.CameraTriggerFadeToBlackMessage) { Field0 = true });
         InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage) { });
         //this.InGameClient.SendMessage(new ActivateCameraCutsceneMode() { Activate = true });
-    }
-
-    public void AcceptBossEncounter()
-    {
-        InGameClient.Game.AcceptBossEncounter();
-    }
-
-    public void DeclineBossEncounter()
-    {
-        InGameClient.Game.CurrentEncounter.Activated = false;
     }
 
     public void TransmuteItemsPlayer(GameClient client, TransmuteItemsMessage message) =>

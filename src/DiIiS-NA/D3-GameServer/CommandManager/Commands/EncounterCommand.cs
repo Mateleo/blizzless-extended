@@ -20,6 +20,7 @@ public class EncounterCommand : CommandGroup
         var game = invokerClient.InGameClient.Game;
         game.CurrentEncounter.Activated = true;
         game.CurrentEncounter.SnoId = sno;
+        game.ResetBossVote();
         foreach (var plr in game.Players.Values)
             plr.InGameClient.SendMessage(new BossEncounterMessage(Opcodes.BossJoinEncounterMessage)
             {

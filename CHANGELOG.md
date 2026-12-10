@@ -21,6 +21,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **The Skeleton King fight works.** The throne room gate opens, the crypt holds one throne instead of two, using it raises one Skeleton King, and the exit portal behind the throne opens once he dies. Adventure Mode no longer shows campaign actors whose quest step is over (#122).
 
+## Parties
+
+- **The boss vote handles a decline.** When a party member declines to enter a boss fight, the players who accepted are asked whether to continue without them, as on retail: Continue takes only them in, Cancel closes the vote, and a vote everyone declines closes for all. Declining used to do nothing, and the window stayed open.
+
 ## Items
 
 - Broken weapons no longer leave a dual-wielding hero with negative damage, and repairing or breaking gear now updates the hero's stats right away.
