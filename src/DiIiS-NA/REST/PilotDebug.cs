@@ -130,8 +130,26 @@ namespace DiIiS_NA.REST
 				sb.Append(",\"path\":");
 				sb.Append(route == null ? "null" : "[" + string.Join(",", route.Select(p => $"[{F(p.X)},{F(p.Y)},{F(p.Z)}]")) + "]");
 			}
+			if (query.TryGetValue("attrs", out var attrNames))
+				sb.Append(",\"attrs\":{").Append(string.Join(",", attrNames.Split(',', StringSplitOptions.RemoveEmptyEntries)
+					.Select(n => $"\"{n}\":{Attr(player, n)}"))).Append('}');
 			sb.Append("}");
 			return sb.ToString();
+		}
+
+		/// <summary>One attribute of the hero by name, "Name" or "Name:key" for keyed attributes (e.g. Resistance:1).</summary>
+		static string Attr(Player player, string spec)
+		{
+			var parts = spec.Split(':', 2);
+			int? key = parts.Length > 1 && int.TryParse(parts[1], out var k) ? k : null;
+			var field = typeof(GameAttributes).GetField(parts[0]);
+			return field?.GetValue(null) switch
+			{
+				GameAttributeF f => player.Attributes[f, key].ToString("0.#####", CultureInfo.InvariantCulture),
+				GameAttributeI i => player.Attributes[i, key].ToString(CultureInfo.InvariantCulture),
+				GameAttributeB b => B(player.Attributes[b, key]),
+				_ => "null",
+			};
 		}
 
 		/// <summary>Actors that can satisfy a quest trigger, the hero's world first.</summary>
