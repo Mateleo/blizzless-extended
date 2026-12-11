@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -69,9 +69,11 @@ namespace DiIiS_NA.REST
 			// portals stay listed while hidden: a closed door in front of one makes it invisible until the door opens
 			var actors = world.Actors.Values.ToArray().Where(a => (a.Visible || IsExit(a)) && !a.Hidden && a != player).ToArray();
 			float D(Actor a) => MovementHelpers.GetDistance(a.Position, pos);
+			// mr=RADIUS: monsters farther than the default 60 (e.g. the nearest pack of a whole rift level)
+			var monsterRadius = query.TryGetValue("mr", out var mrs) ? float.Parse(mrs, CultureInfo.InvariantCulture) : 60f;
 			sb.Append("\"monsters\":[");
 			sb.Append(string.Join(",", actors.Where(a => a is Monster && !a.Dead && !a.Attributes[GameAttributes.God] &&
-					!a.Attributes[GameAttributes.Untargetable] && D(a) < 60f).OrderBy(D).Take(25)
+					!a.Attributes[GameAttributes.Untargetable] && D(a) < monsterRadius).OrderBy(D).Take(25)
 				.Select(a => $"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",{P(a.Position)},\"d\":{F(D(a))}," +
 					$"\"hp\":{F(a.Attributes[GameAttributes.Hitpoints_Cur])},\"vis\":{(a.IsRevealedToPlayer(player) ? "true" : "false")}}}")));
 			sb.Append("],");
