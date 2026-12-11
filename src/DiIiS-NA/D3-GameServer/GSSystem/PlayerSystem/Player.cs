@@ -284,6 +284,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private float _CurrentResourceValue = -1f;
     public int GoldCollectedTempCount = 0;
     public int BloodShardsCollectedTempCount = 0;
+    /// <summary>Armor of the equipped items (sum of their Armor_Item_Total), before passives.</summary>
+    float _armorFromItems;
+
     public int KilledMonstersTempCount = 0;
     public int KilledSeasonalTempCount = 0;
     public int KilledElitesTempCount = 0;
@@ -740,7 +743,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Attributes[GameAttributes.Thorns_Fixed, 0] = Inventory.GetItemBonus(GameAttributes.Thorns_Fixed, 0);
 
-        //this.Attributes[GameAttribute.Armor_Item_Percent] = this.Inventory.GetItemBonus(GameAttribute.Armor_Item_Percent);
+        // Each piece's armor (base, "+N Armor" affixes and percent) is its Armor_Item_Total; the hero's Armor_Total
+        // adds Armor_Item_Total, so the gear's sum goes into Armor_Item. Passives modify it from this base.
+        _armorFromItems = Inventory.GetItemBonus(GameAttributes.Armor_Item_Total);
+        Attributes[GameAttributes.Armor_Item] = _armorFromItems;
+        Attributes[GameAttributes.Armor_Bonus_Item] = 0;
+        Attributes[GameAttributes.Armor_Item_Percent] = 0;
         var allStatsBonus = Inventory.GetItemBonus(GameAttributes.Stats_All_Bonus); // / 1065353216;
         /*
         this.Attributes[GameAttribute.Armor_Item] = this.Inventory.GetItemBonus(GameAttribute.Armor_Item_Total);
@@ -1169,6 +1177,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         // Class specific
         Attributes[GameAttributes.Damage_Percent_All_From_Skills] = 0;
+        Attributes[GameAttributes.Armor_Item] = _armorFromItems; // armor passives scale the gear's armor, once
         Attributes[GameAttributes.Allow_2H_And_Shield] = false;
         Attributes[GameAttributes.Cannot_Dodge] = false;
 
