@@ -5959,9 +5959,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
     }
 
-    public Actor SpawnNephalemBoss(World world)
+    public Actor SpawnNephalemBoss(World world) => SpawnNephalemBoss(world, Position);
+
+    /// <summary>A rift guardian at the given spot of the rift world.</summary>
+    public static Actor SpawnNephalemBoss(World world, Vector3D position)
     {
-        var boss = world.SpawnMonster(ActorSnoExtensions.NephalemPortalBosses.PickRandom(), Position);
+        var boss = world.SpawnMonster(ActorSnoExtensions.NephalemPortalBosses.PickRandom(), position);
         boss.Attributes[GameAttributes.Bounty_Objective] = true;
         boss.Attributes[GameAttributes.Is_Loot_Run_Boss] = true;
         boss.Attributes.BroadcastChangedIfRevealed();

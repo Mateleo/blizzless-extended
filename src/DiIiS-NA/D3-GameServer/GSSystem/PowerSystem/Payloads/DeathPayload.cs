@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -14,6 +14,7 @@ using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat;
 using DiIiS_NA.Core.Helpers.Math;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.D3_GameServer;
 using DiIiS_NA.LoginServer.Toons;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
@@ -641,16 +642,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 
 			//Nephalem Rift
-			if ((Target.CurrentScene.Specification.SNOLevelAreas[0] is 332339 or 288482) &&
+			// Either floor of the rift: the second floor's scenes are level area 288684, whose kills never counted, so a
+			// first floor short of monsters left the guardian unreachable.
+			if ((Target.CurrentScene.Specification.SNOLevelAreas[0] is 332339 or 288482 ||
+			     Target.World.SNO == Target.World.Game.WorldOfPortalNephalem ||
+			     Target.World.SNO == Target.World.Game.WorldOfPortalNephalemSec) &&
 			    Target.World.Game.ActiveNephalemTimer && Target.World.Game.ActiveNephalemKilledMobs == false)
 			{
 				Target.World.Game.ActiveNephalemProgress +=
 					GameModsConfig.Instance.NephalemRift.ProgressMultiplier * (Target.Quality + 1);
-				Player master = null;
+				// The killer, else whoever is in this rift: the leader (player index 0) may be waiting in town or gone.
+				var master = Context?.User as Player is { } killer && killer.World == Target.World
+					? killer
+					: Target.World.Players.Values.OrderBy(p => MovementHelpers.GetDistance(p.Position, Target.Position)).FirstOrDefault()
+					  ?? Target.World.Game.Players.Values.FirstOrDefault();
 				foreach (var plr3 in Target.World.Game.Players.Values)
 				{
-					if (plr3.PlayerIndex == 0)
-						master = plr3;
 					if (GameModsConfig.Instance.NephalemRift.AutoFinish && Target.World.Monsters.Count(s => !s.Dead) <= GameModsConfig.Instance.NephalemRift.AutoFinishThreshold) Target.World.Game.ActiveNephalemProgress = 651;
 					plr3.InGameClient.SendMessage(new SimpleMessage(Opcodes.KillCounterRefresh));
 					plr3.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
@@ -711,13 +718,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					plr3.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
 						{ Message = "Messages:LR_BossSpawned" });
 
+				}
+
+				if (Target.World.Game.ActiveNephalemKilledMobs)
+				{
+					// once for the party, beside whoever finished it in this rift (was: at the leader's position, even
+					// from town, and never when the leader had left)
 					StartConversation(Target.World, 366542);
-
-					if (plr3.PlayerIndex == 0)
-					{
-						plr3.SpawnNephalemBoss(Target.World);
-					}
-
+					var spot = master?.World == Target.World ? master.Position : Target.Position;
+					Player.SpawnNephalemBoss(Target.World, spot);
 				}
 
 				if (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance))
@@ -740,6 +749,27 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss])
 			{
 				Target.World.Game.ActiveNephalemKilledBoss = true;
+				// A Greater Rift's clock, Urshi and the way out belong to the rift, not to each player: with two players
+				// the second pass met the stopped timer (NullReferenceException) and spawned a second Urshi and portal.
+				var game = Target.World.Game;
+				if (game.NephalemGreater && game.TiredRiftTimer != null)
+				{
+					game.LastTieredRiftTimeout = (int)((game.TiredRiftTimer.TimeoutTick - game.TickCounter) * game.UpdateFrequency /
+						(game.TickRate * 1000f));
+					game.TiredRiftTimer.Stop();
+					game.TiredRiftTimer = null;
+				}
+				if (game.NephalemGreater)
+				{
+					Target.World.SpawnMonster(ActorSno._p1_lr_tieredrift_nephalem, Target.Position);
+					TagMap newTagMap = new TagMap();
+					newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, 332336, 0)); //World
+					newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 332339, 0)); //Zone
+					newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, 24, 0)); //Entry-Point
+					var portal = new Portal(Target.World, ActorSno._x1_openworld_lootrunportal, newTagMap);
+					portal.EnterWorld(new Core.Types.Math.Vector3D(Target.Position.X + 10f, Target.Position.Y + 10f,
+						Target.Position.Z));
+				}
 				foreach (var plr3 in Target.World.Game.Players.Values)
 				{
 					//Enable banner /advocaite
@@ -772,13 +802,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						if (plr3.InGameClient.Game.NephalemBuff)
 							plr3.Attributes[GameAttributes.Jewel_Upgrades_Bonus]++;
 
-						plr3.InGameClient.Game.LastTieredRiftTimeout =
-							(int)((plr3.InGameClient.Game.TiredRiftTimer.TimeoutTick -
-							       plr3.InGameClient.Game.TickCounter) * plr3.InGameClient.Game.UpdateFrequency /
-								(plr3.InGameClient.Game.TickRate * 1000f));
-						plr3.InGameClient.Game.TiredRiftTimer.Stop();
-						plr3.InGameClient.Game.TiredRiftTimer = null;
-
 						plr3.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
 						{
 							Message = "Messages:TieredRift_Success",
@@ -790,19 +813,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							Field0 = 0x0005D6EA
 						});
 
-						Target.World.SpawnMonster(ActorSno._p1_lr_tieredrift_nephalem, Target.Position);
-
 						Target.World.SpawnRandomUniqueGem(Target, plr3);
-
-						TagMap newTagMap = new TagMap();
-						newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, 332336, 0)); //World
-						newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 332339, 0)); //Zone
-						newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, 24, 0)); //Entry-Pointа
-
-						var portal = new Portal(Target.World, ActorSno._x1_openworld_lootrunportal, newTagMap);
-
-						portal.EnterWorld(new Core.Types.Math.Vector3D(Target.Position.X + 10f, Target.Position.Y + 10f,
-							Target.Position.Z));
 					}
 					else
 					{

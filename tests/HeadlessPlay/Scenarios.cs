@@ -56,6 +56,7 @@ public static class Scenarios
         ["follower"] = FollowerChecks.Run,
         ["northgate"] = NorthGateChecks.Run,
         ["rifts"] = RiftChecks.Run,
+        ["riftparty"] = RiftPartyChecks.Run,
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,
         ["necro"] = NecromancerChecks.Run,

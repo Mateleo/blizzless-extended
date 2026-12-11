@@ -413,13 +413,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 						});
 
-						player.InGameClient.SendMessage(new PlatinumAwardedMessage
+						// each party member gets their own reward (was: the one who spoke to Orek, once per member)
+						plr.InGameClient.SendMessage(new PlatinumAwardedMessage
 						{
-							CurrentPlatinum = player.InGameClient.BnetClient.Account.GameAccount.Platinum,
+							CurrentPlatinum = plr.InGameClient.BnetClient.Account.GameAccount.Platinum,
 							PlatinumIncrement = 5
 						});
 
-						player.InGameClient.BnetClient.Account.GameAccount.Platinum += 5;
+						plr.InGameClient.BnetClient.Account.GameAccount.Platinum += 5;
 						plr.UpdateExp(50000 * plr.Level);
 						plr.Inventory.AddGoldAmount(5000 * plr.Level);
 
@@ -453,21 +454,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 								.Build()
 						});
 
-						player.InGameClient.SendMessage(new PlatinumAwardedMessage
+						plr.InGameClient.SendMessage(new PlatinumAwardedMessage
 						{
-							CurrentPlatinum = player.InGameClient.BnetClient.Account.GameAccount.Platinum,
+							CurrentPlatinum = plr.InGameClient.BnetClient.Account.GameAccount.Platinum,
 							PlatinumIncrement = 1
 						});
-						player.InGameClient.BnetClient.Account.GameAccount.Platinum += 1;
+						plr.InGameClient.BnetClient.Account.GameAccount.Platinum += 1;
 
+						// the reward screen above shows this gold and bonus experience: grant both (the experience was missing)
 						plr.Inventory.AddGoldAmount(1000 * plr.Level);
+						plr.UpdateExp(10000 * plr.Level);
 
-						player.GrantCriteria(74987243379080);
-						if (player.InGameClient.Game.Difficulty >= 2)
+						plr.GrantCriteria(74987243379080);
+						if (plr.InGameClient.Game.Difficulty >= 2)
 						{
-							player.GrantCriteria(74987250579270);
-							if (player.InGameClient.Game.Difficulty >= 3)
-								player.GrantCriteria(74987247265988);
+							plr.GrantCriteria(74987250579270);
+							if (plr.InGameClient.Game.Difficulty >= 3)
+								plr.GrantCriteria(74987247265988);
 						}
 					}
 
