@@ -37,6 +37,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 		}
 
+		/// <summary>
+		/// Base critical hit damage that is not in Crit_Damage_Percent: heroes (and their minions, which copy it) keep
+		/// only the gear's bonus there because the client adds the base +50% itself when it shows the sheet.
+		/// </summary>
+		public static float CritDamageBase(Actor user) => user is Player || user is Minion ? 0.5f : 0f;
+
 		private void ScaleDamage(float factor, string name, string bucket = MeterProtocol.Unverified,
 			string source = "", string kind = "Multiplier")
 		{
@@ -209,7 +215,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			// apply critical damage boost
 			if (criticalHit)
 			{
-				ScaleDamage(1f + Context.User.Attributes[GameAttributes.Crit_Damage_Percent], "Critical hit", kind: "Critical");
+				ScaleDamage(1f + CritDamageBase(Context.User) + Context.User.Attributes[GameAttributes.Crit_Damage_Percent], "Critical hit", kind: "Critical");
 				if (Context.User is Player player && player.Toon.Class == ToonClass.Wizard && player.Attributes[GameAttributes.Resource_On_Crit, 1] > 0)
 					if (FastRandom.Instance.NextDouble() < Context.GetProcCoefficient())
 						(Context.User as Player).GeneratePrimaryResource(Context.User.Attributes[GameAttributes.Resource_On_Crit, 1]);

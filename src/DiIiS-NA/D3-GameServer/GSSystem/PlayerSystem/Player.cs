@@ -821,8 +821,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Crit_Percent_Bonus_Capped] =
             Inventory.GetItemBonus(GameAttributes.Crit_Percent_Bonus_Capped);
         Attributes[GameAttributes.Weapon_Crit_Chance] = 0.05f + Inventory.GetItemBonus(GameAttributes.Weapon_Crit_Chance);
-        Attributes[GameAttributes.Crit_Damage_Percent] =
-            0.5f + Inventory.GetItemBonus(GameAttributes.Crit_Damage_Percent);
+        // The client's sheet reads the per-hand weapon crit chance (and shows 0% without it)...
+        Attributes[GameAttributes.Weapon_Crit_Chance_MainHand] = Attributes[GameAttributes.Weapon_Crit_Chance];
+        Attributes[GameAttributes.Weapon_Crit_Chance_OffHand] = Attributes[GameAttributes.Weapon_Crit_Chance];
+        // ...and adds the base +50% critical hit damage itself; a hit adds it back (HitPayload.CritDamageBase).
+        Attributes[GameAttributes.Crit_Damage_Percent] = Inventory.GetItemBonus(GameAttributes.Crit_Damage_Percent);
 
         Attributes[GameAttributes.Splash_Damage_Effect_Percent] =
             Inventory.GetItemBonus(GameAttributes.Splash_Damage_Effect_Percent);
