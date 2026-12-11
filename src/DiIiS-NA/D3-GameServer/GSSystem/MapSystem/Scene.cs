@@ -17,6 +17,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Scene;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -316,72 +317,129 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 		}
 
+		private readonly struct MarkerDedupKey : IEquatable<MarkerDedupKey>
+		{
+			private readonly MarkerType _type;
+			private readonly int _snoId;
+			private readonly string _name;
+			private readonly float _x, _y, _z;
+			private readonly TagMap _tags;
+			private readonly int _hash;
+
+			public MarkerDedupKey(Marker marker)
+			{
+				_type = marker.Type;
+				_snoId = marker.SNOHandle.Id;
+				_name = marker.Name;
+				var v = marker.PRTransform.Vector3D;
+				_x = v.X;
+				_y = v.Y;
+				_z = v.Z;
+				_tags = marker.TagMap;
+				_hash = HashCode.Combine(_type, _snoId, _name, _x, _y, _z, _tags?.StructuralHashCode() ?? 0);
+			}
+
+			public bool Equals(MarkerDedupKey other) =>
+				_type == other._type &&
+				_snoId == other._snoId &&
+				_x == other._x && _y == other._y && _z == other._z &&
+				string.Equals(_name, other._name, StringComparison.Ordinal) &&
+				(_tags == null ? other._tags == null : _tags.StructuralEquals(other._tags));
+
+			public override bool Equals(object obj) => obj is MarkerDedupKey other && Equals(other);
+			public override int GetHashCode() => _hash;
+		}
+
 		/// <summary>
 		/// Preloads all markers for the scene.		
 		/// </summary>
 		public static void PreCacheMarkers()
 		{
 			//Logger.Info("Pre-caching markers for scenes...");
-			int duplicates = 0;
-			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Scene].Values)
+			var sceneAssets = MPQStorage.Data.Assets[SNOGroup.Scene].Values.ToArray();
+			var sceneMarkerSets = new (int SnoId, List<int> MarkerSets)[sceneAssets.Length];
+			var neededMarkerSets = new ConcurrentDictionary<int, byte>();
+
+			// Phase 1 (parallel): read only Header.SNOId and MarkerSets from each scene file so unvisited scenes
+			// do not pay to parse or retain ~240 MB of NavMesh squares at startup.
+			Parallel.For(0, sceneAssets.Length, i =>
 			{
-				DiIiS_NA.Core.MPQ.FileFormats.Scene data = asset.Data as DiIiS_NA.Core.MPQ.FileFormats.Scene;
-				if (data == null) continue;
-
-				if (!PreCachedMarkers.ContainsKey(data.Header.SNOId))
-					PreCachedMarkers.Add(data.Header.SNOId, new List<Marker>());
-
-				// Some scenes list marker sets that repeat each other's markers (#128: crypt entrances
-				// in trout_town spawned every portal three times). Load each marker once.
-				var seen = new HashSet<(MarkerType, int, string, float, float, float, string)>();
-				foreach (var markerSet in data.MarkerSets.Distinct())
+				if (sceneAssets[i] is not MPQAsset mpqAsset || mpqAsset.MpqFile == null || mpqAsset.MpqFile.Size == 0)
+					return;
+				try
 				{
-					if (!MPQStorage.Data.Assets[SNOGroup.MarkerSet].TryGetValue(markerSet, out var markerSetAsset)) continue;
-					var markerSetData = markerSetAsset.Data as MarkerSet;
-					if (markerSetData == null) continue;
-					/*Logger.Info("-------------------------------------");
-					Logger.Info("Marker set name {0}", markerSet);
-					Logger.Info("I0 {0}", markerSetData.I0);*/
+					var sets = DiIiS_NA.Core.MPQ.FileFormats.Scene.ReadMarkerSets(mpqAsset.MpqFile, out var snoId);
+					sceneMarkerSets[i] = (snoId, sets);
+					for (int j = 0; j < sets.Count; j++)
+						neededMarkerSets.TryAdd(sets[j], 0);
+				}
+				catch (Exception e)
+				{
+					Logger.FatalException(e, "Bad MPQ detected, failed reading scene marker sets: {0}", mpqAsset.FileName);
+				}
+			});
 
-					foreach (var marker in markerSetData.Markers)
+			// Phase 2 (parallel): read only the kept markers from each referenced MarkerSet without pinning
+			// unused MarkerSet objects or ignored marker types (lights, particles, sounds) in the heap.
+			var markerSetAssets = MPQStorage.Data.Assets[SNOGroup.MarkerSet];
+			var markerSetIds = neededMarkerSets.Keys.ToArray();
+			var parsedMarkerSets = new ConcurrentDictionary<int, List<Marker>>();
+			Parallel.ForEach(markerSetIds, markerSetId =>
+			{
+				if (!markerSetAssets.TryGetValue(markerSetId, out var msAsset)) return;
+				if (msAsset is not MPQAsset mpqMs || mpqMs.MpqFile == null || mpqMs.MpqFile.Size == 0) return;
+				try
+				{
+					var markers = MarkerSet.ReadPreCacheMarkers(mpqMs.MpqFile);
+					if (markers != null && markers.Count > 0)
+						parsedMarkerSets[markerSetId] = markers;
+				}
+				catch (Exception e)
+				{
+					Logger.FatalException(e, "Bad MPQ detected, failed reading marker set: {0}", mpqMs.FileName);
+				}
+			});
+
+			// Phase 3 (sequential in exact scene order): deduplicate and populate PreCachedMarkers & DefaultConversationLists.
+			int duplicates = 0;
+			var seen = new HashSet<MarkerDedupKey>();
+			var seenSets = new HashSet<int>();
+			PreCachedMarkers.EnsureCapacity(sceneAssets.Length);
+
+			for (int i = 0; i < sceneMarkerSets.Length; i++)
+			{
+				var (snoId, sets) = sceneMarkerSets[i];
+				if (sets == null) continue;
+
+				if (!PreCachedMarkers.TryGetValue(snoId, out var sceneMarkers))
+				{
+					sceneMarkers = new List<Marker>();
+					PreCachedMarkers.Add(snoId, sceneMarkers);
+				}
+
+				seen.Clear();
+				seenSets.Clear();
+				for (int j = 0; j < sets.Count; j++)
+				{
+					int markerSet = sets[j];
+					if (!seenSets.Add(markerSet)) continue;
+					if (!parsedMarkerSets.TryGetValue(markerSet, out var markers)) continue;
+
+					for (int k = 0; k < markers.Count; k++)
 					{
-						switch (marker.Type)
+						var marker = markers[k];
+						// Same-spot markers with different tags (e.g. one portal per possible destination) are distinct.
+						if (!seen.Add(new MarkerDedupKey(marker))) { duplicates++; continue; }
+						sceneMarkers.Add(marker);
+						if (marker.TagMap.ContainsKey(MarkerKeys.ConversationList))
 						{
-							case MarkerType.AmbientSound:
-							case MarkerType.Light:
-							case MarkerType.Particle:
-							case MarkerType.SubScenePosition:
-							case MarkerType.AudioVolume:
-							case MarkerType.MinimapMarker:
-							case MarkerType.Script:
-							case MarkerType.Event:
-								break;
-							default:
-								var v = marker.PRTransform.Vector3D;
-								// Same-spot markers with different tags (e.g. one portal per possible destination) are distinct.
-								var tags = string.Join(";", marker.TagMap.Select(t => t.ToString()));
-								if (!seen.Add((marker.Type, marker.SNOHandle.Id, marker.Name, v.X, v.Y, v.Z, tags))) { duplicates++; break; }
-								PreCachedMarkers[data.Header.SNOId].Add(marker);
-								if (marker.TagMap.ContainsKey(MarkerKeys.ConversationList))
-								{
-									if (!WorldGenerator.DefaultConversationLists.ContainsKey(marker.SNOHandle.Id))
-										WorldGenerator.DefaultConversationLists.Add(marker.SNOHandle.Id, marker.TagMap[MarkerKeys.ConversationList].Id);
-								}
-								/*if (marker.Type == Mooege.Common.MPQ.FileFormats.MarkerType.Actor)
-								{
-									Logger.Info("-------------");
-									Logger.Info("Marker name {0}", marker.Name);
-									Logger.Info("SNOScene {0}", data.Header.SNOId);
-									Logger.Info("Marker SNOHandle {0}, position {1} - {2} - {3}", marker.SNOHandle.Id, marker.PRTransform.Vector3D.X, marker.PRTransform.Vector3D.Y, marker.PRTransform.Vector3D.Z);
-									Logger.Info("Marker TagMap:");
-									foreach (var tag in marker.TagMap)
-										Logger.Info("TagMap tag: {0}", tag.ToString());
-								}*/
-								break;
+							if (!WorldGenerator.DefaultConversationLists.ContainsKey(marker.SNOHandle.Id))
+								WorldGenerator.DefaultConversationLists.Add(marker.SNOHandle.Id, marker.TagMap[MarkerKeys.ConversationList].Id);
 						}
-
 					}
 				}
+				if (sceneMarkers.Capacity != sceneMarkers.Count)
+					sceneMarkers.TrimExcess();
 			}
 			if (duplicates > 0) Logger.Info("Skipped {0} duplicate scene markers.", duplicates);
 		}

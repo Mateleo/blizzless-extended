@@ -26,7 +26,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int AnimSetSNO { get; private set; }
         public int AniimTreeSno { get; private set; }
         public int MonsterSNO { get; private set; }
-        public List<MsgTriggeredEvent> MsgTriggeredEvents = new List<MsgTriggeredEvent>();
+        public List<MsgTriggeredEvent> MsgTriggeredEvents = EmptyMsgTriggeredEvents;
         public int MsgTriggeredEventCount { get; private set; }
         public Vector3D LocationPowerSrc { get; private set; }
         public WeightedLook[] Looks { get; private set; }
@@ -42,9 +42,12 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public string CastingNotes { get; private set; }
         public string VoiceOverRole { get; private set; }
 
+        private static readonly List<MsgTriggeredEvent> EmptyMsgTriggeredEvents = new();
+        private static readonly WeightedLook[] EmptyLooks = System.Array.Empty<WeightedLook>();
+
         public ActorData(IAssetFile file)
         {
-            var stream = file.Open();
+            using var stream = file.Open();
             Header = new Header(stream);
             //+16
             Flags = stream.ReadValueS32();
@@ -61,21 +64,19 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             AnimSetSNO = stream.ReadValueS32();
             MonsterSNO = stream.ReadValueS32();
             //stream.Position += 8;
-            MsgTriggeredEvents = stream.ReadSerializedData<MsgTriggeredEvent>();
+            stream.Position += 8; // MsgTriggeredEvents (unread)
+            MsgTriggeredEvents = EmptyMsgTriggeredEvents;
             AniimTreeSno = stream.ReadValueS32();
             //stream.Position += 4;
             //this.IntNew = stream.ReadValueS32();
             //stream.Position += 8;
 
-            MsgTriggeredEventCount = MsgTriggeredEvents.Count;
+            MsgTriggeredEventCount = 0;
             stream.Position += 12;
             LocationPowerSrc = new Vector3D(stream.ReadValueF32(), stream.ReadValueF32(), stream.ReadValueF32());
 
-            Looks = new WeightedLook[8];
-            for (int i = 0; i < 8; i++)
-            {
-                Looks[i] = new WeightedLook(stream);
-            }
+            stream.Position += 8 * 68; // 8 * WeightedLook (64-byte string + 4-byte int, unread)
+            Looks = EmptyLooks;
 
             PhysicsSNO = stream.ReadValueS32();
             PhysicsFlags = stream.ReadValueS32();
@@ -94,11 +95,9 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             stream.Position += (4 * 7);
             SocketedImage = stream.ReadValueS32();
             stream.Position += (4 * 5);
-            CastingNotes = stream.ReadSerializedString();
-            VoiceOverRole = stream.ReadSerializedString();
-
-            // Updated based on BoyC's 010 template and Moack's work. Think we just about read all data from actor now.- DarkLotus
-            stream.Close();
+            stream.Position += 16; // CastingNotes + VoiceOverRole (unread)
+            CastingNotes = string.Empty;
+            VoiceOverRole = string.Empty;
         }
     }
     public class ActorCollisionData

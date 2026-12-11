@@ -1,6 +1,7 @@
-﻿ using DiIiS_NA.Core.Logging;
- using DiIiS_NA.GameServer.Core.Types.SNO;
- using System;
+﻿using DiIiS_NA.Core.Logging;
+using DiIiS_NA.GameServer.Core.Types.SNO;
+using System;
+using System.Threading;
 
 namespace DiIiS_NA.Core.MPQ
 {
@@ -9,8 +10,9 @@ namespace DiIiS_NA.Core.MPQ
         public SNOGroup Group { get; private set; }
         public Int32 SNOId { get; private set; }
         public string Name { get; private set; }
-        public string FileName { get; protected set; }
+        public string FileName => $"{Group}\\{Name}{FileExtensions.Extensions[(int)Group]}";
         public Type Parser { get; set; }
+        internal Func<IAssetFile, FileFormat> ParserFactory { get; set; }
 
         protected FileFormat _data = null;
         private bool _parseFailed;
@@ -20,19 +22,28 @@ namespace DiIiS_NA.Core.MPQ
         {
             get
             {
-                if (_data == null && !_parseFailed && SourceAvailable && Parser != null)
+                var data = Volatile.Read(ref _data);
+                if (data == null && !Volatile.Read(ref _parseFailed) && SourceAvailable && Parser != null)
                 {
-                    try
+                    lock (this)
                     {
-                        RunParser();
-                    }
-                    catch (Exception e)
-                    {
-                        _parseFailed = true; // a bad asset fails the same way every time; don't re-parse it on each access
-                        Logger.FatalException(e, "Bad MPQ detected, failed parsing asset: {0}", this.FileName);
+                        data = _data;
+                        if (data == null && !_parseFailed)
+                        {
+                            try
+                            {
+                                RunParser();
+                                data = _data;
+                            }
+                            catch (Exception e)
+                            {
+                                Volatile.Write(ref _parseFailed, true); // a bad asset fails the same way every time; don't re-parse it on each access
+                                Logger.FatalException(e, "Bad MPQ detected, failed parsing asset: {0}", this.FileName);
+                            }
+                        }
                     }
                 }
-                return _data;
+                return data;
             }
         }
 
@@ -41,7 +52,6 @@ namespace DiIiS_NA.Core.MPQ
 
         public Asset(SNOGroup group, Int32 snoId, string name)
         {
-            this.FileName = group + "\\" + name + FileExtensions.Extensions[(int)group];
             this.Group = group;
             this.SNOId = snoId;
             this.Name = name;
