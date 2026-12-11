@@ -3425,6 +3425,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             if (KilledMonstersTempCount != 0)
             {
                 Toon.TotalKilled += (ulong)KilledMonstersTempCount;
+                // the hero's own counters, shown on its profile next to the account totals
+                var heroKills = Toon.DbToon;
+                heroKills.Kills += KilledMonstersTempCount;
+                heroKills.ElitesKilled += KilledElitesTempCount;
+                World.Game.GameDbSession.SessionUpdate(heroKills);
                 KilledMonstersTempCount = 0;
 
                 if (KilledElitesTempCount != 0)
@@ -4475,28 +4480,22 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     };
 
-    /// <summary>Saves the stats the hero profile shows (Strength, Dexterity, Intelligence, Vitality, Armor, damage).</summary>
+    /// <summary>Saves the stats the hero profile shows (Strength, Dexterity, Intelligence, Vitality, Armor, Damage, Toughness, Recovery).</summary>
     public void SaveStats()
     {
-        //Logger.MethodTrace("Strength {0}", this.Inventory.GetItemBonus(GameAttribute.Strength_Item).ToString("F0"));
-        var damageFromWeapon =
-            (Inventory.GetItemBonus(GameAttributes.Damage_Weapon_Min_Total, 0) +
-             Inventory.GetItemBonus(GameAttributes.Damage_Weapon_Delta_Total, 0)) * (1f + PrimaryAttribute / 100f);
-
-        var totalDamage =
-            (damageFromWeapon
-             + damageFromWeapon * Inventory.GetItemBonus(GameAttributes.Weapon_Crit_Chance) *
-             (1.5f + Inventory.GetItemBonus(GameAttributes.Crit_Damage_Percent)))
-            * Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Total);
-
-        // The profile shows these as the character sheet does: totals, not just the item bonuses.
+        // The profile shows these as the character sheet does: totals, not just the item bonuses,
+        // and the sheet's own Damage / Toughness / Recovery (see CharacterSheet).
+        var sheet = CharacterSheet.For(this);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
         var serialized = string.Join(";",
-            Attributes[GameAttributes.Strength_Total].ToString("F0"),
-            Attributes[GameAttributes.Dexterity_Total].ToString("F0"),
-            Attributes[GameAttributes.Intelligence_Total].ToString("F0"),
-            Attributes[GameAttributes.Vitality_Total].ToString("F0"),
-            Attributes[GameAttributes.Armor_Total].ToString("F0"),
-            totalDamage.ToString("F0"));
+            Attributes[GameAttributes.Strength_Total].ToString("F0", inv),
+            Attributes[GameAttributes.Dexterity_Total].ToString("F0", inv),
+            Attributes[GameAttributes.Intelligence_Total].ToString("F0", inv),
+            Attributes[GameAttributes.Vitality_Total].ToString("F0", inv),
+            Attributes[GameAttributes.Armor_Total].ToString("F0", inv),
+            sheet.Damage.ToString("F2", inv),
+            sheet.Toughness.ToString("F2", inv),
+            sheet.Recovery.ToString("F2", inv));
         var dbStats = Toon.DbToon;
         dbStats.Stats = serialized;
         World.Game.GameDbSession.SessionUpdate(dbStats);

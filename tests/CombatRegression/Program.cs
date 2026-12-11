@@ -132,6 +132,25 @@ Check("dev-only test actors (Hidden Camp Wardrobe) never spawn", () =>
     if (DiIiS_NA.GameServer.GSSystem.ActorSystem.ActorFactory.Create(null, sno, new DiIiS_NA.GameServer.Core.Types.TagMap.TagMap()) != null)
         throw new Exception("ActorFactory created _wardrobetest");
 });
+Check("character sheet Damage/Toughness/Recovery match the 2.8.0 client's sheet", () =>
+{
+    // Values read off the real client's inventory panel (#136): Neris (Necromancer 13) 4.82 / 475 / 26,
+    // Taren (Monk 14, dual wield, sheet APS 3.00 / 1.72).
+    static void Near(string what, float got, float want, float tol)
+    { if (Math.Abs(got - want) > tol) throw new Exception($"{what}: {got} instead of {want}"); }
+    float neris = DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Toughness(418, 40, 13, 4.6f, 0, 0, 0, 0, 0);
+    Near("Neris toughness", neris, 475f, 0.5f);
+    Near("Neris recovery", DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Recovery(418, neris, 23, 0, 0, 1.1f, 0, 0, 0), 26f, 0.5f);
+    Near("Neris damage", DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Damage(3, 1.1f, 0, 0, 46, 0, 0, 0, 1f, 0), 4.82f, 0.005f);
+    // Taren after equipping new pants: sheet 19.31 / 772 / 37 (dex 72, armor 101, regen 27, life on hit 2, on kill 3)
+    float taren = DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Toughness(652, 101, 14, 2.4f, 0, 0, 0, 0, 0);
+    Near("Taren toughness", taren, 772f, 0.5f);
+    Near("Taren recovery", DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Recovery(652, taren, 27, 2, 3, 3f / 1.725f, 0, 0, 0), 37f, 0.5f);
+    Near("Taren damage (dual wield)", DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Damage(7.75f, 3f, 2.5f, 1.725f, 72, 0, 0, 0, 1f, 0), 19.31f, 0.01f);
+    // every reduction lowers the damage taken, so toughness only grows
+    if (DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Toughness(418, 40, 13, 4.6f, 0, 0.2f, 0.3f, 0, 0) <= neris)
+        throw new Exception("dodge / melee reduction did not raise toughness");
+});
 if (args.Contains("--assets"))
 {
     LegendaryGemChecks.Run(Check);

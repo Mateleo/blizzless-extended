@@ -1088,7 +1088,10 @@ namespace DiIiS_NA.LoginServer.Toons
 
 				//*/
 				var dbToon = DbToon;
-				string[] stats = dbToon.Stats.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+				// "str;dex;int;vit;armor;damage[;toughness;recovery]", written by Player.SaveStats; older rows lack the last two.
+				string[] stats = (dbToon.Stats ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+				float Stat(int i) => i < stats.Length && float.TryParse(stats[i], System.Globalization.NumberStyles.Float,
+					System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0f;
 				var profile = D3.Profile.HeroProfile.CreateBuilder()
 					.SetHardcore(IsHardcore)
 					.SetDeathTime(1476016727)
@@ -1100,17 +1103,17 @@ namespace DiIiS_NA.LoginServer.Toons
 					.SetHighestLevel(dbToon.Level)
 					//.SetMonstersKilled(111)
 					//.SetGoldCollected(999)
-					.SetToughness(1)
-					.SetMonstersKilled(1)
-					.SetElitesKilled(1)
-					.SetHealing(1)
+					.SetToughness(MathF.Round(Stat(6))) // the profile truncates, the sheet rounds
+					.SetMonstersKilled((ulong)Math.Max(0, dbToon.Kills))
+					.SetElitesKilled((ulong)Math.Max(0, dbToon.ElitesKilled))
+					.SetHealing(MathF.Round(Stat(7)))
 					.SetCreateTime(0)
-					.SetStrength(Convert.ToUInt32(stats[0], 10))
-					.SetDexterity(Convert.ToUInt32(stats[1], 10))
-					.SetIntelligence(Convert.ToUInt32(stats[2], 10))
-					.SetVitality(Convert.ToUInt32(stats[3], 10))
-					//deprecated //.SetArmor(Convert.ToUInt32(stats[4], 10))
-					.SetDps(Convert.ToUInt32(stats[5], 10))
+					.SetStrength((uint)Stat(0))
+					.SetDexterity((uint)Stat(1))
+					.SetIntelligence((uint)Stat(2))
+					.SetVitality((uint)Stat(3))
+					//deprecated //.SetArmor((uint)Stat(4))
+					.SetDps(Stat(5))
 					//.SetResistArcane(106)
 					//.SetResistFire(107)
 					//.SetResistLightning(108)
