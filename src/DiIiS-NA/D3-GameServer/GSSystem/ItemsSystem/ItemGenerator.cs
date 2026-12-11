@@ -59,6 +59,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		private static readonly int HashShard = StringHashHelper.HashItemName("Shard");
 		private static readonly int HashGreaterShard = StringHashHelper.HashItemName("GreaterShard");
 		private static readonly int HashHealthPotion = StringHashHelper.HashItemName("HealthPotion");
+		private static readonly HashSet<int> SoulShardTypes = new() { StringHashHelper.HashItemName("PrimeSoulShard"), StringHashHelper.HashItemName("LesserSoulShard") };
 
 		public static int TotalItems
 		{
@@ -1444,7 +1445,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				!it.Name.ToLower().Contains("powerpotion") &&
 				!((it.ItemTypesGBID == StringHashHelper.HashItemName("Book")) &&
 				  (it.Cost == 0)) && // i hope it catches all lore with npc spawned /xsochor
-				!(!GBIDHandlers.ContainsKey(it.Hash) && !AllowedItemTypes.Contains(it.ItemTypesGBID))
+				!(!GBIDHandlers.ContainsKey(it.Hash) && !AllowedItemTypes.Contains(it.ItemTypesGBID)) &&
+				!SoulShardTypes.Contains(it.ItemTypesGBID) // a seasonal reward (Jewel types), not random loot
 			).ToList();
 			/*
 			List<ItemTable> pool_filtered = pool.Where(it =>

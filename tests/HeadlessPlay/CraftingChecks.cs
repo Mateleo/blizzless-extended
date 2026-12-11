@@ -72,6 +72,9 @@ internal static class CraftingChecks
         var grid = (DiIiS_NA.GameServer.Core.InventoryGrid)typeof(Vendor).GetField("_vendorGrid", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(kadala)!;
         var placeholder = grid.Items.Values.FirstOrDefault(i => i.ItemDefinition.CostAlt > 0);
         if (!Scenarios.Expect(placeholder != null, "Kadala sells something for blood shards")) return false;
+        var soulShards = Enumerable.Range(0, 400).Select(_ => ItemGenerator.GenerateRandomEquip(player, 1, 3, 8, canBeUnidentified: false))
+            .Count(i => i != null && i.ItemDefinition.Name.Contains("Soulshard", StringComparison.OrdinalIgnoreCase));
+        ok &= Scenarios.Expect(soulShards == 0, $"no soul shard among 400 random level-1 items ({soulShards})");
         // Every mystery item, at every level and with every class, must give an item.
         var missing = new List<string>();
         foreach (var level in new[] { 1, 5, 10, 20, 30, 40, 50, 60, 61, 65, 70 })
@@ -105,6 +108,7 @@ internal static class CraftingChecks
             $"without enough shards a gamble gives nothing ({shards} shards)");
         ok &= Enchant(s, bot, () => { MoveTo(away); MoveTo(town); });
         ok &= Jeweler(s, bot, () => { MoveTo(away); MoveTo(town); });
+        ok &= HoradricCaches(s, bot);
 
         var newErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
         foreach (var e in newErrors) Log.Info($"   server error: {e}");
@@ -235,6 +239,44 @@ internal static class CraftingChecks
         travel();
         ok &= Scenarios.Expect(Rubies() == rubies && inv.GetBackPackItems().Where(i => i.GlobalID == helm.GlobalID).All(i => i.Gems.Count == 0),
             $"after another world change: {Rubies()} rubies, no gem in the helm");
+        return ok;
+    }
+
+    /// <summary>
+    /// A Horadric Cache of each act, opened from the backpack: the cache is used up, Death's Breath and the act's bounty
+    /// material are added, items, gold and blood shards drop, and the client is sent the new currency counts.
+    /// </summary>
+    static bool HoradricCaches(Session s, Bot bot)
+    {
+        var player = bot.Player;
+        var inv = player.Inventory;
+        var account = player.Toon.GameAccount;
+        var ok = true;
+        var materials = new Func<int>[] { () => account.HoradricA1Res, () => account.HoradricA2Res, () => account.HoradricA3Res, () => account.HoradricA4Res, () => account.HoradricA5Res };
+        for (var act = 1; act <= 5; act++)
+        {
+            var cache = ItemGenerator.Cook(player, $"HoradricCacheA{act}");
+            if (!Scenarios.Expect(cache != null, $"a Horadric Cache of act {act}")) { ok = false; continue; }
+            inv.PickUp(cache);
+            s.WaitUntil(() => cache.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5));
+            cache.TryGetDynamicID(player, out var id);
+            int deathsBreath = account.CraftItem4, material = materials[act - 1]();
+            var ground = player.GroundItems.Count;
+            var mark = bot.Client.MarkInbox();
+            bot.Client.Send(new InventoryRequestUseMessage
+            {
+                Id = (int)Opcodes.InventoryRequestUseMessage, UsedItem = id, Type = 0, UsedOnItem = 0,
+                Location = new DiIiS_NA.GameServer.MessageSystem.Message.Fields.WorldPlace { Position = player.Position, WorldID = player.World.GlobalID },
+            });
+            ok &= Scenarios.Expect(s.WaitUntil(() => !inv.GetBackPackItems().Contains(cache), TimeSpan.FromSeconds(5)), $"opening the act {act} cache uses it up");
+            ok &= Scenarios.Expect(account.CraftItem4 > deathsBreath && materials[act - 1]() > material,
+                $"it adds Death's Breath ({deathsBreath} -> {account.CraftItem4}) and the act's material ({material} -> {materials[act - 1]()})");
+            ok &= Scenarios.Expect(player.GroundItems.Count >= ground + 4, $"items drop for the hero ({player.GroundItems.Count - ground} new)");
+            // the last currency message the client got must carry the new Death's Breath count (currency 6)
+            var blob = bot.Client.MessagesAfter(mark).OfType<GenericBlobMessage>().LastOrDefault(m => m.Id == (int)Opcodes.CurrencyDataFull);
+            var sent = blob == null ? null : D3.Items.CurrencySavedData.ParseFrom(blob.Data).CurrencyList.LastOrDefault(c => c.Id == 6);
+            ok &= Scenarios.Expect(sent != null && sent.Count == account.CraftItem4, $"the client is told the new Death's Breath count ({sent?.Count} sent, {account.CraftItem4})");
+        }
         return ok;
     }
 }

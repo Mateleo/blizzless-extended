@@ -1368,14 +1368,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                         break;
                 }
 
-                craft4Data = D3.Items.CurrencyData.CreateBuilder().SetId(6).SetCount(playerAcc.CraftItem4).Build();
-
-                D3.Items.CurrencyData[] horadricBoxes = { horadric1Data, horadric2Data, horadric3Data, horadric4Data, horadric5Data };
-                foreach (var horadricBoxe in horadricBoxes) moneys.AddCurrency(horadricBoxe);
-
-                player.InGameClient.SendMessage(
-                    new MessageSystem.Message.Definitions.Base.GenericBlobMessage(Opcodes.CurrencyDataFull)
-                    { Data = moneys.Build().ToByteArray() });
+                // the counts after the cache: the list built above holds Death's Breath and the bounty materials
+                // from before it, and sent both those and the new ones
+                player.Inventory.UpdateCurrencies();
 
                 player.Inventory.DestroyInventoryItem(this);
                 return;
