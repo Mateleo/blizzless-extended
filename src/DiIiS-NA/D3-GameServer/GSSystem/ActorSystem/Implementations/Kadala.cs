@@ -83,11 +83,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			if (player.Inventory.GetBloodShardsAmount() < cost)
 				return;
 
-			//Remove the shards
+			// The item first: a type with nothing to roll must not cost the shards.
+			if (!player.Inventory.BuyItem(this, item, false))
+				return;
 			player.Inventory.RemoveBloodShardsAmount(cost);
 			logger.Debug("Gambled {0} for {1} blood shards.", item.ItemDefinition.Name, cost);
-
-			player.Inventory.BuyItem(this, item, false);
 			player.Inventory.RefreshInventoryToClient();
 			if (player.Toon.IsSeasoned)
 			{

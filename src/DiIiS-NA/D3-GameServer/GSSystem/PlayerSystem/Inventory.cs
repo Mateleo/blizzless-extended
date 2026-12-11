@@ -293,21 +293,35 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			"Scythe2H"
 		};
 
-		public void BuyItem(ActorSystem.Actor vendor, Item originalItem, bool buyback)
+		/// <summary>
+		/// The item types one of Kadala's mystery items (PH_Helm, PH_1HWeapon...) covers: a weapon covers every weapon
+		/// type of its hands.
+		/// </summary>
+		public static List<ItemTypeTable> GambleTypes(string placeholderName)
+		{
+			string itemType = placeholderName.Substring(3);
+			if (itemType.Contains("Pants"))
+				itemType = "Legs";
+			if (itemType.Contains("Phylactery"))
+				itemType = "NecromancerOffhand";
+			var itemTypes = itemType.Contains("1HWeapon") ? OneHandedWeapons
+				: itemType.Contains("2HWeapon") ? TwoHandedWeapons
+				: new List<string> { itemType };
+			return itemTypes.Select(ItemGroup.FromString).Where(type => type != null).ToList();
+		}
+
+		/// <returns>false when nothing could be given (a gamble with no item to roll); nothing is then charged</returns>
+		public bool BuyItem(ActorSystem.Actor vendor, Item originalItem, bool buyback)
 		{
 			if (originalItem.ItemDefinition.Name.StartsWith("PH_"))
 			{
-				// Kadala's mystery items: a weapon covers every weapon type of its hands.
-				string itemType = originalItem.ItemDefinition.Name.Substring(3);
-				if (itemType.Contains("Pants"))
-					itemType = "Legs";
-				if (itemType.Contains("Phylactery"))
-					itemType = "NecromancerOffhand";
-				var itemTypes = itemType.Contains("1HWeapon") ? OneHandedWeapons
-					: itemType.Contains("2HWeapon") ? TwoHandedWeapons
-					: new List<string> { itemType };
-				_inventoryGrid.AddItem(ItemGenerator.GetRandomItemOfType(_owner,
-					itemTypes.Select(ItemGroup.FromString).Where(type => type != null).ToList()));
+				var gambled = ItemGenerator.GetRandomItemOfType(_owner, GambleTypes(originalItem.ItemDefinition.Name));
+				if (gambled == null)
+				{
+					Logger.Warn("No item to gamble for {0} at level {1}.", originalItem.ItemDefinition.Name, _owner.Level);
+					return false;
+				}
+				_inventoryGrid.AddItem(gambled);
 			}
 			else
 			{
@@ -326,6 +340,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					_inventoryGrid.AddItem(originalItem);
 				}
 			}
+			return true;
 		}
 
 		public void SellItem(ActorSystem.Actor vendor, int itemId)

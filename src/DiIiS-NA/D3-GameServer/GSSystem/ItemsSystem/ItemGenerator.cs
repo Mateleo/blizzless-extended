@@ -303,7 +303,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							&& !(lower.Contains("stone", StringComparison.Ordinal) &&
 							     !lower.Contains("spiritstone", StringComparison.Ordinal)) //StoneOfRecall
 							&& !lower.StartsWith("ph_", StringComparison.Ordinal) //Kadala items
-							&& !lower.Contains("talisman", StringComparison.Ordinal) //TalismanUnlock
+							&& !(lower.Contains("talisman", StringComparison.Ordinal) && !lower.StartsWith("necromancertalisman", StringComparison.Ordinal)) //TalismanUnlock, art tests; not the Necromancer's phylactery bases
 							&& !lower.Contains("console", StringComparison.Ordinal) //bugged console items
 							&& !lower.Contains("scroll", StringComparison.Ordinal) //any kind of scrolls
 							&& !lower.Contains("powerpotion", StringComparison.Ordinal) //PowerPotion
@@ -1168,9 +1168,24 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			// at 70 only level-70 bases, as on live (Ascended Crown, not Zischagge); every type has one
 			var minLevel = level >= 70 ? 70 : Math.Max(Math.Min(level - 3, 60), 1);
 			var maxLevel = Math.Min(level + 3, 73);
+			var pool = EquipPool(minLevel, maxLevel, type, quality, ownerClass);
+			// Some types have no base in a low level's window (the first shoulders are level 7, the first phylactery
+			// level 8): take the closest higher bases rather than nothing.
+			while (pool.Count == 0 && maxLevel < 73)
+			{
+				maxLevel = Math.Min(maxLevel + 3, 73);
+				pool = EquipPool(minLevel, maxLevel, type, quality, ownerClass);
+			}
+			var itemDefinition = pool.Count == 0 ? null : pool.PickRandom();
+
+			return CreateItemForClass(owner, itemDefinition, ownerClass, quality, crafted, canBeUnidentified);
+		}
+
+		private static List<ItemTable> EquipPool(int minLevel, int maxLevel, ItemTypeTable type, int quality, ToonClass ownerClass)
+		{
 			// The candidate list depends only on these inputs and the item tables loaded at startup; filtering every
 			// item definition again for each item cost a vendor ~100 ms of stock and stalled world generation.
-			var pool = EquipPools.GetOrAdd((minLevel, maxLevel, type?.Hash, quality > 2, ownerClass), _ => FilterRandomPool(AllowedItems.Values
+			return EquipPools.GetOrAdd((minLevel, maxLevel, type?.Hash, quality > 2, ownerClass), _ => FilterRandomPool(AllowedItems.Values
 					.Where(def =>
 						def.ItemLevel >= minLevel
 						&& def.ItemLevel <= maxLevel
@@ -1195,9 +1210,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					).ToList()
 				, false //(quality > 8)
 			));
-			var itemDefinition = pool.Count == 0 ? null : pool.PickRandom();
-
-			return CreateItemForClass(owner, itemDefinition, ownerClass, quality, crafted, canBeUnidentified);
 		}
 
 		// A legendary of a definition from LegendaryPool (none if it's null), scaled to level.
@@ -1257,11 +1269,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		/// another class (gambling, Kanai's Cube): theirs, unless only other classes can use the type (a Mojo for a
 		/// Wizard), in which case one of those.
 		/// </summary>
-		public static ToonClass ClassFor(Player player, ItemTypeTable type)
+		public static ToonClass ClassFor(Player player, ItemTypeTable type) => ClassFor(player.Toon.Class, type);
+
+		public static ToonClass ClassFor(ToonClass toonClass, ItemTypeTable type)
 		{
-			if (type == null || type.Usable.HasFlag(ClassFlag(player.Toon.Class)))
-				return player.Toon.Class;
-			return PlayableClasses.FirstOrDefault(c => type.Usable.HasFlag(ClassFlag(c)), player.Toon.Class);
+			if (type == null || type.Usable.HasFlag(ClassFlag(toonClass)))
+				return toonClass;
+			return PlayableClasses.FirstOrDefault(c => type.Usable.HasFlag(ClassFlag(c)), toonClass);
 		}
 
 		/// <summary>
@@ -1554,24 +1568,29 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		/// doesn't take the roll; otherwise magic or rare, of one of the types the class can use at random. Always for
 		/// the player's class, unless only other classes can use the types (see <see cref="ClassFor"/>).
 		/// </summary>
-		public static Item GetRandomItemOfType(Player player, IReadOnlyList<ItemTypeTable> itemTypes, bool canBeUnidentified = true)
+		public static Item GetRandomItemOfType(Player player, IReadOnlyList<ItemTypeTable> itemTypes, bool canBeUnidentified = true) =>
+			GetRandomItemOfType(player, itemTypes, player.Level, player.Toon.Class, canBeUnidentified);
+
+		public static Item GetRandomItemOfType(Player player, IReadOnlyList<ItemTypeTable> itemTypes, int level, ToonClass toonClass, bool canBeUnidentified = true)
 		{
-			var usable = itemTypes.Where(type => IsUsableBy(type, player.Toon.Class)).ToList();
+			var usable = itemTypes.Where(type => IsUsableBy(type, toonClass)).ToList();
 			if (usable.Count == 0)
 				usable = itemTypes.ToList();
+			if (usable.Count == 0)
+				return null;
 			Item item = null;
 			if (RandomHelper.NextDouble() < 0.1)
 			{
 				var legaDefinition = PickByDropWeight(usable
-					.SelectMany(type => LegendaryPool(player.Level, type, ClassFor(player, type), player.Toon.IsHardcore, gambled: true))
+					.SelectMany(type => LegendaryPool(level, type, ClassFor(toonClass, type), player.Toon.IsHardcore, gambled: true))
 					.ToList());
 				if (legaDefinition != null)
-					item = CreateLegendary(player, legaDefinition, player.Level, ClassFor(player, ItemGroup.FromHash(legaDefinition.ItemTypesGBID)), 9);
+					item = CreateLegendary(player, legaDefinition, level, ClassFor(toonClass, ItemGroup.FromHash(legaDefinition.ItemTypesGBID)), 9);
 			}
 			if (item == null)
 			{
 				var type = RandomHelper.RandomItem(usable);
-				item = GenerateRandomEquip(player, player.Level, RandomHelper.Next(3, 9), type: type, ownerClass: ClassFor(player, type));
+				item = GenerateRandomEquip(player, level, RandomHelper.Next(3, 9), type: type, ownerClass: ClassFor(toonClass, type));
 			}
 			if (item != null && canBeUnidentified)
 				RandomSetUnidentified(item);

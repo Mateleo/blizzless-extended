@@ -123,7 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						}
 						numb2 = stack.Pop();
 						numb1 = stack.Pop();
-						if (numb1 == 0f)
+						if (numb2 == 0f) // a zero numerator is fine (a roll of 0); only the divisor can't be 0
 						{
 							Logger.Error("Division by zero");
 							return false;
