@@ -287,6 +287,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     /// <summary>Armor of the equipped items (sum of their Armor_Item_Total), before passives.</summary>
     float _armorFromItems;
 
+    /// <summary>The trade this hero is in (asked, asking or open), null otherwise.</summary>
+    public PlayerTrade Trade { get; set; }
+
     public int KilledMonstersTempCount = 0;
     public int KilledSeasonalTempCount = 0;
     public int KilledElitesTempCount = 0;
@@ -1579,6 +1582,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is TryWaypointMessage waypointMessage) TeleportToWaypoint(waypointMessage.nWaypoint);
         else if (message is DWordDataMessage { Id: (int)Opcodes.TeleportToWaypoint } mapWaypointMessage)
             TeleportToWaypoint(mapWaypointMessage.Field0); // picked on the map rather than at a waypoint
+        else if (message is TradeMessage tradeMessage) PlayerTrade.Handle(this, tradeMessage);
         else if (message is RequestBuyItemMessage itemMessage) OnRequestBuyItem(client, itemMessage);
         else if (message is RequestSellItemMessage sellItemMessage) OnRequestSellItem(client, sellItemMessage);
         else if (message is GBIDDataMessage { Id: (int)Opcodes.GambleMessage } gambleMessage)
@@ -4018,6 +4022,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public override void BeforeChangeWorld()
     {
+        Trade?.Cancel(this); // the partner's client keeps no window open across worlds
         ClearDoorAnimations();
         World.Game.QuestManager.UnsetBountyMarker(this);
         BetweenWorlds = true;

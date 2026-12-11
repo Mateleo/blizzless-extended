@@ -2294,6 +2294,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return null;
 		}
 
+		/// <summary>An item of the backpack (not the stash or equipment) by the id the player's client knows it by.</summary>
+		public Item GetBackpackItemByDynId(Player plr, uint dynId) =>
+			_inventoryGrid.Items.Values.FirstOrDefault(it => it.IsRevealedToPlayer(plr) && it.DynamicID(plr) == dynId);
+
+		/// <summary>Takes an item out of the backpack (and the database) without destroying it, e.g. to hand it over in a trade.</summary>
+		public void RemoveFromBackpack(Item item) => _inventoryGrid.RemoveItem(item);
+
+		/// <summary>Puts an item into a free backpack slot (saved, shown to the owner); false, and nothing done, if it does not fit.</summary>
+		public bool TryAddToBackpack(Item item)
+		{
+			if (_inventoryGrid.FindSlotForItem(-1, -1, item) == null) return false;
+			return _inventoryGrid.AddItem(item);
+		}
+
 		public bool HasItem(int GBid)
 		{
 			return _inventoryGrid.HaveEnough(GBid, 1);

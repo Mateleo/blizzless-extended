@@ -59,6 +59,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
                 var game = gameClient.Game;
                 var playerIndex = gameClient.Player.PlayerIndex;
+                gameClient.Player.Trade?.Cancel(gameClient.Player); // the partner's window closes too
 
                 // The leaving client is waiting for this message to finish its own leave, so it goes
                 // out even when the player was already removed from the game or the game session is
