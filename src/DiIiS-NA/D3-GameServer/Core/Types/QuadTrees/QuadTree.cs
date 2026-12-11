@@ -108,7 +108,7 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 			if (!bounds.IntersectsWith(node.Bounds))
 				return; // if given bounds does not intersect with given node return.
 
-			foreach (var @object in node.ContainedObjects.Values) // loop through objects contained in node.
+			foreach (var (_, @object) in node.ContainedObjects) // loop through objects contained in node.
 			{
 				if (!includeHierarchy)
 					if (!(@object is T)) continue; // if object is not in given type, skip it.
@@ -132,7 +132,7 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 			if (!proximity.Intersects(node.Bounds))
 				return; // if given proximity circle does not intersect with given node return.
 
-			foreach (var @object in node.ContainedObjects.Values) // loop through objects contained in node.
+			foreach (var (_, @object) in node.ContainedObjects) // loop through objects contained in node.
 			{
 				if (!includeHierarchy)
 					if (!(@object is T)) continue; // if object is not in given type, skip it.

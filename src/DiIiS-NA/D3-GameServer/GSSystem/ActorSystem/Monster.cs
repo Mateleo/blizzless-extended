@@ -128,7 +128,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				maxUsersHealth = connectedPlayers.Average(x => x.Attributes[GameAttributes.Hitpoints_Max]);
 				deltaDamageUsers = connectedPlayers.Average(x => x.Attributes[GameAttributes.Damage_Delta]);
 				userLevelAverage = (int)connectedPlayers.Average(x => x.Level);
-				Logger.MethodTrace($"$[yellow]${connectedPlayers.Length}$[/]$ $[green]$players online$[/]$: $[blue dim]${maxUsersHealth}$[/]$ $[bold]$avg. max health$[/]$ / $[blue dim italic]${deltaDamageUsers}$[/]$ $[bold]$avg. delta damage$[/]$");
 			}
 
             var difficulty = World.Game.Difficulty;

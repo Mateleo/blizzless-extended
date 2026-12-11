@@ -185,14 +185,14 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// </summary>
 		public List<StartingPoint> StartingPoints
 		{
-			get { return Actors.Values.OfType<StartingPoint>().Select(actor => actor).ToList(); }
+			get { return Actors.LiveValues().OfType<StartingPoint>().Select(actor => actor).ToList(); }
 		}
 
-		public List<Portal> Portals => Actors.Values.OfType<Portal>().Select(actor => actor).ToList();
+		public List<Portal> Portals => Actors.LiveValues().OfType<Portal>().Select(actor => actor).ToList();
 
 		public List<Monster> Monsters
 		{
-			get { return Actors.Values.OfType<Monster>().Select(actor => actor).ToList(); }
+			get { return Actors.LiveValues().OfType<Monster>().Select(actor => actor).ToList(); }
 		}
 
 		private PowerManager _powerManager;
@@ -971,12 +971,12 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// <returns></returns>
 		public Actor GetActorBySNO(ActorSno sno, bool onlyVisible = false)
 		{
-			return Actors.Values.FirstOrDefault(x => x.SNO == sno && (!onlyVisible || (onlyVisible && x.Visible && !x.Hidden)));
+			return Actors.LiveValues().FirstOrDefault(x => x.SNO == sno && (!onlyVisible || (onlyVisible && x.Visible && !x.Hidden)));
 		}
 		public List<Portal> GetPortalsByLevelArea(int la)
 		{
 			List<Portal> portals = new List<Portal>();
-			foreach (var actor in Actors.Values)
+			foreach (var actor in Actors.LiveValues())
 			{
 				if (actor is Portal)
 					if ((actor as Portal).Destination != null)
@@ -998,7 +998,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// <returns></returns>
 		public List<Actor> GetActorsBySNO(params ActorSno[] sno)
         {
-			return Actors.Values.Where(x => sno.Contains(x.SNO)).ToList();
+			return Actors.LiveValues().Where(x => sno.Contains(x.SNO)).ToList();
         }
 		/// <summary>
 		/// Returns true if any actors exist under a well defined group
@@ -1008,7 +1008,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public bool HasActorsInGroup(string group)
 		{
 			var groupHash = StringHashHelper.HashItemName(group);
-			foreach (var actor in Actors.Values)
+			foreach (var actor in Actors.LiveValues())
 			{
 				if (actor.Tags != null)
 					if (actor.Tags.ContainsKey(MarkerKeys.Group1Hash))
@@ -1025,7 +1025,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		{
 			List<Actor> matchingActors = new List<Actor>();
 			var groupHash = StringHashHelper.HashItemName(group);
-			foreach (var actor in Actors.Values)
+			foreach (var actor in Actors.LiveValues())
 			{
 				if (actor.Tags != null)
 					if (actor.Tags.ContainsKey(MarkerKeys.Group1Hash))
@@ -1036,7 +1036,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public List<Actor> GetActorsInGroup(int hash)
 		{
 			List<Actor> matchingActors = new List<Actor>();
-			foreach (var actor in Actors.Values)
+			foreach (var actor in Actors.LiveValues())
 			{
 				if (actor.Tags != null)
 					if (actor.Tags.ContainsKey(MarkerKeys.Group1Hash))
@@ -1296,7 +1296,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// <returns>Actor</returns>
 		public T GetActorInstance<T>() where T : Actor
 		{
-			return Actors.Values.OfType<T>().FirstOrDefault();
+			return Actors.LiveValues().OfType<T>().FirstOrDefault();
 		}
 
 		/// <summary>
@@ -1381,7 +1381,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 		public StartingPoint GetStartingPointById(int id)
 		{
-			var points = Actors.Values.OfType<StartingPoint>().Where(sp => sp.TargetId == id).ToList();
+			var points = Actors.LiveValues().OfType<StartingPoint>().Where(sp => sp.TargetId == id).ToList();
 			if (points.Count < 2 || worldData?.DRLGParams == null) return points.FirstOrDefault();
 			// A generated level can repeat a marker in a dead end: arrivals belong in its entrance or exit tile (#32).
 			var arrivalTiles = worldData.DRLGParams.SelectMany(d => d.Tiles)
@@ -1398,11 +1398,11 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return null;
 		}
 
-		public Waypoint[] GetAllWaypoints() => Actors.Values.OfType<Waypoint>().ToArray();
+		public Waypoint[] GetAllWaypoints() => Actors.LiveValues().OfType<Waypoint>().ToArray();
 
-		public Waypoint[] GetAllWaypointsInWorld(WorldSno worldSno) => Actors.Values.OfType<Waypoint>().Where(waypoint => waypoint.World.SNO == worldSno).ToArray();
+		public Waypoint[] GetAllWaypointsInWorld(WorldSno worldSno) => Actors.LiveValues().OfType<Waypoint>().Where(waypoint => waypoint.World.SNO == worldSno).ToArray();
 
-		public Waypoint[] GetAllWaypointsInWorld(World world) => Actors.Values.OfType<Waypoint>().Where(waypoint => waypoint.World == world).ToArray();
+		public Waypoint[] GetAllWaypointsInWorld(World world) => Actors.LiveValues().OfType<Waypoint>().Where(waypoint => waypoint.World == world).ToArray();
 
 		#endregion
 
@@ -1448,7 +1448,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		private Scene NavSceneAt(Vector3D location)
 		{
 			Scene found = null;
-			foreach (var s in Scenes.Values)
+			foreach (var s in Scenes.LiveValues())
 			{
 				if (!s.Bounds.Contains(location.X, location.Y)) continue;
 				var scene = s.Parent ?? s;

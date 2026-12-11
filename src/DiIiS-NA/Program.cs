@@ -220,6 +220,7 @@ namespace DiIiS_NA
                 }
 
                 Logger.Info("Loaded - {0} items.", ItemGenerator.TotalItems);
+                WarmUpWorldQueries();
                 Logger.Info("Diablo III Core - Loaded");
             }
             else
@@ -424,6 +425,26 @@ namespace DiIiS_NA
                     LogManager.AttachLogTarget(target);
             }
         }
+        // The first LINQ query on the world database costs ~400 ms while NHibernate builds its query plans. World
+        // generation runs these exact queries inside a game tick, so without this the first Nephalem Rift after a
+        // start stalled the game for that long on top of its generation.
+        private static void WarmUpWorldQueries()
+        {
+            try
+            {
+                var worldSno = 0;
+                var container = DBSessions.WorldSession.Query<Core.Storage.WorldSceneBase.Entities.DRLG_Container>()
+                    .Where(dbt => dbt.WorldSNO == worldSno).ToList();
+                var containerId = 0;
+                var tiles = DBSessions.WorldSession.Query<Core.Storage.WorldSceneBase.Entities.DRLG_Tile>()
+                    .Where(dbt => dbt.Head_Container == containerId).ToList();
+            }
+            catch (Exception e)
+            {
+                Logger.WarnException(e, "World database warm-up failed (the first random dungeon will load slower):");
+            }
+        }
+
         public static void StartWatchdog()
         {
             Watchdog = new Watchdog();

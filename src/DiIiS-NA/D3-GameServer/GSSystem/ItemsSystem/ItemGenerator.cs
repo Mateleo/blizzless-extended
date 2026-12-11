@@ -1114,12 +1114,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				return CreateLegendary(owner, PickByDropWeight(LegendaryPool(level, type, ownerClass, (owner as Player)?.Toon.IsHardcore ?? false)),
 					level, ownerClass, quality, crafted, canBeUnidentified);
 
-			var itemDefinition = GetRandom(AllowedItems.Values
+			// at 70 only level-70 bases, as on live (Ascended Crown, not Zischagge); every type has one
+			var minLevel = level >= 70 ? 70 : Math.Max(Math.Min(level - 3, 60), 1);
+			var maxLevel = Math.Min(level + 3, 73);
+			// The candidate list depends only on these inputs and the item tables loaded at startup; filtering every
+			// item definition again for each item cost a vendor ~100 ms of stock and stalled world generation.
+			var pool = EquipPools.GetOrAdd((minLevel, maxLevel, type?.Hash, quality > 2, ownerClass), _ => FilterRandomPool(AllowedItems.Values
 					.Where(def =>
-						//def.ItemLevel == owner.World.Game.InitialLevel //owner.Attributes[GameAttribute.Level]
-						// at 70 only level-70 bases, as on live (Ascended Crown, not Zischagge); every type has one
-						def.ItemLevel >= (level >= 70 ? 70 : Math.Max(Math.Min(level - 3, 60), 1))
-						&& def.ItemLevel <= Math.Min(level + 3, 73)
+						def.ItemLevel >= minLevel
+						&& def.ItemLevel <= maxLevel
 
 						&& !ObsoleteItems.Contains(def.Hash) //obsolete 1.0.3 items
 						&& (type == null || ItemGroup.HierarchyToHashList(ItemGroup.FromHash(def.ItemTypesGBID)).Contains(type.Hash))
@@ -1140,7 +1143,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						}))
 					).ToList()
 				, false //(quality > 8)
-			);
+			));
+			var itemDefinition = pool.Count == 0 ? null : pool.PickRandom();
 
 			return CreateItemForClass(owner, itemDefinition, ownerClass, quality, crafted, canBeUnidentified);
 		}
@@ -1258,15 +1262,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 		}
 
+		private static List<ItemTable> _dyePool; // filtered once: the item tables don't change after startup
+
 		// generates a random dye (for vendors)
 		public static Item GenerateRandomDye(ActorSystem.Actor owner)
 		{
-			var itemDefinition = GetRandom(Items.Values
+			_dyePool ??= FilterRandomPool(Items.Values
 				.Where(def =>
 					def.ItemTypesGBID == StringHashHelper.HashItemName("Dye") &&
 					!def.Name.Contains("CE")
-				).ToList()
-			);
+				).ToList(), false);
+			var itemDefinition = _dyePool.Count == 0 ? null : _dyePool.PickRandom();
 			return CreateItem(owner, itemDefinition);
 		}
 
@@ -1335,13 +1341,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return CreateItemForClass(player, itemDefinition, player is Player p ? ClassFor(p, type) : ToonClass.Unknown);
 		}
 
+		private static readonly ConcurrentDictionary<(int MinLevel, int MaxLevel, int? Type, bool Jewelry, ToonClass Class), List<ItemTable>> EquipPools = new();
+
 		private static ItemTable GetRandom(List<ItemTable> pool, bool isUnique = false)
 		{
-			//var found = false;
-			//ItemTable itemDefinition = null;
+			var filtered = FilterRandomPool(pool, isUnique);
+			return filtered.Count == 0 ? null : filtered.PickRandom();
+		}
 
-			if (pool.Count == 0) return null;
-			List<ItemTable> pool_filtered = pool.Where(it =>
+		// The definitions of a pool that may drop as a random item.
+		private static List<ItemTable> FilterRandomPool(List<ItemTable> pool, bool isUnique)
+		{
+			if (pool.Count == 0) return pool;
+			return pool.Where(it =>
 				it.SNOActor != -1 &&
 				it.WeaponDamageMin != 100.0f &&
 				(it.Flags & CosmeticItemFlag) == 0 &&
@@ -1394,12 +1406,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				!AllowedItemTypes.Contains(it.ItemTypesGBID))
 				).ToList();
 			//*/
-
-			if (pool_filtered.Count == 0) return null;
-
-
-			ItemTable selected = pool_filtered.PickRandom();
-			return selected;
 		}
 
 		private static ItemTable GetLegOrSetRandom(List<ItemTable> pool, bool isUnique = false)

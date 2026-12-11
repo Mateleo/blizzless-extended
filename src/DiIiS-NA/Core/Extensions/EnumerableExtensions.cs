@@ -8,6 +8,17 @@ namespace DiIiS_NA.Core.Extensions;
 
 public static class EnumerableExtensions
 {
+	/// <summary>
+	/// The values of a ConcurrentDictionary without its Values property, which takes every lock of the dictionary and
+	/// copies all values into a new list on each call. Enumerating the dictionary itself takes no lock; it is safe
+	/// while other threads add or remove entries, and may or may not see those changes.
+	/// </summary>
+	public static IEnumerable<TValue> LiveValues<TKey, TValue>(this System.Collections.Concurrent.ConcurrentDictionary<TKey, TValue> dictionary)
+	{
+		foreach (var pair in dictionary)
+			yield return pair.Value;
+	}
+
 	public static string ToHex(this byte b) => b.ToString("X2");
 	public static string HexDump(this byte[] collection, bool skipSpace = false)
 	{
