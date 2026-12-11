@@ -196,6 +196,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			var noStats = new List<string>();
 			// Index items that already have UniqueItemStats by (SNOActor, ItemTypesGBID) once instead of scanning all items per weapon.
 			var statsByActorAndType = new Dictionary<(int SNOActor, int ItemTypesGBID), List<ItemTable>>();
+			// Candidates stay in item table order, as the full scan this replaces found them (the first match wins).
+			var tableOrder = new Dictionary<int, int>();
+			foreach (var d in Items.Values)
+				tableOrder[d.Hash] = tableOrder.Count;
 			foreach (var d in Items.Values)
 			{
 				if (!UniqueItems.UniqueItemStats.ContainsKey(d.Hash)) continue;
@@ -233,7 +237,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					var key = (definition.SNOActor, definition.ItemTypesGBID);
 					if (!statsByActorAndType.TryGetValue(key, out var list))
 						statsByActorAndType[key] = list = new List<ItemTable>();
-					list.Add(definition);
+					var at = list.FindIndex(c => tableOrder[c.Hash] > tableOrder[definition.Hash]);
+					list.Insert(at < 0 ? list.Count : at, definition);
 					weapons++;
 				}
 				else if (Item.IsArmor(type) || Item.IsOffhand(type) || Item.IsAccessory(type))

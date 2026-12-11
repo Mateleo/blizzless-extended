@@ -214,11 +214,15 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 
 		#region accessors
 
+		// An entry holds one 4-byte value; as with the separate Int and Float fields of TagMapEntry, an int read of a
+		// float entry is 0 and a float read of a non-float entry is 0f, rather than the other type's bits.
+		private static int IntOf(in RawEntry e) => e.Type == 1 ? 0 : e.IntBits;
+
 		public int this[TagKeyInt key]
 		{
 			get
 			{
-				return _entries[GetIndexOrThrow(key.ID)].IntBits;
+				return IntOf(_entries[GetIndexOrThrow(key.ID)]);
 			}
 			set
 			{
@@ -230,7 +234,8 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		{
 			get
 			{
-				return BitConverter.Int32BitsToSingle(_entries[GetIndexOrThrow(key.ID)].IntBits);
+				var e = _entries[GetIndexOrThrow(key.ID)];
+				return e.Type == 1 ? BitConverter.Int32BitsToSingle(e.IntBits) : 0f;
 			}
 		}
 
@@ -246,7 +251,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		{
 			get
 			{
-				return new SNOHandle(_entries[GetIndexOrThrow(key.ID)].IntBits);
+				return new SNOHandle(IntOf(_entries[GetIndexOrThrow(key.ID)]));
 			}
 		}
 
@@ -254,7 +259,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		{
 			get
 			{
-				return (GizmoGroup)_entries[GetIndexOrThrow(key.ID)].IntBits;
+				return (GizmoGroup)IntOf(_entries[GetIndexOrThrow(key.ID)]);
 			}
 		}
 
