@@ -1461,7 +1461,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		}
 
 		/// <summary>The navmesh square under a point, or null outside every scene.</summary>
-		private DiIiS_NA.Core.MPQ.FileFormats.Scene.NavMeshSquare NavSquareAt(Vector3D location, out Scene scene)
+		private DiIiS_NA.Core.MPQ.FileFormats.Scene.NavMeshSquare? NavSquareAt(Vector3D location, out Scene scene)
 		{
 			scene = NavSceneAt(location);
 			if (scene == null) return null;
@@ -1479,7 +1479,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public bool CheckLocationForFlag(Vector3D location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags flags)
 		{
 			var square = NavSquareAt(location, out _);
-			return square != null && (square.Flags & flags) == flags;
+			return square is { } s && (s.Flags & flags) == flags;
 		}
 
 		public float GetZForLocation(Vector3D location, float defaultZ)
@@ -1487,9 +1487,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			// Squares hold the height within the scene; scenes outdoors sit above the world's zero.
 			// A square nothing can walk on has no useful height.
 			var square = NavSquareAt(location, out var scene);
-			if (square == null || (square.Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) == 0)
+			if (square is not { } s || (s.Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) == 0)
 				return defaultZ;
-			return square.Z + scene.Position.Z;
+			return s.Z + scene.Position.Z;
 		}
 
 		/// <summary>The walkable spot nearest (<paramref name="x"/>, <paramref name="y"/>) at least

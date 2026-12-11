@@ -80,7 +80,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public float Float0 { get; private set; }
             public List<NavMeshSquare> Squares = new List<NavMeshSquare>();
 
-            public byte[,] WalkGrid;
             //public string Filename { get; private set; }
 
             public NavMeshDef(Stream stream)
@@ -91,37 +90,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 NavMeshSquareCount = stream.ReadValueS32();
                 Float0 = stream.ReadValueF32();
                 Squares = stream.ReadSerializedData<NavMeshSquare>();
-
-
-                if (SquaresCountX <= 64 && SquaresCountY <= 64)
-                {
-                    WalkGrid = new byte[64, 64];
-                }
-                else if (SquaresCountX <= 128 && SquaresCountY <= 128)
-                {
-                    WalkGrid = new byte[128, 128]; //96*96
-                }
-                else if (SquaresCountX <= 256 && SquaresCountY <= 256)
-                {
-                    WalkGrid = new byte[256, 256];
-                }
-                else if (SquaresCountX <= 384 && SquaresCountY <= 384)
-                {
-                    WalkGrid = new byte[384, 384];
-                }
-                else if (SquaresCountX > 384 || SquaresCountY > 384)
-                {
-                    WalkGrid = new byte[512, 512];
-                }
-
-
-                // Loop thru each NavmeshSquare in the array, and fills the grid
-                for (int i = 0; i < NavMeshSquareCount; i++)
-                {
-                    WalkGrid[i % SquaresCountX, i / SquaresCountY] = (byte)(Squares[i].Flags & NavCellFlags.AllowWalk);
-                    // Set the grid to 0x1 if its walkable, left as 0 if not. - DarkLotus
-                }
-
                 stream.Position += (3 * 4);
                 //this.Filename = stream.ReadString(256, true);
             }
@@ -171,7 +139,10 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             }
         }
 
-        public class NavMeshSquare : ISerializableData
+        // Structs, not classes: the game's scenes hold about 30 million navmesh squares, 6 million cell lookups and
+        // 1.6 million grid squares. As objects each carried a 16-byte header and an 8-byte reference for 4 to 8 bytes
+        // of data, over 1 GB of the server's heap.
+        public struct NavMeshSquare : ISerializableData
         {
             public float Z { get; private set; }
             public NavCellFlags Flags { get; private set; }
@@ -225,7 +196,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             RoundedCorner3 = 0x8000
         }
 
-        public class NavCellLookup : ISerializableData
+        public struct NavCellLookup : ISerializableData
         {
             public short Flags { get; private set; }
             public short WCell { get; private set; }
@@ -237,7 +208,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             }
         }
 
-        public class NavGridSquare : ISerializableData
+        public struct NavGridSquare : ISerializableData
         {
             public short Flags { get; private set; }
             public short W1 { get; private set; }

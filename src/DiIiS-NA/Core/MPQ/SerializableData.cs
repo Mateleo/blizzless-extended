@@ -80,6 +80,8 @@ namespace DiIiS_NA.Core.MPQ
                 logger.Error("Size mismatch while deserializing list of {0}. Make sure you dont read too much or too few fields!", typeof(T).Name);
 
             stream.Position = oldPos;
+            // Game data lists live for the whole run: drop the slack the list's doubling left (up to half its array).
+            items.TrimExcess();
             return items;
         }
 
