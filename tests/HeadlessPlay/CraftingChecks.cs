@@ -8,6 +8,7 @@ using DiIiS_NA.LoginServer.Toons;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
@@ -103,6 +104,7 @@ internal static class CraftingChecks
         ok &= Scenarios.Expect(inv.GetBackPackItems().All(before.Contains) && inv.GetBloodShardsAmount() == shards,
             $"without enough shards a gamble gives nothing ({shards} shards)");
         ok &= Enchant(s, bot, () => { MoveTo(away); MoveTo(town); });
+        ok &= Jeweler(s, bot, () => { MoveTo(away); MoveTo(town); });
 
         var newErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
         foreach (var e in newErrors) Log.Info($"   server error: {e}");
@@ -184,6 +186,55 @@ internal static class CraftingChecks
             if (tried <= 5) enchanted.Add(item);
         }
         ok &= Scenarios.Expect(tried > 0, $"{tried} enchants tried");
+        return ok;
+    }
+
+    /// <summary>
+    /// The Jeweler: a gem from a stack of two goes into a socket (one left in the backpack), stays after a world change
+    /// reloaded the item, and comes back out with the extraction, leaving the socket empty.
+    /// </summary>
+    static bool Jeweler(Session s, Bot bot, Action travel)
+    {
+        var player = bot.Player;
+        var inv = player.Inventory;
+        uint Id(Item i) { s.WaitUntil(() => i.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)); i.TryGetDynamicID(player, out var id); return id; }
+
+        Item helm = null;
+        for (var n = 0; n < 300 && helm == null; n++)
+        {
+            var candidate = ItemGenerator.GenerateRandomEquip(player, 60, 3, 6, ownerClass: player.Toon.Class, canBeUnidentified: false);
+            if (candidate != null && Item.IsHelm(candidate.ItemType)) helm = candidate;
+        }
+        if (!Scenarios.Expect(helm != null, "a helm")) return false;
+        helm.Attributes[GameAttributes.Sockets] = 1;
+        inv.PickUp(helm);
+        var gem = ItemGenerator.Cook(player, "x1_Ruby_02");
+        if (!Scenarios.Expect(gem != null, "a ruby")) return false;
+        gem.Attributes[GameAttributes.ItemStackQuantityLo] = 2;
+        inv.PickUp(gem);
+        int Rubies() => inv.GetBackPackItems().Where(i => i.GBHandle.GBID == gem.GBHandle.GBID).Sum(i => i.Attributes[GameAttributes.ItemStackQuantityLo]);
+        var rubies = Rubies();
+
+        bot.Client.Send(new InventoryRequestSocketMessage { Id = (int)Opcodes.InventoryRequestSocketMessage, annGem = Id(gem), annItemToReceiveGem = Id(helm) });
+        var ok = Scenarios.Expect(s.WaitUntil(() => helm.Gems.Count == 1 && helm.Attributes[GameAttributes.Sockets_Filled] == 1, TimeSpan.FromSeconds(5)),
+            $"the ruby goes into the helm's socket ({helm.Gems.Count} gems)");
+        ok &= Scenarios.Expect(Rubies() == rubies - 1, $"one ruby of the stack is used ({rubies} -> {Rubies()})");
+
+        travel();
+        var reloaded = inv.GetBackPackItems().FirstOrDefault(i => i.GlobalID == helm.GlobalID) ??
+            inv.GetBackPackItems().FirstOrDefault(i => i.DBInventory?.Id == helm.DBInventory?.Id);
+        ok &= Scenarios.Expect(reloaded != null && reloaded.Gems.Count == 1 && reloaded.Attributes[GameAttributes.Sockets_Filled] == 1,
+            $"the helm keeps its ruby after a world change ({reloaded?.Gems.Count} gems)");
+        ok &= Scenarios.Expect(Rubies() == rubies - 1, $"and the backpack the other one ({Rubies()})");
+        if (reloaded == null) return false;
+
+        bot.Client.Send(new InventoryGemsExtractMessage { Id = (int)Opcodes.GemsExtractMessage, ItemID = Id(reloaded) });
+        ok &= Scenarios.Expect(s.WaitUntil(() => reloaded.Gems.Count == 0 && Rubies() == rubies, TimeSpan.FromSeconds(5)),
+            $"extracting gives the ruby back ({Rubies()} rubies, {reloaded.Gems.Count} gems in the helm)");
+        ok &= Scenarios.Expect(reloaded.Attributes[GameAttributes.Sockets_Filled] == 0 && reloaded.DBInventory.FirstGem == -1, "the socket is empty, in the database too");
+        travel();
+        ok &= Scenarios.Expect(Rubies() == rubies && inv.GetBackPackItems().Where(i => i.GlobalID == helm.GlobalID).All(i => i.Gems.Count == 0),
+            $"after another world change: {Rubies()} rubies, no gem in the helm");
         return ok;
     }
 }
