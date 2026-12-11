@@ -130,12 +130,33 @@ namespace DiIiS_NA.Core.Storage
 			return bytes;
 		}
 
+		private static readonly object _dbLock = new();
+		private static HashSet<string> _existingTables;
+
+		private static HashSet<string> GetExistingTables()
+		{
+			var tables = System.Threading.Volatile.Read(ref _existingTables);
+			if (tables != null) return tables;
+			lock (_dbLock)
+			{
+				if (_existingTables == null)
+				{
+					var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+					using (var cmd = new SqliteCommand("SELECT name FROM sqlite_master WHERE type='table'", DBManager.MPQMirror))
+					using (var reader = cmd.ExecuteReader())
+					{
+						while (reader.Read())
+							set.Add(reader.GetString(0));
+					}
+					System.Threading.Volatile.Write(ref _existingTables, set);
+				}
+				return _existingTables;
+			}
+		}
+
 		private static bool tableExists(string name)
 		{
-			using (var cmd = new SqliteCommand(String.Format("SELECT name FROM sqlite_master WHERE type='table' AND name='{0}'", name), DBManager.MPQMirror))
-			{
-				return (cmd.ExecuteScalar() != null);
-			}
+			return GetExistingTables().Contains(name);
 		}
 
 
@@ -165,12 +186,15 @@ namespace DiIiS_NA.Core.Storage
 			// load the entry and begin reading
 			if (tableExists(o.GetType().Name))
 			{
-				using (var cmd = new SqliteCommand(String.Format("SELECT * FROM {0} WHERE Id={1}", o.GetType().Name, id), DBManager.MPQMirror))
+				lock (_dbLock)
 				{
-					var reader = cmd.ExecuteReader();
-					if (reader.Read() && reader.HasRows)
+					using (var cmd = new SqliteCommand(String.Format("SELECT * FROM {0} WHERE Id={1}", o.GetType().Name, id), DBManager.MPQMirror))
+					using (var reader = cmd.ExecuteReader())
 					{
-						Load(o, null, reader);
+						if (reader.Read() && reader.HasRows)
+						{
+							Load(o, null, reader);
+						}
 					}
 				}
 			}
@@ -356,6 +380,10 @@ namespace DiIiS_NA.Core.Storage
 				using (var cmd = new SqliteCommand(String.Format("CREATE TABLE {0} ({1})", type.Name, tableDefinition), DBManager.MPQMirror))
 				{
 					cmd.ExecuteNonQuery();
+				}
+				lock (_dbLock)
+				{
+					_existingTables?.Add(type.Name);
 				}
 			}
 		}

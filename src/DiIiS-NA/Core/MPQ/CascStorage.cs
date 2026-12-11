@@ -1,10 +1,12 @@
 using DiIiS_NA.Core.Logging;
 using Microsoft.Win32;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace DiIiS_NA.Core.MPQ
 {
@@ -116,16 +118,32 @@ namespace DiIiS_NA.Core.MPQ
 		private static extern uint GetCascError();
 
 		private readonly IntPtr _storage;
-		private readonly object _lock = new();
-		private readonly Dictionary<string, long> _files = new(StringComparer.OrdinalIgnoreCase);
+		private Dictionary<string, long> _files;
+		private int _fileCount;
+
+		// Only the 30 SNO groups Data.LoadCatalogs loads need to be indexed in _files; the other ~142k files
+		// in Base\* (textures, models, sounds, shaders) are never opened by the server.
+		private static readonly HashSet<uint> IndexedExtensions = new()
+		{
+			ExtKey(".aco"), ExtKey(".act"), ExtKey(".acr"), ExtKey(".adv"), ExtKey(".ams"),
+			ExtKey(".ani"), ExtKey(".an2"), ExtKey(".ans"), ExtKey(".bos"), ExtKey(".cnv"),
+			ExtKey(".efg"), ExtKey(".enc"), ExtKey(".gam"), ExtKey(".lvl"), ExtKey(".lor"),
+			ExtKey(".mrk"), ExtKey(".mon"), ExtKey(".mus"), ExtKey(".obs"), ExtKey(".phm"),
+			ExtKey(".pow"), ExtKey(".qst"), ExtKey(".qsr"), ExtKey(".rcp"), ExtKey(".rop"),
+			ExtKey(".scn"), ExtKey(".skl"), ExtKey(".tut"), ExtKey(".wth"), ExtKey(".wrl"),
+		};
+
+		private static uint ExtKey(string ext) =>
+			(uint)ext[0] | ((uint)ext[1] << 8) | ((uint)ext[2] << 16) | ((uint)ext[3] << 24);
 
 		public string GameDirectory { get; }
-		public int FileCount => _files.Count;
+		public int FileCount => _fileCount;
 
 		private CascStorage(string gameDirectory, IntPtr storage)
 		{
 			GameDirectory = gameDirectory;
 			_storage = storage;
+			_files = new Dictionary<string, long>(100_000, StringComparer.OrdinalIgnoreCase);
 			IndexFiles(@"Base\*");
 		}
 
@@ -181,28 +199,95 @@ namespace DiIiS_NA.Core.MPQ
 			return null;
 		}
 
-		public IAssetFile GetFile(string name) =>
-			_files.TryGetValue(name, out var size) ? new CascAssetFile(this, name, size) : null;
+		public bool TryGetFileSize(string name, out long size)
+		{
+			var files = _files;
+			if (files != null)
+				return files.TryGetValue(name, out size);
 
+			if (!CascOpenFile(_storage, name, 0, 0, out var file))
+			{
+				size = 0;
+				return false;
+			}
+			try
+			{
+				CascGetFileSize64(file, out var sz);
+				size = (long)sz;
+				return true;
+			}
+			finally
+			{
+				CascCloseFile(file);
+			}
+		}
+
+		/// <summary>
+		/// Drops the startup filename->size index once Data.LoadCatalogs has finished wiring up assets,
+		/// freeing the dictionary and its path strings. Later TryGetFileSize/GetFile calls fall back to CascLib.
+		/// </summary>
+		public void ReleaseFileIndex() => _files = null;
+
+		public IAssetFile GetFile(string name) =>
+			TryGetFileSize(name, out var size) ? new CascAssetFile(this, name, size) : null;
+
+		/// <summary>
+		/// Reads a file from CASC into a newly allocated byte array.
+		/// CascLib's file open/read/close is thread-safe for distinct files (atomic refcount, per-storage
+		/// stream-open lock, per-data-file read lock, thread-local error, private BLTE decompression buffer).
+		/// </summary>
 		public byte[] ReadAllBytes(string name)
 		{
-			lock (_lock)
+			if (!CascOpenFile(_storage, name, 0, 0, out var file))
+				throw new FileNotFoundException($"CascLib could not open {name} (error {GetCascError()}).");
+			try
 			{
-				if (!CascOpenFile(_storage, name, 0, 0, out var file))
-					throw new FileNotFoundException($"CascLib could not open {name} (error {GetCascError()}).");
+				CascGetFileSize64(file, out var size);
+				var buffer = new byte[size];
+				if (!CascReadFile(file, buffer, (uint)size, out var read) || read != size)
+					throw new IOException($"CascLib could not read {name} (error {GetCascError()}).");
+				return buffer;
+			}
+			finally
+			{
+				CascCloseFile(file);
+			}
+		}
+
+		/// <summary>
+		/// Reads a file into a pooled buffer from ArrayPool&lt;byte&gt;.Shared. Caller must return the buffer.
+		/// </summary>
+		public byte[] ReadAllBytesPooled(string name, out int length)
+		{
+			if (!CascOpenFile(_storage, name, 0, 0, out var file))
+				throw new FileNotFoundException($"CascLib could not open {name} (error {GetCascError()}).");
+			try
+			{
+				CascGetFileSize64(file, out var size);
+				length = (int)size;
+				var buffer = ArrayPool<byte>.Shared.Rent(length);
 				try
 				{
-					CascGetFileSize64(file, out var size);
-					var buffer = new byte[size];
 					if (!CascReadFile(file, buffer, (uint)size, out var read) || read != size)
 						throw new IOException($"CascLib could not read {name} (error {GetCascError()}).");
 					return buffer;
 				}
-				finally
+				catch
 				{
-					CascCloseFile(file);
+					ArrayPool<byte>.Shared.Return(buffer);
+					throw;
 				}
 			}
+			finally
+			{
+				CascCloseFile(file);
+			}
+		}
+
+		public Stream OpenStream(string name)
+		{
+			var buffer = ReadAllBytesPooled(name, out var length);
+			return new PooledMemoryStream(buffer, length);
 		}
 
 		/// <summary>
@@ -211,23 +296,33 @@ namespace DiIiS_NA.Core.MPQ
 		public List<(int Group, int SnoId, string Name)> ReadCoreToc()
 		{
 			const int headerSize = TocGroups * 3 * 4 + 4;
-			var toc = ReadAllBytes(@"Base\CoreTOC.dat");
-			var entries = new List<(int, int, string)>();
-			for (int g = 0; g < TocGroups; g++)
+			var toc = ReadAllBytesPooled(@"Base\CoreTOC.dat", out _);
+			try
 			{
-				int count = BitConverter.ToInt32(toc, g * 4);
-				int first = headerSize + BitConverter.ToInt32(toc, (TocGroups + g) * 4);
-				int names = first + count * 12; // each group's names follow its entries
-				for (int i = 0; i < count; i++)
+				int total = 0;
+				for (int g = 0; g < TocGroups; g++)
+					total += BitConverter.ToInt32(toc, g * 4);
+				var entries = new List<(int, int, string)>(total);
+				for (int g = 0; g < TocGroups; g++)
 				{
-					int entry = first + i * 12;
-					int nameStart = names + BitConverter.ToInt32(toc, entry + 8);
-					int nameEnd = Array.IndexOf(toc, (byte)0, nameStart);
-					entries.Add((BitConverter.ToInt32(toc, entry), BitConverter.ToInt32(toc, entry + 4),
-						Encoding.ASCII.GetString(toc, nameStart, nameEnd - nameStart)));
+					int count = BitConverter.ToInt32(toc, g * 4);
+					int first = headerSize + BitConverter.ToInt32(toc, (TocGroups + g) * 4);
+					int names = first + count * 12; // each group's names follow its entries
+					for (int i = 0; i < count; i++)
+					{
+						int entry = first + i * 12;
+						int nameStart = names + BitConverter.ToInt32(toc, entry + 8);
+						int nameEnd = Array.IndexOf(toc, (byte)0, nameStart);
+						entries.Add((BitConverter.ToInt32(toc, entry), BitConverter.ToInt32(toc, entry + 4),
+							StringPool.Intern(Encoding.ASCII.GetString(toc, nameStart, nameEnd - nameStart))));
+					}
 				}
+				return entries;
 			}
-			return entries;
+			finally
+			{
+				ArrayPool<byte>.Shared.Return(toc);
+			}
 		}
 
 		private void IndexFiles(string mask)
@@ -243,8 +338,25 @@ namespace DiIiS_NA.Core.MPQ
 			{
 				do
 				{
+					_fileCount++;
 					int length = Array.IndexOf(findData, (byte)0, 0, FindDataMaxPath);
-					var name = Encoding.ASCII.GetString(findData, 0, length < 0 ? FindDataMaxPath : length);
+					if (length < 0) length = FindDataMaxPath;
+					if (length >= 4)
+					{
+						// Lowercase ASCII 4-byte extension key before allocating a string.
+						uint ext =
+							(uint)(findData[length - 4] | (findData[length - 4] >= 'A' && findData[length - 4] <= 'Z' ? 0x20 : 0)) |
+							((uint)(findData[length - 3] | (findData[length - 3] >= 'A' && findData[length - 3] <= 'Z' ? 0x20 : 0)) << 8) |
+							((uint)(findData[length - 2] | (findData[length - 2] >= 'A' && findData[length - 2] <= 'Z' ? 0x20 : 0)) << 16) |
+							((uint)(findData[length - 1] | (findData[length - 1] >= 'A' && findData[length - 1] <= 'Z' ? 0x20 : 0)) << 24);
+						if (!IndexedExtensions.Contains(ext))
+							continue;
+					}
+					else
+					{
+						continue;
+					}
+					var name = Encoding.ASCII.GetString(findData, 0, length);
 					_files[name] = BitConverter.ToInt64(findData, FindDataFileSizeOffset);
 				} while (CascFindNextFile(find, findData));
 			}
@@ -255,6 +367,25 @@ namespace DiIiS_NA.Core.MPQ
 		}
 
 		public void Dispose() => CascCloseStorage(_storage);
+
+		private sealed class PooledMemoryStream : MemoryStream
+		{
+			private byte[] _buffer;
+
+			public PooledMemoryStream(byte[] buffer, int length)
+				: base(buffer, 0, length, writable: false, publiclyVisible: true)
+			{
+				_buffer = buffer;
+			}
+
+			protected override void Dispose(bool disposing)
+			{
+				base.Dispose(disposing);
+				var buf = Interlocked.Exchange(ref _buffer, null);
+				if (buf != null)
+					ArrayPool<byte>.Shared.Return(buf);
+			}
+		}
 	}
 
 	internal sealed class CascAssetFile : IAssetFile
@@ -270,6 +401,6 @@ namespace DiIiS_NA.Core.MPQ
 
 		public string Name { get; }
 		public long Size { get; }
-		public Stream Open() => new MemoryStream(_storage.ReadAllBytes(Name), writable: false);
+		public Stream Open() => _storage.OpenStream(Name);
 	}
 }

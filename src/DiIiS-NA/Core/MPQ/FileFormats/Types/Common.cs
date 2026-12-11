@@ -74,7 +74,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats.Types
             NameSize = stream.ReadValueS32();
             I5 = stream.ReadValueS32();
             OpcodeSize = stream.ReadValueS32();
-            OpCodeName = stream.ReadStringZ(Encoding.ASCII);
+            OpCodeName = StringPool.Intern(stream.ReadStringZ(Encoding.ASCII));
 
             switch (NameSize % 4)
             {

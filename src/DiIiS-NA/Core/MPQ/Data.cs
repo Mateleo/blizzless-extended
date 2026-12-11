@@ -7,6 +7,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
@@ -36,7 +37,7 @@ namespace DiIiS_NA.Core.MPQ
 
         public Dictionary<SNOGroup, ConcurrentDictionary<int, Asset>> Assets = new Dictionary<SNOGroup, ConcurrentDictionary<int, Asset>>();
         public readonly Dictionary<SNOGroup, Type> Parsers = new Dictionary<SNOGroup, Type>();
-        private readonly List<Task> _tasks = new List<Task>();
+        private readonly Dictionary<SNOGroup, Func<IAssetFile, FileFormat>> _parserFactories = new Dictionary<SNOGroup, Func<IAssetFile, FileFormat>>();
         #region Словари
         public static Dictionary<string, int> DictSNOAccolade = new Dictionary<string, int>();
         public static Dictionary<string, int> DictSNOAct = new Dictionary<string, int>();
@@ -112,6 +113,14 @@ namespace DiIiS_NA.Core.MPQ
                 if (attributes.Length == 0) continue;
 
                 Parsers.Add(attributes[0].Group, type);
+                var ctor = type.GetConstructor(new[] { typeof(IAssetFile) });
+                if (ctor != null)
+                {
+                    var param = Expression.Parameter(typeof(IAssetFile), "file");
+                    var factory = Expression.Lambda<Func<IAssetFile, FileFormat>>(
+                        Expression.Convert(Expression.New(ctor, param), typeof(FileFormat)), param).Compile();
+                    _parserFactories.Add(attributes[0].Group, factory);
+                }
             }
         }
 
@@ -148,6 +157,9 @@ namespace DiIiS_NA.Core.MPQ
             this.LoadSNODict(DictSNOWeathers, SNOGroup.Weather);
             this.LoadSNODict(DictSNOWorlds, SNOGroup.Worlds);
             this.LoadDBCatalog();
+            // Free startup-only indexes now that every Asset knows its group, id, name and CASC size.
+            _toc.Clear();
+            _casc.ReleaseFileIndex();
             #if DEBUG
             SnoBreakdown();
             #endif
@@ -203,15 +215,31 @@ namespace DiIiS_NA.Core.MPQ
             // The installed game's table of contents lists every asset and its id.
             DictSNO.Clear();
             if (_toc.TryGetValue(group, out var entries))
+            {
+                DictSNO.EnsureCapacity(entries.Count);
                 foreach (var (snoId, name) in entries)
                     DictSNO[name] = snoId;
+            }
+
+            string prefix = $"Base\\{group}\\";
+            string ext = FileExtensions.Extensions[(int)group];
+            var assets = this.Assets[group];
+            this.Parsers.TryGetValue(group, out var parser);
+            this._parserFactories.TryGetValue(group, out var factory);
 
             foreach (var point in DictSNO)
             {
-                var asset = new MPQAsset(group, point.Value, point.Key);
-                asset.MpqFile = this.GetFile(asset.FileName);
-                if (asset.MpqFile != null)
-                    this.ProcessAsset(asset);
+                if (_casc.TryGetFileSize(string.Concat(prefix, point.Key, ext), out var size))
+                {
+                    var asset = new MPQAsset(group, point.Value, point.Key);
+                    asset.SetCascFile(_casc, size);
+                    assets.TryAdd(asset.SNOId, asset);
+                    if (parser != null)
+                    {
+                        asset.Parser = parser;
+                        asset.ParserFactory = factory;
+                    }
+                }
             }
             //Logger.Info("Loaded assets - {0}, Category - {1}", Assets[group].Count, group);
 
@@ -250,10 +278,11 @@ namespace DiIiS_NA.Core.MPQ
         private void ProcessAsset(Asset asset)
         {
             this.Assets[asset.Group].TryAdd(asset.SNOId, asset);
-            if (!this.Parsers.ContainsKey(asset.Group)) return;
+            if (!this.Parsers.TryGetValue(asset.Group, out var parser)) return;
 
-            asset.Parser = this.Parsers[asset.Group];
-            this._tasks.Add(new Task(() => asset.RunParser()));
+            asset.Parser = parser;
+            if (this._parserFactories.TryGetValue(asset.Group, out var factory))
+                asset.ParserFactory = factory;
         }
 
         private IAssetFile GetFile(string fileName) => _casc.GetFile(@"Base\" + fileName);

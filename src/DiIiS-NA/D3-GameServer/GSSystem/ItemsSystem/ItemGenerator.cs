@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using DiIiS_NA.Core.Extensions;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
@@ -46,7 +47,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		private static readonly ConcurrentDictionary<int, Type> GBIDHandlers = new();
 		private static readonly ConcurrentDictionary<int, Type> TypeHandlers = new();
 		private static readonly HashSet<int> AllowedItemTypes = new();
-		private static readonly List<int> CraftOnlyItems = new();
+		private static readonly HashSet<int> CraftOnlyItems = new();
+
+		private static readonly int HashBook = StringHashHelper.HashItemName("Book");
+		private static readonly int HashTreasureBag = StringHashHelper.HashItemName("TreasureBag");
+		private static readonly int HashJournal = StringHashHelper.HashItemName("Journal");
+		private static readonly int HashScroll = StringHashHelper.HashItemName("Scroll");
+		private static readonly int HashUtility = StringHashHelper.HashItemName("Utility");
+		private static readonly int HashUnknown = StringHashHelper.HashItemName("Unknown");
+		private static readonly int HashDye = StringHashHelper.HashItemName("Dye");
+		private static readonly int HashShard = StringHashHelper.HashItemName("Shard");
+		private static readonly int HashGreaterShard = StringHashHelper.HashItemName("GreaterShard");
+		private static readonly int HashHealthPotion = StringHashHelper.HashItemName("HealthPotion");
 
 		public static int TotalItems
 		{
@@ -59,6 +71,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		static ItemGenerator()
 		{
 			Player.GeneratePLB();
+			// Pre-parse GameBalance and Quest assets in parallel before sequential indexing so startup uses all cores
+			// while keeping insertion order and results deterministic.
+			Parallel.ForEach(MPQStorage.Data.Assets[SNOGroup.GameBalance].Values, asset => _ = asset.Data);
 			Logger.Info("Loading $[underline]$Recipes$[/]$...");
 			Logger.Info("Loading $[underline]$Items$[/]$...");
 			LoadRecipes();
@@ -87,6 +102,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			Scene.PreCacheMarkers();
 
 			SetAllowedTypes();
+			StringPool.Clear();
+			// Reclaim startup-only buffers/tables (CascStorage._files, Data._toc, StringPool, PreCacheMarkers temps)
+			// so Gen2/LOH settle to the actual live set right after boot.
+			System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+			GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
 			System.Threading.Thread.CurrentThread.Name = "ItemGenerator";
 		}
 
@@ -94,6 +114,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static void LoadBounties()
 		{
+			Parallel.ForEach(MPQStorage.Data.Assets[SNOGroup.Quest].Values, asset => _ = asset.Data);
 			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Quest].Values)
 			{
 				Quest data = asset.Data as Quest;
@@ -173,6 +194,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		{
 			int armor = 0, weapons = 0;
 			var noStats = new List<string>();
+			// Index items that already have UniqueItemStats by (SNOActor, ItemTypesGBID) once instead of scanning all items per weapon.
+			var statsByActorAndType = new Dictionary<(int SNOActor, int ItemTypesGBID), List<ItemTable>>();
+			// Candidates stay in item table order, as the full scan this replaces found them (the first match wins).
+			var tableOrder = new Dictionary<int, int>();
+			foreach (var d in Items.Values)
+				tableOrder[d.Hash] = tableOrder.Count;
+			foreach (var d in Items.Values)
+			{
+				if (!UniqueItems.UniqueItemStats.ContainsKey(d.Hash)) continue;
+				var key = (d.SNOActor, d.ItemTypesGBID);
+				if (!statsByActorAndType.TryGetValue(key, out var list))
+					statsByActorAndType[key] = list = new List<ItemTable>();
+				list.Add(d);
+			}
 			foreach (var definition in Items.Values.Where(d => DropWeight(d) > 0 && !UniqueItems.UniqueItemStats.ContainsKey(d.Hash)).ToList())
 			{
 				var type = ItemGroup.FromHash(definition.ItemTypesGBID);
@@ -180,17 +215,30 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					continue;
 				if (Item.IsWeapon(type))
 				{
-					var older = Items.Values
-						.Where(d => d.SNOActor == definition.SNOActor && d.ItemTypesGBID == definition.ItemTypesGBID &&
-						            UniqueItems.UniqueItemStats.ContainsKey(d.Hash))
-						.OrderByDescending(d => d.ItemLevel == definition.ItemLevel)
-						.FirstOrDefault();
+					ItemTable older = null;
+					if (statsByActorAndType.TryGetValue((definition.SNOActor, definition.ItemTypesGBID), out var candidates))
+					{
+						older = candidates[0];
+						for (int i = 0; i < candidates.Count; i++)
+						{
+							if (candidates[i].ItemLevel == definition.ItemLevel)
+							{
+								older = candidates[i];
+								break;
+							}
+						}
+					}
 					if (older == null)
 					{
 						noStats.Add(definition.Name);
 						continue;
 					}
 					UniqueItems.UniqueItemStats[definition.Hash] = UniqueItems.UniqueItemStats[older.Hash];
+					var key = (definition.SNOActor, definition.ItemTypesGBID);
+					if (!statsByActorAndType.TryGetValue(key, out var list))
+						statsByActorAndType[key] = list = new List<ItemTable>();
+					var at = list.FindIndex(c => tableOrder[c.Hash] > tableOrder[definition.Hash]);
+					list.Insert(at < 0 ? list.Count : at, definition);
 					weapons++;
 				}
 				else if (Item.IsArmor(type) || Item.IsOffhand(type) || Item.IsAccessory(type))
@@ -224,20 +272,27 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						Items.TryAdd(itemDefinition.Hash, itemDefinition);
 						DataLevels.TryAdd(itemDefinition.Hash, itemDefinition.ItemLevel);
 
-						if (itemDefinition.Name.EndsWith("_104") && itemDefinition.Name.Count(i => Char.IsDigit(i)) > 4)
+						var name = itemDefinition.Name;
+						var lower = name.ToLowerInvariant();
+
+						if (name.EndsWith("_104", StringComparison.Ordinal))
 						{
-							ObsoleteItems.Add(itemDefinition.Hash);
-							//Logger.Debug("flagged as obsolete _104: {0}, {1}", itemDefinition.Name, itemDefinition.Hash);
+							int digits = 0;
+							for (int c = 0; c < name.Length; c++)
+								if (char.IsDigit(name[c])) digits++;
+							if (digits > 4)
+								ObsoleteItems.Add(itemDefinition.Hash);
 						}
 
-						if (itemDefinition.Name.EndsWith("_1xx"))
+						if (name.EndsWith("_1xx", StringComparison.Ordinal))
 						{
 							ObsoleteItems.Add(itemDefinition.Hash);
 							//Logger.Debug("flagged as obsolete _1xx: {0}, {1}", itemDefinition.Name, itemDefinition.Hash);
 						}
 
-						if (itemDefinition.Name.ToLower().Contains("unique") && !itemDefinition.Name.EndsWith("_x1") &&
-						    !itemDefinition.Name.EndsWith("_104") && !itemDefinition.Name.EndsWith("_1xx"))
+						bool isUnique = lower.Contains("unique", StringComparison.Ordinal);
+						if (isUnique && !name.EndsWith("_x1", StringComparison.Ordinal) &&
+						    !name.EndsWith("_104", StringComparison.Ordinal) && !name.EndsWith("_1xx", StringComparison.Ordinal))
 						{
 							ObsoleteItems.Add(itemDefinition.Hash);
 							//Logger.Debug("flagged as obsolete 1.0.3: {0}, {1}", itemDefinition.Name, itemDefinition.Hash);
@@ -245,48 +300,42 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 						if (
 							itemDefinition.SNOActor != 4812 //orb_norm_base_03
-							&& !(itemDefinition.Name.ToLower().Contains("stone") &&
-							     !itemDefinition.Name.ToLower().Contains("spiritstone")) //StoneOfRecall
-							&& !itemDefinition.Name.ToLower().StartsWith("ph_") //Kadala items
-							&& !itemDefinition.Name.ToLower().Contains("talisman") //TalismanUnlock
-							&& !itemDefinition.Name.ToLower().Contains("console") //bugged console items
-							&& !itemDefinition.Name.ToLower().Contains("scroll") //any kind of scrolls
-							&& !itemDefinition.Name.ToLower().Contains("powerpotion") //PowerPotion
-							&& !itemDefinition.Name.ToLower().Contains("cow") //StaffOfCow
-							&& !itemDefinition.Name.ToLower().Contains("wings") //AngelWings
-							&& !itemDefinition.Name.ToLower().Contains("wodflag") //WoDFlag
-							&& !itemDefinition.Name.ToLower().Contains("ptr") //WoDFlag
-							&& !itemDefinition.Name.ToLower().Contains("crafting") //recipes and reagents
-							&& !itemDefinition.Name.ToLower().Contains("nephalemcube") //NephalemCube
-							&& !itemDefinition.Name.ToLower().Contains("oftheancients") //BladeoftheAncients
-							&& !itemDefinition.Name.ToLower().Contains("giyuasfang") //Set_001_GiyuasFang
-							&& !itemDefinition.Name.ToLower().Contains("thortest") //ThorTest items
-							&& !itemDefinition.Name.ToLower().Contains("promo") //Promo items
-							&& !itemDefinition.Name.ToLower().Contains("shadowclone") //shadowClone OP weapon
-							//&& !(itemDefinition.Name.Contains("_Set_") && itemDefinition.Name.EndsWith("_x1")) //RoS sets
-							//&& !(itemDefinition.Name.ToLower().Contains("unique") && (itemDefinition.BonusAffixes + itemDefinition.BonusMajorAffixes + itemDefinition.BonusMinorAffixes == 0) && itemDefinition.LegendaryAffixFamily[0] == -1) //2.1+ items
-							&& !(CraftOnlyItems.Contains(itemDefinition.Hash) &&
-							     itemDefinition.Name.ToLower().Contains("unique")) //crafted
-							&& !(CraftOnlyItems.Contains(itemDefinition.Hash) &&
-							     itemDefinition.Name.ToLower().Contains("unique")) //crafted
-							//&& !(itemDefinition.Name.ToLower().Contains("_10") && itemDefinition.Name.ToLower().Contains("_x1")) //"future" items
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("Book")
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("TreasureBag")
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("Journal")
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("Scroll")
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("Utility")
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("Unknown")
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("Dye")
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("Shard")
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("GreaterShard")
-							&& itemDefinition.ItemTypesGBID != StringHashHelper.HashItemName("HealthPotion")
+							&& !(lower.Contains("stone", StringComparison.Ordinal) &&
+							     !lower.Contains("spiritstone", StringComparison.Ordinal)) //StoneOfRecall
+							&& !lower.StartsWith("ph_", StringComparison.Ordinal) //Kadala items
+							&& !lower.Contains("talisman", StringComparison.Ordinal) //TalismanUnlock
+							&& !lower.Contains("console", StringComparison.Ordinal) //bugged console items
+							&& !lower.Contains("scroll", StringComparison.Ordinal) //any kind of scrolls
+							&& !lower.Contains("powerpotion", StringComparison.Ordinal) //PowerPotion
+							&& !lower.Contains("cow", StringComparison.Ordinal) //StaffOfCow
+							&& !lower.Contains("wings", StringComparison.Ordinal) //AngelWings
+							&& !lower.Contains("wodflag", StringComparison.Ordinal) //WoDFlag
+							&& !lower.Contains("ptr", StringComparison.Ordinal) //WoDFlag
+							&& !lower.Contains("crafting", StringComparison.Ordinal) //recipes and reagents
+							&& !lower.Contains("nephalemcube", StringComparison.Ordinal) //NephalemCube
+							&& !lower.Contains("oftheancients", StringComparison.Ordinal) //BladeoftheAncients
+							&& !lower.Contains("giyuasfang", StringComparison.Ordinal) //Set_001_GiyuasFang
+							&& !lower.Contains("thortest", StringComparison.Ordinal) //ThorTest items
+							&& !lower.Contains("promo", StringComparison.Ordinal) //Promo items
+							&& !lower.Contains("shadowclone", StringComparison.Ordinal) //shadowClone OP weapon
+							&& !(isUnique && CraftOnlyItems.Contains(itemDefinition.Hash)) //crafted
+							&& itemDefinition.ItemTypesGBID != HashBook
+							&& itemDefinition.ItemTypesGBID != HashTreasureBag
+							&& itemDefinition.ItemTypesGBID != HashJournal
+							&& itemDefinition.ItemTypesGBID != HashScroll
+							&& itemDefinition.ItemTypesGBID != HashUtility
+							&& itemDefinition.ItemTypesGBID != HashUnknown
+							&& itemDefinition.ItemTypesGBID != HashDye
+							&& itemDefinition.ItemTypesGBID != HashShard
+							&& itemDefinition.ItemTypesGBID != HashGreaterShard
+							&& itemDefinition.ItemTypesGBID != HashHealthPotion
 						)
 						{
 							if (!IsBuggedItem(itemDefinition))
 							{
-								if (itemDefinition.Name.ToLower().Contains("_set_") ||
-								    itemDefinition.Name.ToLower().Contains("unique") ||
-								    itemDefinition.Name.ToLower().StartsWith("p71_ethereal")
+								if (lower.Contains("_set_", StringComparison.Ordinal) ||
+								    isUnique ||
+								    lower.StartsWith("p71_ethereal", StringComparison.Ordinal)
 								   )
 								{
 									AllowedUniqueItems.TryAdd(itemDefinition.Hash, itemDefinition);
@@ -404,7 +453,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static void LoadRecipes()
 		{
-			//Logger.Info("LoadRecipes()");
+			// Pre-load referenced Recipe assets in parallel.
+			var recipeAssets = MPQStorage.Data.Assets[SNOGroup.Recipe];
+			var recipeToLoad = new List<Asset>();
 			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.GameBalance].Values)
 			{
 				GameBalance data = asset.Data as GameBalance;
@@ -413,33 +464,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					foreach (var recipeDefinition in data.Recipes)
 					{
 						Recipes.TryAdd(recipeDefinition.Hash, recipeDefinition);
-						if (recipeDefinition.SNORecipe > 0 && MPQStorage.Data.Assets[SNOGroup.Recipe]
-							    .ContainsKey(recipeDefinition.SNORecipe))
-						{
-							var reward =
-								(MPQStorage.Data.Assets[SNOGroup.Recipe][recipeDefinition.SNORecipe].Data as Recipe)
-								.ItemSpecifierData.ItemGBId;
-							if (!CraftOnlyItems.Contains(reward))
-								CraftOnlyItems.Add(reward);
-						}
-						/*Logger.Info("-------------");
-						Logger.Info("recipe name: {0}, SNOId {1}", recipeDefinition.Name, recipeDefinition.SNORecipe);
-						Logger.Info("recipe type: {0}", recipeDefinition.Type);
-						Logger.Info("RecipeNeeded: {0}, I1: {1}, Gold: {2}, I3: {3}", recipeDefinition.RecipeNeeded, recipeDefinition.I1, recipeDefinition.Gold, recipeDefinition.I3);
-						if (recipeDefinition.SNORecipe > 0)
-						{
-							var reward = (Mooege.Common.MPQ.FileFormats.Recipe)MPQStorage.Data.Assets[SNOGroup.Recipe][recipeDefinition.SNORecipe].Data;
-							string affixes = "";
-							for (int i = 0; i<3; i++)
-								if (reward.ItemSpecifierData.GBIdAffixes[i] > 0)
-									affixes += string.Format("{0}, ", reward.ItemSpecifierData.GBIdAffixes[i]);
-							Logger.Info("recipe reward- item {0}, I0 {1}, I1 {2}, I2 {3}, Affixes: {4}", reward.ItemSpecifierData.ItemGBId, reward.ItemSpecifierData.I0, reward.ItemSpecifierData.I1, reward.ItemSpecifierData.I2, affixes);
-						}
-						for (int i = 0; i<6; i++)
-							if (recipeDefinition.Ingredients[i].ItemGBId > 0)
-								Logger.Info("Ingredient {0}: {1}, amount of {2}", i+1, recipeDefinition.Ingredients[i].ItemGBId, recipeDefinition.Ingredients[i].Count);*/
+						if (recipeDefinition.SNORecipe > 0 && recipeAssets.TryGetValue(recipeDefinition.SNORecipe, out var recAsset))
+							recipeToLoad.Add(recAsset);
 					}
 				}
+			}
+			Parallel.ForEach(recipeToLoad, recAsset => _ = recAsset.Data);
+			foreach (var recAsset in recipeToLoad)
+			{
+				var reward = (recAsset.Data as Recipe).ItemSpecifierData.ItemGBId;
+				CraftOnlyItems.Add(reward);
 			}
 		}
 
@@ -494,16 +528,33 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static void LoadLore()
 		{
-			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Actor].Values)
+			// Only actors referenced as an ItemTable.SNOActor can ever produce a Lore entry; scanning all ~19,177
+			// Actor assets eagerly parsed and pinned ~17,000+ unrelated actors in memory.
+			var firstItemByActor = new Dictionary<int, ItemTable>();
+			foreach (var kv in Items)
+			{
+				firstItemByActor.TryAdd(kv.Value.SNOActor, kv.Value);
+			}
+
+			var actorAssets = MPQStorage.Data.Assets[SNOGroup.Actor];
+			var candidateAssets = new List<Asset>(firstItemByActor.Count);
+			foreach (var asset in actorAssets.Values)
+			{
+				if (firstItemByActor.ContainsKey(asset.SNOId))
+					candidateAssets.Add(asset);
+			}
+
+			Parallel.ForEach(candidateAssets, asset => _ = asset.Data);
+
+			foreach (var asset in candidateAssets)
 			{
 				ActorData data = asset.Data as ActorData;
 				if (data != null && data.TagMap.ContainsKey(ActorKeys.Lore))
 				{
-					if (Lore.ContainsKey(data.TagMap[ActorKeys.Lore].Id)) continue;
-					var item = Items.Where(i => i.Value.SNOActor == data.Header.SNOId).ToList();
-					if (item.Count == 0) continue;
-					Lore.TryAdd(data.TagMap[ActorKeys.Lore].Id, item.First().Value);
-					//Logger.Info("LoreActor: {0}, Lore {1}, GbId {2}", data.Header.SNOId, data.TagMap[ActorKeys.Lore], item.First().Value.Hash);
+					int loreId = data.TagMap[ActorKeys.Lore].Id;
+					if (Lore.ContainsKey(loreId)) continue;
+					if (!firstItemByActor.TryGetValue(data.Header.SNOId, out var item)) continue;
+					Lore.TryAdd(loreId, item);
 				}
 			}
 		}

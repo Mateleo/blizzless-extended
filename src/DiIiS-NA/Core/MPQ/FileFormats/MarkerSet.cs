@@ -14,7 +14,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
     public class MarkerSet : FileFormat
     {
         public Header Header { get; private set; }
-        public List<Marker> Markers = new List<Marker>();
+        public List<Marker> Markers;
         public List<Circle> NoSpawns { get; private set; }
         public AABB AABB { get; private set; }
         public bool ContainsActorLocations { get; private set; }
@@ -22,13 +22,18 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int SpecialIndexCount { get; private set; }
         public List<short> SpecialIndexList { get; private set; }
 
+        private static readonly List<Circle> EmptyCircles = new();
+        private static readonly List<short> EmptyShorts = new();
+        private const int MarkerRecordSize = 208;
+
         public MarkerSet(IAssetFile file)
         {
-            var stream = file.Open();
+            using var stream = file.Open();
             Header = new Header(stream);//0
-            Markers = stream.ReadSerializedData<Marker>(); //28
+            Markers = stream.ReadSerializedData<Marker>(MarkerRecordSize); //28
             stream.Position += 4;
-            NoSpawns = stream.ReadSerializedData<Circle>(); //96
+            stream.Position += 8; // NoSpawns (unread)
+            NoSpawns = EmptyCircles;
             stream.Position += (15 * 4);
             AABB = new AABB(stream); //160
             //stream.Position += (14 * 4);
@@ -42,31 +47,80 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             NLabel = stream.ReadValueS32(); //200
             SpecialIndexCount = stream.ReadValueS32(); //204
-            SpecialIndexList = stream.ReadSerializedShorts(); //208
-            stream.Close();
+            stream.Position += 8; // SpecialIndexList (unread)
+            SpecialIndexList = EmptyShorts;
+        }
+
+        /// <summary>
+        /// Reads only the markers Scene.PreCacheMarkers() keeps (skipping lights, particles, sounds, etc.
+        /// before allocating Marker/PRTransform/TagMap/strings).
+        /// </summary>
+        public static List<Marker> ReadPreCacheMarkers(IAssetFile file)
+        {
+            using var stream = file.Open();
+            stream.Position = 28; // past Header (28 bytes) to Markers offset/size
+            int offset = stream.ReadValueS32();
+            int size = stream.ReadValueS32();
+            if (size <= 0 || offset <= 0 || offset + 16L + size > stream.Length)
+                return null;
+
+            long pos = offset + 16L;
+            long end = pos + size;
+            List<Marker> markers = null;
+
+            while (pos + MarkerRecordSize <= end)
+            {
+                stream.Position = pos + 128; // Marker.Type
+                var type = (MarkerType)stream.ReadValueS32();
+                switch (type)
+                {
+                    case MarkerType.AmbientSound:
+                    case MarkerType.Light:
+                    case MarkerType.Particle:
+                    case MarkerType.SubScenePosition:
+                    case MarkerType.AudioVolume:
+                    case MarkerType.MinimapMarker:
+                    case MarkerType.Script:
+                    case MarkerType.Event:
+                        pos += MarkerRecordSize;
+                        continue;
+                }
+
+                stream.Position = pos;
+                var marker = new Marker();
+                marker.Read(stream);
+                markers ??= new List<Marker>();
+                markers.Add(marker);
+                pos += MarkerRecordSize;
+            }
+
+            markers?.TrimExcess();
+            return markers;
         }
     }
 
     public class Marker : ISerializableData
     {
+        private static readonly List<MarkerLink> EmptyMarkerLinks = new();
+
         public string Name { get; private set; }
         public MarkerType Type { get; private set; }
         public PRTransform PRTransform { get; private set; }
         public SNOHandle SNOHandle { get; private set; }
         public TagMap TagMap { get; private set; }
         public int MarkerLinksCount { get; private set; }
-        public List<MarkerLink> MarkerLinks = new List<MarkerLink>();
+        public List<MarkerLink> MarkerLinks = EmptyMarkerLinks;
 
         public void Read(Stream stream)
         {
-            Name = stream.ReadString(128, true);
+            Name = stream.ReadFixedAsciiString(128);
             Type = (MarkerType)stream.ReadValueS32();
             PRTransform = new PRTransform(stream);
             SNOHandle = new SNOHandle(stream);
             TagMap = stream.ReadSerializedItem<TagMap>();
             stream.Position += 8;
             MarkerLinksCount = stream.ReadValueS32();
-            MarkerLinks = stream.ReadSerializedData<MarkerLink>();
+            stream.Position += 8; // MarkerLinks (unread)
             stream.Position += (3 * 4);
         }
 

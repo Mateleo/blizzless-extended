@@ -14,19 +14,84 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 {
 	public class TagMap : ISerializableData, IEnumerable<TagMapEntry>
 	{
+		private struct RawEntry
+		{
+			public int TagID;
+			public int Type;
+			public int IntBits;
+			public ScriptFormula ScriptFormula;
+		}
+
+		// Compact flat array instead of Dictionary<int, TagMapEntry>: ~40% of TagMaps are empty and non-empty
+		// ones average <3 entries, so avoiding per-TagMap Dictionary + buckets + Entry[] + TagMapEntry objects
+		// saves ~35 MB on the live heap while keeping small lookups faster via contiguous scan.
+		private RawEntry[] _entries = Array.Empty<RawEntry>();
 
 		public int TagMapSize { get; private set; }
 
 		[PersistentProperty("TagMapEntries")]
-		private Dictionary<int, TagMapEntry> _tagMapEntries { get; set; }
+		private Dictionary<int, TagMapEntry> _tagMapEntries
+		{
+			get
+			{
+				var dict = new Dictionary<int, TagMapEntry>(_entries.Length);
+				for (int i = 0; i < _entries.Length; i++)
+					dict[_entries[i].TagID] = ToTagMapEntry(_entries[i]);
+				return dict;
+			}
+			set
+			{
+				if (value == null || value.Count == 0)
+				{
+					_entries = Array.Empty<RawEntry>();
+					return;
+				}
+				var arr = new RawEntry[value.Count];
+				int idx = 0;
+				foreach (var kv in value)
+					arr[idx++] = FromEntry(kv.Key, kv.Value);
+				_entries = arr;
+			}
+		}
 
 		//[Obsolete("Use TagKeys instead. If it is missing create it.")]
 		public List<TagMapEntry> TagMapEntries
 		{
 			get
 			{
-				return _tagMapEntries.Values.ToList();
+				var list = new List<TagMapEntry>(_entries.Length);
+				for (int i = 0; i < _entries.Length; i++)
+					list.Add(ToTagMapEntry(_entries[i]));
+				return list;
 			}
+		}
+
+		private static RawEntry FromEntry(int key, TagMapEntry entry) => new RawEntry
+		{
+			TagID = key,
+			Type = entry.Type,
+			IntBits = entry.Type == 1 ? BitConverter.SingleToInt32Bits(entry.Float) : entry.Int,
+			ScriptFormula = entry.ScriptFormula
+		};
+
+		private static TagMapEntry ToTagMapEntry(in RawEntry e) =>
+			new TagMapEntry(e.Type, e.TagID, e.IntBits, e.ScriptFormula);
+
+		private int FindIndex(int key)
+		{
+			var entries = _entries;
+			for (int i = 0; i < entries.Length; i++)
+				if (entries[i].TagID == key)
+					return i;
+			return -1;
+		}
+
+		private int GetIndexOrThrow(int key)
+		{
+			int idx = FindIndex(key);
+			if (idx < 0)
+				throw new KeyNotFoundException($"The given key '{key}' was not present in the TagMap.");
+			return idx;
 		}
 
 		#region compile a dictionary to access keys from ids. If you need a readable name for a TagID, look up its key and get its name.
@@ -55,48 +120,113 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 
 		public TagMap()
 		{
-			_tagMapEntries = new Dictionary<int, TagMapEntry>();
 		}
 
 
 		//[Obsolete("Use TagKeys instead. If it is missing create it")]
-		public bool ContainsKey(int key) { return _tagMapEntries.ContainsKey(key); }
-		public bool ContainsKey(TagKey key) { return _tagMapEntries.ContainsKey(key.ID); }
+		public bool ContainsKey(int key) { return FindIndex(key) >= 0; }
+		public bool ContainsKey(TagKey key) { return FindIndex(key.ID) >= 0; }
 
-		public void Add(TagKey key, TagMapEntry entry) { _tagMapEntries.Add(key.ID, entry); }
+		public void Add(TagKey key, TagMapEntry entry)
+		{
+			if (FindIndex(key.ID) >= 0)
+				throw new ArgumentException($"An item with the same key has already been added. Key: {key.ID}");
+			var old = _entries;
+			var next = new RawEntry[old.Length + 1];
+			Array.Copy(old, next, old.Length);
+			next[old.Length] = FromEntry(key.ID, entry);
+			_entries = next;
+		}
 
-		public void Remove(TagKey key) { _tagMapEntries.Remove(key.ID); }
+		public void Remove(TagKey key)
+		{
+			int idx = FindIndex(key.ID);
+			if (idx < 0) return;
+			var old = _entries;
+			if (old.Length == 1)
+			{
+				_entries = Array.Empty<RawEntry>();
+				return;
+			}
+			var next = new RawEntry[old.Length - 1];
+			if (idx > 0) Array.Copy(old, 0, next, 0, idx);
+			if (idx < old.Length - 1) Array.Copy(old, idx + 1, next, idx, old.Length - idx - 1);
+			_entries = next;
+		}
 
 		public void Replace(TagKey key, TagMapEntry entry) // erekose
 		{
-			if (_tagMapEntries.ContainsKey(key.ID))
-				_tagMapEntries[key.ID] = entry;
+			int idx = FindIndex(key.ID);
+			if (idx >= 0)
+				_entries[idx] = FromEntry(key.ID, entry);
 		}
 
 
 		public void Read(Stream stream)
 		{
 			TagMapSize = stream.ReadValueS32();
-			_tagMapEntries = new Dictionary<int, TagMapEntry>();
+			if (TagMapSize <= 0)
+			{
+				_entries = Array.Empty<RawEntry>();
+				return;
+			}
 
+			var entries = new RawEntry[TagMapSize];
 			for (int i = 0; i < TagMapSize; i++)
 			{
-				var entry = new TagMapEntry(stream);
-				_tagMapEntries.Add(entry.TagID, entry);
+				int type = stream.ReadValueS32();
+				int tagId = stream.ReadValueS32();
+				int intBits = 0;
+				ScriptFormula formula = null;
+
+				switch (type)
+				{
+					case 0:
+					case 2: // SNO
+					case 3:
+					case 5:
+					case 6:
+					case 7:
+						intBits = stream.ReadValueS32();
+						break;
+					case 1:
+						intBits = BitConverter.SingleToInt32Bits(stream.ReadValueF32());
+						break;
+					case 4:
+						formula = new ScriptFormula(stream);
+						break;
+					default:
+						System.Diagnostics.Debugger.Break();
+						intBits = stream.ReadValueS32();
+						break;
+				}
+
+				entries[i] = new RawEntry
+				{
+					TagID = tagId,
+					Type = type,
+					IntBits = intBits,
+					ScriptFormula = formula
+				};
 			}
+			_entries = entries;
 		}
 
 		#region accessors
+
+		// An entry holds one 4-byte value; as with the separate Int and Float fields of TagMapEntry, an int read of a
+		// float entry is 0 and a float read of a non-float entry is 0f, rather than the other type's bits.
+		private static int IntOf(in RawEntry e) => e.Type == 1 ? 0 : e.IntBits;
 
 		public int this[TagKeyInt key]
 		{
 			get
 			{
-				return key.GetValue(_tagMapEntries[key.ID]);
+				return IntOf(_entries[GetIndexOrThrow(key.ID)]);
 			}
 			set
 			{
-				_tagMapEntries[key.ID].Int = value;
+				_entries[GetIndexOrThrow(key.ID)].IntBits = value;
 			}
 		}
 
@@ -104,7 +234,8 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		{
 			get
 			{
-				return key.GetValue(_tagMapEntries[key.ID]);
+				var e = _entries[GetIndexOrThrow(key.ID)];
+				return e.Type == 1 ? BitConverter.Int32BitsToSingle(e.IntBits) : 0f;
 			}
 		}
 
@@ -112,7 +243,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		{
 			get
 			{
-				return key.GetValue(_tagMapEntries[key.ID]);
+				return _entries[GetIndexOrThrow(key.ID)].ScriptFormula;
 			}
 		}
 
@@ -120,7 +251,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		{
 			get
 			{
-				return key.GetValue(_tagMapEntries[key.ID]);
+				return new SNOHandle(IntOf(_entries[GetIndexOrThrow(key.ID)]));
 			}
 		}
 
@@ -128,7 +259,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		{
 			get
 			{
-				return key.GetValue(_tagMapEntries[key.ID]);
+				return (GizmoGroup)IntOf(_entries[GetIndexOrThrow(key.ID)]);
 			}
 		}
 
@@ -138,22 +269,69 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		{
 			get
 			{
-				return _tagMapEntries[key];
+				return ToTagMapEntry(_entries[GetIndexOrThrow(key)]);
 			}
 		}
 
 		#endregion
 
+		internal int StructuralHashCode()
+		{
+			var entries = _entries;
+			int xor = entries.Length;
+			for (int i = 0; i < entries.Length; i++)
+			{
+				ref readonly var e = ref entries[i];
+				int eh = e.Type == 4
+					? HashCode.Combine(e.TagID, e.Type, e.ScriptFormula?.OpCodeName)
+					: HashCode.Combine(e.TagID, e.Type, e.IntBits);
+				xor ^= eh;
+			}
+			return xor;
+		}
+
+		internal bool StructuralEquals(TagMap other)
+		{
+			if (ReferenceEquals(this, other)) return true;
+			if (other == null) return false;
+			var a = _entries;
+			var b = other._entries;
+			if (a.Length != b.Length) return false;
+			for (int i = 0; i < a.Length; i++)
+			{
+				ref readonly var e = ref a[i];
+				int idx = other.FindIndex(e.TagID);
+				if (idx < 0) return false;
+				ref readonly var oe = ref b[idx];
+				if (e.Type != oe.Type) return false;
+				if (e.Type == 4)
+				{
+					if (e.ScriptFormula?.OpCodeName != oe.ScriptFormula?.OpCodeName) return false;
+				}
+				else if (e.Type == 1)
+				{
+					if (BitConverter.Int32BitsToSingle(e.IntBits) != BitConverter.Int32BitsToSingle(oe.IntBits)) return false;
+				}
+				else
+				{
+					if (e.IntBits != oe.IntBits) return false;
+				}
+			}
+			return true;
+		}
+
 		#region enumurators
 
 		public IEnumerator<TagMapEntry> GetEnumerator()
 		{
-			return _tagMapEntries.Values.GetEnumerator();
+			var entries = _entries;
+			for (int i = 0; i < entries.Length; i++)
+				yield return ToTagMapEntry(entries[i]);
 		}
 
 		System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
 		{
-			return _tagMapEntries.Values.GetEnumerator();
+			return GetEnumerator();
 		}
 
 		#endregion
@@ -198,6 +376,18 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 			Type = type;
 			TagID = tag;
 			Int = value;
+		}
+
+		internal TagMapEntry(int type, int tagId, int intBits, ScriptFormula formula)
+		{
+			Type = type;
+			TagID = tagId;
+			if (type == 1)
+				Float = BitConverter.Int32BitsToSingle(intBits);
+			else if (type == 4)
+				ScriptFormula = formula;
+			else
+				Int = intBits;
 		}
 
 		public override string ToString()

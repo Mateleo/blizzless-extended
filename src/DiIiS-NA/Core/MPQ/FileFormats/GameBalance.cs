@@ -73,10 +73,11 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public List<TieredLootRunLevelTable> TieredLootRunLevelTables { get; private set; }
         public List<TransmuteRecipesTable> TransmuteRecipesTables { get; private set; }
         public List<CurrencyConversionTable> CurrencyConversionTables { get; private set; }
+        private static readonly List<ExperienceAltTable> EmptyExperienceAlt = new();
         public GameBalance() { }
         public GameBalance(IAssetFile file)
         {
-            var stream = file.Open();
+            using var stream = file.Open();
             Header = new Header(stream);
             Type = (BalanceType)stream.ReadValueS32();
             I0 = stream.ReadValueS32();
@@ -87,7 +88,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             stream.Position += 8;
             Experience = stream.ReadSerializedData<ExperienceTable>(GameDataFormat.RecordSize(496));
             stream.Position += 8;
-            ExperienceAlt = stream.ReadSerializedData<ExperienceAltTable>(GameDataFormat.RecordSize(128));
+            stream.Position += 8; // ExperienceAlt (unread; 20,000 entries = ~2.9 MB)
+            ExperienceAlt = EmptyExperienceAlt;
             stream.Position += 8;
             HelpCodes = stream.ReadSerializedData<HelpCodesTable>(GameDataFormat.RecordSize(640));
             stream.Position += 8;
@@ -293,7 +295,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 Hash = StringHashHelper.HashItemName(Name);
                 ParentType = stream.ReadValueS32();
                 GBID = stream.ReadValueS32();
@@ -424,7 +426,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public void Read(Stream stream)
             {
                 var start = stream.Position;
-                Name = stream.ReadString(256, true); //000
+                Name = stream.ReadFixedAsciiString(256); //000
                 Hash = StringHashHelper.HashItemName(Name); //256
 
                 GBID = stream.ReadValueS32(); //256
@@ -1174,7 +1176,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public int AffixGroup { get; private set; }
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 Hash = StringHashHelper.HashItemName(Name);
                 I0 = stream.ReadValueS32();
                 AffixLevel = stream.ReadValueS32();
@@ -1307,7 +1309,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public void Read(Stream stream)
             {
                 //stream.Position += 4;
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 SNOMaleActor = stream.ReadValueS32();
@@ -1497,7 +1499,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public void Read(Stream stream)
             {
                 stream.Position += 4;
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 I2 = stream.ReadValueS32();
@@ -1545,7 +1547,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public void Read(Stream stream)
             {
                 //stream.Position += 4;
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 I2 = stream.ReadValueS32();
@@ -1664,7 +1666,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 Type = (BalanceType)stream.ReadValueS32();
@@ -1704,7 +1706,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public void Read(Stream stream)
             {
                 //584
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 Hash = StringHashHelper.HashItemName(Name);
                 I0 = stream.ReadValueS32(); //
                 I1 = stream.ReadValueS32();
@@ -1753,12 +1755,12 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 Hash = StringHashHelper.HashItemName(Name);
                 I0 = stream.ReadValueS32(); //
                 I1 = stream.ReadValueS32();
                 AffixType = (AffixType)stream.ReadValueS32();
-                S0 = stream.ReadString(128, true);
+                S0 = stream.ReadFixedAsciiString(128);
                 I2 = stream.ReadValueS32();
             }
 
@@ -1777,7 +1779,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 Item = stream.ReadValueS32();
@@ -1788,7 +1790,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 ReqAttribute = new AttributeSpecifier[2];
                 for (int i = 0; i < 2; i++)
                     ReqAttribute[i] = new AttributeSpecifier(stream);
-                S0 = stream.ReadString(1024, true);
+                S0 = stream.ReadFixedAsciiString(1024);
             }
         }
         public class ItemDropTableEntry : ISerializableData //0 byte file
@@ -1802,7 +1804,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = new int[221];
                 for (int i = 0; i < 221; i++)
                     I0[i] = stream.ReadValueS32();
@@ -1924,7 +1926,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public int I2 { get; private set; }
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 F0 = new float[22];
@@ -1998,7 +2000,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public void Read(Stream stream)
             {
                 //
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 SNOActor = stream.ReadValueS32();
@@ -2032,7 +2034,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 Set = stream.ReadValueS32();
@@ -2121,7 +2123,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
 
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
@@ -2199,7 +2201,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                S0 = stream.ReadString(1024, true);
+                S0 = stream.ReadFixedAsciiString(1024);
                 F0 = new float[76];
                 for (int i = 0; i < 76; i++)
                     F0[i] = stream.ReadValueF32();
@@ -2222,7 +2224,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 Hash = StringHashHelper.HashItemName(Name);
                 GBID = stream.ReadValueS32();
                 PAD = stream.ReadValueS32();
@@ -2247,7 +2249,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 GBID = stream.ReadValueS32();
                 PAD = stream.ReadValueS32();
             }
@@ -2260,7 +2262,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public LootRunQuestTierEntry[] LootRunQuestTierEntrys { get; private set; }
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 LootRunQuestTierEntrys = new LootRunQuestTierEntry[16];
@@ -2281,7 +2283,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public string IconName { get; private set; }
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 Hash = stream.ReadValueS32();
                 if (Hash == 0)
                 { 
@@ -2298,7 +2300,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 Category = stream.ReadValueS32(); //368 + 584 = 952
                 Index = stream.ReadValueS32();
                 HeroClass = (Class)stream.ReadValueS32();
-                IconName = stream.ReadString(256, true);
+                IconName = stream.ReadFixedAsciiString(256);
                 stream.Position += 4;
                 //640 + 584 = 1224
             }
@@ -2315,7 +2317,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 GBID = stream.ReadValueS32();
                 PAD = stream.ReadValueS32();
                 OldItemGBID = stream.ReadValueS32();
@@ -2381,7 +2383,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 GBID = stream.ReadValueS32();
                 PAD = stream.ReadValueS32();
                 TransmuteType = (TransmuteType)stream.ReadValueS32();
@@ -2408,7 +2410,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public void Read(Stream stream)
             {
 
-                Name = stream.ReadString(256, true);
+                Name = stream.ReadFixedAsciiString(256);
                 GBID = stream.ReadValueS32();
                 PAD = stream.ReadValueS32();
                 CurrencyType = (CurrencyType)stream.ReadValueS32();
@@ -2586,7 +2588,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             DemonOrganSpineCord = 18,
             DemonOrganTooth = 19
         }
-        public class RecipeIngredient
+        public struct RecipeIngredient
         {
             //Length: 8
             public int ItemsGBID { get; private set; }
@@ -2633,14 +2635,14 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             //Length: 24
             public int AttributeId { get; private set; }
             public int SNOParam { get; private set; }
-            public List<int> Formula { get; private set; }
+            public int[] Formula { get; private set; }
 
             public AttributeSpecifier(Stream stream)
             {
                 AttributeId = stream.ReadValueS32();
                 SNOParam = stream.ReadValueS32();
                 stream.Position += 8;
-                Formula = stream.ReadSerializedInts();
+                Formula = stream.ReadSerializedIntArray();
             }
         }
     }

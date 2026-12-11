@@ -8,6 +8,8 @@ using DiIiS_NA.GameServer.Core.Types.Collision;
 using Gibbed.IO;
 using System.Drawing;
 using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
@@ -31,44 +33,67 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int SNOAppearance { get; private set; }
         public int SNOPhysMesh { get; private set; }
 
+        private static readonly List<int> EmptyIntList = new();
+        private static readonly List<MsgTriggeredEvent> EmptyMsgTriggeredEventList = new();
+        private static readonly List<NavCell> EmptyNavCellList = new();
+        private static readonly List<NavCellLookup> EmptyNavCellLookupList = new();
+        private static readonly List<NavGridSquare> EmptyNavGridSquareList = new();
+        private static readonly List<NavCellBorderData> EmptyNavCellBorderDataList = new();
+
+        /// <summary>
+        /// Reads only Header.SNOId and MarkerSets from a scene file without deserializing its NavMesh or NavZone.
+        /// Used by Scene.PreCacheMarkers() so unvisited scenes stay lazy-loaded.
+        /// </summary>
+        public static List<int> ReadMarkerSets(IAssetFile file, out int snoId)
+        {
+            using var stream = file.Open();
+            stream.Position = 16; // Header.SNOId
+            snoId = stream.ReadValueS32();
+            stream.Position = 248; // MarkerSets offset/size (232 + 16 file header)
+            return stream.ReadSerializedInts();
+        }
+
         public Scene(IAssetFile file)
         {
-            var stream = file.Open();
+            using var stream = file.Open();
             Header = new Header(stream);
             ///+16
             Int0 = stream.ReadValueS32(); //12 - 28
             AABBBounds = new AABB(stream); //16 - 32
             AABBMarketSetBounds = new AABB(stream); //40 - 56
             NavMesh = new NavMeshDef(stream); //64 - 80
-            Exclusions = stream.ReadSerializedInts(); //104 - 120
+            stream.Position += 8; // Exclusions (unread)
+            Exclusions = EmptyIntList;
             stream.Position += (14 * 4);
-            Inclusions = stream.ReadSerializedInts(); //168 - 184
+            stream.Position += 8; // Inclusions (unread)
+            Inclusions = EmptyIntList;
             stream.Position += (14 * 4);
             MarkerSets = stream.ReadSerializedInts(); //232 - 248
             stream.Position += (14 * 4);
-            LookLink = stream.ReadString(64, true); //296 - 312
+            LookLink = stream.ReadFixedAsciiString(64); //296 - 312
             //stream.Position += (14 * 4;
-            MsgTriggeredEvent = stream.ReadSerializedData<MsgTriggeredEvent>(); //360 - 376
+            stream.Position += 8; // MsgTriggeredEvent (unread)
+            MsgTriggeredEvent = EmptyMsgTriggeredEventList;
             Int1 = stream.ReadValueS32(); //368 - 384
             stream.Position += (3 * 4);
             NavZone = new NavZoneDef(stream); //384 - 400
             SNOAppearance = stream.ReadValueS32(); //520 - 536
             stream.Position += 4;
             SNOPhysMesh = stream.ReadValueS32(); //528 - 544
-            stream.Close();
 
             NoSpawn = false;
             int NoSpawnSquares = 0;
 
-            foreach (var zone in NavMesh.Squares)
+            var squares = CollectionsMarshal.AsSpan(NavMesh.Squares);
+            for (int i = 0; i < squares.Length; i++)
             {
-                if (!((zone.Flags & NavCellFlags.NoSpawn) == 0))
+                if ((squares[i].Flags & NavCellFlags.NoSpawn) != 0)
                 {
                     NoSpawnSquares++;
                 }
             }
 
-            if ((NavMesh.Squares.Count - NoSpawnSquares) < (NavMesh.Squares.Count / 10)) NoSpawn = true;
+            if ((squares.Length - NoSpawnSquares) < (squares.Length / 10)) NoSpawn = true;
         }
 
         public class NavMeshDef
@@ -89,37 +114,66 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 Int0 = stream.ReadValueS32();
                 NavMeshSquareCount = stream.ReadValueS32();
                 Float0 = stream.ReadValueF32();
-                Squares = stream.ReadSerializedData<NavMeshSquare>();
+                Squares = ReadNavMeshSquares(stream);
                 stream.Position += (3 * 4);
                 //this.Filename = stream.ReadString(256, true);
+            }
+
+            private static List<NavMeshSquare> ReadNavMeshSquares(Stream stream)
+            {
+                int offset = stream.ReadValueS32();
+                int size = stream.ReadValueS32();
+                if (size <= 0 || offset <= 0 || offset + 16L + size > stream.Length)
+                    return new List<NavMeshSquare>();
+
+                int count = size / 8;
+                var items = new List<NavMeshSquare>(count);
+                if (BitConverter.IsLittleEndian && Unsafe.SizeOf<NavMeshSquare>() == 8 && (size & 7) == 0 &&
+                    stream is MemoryStream ms && ms.TryGetBuffer(out var seg))
+                {
+                    CollectionsMarshal.SetCount(items, count);
+                    seg.AsSpan(offset + 16, size).CopyTo(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(items)));
+                    return items;
+                }
+
+                var oldPos = stream.Position;
+                stream.Position = offset + 16;
+                for (int i = 0; i < count; i++)
+                {
+                    var sq = new NavMeshSquare();
+                    sq.Read(stream);
+                    items.Add(sq);
+                }
+                stream.Position = oldPos;
+                return items;
             }
         }
 
         public class NavZoneDef
         {
             public int NavCellCount { get; private set; }
-            public List<NavCell> NavCells = new List<NavCell>();
+            public List<NavCell> NavCells = EmptyNavCellList;
             public int NeighbourCount { get; private set; }
-            public List<NavCellLookup> NavCellNeighbours = new List<NavCellLookup>();
+            public List<NavCellLookup> NavCellNeighbours = EmptyNavCellLookupList;
             public float Float0 { get; private set; }
             public float Float1 { get; private set; }
             public int Int2 { get; private set; }
             public Vector2D V0 { get; private set; }
-            public List<NavGridSquare> GridSquares = new List<NavGridSquare>();
+            public List<NavGridSquare> GridSquares = EmptyNavGridSquareList;
             public int Int3 { get; private set; }
-            public List<NavCellLookup> CellLookups = new List<NavCellLookup>();
+            public List<NavCellLookup> CellLookups = EmptyNavCellLookupList;
             public int BorderDataCount { get; private set; }
-            public List<NavCellBorderData> BorderData = new List<NavCellBorderData>();
+            public List<NavCellBorderData> BorderData = EmptyNavCellBorderDataList;
 
             public NavZoneDef(Stream stream)
             {
                 NavCellCount = stream.ReadValueS32();
                 stream.Position += (3 * 4);
-                NavCells = stream.ReadSerializedData<NavCell>();
+                stream.Position += 8; // NavCells (unread; ~82 MB of NavCell + Vector3D across scenes)
 
                 NeighbourCount = stream.ReadValueS32();
                 stream.Position += (3 * 4);
-                NavCellNeighbours = stream.ReadSerializedData<NavCellLookup>();
+                stream.Position += 8; // NavCellNeighbours (unread)
 
                 Float0 = stream.ReadValueF32();
                 Float1 = stream.ReadValueF32();
@@ -127,21 +181,22 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 V0 = new Vector2D(stream);
 
                 stream.Position += (3 * 4);
-                GridSquares = stream.ReadSerializedData<NavGridSquare>();
+                stream.Position += 8; // GridSquares (unread)
 
                 Int3 = stream.ReadValueS32();
                 stream.Position += (3 * 4);
-                CellLookups = stream.ReadSerializedData<NavCellLookup>();
+                stream.Position += 8; // CellLookups (unread)
 
                 BorderDataCount = stream.ReadValueS32();
                 stream.Position += (3 * 4);
-                BorderData = stream.ReadSerializedData<NavCellBorderData>();
+                stream.Position += 8; // BorderData (unread)
             }
         }
 
         // Structs, not classes: the game's scenes hold about 30 million navmesh squares, 6 million cell lookups and
         // 1.6 million grid squares. As objects each carried a 16-byte header and an 8-byte reference for 4 to 8 bytes
         // of data, over 1 GB of the server's heap.
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
         public struct NavMeshSquare : ISerializableData
         {
             public float Z { get; private set; }
