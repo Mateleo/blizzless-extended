@@ -106,6 +106,7 @@ Each install makes its own login certificate (upstream shipped one shared key th
 | Kanai's Cube | Cow level only | **Reforge, Upgrade Rare, Convert Set, materials** |
 | Kadala | Doesn't gamble | **Gambles** |
 | Legendary gems | Rank lost on relog | **Ranks saved; Legacy of Dreams works** |
+| Parties | Invites, trading and the profile don't work | **Native invites, trading, hero profile and character sheet** |
 | Runtime | .NET 7 (out of support) | **.NET 10** |
 
 Every change is in the [patch notes](CHANGELOG.md).
@@ -286,7 +287,7 @@ Up to four players per game, on your LAN.
 2. Make an account for each friend.
 3. Each player points their hosts entries at the server's address instead of `127.0.0.1`, then creates or joins a **public** game.
 
-Monster health scales with the party, like on live.
+Party invites, **trading** (right-click a party portrait, then **Trade**), Teleport to Player and party chat all work from the client's own buttons. Monster health scales with the party, like on live.
 
 ## Tweak your world
 

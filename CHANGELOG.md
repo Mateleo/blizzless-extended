@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.3.0](#patch-130)**: trade with your party, real numbers on the character sheet and hero profile, armor that protects, and the Skeleton King in Adventure Mode.
 - **[Patch 1.2.0](#patch-120)**: parties, friends and menus work natively, and Act I leads into Act II.
 - **[Patch 1.1.0](#patch-110)**: your friends list shows what each friend is doing again.
 - **[Patch 1.0.0](#patch-100)**, Blizzless Extended: Linux and Docker, the whole campaign made playable, multiplayer, adventure mode, loot and combat fixes, and the test bots.
@@ -15,25 +16,55 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Patch 1.2.1
+# Patch 1.3.0
+
+*December 11, 2026*
+
+Party trading, an honest character sheet and armor that counts. These fixes were tested on two real 2.8.0 clients in a party, and the bots ran 29 scenarios with no failures.
+
+## Parties
+
+- **You can trade with a party member.** Right-click their portrait and pick **Trade**: the window opens for both of you, each side offers up to five items from the backpack, and the swap happens once both accept. Cancelling, changing area or leaving the game closes the window for both, and nothing changes hands. Account-bound items can't be offered, and gold trading stays disabled, as the client shows (#135).
+- **The boss vote handles a decline.** When a party member declines to enter a boss fight, the players who accepted are asked whether to continue without them, as on retail: Continue takes only them in, Cancel closes the vote, and a vote everyone declines closes for all. Declining used to do nothing, and the window stayed open.
+
+## Character Sheet and Profile
+
+- **Equipped armor now counts.** Armor on your gear used to add nothing to your Armor, Toughness or the damage you take (#138).
+- **Critical hits show correctly.** The sheet showed 0% Critical Hit Chance and +100% Critical Hit Damage; it now shows your real chance and +50%. The damage a crit deals is unchanged (#139).
+- **Dual wielding shows the right attack speed.** With a weapon in each hand, Attacks per Second showed the two weapons' speeds added together (#140).
+- **The hero profile shows real Damage, Toughness and Recovery,** worked out the way the character sheet does, as well as your monster and elite kills. They used to be placeholders (#136).
+- A hero's profile now shows the Strength, Dexterity, Intelligence and Vitality from the character sheet. It showed only the bonuses from gear, and 0 for a hero whose gear had never changed.
+
+## AFK
+
+- Trading, managing your inventory or stash, shopping and using the menus now count as activity. A player doing any of these without walking was kicked after 15 minutes (#141).
+
+## Worlds
+
+- The Hidden Camp no longer has an unclickable test wardrobe (#137).
 
 ## Adventure Mode
 
 - **The Skeleton King fight works.** The throne room gate opens, the crypt holds one throne instead of two, using it raises one Skeleton King, and the exit portal behind the throne opens once he dies. Adventure Mode no longer shows campaign actors whose quest step is over (#122).
 
-## Parties
-
-- **The boss vote handles a decline.** When a party member declines to enter a boss fight, the players who accepted are asked whether to continue without them, as on retail: Continue takes only them in, Cancel closes the vote, and a vote everyone declines closes for all. Declining used to do nothing, and the window stayed open.
-
 ## Menus
 
 - **Raise Difficulty and Lower Difficulty work from the game menu.** Both buttons were always greyed out, with "Difficulty Changing Disabled while an Echoing Nightmare is Active": the server told the client an Echoing Nightmare was running.
-- A hero's profile now shows the Strength, Dexterity, Intelligence and Vitality from the character sheet. It showed only the bonuses from gear, and 0 for a hero whose gear had never changed.
 
 ## Items
 
 - Broken weapons no longer leave a dual-wielding hero with negative damage, and repairing or breaking gear now updates the hero's stats right away.
 - Vendors now charge what the client shows. An item sells for 4% of its value, and buying it back costs what it sold for; it used to cost the full price. Repair All and Repair Equipped charge the repair window's price, and the single-item repair slot works.
+
+## Server
+
+- Fixed an error when a hero entered a boss world, such as the Skeleton King's, at a spot outside every scene.
+
+## Documentation and Tools
+
+- `docs/native-ui-audit.md` now covers vendors, artisans, the game menu, the portrait menu and the boss vote.
+- `tools/protocol` can snapshot a running client on Linux (Wine or Proton) for the protocol dumper.
+- The debug pilot (`PilotDebug = true`) can dump a hero's attributes with `attrs=Name,...`.
 
 ---
 
