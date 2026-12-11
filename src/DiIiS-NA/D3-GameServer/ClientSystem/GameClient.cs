@@ -107,6 +107,12 @@ namespace DiIiS_NA.GameServer.ClientSystem
 							try
 							{
 								Logger.LogIncomingPacket(message);
+								// Anything the player asks for (trade, inventory, vendors, chat, panels...) keeps them from the
+								// AFK kick; the client's keep-alives (Ping 217, PingMessage 390, sent every few seconds) and
+								// position echoes do not (moving counts on its own).
+								if (message.Id is not ((int)Opcodes.Ping or (int)Opcodes.PingMessage)
+									&& message is not MessageSystem.Message.Definitions.ACD.ACDClientTranslateMessage)
+									Player?.MarkActive();
 								if (message.Id is 96 or 369 or 269)
 									message.Consumer = Consumers.Inventory;
 								if (message.Id is (int)Opcodes.TeleportToWaypoint or (int)Opcodes.GambleMessage)

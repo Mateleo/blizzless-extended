@@ -3261,6 +3261,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         TimedActions.Add(TickTimer.WaitSeconds(World.Game, seconds, onTimeout));
     }
 
+    /// <summary>The player asked the server for something: they are not AFK.</summary>
+    public void MarkActive()
+    {
+        var game = World?.Game;
+        if (game != null) LastActionTick = game.TickCounter;
+    }
+
     private bool _afkDisconnected;
 
     private bool DisconnectIdle()
