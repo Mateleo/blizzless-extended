@@ -26,3 +26,20 @@ if (!output.Contains(malformed) ||
 }
 
 Console.WriteLine("PASS malformed markup falls back to literal text and valid markup still renders");
+
+// Old session folders are pruned to [Logging] KeepSessions (current run included); other entries stay.
+var root = Path.Combine(Path.GetTempPath(), $"logprune-{Environment.ProcessId}");
+Directory.CreateDirectory(root);
+for (var i = 1; i <= 25; i++)
+    Directory.CreateDirectory(Path.Combine(root, $"2020-01-{i:00}_12-00"));
+Directory.CreateDirectory(Path.Combine(root, "keepme"));
+File.WriteAllText(Path.Combine(root, "headless.log"), "x");
+Environment.SetEnvironmentVariable("DIIIS_LOGGING_ROOT", root);
+Environment.SetEnvironmentVariable("DIIIS_LOGGING_KEEPSESSIONS", "5");
+using (new FileTarget("packet.log", Logger.Level.Info, Logger.Level.Fatal, false, "HH:mm:ss")) { }
+var left = Directory.GetDirectories(root).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+var expected = new[] { "2020-01-22_12-00", "2020-01-23_12-00", "2020-01-24_12-00", "2020-01-25_12-00", DateTime.Now.ToString("yyyy-MM-dd_HH-mm"), "keepme" };
+Directory.Delete(root, true);
+if (!left.SequenceEqual(expected) && !left.SequenceEqual(expected.Select(n => n == expected[4] ? DateTime.Now.AddMinutes(-1).ToString("yyyy-MM-dd_HH-mm") : n)))
+    throw new InvalidOperationException($"Log pruning kept: {string.Join(", ", left)}");
+Console.WriteLine("PASS old log session folders are pruned to KeepSessions, other entries untouched");

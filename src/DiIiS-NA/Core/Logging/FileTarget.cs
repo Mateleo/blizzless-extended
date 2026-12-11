@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -39,11 +40,36 @@ namespace DiIiS_NA.Core.Logging
 			if (!Directory.Exists($"{LogConfig.Instance.LoggingRoot}/{_fileTimestamp}")) // create logging directory if it does not exist yet.
 				Directory.CreateDirectory($"{LogConfig.Instance.LoggingRoot}/{_fileTimestamp}");
 
+			PruneOldSessions(LogConfig.Instance.LoggingRoot, _fileTimestamp);
+
 			_fileStream = new FileStream(_filePath, reset ? FileMode.Create : FileMode.Append, FileAccess.Write, FileShare.Read); // init the file stream.
 			_logStream = new StreamWriter(_fileStream); // init the stream writer; CheckQueue flushes after each batch.
 			TaskQueue = new ConcurrentQueue<Action>();
 			LoggerThread = new Thread(CheckQueue) { Name = "Logger", IsBackground = true };
 			LoggerThread.Start();
+		}
+
+		private static int _pruned;
+		private static readonly Regex SessionFolder = new(@"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}$", RegexOptions.Compiled);
+
+		/// <summary>
+		/// Each run logs into a new folder, and a packet dump grows ~330 MB per hour of play: keep only the newest
+		/// [Logging] KeepSessions folders. Runs once per process; only touches folders named like a session.
+		/// </summary>
+		private static void PruneOldSessions(string root, string current)
+		{
+			var keep = LogConfig.Instance.KeepSessions;
+			if (keep <= 0 || Interlocked.Exchange(ref _pruned, 1) == 1) return;
+			try
+			{
+				var old = new DirectoryInfo(root).GetDirectories()
+					.Where(d => SessionFolder.IsMatch(d.Name) && d.Name != current)
+					.OrderByDescending(d => d.Name, StringComparer.Ordinal)
+					.Skip(keep - 1);
+				foreach (var dir in old)
+					dir.Delete(true);
+			}
+			catch (Exception) { } // a log folder in use elsewhere or read-only must not stop the server
 		}
 
 		public void CheckQueue()

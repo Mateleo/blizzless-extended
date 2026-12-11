@@ -8,6 +8,13 @@
 			set => Set("Root", value);
 		}
 
+		/// <summary>How many session folders (logs/yyyy-MM-dd_HH-mm) to keep, the current one included; 0 keeps all.</summary>
+		public int KeepSessions
+		{
+			get => GetInt("KeepSessions", 20);
+			set => Set("KeepSessions", value);
+		}
+
 		public LogTargetConfig[] Targets { get; } = new[]
 		{
 			new LogTargetConfig("ConsoleLog"),
