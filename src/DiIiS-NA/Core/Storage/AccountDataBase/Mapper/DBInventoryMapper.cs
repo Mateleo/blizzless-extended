@@ -34,6 +34,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.Durability).Default("0");
 			Map(e => e.Rating).Default("0");
 			Map(e => e.Affixes);
+			Map(e => e.AffixValues).Nullable().Length(4000);
 			Map(e => e.Attributes).Length(2500);
 			Map(e => e.TransmogGBID).Not.Nullable().Default("-1");
 		}

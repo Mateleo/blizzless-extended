@@ -1249,30 +1249,42 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (Item.ItemType.Usable.HasFlag(ItemFlags.WitchDoctor)) ItemPlayerClass = Class.Witchdoctor;
 			if (Item.ItemType.Usable.HasFlag(ItemFlags.Monk)) ItemPlayerClass = Class.Monk;
 
-			var filteredList = AffixGenerator.AllAffix.Where(a =>
-				//(a.PlayerClass == ItemPlayerClass || a.PlayerClass == Class.None) &&//(a.PlayerClass == ItemPlayerClass || a.PlayerClass == Class.None) &&
-				itemTypes.ContainsAtLeastOne(a.ItemGroup) &&
-				(a.AffixLevelMax <= ReloadAffix.Definition.AffixLevelMax) &&
-				(a.AffixLevelMin >= ReloadAffix.Definition.AffixLevelMin) &&
-				(a.OverrideLevelReq <= Item.ItemDefinition.RequiredLevel)
-				);
+			// The families of the item's other affixes, which the new one mustn't repeat (Item.AffixFamilies is only
+			// filled for legendary affixes).
+			var takenFamilies = Item.AffixList.Where(a => a != ReloadAffix).Select(a => a.Definition).Where(d => d != null)
+				.SelectMany(d => new[] { d.AffixFamily0, d.AffixFamily1 }).Where(f => f != -1).ToHashSet();
+			takenFamilies.UnionWith(Item.AffixFamilies);
+			takenFamilies.Remove(ReloadAffix.Definition.AffixFamily0);
 
-			if (!ReloadAffix.Definition.Name.Contains("Secondary")) filteredList = filteredList.Where(a => !a.Name.Contains("Secondary"));
-			if (!ReloadAffix.Definition.Name.Contains("Experience")) filteredList = filteredList.Where(a => !a.Name.Contains("Experience"));
-			if (!ReloadAffix.Definition.Name.Contains("Archon")) filteredList = filteredList.Where(a => !a.Name.Contains("Archon"));
-			// FIXME: always true?
-			if (ReloadAffix.Definition.Hash == ReloadAffix.Definition.Hash) filteredList = filteredList.Where(a => a.Hash != ReloadAffix.Definition.Hash);
-			if (Item.GBHandle.GBID == -4139386) filteredList = filteredList.Where(a => !a.Name.Contains("Str") && !a.Name.Contains("Dex") && !a.Name.Contains("Int") && !a.Name.Contains("Vit"));
-
-			Dictionary<int, AffixTable> bestDefinitions = new Dictionary<int, AffixTable>();
-
-			foreach (var affix_group in filteredList.GroupBy(a => a.AffixFamily0))
+			Dictionary<int, AffixTable> Candidates(Func<AffixTable, bool> levelOk)
 			{
-				if (Item.AffixFamilies.Contains(affix_group.First().AffixFamily0)) continue;
-				int s = Item.ItemDefinition.RequiredLevel;
+				var filteredList = AffixGenerator.AllAffix.Where(a =>
+					itemTypes.ContainsAtLeastOne(a.ItemGroup) &&
+					levelOk(a) &&
+					(a.OverrideLevelReq <= Item.ItemDefinition.RequiredLevel)
+					);
 
-				bestDefinitions[affix_group.First().AffixFamily0] = affix_group.ToList()[FastRandom.Instance.Next(0, 1)]; // FIXME: random always returns 0
+				if (!ReloadAffix.Definition.Name.Contains("Secondary")) filteredList = filteredList.Where(a => !a.Name.Contains("Secondary"));
+				if (!ReloadAffix.Definition.Name.Contains("Experience")) filteredList = filteredList.Where(a => !a.Name.Contains("Experience"));
+				if (!ReloadAffix.Definition.Name.Contains("Archon")) filteredList = filteredList.Where(a => !a.Name.Contains("Archon"));
+				filteredList = filteredList.Where(a => a.Hash != ReloadAffix.Definition.Hash);
+				if (Item.GBHandle.GBID == -4139386) filteredList = filteredList.Where(a => !a.Name.Contains("Str") && !a.Name.Contains("Dex") && !a.Name.Contains("Int") && !a.Name.Contains("Vit"));
+
+				var best = new Dictionary<int, AffixTable>();
+				foreach (var affix_group in filteredList.GroupBy(a => a.AffixFamily0))
+				{
+					var first = affix_group.First();
+					if (takenFamilies.Contains(first.AffixFamily0) || (first.AffixFamily1 != -1 && takenFamilies.Contains(first.AffixFamily1))) continue;
+					best[first.AffixFamily0] = first;
+				}
+				return best;
 			}
+
+			// Affixes of the old one's tier; when none is left (a narrow tier, every alternative's family already on
+			// the item), those that roll at the item's level, as a new item would get.
+			var bestDefinitions = Candidates(a => a.AffixLevelMax <= ReloadAffix.Definition.AffixLevelMax && a.AffixLevelMin >= ReloadAffix.Definition.AffixLevelMin);
+			if (bestDefinitions.Count == 0)
+				bestDefinitions = Candidates(a => a.AffixLevelMin <= levelToFind && levelToFind <= a.AffixLevelMax);
 
 			var SocketsAffixs = AffixGenerator.AllAffix.Where(a => a.Name.ToLower().Contains("1xx_socket") && itemTypes.ContainsAtLeastOne(a.ItemGroup)).ToList();
 
@@ -1297,45 +1309,52 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			TakeIngredients(enchantGold, enchantIngredients, costScale);
 
 			#region Удаление действующего аффикса
-			foreach (var effect in ReloadAffix.Definition.AttributeSpecifier)
+			// Exactly what the affix added (#148). An item saved before affixes kept their values only has the formulas:
+			// rolling them again gives other values, so take at most what is there rather than going past zero.
+			static float TowardZero(float current, float rolled) =>
+				current == 0 || Math.Sign(current - rolled) == Math.Sign(current) ? current - rolled : 0;
+			if (!ReloadAffix.RemoveFrom(Item))
 			{
-				//if (def.Name.Contains("Sockets")) Logger.Info("socket affix attribute: {0}, {1}", effect.AttributeId, effect.SNOParam);
-				if (effect.AttributeId > 0)
+				foreach (var effect in ReloadAffix.Definition.AttributeSpecifier)
 				{
-					float result;
-					float minValue;
-					float maxValue;
-
-					if (Item.RandomGenerator == null)
-						Item.RandomGenerator = new ItemRandomHelper(Item.Attributes[GameAttributes.Seed]);
-
-					if (FormulaScript.Evaluate(effect.Formula.ToArray(), Item.RandomGenerator, out result, out minValue, out maxValue))
+					//if (def.Name.Contains("Sockets")) Logger.Info("socket affix attribute: {0}, {1}", effect.AttributeId, effect.SNOParam);
+					if (effect.AttributeId > 0)
 					{
-						if (effect.AttributeId == 369) continue; //Durability_Max
-						if (effect.AttributeId == 380) //Sockets
-						{
-							result = Math.Max(result, 1f);
-							if (ReloadAffix.Definition.Name.Contains("Chest"))
-								result = (float)FastRandom.Instance.Next(1, 4);
-							if (ReloadAffix.Definition.Name.Contains("Bracer"))
-								result = (float)FastRandom.Instance.Next(1, 3);
-						}
+						float result;
+						float minValue;
+						float maxValue;
 
-						if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF)
+						if (Item.RandomGenerator == null)
+							Item.RandomGenerator = new ItemRandomHelper(Item.Attributes[GameAttributes.Seed]);
+
+						if (FormulaScript.Evaluate(effect.Formula.ToArray(), Item.RandomGenerator, out result, out minValue, out maxValue))
 						{
-							var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeF;
-							if (effect.SNOParam != -1)
-								Item.Attributes[attr, effect.SNOParam] -= result;
-							else
-								Item.Attributes[attr] -= result;
-						}
-						else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeI)
-						{
-							var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeI;
-							if (effect.SNOParam != -1)
-								Item.Attributes[attr, effect.SNOParam] -= (int)result;
-							else
-								Item.Attributes[attr] -= (int)result;
+							if (effect.AttributeId == 369) continue; //Durability_Max
+							if (effect.AttributeId == 380) //Sockets
+							{
+								result = Math.Max(result, 1f);
+								if (ReloadAffix.Definition.Name.Contains("Chest"))
+									result = (float)FastRandom.Instance.Next(1, 4);
+								if (ReloadAffix.Definition.Name.Contains("Bracer"))
+									result = (float)FastRandom.Instance.Next(1, 3);
+							}
+
+							if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF)
+							{
+								var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeF;
+								if (effect.SNOParam != -1)
+									Item.Attributes[attr, effect.SNOParam] = TowardZero(Item.Attributes[attr, effect.SNOParam], result);
+								else
+									Item.Attributes[attr] = TowardZero(Item.Attributes[attr], result);
+							}
+							else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeI)
+							{
+								var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeI;
+								if (effect.SNOParam != -1)
+									Item.Attributes[attr, effect.SNOParam] = (int)TowardZero(Item.Attributes[attr, effect.SNOParam], (int)result);
+								else
+									Item.Attributes[attr] = (int)TowardZero(Item.Attributes[attr], (int)result);
+							}
 						}
 					}
 				}
@@ -1348,6 +1367,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				if (def != null)
 				{
+					var valuesBefore = Affix.Snapshot(Item, def);
 					List<float> Scores = new List<float>();
 					foreach (var effect in def.AttributeSpecifier)
 					{
@@ -1402,6 +1422,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					}
 					var affix = new Affix(def.Hash);
 					affix.Score = (Scores.Count == 0 ? 0 : Scores.Average());
+					affix.Record(Item, valuesBefore);
 					//Logger.Debug("Affix  " + def.Hash + ", final score is" + affix.Score);
 					Item.AffixList.Clear();
 					foreach (var Aff in ListWithoutNo)

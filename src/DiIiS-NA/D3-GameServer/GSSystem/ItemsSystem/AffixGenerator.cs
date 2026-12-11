@@ -358,6 +358,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				if (def != null)
 				{
 					//Logger.Debug("Generating affix " + def.Name + " (aLvl:" + def.AffixLevel + ")");
+					var before = Affix.Snapshot(item, def);
 					List<float> Scores = new List<float>();
 					foreach (var effect in def.AttributeSpecifier)
 					{
@@ -414,6 +415,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					}
 					var affix = new Affix(def.Hash);
 					affix.Score = (Scores.Count == 0 ? 0 : Scores.Average());
+					affix.Record(item, before);
 					//Logger.Debug("Affix  " + def.Hash + ", final score is" + affix.Score);
 					item.AffixList.Add(affix);
 
@@ -511,6 +513,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 			item.AffixFamilies.Add(definition.AffixFamily0);
 			//if (item.AffixList.Where(a => a.AffixGbid == AffixGbId).ToList().Count > 0) return;
+			var before = Affix.Snapshot(item, definition);
 			List<float> Scores = new List<float>();
 			foreach (var effect in definition.AttributeSpecifier)
 			{
@@ -561,6 +564,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 			var affix = new Affix(affixGbId);
 			affix.Score = (Scores.Count == 0 ? 0 : Scores.Average());
+			affix.Record(item, before);
 			item.AffixList.Add(affix);
 			//item.Attributes[GameAttribute.Item_Quality_Level]++;
 		}
@@ -570,7 +574,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			target.AffixList.Clear();
 			foreach (var affix in source.AffixList)
 			{
-				var newItemAffix = new Affix(affix.AffixGbid);
+				var newItemAffix = new Affix(affix.AffixGbid) { Score = affix.Score, Values = affix.Values == null ? null : new(affix.Values) };
 				target.AffixList.Add(newItemAffix);
 			}
 			foreach (var affix in target.AffixList)

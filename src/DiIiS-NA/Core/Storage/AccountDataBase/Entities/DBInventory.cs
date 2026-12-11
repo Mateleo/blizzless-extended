@@ -31,6 +31,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int Binding { get; set; }
 		public virtual int Rating { get; set; }
 		public virtual string Affixes { get; set; }
+		/// <summary>What each affix added to the item (see Affix.Values); null for items saved before it was kept.</summary>
+		public virtual string AffixValues { get; set; }
 		public virtual string Attributes { get; set; }
 		public virtual int TransmogGBID { get; set; }
 

@@ -102,9 +102,88 @@ internal static class CraftingChecks
         s.WaitUntil(() => false, TimeSpan.FromSeconds(1));
         ok &= Scenarios.Expect(inv.GetBackPackItems().All(before.Contains) && inv.GetBloodShardsAmount() == shards,
             $"without enough shards a gamble gives nothing ({shards} shards)");
+        ok &= Enchant(s, bot, () => { MoveTo(away); MoveTo(town); });
+
         var newErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
         foreach (var e in newErrors) Log.Info($"   server error: {e}");
         ok &= Scenarios.Expect(newErrors.Length == 0, $"no server errors ({newErrors.Length})");
+        return ok;
+    }
+
+    /// <summary>
+    /// The Mystic: rerolling an affix takes exactly that affix's stats off the item (nothing left over), adds the
+    /// new one's, charges, and the item keeps the result after a world change.
+    /// </summary>
+    static bool Enchant(Session s, Bot bot, Action travel)
+    {
+        var player = bot.Player;
+        var inv = player.Inventory;
+        var account = player.Toon.GameAccount;
+        inv.AddGoldAmount(10_000_000);
+        account.CraftItem1 += 5000; account.CraftItem2 += 5000; account.CraftItem3 += 5000; account.CraftItem4 += 500; account.CraftItem5 += 500;
+
+        static IEnumerable<(int id, int param)> Keys(DiIiS_NA.Core.MPQ.FileFormats.GameBalance.AffixTable def) =>
+            def.AttributeSpecifier.Where(e => e.AttributeId > 0 && e.AttributeId != 369).Select(e => (e.AttributeId, e.SNOParam));
+        float Value(Item item, (int id, int param) k) => GameAttributes.Attributes[k.id] switch
+        {
+            GameAttributeF f => k.param != -1 ? item.Attributes[f, k.param] : item.Attributes[f],
+            GameAttributeI i => k.param != -1 ? item.Attributes[i, k.param] : item.Attributes[i],
+            _ => float.NaN,
+        };
+
+        // an affix whose stats nothing else on the item gives, so they must be 0 once it is gone
+        Affix Target(Item item) => item.AffixList.FirstOrDefault(a => a.Definition != null && !a.Definition.Name.ToLower().Contains("socket") && Keys(a.Definition).Any() &&
+            Keys(a.Definition).All(k => item.AffixList.Where(o => o != a && o.Definition != null).All(o => !Keys(o.Definition).Contains(k)) && Value(item, k) != 0));
+
+        var ok = true;
+        var tried = 0;
+        var enchanted = new List<Item>();
+        for (var n = 0; n < 400 && tried < 10; n++)
+        {
+            var item = n < 200 && tried < 5 ? ItemGenerator.GenerateRandomEquip(player, 60, 6, 7, ownerClass: player.Toon.Class, canBeUnidentified: false) : null;
+            if (item == null)
+            {
+                if (tried < 5 || enchanted.Count == 0) continue;
+                // the second round: the items enchanted once, after a world change reloaded them from the database
+                if (tried == 5) { travel(); tried++; }
+                var ids = enchanted.Select(i => i.GlobalID).ToHashSet();
+                item = inv.GetBackPackItems().FirstOrDefault(i => ids.Contains(i.GlobalID) && Target(i) != null);
+                if (item == null) break;
+                enchanted.RemoveAll(i => i.GlobalID == item.GlobalID);
+            }
+            else if (!inv.HasInventorySpace(item)) continue;
+            var target = Target(item);
+            if (target == null) continue;
+            tried++;
+            if (!inv.GetBackPackItems().Contains(item)) inv.PickUp(item);
+            s.WaitUntil(() => item.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5));
+            item.TryGetDynamicID(player, out var id);
+            var keys = Keys(target.Definition).ToList();
+            var before = string.Join(", ", keys.Select(k => $"{GameAttributes.Attributes[k.id].Name}={Value(item, k)}"));
+            var gold = inv.GetGoldAmount();
+            bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)id, GBIDAffixToReroll = target.AffixGbid });
+            if (!s.WaitUntil(() => !item.AffixList.Any(a => a.AffixGbid == target.AffixGbid), TimeSpan.FromSeconds(5)))
+            {
+                var d = target.Definition;
+                var types = ItemGroup.HierarchyToHashList(item.ItemType);
+                var cands = AffixGenerator.AllAffix.Where(a => types.Intersect(a.ItemGroup).Any()).ToList();
+                Log.Info($"   no reroll for {d.Name} lvl {d.AffixLevelMin}-{d.AffixLevelMax} fam {d.AffixFamily0}/{d.AffixFamily1} req {item.ItemDefinition.RequiredLevel}; item families [{string.Join(",", item.AffixFamilies)}]; " +
+                    $"{cands.Count} for the type, {cands.Count(a => a.AffixLevelMax <= d.AffixLevelMax && a.AffixLevelMin >= d.AffixLevelMin)} in range, " +
+                    $"{cands.Count(a => a.AffixLevelMax <= d.AffixLevelMax && a.AffixLevelMin >= d.AffixLevelMin && a.OverrideLevelReq <= item.ItemDefinition.RequiredLevel && !item.AffixFamilies.Contains(a.AffixFamily0) && a.Hash != d.Hash)} usable");
+                ok &= Scenarios.Expect(false, $"enchanting {target.Definition.Name} on {item.ItemDefinition.Name} replaces it");
+                continue;
+            }
+            var added = item.AffixList.Last().Definition;
+            var leftover = keys.Where(k => !Keys(added).Contains(k) && Math.Abs(Value(item, k)) > 0.0001f).ToList();
+            ok &= Scenarios.Expect(leftover.Count == 0,
+                $"enchanting {target.Definition.Name} -> {added.Name} on {item.ItemDefinition.Name} removes its stats ({before} -> " +
+                string.Join(", ", keys.Select(k => $"{GameAttributes.Attributes[k.id].Name}={Value(item, k)}")) + ")");
+            ok &= Scenarios.Expect(inv.GetGoldAmount() < gold, $"the enchant costs gold ({gold} -> {inv.GetGoldAmount()})");
+            var families = item.AffixList.Where(a => a.Definition != null).Select(a => a.Definition.AffixFamily0).ToList();
+            ok &= Scenarios.Expect(families.Distinct().Count() == families.Count, $"no affix family twice on {item.ItemDefinition.Name} ({string.Join(", ", item.AffixList.Select(a => a.Definition?.Name))})");
+            if (tried <= 5) enchanted.Add(item);
+        }
+        ok &= Scenarios.Expect(tried > 0, $"{tried} enchants tried");
         return ok;
     }
 }

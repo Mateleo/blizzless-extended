@@ -1809,6 +1809,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			var attributesSer = item.Attributes.Serialize();
 
 			item.DBInventory.Affixes = affixSer;
+			item.DBInventory.AffixValues = Affix.SerializeValues(item.AffixList);
 			item.DBInventory.DyeType = item.Attributes[GameAttributes.DyeType];
 			item.DBInventory.Count = item.Attributes[GameAttributes.ItemStackQuantityLo];
 			item.DBInventory.Durability = item.Attributes[GameAttributes.Durability_Cur];
@@ -1841,6 +1842,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			itm.Attributes[GameAttributes.TransmogGBID] = instance.TransmogGBID;
 			itm.DBInventory = instance;
 			itm.Unidentified = instance.Unidentified;
+			Affix.DeserializeValues(itm.AffixList, instance.AffixValues);
 
 			if (instance.Version == 1)
 				itm.Attributes[GameAttributes.IsCrafted] = true;
