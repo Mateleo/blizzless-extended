@@ -883,6 +883,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return (mainDmgDelta + offDmgDelta) * 0.5f;
 		}
 
+		/// <summary>A weapon in each hand, both with an attack speed (a shield, quiver or source is not a weapon).</summary>
+		public bool IsDualWielding()
+		{
+			Item main = _equipment.GetEquipment(EquipmentSlotId.Main_Hand);
+			Item off = _equipment.GetEquipment(EquipmentSlotId.Off_Hand);
+			return main != null && off != null && Counts(main) && Counts(off) && !Item.IsOffhand(off.ItemType)
+				&& main.Attributes[GameAttributes.Attacks_Per_Second_Item] > 0f && off.Attributes[GameAttributes.Attacks_Per_Second_Item] > 0f;
+		}
+
 		public float GetAPS()
 		{
 			float aps = 0f;

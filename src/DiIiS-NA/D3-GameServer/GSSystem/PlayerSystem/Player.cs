@@ -791,8 +791,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var apsBonusItems = Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item_Bonus);
         Attributes[GameAttributes.Attacks_Per_Second_Bonus] += apsBonusItems - _apsBonusFromItems;
         _apsBonusFromItems = apsBonusItems;
-        Attributes[GameAttributes.Attacks_Per_Second_Item] =
-            Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item);
+        // Two weapons swing one at a time: the hero's item speed is the dual-wield speed (GetAPS: 15% bonus,
+        // alternating hands), not the two weapons' sum, which the MainHand script would report as one hand's speed.
+        Attributes[GameAttributes.Attacks_Per_Second_Item] = Inventory.IsDualWielding()
+            ? Inventory.GetAPS()
+            : Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item);
         var a = Attributes[GameAttributes.Attacks_Per_Second];
         var b = Attributes[GameAttributes.Attacks_Per_Second_Percent];
         var c = Attributes[GameAttributes.Attacks_Per_Second_Bonus];
