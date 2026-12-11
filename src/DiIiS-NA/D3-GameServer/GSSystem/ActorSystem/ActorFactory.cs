@@ -30,6 +30,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				.ToDictionary(x => x.Sno, x => x.Type);
 		}
 
+		/// <summary>Developer test actors that sit in scene marker sets (e.g. "Wardrobe" in the Hidden Camp) and must not spawn.</summary>
+		private static readonly HashSet<ActorSno> DevOnlyActors = new() { ActorSno._wardrobetest };
+
+		public static bool IsDevOnly(ActorSno sno) => DevOnlyActors.Contains(sno);
+
 		public static void LazyCreate(World world, ActorSno sno, TagMap tags, Vector3D spawn, Action<Actor, Vector3D> OnCreate)
 		{
 			var actor = Create(world, sno, tags);
@@ -43,6 +48,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
             {
                 // SNOSpawn == 0/none → never generates an Actor.
                 Logger.Debug($"[ActorFactory] Ignorando ActorSno.__NONE");
+                return null;
+            }
+
+            if (IsDevOnly(sno))
+            {
+                // Test props placed in retail scenes but never shown to players (the client gives them no interaction).
                 return null;
             }
 

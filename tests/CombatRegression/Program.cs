@@ -125,6 +125,13 @@ TwistedSwordChecks.Run(Check);
 TwisterCubeChecks.Run(Check);
 WizardChannelingChecks.Run(Check);
 EquippedLegendaryChecks.Run(Check);
+Check("dev-only test actors (Hidden Camp Wardrobe) never spawn", () =>
+{
+    var sno = DiIiS_NA.D3_GameServer.Core.Types.SNO.ActorSno._wardrobetest;
+    if (!DiIiS_NA.GameServer.GSSystem.ActorSystem.ActorFactory.IsDevOnly(sno)) throw new Exception("_wardrobetest is not flagged dev-only");
+    if (DiIiS_NA.GameServer.GSSystem.ActorSystem.ActorFactory.Create(null, sno, new DiIiS_NA.GameServer.Core.Types.TagMap.TagMap()) != null)
+        throw new Exception("ActorFactory created _wardrobetest");
+});
 if (args.Contains("--assets"))
 {
     LegendaryGemChecks.Run(Check);
