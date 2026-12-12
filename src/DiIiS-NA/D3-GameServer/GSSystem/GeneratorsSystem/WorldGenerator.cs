@@ -472,7 +472,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						ActorSno._x1_pand_hexmaze_en_lore_sister1_chest,
 						ActorSno._x1_pand_hexmaze_en_lore_sister2_chest,
 						ActorSno._x1_pand_hexmaze_en_lore_sister3_chest,
-						ActorSno._x1_pand_hexmaze_en_enchantress
+						ActorSno._x1_pand_hexmaze_en_enchantress,
+						// Eirena's voice-over trigger, one per edge scene past the map's west edge: a targetable
+						// monster nobody can reach, that a rift party (and its last-floor count) would wait on
+						ActorSno._x1_pand_hexmaze_en_eirenavo
 						)) actor.Destroy();
 					break;
 				case WorldSno.trout_town: //mercenary

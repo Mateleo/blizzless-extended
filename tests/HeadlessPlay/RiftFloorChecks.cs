@@ -78,6 +78,8 @@ internal static class RiftFloorChecks
                 shown = exitActor.Visible;
             }
             ok &= Scenarios.Expect(shown, $"{first}: the way to the second floor is shown (not hidden behind a door)");
+            var campaign = world.Actors.Values.Count(a => a.SNO == ActorSno._x1_pand_hexmaze_en_eirenavo);
+            ok &= Scenarios.Expect(campaign == 0, $"{first}: no campaign voice-over monsters ({campaign})");
             if (way != null)
                 ok &= Scenarios.Expect(s.Game.GetWorld(second).GetStartingPointById(way.StartingPointActorTag) != null,
                     $"{first}: it arrives at a starting point of {second} (tag {way.StartingPointActorTag})");
