@@ -109,6 +109,7 @@ internal static class CraftingChecks
         ok &= Enchant(s, bot, () => { MoveTo(away); MoveTo(town); });
         ok &= Jeweler(s, bot, () => { MoveTo(away); MoveTo(town); });
         ok &= HoradricCaches(s, bot);
+        ok &= Urshi(s, bot);
 
         var newErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
         foreach (var e in newErrors) Log.Info($"   server error: {e}");
@@ -277,6 +278,32 @@ internal static class CraftingChecks
             var sent = blob == null ? null : D3.Items.CurrencySavedData.ParseFrom(blob.Data).CurrencyList.LastOrDefault(c => c.Id == 6);
             ok &= Scenarios.Expect(sent != null && sent.Count == account.CraftItem4, $"the client is told the new Death's Breath count ({sent?.Count} sent, {account.CraftItem4})");
         }
+        return ok;
+    }
+
+    /// <summary>
+    /// Urshi: a legendary gem goes up one rank per attempt a Greater Rift gave (Jewel_Upgrades_Max + Bonus), and not
+    /// without one.
+    /// </summary>
+    static bool Urshi(Session s, Bot bot)
+    {
+        var player = bot.Player;
+        var gem = ItemGenerator.Cook(player, "Unique_Gem_002_x1");
+        if (!Scenarios.Expect(gem != null && gem.Attributes.Contains(GameAttributes.Jewel_Rank), "a legendary gem")) return false;
+        player.Inventory.PickUp(gem);
+        s.WaitUntil(() => gem.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5));
+        gem.TryGetDynamicID(player, out var id);
+        int Rank() => gem.Attributes[GameAttributes.Jewel_Rank];
+        void Upgrade() { bot.Client.Send(new JewelUpgradeMessage { ActorID = id }); s.WaitUntil(() => false, TimeSpan.FromMilliseconds(400)); }
+
+        var rank = Rank();
+        Upgrade();
+        var ok = Scenarios.Expect(Rank() == rank, $"no upgrade without a Greater Rift's attempts (rank {rank} -> {Rank()})");
+        player.Attributes[GameAttributes.Jewel_Upgrades_Max] = 3;
+        player.Attributes[GameAttributes.Jewel_Upgrades_Bonus] = 0;
+        player.Attributes[GameAttributes.Jewel_Upgrades_Used] = 0;
+        for (var n = 0; n < 4; n++) Upgrade();
+        ok &= Scenarios.Expect(Rank() == rank + 3, $"three attempts, three ranks, the fourth refused (rank {rank} -> {Rank()})");
         return ok;
     }
 }

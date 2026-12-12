@@ -1753,6 +1753,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         bool IsUpgraded(Item gem) => gem.IsRevealedToPlayer(this) && gem.DynamicID(this) == message.ActorID;
         var socketedIn = Inventory.GetEquippedItems().FirstOrDefault(item => item.Gems.Any(IsUpgraded));
         var Jewel = socketedIn?.Gems.First(IsUpgraded) ?? Inventory.GetItemByDynId(this, message.ActorID);
+        // only with an attempt left from a Greater Rift (the client asks for no more, a modified one might)
+        if (Jewel == null || !Jewel.Attributes.Contains(GameAttributes.Jewel_Rank) ||
+            Attributes[GameAttributes.Jewel_Upgrades_Used] >= Attributes[GameAttributes.Jewel_Upgrades_Max] + Attributes[GameAttributes.Jewel_Upgrades_Bonus])
+            return;
         Jewel.Attributes[GameAttributes.Jewel_Rank]++;
         Jewel.UpdateLegendaryGemAttributes();
         Jewel.Attributes.BroadcastChangedIfRevealed();
