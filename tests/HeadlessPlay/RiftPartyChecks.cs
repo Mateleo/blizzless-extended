@@ -33,7 +33,7 @@ internal static class RiftPartyChecks
         }
     }
 
-    static bool Enter(Session s, Bot bot, ActorSno portalSno, string what)
+    internal static bool Enter(Session s, Bot bot, ActorSno portalSno, string what)
     {
         var player = bot.Player;
         Portal portal = null;

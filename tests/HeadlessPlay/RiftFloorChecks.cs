@@ -47,6 +47,10 @@ internal static class RiftFloorChecks
                 ok = false;
                 continue;
             }
+            // The town portal opens once the floors are set up (reading the second floor sooner races its generation)
+            var town = s.Bots[0].Player.World;
+            ok &= Scenarios.Expect(s.WaitUntil(() => town.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal).Any(p => p.Visible),
+                TimeSpan.FromSeconds(20)), $"{first}: the town rift portal opened");
             var world = s.Game.GetWorld(first);
             var second = WorldSno.__NONE;
             ResolvedPortalDestination way = null;
@@ -64,6 +68,70 @@ internal static class RiftFloorChecks
             var newErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
             ok &= Scenarios.Expect(newErrors.Length == 0, $"{first}: no server errors ({string.Join(" | ", newErrors)})");
         }
+        ok &= SecondFloorOnly(o, toons);
+        ok &= SpawnTablesExist();
+        return ok;
+    }
+
+    /// <summary>Every monster of the hand-written spawn tables exists in the game data (else spawning it logs an error).</summary>
+    static bool SpawnTablesExist()
+    {
+        var actors = DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.Actor];
+        var missing = DiIiS_NA.GameServer.GSSystem.GeneratorsSystem.SpawnGenerator.Spawns
+            .SelectMany(kv => kv.Value.Melee.Concat(kv.Value.Range).Concat(kv.Value.Dangerous).Select(sno => (la: kv.Key, sno)))
+            .Where(x => !actors.ContainsKey(x.sno)).ToArray();
+        return Scenarios.Expect(missing.Length == 0,
+            $"spawn tables: every monster exists ({string.Join(", ", missing.Select(x => $"{x.sno} in level area {x.la}"))})");
+    }
+
+    static readonly System.Reflection.FieldInfo UpdateLock = typeof(DiIiS_NA.GameServer.GSSystem.GameSystem.Game)
+        .GetField("_updateLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+
+    /// <summary>
+    /// A party that skips most of floor 1 and clears floor 2 still finishes the rift: the last floor running out of
+    /// monsters brings the guardian, instead of leaving the bar short with nothing left to kill.
+    /// </summary>
+    static bool SecondFloorOnly(Options o, List<DiIiS_NA.LoginServer.Toons.Toon> toons)
+    {
+        using var s = new Session(o, toons, act: 3000);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bots[0];
+        var errors = BotLogTarget.ErrorCount;
+        Player.NextRiftFirstFloor = WorldSno.x1_lr_tileset_crypt;
+        bot.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = -1, Field1 = false });
+        if (!RiftPartyChecks.Enter(s, bot, ActorSno._x1_openworld_lootrunportal, "second floor only")) return false;
+        var second = s.Game.GetWorld(s.Game.WorldOfPortalNephalemSec);
+        lock (UpdateLock.GetValue(s.Game)!)
+            bot.Player.ChangeWorld(second, second.GetStartingPointById(Player.RiftEntryPoint(second)));
+        s.WaitUntil(() => bot.Player.World == second && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
+        Thread.Sleep(1500);
+        // Kill floor 2 down to its last monster, keeping the bar low as if floor 1 had been skipped
+        var ok = true;
+        for (var round = 0; round < 3000 && !s.Game.ActiveNephalemKilledMobs; round++)
+        {
+            lock (UpdateLock.GetValue(s.Game)!)
+            {
+                var left = second.Actors.Values.OfType<Monster>().Where(m => !m.Dead && m.Visible && !m.Hidden &&
+                    !m.Attributes[DiIiS_NA.GameServer.MessageSystem.GameAttributes.God] &&
+                    !m.Attributes[DiIiS_NA.GameServer.MessageSystem.GameAttributes.Untargetable] &&
+                    !m.SNO.ToString().Contains("_trap") && !m.SNO.ToString().Contains("trigger") &&
+                    !m.Attributes[DiIiS_NA.GameServer.MessageSystem.GameAttributes.Is_Loot_Run_Boss]).Take(2).ToArray();
+                if (left.Length == 0) break;
+                s.Game.ActiveNephalemProgress = 100;
+                if (left.Length == 1)
+                    ok &= Scenarios.Expect(!s.Game.ActiveNephalemKilledMobs, "second floor only: not complete before the last monster");
+                // As a fatal hit does: the monster is dead before its death payload applies
+                var death = new DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads.DeathPayload(null,
+                    DiIiS_NA.GameServer.GSSystem.PowerSystem.DamageType.Physical, left[0], false);
+                if (death.Successful) left[0].Dead = true;
+                death.Apply();
+            }
+            Thread.Sleep(10);
+        }
+        ok &= Scenarios.Expect(s.Game.ActiveNephalemKilledMobs,
+            $"second floor only: killing the last monster of the last floor completed the rift (progress {s.Game.ActiveNephalemProgress})");
+        var newErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
+        ok &= Scenarios.Expect(newErrors.Length == 0, $"second floor only: no server errors ({string.Join(" | ", newErrors)})");
         return ok;
     }
 }

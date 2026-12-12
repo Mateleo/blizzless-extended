@@ -656,6 +656,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					? killer
 					: Target.World.Players.Values.OrderBy(p => MovementHelpers.GetDistance(p.Position, Target.Position)).FirstOrDefault()
 					  ?? Target.World.Game.Players.Values.FirstOrDefault();
+				// The second floor is the last one: once it has no monster left, the rift has nothing more to kill and
+				// the guardian comes (live rifts always have more ahead), even if part of floor 1 was skipped.
+				var game = Target.World.Game;
+				if (!game.NephalemGreater && Target.World.SNO == game.WorldOfPortalNephalemSec)
+				{
+					// Traps (the corrupted spire's spike traps) and event triggers are monsters nobody kills: they don't count
+					var ahead = Target.World.Monsters.Any(m => m != Target && !m.Dead && m.Visible && !m.Hidden &&
+						!m.Attributes[GameAttributes.God] && !m.Attributes[GameAttributes.Untargetable] &&
+						!m.SNO.ToString().Contains("_trap") && !m.SNO.ToString().Contains("trigger"));
+					if (!ahead)
+						game.ActiveNephalemProgress = Math.Max(game.ActiveNephalemProgress, 651);
+				}
 				foreach (var plr3 in Target.World.Game.Players.Values)
 				{
 					if (GameModsConfig.Instance.NephalemRift.AutoFinish && Target.World.Monsters.Count(s => !s.Dead) <= GameModsConfig.Instance.NephalemRift.AutoFinishThreshold) Target.World.Game.ActiveNephalemProgress = 651;
