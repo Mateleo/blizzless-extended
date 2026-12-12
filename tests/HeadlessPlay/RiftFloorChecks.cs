@@ -70,7 +70,48 @@ internal static class RiftFloorChecks
         }
         ok &= SecondFloorOnly(o, toons);
         ok &= SpawnTablesExist();
+        ok &= WarpPortals(o, toons);
         return ok;
+    }
+
+    /// <summary>
+    /// Westmarch's gateway portals carry a player through: generates Westmarch rift floors until one has them, then
+    /// uses each from a walkable spot beside it and checks the hero comes out past it.
+    /// </summary>
+    static bool WarpPortals(Options o, List<DiIiS_NA.LoginServer.Toons.Toon> toons)
+    {
+        for (var attempt = 1; attempt <= 8; attempt++)
+        {
+            using var s = new Session(o, toons, act: 3000);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            var bot = s.Bots[0];
+            var w = s.Game.GetWorld(WorldSno.x1_lr_tileset_westmarch);
+            var warps = w.Actors.Values.OfType<WarpToPortal>().ToArray();
+            if (warps.Length == 0) continue;
+            Log.Info($"   westmarch floor {attempt} has {warps.Length} gateway portals");
+            lock (UpdateLock.GetValue(s.Game)!)
+                bot.Player.ChangeWorld(w, w.GetStartingPointById(Player.RiftEntryPoint(w)));
+            s.WaitUntil(() => bot.Player.World == w && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
+            Thread.Sleep(1500);
+            var ok = true;
+            foreach (var warp in warps)
+            {
+                var near = w.NearestWalkable(warp.Position.X, warp.Position.Y, 6f, 14f);
+                if (near == null) continue;
+                var exit = warp.FarSide(near);
+                lock (UpdateLock.GetValue(s.Game)!) bot.Player.Teleport(near);
+                s.WaitUntil(() => !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(5));
+                s.WaitUntil(() => warp.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(5));
+                bot.Use(-1, warp);
+                var moved = s.WaitUntil(() => DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement.MovementHelpers.GetDistance(bot.Player.Position, near) > 8f,
+                    TimeSpan.FromSeconds(5));
+                ok &= Scenarios.Expect(exit != null && moved,
+                    $"gateway portal at {warp.Position}: used from {near}, came out at {bot.Player.Position} (expected {exit})");
+            }
+            return ok;
+        }
+        Log.Info("   no westmarch floor with gateway portals in 8 tries: skipped");
+        return true;
     }
 
     /// <summary>Every monster of the hand-written spawn tables exists in the game data (else spawning it logs an error).</summary>
