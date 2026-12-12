@@ -19,6 +19,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		private ResolvedPortalDestination Destination { get; set; }
 
+		/// <summary>Set by <see cref="LeadTo"/>: the stone keeps this destination instead of the dungeon default (town).</summary>
+		private bool _fixedDestination;
+
+		/// <summary>Sends players who use the stone to <paramref name="destination"/>, e.g. a rift's next floor.</summary>
+		public void LeadTo(ResolvedPortalDestination destination)
+		{
+			Destination = destination;
+			_fixedDestination = true;
+		}
+
 		public DungeonStonePortal(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
@@ -86,7 +96,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			Logger.Debug("(OnTargeted) Portal has been activated ");
 
-			if (World.SNO.IsDungeon())
+			if (World.SNO.IsDungeon() && !_fixedDestination)
 			{
 				Destination.DestLevelAreaSNO = 332339;
 				Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;

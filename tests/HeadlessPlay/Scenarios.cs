@@ -57,6 +57,7 @@ public static class Scenarios
         ["northgate"] = NorthGateChecks.Run,
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,
+        ["riftfloors"] = RiftFloorChecks.Run,
         ["crafting"] = CraftingChecks.Run,
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,

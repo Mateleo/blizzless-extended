@@ -1863,6 +1863,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     /// the crypt tileset have none, and a portal to a missing start point does nothing (#19); use the start point in
     /// the entrance scene, or any, instead.
     /// </summary>
+    /// <summary>For tests: the tileset of the next normal rift's first floor, instead of a random one.</summary>
+    public static WorldSno NextRiftFirstFloor = WorldSno.__NONE;
+
     public static int RiftEntryPoint(World world)
     {
         var points = world.StartingPoints;
@@ -1911,8 +1914,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 foreach (var oldp in World.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
                              ActorSno._x1_openworld_tiered_rifts_portal)) oldp.Destroy();
 
-                map = maps.PickRandom();
-                //map = 288823;
+                map = NextRiftFirstFloor != WorldSno.__NONE ? NextRiftFirstFloor : maps.PickRandom();
+                NextRiftFirstFloor = WorldSno.__NONE;
                 newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0)); //World
                 newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
                 InGameClient.Game.WorldOfPortalNephalem = map;
@@ -1933,6 +1936,33 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     if (scene.SceneSNO.Name.ToLower().Contains("exit"))
                         exitSceneSno = scene.SceneSNO.Id;
                 var exitSetted = false;
+
+                // Loads the second floor, leaves it one way out (its entrance, to town), and returns the
+                // starting point to arrive at: the wanted one if the floor has it, else its entry point.
+                int PrepareSecondFloor(int wantedTag)
+                {
+                    var nephalemPWorldS2 = InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalemSec);
+                    foreach (var atr in nephalemPWorldS2.Actors.Values)
+                        if (atr is Portal portal1)
+                        {
+                            if (!portal1.CurrentScene.SceneSNO.Name.ToLower().Contains("entrance"))
+                            {
+                                portal1.Destroy();
+                            }
+                            else
+                            {
+                                portal1.Destination.DestLevelAreaSNO = 332339;
+                                portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
+                                portal1.Destination.StartingPointActorTag = 172;
+                            }
+                        }
+                        else if (atr is Waypoint)
+                        {
+                            atr.Destroy();
+                        }
+                    return nephalemPWorldS2.GetStartingPointById(wantedTag) != null ? wantedTag : RiftEntryPoint(nephalemPWorldS2);
+                }
+
                 foreach (var actor in nephalemPWorld.Actors.Values)
                     if (actor is Portal actor1)
                     {
@@ -1947,30 +1977,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                 actor1.Destination.DestLevelAreaSNO = 288684;
                                 actor1.Destination.WorldSNO = (int)InGameClient.Game.WorldOfPortalNephalemSec;
                                 exitSetted = true;
-
-                                var nephalemPWorldS2 =
-                                    InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalemSec);
-                                if (nephalemPWorldS2.GetStartingPointById(actor1.Destination.StartingPointActorTag) == null)
-                                    actor1.Destination.StartingPointActorTag = RiftEntryPoint(nephalemPWorldS2);
-                                foreach (var atr in nephalemPWorldS2.Actors.Values)
-                                    if (atr is Portal portal1)
-                                    {
-                                        if (!portal1.CurrentScene.SceneSNO.Name.ToLower().Contains("entrance"))
-                                        {
-                                            portal1.Destroy();
-                                        }
-                                        else
-                                        {
-                                            portal1.Destination.DestLevelAreaSNO = 332339;
-                                            portal1.Destination.WorldSNO =
-                                                (int)WorldSno.x1_tristram_adventure_mode_hub;
-                                            portal1.Destination.StartingPointActorTag = 172;
-                                        }
-                                    }
-                                    else if (atr is Waypoint)
-                                    {
-                                        atr.Destroy();
-                                    }
+                                actor1.Destination.StartingPointActorTag = PrepareSecondFloor(actor1.Destination.StartingPointActorTag);
                             }
                             else
                             {
@@ -1988,6 +1995,27 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     {
                         actor.Destroy();
                     }
+
+                // Some tilesets (ice caves, crypt, corrupted spire) end in a dungeon stone instead of a portal:
+                // it leads to the second floor, or the rift could not be finished there.
+                if (!exitSetted)
+                {
+                    var stone = nephalemPWorld.Actors.Values.OfType<DungeonStonePortal>()
+                        .FirstOrDefault(a => a.CurrentScene?.SceneSNO.Name.ToLower().Contains("exit") == true)
+                        ?? nephalemPWorld.Actors.Values.OfType<DungeonStonePortal>().FirstOrDefault();
+                    if (stone != null)
+                    {
+                        stone.LeadTo(new ResolvedPortalDestination
+                        {
+                            WorldSNO = (int)InGameClient.Game.WorldOfPortalNephalemSec,
+                            DestLevelAreaSNO = 288684,
+                            StartingPointActorTag = PrepareSecondFloor(-1)
+                        });
+                        exitSetted = true;
+                    }
+                    else
+                        Logger.Warn("Rift {0} has no way to its second floor", nephalemPWorld.SNO);
+                }
 
                 #region Activation
 
