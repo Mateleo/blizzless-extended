@@ -31,6 +31,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		void HidePortalsBehind()
 		{
+			// Always shown open (see OnReveal): what stands in it must stay usable. It hid the second-floor portal of a
+			// rift whose first floor is the Zoltun ruins tileset.
+			if (SNO == ActorSno._a2dun_zolt_random_portal_timed) return;
 			HiddenPortals = GetObjectsInRange<Portal>(10f).ToList();
 			NearestPortal = HiddenPortals.FirstOrDefault();
 			foreach (var portal in HiddenPortals)

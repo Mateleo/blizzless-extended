@@ -54,14 +54,30 @@ internal static class RiftFloorChecks
             var world = s.Game.GetWorld(first);
             var second = WorldSno.__NONE;
             ResolvedPortalDestination way = null;
+            var shown = false;
             // The rift is set up on the game loop: wait for its portals to be pointed
             s.WaitUntil(() =>
             {
                 second = s.Game.WorldOfPortalNephalemSec;
-                way = world.Actors.Values.Select(Destination).FirstOrDefault(d => d?.WorldSNO == (int)second);
+                var exit = world.Actors.Values.FirstOrDefault(a => Destination(a)?.WorldSNO == (int)second);
+                way = exit == null ? null : Destination(exit);
+                shown = exit?.Visible == true;
                 return way != null && way.StartingPointActorTag > 0;
             }, TimeSpan.FromSeconds(15));
             ok &= Scenarios.Expect(way != null, $"{first}: a portal or dungeon stone leads to the second floor ({second})");
+            // Doors hide the portals behind them when revealed: stand by the exit, as a party reaching it does
+            var exitActor = world.Actors.Values.FirstOrDefault(a => Destination(a)?.WorldSNO == (int)second);
+            if (exitActor != null)
+            {
+                var bot = s.Bots[0];
+                var near = world.NearestWalkable(exitActor.Position.X, exitActor.Position.Y, 4f, 20f) ?? exitActor.Position;
+                lock (UpdateLock.GetValue(s.Game)!)
+                    bot.Player.ChangeWorld(world, near);
+                s.WaitUntil(() => bot.Player.World == world && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
+                Thread.Sleep(1500);
+                shown = exitActor.Visible;
+            }
+            ok &= Scenarios.Expect(shown, $"{first}: the way to the second floor is shown (not hidden behind a door)");
             if (way != null)
                 ok &= Scenarios.Expect(s.Game.GetWorld(second).GetStartingPointById(way.StartingPointActorTag) != null,
                     $"{first}: it arrives at a starting point of {second} (tag {way.StartingPointActorTag})");
