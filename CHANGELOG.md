@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.4.0](#patch-140)**: rifts that can always be finished, solo or in a party, Kadala, the Mystic and Urshi fixed, and a server that starts three times faster on half the memory.
 - **[Patch 1.3.0](#patch-130)**: trade with your party, real numbers on the character sheet and hero profile, armor that protects, and the Skeleton King in Adventure Mode.
 - **[Patch 1.2.0](#patch-120)**: parties, friends and menus work natively, and Act I leads into Act II.
 - **[Patch 1.1.0](#patch-110)**: your friends list shows what each friend is doing again.
@@ -13,6 +14,52 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 1.4.0
+
+*December 12, 2026*
+
+Rifts you can always finish, crafting that does what it shows, and a lighter server. Each rift fix was found by playing rifts on two real 2.8.0 clients; the bots open a rift on all seven rift maps and check every one.
+
+## Rifts
+
+- **A first floor that ends in a dungeon stone leads to the second floor.** On the ice caves, crypt and corrupted spire maps, the stone at the end of the first floor took you back to town, so the rift couldn't be finished (#151).
+- **Clearing the last floor brings the guardian.** If you skipped most of the first floor, the bar could stop around 98% with nothing left to kill on the second. Killing the last monster of the last floor now summons the guardian (#152).
+- **The blue portals in Westmarch's fenced squares carry you through.** They did nothing, so a party that walked into one of those squares was stuck (#154).
+- On the Zoltun ruins map, an always-open gate no longer hides the portal to the second floor (#155).
+- The hexmaze no longer spawns 20 of Eirena's campaign voice-over triggers as monsters out of reach past the map's edge (#156).
+- Seven spawn-table entries named monsters that don't exist in the game data; Westmarch rifts logged errors for them (#153).
+
+## Rifts in a Party
+
+- **The guardian appears beside the party,** next to whoever finished the rift. It used to spawn at the leader's position, even when the leader was in town (#142).
+- A Greater Rift with two players ends once: the second player no longer crashes the timer or gets a second Urshi and exit portal (#142).
+- Kills on a rift's second floor count toward progress (#143).
+- Closing a rift grants the bonus experience its reward screen shows, and every member gets their own platinum and achievements (#144).
+
+## Crafting and Items
+
+- **Kadala gambles at any level.** A mystery item with no base in your level range (shoulders at level 1, an orb at 20) used to take your Blood Shards and give nothing; she now picks a base a little higher, and never charges without an item (#145).
+- Necromancer phylacteries can be gambled and drop as non-legendary items again (#146).
+- **A Mystic reroll takes off exactly what the old property gave.** Rerolling used to leave part of the old value behind for good (Thorns 260 became 26, Vitality 211 became -1), and could add a property the item already had (#148). Items made before this update keep the old behaviour, but no stat goes below zero.
+- **Urshi only upgrades a legendary gem when you have an attempt left.** She upgraded whatever the client asked for. Every upgrade still succeeds; there is no success chance as on live.
+- Soul Shards no longer drop as random magic items from level 1 (#149).
+- Opening a Horadric Cache shows the right Death's Breath and crafting material counts right away (#150).
+- Fixed a formula error that divided by zero for some item properties (#147).
+
+## Performance
+
+- **The server loads the game data in about 4 seconds instead of 13**, and uses about 770 MB after loading instead of 1.5 GB.
+- With two players idle in town, the server's memory fell from 2.6 GB to 1.6 GB.
+- Opening the first rift after a start froze the game for up to a second; it now takes about a tenth of that.
+- The server keeps only its newest 20 log folders (`[Logging] KeepSessions`, 0 keeps all). With the packet dump on, a folder grew about 330 MB per hour of play, and nothing removed them.
+
+## Tools
+
+- The debug pilot (`PilotDebug = true`) can list monsters beyond 60 units with `mr=RADIUS`.
+- New bot scenarios: `riftparty`, `riftfloors` (all seven rift maps) and `crafting` (salvage, Kadala, Mystic, Jeweler, Horadric Caches, Urshi).
 
 ---
 

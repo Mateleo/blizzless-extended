@@ -104,7 +104,8 @@ Each install makes its own login certificate (upstream shipped one shared key th
 | Campaign | Many quests can softlock | **Acts I–V, played through end to end by an autopilot bot** |
 | Loot | Ignores your class; many sets never drop | **Smart Loot, live drop table, Ancients** |
 | Kanai's Cube | Cow level only | **Reforge, Upgrade Rare, Convert Set, materials** |
-| Kadala | Doesn't gamble | **Gambles** |
+| Kadala | Doesn't gamble | **Gambles at any level** |
+| Rifts | Some maps can't be finished | **Every rift map finishes, solo or in a party** |
 | Legendary gems | Rank lost on relog | **Ranks saved; Legacy of Dreams works** |
 | Parties | Invites, trading and the profile don't work | **Native invites, trading, hero profile and character sheet** |
 | Runtime | .NET 7 (out of support) | **.NET 10** |
@@ -168,7 +169,7 @@ Every change is in the [patch notes](CHANGELOG.md).
 | **OS** | Linux, Windows 10/11, or anything with Docker | same |
 | **Software** | Docker, **or** the .NET 10 SDK + PostgreSQL | same |
 
-With a game running, the server uses about 2.5 GB of RAM.
+With a game running, the server uses about 1.6 GB of RAM, and it loads the game data in about 4 seconds.
 
 ## 🚀 Get playing
 
