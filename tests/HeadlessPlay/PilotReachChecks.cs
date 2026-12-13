@@ -72,6 +72,7 @@ internal static class PilotReachChecks
                 continue;
             }
             var world = s.Game.GetWorld(first);
+            s.WaitUntil(() => s.Game.ActiveNephalemPortal, TimeSpan.FromSeconds(20)); // the portal opens 3.5 s later
             lock (UpdateLock.GetValue(s.Game)!)
                 bot.Player.ChangeWorld(world, world.GetStartingPointById(Player.RiftEntryPoint(world)));
             s.WaitUntil(() => bot.Player.World == world && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
@@ -80,6 +81,9 @@ internal static class PilotReachChecks
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var state = Pilot(bot, "mr=5000&reach=1");
             var ms = watch.ElapsedMilliseconds;
+            var rift = state.GetProperty("rift");
+            ok &= Scenarios.Expect(rift.GetProperty("open").GetBoolean() && !rift.GetProperty("guardian").GetBoolean(),
+                $"{first}: the state shows the open rift ({rift})");
             var reach = state.GetProperty("reach");
             int cells = reach.GetProperty("cells").GetInt32(), total = reach.GetProperty("monsters").GetInt32(),
                 unreachable = reach.GetProperty("unreachable").GetInt32();

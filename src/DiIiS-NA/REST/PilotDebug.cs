@@ -51,6 +51,9 @@ namespace DiIiS_NA.REST
 			var pos = player.Position;
 			var sb = new StringBuilder("{");
 			sb.Append($"\"quest\":{game.CurrentQuest},\"step\":{game.CurrentStep},\"act\":{game.CurrentAct},");
+			// the game's Nephalem Rift: open, kill progress (out of 650), guardian due / killed
+			sb.Append($"\"rift\":{{\"open\":{B(game.ActiveNephalemPortal)},\"greater\":{B(game.NephalemGreater)},\"progress\":{F(game.ActiveNephalemProgress)}," +
+				$"\"guardian\":{B(game.ActiveNephalemKilledMobs)},\"guardianKilled\":{B(game.ActiveNephalemKilledBoss)}}},");
 			sb.Append("\"triggers\":[");
 			sb.Append(string.Join(",", game.QuestProgress.QuestTriggers.ToArray().Select(t =>
 				$"{{\"type\":\"{t.Value.TriggerType}\",\"key\":{t.Key},\"counter\":{t.Value.Counter},\"count\":{t.Value.Count}," +
