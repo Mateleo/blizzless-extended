@@ -15,10 +15,10 @@ namespace HeadlessPlay;
 /// </summary>
 internal static class RiftPartyChecks
 {
-    static readonly FieldInfo UpdateLock = typeof(Game).GetField("_updateLock", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    internal static readonly FieldInfo UpdateLock = typeof(Game).GetField("_updateLock", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
     /// <summary>Kill monsters of the world under the game's update lock, as the game loop would see a kill.</summary>
-    static void KillUntil(Session s, World world, Func<bool> done, Func<Monster, bool> which)
+    internal static void KillUntil(Session s, World world, Func<bool> done, Func<Monster, bool> which)
     {
         for (var round = 0; round < 3000 && !done(); round++)
         {
@@ -58,6 +58,7 @@ internal static class RiftPartyChecks
             s.JoinAll(TimeSpan.FromSeconds(90));
             var leader = s.Bots[0];
             var member = s.Bots[1];
+            foreach (var b in s.Bots) EndgameChecks.LevelTo(b.Player, 70);
             leader.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = -1, Field1 = false });
             if (!Enter(s, member, ActorSno._x1_openworld_lootrunportal, "normal rift"))
                 return false;
@@ -102,6 +103,8 @@ internal static class RiftPartyChecks
                 lock (UpdateLock.GetValue(s.Game)!) boss.Kill(null, false);
                 ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.ActiveNephalemKilledBoss, TimeSpan.FromSeconds(5)), "normal rift: the guardian died");
 
+                ok &= Scenarios.Expect(s.WaitUntil(() => s.Bots.All(b => b.Toon.GameAccount.BigPortalKey == 1), TimeSpan.FromSeconds(4)),
+                    "the normal guardian grants each level 70 hero a keystone");
                 // Orek's closing words reward every party member with the gold and experience the rift screen shows.
                 var wallets = s.Bots.Select(b => (b.Player.Inventory.GetGoldAmount(), b.Player.Level, b.Player.ExperienceNext)).ToArray();
                 lock (UpdateLock.GetValue(s.Game)!) leader.Player.Conversations.StartConversation(340878);
@@ -124,6 +127,11 @@ internal static class RiftPartyChecks
         using (var s = new Session(o, HostSetup.EnsureToons(o, 2, $"gr{Guid.NewGuid():N}"), act: 3000))
         {
             s.JoinAll(TimeSpan.FromSeconds(90));
+            foreach (var b in s.Bots)
+            {
+                EndgameChecks.LevelTo(b.Player, 70);
+                b.Toon.GameAccount.BigPortalKey = 1;
+            }
             s.Bots[0].Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = 1, Field1 = false });
             foreach (var bot in s.Bots)
                 if (!Enter(s, bot, ActorSno._x1_openworld_tiered_rifts_portal, "greater rift"))

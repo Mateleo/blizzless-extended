@@ -551,7 +551,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				specification.SNOPresetWorld = (int)World.SNO;
 			}
 
-			if (World.Game.NephalemGreater && World.SNO.IsDungeon())
+			if (World.Game.InGreaterRift(World))
 				specification.SNOLevelAreas[0] = 332339;
 
 			switch (World.SNO)

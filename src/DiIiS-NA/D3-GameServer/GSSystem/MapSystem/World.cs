@@ -839,7 +839,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				if (toonClass == ToonClass.Unknown && type == null)
 					toonClass = ItemGenerator.SmartLootClass(player);
 				var item = ItemGenerator.GenerateRandomEquip(player, level, forceQuality, forceQuality, type: type,
-					ownerClass: toonClass, canBeUnidentified: canBeUnidentified, torment: Game.Difficulty >= 4 || Game.NephalemGreater);
+					ownerClass: toonClass, canBeUnidentified: canBeUnidentified, torment: Game.Difficulty >= 4 || Game.InGreaterRift(this));
 				if (item == null) return null;
 				player.GroundItems[item.GlobalID] = item;
 				DropItem(source, null, item);

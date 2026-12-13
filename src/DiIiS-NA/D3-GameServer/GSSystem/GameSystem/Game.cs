@@ -77,7 +77,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public WorldSno WorldOfPortalNephalemSec = WorldSno.__NONE;
 		public int NephalemGreaterLevel = -1;
 		public bool NephalemGreater = false;
-		public bool NephalemBuff = false;
+		public static List<GameBalance.TieredLootRunLevelTable> GreaterRiftLevels =>
+			((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][380479].Data).TieredLootRunLevelTables;
+		public GameBalance.TieredLootRunLevelTable GreaterRiftRow => NephalemGreater ? GreaterRiftLevels[NephalemGreaterLevel] : null;
+		public bool InGreaterRift(World world) => NephalemGreater && world.SNO == WorldOfPortalNephalem;
+		public bool GreaterRiftTimed;
+		public bool UrshiVisited;
+		public long[] RiftHeroes = new long[PlayerSlots];
 		public bool ActiveNephalemPortal = false;
 		public bool ActiveNephalemTimer = false;
 		public float ActiveNephalemProgress = 0f;
@@ -788,7 +794,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 								OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 								OpenWorldBonusAct = -1, //OpenWorldBonusAct
 								SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
-								LootRunOpen = GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
+								LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
 								OpenLootRunLevel = 0, //OpenLootRunLevel
 								LootRunBossDead = 0, //LootRunBossDead
 								HunterPlayerIdx = 0, //HunterPlayerIdx
@@ -863,6 +869,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					Empty = false;
 					joinedPlayer.SendLastWaypointLevelArea();
 
+					if (!ActiveNephalemPortal)
 					foreach (var portal in StartingWorld.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
 						         ActorSno._x1_openworld_tiered_rifts_portal,
 						         ActorSno._x1_openworld_tiered_rifts_challenge_portal))
@@ -1283,7 +1290,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 						OpenWorldBonusAct = -1, //OpenWorldBonusAct
 						SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
-						LootRunOpen = GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
+						LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
 						OpenLootRunLevel = 0, //OpenLootRunLevel
 						LootRunBossDead = 0, //LootRunBossDead
 						HunterPlayerIdx = 0, //HunterPlayerIdx

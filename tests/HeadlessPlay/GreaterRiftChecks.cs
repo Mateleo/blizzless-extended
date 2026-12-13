@@ -1,0 +1,118 @@
+using DiIiS_NA.Core.MPQ;
+using DiIiS_NA.Core.MPQ.FileFormats;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
+using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
+
+namespace HeadlessPlay;
+
+internal static class GreaterRiftChecks
+{
+    static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+    public static bool Run(Options o) => Clear(o, 1, 13, true) & Clear(o, 2, 12, false) & Clear(o, 1, 1, false, expired: true);
+
+    static bool Clear(Options o, int size, int tier, bool empower, bool expired = false)
+    {
+        var label = $"GR{tier} x{size}";
+        using var s = new Session(o, HostSetup.EnsureToons(o, size, $"tier{Guid.NewGuid():N}"), act: 3000, difficulty: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var game = s.Game;
+        var gate = RiftPartyChecks.UpdateLock.GetValue(game)!;
+        var leader = s.Bot0;
+        var hub = leader.Player.World;
+        var ok = true;
+        void Open(int field) => leader.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = field });
+
+        foreach (var bot in s.Bots)
+        {
+            if (expired) EndgameChecks.LevelTo(bot.Player, 70);
+            else AutoplayGear.Equip(s, bot, 70);
+            bot.Player.Attributes[GameAttributes.God] = true;
+        }
+        leader.Toon.GameAccount.BigPortalKey = size == 1 ? 0 : 1;
+        Open(tier - 1);
+        ok &= Scenarios.Expect(!s.WaitUntil(() => game.ActiveNephalemPortal, TimeSpan.FromMilliseconds(400)) &&
+            leader.Toon.GameAccount.BigPortalKey == size - 1, $"{label} rejects a missing key without charging anyone");
+        foreach (var bot in s.Bots) bot.Toon.GameAccount.BigPortalKey = 1;
+        var row = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][380479].Data).TieredLootRunLevelTables[tier - 1];
+        if (empower) leader.Player.Inventory.AddGoldAmount((int)row.EmpowerCost);
+        var gold = leader.Player.Inventory.GetGoldAmount();
+        Open((tier - 1) | (empower ? 1 << 30 : 0));
+        foreach (var bot in s.Bots)
+            if (!RiftPartyChecks.Enter(s, bot, ActorSno._x1_openworld_tiered_rifts_portal, label)) return false;
+        var rift = leader.Player.World;
+        ok &= Scenarios.Expect(s.Bots.All(b => b.Toon.GameAccount.BigPortalKey == 0) &&
+            gold - leader.Player.Inventory.GetGoldAmount() == (empower ? row.EmpowerCost : 0),
+            $"{label} one key per hero, empowerment cost {gold - leader.Player.Inventory.GetGoldAmount()}");
+        ok &= Scenarios.Expect(s.WaitUntil(() => game.TiredRiftTimer?.Running == true && s.Bots.All(b =>
+            b.Client.Inbox.OfType<GameSyncedDataMessage>().Any(m => m.SyncedData.LootRunOpen == tier - 1) &&
+            b.Client.Inbox.OfType<TimedEventStartedMessage>().Any(m => m.Event.ExpirationTime == game.TiredRiftTimer.TimeoutTick &&
+                Math.Abs((m.Event.ExpirationTime - m.Event.StartTime) * game.UpdateFrequency / (1000f * game.TickRate) - 900) < 1)), Wait),
+            $"{label} participants received the selected tier and one 15-minute clock");
+
+        var stats = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data).MonsterLevel[70];
+        var sample = new Monster(rift, ActorSno._zombie_a, new TagMap());
+        var roll = sample.Attributes[GameAttributes.Hitpoints_Max] / (row.HPMod * sample.HpMultiplier);
+        var adjustment = sample.Attributes[GameAttributes.Damage_Weapon_Min, 0] / (row.DmgMod * sample.DmgMultiplier * stats.Dmg);
+        ok &= Scenarios.Expect(rift.Monsters.Any(m => m.Visible && m.Attributes[GameAttributes.Level] == 70) &&
+            roll >= stats.HPMin * .9999f && roll <= (stats.HPMin + stats.HPDelta) * 1.0001f && Math.Abs(adjustment - (1 + .1 * Math.Log10(71))) < .001,
+            $"{label} populated at 70, HP x{row.HPMod} roll {roll}, damage x{row.DmgMod} adjustment {adjustment}");
+
+        if (expired) game.TiredRiftTimer.TimeoutTick = game.TickCounter - 60;
+        if (size > 1) s.Bots[1].Player.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 1;
+        // Accelerate the short runs, leaving the full kill-by-kill clear to the solo run and riftparty.
+        if (size > 1 || expired) game.ActiveNephalemProgress = 648;
+        RiftPartyChecks.KillUntil(s, rift, () => game.ActiveNephalemKilledMobs, m => !m.Attributes[GameAttributes.Is_Loot_Run_Boss]);
+        var boss = rift.Monsters.SingleOrDefault(m => !m.Dead && m.Attributes[GameAttributes.Is_Loot_Run_Boss]);
+        if (!Scenarios.Expect(boss != null && game.ActiveNephalemProgress > 650, $"{label} guardian at progress {game.ActiveNephalemProgress}")) return false;
+        lock (gate) boss.Kill(null, false);
+        var urshi = rift.GetActorsBySNO(ActorSno._p1_lr_tieredrift_nephalem).SingleOrDefault();
+        ok &= Scenarios.Expect(game.TiredRiftTimer == null && (urshi != null) == !expired, $"{label} clock stopped, Urshi present = {urshi != null}");
+        foreach (var bot in s.Bots)
+        {
+            var p = bot.Player;
+            var attempts = p.Attributes[GameAttributes.Jewel_Upgrades_Max] + p.Attributes[GameAttributes.Jewel_Upgrades_Bonus];
+            var gem = p.GroundItems.Values.FirstOrDefault(i => i.Attributes.Contains(GameAttributes.Jewel_Rank));
+            ok &= Scenarios.Expect(gem != null && bot.Toon.GameAccount.BigPortalKey == 0 &&
+                attempts == (expired ? 0 : 3 + (bot.Index == 0 ? 1 : 0) + (empower ? 1 : 0)),
+                $"{label} bot{bot.Index} gem {gem?.ItemDefinition.Name}, {attempts} attempts, no key refund");
+            if (expired || gem == null || urshi == null) continue;
+            if (!s.WaitUntil(() => urshi.TryGetDynamicID(p, out _), Wait)) return Scenarios.Expect(false, "Urshi revealed");
+            bot.Use(-1, urshi);
+            if (!Scenarios.Expect(s.WaitUntil(() => p.SelectedNPC == urshi, Wait), "Urshi selected")) return false;
+            bot.Client.Send(new CraftInteractionMessage());
+            ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.Inbox.OfType<ANNDataMessage>().Any(m =>
+                m.Id == (int)Opcodes.OpenArtisanWindowMessage && m.ActorID == urshi.DynamicID(p)), Wait), "Urshi window opened");
+            lock (gate) p.Inventory.PickUp(gem);
+            ok &= UrshiChecks.Upgrade(s, bot, gem, true);
+        }
+        foreach (var bot in s.Bots)
+        {
+            lock (gate) bot.Player.ChangeWorld(hub, hub.GetStartingPointById(24) ?? hub.StartingPoints.First());
+            if (!s.WaitUntil(() => bot.InWorld && bot.Player.World == hub, Wait)) return Scenarios.Expect(false, "return to town");
+        }
+        var wallets = s.Bots.Select(b => (b.Player.Inventory.GetGoldAmount(), b.Player.ExperienceNext)).ToArray();
+        lock (gate) leader.Player.Conversations.StartConversation(340878);
+        if (!Scenarios.Expect(s.WaitUntil(() => !game.ActiveNephalemPortal && !game.NephalemGreater, TimeSpan.FromSeconds(45)), $"{label} Orek closed the rift")) return false;
+        foreach (var bot in s.Bots)
+        {
+            var p = bot.Player;
+            var (initialGold, xp) = wallets[bot.Index];
+            var blob = bot.Client.Inbox.OfType<GenericBlobMessage>().LastOrDefault(m => m.Id == (int)Opcodes.RiftEndScreenInfoBlobMessage);
+            var info = blob == null ? null : D3.GameMessage.RiftEndScreenInfo.ParseFrom(blob.Data);
+            ok &= Scenarios.Expect(info?.RiftTier == tier && info.Success == !expired && info.ParticipantGameAccountsCount == size &&
+                p.Inventory.GetGoldAmount() - initialGold == info.GoldReward && xp - p.ExperienceNext == info.XpReward &&
+                p.Attributes[GameAttributes.Jewel_Upgrades_Max] == 0,
+                $"{label} bot{bot.Index} screen success={info?.Success}, paid {p.Inventory.GetGoldAmount() - initialGold} gold, {xp - p.ExperienceNext} XP");
+        }
+        return ok;
+    }
+}

@@ -14,16 +14,17 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 		public Nephalem(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = 0;
+			Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = world.Game.NephalemGreaterLevel;
 			//this.Attributes[GameAttribute.Conversation_Icon] = 2;
 			//this.ForceConversationSNO = 
 		}
 
 		public override void OnCraft(Player player)
 		{
-			if (World.Game.ActiveNephalemKilledBoss == true)
+			if (!World.Game.GreaterRiftTimed || !World.Game.ActiveNephalemKilledBoss) return;
+			if (!World.Game.UrshiVisited)
 			{
-				World.Game.ActiveNephalemKilledBoss = false;
+				World.Game.UrshiVisited = true;
 				foreach (var plr in World.Game.Players.Values)
 				{
 					plr.InGameClient.SendMessage(new QuestCounterMessage()

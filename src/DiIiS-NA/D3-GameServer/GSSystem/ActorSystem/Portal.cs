@@ -1413,10 +1413,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			// the one the hero came in by.
 			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && World.PrevLocation is { } back && back.WorldSNO != (int)WorldSno.__NONE)
 				Destination = back;
-			if (Destination.WorldSNO == (int)World.Game.WorldOfPortalNephalemSec)
-			{
-				Destination.StartingPointActorTag = 172;
-			}
+			if (World.Game.NephalemGreater && Destination.WorldSNO == (int)World.Game.WorldOfPortalNephalem &&
+			    !World.Game.RiftHeroes.Contains((long)player.Toon.PersistentID)) return;
 			var doors = GetActorsInRange<Door>(10f).Where(d => d.Visible);
 			if (SNO == ActorSno._p2_totallynotacowlevel_portal && Destination.WorldSNO != (int)WorldSno.p2_totallynotacowlevel)
 			{
@@ -1458,6 +1456,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			} 
 			else if (Destination.DestLevelAreaSNO == 288482 && World.Game.ActiveNephalemTimer == false && World.Game.NephalemGreater == true)
 			{
+				World.Game.TiredRiftTimer = new TickerSystem.SecondsTickTimer(World.Game, 900.0f);
 				foreach (var plr in World.Game.Players.Values)
 				{
 					plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.SimpleMessage92) { });
@@ -1468,7 +1467,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						{
 							snoTimedEvent = 0x0005D6EA,
 							StartTime = World.Game.TickCounter,
-							ExpirationTime = World.Game.TickCounter + 54000,
+							ExpirationTime = World.Game.TiredRiftTimer.TimeoutTick,
 							ArtificiallyElapsedTime = 0
 						}
 					});
@@ -1480,8 +1479,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 				World.Game.ActiveNephalemTimer = true;
 				player.StartConversation(world, 0x0005099E);
-				if (World.Game.TiredRiftTimer == null)
-					World.Game.TiredRiftTimer = new TickerSystem.SecondsTickTimer(World.Game, 900.0f);
+
 
 			}
 

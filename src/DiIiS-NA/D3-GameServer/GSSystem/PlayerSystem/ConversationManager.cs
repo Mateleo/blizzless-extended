@@ -362,13 +362,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 			else if (SNOId == 340878)
 			{
-				foreach (var plr in player.InGameClient.Game.Players.Values)
+				var game = player.World.Game;
+				if (!game.ActiveNephalemPortal || !game.ActiveNephalemKilledBoss) return;
+				game.ActiveNephalemKilledBoss = false;
+				var participants = game.Players.Values.Where(p => !game.NephalemGreater ||
+					game.RiftHeroes.Contains((long)p.Toon.PersistentID)).ToArray();
+				foreach (var plr in participants)
 				{
 					if (player.InGameClient.Game.NephalemGreater)
 					{
 						plr.Attributes[GameAttributes.Jewel_Upgrades_Max] = 0;
 						plr.Attributes[GameAttributes.Jewel_Upgrades_Bonus] = 0;
 						plr.Attributes[GameAttributes.Jewel_Upgrades_Used] = 0;
+						plr.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = -1;
+						plr.Attributes[GameAttributes.Participating_In_Tiered_Loot_Run] = false;
+						plr.Attributes.BroadcastChangedIfRevealed();
 
 						plr.InGameClient.SendMessage(new QuestCounterMessage()
 						{
@@ -399,12 +407,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						plr.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.RiftEndScreenInfoBlobMessage)
 						{
 							Data = D3.GameMessage.RiftEndScreenInfo.CreateBuilder()
-								.SetNewPersonalBest(true)
-								.SetSuccess(true)
+								.SetNewPersonalBest(false)
+								.SetSuccess(game.GreaterRiftTimed)
 								.SetIsFromCheat(false)
 								.SetRiftTier(plr.InGameClient.Game.NephalemGreaterLevel + 1)
-								.AddParticipantGameAccounts(D3.OnlineService.GameAccountHandle.CreateBuilder()
-									.SetId((uint)plr.Toon.GameAccount.BnetEntityId.Low).SetProgram(17459).SetRegion(1))
+								.AddRangeParticipantGameAccounts(participants.Select(p => D3.OnlineService.GameAccountHandle.CreateBuilder()
+									.SetId((uint)p.Toon.GameAccount.BnetEntityId.Low).SetProgram(17459).SetRegion(1).Build()))
 								.SetGoldReward(5000 * plr.Level)
 								.SetXpReward(50000 * (long)plr.Level)
 								.SetCompletionTimeMs(900 * 1000 - plr.InGameClient.Game.LastTieredRiftTimeout * 1000)
@@ -495,7 +503,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				}
 
 
-				player.InGameClient.Game.ActiveNephalemKilledBoss = false;
+				game.NephalemGreater = false;
+				game.NephalemGreaterLevel = -1;
+				Array.Clear(game.RiftHeroes);
+				foreach (var member in participants) member.SendRiftState();
 				player.InGameClient.Game.ActiveNephalemKilledMobs = false;
 				player.InGameClient.Game.ActiveNephalemPortal = false;
 				player.InGameClient.Game.ActiveNephalemTimer = false;

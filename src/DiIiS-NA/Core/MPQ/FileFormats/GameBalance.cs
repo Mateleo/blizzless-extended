@@ -576,7 +576,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             /// 2.8.0 records are 1408 bytes: 32 bytes were added after I38 and the jewel fields at the end were
             /// reworked. Fields are read at their 2.8.0 offsets, matched to 2.7.4 by type and order.
             /// Attribute1 contains the per-rank increase and the secondary jewel effect. Later fields other than
-            /// the secondary unlock rank remain unmapped.
+            /// the secondary unlock rank and the maximum gem rank remain unmapped.
             /// </summary>
             private void ReadTail280(Stream stream, long start)
             {
@@ -2341,33 +2341,33 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class TieredLootRunLevelTable : ISerializableData
         {
-            public float F0 { get; private set; }
-            public float F1 { get; private set; }
+            public float HPMod { get; private set; }
+            public float DmgMod { get; private set; }
             public float F2 { get; private set; }
             public float F3 { get; private set; }
             public float F4 { get; private set; }
             public float F5 { get; private set; }
             public float F6 { get; private set; }
             public float F7 { get; private set; }
-            public int I0 { get; private set; }
+            public int UpgradeAttempts { get; private set; }
             public int I1 { get; private set; }
-            public long L0 { get; private set; }
+            public long EmpowerCost { get; private set; }
             public float F8 { get; private set; }
             public float F9 { get; private set; }
 
             public void Read(Stream stream)
             {
-                F0 = stream.ReadValueF32();
-                F1 = stream.ReadValueF32();
+                HPMod = stream.ReadValueF32();
+                DmgMod = stream.ReadValueF32();
                 F2 = stream.ReadValueF32();
                 F3 = stream.ReadValueF32();
                 F4 = stream.ReadValueF32();
                 F5 = stream.ReadValueF32();
                 F6 = stream.ReadValueF32();
                 F7 = stream.ReadValueF32();
-                I0 = stream.ReadValueS32();
+                UpgradeAttempts = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
-                L0 = stream.ReadValueS64();
+                EmpowerCost = stream.ReadValueS64();
                 F8 = stream.ReadValueF32();
                 F9 = stream.ReadValueF32();
             }

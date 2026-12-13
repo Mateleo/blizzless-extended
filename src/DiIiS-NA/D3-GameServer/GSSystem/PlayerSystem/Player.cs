@@ -1894,15 +1894,33 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return (entrance ?? points.FirstOrDefault())?.TargetId ?? 172;
     }
 
+    public void SendRiftState()
+    {
+        var game = World.Game;
+        InGameClient.SendMessage(new GameSyncedDataMessage
+        {
+            SyncedData = new GameSyncedData
+            {
+                GameSyncedFlags = 6, Act = 3000, InitialMonsterLevel = game.InitialMonsterLevel,
+                MonsterLevel = 0x64E4425E, RandomWeatherSeed = game.WeatherSeed,
+                OpenWorldMode = -1, OpenWorldModeAct = -1, OpenWorldModeParam = -1,
+                OpenWorldTransitionTime = 100, OpenWorldDefaultAct = 100, OpenWorldBonusAct = -1,
+                SNODungeonFinderLevelArea = 1, LootRunOpen = game.NephalemGreaterLevel,
+                LootRunBossActive = -1, TieredLootRunFailed = game.NephalemGreater && game.ActiveNephalemKilledBoss && !game.GreaterRiftTimed ? 1 : 0,
+                TeamWins = new int[2], TeamScore = new int[2], PVPGameResult = new int[2],
+                TiredRiftPaticipatingHeroID = game.RiftHeroes
+            }
+        });
+    }
+
+    public bool EmpoweredRift { get; private set; }
+
     public void OpenNephalem(GameClient client, RiftStartAcceptedMessage message)
     {
-        //396751 - X1_OpenWorld_Tiered_Rifts_Portal - Великий портал
-        //345935 - X1_OpenWorld_LootRunPortal - Обычные порталы
-        //408511 - X1_OpenWorld_Tiered_Rifts_Challenge_Portal
+        var game = World.Game;
+        if (game.ActiveNephalemPortal || game.CurrentAct != 3000 ||
+            World.GetActorBySNO(ActorSno._x1_openworld_lootrunobelisk_b) == null) return;
 
-        //1073741824 - Первый уровень Великого бафнутого
-        //0 - Первый уровень Великого
-        //
         var activated = false;
         var newTagMap = new TagMap();
         World nephalemPWorld = null;
@@ -2097,45 +2115,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         plr.InGameClient.Game.ActiveNephalemPortal = true;
                         plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
 
-                        plr.InGameClient.SendMessage(new GameSyncedDataMessage
-                        {
-                            SyncedData = new GameSyncedData
-                            {
-                                GameSyncedFlags = 6,
-                                Act = 3000, //act id
-                                InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-                                MonsterLevel = 0x64E4425E, //MonsterLevel
-                                RandomWeatherSeed = InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-                                OpenWorldMode = -1, //OpenWorldMode
-                                OpenWorldModeAct = -1, //OpenWorldModeAct
-                                OpenWorldModeParam = -1, //OpenWorldModeParam
-                                OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
-                                OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
-                                OpenWorldBonusAct = -1, //OpenWorldBonusAct
-                                SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
-                                LootRunOpen = -1, //LootRunOpen //0 - Великий Портал
-                                OpenLootRunLevel = 0, //OpenLootRunLevel
-                                LootRunBossDead = 0, //LootRunBossDead
-                                HunterPlayerIdx = 0, //HunterPlayerIdx
-                                LootRunBossActive = -1, //LootRunBossActive
-                                TieredLootRunFailed = 0, //TieredLootRunFailed
-                                LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
-                                SetDungeonActive = 0, //SetDungeonActive
-                                Pregame = 0, //Pregame
-                                PregameEnd = 0, //PregameEnd
-                                RoundStart = 0, //RoundStart
-                                RoundEnd = 0, //RoundEnd
-                                PVPGameOver = 0x0, //PVPGameOver
-                                field_v273 = 0x0,
-                                TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-                                TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-                                PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
-                                PartyGuideHeroId =
-                                    0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)this.Players.Values.First().Toon.PersistentID }
-                                TiredRiftPaticipatingHeroID =
-                                    new long[] { 0x0, 0x0, 0x0, 0x0 } //TiredRiftPaticipatingHeroID
-                            }
-                        });
+                        plr.SendRiftState();
                     }
                 });
 
@@ -2149,23 +2129,52 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             #region Великий портал
 
             default:
-                InGameClient.Game.NephalemGreaterLevel = message.Field0;
-
-                Logger.Debug("Calling Nephalem Portal (Level: {0})", message.Field0);
-                activated = false;
+                // Field0 is zero based. Bit 30 marks an empowered entry (GR1 = 0x40000000).
+                const int empowered = 1 << 30;
+                var tier = message.Field0 & ~empowered;
+                var party = game.Players.Values.ToArray();
+                if (tier < 0 || tier >= Game.GreaterRiftLevels.Count ||
+                    party.Any(p => p.Level < Program.MAX_LEVEL || p.Toon.GameAccount.BigPortalKey <= 0)) return;
+                var cost = (message.Field0 & empowered) == 0 ? 0 : checked((int)Game.GreaterRiftLevels[tier].EmpowerCost);
+                if (cost > Inventory.GetGoldAmount()) return;
+                game.NephalemGreaterLevel = tier;
+                game.GreaterRiftTimed = false;
+                game.UrshiVisited = false;
+                game.WorldOfPortalNephalemSec = WorldSno.__NONE;
+                game.RiftHeroes = new long[Game.PlayerSlots];
+                Logger.Debug("Calling Nephalem Portal (Level: {0})", tier + 1);
                 foreach (var oldp in World.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
                              ActorSno._x1_openworld_tiered_rifts_portal)) oldp.Destroy();
 
                 InGameClient.Game.ActiveNephalemPortal = true;
                 InGameClient.Game.NephalemGreater = true;
-                //disable banner while greater is active enable once boss is killed or portal is closed /advocaite
-                Attributes[GameAttributes.Banner_Usable] = false;
                 map = maps.PickRandom();
                 newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0)); //World
                 newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
                 InGameClient.Game.WorldOfPortalNephalem = map;
 
-                nephalemPWorld = InGameClient.Game.GetWorld(map);
+                // A previously cleared tileset is cached by SNO. Reusing it would give an empty rift.
+                if (game.WorldExists(map)) game.RemoveWorld(game.GetWorld(map));
+                nephalemPWorld = game.GetWorld(map);
+                if (nephalemPWorld == null || !nephalemPWorld.StartingPoints.Any())
+                {
+                    game.ActiveNephalemPortal = game.NephalemGreater = false;
+                    game.NephalemGreaterLevel = -1;
+                    return;
+                }
+                foreach (var member in party)
+                {
+                    game.RiftHeroes[member.PlayerIndex] = (long)member.Toon.PersistentID;
+                    member.Toon.GameAccount.BigPortalKey--;
+                    member.Inventory.UpdateCurrencies();
+                    member.Attributes[GameAttributes.Banner_Usable] = false;
+                    member.Attributes[GameAttributes.Participating_In_Tiered_Loot_Run] = true;
+                    member.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = tier;
+                    member.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
+                    member.EmpoweredRift = member == this && cost > 0;
+                    member.Attributes.BroadcastChangedIfRevealed();
+                }
+                if (cost > 0) Inventory.RemoveGoldAmount(cost);
                 newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
                 foreach (var actor in nephalemPWorld.Actors.Values)
                     if (actor is Portal portal1)
@@ -2217,7 +2226,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                     //this.ChangeWorld(NephalemPWorld, NephalemPWorld.GetStartingPointById(172).Position);
 
-                    foreach (var plr in InGameClient.Game.Players.Values)
+                    foreach (var plr in party)
                     {
                         plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
                         plr.InGameClient.SendMessage(new QuestUpdateMessage()
@@ -2244,52 +2253,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             DisplayButton = true,
                             Failed = false
                         });
-                        plr.InGameClient.SendMessage(new GameSyncedDataMessage
-                        {
-                            SyncedData = new GameSyncedData
-                            {
-                                GameSyncedFlags = 6,
-                                Act = 3000, //act id
-                                InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-                                MonsterLevel = 0x64E4425E, //MonsterLevel
-                                RandomWeatherSeed = InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-                                OpenWorldMode = -1, //OpenWorldMode
-                                OpenWorldModeAct = -1, //OpenWorldModeAct
-                                OpenWorldModeParam = -1, //OpenWorldModeParam
-                                OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
-                                OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
-                                OpenWorldBonusAct = -1, //OpenWorldBonusAct
-                                SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
-                                LootRunOpen = 44, //LootRunOpen //0 - Великий Портал
-                                OpenLootRunLevel = 0, //OpenLootRunLevel
-                                LootRunBossDead = 0, //LootRunBossDead
-                                HunterPlayerIdx = 0, //HunterPlayerIdx
-                                LootRunBossActive = -1, //LootRunBossActive
-                                TieredLootRunFailed = 0, //TieredLootRunFailed
-                                LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
-                                SetDungeonActive = 0, //SetDungeonActive
-                                Pregame = 0, //Pregame
-                                PregameEnd = 0, //PregameEnd
-                                RoundStart = 0, //RoundStart
-                                RoundEnd = 0, //RoundEnd
-                                PVPGameOver = 0x0, //PVPGameOver
-                                field_v273 = 0x0,
-                                TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-                                TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-                                PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
-                                PartyGuideHeroId =
-                                    0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)this.Players.Values.First().Toon.PersistentID }
-                                TiredRiftPaticipatingHeroID =
-                                    new long[] { 0x0, 0x0, 0x0, 0x0 } //TiredRiftPaticipatingHeroID
-                            }
-                        });
+                        plr.SendRiftState();
                         plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
                         {
                             Field0 = 0x3E0FC64C
                         });
                         plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
                         {
-                            Field0 = 1
+                            Field0 = party.Length
                         });
                         plr.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
                         {
@@ -2299,7 +2270,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         {
                             Field0 = -1
                         });
-                        plr.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
                     }
                 });
 

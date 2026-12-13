@@ -61,6 +61,7 @@ public static class Scenarios
         ["crafting"] = CraftingChecks.Run,
         ["kadala70"] = EndgameChecks.Kadala70,
         ["urshi"] = UrshiChecks.Run,
+        ["greaterrift"] = GreaterRiftChecks.Run,
         ["difficulties"] = DifficultyChecks.Run,
         ["paragon"] = EndgameChecks.Paragon,
         ["autoplay"] = Autopilot.Run,
