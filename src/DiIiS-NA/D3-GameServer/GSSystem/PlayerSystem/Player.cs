@@ -5453,11 +5453,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Alt_Experience_Next_Hi] = (int)(remaining >> 32);
     }
 
-    public void UpdateExp(int addedExp)
+    public void UpdateExp(long addedExp)
     {
         lock (_XPlock)
         {
-            if (Dead) return;
+            if (Dead || addedExp <= 0) return;
             long award = addedExp;
             if (World.Game.IsHardcore && Level >= Program.MAX_LEVEL)
                 award *= 5;
@@ -5484,6 +5484,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     Toon.ParagonLevelUp();
                     ParagonLevelUp();
                     Attributes[GameAttributes.Alt_Level] = ParagonLevel;
+                    var category = ParagonLevel > 800 ? 0 : (ParagonLevel - 1) % 4;
+                    Attributes[GameAttributes.Paragon_Bonus_Points_Available, category]++;
                     InGameClient.SendMessage(new ParagonLevel()
                     {
                         PlayerIndex = PlayerIndex,
@@ -5569,7 +5571,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 // At the cap, join the account's existing Paragon progress and carry any surplus XP.
                 remaining += Level == Program.MAX_LEVEL ? Toon.ParagonExperienceNext : LevelBorders[Level];
-                if (Level < Program.MAX_LEVEL)
+                if (Level < Program.MAX_LEVEL && remaining > 0)
                     Toon.ExperienceNext = remaining;
 
                 // 4 main attributes are incremented according to class

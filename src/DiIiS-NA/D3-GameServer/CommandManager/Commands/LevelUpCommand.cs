@@ -1,6 +1,4 @@
-﻿using DiIiS_NA.GameServer.MessageSystem;
-using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect;
-using DiIiS_NA.LoginServer.AccountsSystem;
+﻿using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.LoginServer.Battle;
 
 namespace DiIiS_NA.GameServer.CommandManager;
@@ -25,19 +23,8 @@ public class LevelUpCommand : CommandGroup
             if (!int.TryParse(@params[0], out amount) || amount < 1)
                 return "Invalid amount of levels.";
 
-        for (var i = 0; i < amount; i++)
-            if (player.Level >= 70)
-            {
-                player.UpdateExp((int)player.Attributes[GameAttributes.Alt_Experience_Next_Lo]);
-                player.PlayEffect(Effect.ParagonLevelUp, null, false);
-                player.World.PowerManager.RunPower(player, 252038);
-            }
-            else
-            {
-                player.UpdateExp((int)player.Attributes[GameAttributes.Experience_Next_Lo]);
-                player.PlayEffect(Effect.LevelUp, null, false);
-                player.World.PowerManager.RunPower(player, 85954);
-            }
+        for (var i = 0; i < amount && player.ExperienceNext > 0; i++)
+            player.UpdateExp(player.ExperienceNext);
 
         player.Toon.GameAccount.NotifyUpdate();
         return player.Level >= 70 ? $"New paragon level: {player.ParagonLevel}" : $"New level: {player.Toon.Level}";

@@ -1,4 +1,7 @@
 using System.Reflection;
+using DiIiS_NA.GameServer.CommandManager;
+using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
+using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -30,20 +33,36 @@ internal static class EndgameChecks
         {
             s.JoinAll(TimeSpan.FromSeconds(90));
             var p = s.Bot0.Player;
-            LevelTo(p, 69);
+            var client = s.Bot0.Bnet;
+            client.Account.DBAccount.UserLevel = Account.UserLevels.User;
+            CommandManager.TryParse("!powerful", client);
+            ok = Scenarios.Expect(!p.Attributes.FixedMap.Contains(FixedAttribute.Powerful), "User cannot invoke !powerful");
+            client.Account.DBAccount.UserLevel = Account.UserLevels.Tester;
+            CommandManager.TryParse("!powerful", client);
+            CommandManager.TryParse("!levelup 1", client);
+            ok &= Scenarios.Expect(p.Attributes.FixedMap.Contains(FixedAttribute.Powerful) && p.Level == 1, "Tester can invoke !powerful but not !levelup");
+            CommandManager.TryParse("!powerful", client);
+            client.Account.DBAccount.UserLevel = Account.UserLevels.GM;
+            CommandManager.TryParse("!levelup 68", client);
+            if (!Scenarios.Expect(p.Level == 69, "GM !levelup 68 takes a new hero to 69")) return false;
             p.UpdateExp((int)p.ExperienceNext + 123);
-            ok = Scenarios.Expect(p.Level == 70 && p.ExperienceNext == Player.ParagonLevelBorders[0] - 123,
+            ok &= Scenarios.Expect(p.Level == 70 && p.ExperienceNext == Player.ParagonLevelBorders[0] - 123,
                 $"XP crossing level 70 carries to Paragon ({p.ExperienceNext} remaining)");
             p.UpdateExp((int)(Player.ParagonLevelBorders[0] + Player.ParagonLevelBorders[1]));
             ok &= Scenarios.Expect(s.WaitUntil(() => s.Bot0.Client.Inbox.OfType<ParagonLevel>().Any(m => m.Level == 2), TimeSpan.FromSeconds(3))
+                && p.Attributes[GameAttributes.Paragon_Bonus_Points_Available, 0] == 1
+                && p.Attributes[GameAttributes.Paragon_Bonus_Points_Available, 1] == 1
                 && p.ParagonLevel == 2 && p.Level == 70 && p.ExperienceNext == expected,
                 $"two Paragon levels in one award ({p.ParagonLevel}, {p.ExperienceNext} remaining)");
         }
         using var rejoin = new Session(o, heroes, act: 3000);
         rejoin.JoinAll(TimeSpan.FromSeconds(90));
         var hero = rejoin.Bot0.Player;
-        return ok & Scenarios.Expect(hero.ParagonLevel == 2 && hero.ExperienceNext == expected,
+        ok &= Scenarios.Expect(hero.ParagonLevel == 2 && hero.ExperienceNext == expected,
             $"Paragon after rejoin ({hero.ParagonLevel}, {hero.ExperienceNext} remaining)");
+        hero.UpdateExp(3_000_000_000L);
+        var gained = expected + Player.ParagonLevelBorders.Skip(3).Take(hero.ParagonLevel - 2).Sum() - hero.ExperienceNext;
+        return ok & Scenarios.Expect(gained == 3_000_000_000L && hero.ExperienceNext > 0, $"large XP award {gained} at Paragon {hero.ParagonLevel}");
     }
 
     public static bool Kadala70(Options o)
