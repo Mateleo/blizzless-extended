@@ -870,11 +870,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					joinedPlayer.SendLastWaypointLevelArea();
 
 					if (!ActiveNephalemPortal)
-					foreach (var portal in StartingWorld.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
-						         ActorSno._x1_openworld_tiered_rifts_portal,
-						         ActorSno._x1_openworld_tiered_rifts_challenge_portal))
 					{
-						portal.Destroy();
+						foreach (var portal in StartingWorld.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
+						             ActorSno._x1_openworld_tiered_rifts_portal,
+						             ActorSno._x1_openworld_tiered_rifts_challenge_portal))
+							portal.Destroy();
 					}
 
 					ClientSystem.GameServer.GSBackend.PlayerJoined(GameId);
@@ -1478,7 +1478,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				snoActorPortrait = joinedPlayer.Toon.DbToon.Cosmetic4,
 				Level = joinedPlayer.Toon.Level,
 				AltLevel = (ushort)joinedPlayer.Toon.ParagonLevel,
-				HighestHeroSoloRiftLevel = 0,
+				HighestHeroSoloRiftLevel = joinedPlayer.Toon.DbToon.HighestSoloRift,
 				StateData = joinedPlayer.GetStateData(),
 				JustJoined = false,
 				Field9 = 0x77EA0000,

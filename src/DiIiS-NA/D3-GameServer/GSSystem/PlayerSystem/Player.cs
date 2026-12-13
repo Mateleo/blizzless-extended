@@ -1522,6 +1522,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Level_Cap] = Program.MAX_LEVEL;
         Attributes[GameAttributes.Level] = Level;
         Attributes[GameAttributes.Alt_Level] = ParagonLevel;
+        Attributes[GameAttributes.Highest_Solo_Rift_Level] = Toon.DbToon.HighestSoloRift;
+        Attributes[GameAttributes.Highest_Hero_Solo_Rift_Level] = Toon.DbToon.HighestSoloRift;
+        Attributes[GameAttributes.Highest_Unlocked_Rift_Level] = Math.Max(13, Toon.DbToon.HighestUnlockedRift);
         if (Level == Program.MAX_LEVEL)
         {
             SetParagonExperience(ExperienceNext);
@@ -1894,6 +1897,32 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return (entrance ?? points.FirstOrDefault())?.TargetId ?? 172;
     }
 
+    // Keep progression local to the hero. A party clear unlocks tiers without setting a solo record.
+    public bool RecordGreaterRift()
+    {
+        var game = World.Game;
+        if (!game.GreaterRiftTimed) return false;
+        int tier = game.NephalemGreaterLevel + 1;
+        int advance = game.LastTieredRiftTimeout > 600 ? 3 : game.LastTieredRiftTimeout > 300 ? 2 : 1;
+        int unlocked = Math.Min(Game.GreaterRiftLevels.Count, tier + advance);
+        var hero = Toon.DbToon;
+        bool best = game.RiftHeroes.Count(id => id != 0) == 1 && tier > hero.HighestSoloRift;
+        lock (hero)
+        {
+            if (best)
+            {
+                hero.HighestSoloRift = tier;
+                Attributes[GameAttributes.Highest_Solo_Rift_Level] = tier;
+                Attributes[GameAttributes.Highest_Hero_Solo_Rift_Level] = tier;
+                InGameClient.SendMessage(new PlayerIntValMessage { Field0 = PlayerIndex, Field1 = tier });
+            }
+            hero.HighestUnlockedRift = Math.Max(Attributes[GameAttributes.Highest_Unlocked_Rift_Level], unlocked);
+            Attributes[GameAttributes.Highest_Unlocked_Rift_Level] = hero.HighestUnlockedRift;
+            DBSessions.SessionUpdate(hero);
+        }
+        return best;
+    }
+
     public void SendRiftState()
     {
         var game = World.Game;
@@ -2134,9 +2163,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 var tier = message.Field0 & ~empowered;
                 var party = game.Players.Values.ToArray();
                 if (tier < 0 || tier >= Game.GreaterRiftLevels.Count ||
+                    tier >= Attributes[GameAttributes.Highest_Unlocked_Rift_Level] ||
                     party.Any(p => p.Level < Program.MAX_LEVEL || p.Toon.GameAccount.BigPortalKey <= 0)) return;
                 var cost = (message.Field0 & empowered) == 0 ? 0 : checked((int)Game.GreaterRiftLevels[tier].EmpowerCost);
-                if (cost > Inventory.GetGoldAmount()) return;
+                if (cost > Inventory.GetGoldAmount() || (ulong)cost > Toon.GameAccount.Gold) return;
                 game.NephalemGreaterLevel = tier;
                 game.GreaterRiftTimed = false;
                 game.UrshiVisited = false;

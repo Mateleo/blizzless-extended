@@ -371,6 +371,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				{
 					if (player.InGameClient.Game.NephalemGreater)
 					{
+						var personalBest = plr.RecordGreaterRift();
 						plr.Attributes[GameAttributes.Jewel_Upgrades_Max] = 0;
 						plr.Attributes[GameAttributes.Jewel_Upgrades_Bonus] = 0;
 						plr.Attributes[GameAttributes.Jewel_Upgrades_Used] = 0;
@@ -401,20 +402,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							Field0 = 26396,
 							Field1 = 0
 						});
-						//RiftEndScreenInfoBlobMessage - 524
-
-
+						// Level 70 uses the last quest XP and gold reward columns (29,000,000 and
+						// 17,720). The tier table supplies multipliers, not additive bonuses.
+						var rewards = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19741].Data).Experience[plr.Level - 1];
+						var xp = (long)(rewards.QuestRewardTier7 * game.GreaterRiftRow.XPMod);
+						var gold = (int)(rewards.QuestRewardGoldTier6 * game.GreaterRiftRow.GoldMod);
 						plr.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.RiftEndScreenInfoBlobMessage)
 						{
 							Data = D3.GameMessage.RiftEndScreenInfo.CreateBuilder()
-								.SetNewPersonalBest(false)
+								.SetNewPersonalBest(personalBest)
 								.SetSuccess(game.GreaterRiftTimed)
 								.SetIsFromCheat(false)
 								.SetRiftTier(plr.InGameClient.Game.NephalemGreaterLevel + 1)
 								.AddRangeParticipantGameAccounts(participants.Select(p => D3.OnlineService.GameAccountHandle.CreateBuilder()
 									.SetId((uint)p.Toon.GameAccount.BnetEntityId.Low).SetProgram(17459).SetRegion(1).Build()))
-								.SetGoldReward(5000 * plr.Level)
-								.SetXpReward(50000 * (long)plr.Level)
+								.SetGoldReward(gold)
+								.SetXpReward(xp)
 								.SetCompletionTimeMs(900 * 1000 - plr.InGameClient.Game.LastTieredRiftTimeout * 1000)
 								.SetBannerConfiguration(plr.Toon.GameAccount.BannerConfigurationField.Value)
 								.Build().ToByteArray()
@@ -429,8 +432,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						});
 
 						plr.InGameClient.BnetClient.Account.GameAccount.Platinum += 5;
-						plr.UpdateExp(50000 * plr.Level);
-						plr.Inventory.AddGoldAmount(5000 * plr.Level);
+						plr.UpdateExp(xp);
+						plr.Inventory.AddGoldAmount(gold);
 
 					}
 					else

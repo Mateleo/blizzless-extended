@@ -2344,10 +2344,10 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public float HPMod { get; private set; }
             public float DmgMod { get; private set; }
             public float F2 { get; private set; }
-            public float F3 { get; private set; }
-            public float F4 { get; private set; }
+            public float GoldMod { get; private set; }
+            public float XPMod { get; private set; }
             public float F5 { get; private set; }
-            public float F6 { get; private set; }
+            public float ShardMod { get; private set; }
             public float F7 { get; private set; }
             public int UpgradeAttempts { get; private set; }
             public int I1 { get; private set; }
@@ -2360,10 +2360,10 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 HPMod = stream.ReadValueF32();
                 DmgMod = stream.ReadValueF32();
                 F2 = stream.ReadValueF32();
-                F3 = stream.ReadValueF32();
-                F4 = stream.ReadValueF32();
+                GoldMod = stream.ReadValueF32();
+                XPMod = stream.ReadValueF32();
                 F5 = stream.ReadValueF32();
-                F6 = stream.ReadValueF32();
+                ShardMod = stream.ReadValueF32();
                 F7 = stream.ReadValueF32();
                 UpgradeAttempts = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();

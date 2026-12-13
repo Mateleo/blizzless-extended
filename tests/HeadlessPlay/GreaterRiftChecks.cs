@@ -4,6 +4,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
@@ -81,7 +82,10 @@ internal static class GreaterRiftChecks
             var p = bot.Player;
             var attempts = p.Attributes[GameAttributes.Jewel_Upgrades_Max] + p.Attributes[GameAttributes.Jewel_Upgrades_Bonus];
             var gem = p.GroundItems.Values.FirstOrDefault(i => i.Attributes.Contains(GameAttributes.Jewel_Rank));
-            ok &= Scenarios.Expect(gem != null && bot.Toon.GameAccount.BigPortalKey == 0 &&
+            var shards = p.GroundItems.Values.FirstOrDefault(i => i.ItemDefinition.Name == "HoradricRelic");
+            ok &= Scenarios.Expect(shards?.Attributes[GameAttributes.ItemStackQuantityLo] == (int)Math.Round(20 * (1 + row.ShardMod)),
+                $"{label} bot{bot.Index} blood shards {shards?.Attributes[GameAttributes.ItemStackQuantityLo]}");
+            ok &= Scenarios.Expect(gem?.ItemDefinition.Name == "Unique_Gem_001_x1" && bot.Toon.GameAccount.BigPortalKey == 0 &&
                 attempts == (expired ? 0 : 3 + (bot.Index == 0 ? 1 : 0) + (empower ? 1 : 0)),
                 $"{label} bot{bot.Index} gem {gem?.ItemDefinition.Name}, {attempts} attempts, no key refund");
             if (expired || gem == null || urshi == null) continue;
@@ -96,8 +100,10 @@ internal static class GreaterRiftChecks
         }
         foreach (var bot in s.Bots)
         {
-            lock (gate) bot.Player.ChangeWorld(hub, hub.GetStartingPointById(24) ?? hub.StartingPoints.First());
-            if (!s.WaitUntil(() => bot.InWorld && bot.Player.World == hub, Wait)) return Scenarios.Expect(false, "return to town");
+            var exit = rift.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal).OfType<Portal>().Single();
+            if (!s.WaitUntil(() => exit.TryGetDynamicID(bot.Player, out _), Wait)) return Scenarios.Expect(false, "exit revealed");
+            bot.Use(-1, exit);
+            if (!Scenarios.Expect(s.WaitUntil(() => bot.InWorld && bot.Player.World == hub, Wait), $"{label} bot{bot.Index} portal to town")) return false;
         }
         var wallets = s.Bots.Select(b => (b.Player.Inventory.GetGoldAmount(), b.Player.ExperienceNext)).ToArray();
         lock (gate) leader.Player.Conversations.StartConversation(340878);
@@ -106,12 +112,19 @@ internal static class GreaterRiftChecks
         {
             var p = bot.Player;
             var (initialGold, xp) = wallets[bot.Index];
-            var blob = bot.Client.Inbox.OfType<GenericBlobMessage>().LastOrDefault(m => m.Id == (int)Opcodes.RiftEndScreenInfoBlobMessage);
+            GenericBlobMessage blob = null;
+            s.WaitUntil(() => (blob = bot.Client.Inbox.OfType<GenericBlobMessage>()
+                .LastOrDefault(m => m.Id == (int)Opcodes.RiftEndScreenInfoBlobMessage)) != null, Wait);
             var info = blob == null ? null : D3.GameMessage.RiftEndScreenInfo.ParseFrom(blob.Data);
+            var earned = xp - p.ExperienceNext + Player.ParagonLevelBorders.Skip(1).Take(p.ParagonLevel).Sum();
             ok &= Scenarios.Expect(info?.RiftTier == tier && info.Success == !expired && info.ParticipantGameAccountsCount == size &&
-                p.Inventory.GetGoldAmount() - initialGold == info.GoldReward && xp - p.ExperienceNext == info.XpReward &&
+                p.Inventory.GetGoldAmount() - initialGold == info.GoldReward && earned == info.XpReward &&
+                info.GoldReward == (int)(17720 * row.GoldMod) && info.XpReward == (long)(29000000 * row.XPMod) &&
+                info.NewPersonalBest == (!expired && size == 1) &&
+                p.Toon.DbToon.HighestSoloRift == (!expired && size == 1 ? tier : 0) &&
+                p.Attributes[GameAttributes.Highest_Unlocked_Rift_Level] == (expired ? 13 : tier + 3) &&
                 p.Attributes[GameAttributes.Jewel_Upgrades_Max] == 0,
-                $"{label} bot{bot.Index} screen success={info?.Success}, paid {p.Inventory.GetGoldAmount() - initialGold} gold, {xp - p.ExperienceNext} XP");
+                $"{label} bot{bot.Index} screen success={info?.Success}, paid {p.Inventory.GetGoldAmount() - initialGold} gold, {earned} XP");
         }
         return ok;
     }

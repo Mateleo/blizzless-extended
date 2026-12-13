@@ -1387,14 +1387,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			"x1_Emerald"
 		};
 
-		public static Item GenerateRandomUniqueGem(ActorSystem.Actor player)
+		public static Item GenerateRandomUniqueGem(Player player)
 		{
-			string baseN = "Unique_";
-			string gemName = "Gem";
-
-			int gem_grade = RandomHelper.Next(1, 24); // gems 001 to 023 (Legacy of Dreams)
-			gemName += string.Format("_0{0:00}", gem_grade) + "_x1";
-			return Cook((player as Player), baseN + gemName);
+			var storage = player.Inventory.GetBackPackItems().Concat(player.Inventory.GetStashItems())
+				.Concat(player.Inventory.GetEquippedItems()).ToArray();
+			var owned = storage.Concat(storage.SelectMany(item => item.Gems))
+				.Select(item => item.ItemDefinition.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			// Boon of the Hoarder (Greed) and the Red Soul Shard (anniversary event) have their own sources.
+			var missing = Enumerable.Range(1, 23).Where(n => n is not (14 or 22))
+				.Select(n => $"Unique_Gem_{n:000}_x1")
+				.Where(name => !owned.Contains(name) && Items.ContainsKey(StringHashHelper.HashItemName(name))).ToList();
+			if (missing.Count == 0) return null;
+			const string baneOfThePowerful = "Unique_Gem_001_x1";
+			return Cook(player, missing.Contains(baneOfThePowerful) ? baneOfThePowerful : missing.PickRandom());
 		}
 
 		public static Item GenerateRandomGem(ActorSystem.Actor player, int level, bool is_goblin)

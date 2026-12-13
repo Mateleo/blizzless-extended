@@ -772,7 +772,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 332339, 0)); //Zone
 					newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, 24, 0)); //Entry-Point
 					var portal = new Portal(Target.World, ActorSno._x1_openworld_lootrunportal, newTagMap);
-					portal.EnterWorld(new Core.Types.Math.Vector3D(Target.Position.X + 10f, Target.Position.Y + 10f,
+					portal.EnterWorld(new Core.Types.Math.Vector3D(Target.Position.X + 3f, Target.Position.Y + 3f,
 						Target.Position.Z));
 				}
 				foreach (var plr3 in Target.World.Game.Players.Values)
@@ -822,6 +822,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						});
 
 						Target.World.SpawnRandomUniqueGem(Target, plr3);
+						foreach (var chance in LootManager.GetDropRates(7, plr3.Level))
+							if (FastRandom.Instance.NextDouble() < chance)
+								Target.World.SpawnRandomEquip(Target, plr3, LootManager.GetLootQuality(7, game.Difficulty));
 					}
 					else
 					{
@@ -865,7 +868,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					orek.Attributes[GameAttributes.Conversation_Icon, 3] = 2;
 					orek.Attributes.BroadcastChangedIfRevealed();
 					// Unique spawn
-					Target.World.SpawnBloodShards(Target, plr3, RandomHelper.Next(10, 30));
+					var shards = game.NephalemGreater ? (int)Math.Round(20 * (1 + game.GreaterRiftRow.ShardMod)) : RandomHelper.Next(10, 30);
+					Target.World.SpawnBloodShards(Target, plr3, shards);
 					Target.World.SpawnGold(Target, plr3);
 					Target.World.SpawnGold(Target, plr3);
 					Target.World.SpawnGold(Target, plr3);

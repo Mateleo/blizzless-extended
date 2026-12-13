@@ -845,7 +845,7 @@ namespace DiIiS_NA.LoginServer.Toons
 					//deprecated //.SetLastPlayedDifficulty(dbToon.CurrentDifficulty)
 
 					//deprecated //.SetHighestCompletedDifficulty(0)
-					.SetHighestSoloRiftCompleted(3)
+					.SetHighestSoloRiftCompleted((uint)dbToon.HighestSoloRift)
 					.SetLastPlayedQuest(dbToon.CurrentQuestId)
 					.SetLastPlayedQuestStep(dbToon.CurrentQuestStepId)
 					.SetTimePlayed((uint)dbToon.TimePlayed);
