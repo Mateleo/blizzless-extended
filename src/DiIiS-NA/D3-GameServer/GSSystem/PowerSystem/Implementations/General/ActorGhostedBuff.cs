@@ -157,7 +157,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						leaderMob.Teleport(new Vector3D(leaderMob.Position.X, leaderMob.Position.Y, leaderMob.World.GetZForLocation(leaderMob.Position, Target.Position.Z)));
 						packAffixes = leaderMob is Unique
 							? leaderMob.AffixList
-							: MonsterAffixGenerator.Generate(leaderMob, MonsterAffixGenerator.AffixCountForDifficulty(Target.World.Game.Difficulty));
+							: MonsterAffixGenerator.Generate(leaderMob, MonsterAffixGenerator.AffixCount(leaderMob));
 						if (!LastSolo && leaderMob.Attributes[GameAttributes.Minion_Count_Bonus_Percent] > 0f)
 							maxMembers = 7;
 					}
@@ -244,7 +244,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						if (leaderMob.GroupId == 0) leaderMob.GroupId = 1;
 						leaderMob.Unstuck();
 						leaderMob.Teleport(new Vector3D(leaderMob.Position.X, leaderMob.Position.Y, leaderMob.World.GetZForLocation(leaderMob.Position, Target.Position.Z)));
-						packAffixes = MonsterAffixGenerator.Generate(leaderMob, MonsterAffixGenerator.AffixCountForDifficulty(Target.World.Game.Difficulty));
+						packAffixes = MonsterAffixGenerator.Generate(leaderMob, MonsterAffixGenerator.AffixCount(leaderMob));
 						if (leaderMob.Attributes[GameAttributes.Minion_Count_Bonus_Percent] > 0f)
 							maxMembers = 7;
 					}

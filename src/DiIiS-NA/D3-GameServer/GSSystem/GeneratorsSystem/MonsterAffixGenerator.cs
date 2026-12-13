@@ -82,9 +82,24 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 		public static IReadOnlyList<MonsterAffixesTable> AllRandomAffixes => AffixList;
 
-		public static int AffixCountForDifficulty(int difficulty) => Math.Clamp(difficulty + 1, 1, 4);
+		/// <summary>
+		/// How many random affixes an elite rolls. Since 2.0 it follows the monster's level, not the difficulty:
+		/// one below level 30, two below 50, three below 60, then four.
+		/// </summary>
+		public static int AffixCountForLevel(int level) => level < 30 ? 1 : level < 50 ? 2 : level < 60 ? 3 : 4;
+
+		public static int AffixCount(Actor monster) => AffixCountForLevel(monster?.Attributes[GameAttributes.Level] ?? 1);
 
 		public static bool IsMarkerAffix(int affixGbid) => MarkerHashes.Contains(affixGbid);
+
+		/// <summary>A defensive affix (Avenger, Health Link, Horde, Illusionist, Juggernaut, Missile Dampening, Shielding...): an elite rolls at most one.</summary>
+		public static bool IsDefensive(MonsterAffixesTable def) => def.I7 == 1;
+
+		/// <summary>A crowd-control affix (Jailer, Knockback, Nightmarish, Vortex): an elite rolls at most one.</summary>
+		public static bool IsCrowdControl(MonsterAffixesTable def) => def.I8 == 1;
+
+		/// <summary>Whether a rare's minions inherit the affix: only those with a minion power (Arcane Enchanted, Molten, Plagued...).</summary>
+		public static bool MinionsInherit(MonsterAffixesTable def) => def.SNOOnSpawnPowerMinion > 0;
 
 		public static MonsterAffixesTable FindAffix(string name) =>
 			!string.IsNullOrEmpty(name) && DefsByName.TryGetValue(name, out var def) ? def : null;
@@ -131,14 +146,18 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			if (!string.IsNullOrEmpty(requiredAffixName) && DefsByName.TryGetValue(requiredAffixName, out var required))
 				selectedGroups.Add(required);
 
-			int remaining = Math.Max(0, affixesCount - selectedGroups.Count);
-			if (remaining > 0)
+			// Weighted picks without repeats, at most one defensive and one crowd-control affix: the rest are offensive.
+			var pool = AffixList.Where(a => !selectedGroups.Contains(a) && IsEligibleForActor(a, monster)).ToList();
+			while (selectedGroups.Count < affixesCount)
 			{
-				var pool = AffixList
-					.Where(a => !selectedGroups.Contains(a) && IsEligibleForActor(a, monster))
-					.OrderBy(_ => FastRandom.Instance.Next())
-					.Take(remaining);
-				selectedGroups.AddRange(pool);
+				pool.RemoveAll(a => IsDefensive(a) && selectedGroups.Any(IsDefensive) ||
+				                    IsCrowdControl(a) && selectedGroups.Any(IsCrowdControl));
+				var total = pool.Sum(a => a.I2);
+				if (total <= 0) break;
+				var roll = FastRandom.Instance.Next(total);
+				var pick = pool.First(a => (roll -= a.I2) < 0);
+				selectedGroups.Add(pick);
+				pool.Remove(pick);
 			}
 
 			var markerName = MarkerNameForActor(monster);
@@ -159,6 +178,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				if (IsMarkerAffix(affix.AffixGbid)) continue;
 				if (!DefsByHash.TryGetValue(affix.AffixGbid, out var def)) continue;
 				if (isIllusion && (def.Name == "Illusionist" || def.Name == "Horde")) continue;
+				if (monster is RareMinion && !MinionsInherit(def)) continue;
 				defs.Add(def);
 			}
 

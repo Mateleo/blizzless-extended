@@ -51,7 +51,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			//this.Attributes[GameAttribute.Damage_Weapon_Min, 0] *= 3.5f;
 			//this.Attributes[GameAttribute.Damage_Weapon_Delta, 0] *= 3.5f;
 
-			MonsterAffixGenerator.Generate(this, MonsterAffixGenerator.AffixCountForDifficulty(World.Game.Difficulty));
+			MonsterAffixGenerator.Generate(this, MonsterAffixGenerator.AffixCount(this));
 		}
 
 		internal override RareMonsterNamesMessage CreateRareNamesMessage(Player player)

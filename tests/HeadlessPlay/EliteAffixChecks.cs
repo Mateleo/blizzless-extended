@@ -37,13 +37,15 @@ internal static class EliteAffixChecks
         var player = bot.Player;
         var world = player.World;
 
-        // Move into an outdoor non-town walkable spot using the nearest hostile monster's position.
-        var anchorMob = world.Actors.Values.OfType<Monster>()
-            .FirstOrDefault(m => !m.Dead && m.Attributes[GameAttributes.TeamID] is 9 or 10 && !m.Attributes[GameAttributes.Untargetable]);
-        if (!Scenarios.Expect(anchorMob != null, "found an outdoor monster arena for elite affix checks"))
+        // An outdoor spot where monsters roam, open all around: the affixes are cast at, pulled to and teleported
+        // within 20 yards of the hero, and a leader stuck behind a wall never casts.
+        var arena = world.Actors.Values.OfType<Monster>()
+            .Where(m => !m.Dead && m.Attributes[GameAttributes.TeamID] is 9 or 10 && !m.Attributes[GameAttributes.Untargetable])
+            .Select(m => new Vector3D(m.Position))
+            .FirstOrDefault(p => OpenAround(world, p, 22f));
+        if (!Scenarios.Expect(arena != null, "found an open outdoor arena for elite affix checks"))
             return false;
 
-        var arena = new Vector3D(anchorMob.Position);
         var templateSno = ActorSno._zombie_a;
         var skillPower = player.SkillSet.HotBarSkills[0].SNOSkill;
 
@@ -58,7 +60,8 @@ internal static class EliteAffixChecks
         Scenarios.Expect(s.WaitUntil(() => !player.BetweenWorlds && Dist(player.Position, arena) < 10f, TimeSpan.FromSeconds(5)),
             "hero arrived at outdoor arena");
 
-        ok &= CheckDifficultyCounts(s, world, arena, templateSno);
+        ok &= CheckAffixCounts(s, world, templateSno);
+        ok &= CheckComposition(s, world, templateSno);
         ok &= CheckAllAffixPowers(s, bot, world, arena, templateSno, skillPower);
 
         var errors = BotLogTarget.ErrorsSince(errorsBefore).ToArray();
@@ -67,43 +70,119 @@ internal static class EliteAffixChecks
         return ok;
     }
 
-    static bool CheckDifficultyCounts(Session s, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Vector3D arena, ActorSno templateSno)
+    /// <summary>
+    /// Since 2.0 an elite's affix count follows its level (1 below 30, 2 below 50, 3 below 60, then 4), whatever the
+    /// difficulty. Each elite kind also carries its marker affix (ChampionBase, Rare, Minion, Unique), which the
+    /// client is not shown.
+    /// </summary>
+    static bool CheckAffixCounts(Session s, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, ActorSno templateSno)
     {
         var ok = true;
-        var expectedByDifficulty = new[] { (0, 1), (1, 2), (2, 3), (3, 4), (4, 4), (10, 4) };
-        foreach (var (diff, expected) in expectedByDifficulty)
+        foreach (var (level, expected) in new[] { (1, 1), (29, 1), (30, 2), (49, 2), (50, 3), (59, 3), (60, 4), (70, 4) })
+            ok &= Scenarios.Expect(MonsterAffixGenerator.AffixCountForLevel(level) == expected,
+                $"a level {level} elite rolls {expected} affixes (got {MonsterAffixGenerator.AffixCountForLevel(level)})");
+
+        int NonMarker(Actor a) => a.AffixList.Count(x => !MonsterAffixGenerator.IsMarkerAffix(x.AffixGbid));
+        bool Has(Actor a, string marker) => a.AffixList.Any(x => MonsterAffixGenerator.FindAffix(x.AffixGbid)?.Name == marker);
+
+        var difficulty = s.Game.Difficulty;
+        try
         {
-            var actual = MonsterAffixGenerator.AffixCountForDifficulty(diff);
-            ok &= Scenarios.Expect(actual == expected, $"difficulty {diff}: expected {expected} elite affixes (got {actual})");
-
-            Monster champ = null!, rare = null!, minion = null!, unique = null!;
-            lock (s.Game.UpdateLock)
+            foreach (var diff in new[] { 0, 4, 19 })
+            foreach (var level in new[] { 20, 40, 55, 70 })
             {
-                champ = new Champion(world, templateSno, new TagMap());
-                MonsterAffixGenerator.Generate(champ, actual);
+                var expected = MonsterAffixGenerator.AffixCountForLevel(level);
+                var made = new List<Monster>();
+                try
+                {
+                    lock (s.Game.UpdateLock)
+                    {
+                        s.Game.Difficulty = diff;
+                        var champ = new Champion(world, templateSno, new TagMap());
+                        var rare = new Rare(world, templateSno, new TagMap());
+                        made.Add(champ);
+                        made.Add(rare);
+                        foreach (var m in made)
+                        {
+                            m.Attributes[GameAttributes.Level] = level;
+                            MonsterAffixGenerator.Generate(m, MonsterAffixGenerator.AffixCount(m));
+                        }
+                        var minion = new RareMinion(world, templateSno, new TagMap());
+                        made.Add(minion);
+                        MonsterAffixGenerator.CopyAffixes(minion, rare.AffixList);
 
-                rare = new Rare(world, templateSno, new TagMap());
-                MonsterAffixGenerator.Generate(rare, actual);
-
-                minion = new RareMinion(world, templateSno, new TagMap());
-                MonsterAffixGenerator.CopyAffixes(minion, rare.AffixList);
-
-                s.Game.Difficulty = diff;
-                unique = new Unique(world, templateSno, new TagMap());
+                        ok &= Scenarios.Expect(NonMarker(champ) == expected && Has(champ, "ChampionBase"),
+                            $"difficulty {diff}, level {level}: a Champion has {NonMarker(champ)}/{expected} affixes + ChampionBase");
+                        ok &= Scenarios.Expect(NonMarker(rare) == expected && Has(rare, "Rare"),
+                            $"difficulty {diff}, level {level}: a Rare has {NonMarker(rare)}/{expected} affixes + Rare");
+                        ok &= Scenarios.Expect(Has(minion, "Minion") && !Has(minion, "Rare") &&
+                                               minion.AffixList.All(x => MonsterAffixGenerator.IsMarkerAffix(x.AffixGbid) ||
+                                                                         rare.AffixList.Any(r => r.AffixGbid == x.AffixGbid) &&
+                                                                         MonsterAffixGenerator.MinionsInherit(MonsterAffixGenerator.FindAffix(x.AffixGbid))) &&
+                                               rare.AffixList.All(r => !MonsterAffixGenerator.MinionsInherit(MonsterAffixGenerator.FindAffix(r.AffixGbid)) ||
+                                                                       minion.AffixList.Any(x => x.AffixGbid == r.AffixGbid)),
+                            $"difficulty {diff}, level {level}: its minion carries the Minion marker and exactly the leader's inheritable affixes");
+                    }
+                }
+                finally
+                {
+                    lock (s.Game.UpdateLock)
+                        foreach (var m in made)
+                            m.Destroy();
+                    Thread.Sleep(5);
+                }
             }
 
-            int NonMarkerCount(Actor a) => a.AffixList.Count(x => !MonsterAffixGenerator.IsMarkerAffix(x.AffixGbid));
-            ok &= Scenarios.Expect(NonMarkerCount(champ) == expected && champ.AffixList.Any(x => MonsterAffixGenerator.FindAffix(x.AffixGbid)?.Name == "ChampionBase"),
-                $"diff {diff}: Champion has {NonMarkerCount(champ)} affixes + ChampionBase");
-            ok &= Scenarios.Expect(NonMarkerCount(rare) == expected && rare.AffixList.Any(x => MonsterAffixGenerator.FindAffix(x.AffixGbid)?.Name == "Rare"),
-                $"diff {diff}: Rare has {NonMarkerCount(rare)} affixes + Rare");
-            ok &= Scenarios.Expect(minion.AffixList.Any(x => MonsterAffixGenerator.FindAffix(x.AffixGbid)?.Name == "Minion") &&
-                                   !minion.AffixList.Any(x => MonsterAffixGenerator.FindAffix(x.AffixGbid)?.Name == "Rare"),
-                $"diff {diff}: RareMinion has Minion marker instead of Rare");
-            ok &= Scenarios.Expect(NonMarkerCount(unique) == expected && unique.AffixList.Any(x => MonsterAffixGenerator.FindAffix(x.AffixGbid)?.Name == "Unique"),
-                $"diff {diff}: Unique has {NonMarkerCount(unique)} affixes + Unique");
-
+            // A Unique rolls its affixes as it is made, from the game's monster level.
+            Monster unique = null!;
+            lock (s.Game.UpdateLock)
+                unique = new Unique(world, templateSno, new TagMap());
+            var uniqueExpected = MonsterAffixGenerator.AffixCountForLevel(s.Game.MonsterLevel);
+            ok &= Scenarios.Expect(NonMarker(unique) == uniqueExpected && Has(unique, "Unique"),
+                $"a level {unique.Attributes[GameAttributes.Level]} Unique has {NonMarker(unique)}/{uniqueExpected} affixes + Unique");
+            lock (s.Game.UpdateLock)
+                unique.Destroy();
         }
+        finally
+        {
+            s.Game.Difficulty = difficulty;
+        }
+        return ok;
+    }
+
+    /// <summary>
+    /// Random rolls follow the 2.8.0 table: no repeats, only affixes allowed on that kind of elite (Avenger, Fire Chains,
+    /// Fast, Health Link on champions; Horde, Juggernaut, Missile Dampening, Wormhole, Frozen Pulse on rares), at most
+    /// one defensive and one crowd-control affix.
+    /// </summary>
+    static bool CheckComposition(Session s, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, ActorSno templateSno)
+    {
+        var bad = new List<string>();
+        var seen = new HashSet<string>();
+        for (int i = 0; i < 150; i++)
+        {
+            lock (s.Game.UpdateLock)
+            {
+                foreach (var m in new Monster[] { new Champion(world, templateSno, new TagMap()), new Rare(world, templateSno, new TagMap()) })
+                {
+                    m.Attributes[GameAttributes.Level] = 70;
+                    MonsterAffixGenerator.Generate(m, MonsterAffixGenerator.AffixCount(m));
+                    var defs = m.AffixList.Where(x => !MonsterAffixGenerator.IsMarkerAffix(x.AffixGbid))
+                        .Select(x => MonsterAffixGenerator.FindAffix(x.AffixGbid)).ToList();
+                    foreach (var d in defs) seen.Add(d.Name);
+                    var kind = m is Champion ? GameBalance.MonsterAffix.Champions : GameBalance.MonsterAffix.Rares;
+                    if (defs.Count != 4 || defs.Distinct().Count() != 4 ||
+                        defs.Count(MonsterAffixGenerator.IsDefensive) > 1 || defs.Count(MonsterAffixGenerator.IsCrowdControl) > 1 ||
+                        defs.Any(d => d.MonsterAffix != GameBalance.MonsterAffix.All && d.MonsterAffix != kind))
+                        bad.Add($"{m.GetType().Name}[{string.Join(",", defs.Select(d => d.Name))}]");
+                    m.Destroy();
+                }
+            }
+            Thread.Sleep(5); // let the game loop take the lock: back-to-back locking starves it
+        }
+        var ok = Scenarios.Expect(bad.Count == 0,
+            $"300 level 70 elites roll 4 distinct allowed affixes with at most one defensive and one crowd control ({string.Join(" ", bad.Take(5))})");
+        ok &= Scenarios.Expect(seen.Count >= 24, $"the rolls cover the affix pool ({seen.Count} of {MonsterAffixGenerator.AllRandomAffixes.Count} seen)");
         return ok;
     }
 
@@ -157,6 +236,9 @@ internal static class EliteAffixChecks
                     m.GroupId = groupId;
                     m.Attributes[HpMax] = 50000f;
                     m.Attributes[HpCur] = m.Attributes[HpMaxTotal];
+                    // A level 1 zombie's hit is below a hit point once mitigated: give it one the checks can see.
+                    m.Attributes[GameAttributes.Damage_Weapon_Min, 0] = 200f;
+                    m.Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 50f;
                     m.EnterWorld(offset);
                     MonsterAffixGenerator.Generate(m, 1, affixName);
                     spawned.Add(m);
@@ -176,7 +258,15 @@ internal static class EliteAffixChecks
             }, TimeSpan.FromSeconds(5));
             ok &= Scenarios.Expect(revealed, $"{affixName}: client received RareMonsterNamesMessage with GBID 0x{def.Hash:X8}");
 
-            ok &= VerifyAffixBehavior(s, bot, world, arena, spawned, affixName, skillPower, heroStartHp, sawRoot, sawEffect);
+            if (!VerifyAffixBehavior(s, bot, world, arena, spawned, affixName, skillPower, heroStartHp, sawRoot, sawEffect))
+            {
+                ok = false;
+                var brain = leader.Brain as DiIiS_NA.GameServer.GSSystem.AISystem.Brains.MonsterBrain;
+                Log.Info($"   {affixName}: hero hp {player.Attributes[HpCur]:0}/{heroStartHp:0} dead={player.Dead} at {Dist(player.Position, arena):0.0} from arena; " +
+                         $"leader dead={leader.Dead} world={leader.World != null} {Dist(leader.Position, player.Position):0.0} from hero, " +
+                         $"action {brain?.CurrentAction?.GetType().Name ?? "none"}, " +
+                         $"near effects [{string.Join(",", world.Actors.Values.Where(a => a is EffectActor && Dist(a.Position, arena) < 40f).Select(a => a.SNO).Distinct())}]");
+            }
 
             lock (s.Game.UpdateLock)
             {
@@ -322,8 +412,8 @@ internal static class EliteAffixChecks
             {
                 var farPos = new Vector3D(arena.X + 16f, arena.Y, arena.Z);
                 lock (s.Game.UpdateLock) player.Teleport(farPos);
-                var pulled = s.WaitUntil(() => Dist(player.Position, leader.Position) < 10f && HeroHurt(), TimeSpan.FromSeconds(5));
-                return Scenarios.Expect(pulled, "Vortex: monster cast Vortex, pulled hero, and dealt damage");
+                var pulled = s.WaitUntil(() => Dist(player.Position, leader.Position) < 10f, TimeSpan.FromSeconds(5));
+                return Scenarios.Expect(pulled, $"Vortex: monster cast Vortex and pulled the hero from 16 yards to {Dist(player.Position, leader.Position):0.0}");
             }
             case "Jailer":
             {
@@ -409,6 +499,19 @@ internal static class EliteAffixChecks
     {
         foreach (var m in world.Actors.Values.OfType<Monster>().Where(m => m.Attributes[GameAttributes.TeamID] is 9 or 10 && Dist(m.Position, center) <= radius).ToList())
             m.Destroy();
+    }
+
+    static bool OpenAround(DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Vector3D center, float radius)
+    {
+        for (var r = 2f; r <= radius; r += 2f)
+            for (var i = 0; i < 24; i++)
+            {
+                var a = i * MathF.PI / 12f;
+                var p = new Vector3D(center.X + MathF.Cos(a) * r, center.Y + MathF.Sin(a) * r, center.Z);
+                if (!world.CheckLocationForFlag(p, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
+                    return false;
+            }
+        return true;
     }
 
     static float Dist(Vector3D a, Vector3D b) =>

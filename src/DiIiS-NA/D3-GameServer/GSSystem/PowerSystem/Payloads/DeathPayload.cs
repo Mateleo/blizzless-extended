@@ -186,10 +186,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				LootAndExp = false;
 			}
 
+			// An Illusionist copy grants nothing: no loot, experience, elite kill, key, quest or rift progress.
+			var illusion = Target is Monster { IsIllusion: true };
+			if (illusion)
+				LootAndExp = false;
+
 			if (Target is Champion)
 			{
 				bool championsAlive = Target.GetActorsInRange<Champion>(1000).Where(c =>
-					c.GroupId == Target.GroupId && c.Attributes[GameAttributes.Hitpoints_Cur] > 0).ToList().Count > 0;
+					c.GroupId == Target.GroupId && !c.IsIllusion && c.Attributes[GameAttributes.Hitpoints_Cur] > 0).ToList().Count > 0;
 				if (championsAlive)
 					LootAndExp = false;
 			}
@@ -430,7 +435,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					rangedPlayer.KilledMonstersTempCount++;
 				}
 
-				if (Target is Champion or Rare or Boss or Unique)
+				if (Target is Champion or Rare or Boss or Unique && !illusion)
 				{
 					rangedPlayer.KilledElitesTempCount++;
 				}
@@ -595,7 +600,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			(Target as Living)?.OnKilled?.Invoke();
 
 			//handling quest triggers
-			if (Target.World.Game.QuestProgress.QuestTriggers.TryGetValue((int)Target.SNO, out var questTrigger) &&
+			if (illusion)
+			{
+				// A copy never counts toward a quest.
+			}
+			else if (Target.World.Game.QuestProgress.QuestTriggers.TryGetValue((int)Target.SNO, out var questTrigger) &&
 			    questTrigger.World is { } triggerWorld && triggerWorld != Target.World.SNO)
 			{
 				// A kill trigger tied to one world (Belial's snakemen, #100): the same monster elsewhere doesn't count.
@@ -627,17 +636,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			if (Target.World == null)
 				return;
-			foreach (var bounty in Target.World.Game.QuestManager.Bounties)
-			{
-				if (Target.OriginalLevelArea == -1)
-					Target.OriginalLevelArea = Target.CurrentScene.Specification.SNOLevelAreas[0];
-				bounty.CheckKill((int)Target.SNO, Target.OriginalLevelArea, Target.World.SNO);
-			}
+			if (!illusion)
+				foreach (var bounty in Target.World.Game.QuestManager.Bounties)
+				{
+					if (Target.OriginalLevelArea == -1)
+						Target.OriginalLevelArea = Target.CurrentScene.Specification.SNOLevelAreas[0];
+					bounty.CheckKill((int)Target.SNO, Target.OriginalLevelArea, Target.World.SNO);
+				}
 
 			//Nephalem Rift
 			// Either floor of the rift: the second floor's scenes are level area 288684, whose kills never counted, so a
 			// first floor short of monsters left the guardian unreachable.
-			if ((Target.World.SNO == Target.World.Game.WorldOfPortalNephalem ||
+			if (!illusion && (Target.World.SNO == Target.World.Game.WorldOfPortalNephalem ||
 			     Target.World.SNO == Target.World.Game.WorldOfPortalNephalemSec) &&
 			    Target.World.Game.ActiveNephalemTimer && Target.World.Game.ActiveNephalemKilledMobs == false)
 			{
@@ -882,7 +892,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 
 			// Greater Rift trash grants XP and progress, but only the guardian drops loot.
-			if (Context != null && !Target.World.Game.InGreaterRift(Target.World))
+			if (Context != null && !illusion && !Target.World.Game.InGreaterRift(Target.World))
 			{
 				if (Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
 				    Context.User.Attributes[GameAttributes.Level] == 70) //keys

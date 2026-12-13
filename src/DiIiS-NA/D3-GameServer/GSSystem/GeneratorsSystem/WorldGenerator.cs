@@ -2729,7 +2729,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									if (n == 0)
 									{
 										var leader = world.GetActorByGlobalId(actor);
-										packAffixes = MonsterAffixGenerator.Generate(leader, MonsterAffixGenerator.AffixCountForDifficulty(world.Game.Difficulty));
+										packAffixes = MonsterAffixGenerator.Generate(leader, MonsterAffixGenerator.AffixCount(leader));
 										if (leader != null && leader.Attributes[GameAttributes.Minion_Count_Bonus_Percent] > 0f)
 											maxMembers = 9;
 									}
@@ -2794,7 +2794,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									);
 									if (actor > 0)
 										if (n == 0)
-											packAffixes = MonsterAffixGenerator.Generate(world.GetActorByGlobalId(actor), MonsterAffixGenerator.AffixCountForDifficulty(world.Game.Difficulty));
+										{
+											var leader = world.GetActorByGlobalId(actor);
+											packAffixes = MonsterAffixGenerator.Generate(leader, MonsterAffixGenerator.AffixCount(leader));
+										}
 										else
 											MonsterAffixGenerator.CopyAffixes(world.GetActorByGlobalId(actor), packAffixes);
 								}

@@ -54,7 +54,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (actor?.World == null) return result;
 			foreach (var candidate in actor.GetActorsInRange<Monster>(radius))
 			{
-				if (candidate == null || candidate == actor || candidate.Dead || candidate.World != actor.World) continue;
+				if (candidate == null || candidate == actor || candidate.Dead || candidate.IsIllusion || candidate.World != actor.World) continue;
 				if (actor.GroupId != 0)
 				{
 					if (candidate.GroupId == actor.GroupId) result.Add(candidate);
@@ -551,7 +551,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					var attacker = hit.Context?.User;
 					if (attacker == null || attacker == Target || attacker.Dead || attacker.World != Target.World) return;
 					if (hit.Context.PowerSNO is 285770 or 230877) return;
-					Damage(attacker, Math.Max(20f, hit.TotalDamage * 0.25f), 0f, DamageType.Physical);
+					// Hit back once this hit is over: an attack made from inside the hit is too deep for
+					// AttackPayload's recursion guard and was dropped.
+					// A quarter of the hit, but never more than a tenth of the attacker's life per hit: a big hit
+					// reflected whole would kill a hero outright.
+					var amount = Math.Min(Math.Max(20f, hit.TotalDamage * 0.25f),
+						Math.Max(20f, attacker.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.1f));
+					var world = Target.World;
+					world.Game.EnqueueTickAction(() =>
+					{
+						if (attacker.World == world && !attacker.Dead && Target.World == world && !Target.Dead)
+							Damage(attacker, amount, 0f, DamageType.Physical);
+					});
 				}
 			}
 		}
@@ -1160,6 +1171,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					_ => new Monster(User.World, sno, new TagMap())
 				};
 				clone.GroupId = User.GroupId;
+				clone.IsIllusion = true;
 				clone.Scale = User.Scale * 0.85f;
 				clone.Attributes[GameAttributes.Hitpoints_Max] = Math.Max(1f, User.Attributes[GameAttributes.Hitpoints_Max] * 0.25f);
 				clone.Attributes[GameAttributes.Hitpoints_Cur] = clone.Attributes[GameAttributes.Hitpoints_Max_Total];
