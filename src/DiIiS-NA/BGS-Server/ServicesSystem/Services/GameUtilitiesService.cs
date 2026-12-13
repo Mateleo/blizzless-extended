@@ -436,53 +436,81 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             GuildSetNews(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildSetNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 127: //Rank changes
+                        case 127: // Rank changes
+                            GuildModifyRankHandler(((HandlerController)controller).Client,
+                                GuildModifyRank.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 129: //Rank promotion
+                        case 129: // Rank promotion
                             var promote = GuildPromoteMember(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildPromoteMember.ParseFrom(request.GetAttribute(2).Value
                                     .MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(promote).Build());
                             break;
-                        case 130: //Rank demotion
+                        case 130: // Rank demotion
                             var demote = GuildDemoteMember(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildDemoteMember.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(demote).Build());
                             break;
-                        case 132: //Guild kick
+                        case 131: // Set member note
+                            GuildSetMemberNoteHandler(((HandlerController)controller).Client,
+                                GuildSetPlayerNote.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 132: // Leave guild / community
                             ByteString ExitFrGuild = ExitFromGuild(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ExitFrGuild));
                             break;
-                        case 133: //Kick from the clan
+                        case 133: // Kick from the clan
                             GuildKickMemberP(((HandlerController)controller).Client,
                                 GuildKickMember.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 134: //Disbanding a clan
+                        case 134: // Disbanding a clan
                             GuildDisband(((HandlerController)controller).Client,
                                 GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 138: //Guild creation
+                        case 136: // Resolve guild summaries
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                GetGuildSummaries(GuildIds.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
+                            break;
+                        case 138: // Community creation
                             ByteString createCommunity = CreateCommunity(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(createCommunity));
                             break;
-                        case 144: //TODO: Guild information
+                        case 139: // Guild extended info
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                GetGuildExtendedInfo(GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
+                            break;
+                        case 140: // Enter group chat
+                            GroupEnterChat(((HandlerController)controller).Client,
+                                GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 141: // Exit group chat
+                            GroupExitChat(((HandlerController)controller).Client,
+                                GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 144: // Guild description
                             GuildSetDescription(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildSetDescription.ParseFrom(request.GetAttribute(2).Value
                                     .MessageValue));
                             break;
-                        case 146: //TODO: 
+                        case 145: // Set guild leader
+                            GuildSetLeaderHandler(((HandlerController)controller).Client,
+                                GuildSetLeader.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 146: // Invite list
                             var inviteList = GetInviteList(((HandlerController)controller).Client,
                                 GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(inviteList).Build());
                             break;
-                        case 148: //Request to join the guild
+                        case 147: // Revoke guild invite
+                            GuildCancelInvite(((HandlerController)controller).Client,
+                                D3.GameMessage.GuildCancelInvite.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 148: // Request to join the guild
                             ByteString guildSuggest = GuildSuggest(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildSuggest.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(guildSuggest));
-                            //ByteString Invite = InviteToGuild(((HandlerController)controller).Client, request.GetAttribute(2).Value.MessageValue);
-                            //attr.SetValue(Variant.CreateBuilder().SetMessageValue(Invite));
                             break;
                         case 149:
                             GuildSuggestionResponse(((HandlerController)controller).Client,
@@ -493,15 +521,38 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             ByteString news = GuildFetchNews(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildFetchNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(news).Build());
-                            //GetInviteList(((HandlerController)controller).Client, D3.GameMessage.GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 152: //Cancel request to join the guild
+                        case 152: // Cancel request to join the guild
                             GuildCancelInvite(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildCancelInvite.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 156: //Guild settings change
+                        case 153: // Guild search settings (category/language)
+                            GuildSetSearchSettingsHandler(((HandlerController)controller).Client,
+                                GuildSetSearchSettings.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 154: // Edit guild news
+                            GuildEditNewsHandler(((HandlerController)controller).Client,
+                                GuildEditNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 155: // Delete guild news
+                            GuildDeleteNewsHandler(((HandlerController)controller).Client,
+                                GuildDeleteNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 156: // Guild LFM setting
                             GuildLFM(((HandlerController)controller).Client,
                                 GuildSetLFM.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 157: // Group privacy level
+                            GroupSetPrivacyHandler(((HandlerController)controller).Client,
+                                GroupSetPrivacyLevel.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 158: // Get player's guilds
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                GetPlayerGuildsHandler(GetPlayerGuilds.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
+                            break;
+                        case 159: // Fetch guild roster
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                GuildFetchRosterHandler(GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
                             break;
                         case 190: //Search Guild
                             ByteString guildSearch = SearchGuilds(((HandlerController)controller).Client,
@@ -1462,7 +1513,193 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         private ByteString ExitFromGuild(BattleClient client, ByteString data)
         {
+            var request = GuildId.ParseFrom(data);
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            var gameAccount = client.Account.GameAccount;
+            if (guild != null && guild.HasMember(gameAccount))
+            {
+                if (guild.Owner.PersistentID == gameAccount.PersistentID)
+                {
+                    var nextLeader = guild.Members.Keys.FirstOrDefault(m => m.PersistentID != gameAccount.PersistentID);
+                    if (nextLeader != null)
+                        guild.SetLeader(nextLeader);
+                    else
+                    {
+                        guild.Disband();
+                        return ByteString.Empty;
+                    }
+                }
+                guild.RemoveMember(gameAccount);
+            }
             return ByteString.Empty;
+        }
+
+        private void GuildModifyRankHandler(BattleClient client, GuildModifyRank request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            if (guild != null && guild.HasMember(client.Account.GameAccount))
+                guild.SetPermissions(request.RankId, request.Name, request.Permission);
+        }
+
+        private void GuildSetMemberNoteHandler(BattleClient client, GuildSetPlayerNote request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            var target = GameAccountManager.GetAccountByPersistentID(request.MemberId);
+            if (guild != null && target != null && guild.HasMember(client.Account.GameAccount) && guild.HasMember(target))
+                guild.SetMemberNote(target, request.Note ?? "");
+        }
+
+        private ByteString GetGuildSummaries(GuildIds request)
+        {
+            var response = GuildSummariesResponse.CreateBuilder();
+            foreach (var gid in request.GuildIds_List)
+            {
+                var guild = GuildManager.GetGuildById(gid);
+                var entry = GuildSummaryResolution.CreateBuilder().SetGuildId(gid);
+                if (guild != null && !guild.Disbanded)
+                    entry.SetErrorCode(0).SetSummary(guild.Summary);
+                else
+                    entry.SetErrorCode(1);
+                response.AddGuildSummaries(entry);
+            }
+            return response.Build().ToByteString();
+        }
+
+        private ByteString GetGuildExtendedInfo(GuildId request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            if (guild == null || guild.Disbanded)
+                return D3.Guild.ExtendedInfo.DefaultInstance.ToByteString();
+
+            var info = D3.Guild.ExtendedInfo.CreateBuilder()
+                .SetGuildId(guild.PersistentId)
+                .SetDescription(guild.Description ?? "")
+                .SetLeaderId(guild.Owner.PersistentID);
+            foreach (var pair in guild.Members)
+                if (pair.Value.Rank <= 2)
+                    info.AddOfficers(pair.Key.PersistentID);
+            return info.Build().ToByteString();
+        }
+
+        private void GroupEnterChat(BattleClient client, GuildId request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            if (guild == null || guild.Disbanded || guild.IsClan) return;
+            if (!guild.GroupChatChannel.HasUser(client))
+                guild.GroupChatChannel.AddMember(client);
+        }
+
+        private void GroupExitChat(BattleClient client, GuildId request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            if (guild == null || guild.IsClan) return;
+            if (guild.GroupChatChannel.HasUser(client))
+                guild.GroupChatChannel.RemoveMember(client, ChannelSystem.Channel.RemoveReason.Left);
+        }
+
+        private void GuildSetLeaderHandler(BattleClient client, GuildSetLeader request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            var target = GameAccountManager.GetAccountByPersistentID(request.MemberId);
+            if (guild != null && target != null && guild.Owner.PersistentID == client.Account.GameAccount.PersistentID)
+                guild.SetLeader(target);
+        }
+
+        private void GuildSetSearchSettingsHandler(BattleClient client, GuildSetSearchSettings request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            if (guild == null || !guild.HasMember(client.Account.GameAccount)) return;
+            guild.Category = request.SearchCategory;
+            guild.Language = request.Language;
+            var dbGuild = guild.DBGuild;
+            dbGuild.Category = (int)request.SearchCategory;
+            dbGuild.Language = (int)request.Language;
+            DBSessions.SessionUpdate(dbGuild);
+            guild.UpdateChannelAttributes();
+        }
+
+        private void GuildEditNewsHandler(BattleClient client, GuildEditNews request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            if (guild == null || !guild.HasMember(client.Account.GameAccount)) return;
+            var news = DBSessions.SessionGet<DBGuildNews>(request.NewsId);
+            if (news == null || news.DBGuild.Id != guild.PersistentId) return;
+            news.Data = request.NewsData.ToByteArray();
+            news.Time = DateTime.Now.ToBlizzardEpoch();
+            DBSessions.SessionUpdate(news);
+            guild.NewsTime = news.Time;
+            guild.UpdateChannelAttributes();
+        }
+
+        private void GuildDeleteNewsHandler(BattleClient client, GuildDeleteNews request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            if (guild == null || !guild.HasMember(client.Account.GameAccount)) return;
+            var news = DBSessions.SessionGet<DBGuildNews>(request.NewsId);
+            if (news == null || news.DBGuild.Id != guild.PersistentId) return;
+            DBSessions.SessionDelete(news);
+            guild.NewsTime = DateTime.Now.ToBlizzardEpoch();
+            guild.UpdateChannelAttributes();
+        }
+
+        private void GroupSetPrivacyHandler(BattleClient client, GroupSetPrivacyLevel request)
+        {
+            var guild = GuildManager.GetGuildById(request.GroupId);
+            if (guild == null || !guild.HasMember(client.Account.GameAccount)) return;
+            guild.IsInviteRequired = request.PrivacyLevel != 0;
+            var dbGuild = guild.DBGuild;
+            dbGuild.IsInviteRequired = guild.IsInviteRequired;
+            DBSessions.SessionUpdate(dbGuild);
+            guild.UpdateChannelAttributes();
+        }
+
+        private ByteString GetPlayerGuildsHandler(GetPlayerGuilds request)
+        {
+            var list = D3.Guild.GuildInfoList.CreateBuilder();
+            var ga = GameAccountManager.GetAccountByPersistentID(request.TargetId);
+            if (ga == null) return list.Build().ToByteString();
+
+            var guilds = request.GuildCategory == 0
+                ? (ga.Clan != null ? new[] { ga.Clan } : System.Array.Empty<Guild>())
+                : ga.Communities.ToArray();
+
+            foreach (var g in guilds)
+            {
+                if (g.Disbanded) continue;
+                var info = D3.Guild.GuildInfo.CreateBuilder()
+                    .SetGuildId(g.PersistentId)
+                    .SetGuildCategory(g.Category)
+                    .SetGuildLeaderId(g.Owner.PersistentID)
+                    .SetName(g.FullName)
+                    .SetSearchable(g.IsLFM)
+                    .SetRequiresInvite(g.IsInviteRequired)
+                    .SetMemberNewsTime(g.NewsTime)
+                    .AddValidatedMemberIds(ga.PersistentID)
+                    .SetRankId(g.GetRank(ga.PersistentID))
+                    .SetTotalMembers((uint)g.Members.Count);
+                if (!string.IsNullOrEmpty(g.Prefix)) info.SetTag(g.Prefix);
+                list.AddGuilds(info);
+            }
+            return list.Build().ToByteString();
+        }
+
+        private ByteString GuildFetchRosterHandler(GuildId request)
+        {
+            var roster = D3.Guild.MemberList.CreateBuilder();
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            if (guild != null && !guild.Disbanded)
+            {
+                foreach (var pair in guild.Members)
+                {
+                    roster.AddMembers(D3.Guild.Member.CreateBuilder()
+                        .SetAccountId(pair.Key.PersistentID)
+                        .SetRankId((uint)pair.Value.Rank)
+                        .SetNote(pair.Value.Note ?? "")
+                        .SetNewsTime(guild.NewsTime)
+                        .SetAchievementPoints(pair.Key.AchievementPoints));
+                }
+            }
+            return roster.Build().ToByteString();
         }
 
         private ByteString GuildFetchNews(BattleClient client, GuildFetchNews request)
@@ -1587,12 +1824,17 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var guild = GuildManager.GetGuildById(test.GuildId);
             if (guild != null)
             {
-                var acc = AccountManager.GetAccountByBattletag(test.BattleTagOrEmail);
-                if (acc == null)
-                    acc = AccountManager.GetAccountByEmail(test.BattleTagOrEmail);
-
-                var gameAccount = GameAccountManager.GetAccountByPersistentID(acc.CurrentGameAccountId);
-                gameAccount.InviteToGuild(guild, client.Account.GameAccount);
+                GameAccount gameAccount = null;
+                if (test.HasInviteeId && test.InviteeId != 0)
+                    gameAccount = GameAccountManager.GetAccountByPersistentID(test.InviteeId);
+                if (gameAccount == null && test.HasBattleTagOrEmail)
+                {
+                    var acc = AccountManager.GetAccountByBattletag(test.BattleTagOrEmail)
+                        ?? AccountManager.GetAccountByEmail(test.BattleTagOrEmail);
+                    if (acc != null)
+                        gameAccount = GameAccountManager.GetAccountByPersistentID(acc.CurrentGameAccountId);
+                }
+                gameAccount?.InviteToGuild(guild, client.Account.GameAccount);
             }
 
             return ByteString.Empty;
@@ -1668,7 +1910,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             if (guild != null)
             {
                 var gameAccount = GameAccountManager.GetAccountByPersistentID(request.AccountId);
-                gameAccount.GuildInvites.RemoveAll(i => i.GuildId == guild.PersistentId);
+                gameAccount?.GuildInvites.RemoveAll(i => i.GuildId == guild.PersistentId);
                 guild.GuildSuggestions.RemoveAll(i => i.AccountId == request.AccountId);
             }
         }
