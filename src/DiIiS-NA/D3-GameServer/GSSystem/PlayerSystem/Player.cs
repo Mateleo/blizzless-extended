@@ -3445,16 +3445,29 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private bool _afkDisconnected;
 
+    /// <summary>Ticks since the player last moved or asked the server for something.</summary>
+    private int IdleTicks(Game game) => game.TickCounter - Math.Max(LastMovementTick, LastActionTick);
+
     private bool DisconnectIdle()
     {
-        if (!GameServerConfig.Instance.AfkDisconnect ||
-            InGameClient.Game.TickCounter - Math.Max(LastMovementTick, LastActionTick) <= GameServerConfig.Instance.AfkTimeoutSeconds * 60)
+        // AfkTimeoutSeconds = 0 (or less) turns the kick off, like AfkDisconnect = false.
+        var timeout = GameServerConfig.Instance.AfkTimeoutSeconds;
+        var game = InGameClient.Game;
+        if (!GameServerConfig.Instance.AfkDisconnect || timeout <= 0 || IdleTicks(game) <= timeout * 60)
             return false;
 
         // Update() keeps running until the client is actually gone, so kick only once instead of sending the close
         // message on every tick (#116).
         if (_afkDisconnected)
             return true;
+
+        // An open Nephalem Rift belongs to the whole game: while another member is still playing it, a member waiting
+        // (in town, at the obelisk, or done with their part of the floor) stays, instead of being removed and having to
+        // rejoin a game whose rift they then return to from town. Outside a rift, or once nobody is playing, an idle
+        // player is removed as usual.
+        if (game.ActiveNephalemPortal && game.Players.Values.Any(p =>
+                p != this && !p._afkDisconnected && p.IdleTicks(game) <= timeout * 60))
+            return false;
 
         _afkDisconnected = true;
         Logger.Warn($"Player $[underline white]${Name}$[/]$ disconnected for being AFK.");

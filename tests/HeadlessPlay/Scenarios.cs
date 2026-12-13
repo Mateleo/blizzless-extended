@@ -60,6 +60,8 @@ public static class Scenarios
         ["riftparty"] = RiftPartyChecks.Run,
         ["riftfloors"] = RiftFloorChecks.Run,
         ["genstall"] = GenerationStallChecks.Run,
+        ["pilotreach"] = PilotReachChecks.Run,
+        ["afk"] = AfkChecks.Run,
         ["crafting"] = CraftingChecks.Run,
         ["kadala70"] = EndgameChecks.Kadala70,
         ["urshi"] = UrshiChecks.Run,

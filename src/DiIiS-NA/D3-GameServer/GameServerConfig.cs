@@ -67,7 +67,8 @@ namespace DiIiS_NA.GameServer
 		}
 
 		/// <summary>
-		/// Seconds a hero may stand still before the AFK kick (default 15 minutes).
+		/// Seconds a hero may stand still before the AFK kick (default 15 minutes); 0 turns the kick off. While the game
+		/// has an open Nephalem Rift, an idle member is kept as long as another member is still active.
 		/// </summary>
 		public int AfkTimeoutSeconds
 		{
