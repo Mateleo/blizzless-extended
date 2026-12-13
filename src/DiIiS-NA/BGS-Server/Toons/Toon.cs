@@ -470,7 +470,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get
 			{
 				if (!ParagonLevelChanged && LoginServerConfig.Instance.Enabled) return _cachedParagonLevel;
-				_cachedParagonLevel = GameAccount.DBGameAccount.ParagonLevel;
+				_cachedParagonLevel = IsHardcore ? GameAccount.DBGameAccount.ParagonLevelHardcore : GameAccount.DBGameAccount.ParagonLevel;
 				ParagonLevelChanged = false;
 
 				return _cachedParagonLevel;

@@ -59,6 +59,8 @@ public static class Scenarios
         ["riftparty"] = RiftPartyChecks.Run,
         ["riftfloors"] = RiftFloorChecks.Run,
         ["crafting"] = CraftingChecks.Run,
+        ["kadala70"] = EndgameChecks.Kadala70,
+        ["paragon"] = EndgameChecks.Paragon,
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,
         ["necro"] = NecromancerChecks.Run,

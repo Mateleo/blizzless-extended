@@ -1524,8 +1524,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Alt_Level] = ParagonLevel;
         if (Level == Program.MAX_LEVEL)
         {
-            Attributes[GameAttributes.Alt_Experience_Next_Lo] = (int)(ExperienceNext % uint.MaxValue);
-            Attributes[GameAttributes.Alt_Experience_Next_Hi] = (int)(ExperienceNext / uint.MaxValue);
+            SetParagonExperience(ExperienceNext);
         }
         else
         {
@@ -5455,73 +5454,60 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private object _XPlock = new();
 
+    // The client receives two 32-bit words. A single Paragon level can take more than 2^32 XP.
+    private void SetParagonExperience(long remaining)
+    {
+        ExperienceNext = remaining;
+        Attributes[GameAttributes.Alt_Experience_Next_Lo] = unchecked((int)remaining);
+        Attributes[GameAttributes.Alt_Experience_Next_Hi] = (int)(remaining >> 32);
+    }
+
     public void UpdateExp(int addedExp)
     {
         lock (_XPlock)
         {
             if (Dead) return;
-            if (World.Game.IsHardcore && Attributes[GameAttributes.Level] >= 70)
-                addedExp *= 5;
-
-            // To'do verify this formula.
-            // Remove this if to remove paragon level cap.
-            //if (Attributes[GameAttributes.Alt_Level] >= 515)
-            //{
-            //    var XPcap = 91.262575239831f * Math.Pow(Attributes[GameAttributes.Alt_Level], 3) -
-            //                44301.083380565047f * Math.Pow(Attributes[GameAttributes.Alt_Level], 2) +
-            //                3829010.395566940308f * Attributes[GameAttributes.Alt_Level] + 322795582.543823242188f;
-            //    addedExp = (int)((float)(ParagonLevelBorders[Attributes[GameAttributes.Alt_Level]] / XPcap) * addedExp);
-            //}
+            long award = addedExp;
+            if (World.Game.IsHardcore && Level >= Program.MAX_LEVEL)
+                award *= 5;
 
             if (Attributes[GameAttributes.Rest_Experience_Lo] > 0)
             {
-                var multipliedExp = (int)Math.Min(addedExp * Attributes[GameAttributes.Rest_Experience_Bonus_Percent],
+                var multipliedExp = (int)Math.Min(award * Attributes[GameAttributes.Rest_Experience_Bonus_Percent],
                     Attributes[GameAttributes.Rest_Experience_Lo]);
-                addedExp += multipliedExp;
+                award += multipliedExp;
                 Attributes[GameAttributes.Rest_Experience_Lo] -= multipliedExp;
             }
 
-            if (Attributes[GameAttributes.Level] == Attributes[GameAttributes.Level_Cap])
-                Attributes[GameAttributes.Alt_Experience_Next_Lo] -= addedExp;
-            else
-                Attributes[GameAttributes.Experience_Next_Lo] -= addedExp;
-
-            // Levelup
-            while (Attributes[GameAttributes.Level] >= Attributes[GameAttributes.Level_Cap]
-                       ? Attributes[GameAttributes.Alt_Experience_Next_Lo] <= 0
-                       : Attributes[GameAttributes.Experience_Next_Lo] <= 0)
+            var remaining = ExperienceNext - award;
+            while (remaining <= 0)
             {
-                // No more levelup at Level_Cap
-                if (Attributes[GameAttributes.Level] >= Attributes[GameAttributes.Level_Cap])
+                if (Level >= Program.MAX_LEVEL)
                 {
+                    if (ParagonLevel + 1 >= ParagonLevelBorders.Count)
+                    {
+                        remaining = 0;
+                        break;
+                    }
                     ParagonLevel++;
                     Toon.ParagonLevelUp();
                     ParagonLevelUp();
-                    Attributes[GameAttributes.Alt_Level]++;
+                    Attributes[GameAttributes.Alt_Level] = ParagonLevel;
                     InGameClient.SendMessage(new ParagonLevel()
                     {
                         PlayerIndex = PlayerIndex,
                         Level = ParagonLevel
                     });
-                    Conversations.StartConversation(0x0002A777); //LevelUp Conversation
-
-                    Attributes[GameAttributes.Alt_Experience_Next_Lo] += (int)ParagonLevelBorders[Attributes[GameAttributes.Alt_Level]];
-                    // On level up, health is set to max
+                    Conversations.StartConversation(0x0002A777);
+                    remaining += ParagonLevelBorders[ParagonLevel];
                     Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-                    // set resources to max as well
                     Attributes[GameAttributes.Resource_Cur, Attributes[GameAttributes.Resource_Type_Primary] - 1] =
-                        Attributes[GameAttributes.Resource_Max_Total,
-                            Attributes[GameAttributes.Resource_Type_Primary] - 1];
+                        Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Primary] - 1];
                     Attributes[GameAttributes.Resource_Cur, Attributes[GameAttributes.Resource_Type_Secondary] - 1] =
-                        Attributes[GameAttributes.Resource_Max_Total,
-                            Attributes[GameAttributes.Resource_Type_Secondary] - 1];
-
-                    ExperienceNext = Attributes[GameAttributes.Alt_Experience_Next_Lo];
-                    Attributes.BroadcastChangedIfRevealed();
-
+                        Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Secondary] - 1];
                     PlayEffect(Effect.ParagonLevelUp, null, false);
-                    World.PowerManager.RunPower(this, 252038); //g_LevelUp_AA.pow 252038
-                    return;
+                    World.PowerManager.RunPower(this, 252038);
+                    continue;
                 }
 
                 Level++;
@@ -5590,16 +5576,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 Conversations.StartConversation(0x0002A777); //LevelUp Conversation
 
-                if (Attributes[GameAttributes.Level] >= Attributes[GameAttributes.Level_Cap])
-                {
-                    Attributes[GameAttributes.Alt_Experience_Next_Lo] = (int)ParagonLevelBorders[Toon.ParagonLevel];
-                    Toon.ExperienceNext = (int)ParagonLevelBorders[Toon.ParagonLevel];
-                }
-                else
-                {
-                    Attributes[GameAttributes.Experience_Next_Lo] += (int)LevelBorders[Attributes[GameAttributes.Level]];
-                    Toon.ExperienceNext = Attributes[GameAttributes.Experience_Next_Lo];
-                }
+                // At the cap, join the account's existing Paragon progress and carry any surplus XP.
+                remaining += Level == Program.MAX_LEVEL ? Toon.ParagonExperienceNext : LevelBorders[Level];
+                if (Level < Program.MAX_LEVEL)
+                    Toon.ExperienceNext = remaining;
 
                 // 4 main attributes are incremented according to class
                 Attributes[GameAttributes.Strength] = Strength;
@@ -5674,9 +5654,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 }
             }
 
-            ExperienceNext = Attributes[GameAttributes.Level] == 70
-                ? Attributes[GameAttributes.Alt_Experience_Next_Lo]
-                : Attributes[GameAttributes.Experience_Next_Lo];
+            if (Level == Program.MAX_LEVEL)
+                SetParagonExperience(remaining);
+            else
+            {
+                ExperienceNext = remaining;
+                Attributes[GameAttributes.Experience_Next_Lo] = (int)remaining;
+            }
             Attributes.BroadcastChangedIfRevealed();
             Toon.GameAccount.NotifyUpdate();
 
