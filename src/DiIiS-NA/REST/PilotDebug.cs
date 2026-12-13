@@ -71,11 +71,22 @@ namespace DiIiS_NA.REST
 			float D(Actor a) => MovementHelpers.GetDistance(a.Position, pos);
 			// mr=RADIUS: monsters farther than the default 60 (e.g. the nearest pack of a whole rift level)
 			var monsterRadius = query.TryGetValue("mr", out var mrs) ? float.Parse(mrs, CultureInfo.InvariantCulture) : 60f;
+			// reach=1: order the monsters by walking distance over the navmesh ("pd"), the ones no walk reaches (on a
+			// ledge, behind a wall, past the map's edge) last with "pd":null, so a script doesn't chase them.
+			// reach=CELLS (more than 1) floods only that many cells around the hero (a quick check of the near ones).
+			var reach = query.TryGetValue("reach", out var reachs)
+				? Flood(world, pos, int.TryParse(reachs, out var cells) && cells > 1 ? Math.Min(cells, FloodBudget) : FloodBudget)
+				: null;
+			var monsters = actors.Where(a => a is Monster && !a.Dead && !a.Attributes[GameAttributes.God] &&
+					!a.Attributes[GameAttributes.Untargetable] && D(a) < monsterRadius)
+				.Select(a => (Actor: a, Walk: reach == null ? null : WalkDistance(world, reach, a.Position)))
+				.OrderBy(m => reach != null && m.Walk == null).ThenBy(m => m.Walk ?? D(m.Actor)).ToArray();
+			if (reach != null)
+				sb.Append($"\"reach\":{{\"cells\":{reach.Count},\"monsters\":{monsters.Length},\"unreachable\":{monsters.Count(m => m.Walk == null)}}},");
 			sb.Append("\"monsters\":[");
-			sb.Append(string.Join(",", actors.Where(a => a is Monster && !a.Dead && !a.Attributes[GameAttributes.God] &&
-					!a.Attributes[GameAttributes.Untargetable] && D(a) < monsterRadius).OrderBy(D).Take(25)
-				.Select(a => $"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",{P(a.Position)},\"d\":{F(D(a))}," +
-					$"\"hp\":{F(a.Attributes[GameAttributes.Hitpoints_Cur])},\"vis\":{(a.IsRevealedToPlayer(player) ? "true" : "false")}}}")));
+			sb.Append(string.Join(",", monsters.Take(25).Select(m => $"{{\"id\":{m.Actor.GlobalID},\"sno\":\"{m.Actor.SNO}\",{P(m.Actor.Position)}," +
+				$"\"d\":{F(D(m.Actor))}," + (reach == null ? "" : $"\"pd\":{(m.Walk is { } w ? F(w) : "null")},") +
+				$"\"hp\":{F(m.Actor.Attributes[GameAttributes.Hitpoints_Cur])},\"vis\":{(m.Actor.IsRevealedToPlayer(player) ? "true" : "false")}}}")));
 			sb.Append("],");
 			var radius = query.TryGetValue("r", out var rs) ? float.Parse(rs, CultureInfo.InvariantCulture) : 120f;
 			sb.Append("\"actors\":[");
@@ -188,22 +199,95 @@ namespace DiIiS_NA.REST
 		static string B(bool v) => v ? "true" : "false";
 		static string P(Vector3D p) => $"\"x\":{F(p.X)},\"y\":{F(p.Y)},\"z\":{F(p.Z)}";
 
+		/// <summary>Cells a reachability flood visits at most: a whole rift floor is well below this.</summary>
+		internal const int FloodBudget = 400000;
+		/// <summary>Height change between two neighbouring cells (2.5 apart) a walk can take; stairs and ramps stay well
+		/// below it, a cliff edge whose top and foot are both walkable cells does not.</summary>
+		const float MaxStep = 5f;
+
+		static (int X, int Y) CellAt(Vector3D point) => ((int)MathF.Floor(point.X / Cell), (int)MathF.Floor(point.Y / Cell));
+		static Vector3D CellCenter((int X, int Y) cell, float z) => new((cell.X + 0.5f) * Cell, (cell.Y + 0.5f) * Cell, z);
+		static bool Walkable(World world, Vector3D p) => world.CheckLocationForFlag(p, Scene.NavCellFlags.AllowWalk) &&
+			!world.CheckLocationForFlag(p, Scene.NavCellFlags.NoNavMeshIntersected);
+
+		/// <summary>The hero's cell, or the nearest walkable one when the hero stands on an unwalkable edge.</summary>
+		static (int X, int Y) Origin(World world, ref Vector3D start)
+		{
+			var origin = CellAt(start);
+			var z = start.Z;
+			if (!Walkable(world, start))
+				for (var ring = 1; ring <= 4 && !Walkable(world, CellCenter(origin, z)); ring++)
+				{
+					var from = start;
+					var near = Enumerable.Range(-ring, 2 * ring + 1).SelectMany(dx => Enumerable.Range(-ring, 2 * ring + 1), (dx, dy) => (origin.X + dx, origin.Y + dy))
+						.Where(c => Walkable(world, CellCenter(c, z))).OrderBy(c => MovementHelpers.GetDistance(CellCenter(c, z), from)).ToArray();
+					if (near.Length > 0) { origin = near[0]; start = CellCenter(origin, z); }
+				}
+			return origin;
+		}
+
+		/// <summary>
+		/// Breadth-first flood over the same grid and moves as <see cref="FindPath"/>, from the hero's cell: every cell a
+		/// walk reaches, with its walking distance in cells. Neighbours whose ground differs by more than
+		/// <see cref="MaxStep"/> are not connected (the foot and the top of a cliff).
+		/// </summary>
+		internal static Dictionary<(int X, int Y), int> Flood(World world, Vector3D start, int budget, float maxStep = MaxStep)
+		{
+			var origin = Origin(world, ref start);
+			var steps = new Dictionary<(int X, int Y), int> { [origin] = 0 };
+			if (!Walkable(world, CellCenter(origin, start.Z))) return steps;
+			var queue = new Queue<(int X, int Y)>();
+			queue.Enqueue(origin);
+			while (queue.TryDequeue(out var current) && steps.Count < budget)
+			{
+				var p = CellCenter(current, start.Z);
+				var z = world.GetZForLocation(p, float.NaN);
+				foreach (var (x, y) in Neighbors)
+				{
+					var next = (current.X + x, current.Y + y);
+					if (steps.ContainsKey(next)) continue;
+					var end = CellCenter(next, start.Z);
+					var mid = new Vector3D((p.X + end.X) / 2f, (p.Y + end.Y) / 2f, p.Z);
+					if (!Walkable(world, mid) || !Walkable(world, end)) continue;
+					var z2 = world.GetZForLocation(end, float.NaN);
+					if (!float.IsNaN(z) && !float.IsNaN(z2) && MathF.Abs(z2 - z) > maxStep) continue;
+					steps[next] = steps[current] + 1;
+					queue.Enqueue(next);
+				}
+			}
+			return steps;
+		}
+
+		/// <summary>
+		/// Walking distance from the flood's origin to a spot: through the nearest flooded cell within two cells of it
+		/// whose ground is at the spot's height. Null when no walk gets there (a ledge above or below, behind a wall,
+		/// outside the navmesh).
+		/// </summary>
+		internal static float? WalkDistance(World world, Dictionary<(int X, int Y), int> flood, Vector3D at)
+		{
+			var cell = CellAt(at);
+			float? best = null;
+			for (var dx = -2; dx <= 2; dx++)
+				for (var dy = -2; dy <= 2; dy++)
+				{
+					var c = (cell.X + dx, cell.Y + dy);
+					if (!flood.TryGetValue(c, out var n)) continue;
+					var center = CellCenter(c, at.Z);
+					var ground = world.GetZForLocation(center, float.NaN);
+					if (!float.IsNaN(ground) && MathF.Abs(ground - at.Z) > 2 * MaxStep) continue;
+					var d = n * Cell + MathF.Sqrt((center.X - at.X) * (center.X - at.X) + (center.Y - at.Y) * (center.Y - at.Y));
+					if (best == null || d < best) best = d;
+				}
+			return best;
+		}
+
 		/// <summary>Grid A* over the navmesh (as HeadlessPlay's CampaignNavigation); every point of the route.</summary>
 		static List<Vector3D> FindPath(World world, Vector3D start, Vector3D target, float radius, int budget)
 		{
-			(int X, int Y) CellAt(Vector3D point) => ((int)MathF.Floor(point.X / Cell), (int)MathF.Floor(point.Y / Cell));
-			Vector3D Position((int X, int Y) cell) => new((cell.X + 0.5f) * Cell, (cell.Y + 0.5f) * Cell, start.Z);
+			Vector3D Position((int X, int Y) cell) => CellCenter(cell, start.Z);
 			float Heuristic((int X, int Y) cell) => MovementHelpers.GetDistance(Position(cell), target);
-			bool Walkable(Vector3D p) => world.CheckLocationForFlag(p, Scene.NavCellFlags.AllowWalk) &&
-				!world.CheckLocationForFlag(p, Scene.NavCellFlags.NoNavMeshIntersected);
-			var origin = CellAt(start);
-			if (!Walkable(start))
-				for (var ring = 1; ring <= 4 && !Walkable(Position(origin)); ring++)
-				{
-					var near = Enumerable.Range(-ring, 2 * ring + 1).SelectMany(dx => Enumerable.Range(-ring, 2 * ring + 1), (dx, dy) => (origin.X + dx, origin.Y + dy))
-						.Where(c => Walkable(Position(c))).OrderBy(c => MovementHelpers.GetDistance(Position(c), start)).ToArray();
-					if (near.Length > 0) { origin = near[0]; start = Position(origin); }
-				}
+			bool Walkable(Vector3D p) => PilotDebug.Walkable(world, p);
+			var origin = Origin(world, ref start);
 			var queue = new PriorityQueue<(int X, int Y), float>();
 			var visited = new HashSet<(int X, int Y)>();
 			var distances = new Dictionary<(int X, int Y), int> { [origin] = 0 };
