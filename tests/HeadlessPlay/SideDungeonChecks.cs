@@ -99,7 +99,6 @@ internal static class SideDungeonChecks
                         $"the way back out of {sno} lands beside the portal taken in ({Distance(player.Position, d.Position):0} from it)");
                 }
             }
-            ok &= Scenarios.Expect(s.Game.WorstTickMs < 100.0, $"sidedungeons act {act}: worst tick {s.Game.WorstTickMs:F1}ms < 100ms");
         }
         return ok;
     }

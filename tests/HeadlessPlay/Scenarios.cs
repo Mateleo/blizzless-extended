@@ -59,6 +59,7 @@ public static class Scenarios
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,
         ["riftfloors"] = RiftFloorChecks.Run,
+        ["genstall"] = GenerationStallChecks.Run,
         ["crafting"] = CraftingChecks.Run,
         ["kadala70"] = EndgameChecks.Kadala70,
         ["urshi"] = UrshiChecks.Run,
@@ -212,7 +213,6 @@ public static class Scenarios
                         Session.LevelAreasAt(bot.Player.World, bot.Player.Position).Contains(first.SNOLevelArea), TimeSpan.FromSeconds(10)),
                     $"map waypoint #0 lands in its level area ({first.SNOLevelArea})");
         }
-        idsOk &= Expect(s.Game.WorstTickMs < 100.0, $"waypoints: worst tick {s.Game.WorstTickMs:F1}ms < 100ms");
         return idsOk && failures == 0;
     }
 
