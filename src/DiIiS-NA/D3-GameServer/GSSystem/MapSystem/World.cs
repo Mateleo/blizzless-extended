@@ -1126,7 +1126,14 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					SNOParticleEffect = particleSNO
 				}, source);
 			});
-			queue.Enqueue(() => item.Drop(null, item.Position));
+			// The item lands when the flight ends. One picked up meanwhile (a drop is in the player's ground items at
+			// once) has a new owner and a bag slot: landing it would clear its owner and leave it on the ground too.
+			var thrownBy = item.Owner;
+			queue.Enqueue(() =>
+			{
+				if (item.Owner == thrownBy)
+					item.Drop(null, item.Position);
+			});
 
 			_flippyTimers.Enqueue(queue);
 		}
