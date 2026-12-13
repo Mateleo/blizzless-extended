@@ -822,6 +822,43 @@ namespace DiIiS_NA.LoginServer.Toons
 		/// Toon digest.
 		/// </summary>
 
+		public void Rename(string newName)
+		{
+			_heroName = newName;
+			_flags &= ~ToonFlags.NeedRename;
+			lock (DbToon)
+			{
+				var dbToon = DbToon;
+				dbToon.Name = newName;
+				dbToon.Flags &= ~ToonFlags.NeedRename;
+				DBSessions.SessionUpdate(dbToon);
+			}
+			GameAccount.ChangedFields.SetPresenceFieldValue(HeroNameField);
+			GameAccount.ChangedFields.SetPresenceFieldValue(HeroFlagsField);
+			GameAccount.NotifyUpdate();
+		}
+
+		public void RebirthToSeason(int season)
+		{
+			IsSeasoned = true;
+			lock (DbToon)
+			{
+				var dbToon = DbToon;
+				dbToon.isSeasoned = true;
+				dbToon.CreatedSeason = season;
+				dbToon.Level = 1;
+				dbToon.Experience = 280;
+				dbToon.CurrentAct = 0;
+				dbToon.CurrentQuestId = 87700;
+				dbToon.CurrentQuestStepId = -1;
+				dbToon.CurrentDifficulty = 0;
+				DBSessions.SessionUpdate(dbToon);
+			}
+			StateChanged();
+			GameAccount.ChangedFields.SetPresenceFieldValue(HeroLevelField);
+			GameAccount.NotifyUpdate();
+		}
+
 		public D3.Hero.Digest Digest
 		{
 			get
@@ -1094,10 +1131,7 @@ namespace DiIiS_NA.LoginServer.Toons
 					System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0f;
 				var profile = D3.Profile.HeroProfile.CreateBuilder()
 					.SetHardcore(IsHardcore)
-					.SetDeathTime(1476016727)
 					//deprecated //.SetLife(0)
-					.SetSnoKillLocation(71150)
-					.SetKillerInfo(D3.Profile.KillerInfo.CreateBuilder().SetSnoKiller(6031).SetRarity(4))
 					.SetHeroId(D3EntityId)
 					//deprecated //.SetHighestDifficulty(0)
 					.SetHighestLevel(dbToon.Level)
@@ -1121,6 +1155,12 @@ namespace DiIiS_NA.LoginServer.Toons
 					//.SetResistCold(110)
 					//.SetResistPoison(111)
 					.SetEquipment(itemList);
+				if (Dead)
+				{
+					profile.SetDeathTime(dbToon.TimeDeadHarcode > 0 ? (uint)dbToon.TimeDeadHarcode : 1476016727U)
+						.SetSnoKillLocation(71150)
+						.SetKillerInfo(D3.Profile.KillerInfo.CreateBuilder().SetSnoKiller(6031).SetRarity(4));
+				}
 				if (DbActiveSkills != null)
 				{
 					var dbActiveSkills = DbActiveSkills;
