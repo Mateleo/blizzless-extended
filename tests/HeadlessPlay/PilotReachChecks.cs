@@ -118,12 +118,24 @@ internal static class PilotReachChecks
             ok &= Scenarios.Expect(shortcut.Length == 0, $"{first}: no walk is shorter than the straight line ({shortcut.Length})");
             if (monsters.Length == 0 || Pd(monsters[0]) == null) continue;
 
-            // The nearest by walk has a route, and the bot gets there along the navmesh
-            var target = monsters[0];
+            // The nearest by walk (25 or more away) has a route, and the bot gets there along the navmesh
+            // (one standing next to the hero would put the hero inside the blocked ring below)
+            var target = monsters.FirstOrDefault(m => Pd(m) is > 25f);
+            if (target.ValueKind != JsonValueKind.Object) target = monsters[0];
             var id = target.GetProperty("id").GetUInt32();
             var route = Pilot(bot, $"actor={id}&near=8");
             ok &= Scenarios.Expect(route.GetProperty("path").ValueKind == JsonValueKind.Array,
                 $"{first}: a route leads to the nearest monster by walk ({target.GetProperty("sno")}, {Pd(target)} walk, {target.GetProperty("d")} straight)");
+            // A spot the script reports it can't pass (block=X:Y:R) is walked around: a ring around the monster cuts it off
+            var block = $"{target.GetProperty("x").GetSingle().ToString(System.Globalization.CultureInfo.InvariantCulture)}:" +
+                        $"{target.GetProperty("y").GetSingle().ToString(System.Globalization.CultureInfo.InvariantCulture)}:10";
+            var blocked = Pilot(bot, $"mr=5000&reach=1&block={block}");
+            // (unreachable monsters come after the 25 listed: count them)
+            var stillListed = blocked.GetProperty("monsters").EnumerateArray().Any(m => m.GetProperty("id").GetUInt32() == id && Pd(m) != null);
+            var cutOff = blocked.GetProperty("reach").GetProperty("unreachable").GetInt32() - unreachable;
+            ok &= Scenarios.Expect(!stillListed && cutOff >= 1 &&
+                    Pilot(bot, $"actor={id}&near=8&block={block}").GetProperty("path").ValueKind == JsonValueKind.Null,
+                $"{first}: blocking the ground around it (block={block}) leaves it unreachable ({cutOff} cut off), with no route");
             if (world.Actors.TryGetValue(id, out var actor))
             {
                 var walked = CampaignNavigation.ApproachWithRecovery(s, bot, actor.Position, 12f, out var why);

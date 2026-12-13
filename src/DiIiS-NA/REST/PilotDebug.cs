@@ -77,8 +77,11 @@ namespace DiIiS_NA.REST
 			// reach=1: order the monsters by walking distance over the navmesh ("pd"), the ones no walk reaches (on a
 			// ledge, behind a wall, past the map's edge) last with "pd":null, so a script doesn't chase them.
 			// reach=CELLS (more than 1) floods only that many cells around the hero (a quick check of the near ones).
+			// block=X:Y:R,...: spots the script found it can't walk through (a gate the client keeps shut, a prop) are left
+			// out of the flood and the route
+			var blocks = query.TryGetValue("block", out var bs) ? ParseBlocks(bs) : null;
 			var reach = query.TryGetValue("reach", out var reachs)
-				? Flood(world, pos, int.TryParse(reachs, out var cells) && cells > 1 ? Math.Min(cells, FloodBudget) : FloodBudget)
+				? Flood(world, pos, int.TryParse(reachs, out var cells) && cells > 1 ? Math.Min(cells, FloodBudget) : FloodBudget, blocks: blocks)
 				: null;
 			var monsters = actors.Where(a => a is Monster && !a.Dead && !a.Attributes[GameAttributes.God] &&
 					!a.Attributes[GameAttributes.Untargetable] && D(a) < monsterRadius)
@@ -142,7 +145,7 @@ namespace DiIiS_NA.REST
 			if (target != null)
 			{
 				var near = query.TryGetValue("near", out var ns) ? float.Parse(ns, CultureInfo.InvariantCulture) : 4f;
-				var route = FindPath(world, pos, target, near, 150000);
+				var route = FindPath(world, pos, target, near, 150000, blocks);
 				sb.Append(",\"path\":");
 				sb.Append(route == null ? "null" : "[" + string.Join(",", route.Select(p => $"[{F(p.X)},{F(p.Y)},{F(p.Z)}]")) + "]");
 			}
@@ -212,6 +215,14 @@ namespace DiIiS_NA.REST
 		static Vector3D CellCenter((int X, int Y) cell, float z) => new((cell.X + 0.5f) * Cell, (cell.Y + 0.5f) * Cell, z);
 		static bool Walkable(World world, Vector3D p) => world.CheckLocationForFlag(p, Scene.NavCellFlags.AllowWalk) &&
 			!world.CheckLocationForFlag(p, Scene.NavCellFlags.NoNavMeshIntersected);
+		static bool Walkable(World world, Vector3D p, IReadOnlyList<(float X, float Y, float R)> blocks) => Walkable(world, p) &&
+			(blocks == null || !blocks.Any(b => (p.X - b.X) * (p.X - b.X) + (p.Y - b.Y) * (p.Y - b.Y) <= b.R * b.R));
+
+		/// <summary>"X:Y:R,X:Y:R": circles a walk avoids.</summary>
+		internal static List<(float X, float Y, float R)> ParseBlocks(string spec) => spec.Split(',', StringSplitOptions.RemoveEmptyEntries)
+			.Select(b => b.Split(':')).Where(b => b.Length == 3)
+			.Select(b => (float.Parse(b[0], CultureInfo.InvariantCulture), float.Parse(b[1], CultureInfo.InvariantCulture), float.Parse(b[2], CultureInfo.InvariantCulture)))
+			.ToList();
 
 		/// <summary>The hero's cell, or the nearest walkable one when the hero stands on an unwalkable edge.</summary>
 		static (int X, int Y) Origin(World world, ref Vector3D start)
@@ -234,7 +245,8 @@ namespace DiIiS_NA.REST
 		/// walk reaches, with its walking distance in cells. Neighbours whose ground differs by more than
 		/// <see cref="MaxStep"/> are not connected (the foot and the top of a cliff).
 		/// </summary>
-		internal static Dictionary<(int X, int Y), int> Flood(World world, Vector3D start, int budget, float maxStep = MaxStep)
+		internal static Dictionary<(int X, int Y), int> Flood(World world, Vector3D start, int budget, float maxStep = MaxStep,
+			IReadOnlyList<(float X, float Y, float R)> blocks = null)
 		{
 			var origin = Origin(world, ref start);
 			var steps = new Dictionary<(int X, int Y), int> { [origin] = 0 };
@@ -251,7 +263,7 @@ namespace DiIiS_NA.REST
 					if (steps.ContainsKey(next)) continue;
 					var end = CellCenter(next, start.Z);
 					var mid = new Vector3D((p.X + end.X) / 2f, (p.Y + end.Y) / 2f, p.Z);
-					if (!Walkable(world, mid) || !Walkable(world, end)) continue;
+					if (!Walkable(world, mid, blocks) || !Walkable(world, end, blocks)) continue;
 					var z2 = world.GetZForLocation(end, float.NaN);
 					if (!float.IsNaN(z) && !float.IsNaN(z2) && MathF.Abs(z2 - z) > maxStep) continue;
 					steps[next] = steps[current] + 1;
@@ -285,11 +297,12 @@ namespace DiIiS_NA.REST
 		}
 
 		/// <summary>Grid A* over the navmesh (as HeadlessPlay's CampaignNavigation); every point of the route.</summary>
-		static List<Vector3D> FindPath(World world, Vector3D start, Vector3D target, float radius, int budget)
+		static List<Vector3D> FindPath(World world, Vector3D start, Vector3D target, float radius, int budget,
+			IReadOnlyList<(float X, float Y, float R)> blocks = null)
 		{
 			Vector3D Position((int X, int Y) cell) => CellCenter(cell, start.Z);
 			float Heuristic((int X, int Y) cell) => MovementHelpers.GetDistance(Position(cell), target);
-			bool Walkable(Vector3D p) => PilotDebug.Walkable(world, p);
+			bool Walkable(Vector3D p) => PilotDebug.Walkable(world, p, blocks);
 			var origin = Origin(world, ref start);
 			var queue = new PriorityQueue<(int X, int Y), float>();
 			var visited = new HashSet<(int X, int Y)>();
