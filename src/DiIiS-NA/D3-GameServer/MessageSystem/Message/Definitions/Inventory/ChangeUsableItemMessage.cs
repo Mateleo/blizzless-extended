@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
 {
-    [Message(Opcodes.ChangeUsableItemMessage, Consumers.Inventory)]
+    [Message(Opcodes.ChangeUsableItemMessage, Consumers.Player)] // Player.OnEquipPotion
     public class ChangeUsableItemMessage : GameMessage
     {
         public uint ItemID; // Item's DynamicID

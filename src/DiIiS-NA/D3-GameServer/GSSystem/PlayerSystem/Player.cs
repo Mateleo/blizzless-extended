@@ -1577,6 +1577,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (message is AssignSkillMessage skillMessage) OnAssignActiveSkill(client, skillMessage);
         else if (message is AssignTraitsMessage traitsMessage) OnAssignPassiveSkills(client, traitsMessage);
         else if (message is UnassignSkillMessage unassignSkillMessage) OnUnassignActiveSkill(client, unassignSkillMessage);
+        else if (message is SwapSkillsMessage swapSkillsMessage) OnSwapSkills(swapSkillsMessage.SkillIndex, swapSkillsMessage.SkillIndex1);
         else if (message is TargetMessage targetMessage) OnObjectTargeted(client, targetMessage);
         else if (message is ACDClientTranslateMessage translateMessage) OnPlayerMovement(client, translateMessage);
         else if (message is TryWaypointMessage waypointMessage) TeleportToWaypoint(waypointMessage.nWaypoint);
@@ -2518,6 +2519,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         UpdatePercentageHP(PercHPbeforeChange);
     }
 
+    /// <summary>
+    /// Skills panel: dragging a skill onto another button (left/right mouse or bar 1-4) swaps the two (opcode 542).
+    /// The client already shows the swap; keep the skills, runes and hotbar in the same order and save them.
+    /// </summary>
+    public void OnSwapSkills(int first, int second)
+    {
+        var skills = SkillSet.ActiveSkills;
+        if (first == second || first < 0 || second < 0 || first >= skills.Length || second >= skills.Length) return;
+        (skills[first].snoSkill, skills[second].snoSkill) = (skills[second].snoSkill, skills[first].snoSkill);
+        (skills[first].snoRune, skills[second].snoRune) = (skills[second].snoRune, skills[first].snoRune);
+        foreach (var index in new[] { first, second })
+        {
+            SkillSet.HotBarSkills[index].ItemAnn = skills[index].snoRune;
+            SkillSet.SwitchUpdateSkills(index, skills[index].snoSkill, skills[index].snoRune, Toon);
+        }
+        SetAttributesSkillSets();
+        Attributes.BroadcastChangedIfRevealed();
+        UpdateHeroState();
+    }
+
     private void OnUnassignActiveSkill(GameClient client, UnassignSkillMessage message)
     {
         var oldSNOSkill = SkillSet.ActiveSkills[message.SkillIndex].snoSkill; // find replaced skills SNO.
@@ -3118,11 +3139,50 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     }
 
     //*/
+    /// <summary>
+    /// Dragging a potion onto the potion button (opcode 119: the potion's ann and GBID). Only a potion the hero
+    /// carries is kept; it is saved and shown on the button again when the hero comes back.
+    /// </summary>
     private void OnEquipPotion(GameClient client, ChangeUsableItemMessage message)
     {
-        var activeSkills = Toon.DbActiveSkills;
-        activeSkills.PotionGBID = message.Field1;
-        World.Game.GameDbSession.SessionUpdate(activeSkills);
+        var potion = Inventory.GetItemByDynId(this, message.ItemID);
+        if (potion == null || !Item.IsPotion(potion.ItemType) || potion.GBHandle.GBID != message.Field1)
+        {
+            Logger.Warn("{0}: potion button set to an item it doesn't carry ({1}, GBID {2}).", Toon?.Name, message.ItemID, message.Field1);
+            return;
+        }
+        var gbid = message.Field1;
+        UpdateSavedSkills(row => row.PotionGBID = gbid);
+    }
+
+    /// <summary>
+    /// Changes the hero's saved skills row (skills, runes, passives, cube powers, potion) on the game's database
+    /// queue, re-reading it there after the changes queued before. Reading it on the game thread and writing it in the
+    /// background let two quick changes overwrite each other: a skill swap saved only one of its two buttons.
+    /// </summary>
+    public void UpdateSavedSkills(Action<DBActiveSkills> change)
+    {
+        var id = Toon.PersistentID;
+        World.Game.GameDbSession.Enqueue(session =>
+        {
+            var row = session.Query<DBActiveSkills>().Single(s => s.DBToon.Id == id);
+            change(row);
+            session.Update(row);
+        });
+    }
+
+    /// <summary>The potion button: the saved potion while the hero still carries one, else the bottomless health potion.</summary>
+    private HotbarButtonData PotionButton()
+    {
+        var gbid = Toon.DbActiveSkills.PotionGBID;
+        var potion = gbid == -1 ? null : Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == gbid);
+        return new HotbarButtonData
+        {
+            SNOSkill = -1,
+            RuneType = -1,
+            ItemGBId = potion != null ? gbid : StringHashHelper.HashItemName("HealthPotionBottomless"),
+            ItemAnn = potion != null && potion.TryGetDynamicID(this, out var ann) ? (int)ann : -1
+        };
     }
 
     public void ToonStateChanged()
@@ -4428,21 +4488,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private PlayerSavedData GetSavedData()
     {
-        var item = StringHashHelper.HashItemName("HealthPotionBottomless");
-
         return new PlayerSavedData()
         {
             HotBarButtons = SkillSet.HotBarSkills,
-            HotBarButton = new HotbarButtonData
-            {
-                SNOSkill = -1,
-                RuneType = -1,
-                ItemGBId =
-                    StringHashHelper.HashItemName(
-                        "HealthPotionBottomless") //2142362846//this.Toon.DBActiveSkills.PotionGBID
-                ,
-                ItemAnn = -1
-            },
+            HotBarButton = PotionButton(),
             SkillSlotEverAssigned = 0x0F, //0xB4,
             PlaytimeTotal = Toon.TimePlayed,
             WaypointFlags = GameModsConfig.Instance.Quest.UnlockAllWaypoints ? 0x0000ffff : World.Game.WaypointFlags,

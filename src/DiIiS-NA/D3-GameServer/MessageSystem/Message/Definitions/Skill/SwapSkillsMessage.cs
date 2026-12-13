@@ -20,8 +20,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill
 
         public override void Encode(GameBitBuffer buffer)
         {
-            buffer.WriteInt(5, SkillIndex);
-            buffer.WriteInt(5, SkillIndex1);
+            buffer.WriteInt(3, SkillIndex);
+            buffer.WriteInt(3, SkillIndex1);
         }
 
         public override void AsText(StringBuilder b, int pad)

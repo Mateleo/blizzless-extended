@@ -214,14 +214,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					!ReadCollection(Collection(player)).Any(i => GetPower(i)?.PowerSno == power.PowerSno)) return;
 				gbid = power.Item.Hash;
 			}
-			var skills = player.Toon.DbActiveSkills;
-			switch (slot)
+			player.UpdateSavedSkills(skills =>
 			{
-				case 0: skills.LegendaryPower0 = gbid; break;
-				case 1: skills.LegendaryPower1 = gbid; break;
-				case 2: skills.LegendaryPower2 = gbid; break;
-			}
-			DBSessions.SessionUpdate(skills);
+				switch (slot)
+				{
+					case 0: skills.LegendaryPower0 = gbid; break;
+					case 1: skills.LegendaryPower1 = gbid; break;
+					case 2: skills.LegendaryPower2 = gbid; break;
+				}
+			});
 			player.SkillSet.LegendaryPowers[slot] = gbid;
 			ApplyPowers(player);
 			player.SetAttributesByItemProcs();

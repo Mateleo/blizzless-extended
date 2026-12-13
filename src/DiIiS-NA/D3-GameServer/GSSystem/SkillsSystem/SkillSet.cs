@@ -84,39 +84,19 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 		public void UpdateSkills(int hotBarIndex, int SNOSkill, int SNORune, Toon toon)
 		{
 			Logger.MethodTrace(string.Format("Update index {0} skill {1} rune {2}", hotBarIndex, SNOSkill, SNORune));
-			var dbActiveSkills = Player.Toon.DbActiveSkills;
-			switch (hotBarIndex)
+			if (hotBarIndex is < 0 or > 5 || Player.World.Game.PvP) return;
+			Player.UpdateSavedSkills(row =>
 			{
-				case 0:
-					dbActiveSkills.Skill0 = SNOSkill;
-					dbActiveSkills.Rune0 = SNORune;
-					break;
-				case 1:
-					dbActiveSkills.Skill1 = SNOSkill;
-					dbActiveSkills.Rune1 = SNORune;
-					break;
-				case 2:
-					dbActiveSkills.Skill2 = SNOSkill;
-					dbActiveSkills.Rune2 = SNORune;
-					break;
-				case 3:
-					dbActiveSkills.Skill3 = SNOSkill;
-					dbActiveSkills.Rune3 = SNORune;
-					break;
-				case 4:
-					dbActiveSkills.Skill4 = SNOSkill;
-					dbActiveSkills.Rune4 = SNORune;
-					break;
-				case 5:
-					dbActiveSkills.Skill5 = SNOSkill;
-					dbActiveSkills.Rune5 = SNORune;
-					break;
-			}
-			if (!Player.World.Game.PvP)
-			{
-				Player.World.Game.GameDbSession.SessionUpdate(dbActiveSkills);
-			}
-
+				switch (hotBarIndex)
+				{
+					case 0: row.Skill0 = SNOSkill; row.Rune0 = SNORune; break;
+					case 1: row.Skill1 = SNOSkill; row.Rune1 = SNORune; break;
+					case 2: row.Skill2 = SNOSkill; row.Rune2 = SNORune; break;
+					case 3: row.Skill3 = SNOSkill; row.Rune3 = SNORune; break;
+					case 4: row.Skill4 = SNOSkill; row.Rune4 = SNORune; break;
+					case 5: row.Skill5 = SNOSkill; row.Rune5 = SNORune; break;
+				}
+			});
 		}
 
 		public void SwitchUpdateSkills(int SkillIndex, int SNOSkill, int SNORune, Toon toon)
@@ -129,15 +109,15 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 		public void UpdatePassiveSkills(Toon toon)
 		{
 			Logger.Debug("Update passive to {0} {1} {2} {3}", PassiveSkills[0], PassiveSkills[1], PassiveSkills[2], PassiveSkills[3]);
-			var dbActiveSkills = Player.Toon.DbActiveSkills;
-			dbActiveSkills.Passive0 = PassiveSkills[0];
-			dbActiveSkills.Passive1 = PassiveSkills[1];
-			dbActiveSkills.Passive2 = PassiveSkills[2];
-			dbActiveSkills.Passive3 = PassiveSkills[3];
-			if (!Player.World.Game.PvP)
+			if (Player.World.Game.PvP) return;
+			var (p0, p1, p2, p3) = (PassiveSkills[0], PassiveSkills[1], PassiveSkills[2], PassiveSkills[3]);
+			Player.UpdateSavedSkills(row =>
 			{
-				Player.World.Game.GameDbSession.SessionUpdate(dbActiveSkills);
-			}
+				row.Passive0 = p0;
+				row.Passive1 = p1;
+				row.Passive2 = p2;
+				row.Passive3 = p3;
+			});
 		}
 
 		public bool HasPassive(int passiveId) => PassiveSkills.Contains(passiveId);
