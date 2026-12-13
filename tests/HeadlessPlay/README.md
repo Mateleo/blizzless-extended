@@ -64,6 +64,10 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `skeletonking` | 1 | Adventure Mode crypt: the throne room gate is open, one throne shows, and a double use raises one Skeleton King |
 | `vendor` | 1 | Selling pays 4% of a magic item's value and buying it back costs the same; the repair slot and Repair All charge the client's repair price, (1 - durability) x value x 2% below item level 50 |
 | `bossvote` | 2 | Boss vote: when one player declines, the one who accepted is asked to continue without them, and Continue takes only that player in; a vote everyone declines is cancelled for both |
+| `bgsheroes` | 0 | Out-of-game BGS hero lifecycle (all 7 classes incl. Necromancer, hardcore/seasonal, rename, delete/undelete, archive/fallen, rebirth), career/hero profiles, banner, persisted settings/prefs/tutorials, cosmetics, challenge rift, achievements, leaderboards, and offline-disabled stubs |
+| `bgssocial` | 0 | Out-of-game BGS Connection, Account, Session, Presence, Friends (invite/accept/friend note/list/remove), Notification whispers (online/offline/blocked), UserManager (recent players/block/session-block), and ReportService |
+| `bgsparty` | 0 | Out-of-game BGS ChannelOwner, Channel (Campaign Act/Quest and Adventure Mode Game Settings preservation, leader promotion, party chat, dissolve), ChannelInvitation (invite/accept/suggest/list-count), GameRequest unknown-game result, and MatchmakingGetStats |
+| `bgsguilds` | 0 | Out-of-game BGS Clan and Community lifecycle (create/search/summaries/extended info/invite/accept/roster/MOTD/description/news edit+delete/ranks/notes/leader transfer/leave/kick/disband/recreate, community chat) |
 | `autoplay` | `--autoplay-bots` (1) | Diagnostic, not in the gate: play the campaign from the quest data until `--autoplay-until <quest>`; see below |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save

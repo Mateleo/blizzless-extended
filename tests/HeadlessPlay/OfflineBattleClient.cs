@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 using bgs.protocol.matchmaking.v1;
+using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.LoginServer.Battle;
+using DiIiS_NA.LoginServer.Objects;
 using DiIiS_NA.LoginServer.Toons;
 using DotNetty.Transport.Channels.Sockets;
 using Google.ProtocolBuffers;
@@ -18,18 +20,27 @@ public static class OfflineBattleClient
 {
     public static RecordingBattleClient LogIn(Toon toon)
     {
-        var channel = DispatchProxy.Create<ISocketChannel, NullChannel>();
-        var client = new RecordingBattleClient(channel) { Account = toon.GameAccount.Owner };
-        toon.GameAccount.LoggedInClient = client;
+        var client = LogInAccount(toon.GameAccount.Owner);
         toon.GameAccount.CurrentToon = toon;
         return client;
     }
 
-    /// <summary>A BattleClient that records the notifications sent to it (MakeRpc) instead of sending them.</summary>
+    public static RecordingBattleClient LogInAccount(Account account)
+    {
+        var channel = DispatchProxy.Create<ISocketChannel, NullChannel>();
+        var client = new RecordingBattleClient(channel) { Account = account };
+        account.GameAccount.LoggedInClient = client;
+        return client;
+    }
+
+    /// <summary>A BattleClient that records the notifications sent to it (MakeRpc/MakeTargetedRpc) instead of sending them.</summary>
     public sealed class RecordingBattleClient : BattleClient, IRpcChannel
     {
         /// <summary>Result codes of every GameRequestListener.OnMatchmakingResult sent to this client.</summary>
         public readonly ConcurrentQueue<uint> MatchmakingResults = new();
+
+        /// <summary>Every server-to-client BGS notification recorded by this client.</summary>
+        public readonly ConcurrentQueue<(string Method, IMessage Message)> Notifications = new();
 
         public RecordingBattleClient(ISocketChannel channel) : base(channel, null) { }
 
@@ -38,9 +49,27 @@ public static class OfflineBattleClient
             try { rpc(0); } catch { } // as BattleClient.MakeRpc, which swallows a failing notification
         }
 
+        public override void MakeTargetedRpc(RPCObject targetObject, Action<ulong> rpc)
+        {
+            try
+            {
+                var lid = targetObject != null ? GetRemoteObjectId(targetObject.DynamicId) : 0UL;
+                rpc(lid);
+            }
+            catch { }
+        }
+
+        public void ClearNotifications()
+        {
+            while (Notifications.TryDequeue(out _)) { }
+            while (MatchmakingResults.TryDequeue(out _)) { }
+        }
+
         void IRpcChannel.CallMethod(MethodDescriptor method, IRpcController controller, IMessage request, IMessage responsePrototype, Action<IMessage> done)
         {
+            Notifications.Enqueue((method.Name, request));
             if (request is MatchmakingResultNotification result) MatchmakingResults.Enqueue(result.Result);
+            try { done?.Invoke(responsePrototype); } catch { }
         }
     }
 

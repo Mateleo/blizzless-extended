@@ -23,7 +23,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		
 		public override void Dissolve(Google.ProtocolBuffers.IRpcController controller, bgs.protocol.channel.v1.DissolveRequest request, Action<bgs.protocol.NoData> done)
 		{
-			throw new NotImplementedException();
+			var channel = ChannelManager.GetChannelByDynamicId((((HandlerController) controller).LastCallHeader).ObjectId);
+			done(bgs.protocol.NoData.DefaultInstance);
+			channel?.Dissolve();
 		}
 
 		public override void RemoveMember(Google.ProtocolBuffers.IRpcController controller, bgs.protocol.channel.v1.RemoveMemberRequest request, Action<bgs.protocol.NoData> done)
@@ -35,6 +37,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			var builder = bgs.protocol.NoData.CreateBuilder();
 			done(builder.Build());
 
+			if (channel == null || gameAccount?.LoggedInClient == null) return;
 			channel.RemoveMember(gameAccount.LoggedInClient, Channel.GetRemoveReasonForRequest((Channel.RemoveRequestReason)request.Reason));
 			// Leaving the current party to accept an invite: the client now gets a proper OnLeave and sends
 			// ChannelInvitationService.AcceptInvitation itself, so the old server-side join hack is off.
@@ -89,6 +92,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			}
 			//*/
 			Channel channel = ChannelManager.GetChannelByDynamicId((((HandlerController) controller).LastCallHeader).ObjectId);
+			if (channel == null)
+			{
+				((HandlerController) controller).Status = 4;
+				done(bgs.protocol.NoData.DefaultInstance);
+				return;
+			}
 			
 			Logger.Debug($"Agent ID: {(request.HasAgentId ? request.AgentId.ToString() : "N/A")}, gas state change: {(request.HasStateChange ? request.StateChange.ToString() : "N/A")}");
 
@@ -100,38 +109,37 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 					{
 						var gameCreateParams = D3.OnlineService.GameCreateParams.ParseFrom(attribute.Value.MessageValue);
 						Logger.Debug("$[underline]$D3.Party.GameCreateParams:$[/]$ {0}", gameCreateParams.ToString());
-						//D3.OnlineService.EntityId hero = gameCreateParams.Coop.ResumeFromSaveHeroId;
-						bool clear_quests = (((HandlerController) controller).Client.GameChannel != null && gameCreateParams.CampaignOrAdventureMode.QuestStepId == -1 &&
-								(gameCreateParams.CampaignOrAdventureMode.SnoQuest == 87700 ||
-								gameCreateParams.CampaignOrAdventureMode.SnoQuest == 80322 ||
-								gameCreateParams.CampaignOrAdventureMode.SnoQuest == 93595 ||
-								gameCreateParams.CampaignOrAdventureMode.SnoQuest == 112498 ||
-								gameCreateParams.CampaignOrAdventureMode.SnoQuest == 251355));
 						var paramsBuilder = D3.OnlineService.GameCreateParams.CreateBuilder(gameCreateParams);
 						var Mode = D3.OnlineService.CampaignOrAdventureModeCreateParams.CreateBuilder(gameCreateParams.CampaignOrAdventureMode);
 
-						lock (((HandlerController) controller).Client.Account.GameAccount.CurrentToon.DbToon)
+						var currentToon = (((HandlerController) controller).Client).Account.GameAccount.CurrentToon;
+						if (currentToon != null)
 						{
-							DBToon toonByClient = (((HandlerController) controller).Client).Account.GameAccount.CurrentToon.DbToon;
-							if(toonByClient.CurrentAct == 400)
-								toonByClient.CurrentAct = gameCreateParams.CampaignOrAdventureMode.Act;
-							if (!clear_quests)
+							lock (currentToon.DbToon)
 							{
-								if (toonByClient.CurrentQuestId == 251355)
-								{
-									toonByClient.CurrentQuestId = (gameCreateParams.CampaignOrAdventureMode.SnoQuest == 0 ? 87700 : gameCreateParams.CampaignOrAdventureMode.SnoQuest);
-									toonByClient.CurrentQuestStepId = (gameCreateParams.CampaignOrAdventureMode.QuestStepId == 0 ? -1 : gameCreateParams.CampaignOrAdventureMode.QuestStepId);
-								}
-								else 
+								DBToon toonByClient = currentToon.DbToon;
+								var reqMode = gameCreateParams.CampaignOrAdventureMode;
+								bool resume = reqMode.HasResumeFromSaveHeroId &&
+									reqMode.ResumeFromSaveHeroId.IdLow == (ulong)toonByClient.Id &&
+									reqMode.Act != 3000 && toonByClient.CurrentAct != 3000 && toonByClient.CurrentQuestId > 0;
+								if (resume)
 								{
 									Mode.SetAct(toonByClient.CurrentAct)
 										.SetSnoQuest(toonByClient.CurrentQuestId)
 										.SetQuestStepId(toonByClient.CurrentQuestStepId);
 								}
+								else
+								{
+									toonByClient.CurrentAct = reqMode.Act;
+									if (reqMode.Act != 3000)
+									{
+										toonByClient.CurrentQuestId = (reqMode.SnoQuest == 0 ? 87700 : reqMode.SnoQuest);
+										toonByClient.CurrentQuestStepId = (reqMode.QuestStepId == 0 ? -1 : reqMode.QuestStepId);
+									}
+								}
+								toonByClient.CurrentDifficulty = reqMode.HandicapLevel;
+								DBSessions.SessionUpdate(toonByClient);
 							}
-							
-							toonByClient.CurrentDifficulty = gameCreateParams.CampaignOrAdventureMode.HandicapLevel;
-							DBSessions.SessionUpdate(toonByClient);
 						}
 						paramsBuilder.SetCampaignOrAdventureMode(Mode);
 
@@ -395,66 +403,77 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			var channel = ChannelManager.GetChannelByDynamicId((((HandlerController) controller).LastCallHeader).ObjectId);
 			var builder = bgs.protocol.NoData.CreateBuilder();
 			done(builder.Build());
+			if (channel == null || request.StateChangeCount == 0) return;
 
-			var channelMember = bgs.protocol.channel.v1.Member.CreateBuilder();
-			var state = bgs.protocol.channel.v1.MemberState.CreateBuilder();
-			foreach (bgs.protocol.Attribute attribute in request.GetStateChange(0).State.AttributeList)
+			var notificationBuilder = bgs.protocol.channel.v1.UpdateMemberStateNotification.CreateBuilder()
+				.SetAgentId((((HandlerController) controller).Client).Account.GameAccount.BnetEntityId)
+				.SetChannelId(channel.ClientChannelId);
+
+			Battle.BattleClient promotedLeader = null;
+			foreach (var change in request.StateChangeList)
 			{
-				if (attribute.Name == "D3.PartyMember.GameId")
-					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty) //Sometimes not present -Egris
+				var channelMember = bgs.protocol.channel.v1.Member.CreateBuilder();
+				var state = bgs.protocol.channel.v1.MemberState.CreateBuilder();
+				foreach (bgs.protocol.Attribute attribute in change.State.AttributeList)
+				{
+					if (attribute.Name == "D3.PartyMember.GameId")
 					{
-						var gameId = D3.OnlineService.GameId.ParseFrom(attribute.Value.MessageValue);
-						var attr = bgs.protocol.Attribute.CreateBuilder()
-							.SetName("D3.PartyMember.GameId")
-							.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(gameId.ToByteString()).Build());
-						state.AddAttribute(attr);
-						Logger.Debug("$[underline]$D3.PartyMember.GameId$[/]$ = {0}", gameId.GameInstanceId);
+						if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty)
+						{
+							var gameId = D3.OnlineService.GameId.ParseFrom(attribute.Value.MessageValue);
+							var attr = bgs.protocol.Attribute.CreateBuilder()
+								.SetName("D3.PartyMember.GameId")
+								.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(gameId.ToByteString()).Build());
+							state.AddAttribute(attr);
+							Logger.Debug("$[underline]$D3.PartyMember.GameId$[/]$ = {0}", gameId.GameInstanceId);
+						}
+						else
+						{
+							state.AddAttribute(attribute);
+							Logger.Debug("$[underline]$D3.PartyMember.GameId$[/]$ cleared");
+						}
 					}
 					else
 					{
-						// A cleared game id means the member left the game, not the party. Removing the member here
-						// dissolved a two-player party as soon as one of them pressed Leave Game.
 						state.AddAttribute(attribute);
-						Logger.Debug("$[underline]$D3.PartyMember.GameId$[/]$ cleared");
 					}
-			}
+				}
 
-			if (request.GetStateChange(0).State.RoleCount > 0)
-			{
-				state.AddRangeRole(request.GetStateChange(0).State.RoleList);
-			}
-			channelMember.SetIdentity(request.GetStateChange(0).Identity);
-			channelMember.SetState(state);
+				if (change.State.RoleCount > 0)
+					state.AddRangeRole(change.State.RoleList);
 
-			var stored = channel.Members.Values.FirstOrDefault(m =>
-				m.Identity.GameAccountId.Low == request.GetStateChange(0).Identity.GameAccountId.Low);
-			if (stored != null)
-				lock (stored.Attributes)
-					foreach (var attribute in state.AttributeList)
-						stored.Attributes[attribute.Name] = attribute;
+				channelMember.SetIdentity(change.Identity);
+				channelMember.SetState(state);
 
-			var notification = bgs.protocol.channel.v1.UpdateMemberStateNotification.CreateBuilder()
-				.SetAgentId((((HandlerController) controller).Client).Account.GameAccount.BnetEntityId)
-				.SetChannelId(channel.ClientChannelId)
-				.AddStateChange(channelMember)
-				.Build();
+				var stored = channel.Members.Values.FirstOrDefault(m =>
+					m.Identity.GameAccountId.Low == change.Identity.GameAccountId.Low);
+				if (stored != null)
+					lock (stored.Attributes)
+						foreach (var attribute in state.AttributeList)
+							stored.Attributes[attribute.Name] = attribute;
 
-			try
-			{
-				if (request.GetStateChange(0).State.RoleCount > 0 && request.GetStateChange(0).State.GetRole(0) == 2)
+				notificationBuilder.AddStateChange(channelMember);
+
+				if (change.State.RoleCount > 0 && change.State.RoleList.Contains(2U))
 				{
-					channel.SetOwner(GameAccountManager.GetAccountByPersistentID(request.GetStateChange(0).Identity.GameAccountId.Low).LoggedInClient);
+					var newOwner = GameAccountManager.GetAccountByPersistentID(change.Identity.GameAccountId.Low)?.LoggedInClient;
+					if (newOwner != null && newOwner != channel.Owner)
+						promotedLeader = newOwner;
 				}
 			}
-			catch { }
 
-			//Notify all Channel members
+			var notification = notificationBuilder.Build();
+			if (promotedLeader != null)
+				channel.SetOwner(promotedLeader);
+
 			foreach (var member in channel.Members.Keys)
 			{
 				member.MakeTargetedRpc(channel, (lid) =>
 					bgs.protocol.channel.v1.ChannelListener.CreateStub(member).OnUpdateMemberState(new HandlerController() { ListenerId = lid }, notification, callback => { }));
 			}
-			//*/
+
+			if (promotedLeader != null)
+				channel.NotifyRoles();
 		}
 
 	}

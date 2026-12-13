@@ -43,7 +43,7 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 
 		public static Guild CreateNewGuild(GameAccount owner, string name, string tag, bool isClan, uint category, bool isLFM, uint language)
 		{
-			if (DBSessions.SessionQueryWhere<DBGuild>(g => g.Name == name || (g.Tag != "" && g.Tag == tag)).Count > 0) return null;
+			if (DBSessions.SessionQueryWhere<DBGuild>(g => !g.Disbanded && (g.Name == name || (g.Tag != "" && g.Tag == tag))).Count > 0) return null;
 			var newDBGuild = new DBGuild
 			{
 				Name = name,

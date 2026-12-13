@@ -74,53 +74,83 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void GetCAISInfo(IRpcController controller, GetCAISInfoRequest request, Action<GetCAISInfoResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetCAISInfoResponse.DefaultInstance);
         }
 
         public override void GetGameAccountState(IRpcController controller, GetGameAccountStateRequest request, Action<GetGameAccountStateResponse> done)
         {
-            throw new NotImplementedException();
+            var client = ((HandlerController)controller).Client;
+            var builder = GetGameAccountStateResponse.CreateBuilder();
+            var state = GameAccountState.CreateBuilder();
+            var ga = request.HasGameAccountId
+                ? AccountsSystem.GameAccountManager.GetAccountByPersistentID(request.GameAccountId.Low)
+                : client?.Account?.GameAccount;
+            if (ga != null && request.HasOptions && request.Options.FieldGameLevelInfo)
+            {
+                state.SetGameLevelInfo(GameLevelInfo.CreateBuilder()
+                    .SetIsTrial(false)
+                    .SetIsLifetime(true)
+                    .SetIsRestricted(false)
+                    .SetIsBeta(false)
+                    .SetName(ga.Owner.BattleTagRaw)
+                    .SetProgram(17459));
+            }
+            builder.SetState(state);
+            done(builder.Build());
         }
 
         public override void GetGameSessionInfo(IRpcController controller, GetGameSessionInfoRequest request, Action<GetGameSessionInfoResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetGameSessionInfoResponse.DefaultInstance);
         }
 
         public override void GetGameTimeRemainingInfo(IRpcController controller, GetGameTimeRemainingInfoRequest request, Action<GetGameTimeRemainingInfoResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetGameTimeRemainingInfoResponse.DefaultInstance);
         }
 
         public override void GetLicenses(IRpcController controller, GetLicensesRequest request, Action<GetLicensesResponse> done)
         {
-            throw new NotImplementedException();
+            var builder = GetLicensesResponse.CreateBuilder();
+            foreach (uint id in new uint[] { 0, 1, 2, 4, 10, 15, 20, 167, 168 })
+                builder.AddLicenses(AccountLicense.CreateBuilder().SetId(id));
+            done(builder.Build());
         }
 
         public override void GetSignedAccountState(IRpcController controller, GetSignedAccountStateRequest request, Action<GetSignedAccountStateResponse> done)
         {
             done(GetSignedAccountStateResponse.CreateBuilder().SetToken("eyJ0eXAiOiJKV1QiLCJlbnYiOiJwcm9kLmV1IiwiYWxnIjoiUlMyNTYiLCJraWQiOiJmMDE5NzgzMi0zMWMwLTQzN2MtOTc2NC1iMzliOTM5MDJlNWMiLCJrdHkiOiJSU0EifQ").Build());
-            //throw new NotImplementedException();
         }
-
-        
 
         public override void ResolveAccount(IRpcController controller, ResolveAccountRequest request, Action<ResolveAccountResponse> done)
         {
-            throw new NotImplementedException();
+            var builder = ResolveAccountResponse.CreateBuilder();
+            AccountsSystem.Account account = null;
+            if (request.HasRef)
+            {
+                if (request.Ref.HasId)
+                    account = AccountsSystem.AccountManager.GetAccountByPersistentID(request.Ref.Id);
+                else if (request.Ref.HasEmail)
+                    account = AccountsSystem.AccountManager.GetAccountByEmail(request.Ref.Email);
+                else if (request.Ref.HasBattleTag)
+                    account = AccountsSystem.AccountManager.GetAccountByBattletag(request.Ref.BattleTag);
+            }
+            if (account != null)
+                builder.SetId(AccountId.CreateBuilder().SetId((uint)account.PersistentID));
+            done(builder.Build());
         }
 
         public override void Subscribe(IRpcController controller, SubscriptionUpdateRequest request, Action<SubscriptionUpdateResponse> done)
         {
-            ;
-            var builder = SubscriptionUpdateResponse.CreateBuilder()
-                    .AddRef(request.GetRef(0));//.AddRef(request.GetRef(41));
+            var builder = SubscriptionUpdateResponse.CreateBuilder();
+            foreach (var r in request.RefList)
+                builder.AddRef(r);
             done(builder.Build());
         }
 
         public override void Unsubscribe(IRpcController controller, SubscriptionUpdateRequest request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
 
     }

@@ -27,7 +27,16 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 		public override void AcceptInvitation(Google.ProtocolBuffers.IRpcController controller, AcceptInvitationRequest request, Action<AcceptInvitationResponse> done)
 		{
-			var channel = ChannelManager.GetChannelByEntityId(_invitationManager.GetInvitationById(request.InvitationId).GetExtension(ChannelInvitation.ChannelInvitationProp).ChannelDescription.ChannelId);
+			var inv = _invitationManager.GetInvitationById(request.InvitationId);
+			var channel = inv != null
+				? ChannelManager.GetChannelByEntityId(inv.GetExtension(ChannelInvitation.ChannelInvitationProp).ChannelDescription.ChannelId)
+				: null;
+			if (channel == null)
+			{
+				((HandlerController) controller).Status = 4;
+				done(AcceptInvitationResponse.DefaultInstance);
+				return;
+			}
 			var response = AcceptInvitationResponse.CreateBuilder().SetObjectId(channel.DynamicId).Build();
 			done(response);
 
@@ -52,19 +61,45 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 		public override void SendInvitation(Google.ProtocolBuffers.IRpcController controller, SendInvitationRequest request, Action<NoData> done)
 		{
+			var inviter = ((HandlerController) controller).Client;
 			var invitee = GameAccountManager.GetAccountByPersistentID(request.TargetId.Low);
+			if (invitee == null)
+			{
+				((HandlerController) controller).Status = 4;
+				done(NoData.DefaultInstance);
+				return;
+			}
 			
-			if (invitee.Owner.IgnoreIds.Contains(((HandlerController) controller).Client.Account.PersistentID))
+			if (FriendsSystem.UserManager.IsBlocked(invitee.Owner, inviter.Account.PersistentID))
 			{
 				(((HandlerController) controller).Status) = 403;
 				done(NoData.CreateBuilder().Build());
 				return;
 			}
 
-			var extensionBytes = request.Params.UnknownFields.FieldDictionary[105].LengthDelimitedList[0].ToByteArray();
-			var channelInvitationInfo = ChannelInvitationParams.ParseFrom(extensionBytes);
+			ChannelInvitationParams channelInvitationInfo = null;
+			if (request.HasParams && request.Params.HasExtension(ChannelInvitationParams.ChannelParams))
+			{
+				channelInvitationInfo = request.Params.GetExtension(ChannelInvitationParams.ChannelParams);
+			}
+			else if (request.HasParams && request.Params.UnknownFields.FieldDictionary.TryGetValue(105, out var extField) && extField.LengthDelimitedList.Count > 0)
+			{
+				channelInvitationInfo = ChannelInvitationParams.ParseFrom(extField.LengthDelimitedList[0].ToByteArray());
+			}
+			if (channelInvitationInfo == null)
+			{
+				((HandlerController) controller).Status = 3;
+				done(NoData.DefaultInstance);
+				return;
+			}
 
 			var channel = ChannelManager.GetChannelByEntityId(channelInvitationInfo.ChannelId);
+			if (channel == null)
+			{
+				((HandlerController) controller).Status = 4;
+				done(NoData.DefaultInstance);
+				return;
+			}
 
 			var channelDescription = ChannelDescription.CreateBuilder()
 				.SetChannelId(channelInvitationInfo.ChannelId)
@@ -103,50 +138,61 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				.SetChannelId(channel.ClientChannelId)
 				.SetStateChange(ChannelState.CreateBuilder().AddInvitation(invitation.Clone()))
 				.Build();
-			var inviter = ((HandlerController) controller).Client;
 			inviter.MakeTargetedRpc(channel, (lid) => ChannelListener.CreateStub(inviter)
 				.OnUpdateChannelState(new HandlerController() { ListenerId = lid }, notification, callback => { }));
 
-			_invitationManager.HandleInvitation(((HandlerController) controller).Client, invitation.Build());
-
-
+			_invitationManager.HandleInvitation(inviter, invitation.Build());
 		}
+
 		public override void SuggestInvitation(Google.ProtocolBuffers.IRpcController controller, SuggestInvitationRequest request, Action<NoData> done)
 		{
-			var suggester = GameAccountManager.GetAccountByPersistentID(request.TargetId.Low); 
-			var suggestee = GameAccountManager.GetAccountByPersistentID(request.ApprovalId.Low);
-			if (suggestee == null) return;
-
-			if (suggestee.Owner.IgnoreIds.Contains(suggester.Owner.PersistentID))
+			var hc = (HandlerController)controller;
+			var suggester = hc.Client.Account.GameAccount;
+			var suggestee = request.HasTargetId ? GameAccountManager.GetAccountByPersistentID(request.TargetId.Low) : suggester;
+			var approver = request.HasApprovalId ? GameAccountManager.GetAccountByPersistentID(request.ApprovalId.Low) : null;
+			if (suggestee == null || approver == null || approver.LoggedInClient == null)
 			{
-				(((HandlerController) controller).Status) = 403;
-				done(NoData.CreateBuilder().Build());
+				hc.Status = 4;
+				done(NoData.DefaultInstance);
 				return;
 			}
 
-			Logger.Debug("{0} suggested {1} to invite him.", suggester, suggestee);
-			var respone = NoData.CreateBuilder();
-			done(respone.Build());
+			if (FriendsSystem.UserManager.IsBlocked(approver.Owner, suggester.Owner.PersistentID))
+			{
+				hc.Status = 403;
+				done(NoData.DefaultInstance);
+				return;
+			}
+
+			Logger.Debug("{0} suggested {1} to {2}.", suggester, suggestee, approver);
+			done(NoData.DefaultInstance);
 
 			var suggestion = InvitationSuggestion.CreateBuilder()
 				.SetChannelId(request.ChannelId)
 				.SetSuggesterId(suggester.BnetEntityId)
 				.SetSuggesterName(suggester.Owner.BattleTag)
-				.SetSuggesteeId(suggester.BnetEntityId)
-				.SetSuggesteeName(suggester.Owner.BattleTag)
+				.SetSuggesteeId(suggestee.BnetEntityId)
+				.SetSuggesteeName(suggestee.Owner.BattleTag)
 				.Build();
 
 			var notification = SuggestionAddedNotification.CreateBuilder().SetSuggestion(suggestion);
 
-			suggestee.LoggedInClient.MakeTargetedRpc(_invitationManager, (lid) =>
-				ChannelInvitationListener.CreateStub(suggestee.LoggedInClient).OnReceivedSuggestionAdded(new HandlerController() { ListenerId = lid }, notification.Build(), callback => { }));
+			approver.LoggedInClient.MakeTargetedRpc(_invitationManager, (lid) =>
+				ChannelInvitationListener.CreateStub(approver.LoggedInClient).OnReceivedSuggestionAdded(new HandlerController() { ListenerId = lid }, notification.Build(), callback => { }));
 		}
-
-		
 
 		public override void ListChannelCount(Google.ProtocolBuffers.IRpcController controller, ListChannelCountRequest request, Action<ListChannelCountResponse> done)
 		{
-
+			var client = ((HandlerController) controller).Client;
+			var response = ListChannelCountResponse.CreateBuilder();
+			foreach (var ch in client.Channels.Values)
+			{
+				response.AddChannel(ChannelCount.CreateBuilder()
+					.SetChannelId(ch.BnetEntityId)
+					.SetChannelType(ch.IsChatChannel ? "chat" : ch.IsGameChannel ? "game" : "party")
+					.SetChannelName(ch.Name ?? ""));
+			}
+			done(response.Build());
 		}
 
 	}

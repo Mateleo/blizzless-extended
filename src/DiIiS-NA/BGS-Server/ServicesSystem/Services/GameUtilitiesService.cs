@@ -97,7 +97,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                                                                  //" OnlineService.Store.ProductCatalogVersion=635984100169931000" + //Euro
                 $" OnlineService.Region.Id={regionId}"); //Region
 
-            Init.SetSeenTutorials(ByteString.CopyFrom(Client.Account.GameAccount.DBGameAccount.SeenTutorials));
+            Init.SetSeenTutorials(ByteString.CopyFrom(Client.Account.GameAccount.DBGameAccount.SeenTutorials ?? Array.Empty<byte>()));
             Init.SetMatchmakingPool("Default");
 
             var guildInfo = D3.Guild.GuildInfoList.CreateBuilder();
@@ -249,12 +249,18 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         case 2: // DeleteHero
                             ByteString hero1 = OnHeroDeleteParams(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
-                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(hero1));
+                            if (hero1 != null)
+                                attr.SetValue(Variant.CreateBuilder().SetMessageValue(hero1));
+                            else
+                                ((HandlerController)controller).Status = 300001;
                             break;
                         case 3: // Hero Select
                             ByteString switchHero = SwitchCharRequest(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
-                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(switchHero));
+                            if (switchHero != null)
+                                attr.SetValue(Variant.CreateBuilder().SetMessageValue(switchHero));
+                            else
+                                ((HandlerController)controller).Status = 300001;
                             break;
                         case 4: //D3.GameMessages.SaveBannerConfiguration -> return MessageId with no Message
                             SaveBanner(((HandlerController)controller).Client,
@@ -264,6 +270,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 .SetValue(Variant.CreateBuilder().SetIntValue(5).Build())
                                 .Build();
                             builder.AddAttribute(attrId);
+                            break;
+                        case 5: // RenameHero
+                            if (!OnRenameHero(((HandlerController)controller).Client,
+                                request.GetAttribute(2).Value.MessageValue))
+                                ((HandlerController)controller).Status = 300001;
                             break;
                         case 6: // InitialLoginDataRequest -> InitialLoginDataQueuedResponse
                             ByteString loginData = OnInitialLoginDataRequest(((HandlerController)controller).Client,
@@ -292,6 +303,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(setToonSettings));
                             break;
+                        case 11: // GetAccountDigest
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                ((HandlerController)controller).Client.Account.GameAccount.Digest.ToByteString()));
+                            break;
                         case 14: //D3.GameMessage.GetAccountProfiles
                             var getprofile1 = CollectProfiles(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
@@ -314,14 +329,20 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(setPrefs));
                             break;
-                        case 18: //
-                            //ByteString TestNB = TestRequest(((HandlerController)controller).Client, request.GetAttribute(2).Value.MessageValue);
-                            //attr.SetValue(Variant.CreateBuilder().SetMessageValue(TestNB));
+                        case 18: // SaveTutorialFlags
+                            OnSaveTutorialFlags(((HandlerController)controller).Client,
+                                request.GetAttribute(2).Value.MessageValue);
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
                         case 19: // Getting all cosmetics
                             ByteString CurrentToon = GetCollectionAccout(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(CurrentToon));
+                            break;
+                        case 22: // UndeleteHero
+                            if (!OnUndeleteHero(((HandlerController)controller).Client,
+                                request.GetAttribute(2).Value.MessageValue))
+                                ((HandlerController)controller).Status = 300001;
                             break;
                         case 23: //Information about dead characters
                             var herodeadprofs = GetDeadedHeroProfs(((HandlerController)controller).Client,
@@ -335,16 +356,45 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             attr2.SetName("CustomMessage2");
                             builder.AddAttribute(attr2);
                             break;
+                        case 24: // ArchiveHardcore
+                            ByteString archived = OnArchiveHardcore(((HandlerController)controller).Client,
+                                request.GetAttribute(2).Value.MessageValue);
+                            if (archived != null)
+                                attr.SetValue(Variant.CreateBuilder().SetMessageValue(archived));
+                            else
+                                ((HandlerController)controller).Status = 300001;
+                            break;
+                        case 25: // GetDeletedHero
+                            ByteString deletedDigest = OnGetDeletedHero(((HandlerController)controller).Client);
+                            if (deletedDigest != null)
+                                attr.SetValue(Variant.CreateBuilder().SetMessageValue(deletedDigest));
+                            break;
+                        case 26: // DeleteFallenHero
+                            if (!OnDeleteFallenHero(((HandlerController)controller).Client,
+                                request.GetAttribute(2).Value.MessageValue))
+                                ((HandlerController)controller).Status = 300001;
+                            break;
                         case 27: // ResetHeroStoryProgress
                             var reset = ResetStoryProgress(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             if (reset != null)
                                 attr.SetValue(Variant.CreateBuilder().SetMessageValue(reset));
                             break;
+                        case 28: // ForceAccountMigration (ignored offline)
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
+                            break;
                         case 29: //Set Cosmetic
                             ByteString Current1 = SetCollection(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(Current1));
+                            break;
+                        case 30: // NumPlayersRequest
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(OnGetNumPlayers()));
+                            break;
+                        case 31: // GetHeroAttributesRequest
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                OnGetHeroAttributes(((HandlerController)controller).Client,
+                                    request.GetAttribute(2).Value.MessageValue)));
                             break;
                         case 32: //ChallengeRift Fetch HeroData
                             ByteString ChallengeRift = GetChallengeRift(((HandlerController)controller).Client,
@@ -354,7 +404,14 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         case 33: //Rebirth
                             ByteString RebirthResponse = RebirthMethod(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
-                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(RebirthResponse));
+                            if (RebirthResponse != null)
+                                attr.SetValue(Variant.CreateBuilder().SetMessageValue(RebirthResponse));
+                            else
+                                ((HandlerController)controller).Status = 300001;
+                            break;
+                        case 41: // ClientAccountTransferRequest (ignored offline)
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                TransferAccountResponse.CreateBuilder().SetStatus(1).Build().ToByteString()));
                             break;
                         case 120: //Creation of a guild
                             ByteString CreatedGuild = CreateGuild(((HandlerController)controller).Client,
@@ -379,53 +436,81 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             GuildSetNews(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildSetNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 127: //Rank changes
+                        case 127: // Rank changes
+                            GuildModifyRankHandler(((HandlerController)controller).Client,
+                                GuildModifyRank.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 129: //Rank promotion
+                        case 129: // Rank promotion
                             var promote = GuildPromoteMember(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildPromoteMember.ParseFrom(request.GetAttribute(2).Value
                                     .MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(promote).Build());
                             break;
-                        case 130: //Rank demotion
+                        case 130: // Rank demotion
                             var demote = GuildDemoteMember(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildDemoteMember.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(demote).Build());
                             break;
-                        case 132: //Guild kick
+                        case 131: // Set member note
+                            GuildSetMemberNoteHandler(((HandlerController)controller).Client,
+                                GuildSetPlayerNote.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 132: // Leave guild / community
                             ByteString ExitFrGuild = ExitFromGuild(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ExitFrGuild));
                             break;
-                        case 133: //Kick from the clan
+                        case 133: // Kick from the clan
                             GuildKickMemberP(((HandlerController)controller).Client,
                                 GuildKickMember.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 134: //Disbanding a clan
+                        case 134: // Disbanding a clan
                             GuildDisband(((HandlerController)controller).Client,
                                 GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 138: //Guild creation
+                        case 136: // Resolve guild summaries
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                GetGuildSummaries(GuildIds.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
+                            break;
+                        case 138: // Community creation
                             ByteString createCommunity = CreateCommunity(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(createCommunity));
                             break;
-                        case 144: //TODO: Guild information
+                        case 139: // Guild extended info
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                GetGuildExtendedInfo(GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
+                            break;
+                        case 140: // Enter group chat
+                            GroupEnterChat(((HandlerController)controller).Client,
+                                GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 141: // Exit group chat
+                            GroupExitChat(((HandlerController)controller).Client,
+                                GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 144: // Guild description
                             GuildSetDescription(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildSetDescription.ParseFrom(request.GetAttribute(2).Value
                                     .MessageValue));
                             break;
-                        case 146: //TODO: 
+                        case 145: // Set guild leader
+                            GuildSetLeaderHandler(((HandlerController)controller).Client,
+                                GuildSetLeader.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 146: // Invite list
                             var inviteList = GetInviteList(((HandlerController)controller).Client,
                                 GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(inviteList).Build());
                             break;
-                        case 148: //Request to join the guild
+                        case 147: // Revoke guild invite
+                            GuildCancelInvite(((HandlerController)controller).Client,
+                                D3.GameMessage.GuildCancelInvite.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 148: // Request to join the guild
                             ByteString guildSuggest = GuildSuggest(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildSuggest.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(guildSuggest));
-                            //ByteString Invite = InviteToGuild(((HandlerController)controller).Client, request.GetAttribute(2).Value.MessageValue);
-                            //attr.SetValue(Variant.CreateBuilder().SetMessageValue(Invite));
                             break;
                         case 149:
                             GuildSuggestionResponse(((HandlerController)controller).Client,
@@ -436,15 +521,38 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             ByteString news = GuildFetchNews(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildFetchNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(news).Build());
-                            //GetInviteList(((HandlerController)controller).Client, D3.GameMessage.GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 152: //Cancel request to join the guild
+                        case 152: // Cancel request to join the guild
                             GuildCancelInvite(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildCancelInvite.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 156: //Guild settings change
+                        case 153: // Guild search settings (category/language)
+                            GuildSetSearchSettingsHandler(((HandlerController)controller).Client,
+                                GuildSetSearchSettings.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 154: // Edit guild news
+                            GuildEditNewsHandler(((HandlerController)controller).Client,
+                                GuildEditNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 155: // Delete guild news
+                            GuildDeleteNewsHandler(((HandlerController)controller).Client,
+                                GuildDeleteNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 156: // Guild LFM setting
                             GuildLFM(((HandlerController)controller).Client,
                                 GuildSetLFM.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 157: // Group privacy level
+                            GroupSetPrivacyHandler(((HandlerController)controller).Client,
+                                GroupSetPrivacyLevel.ParseFrom(request.GetAttribute(2).Value.MessageValue));
+                            break;
+                        case 158: // Get player's guilds
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                GetPlayerGuildsHandler(GetPlayerGuilds.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
+                            break;
+                        case 159: // Fetch guild roster
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
+                                GuildFetchRosterHandler(GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
                             break;
                         case 190: //Search Guild
                             ByteString guildSearch = SearchGuilds(((HandlerController)controller).Client,
@@ -486,6 +594,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 ((HandlerController)controller).Client, request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(currentPrimaryWalletResponse));
                             break;
+                        case 214: // Store acknowledge order (offline/disabled)
+                        case 215: // Store get product (offline/disabled)
+                        case 217: // Store acknowledge entitlements (offline/disabled)
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
+                            break;
                         case 216: //Collection
                             ByteString test = TestRequest(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
@@ -501,10 +614,16 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(SwitchParams));
                             break;
-                        case 270: //Purchase
+                        case 270: // Warden3 ServiceInit
                             ByteString TestResponse = SendWarden3Custom(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(TestResponse));
+                            break;
+                        case 271: // Warden3 ServiceSendData (ignored offline)
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
+                            break;
+                        case 290: // HttpProxyRequest (in-game web/news proxy, disabled offline)
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
                         default:
                             Logger.Warn("GameUtilities: no handler for client request {0} from {1}.", messageId,
@@ -537,43 +656,50 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         public override void GetAchievementsFile(IRpcController controller, GetAchievementsFileRequest request,
             Action<GetAchievementsFileResponse> done)
         {
-            throw new NotImplementedException();
+            var h = AchievementManager.ContentHandle();
+            var bgsHandle = bgs.protocol.ContentHandle.CreateBuilder()
+                .SetRegion(0x5553)
+                .SetUsage(0x61636875)
+                .SetHash(ByteString.CopyFrom(Convert.FromHexString(h.Hash)))
+                .SetProtoUrl(h.ProtoUrl)
+                .Build();
+            done(GetAchievementsFileResponse.CreateBuilder().SetContentHandle(bgsHandle).Build());
         }
 
         public override void GetAllValuesForAttribute(IRpcController controller,
             GetAllValuesForAttributeRequest request, Action<GetAllValuesForAttributeResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetAllValuesForAttributeResponse.DefaultInstance);
         }
 
         public override void GetPlayerVariables(IRpcController controller, GetPlayerVariablesRequest request,
             Action<GetPlayerVariablesResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetPlayerVariablesResponse.DefaultInstance);
         }
 
         public override void OnGameAccountOffline(IRpcController controller, GameAccountOfflineNotification request,
             Action<NO_RESPONSE> done)
         {
-            throw new NotImplementedException();
+            done(NO_RESPONSE.DefaultInstance);
         }
 
         public override void OnGameAccountOnline(IRpcController controller, GameAccountOnlineNotification request,
             Action<NO_RESPONSE> done)
         {
-            throw new NotImplementedException();
+            done(NO_RESPONSE.DefaultInstance);
         }
 
         public override void PresenceChannelCreated(IRpcController controller, PresenceChannelCreatedRequest request,
             Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
 
         public override void ProcessServerRequest(IRpcController controller, ServerRequest request,
             Action<ServerResponse> done)
         {
-            throw new NotImplementedException();
+            done(ServerResponse.DefaultInstance);
         }
 
         #endregion
@@ -648,10 +774,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     break; //Hardcore and Seasonal
             }
 
-            List<DBGameAccount> gameAccounts = DBSessions.SessionQuery<DBGameAccount>()
-                .Where(a => a.Id == request.GameAccountId).ToList();
-            var heroes =
-                ToonManager.GetToonsForGameAccount(GameAccountManager.GetGameAccountByDBGameAccount(gameAccounts[0]));
+            var gameAccount = GameAccountManager.GetAccountByPersistentID(request.GameAccountId);
+            if (gameAccount == null)
+                return response.Build().ToByteString();
+            var heroes = ToonManager.GetToonsForGameAccount(gameAccount);
             Toon hero = null;
             byte upLevel = 0;
             int idx = -1;
@@ -682,23 +808,21 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     .AddCosmeticItems(D3.Leaderboard.HeroCosmeticItem.CreateBuilder().SetCosmeticVisualInventorySlot(3)
                         .SetGbid(hero.Cosmetic3))
                     .AddCosmeticItems(D3.Leaderboard.HeroCosmeticItem.CreateBuilder().SetCosmeticVisualInventorySlot(4)
-                        .SetGbid(hero.Cosmetic4))
-                    .SetActiveSkills(SkillsWithRunes.CreateBuilder()
-                        .AddRunes(SkillWithRune.CreateBuilder().SetSkill(hero.DbActiveSkills.Skill0)
-                            .SetRuneType(hero.DbActiveSkills.Rune0))
-                        .AddRunes(SkillWithRune.CreateBuilder().SetSkill(hero.DbActiveSkills.Skill1)
-                            .SetRuneType(hero.DbActiveSkills.Rune1))
-                        .AddRunes(SkillWithRune.CreateBuilder().SetSkill(hero.DbActiveSkills.Skill2)
-                            .SetRuneType(hero.DbActiveSkills.Rune2))
-                        .AddRunes(SkillWithRune.CreateBuilder().SetSkill(hero.DbActiveSkills.Skill3)
-                            .SetRuneType(hero.DbActiveSkills.Rune3))
-                        .AddRunes(SkillWithRune.CreateBuilder().SetSkill(hero.DbActiveSkills.Skill4)
-                            .SetRuneType(hero.DbActiveSkills.Rune4))
-                        .AddRunes(SkillWithRune.CreateBuilder().SetSkill(hero.DbActiveSkills.Skill5)
-                            .SetRuneType(hero.DbActiveSkills.Rune5)))
-                    .SetActiveTraits(PassiveSkills.CreateBuilder().AddSnoTraits(hero.DbActiveSkills.Passive0)
-                        .AddSnoTraits(hero.DbActiveSkills.Passive1).AddSnoTraits(hero.DbActiveSkills.Passive2)
-                        .AddSnoTraits(hero.DbActiveSkills.Passive3));
+                        .SetGbid(hero.Cosmetic4));
+                var skills = hero.DbActiveSkills;
+                if (skills != null)
+                {
+                    Snapshot.SetActiveSkills(SkillsWithRunes.CreateBuilder()
+                            .AddRunes(SkillWithRune.CreateBuilder().SetSkill(skills.Skill0).SetRuneType(skills.Rune0))
+                            .AddRunes(SkillWithRune.CreateBuilder().SetSkill(skills.Skill1).SetRuneType(skills.Rune1))
+                            .AddRunes(SkillWithRune.CreateBuilder().SetSkill(skills.Skill2).SetRuneType(skills.Rune2))
+                            .AddRunes(SkillWithRune.CreateBuilder().SetSkill(skills.Skill3).SetRuneType(skills.Rune3))
+                            .AddRunes(SkillWithRune.CreateBuilder().SetSkill(skills.Skill4).SetRuneType(skills.Rune4))
+                            .AddRunes(SkillWithRune.CreateBuilder().SetSkill(skills.Skill5).SetRuneType(skills.Rune5)))
+                        .SetActiveTraits(PassiveSkills.CreateBuilder().AddSnoTraits(skills.Passive0)
+                            .AddSnoTraits(skills.Passive1).AddSnoTraits(skills.Passive2)
+                            .AddSnoTraits(skills.Passive3));
+                }
 
                 foreach (var item in hero.Profile.Equipment.ItemsList)
                 {
@@ -815,15 +939,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             //foreach (var gameaccount in request.GameAccountIdsList)
 
             //var DBGA = DBSessions.SessionQuery<DBGameAccount>().Where(a => a.Id == gameaccount).First();
-            List<DBGameAccount> preGameAccounts = DBSessions.SessionQuery<DBGameAccount>().ToList();
-
-
             foreach (var gameAccountId in request.GameAccountIdsList)
             {
-                DBGameAccount gameAccount = DBSessions.SessionQuery<DBGameAccount>().First(a => a.Id == gameAccountId);
+                GameAccount gameAccount2 = GameAccountManager.GetAccountByPersistentID(gameAccountId);
+                if (gameAccount2 == null) continue;
 
-                var Heroes =
-                    ToonManager.GetToonsForGameAccount(GameAccountManager.GetGameAccountByDBGameAccount(gameAccount));
+                var Heroes = ToonManager.GetToonsForGameAccount(gameAccount2);
                 Toon Hero = null;
                 byte upLevel = 0;
                 int idx = -1;
@@ -846,8 +967,8 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 if (Hero != null)
                     try
                     {
-                        GameAccount gameAccount2 = GameAccountManager.GetGameAccountByDBGameAccount(gameAccount);
                         Account account = AccountManager.GetAccountByPersistentID(gameAccount2.AccountId);
+                        if (account == null) continue;
                         var member = D3.Leaderboard.Member.CreateBuilder()
                             .SetAccountId(gameAccount2.AccountId)
                             .SetHeroSeasonCreated((uint)Hero.SeasonCreated)
@@ -858,7 +979,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             .SetHeroGbidClass((uint)Hero.ClassId)
                             .SetHeroName(Hero.Name)
                             .SetHeroSnapshotAvailable(true)
-                            .SetHeroVisualEquipment(gameAccount2.Toons[0].Digest.VisualEquipment);
+                            .SetHeroVisualEquipment(Hero.Digest.VisualEquipment);
                         if (gameAccount2.Clan != null)
                         {
                             member.SetClanId(gameAccount2.Clan.GuildId.GuildId_).SetClanTag(gameAccount2.Clan.Prefix)
@@ -871,8 +992,8 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 .SetScore_((ulong)Hero.Level +
                                            (ushort)gameAccount2.DBGameAccount.ParagonLevel) // Temporary Separation.
                                 .SetScoreBand(5)
-                                .SetLeaderboardId(5)
-                                .SetScopeId(5)
+                                .SetLeaderboardId(request.LeaderboardId)
+                                .SetScopeId(request.ScopeId)
                                 .SetTimestamp(DateTimeExtensions.ToUnixTime(DateTime.UtcNow))
                                 .SetMetadata(D3.Leaderboard.Metadata.CreateBuilder()
                                     .SetAct1TimeMs(0)
@@ -1017,7 +1138,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             .SetHeroGbidClass((uint)hero.ClassId)
                             .SetHeroName(hero.Name)
                             .SetHeroSnapshotAvailable(true)
-                            .SetHeroVisualEquipment(gameAccount.Toons[0].Digest.VisualEquipment);
+                            .SetHeroVisualEquipment(hero.Digest.VisualEquipment);
                         if (gameAccount.Clan != null)
                         {
                             member.SetClanId(gameAccount.Clan.GuildId.GuildId_).SetClanTag(gameAccount.Clan.Prefix)
@@ -1072,9 +1193,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             }
 
 
-            result.SetLimit(1004).SetTotalLeaderboardEntries((uint)result.EntryCount);
-
-            result.SetTotalLeaderboardEntries((uint)gameAccounts.Count);
+            result.SetLimit(request.HasLimit ? request.Limit : 1004).SetTotalLeaderboardEntries((uint)result.EntryCount);
             return result.Build().ToByteString();
         }
 
@@ -1088,7 +1207,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             HeroDigestListResponse.Builder builder = HeroDigestListResponse.CreateBuilder();
             foreach (var toon in request.ToonIdList)
             {
-                builder.AddDigestList(ToonManager.GetToonByLowId(toon).Digest);
+                var found = ToonManager.GetToonByLowId(toon);
+                if (found != null)
+                    builder.AddDigestList(found.Digest);
             }
 
             return builder.Build().ToByteString();
@@ -1101,13 +1222,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         private ByteString OnHeroCreateParams(BattleClient client, ByteString data)
         {
             HeroCreateParams createParams = HeroCreateParams.ParseFrom(data);
+            if (string.IsNullOrWhiteSpace(createParams.Name))
+                return null;
 
-            //for (int i = 0; i < Client.Account.GameAccount.DBGameAccount.DBToons.Count; i++)
-            //    if (Client.Account.GameAccount.DBGameAccount.DBToons[i].Name.ToLower() == createPrams.Name.ToLower())
-            //        return null;
-
-            //var newToon = ToonManager.CreateNewToon(createPrams.Name, createPrams.GbidClass, createPrams.IsHardcore, createPrams.IsFemale ? 0x02 : (uint)0x00, 1, Client.Account.GameAccount, createPrams.IsSeason ? (uint)1 : (uint)0);
-            var newToon = ToonManager.CreateNewToon(createParams.Name, createParams.GbidClass,
+            var newToon = ToonManager.CreateNewToon(createParams.Name.Trim(), createParams.GbidClass,
                 createParams.IsFemale ? ToonFlags.Female : ToonFlags.Male, 1, createParams.IsHardcore,
                 client.Account.GameAccount, createParams.IsSeason ? 1 : 0);
             return CreateHeroResponse.CreateBuilder().SetHeroId(newToon.D3EntityId.IdLow).Build().ToByteString();
@@ -1117,7 +1235,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         {
             var deleteParams = DeleteHero.ParseFrom(data);
             var toon = ToonManager.GetToonByLowId(deleteParams.HeroId);
+            if (toon == null || toon.Deleted || toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
+                return null;
+
             ToonManager.DeleteToon(toon);
+            client.Account.GameAccount.NotifyUpdate();
             return ByteString.Empty;
         }
 
@@ -1127,17 +1249,113 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
             var oldToon = client.Account.GameAccount.CurrentToon;
             var newToon = ToonManager.GetToonByLowId(request.HeroId);
+            if (newToon == null || newToon.Deleted || newToon.Archieved ||
+                newToon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
+                return null;
 
             if (oldToon != newToon)
             {
                 client.Account.GameAccount.CurrentToon = newToon;
                 client.Account.GameAccount.NotifyUpdate();
-                //AccountManager.SaveToDB(Client.Account);
-                //Client.Account.GameAccount.Setted = true;
             }
 
             var response = SelectHero.CreateBuilder().SetHeroId(request.HeroId);
             return response.Build().ToByteString();
+        }
+
+        private bool OnRenameHero(BattleClient client, ByteString data)
+        {
+            var request = RenameHero.ParseFrom(data);
+            var toon = ToonManager.GetToonByLowId(request.HeroId);
+            if (toon == null || toon.Deleted || toon.Archieved ||
+                toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
+                return false;
+
+            var newName = request.NewName?.Trim();
+            if (string.IsNullOrWhiteSpace(newName))
+                return false;
+
+            toon.Rename(newName);
+            return true;
+        }
+
+        private void OnSaveTutorialFlags(BattleClient client, ByteString data)
+        {
+            var request = TutorialFlags.ParseFrom(data);
+            if (request.HasSeenTutorials)
+                client.Account.GameAccount.SeenTutorials = request.SeenTutorials.ToByteArray();
+        }
+
+        private bool OnUndeleteHero(BattleClient client, ByteString data)
+        {
+            var request = UndeleteHero.ParseFrom(data);
+            var toon = ToonManager.GetToonByLowId(request.UndeleteHeroId);
+            if (toon == null || !toon.Deleted || toon.Archieved ||
+                toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
+                return false;
+
+            if (request.HasReplaceHeroId && request.ReplaceHeroId != 0 && request.ReplaceHeroId != request.UndeleteHeroId)
+            {
+                var replace = ToonManager.GetToonByLowId(request.ReplaceHeroId);
+                if (replace != null && !replace.Deleted && replace.GameAccount.PersistentID == client.Account.GameAccount.PersistentID)
+                    ToonManager.DeleteToon(replace);
+            }
+
+            toon.Deleted = false;
+            client.Account.GameAccount.NotifyUpdate();
+            return true;
+        }
+
+        private ByteString OnGetDeletedHero(BattleClient client)
+        {
+            var deleted = ToonManager.GetDeletedToon(client.Account.GameAccount);
+            return deleted != null ? deleted.Digest.ToByteString() : null;
+        }
+
+        private ByteString OnArchiveHardcore(BattleClient client, ByteString data)
+        {
+            var request = ArchiveHardcore.ParseFrom(data);
+            var toon = ToonManager.GetToonByLowId(request.HeroId);
+            if (toon == null || toon.Deleted || toon.Archieved || !toon.IsHardcore || !toon.Dead ||
+                toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
+                return null;
+
+            toon.Archieved = true;
+            if (client.Account.GameAccount.CurrentToon?.PersistentID == toon.PersistentID)
+                client.Account.GameAccount.CurrentToon = client.Account.GameAccount.Toons.FirstOrDefault();
+            client.Account.GameAccount.NotifyUpdate();
+            return ArchiveHardcoreResponse.CreateBuilder().SetHeroId(toon.D3EntityId.IdLow).Build().ToByteString();
+        }
+
+        private bool OnDeleteFallenHero(BattleClient client, ByteString data)
+        {
+            var request = DeleteFallenHero.ParseFrom(data);
+            var toon = ToonManager.GetToonByLowId(request.HeroId);
+            if (toon == null || !toon.Archieved ||
+                toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
+                return false;
+
+            toon.Archieved = false;
+            toon.Deleted = true;
+            return true;
+        }
+
+        private ByteString OnGetNumPlayers()
+        {
+            int count = PlayerManager.OnlinePlayers.Count;
+            return NumPlayersResponse.CreateBuilder().SetResult(count).Build().ToByteString();
+        }
+
+        private ByteString OnGetHeroAttributes(BattleClient client, ByteString data)
+        {
+            var request = GetHeroAttributesRequest.ParseFrom(data);
+            var list = D3.Hero.BasicAttributeList.CreateBuilder();
+            var toon = ToonManager.GetToonByLowId(request.HeroId);
+            if (toon != null)
+            {
+                list.AddAttributes(D3.AttributeSerializer.SavedAttribute.CreateBuilder().SetKey(153).SetValue(toon.Level));
+            }
+            return list.Build().ToByteString();
         }
 
         #endregion
@@ -1295,7 +1513,193 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         private ByteString ExitFromGuild(BattleClient client, ByteString data)
         {
+            var request = GuildId.ParseFrom(data);
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            var gameAccount = client.Account.GameAccount;
+            if (guild != null && guild.HasMember(gameAccount))
+            {
+                if (guild.Owner.PersistentID == gameAccount.PersistentID)
+                {
+                    var nextLeader = guild.Members.Keys.FirstOrDefault(m => m.PersistentID != gameAccount.PersistentID);
+                    if (nextLeader != null)
+                        guild.SetLeader(nextLeader);
+                    else
+                    {
+                        guild.Disband();
+                        return ByteString.Empty;
+                    }
+                }
+                guild.RemoveMember(gameAccount);
+            }
             return ByteString.Empty;
+        }
+
+        private void GuildModifyRankHandler(BattleClient client, GuildModifyRank request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            if (guild != null && guild.HasMember(client.Account.GameAccount))
+                guild.SetPermissions(request.RankId, request.Name, request.Permission);
+        }
+
+        private void GuildSetMemberNoteHandler(BattleClient client, GuildSetPlayerNote request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            var target = GameAccountManager.GetAccountByPersistentID(request.MemberId);
+            if (guild != null && target != null && guild.HasMember(client.Account.GameAccount) && guild.HasMember(target))
+                guild.SetMemberNote(target, request.Note ?? "");
+        }
+
+        private ByteString GetGuildSummaries(GuildIds request)
+        {
+            var response = GuildSummariesResponse.CreateBuilder();
+            foreach (var gid in request.GuildIds_List)
+            {
+                var guild = GuildManager.GetGuildById(gid);
+                var entry = GuildSummaryResolution.CreateBuilder().SetGuildId(gid);
+                if (guild != null && !guild.Disbanded)
+                    entry.SetErrorCode(0).SetSummary(guild.Summary);
+                else
+                    entry.SetErrorCode(1);
+                response.AddGuildSummaries(entry);
+            }
+            return response.Build().ToByteString();
+        }
+
+        private ByteString GetGuildExtendedInfo(GuildId request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            if (guild == null || guild.Disbanded)
+                return D3.Guild.ExtendedInfo.DefaultInstance.ToByteString();
+
+            var info = D3.Guild.ExtendedInfo.CreateBuilder()
+                .SetGuildId(guild.PersistentId)
+                .SetDescription(guild.Description ?? "")
+                .SetLeaderId(guild.Owner.PersistentID);
+            foreach (var pair in guild.Members)
+                if (pair.Value.Rank <= 2)
+                    info.AddOfficers(pair.Key.PersistentID);
+            return info.Build().ToByteString();
+        }
+
+        private void GroupEnterChat(BattleClient client, GuildId request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            if (guild == null || guild.Disbanded || guild.IsClan) return;
+            if (!guild.GroupChatChannel.HasUser(client))
+                guild.GroupChatChannel.AddMember(client);
+        }
+
+        private void GroupExitChat(BattleClient client, GuildId request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            if (guild == null || guild.IsClan) return;
+            if (guild.GroupChatChannel.HasUser(client))
+                guild.GroupChatChannel.RemoveMember(client, ChannelSystem.Channel.RemoveReason.Left);
+        }
+
+        private void GuildSetLeaderHandler(BattleClient client, GuildSetLeader request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            var target = GameAccountManager.GetAccountByPersistentID(request.MemberId);
+            if (guild != null && target != null && guild.Owner.PersistentID == client.Account.GameAccount.PersistentID)
+                guild.SetLeader(target);
+        }
+
+        private void GuildSetSearchSettingsHandler(BattleClient client, GuildSetSearchSettings request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            if (guild == null || !guild.HasMember(client.Account.GameAccount)) return;
+            guild.Category = request.SearchCategory;
+            guild.Language = request.Language;
+            var dbGuild = guild.DBGuild;
+            dbGuild.Category = (int)request.SearchCategory;
+            dbGuild.Language = (int)request.Language;
+            DBSessions.SessionUpdate(dbGuild);
+            guild.UpdateChannelAttributes();
+        }
+
+        private void GuildEditNewsHandler(BattleClient client, GuildEditNews request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            if (guild == null || !guild.HasMember(client.Account.GameAccount)) return;
+            var news = DBSessions.SessionGet<DBGuildNews>(request.NewsId);
+            if (news == null || news.DBGuild.Id != guild.PersistentId) return;
+            news.Data = request.NewsData.ToByteArray();
+            news.Time = DateTime.Now.ToBlizzardEpoch();
+            DBSessions.SessionUpdate(news);
+            guild.NewsTime = news.Time;
+            guild.UpdateChannelAttributes();
+        }
+
+        private void GuildDeleteNewsHandler(BattleClient client, GuildDeleteNews request)
+        {
+            var guild = GuildManager.GetGuildById(request.GuildId);
+            if (guild == null || !guild.HasMember(client.Account.GameAccount)) return;
+            var news = DBSessions.SessionGet<DBGuildNews>(request.NewsId);
+            if (news == null || news.DBGuild.Id != guild.PersistentId) return;
+            DBSessions.SessionDelete(news);
+            guild.NewsTime = DateTime.Now.ToBlizzardEpoch();
+            guild.UpdateChannelAttributes();
+        }
+
+        private void GroupSetPrivacyHandler(BattleClient client, GroupSetPrivacyLevel request)
+        {
+            var guild = GuildManager.GetGuildById(request.GroupId);
+            if (guild == null || !guild.HasMember(client.Account.GameAccount)) return;
+            guild.IsInviteRequired = request.PrivacyLevel != 0;
+            var dbGuild = guild.DBGuild;
+            dbGuild.IsInviteRequired = guild.IsInviteRequired;
+            DBSessions.SessionUpdate(dbGuild);
+            guild.UpdateChannelAttributes();
+        }
+
+        private ByteString GetPlayerGuildsHandler(GetPlayerGuilds request)
+        {
+            var list = D3.Guild.GuildInfoList.CreateBuilder();
+            var ga = GameAccountManager.GetAccountByPersistentID(request.TargetId);
+            if (ga == null) return list.Build().ToByteString();
+
+            var guilds = request.GuildCategory == 0
+                ? (ga.Clan != null ? new[] { ga.Clan } : System.Array.Empty<Guild>())
+                : ga.Communities.ToArray();
+
+            foreach (var g in guilds)
+            {
+                if (g.Disbanded) continue;
+                var info = D3.Guild.GuildInfo.CreateBuilder()
+                    .SetGuildId(g.PersistentId)
+                    .SetGuildCategory(g.Category)
+                    .SetGuildLeaderId(g.Owner.PersistentID)
+                    .SetName(g.FullName)
+                    .SetSearchable(g.IsLFM)
+                    .SetRequiresInvite(g.IsInviteRequired)
+                    .SetMemberNewsTime(g.NewsTime)
+                    .AddValidatedMemberIds(ga.PersistentID)
+                    .SetRankId(g.GetRank(ga.PersistentID))
+                    .SetTotalMembers((uint)g.Members.Count);
+                if (!string.IsNullOrEmpty(g.Prefix)) info.SetTag(g.Prefix);
+                list.AddGuilds(info);
+            }
+            return list.Build().ToByteString();
+        }
+
+        private ByteString GuildFetchRosterHandler(GuildId request)
+        {
+            var roster = D3.Guild.MemberList.CreateBuilder();
+            var guild = GuildManager.GetGuildById(request.GuildId_);
+            if (guild != null && !guild.Disbanded)
+            {
+                foreach (var pair in guild.Members)
+                {
+                    roster.AddMembers(D3.Guild.Member.CreateBuilder()
+                        .SetAccountId(pair.Key.PersistentID)
+                        .SetRankId((uint)pair.Value.Rank)
+                        .SetNote(pair.Value.Note ?? "")
+                        .SetNewsTime(guild.NewsTime)
+                        .SetAchievementPoints(pair.Key.AchievementPoints));
+                }
+            }
+            return roster.Build().ToByteString();
         }
 
         private ByteString GuildFetchNews(BattleClient client, GuildFetchNews request)
@@ -1420,12 +1824,17 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var guild = GuildManager.GetGuildById(test.GuildId);
             if (guild != null)
             {
-                var acc = AccountManager.GetAccountByBattletag(test.BattleTagOrEmail);
-                if (acc == null)
-                    acc = AccountManager.GetAccountByEmail(test.BattleTagOrEmail);
-
-                var gameAccount = GameAccountManager.GetAccountByPersistentID(acc.CurrentGameAccountId);
-                gameAccount.InviteToGuild(guild, client.Account.GameAccount);
+                GameAccount gameAccount = null;
+                if (test.HasInviteeId && test.InviteeId != 0)
+                    gameAccount = GameAccountManager.GetAccountByPersistentID(test.InviteeId);
+                if (gameAccount == null && test.HasBattleTagOrEmail)
+                {
+                    var acc = AccountManager.GetAccountByBattletag(test.BattleTagOrEmail)
+                        ?? AccountManager.GetAccountByEmail(test.BattleTagOrEmail);
+                    if (acc != null)
+                        gameAccount = GameAccountManager.GetAccountByPersistentID(acc.CurrentGameAccountId);
+                }
+                gameAccount?.InviteToGuild(guild, client.Account.GameAccount);
             }
 
             return ByteString.Empty;
@@ -1501,7 +1910,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             if (guild != null)
             {
                 var gameAccount = GameAccountManager.GetAccountByPersistentID(request.AccountId);
-                gameAccount.GuildInvites.RemoveAll(i => i.GuildId == guild.PersistentId);
+                gameAccount?.GuildInvites.RemoveAll(i => i.GuildId == guild.PersistentId);
                 guild.GuildSuggestions.RemoveAll(i => i.AccountId == request.AccountId);
             }
         }
@@ -1542,46 +1951,25 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         {
             var request = GetAccountProfile.ParseFrom(data);
             var account = GameAccountManager.GetAccountByPersistentID(request.AccountId.Id);
-            if (request.SeasonId != 0)
-            {
-                return account.Profile.ToByteString(); //return account.SeasonProfile.ToByteString();
-            }
-            else
-            {
-                return account.Profile.ToByteString();
-            }
+            if (account == null)
+                return AccountProfile.DefaultInstance.ToByteString();
+            return account.Profile.ToByteString();
         }
 
         /// <summary>Also answers the in-game request (game message 450 -> 451).</summary>
         internal static ByteString CollectAchivementsSnapshot(BattleClient client, ByteString data)
         {
             var request = AchievementsGetSnapshot.ParseFrom(data);
+            var targetAccount = (request.HasGameAccountId
+                ? GameAccountManager.GetAccountByPersistentID(request.GameAccountId.Id)
+                : null) ?? client.Account.GameAccount;
             var snapshot = D3.Achievements.Snapshot.CreateBuilder();
 
-            foreach (var achievement in client.Account.GameAccount.Achievements)
-            {
-                if (achievement.AchievementId == 1)
-                {
-                    /*
-                    AchievementCriteria.Add(CriteriaUpdateRecord.CreateBuilder()
-                            .SetCriteriaId32AndFlags8(3367569)
-                            .SetQuantity32((uint)ach.Criteria.Count())
-                            .Build()
-                            );
-                    //*/
-                }
-
+            foreach (var achievement in targetAccount.Achievements)
                 snapshot.AddAchievementSnapshot(achievement);
-            }
 
-            foreach (var criteria in client.Account.GameAccount.AchievementCriteria)
-            {
-                uint countOfTravels = 0;
-                if (criteria.CriteriaId32AndFlags8 == 3367569)
-                    countOfTravels++;
+            foreach (var criteria in targetAccount.AchievementCriteria)
                 snapshot.AddCriteriaSnapshot(criteria);
-            }
-
 
             return AchievementsSnapshot.CreateBuilder().SetErrorCode(0).SetGameAccountId(request.GameAccountId)
                 .SetSnapshot(snapshot).Build().ToByteString();
@@ -3061,17 +3449,20 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 foreach (var hero in testRequest.HeroIdsList)
                 {
                     var toon = ToonManager.GetToonByLowId(hero);
-                    if (toon.Dead == false)
+                    if (toon != null && !toon.Deleted && !toon.Dead)
                         profileList.AddHeros(toon.Profile);
                 }
             }
             else
             {
-                var heroList = GameAccountManager.GetAccountByPersistentID(testRequest.AccountId.Id).Toons;
-                foreach (var hero in heroList)
+                var gameAccount = GameAccountManager.GetAccountByPersistentID(testRequest.AccountId.Id);
+                if (gameAccount != null)
                 {
-                    if (hero.Dead == false)
-                        profileList.AddHeros(hero.Profile);
+                    foreach (var hero in gameAccount.Toons)
+                    {
+                        if (!hero.Dead)
+                            profileList.AddHeros(hero.Profile);
+                    }
                 }
             }
 
@@ -3080,12 +3471,15 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         private ByteString GetDeadedHeroDigests(BattleClient client, ByteString data)
         {
+            var request = GetFallenHeros.ParseFrom(data);
+            var gameAccount = request.HasAccountId
+                ? GameAccountManager.GetAccountByPersistentID(request.AccountId.Id)
+                : client.Account.GameAccount;
             var HeroDigestList = D3.Hero.DigestList.CreateBuilder();
-            foreach (Toon t in client.Account.GameAccount.Toons)
+            if (gameAccount != null)
             {
-                if (t.IsHardcore)
-                    if (t.Dead)
-                        HeroDigestList.AddDigests(t.Digest);
+                foreach (Toon t in ToonManager.GetFallenToonsForGameAccount(gameAccount))
+                    HeroDigestList.AddDigests(t.Digest);
             }
 
             return HeroDigestList.Build().ToByteString();
@@ -3094,31 +3488,14 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         private ByteString GetDeadedHeroProfs(BattleClient client, ByteString data)
         {
             var testRequest = GetFallenHeros.ParseFrom(data);
-
-            var test = D3.CS.FallenHero.CreateBuilder();
-            var t1 = ArchiveHardcoreResponse.CreateBuilder();
-
             var profileList = HeroProfileList.CreateBuilder();
-
-            /*if (testRequest.HeroIdsCount > 0)
+            var gameAccount = testRequest.HasAccountId
+                ? GameAccountManager.GetAccountByPersistentID(testRequest.AccountId.Id)
+                : client.Account.GameAccount;
+            if (gameAccount != null)
             {
-                foreach (var hero in testRequest.HeroIdsList)
-                {
-                    var toon = ToonManager.GetToonByLowID(hero);
-                    if (toon.Dead 
-            === true)
-                        profileList.AddHeros(toon.Profile);
-                }
-            }
-            else*/
-            {
-                var heroList = GameAccountManager.GetAccountByPersistentID(testRequest.AccountId.Id).Toons;
-                foreach (var hero in heroList)
-                {
-                    //if (hero.Hardcore == true)
-                    // if (hero.Dead == true)
+                foreach (var hero in ToonManager.GetFallenToonsForGameAccount(gameAccount))
                     profileList.AddHeros(hero.Profile);
-                }
             }
 
             return profileList.Build().ToByteString();
@@ -3153,18 +3530,13 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         private ByteString RebirthMethod(BattleClient client, ByteString data)
         {
             RebirthHeroRequest Request = RebirthHeroRequest.ParseFrom(data);
-            var Response = RebirthHeroResponse.CreateBuilder();
-            foreach (Toon t in client.Account.GameAccount.Toons)
-            {
-                if (t.D3EntityId.IdLow == Request.HeroId)
-                {
-                    //t.SetSeason(1);
+            var toon = ToonManager.GetToonByLowId(Request.HeroId);
+            if (toon == null || toon.Deleted || toon.Archieved ||
+                toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
+                return null;
 
-                    Response.SetHeroDigest(t.Digest);
-                }
-            }
-
-            return Response.Build().ToByteString();
+            toon.RebirthToSeason(1);
+            return RebirthHeroResponse.CreateBuilder().SetHeroDigest(toon.Digest).Build().ToByteString();
         }
 
         private ByteString GetChallengeRift(BattleClient client, ByteString data)
@@ -3207,7 +3579,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 )
                 .SetRewardGbid(456652071)
                 .SetTargetMillisecond(318566)
-                .SetChallengeEndTimeUnixSeconds(1586832804)
+                .SetChallengeEndTimeUnixSeconds((uint)DateTime.UtcNow.AddDays(7).ToUnixTime())
                 ;
 
             response.SetHeroProfile(HeroProfile.CreateBuilder()

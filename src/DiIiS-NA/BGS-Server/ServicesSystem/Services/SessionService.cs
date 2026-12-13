@@ -54,12 +54,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void GetSessionState(IRpcController controller, GetSessionStateRequest request, Action<GetSessionStateResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetSessionStateResponse.DefaultInstance);
         }
 
         public override void GetSessionStateByBenefactor(IRpcController controller, GetSessionStateByBenefactorRequest request, Action<GetSessionStateByBenefactorResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetSessionStateByBenefactorResponse.DefaultInstance);
         }
 
         public override void GetSignedSessionState(IRpcController controller, GetSignedSessionStateRequest request, Action<GetSignedSessionStateResponse> done) 
@@ -67,17 +67,17 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void MarkSessionsAlive(IRpcController controller, MarkSessionsAliveRequest request, Action<MarkSessionsAliveResponse> done)
         {
-            throw new NotImplementedException();
+            done(MarkSessionsAliveResponse.DefaultInstance);
         }
 
         public override void RefreshSessionKey(IRpcController controller, RefreshSessionKeyRequest request, Action<RefreshSessionKeyResponse> done)
         {
-            throw new NotImplementedException();
+            done(RefreshSessionKeyResponse.DefaultInstance);
         }
 
         public override void UpdateSession(IRpcController controller, UpdateSessionRequest request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
     }
 }
