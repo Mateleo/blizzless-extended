@@ -639,8 +639,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (!illusion)
 				foreach (var bounty in Target.World.Game.QuestManager.Bounties)
 				{
-					if (Target.OriginalLevelArea == -1)
-						Target.OriginalLevelArea = Target.CurrentScene.Specification.SNOLevelAreas[0];
+					// An actor outside every scene (a rift's endless spawner) has no level area of its own.
+					if (Target.OriginalLevelArea == -1 && Target.CurrentScene is { } scene)
+						Target.OriginalLevelArea = scene.Specification.SNOLevelAreas[0];
 					bounty.CheckKill((int)Target.SNO, Target.OriginalLevelArea, Target.World.SNO);
 				}
 
