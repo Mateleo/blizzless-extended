@@ -1131,7 +1131,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			var thrownBy = item.Owner;
 			queue.Enqueue(() =>
 			{
-				if (item.Owner == thrownBy)
+				// Destroy() clears World: a drop merged into a stack in the bag while flying must not come back either.
+				if (item.Owner == thrownBy && item.World != null)
 					item.Drop(null, item.Position);
 			});
 
