@@ -79,7 +79,7 @@ internal static class BgsChecks
         GameAccount ga = null;
         try { ga = account.GameAccount; } catch { }
         if (ga == null) GameAccountManager.CreateGameAccount(account);
-        var client = OfflineBattleClient.LogInAccount(account);
+        var client = OfflineBattleClient.LogInAccount(account, active: true);
         return (account, client);
     }
 
@@ -337,29 +337,30 @@ internal static class BgsChecks
 
         var (lbListResp, _) = CallV2(client, 200, LeaderboardList.CreateBuilder().SetLeaderboardId(1).SetScopeId(0).SetOffset(0).SetLimit(10).Build());
         ok &= Scenarios.Expect(LeaderboardListResponse.ParseFrom(ResultBlob(lbListResp)) != null, "LeaderboardList(200) returns list response");
-        var (lbScoresResp, _) = CallV2(client, 201, LeaderboardFetchScores.CreateBuilder().SetLeaderboardId(1).SetScopeId(0).AddGameAccountIds((uint)acc.GameAccount.PersistentID).Build());
+        var (lbScoresResp, _) = CallV2(client, 201, LeaderboardFetchScores.CreateBuilder().SetPartitionId(1).SetLeaderboardId(1).SetScopeId(0).AddGameAccountIds((uint)acc.GameAccount.PersistentID).Build());
         ok &= Scenarios.Expect(LeaderboardFetchScoresResponse.ParseFrom(ResultBlob(lbScoresResp)) != null, "LeaderboardFetchScores(201) returns scores cleanly");
-        var (lbHeroResp, _) = CallV2(client, 202, LeaderboardGetHeroSnapshot.CreateBuilder().SetGameAccountId((uint)acc.GameAccount.PersistentID).SetLeaderboardId(1).SetScopeId(0).Build());
+        var (lbHeroResp, _) = CallV2(client, 202, LeaderboardGetHeroSnapshot.CreateBuilder().SetPartitionId(1).SetGameAccountId((uint)acc.GameAccount.PersistentID).SetLeaderboardId(1).SetScopeId(0).Build());
         ok &= Scenarios.Expect(LeaderboardGetHeroSnapshotResponse.ParseFrom(ResultBlob(lbHeroResp)) != null, "LeaderboardGetHeroSnapshot(202) returns hero snapshot");
 
-        foreach (var (id, label) in new (int, string)[]
+        // Requests that cannot do anything offline (store, region transfer, Warden, web proxy) still get an answer.
+        foreach (var (id, label, payload) in new (int, string, IMessage)[]
         {
-            (28, "ForceAccountMigration"),
-            (41, "ClientAccountTransferRequest"),
-            (210, "StoreCategories"),
-            (211, "StoreProducts"),
-            (212, "StorePrimaryCurrency"),
-            (213, "StoreWallet"),
-            (214, "AcknowledgeOrder"),
-            (215, "GetProduct"),
-            (216, "CSPullSnapshot"),
-            (217, "AcknowledgeEntitlements"),
-            (270, "WardenInit"),
-            (271, "WardenSendData"),
-            (290, "HttpProxyRequest"),
+            (28, "ForceAccountMigration", null),
+            (41, "ClientAccountTransferRequest", ClientAccountTransferRequest.CreateBuilder().SetRegion("US").Build()),
+            (210, "StoreCategories", null),
+            (211, "StoreProducts", null),
+            (212, "StorePrimaryCurrency", null),
+            (213, "StoreWallet", null),
+            (214, "AcknowledgeOrder", null),
+            (215, "GetProduct", null),
+            (216, "CSPullSnapshot", CSPullSnapshot.CreateBuilder().SetVersion(1).Build()),
+            (217, "AcknowledgeEntitlements", null),
+            (270, "WardenInit", null),
+            (271, "WardenSendData", null),
+            (290, "HttpProxyRequest", null),
         })
         {
-            var (r, st) = CallV2(client, id);
+            var (r, st) = CallV2(client, id, payload);
             ok &= Scenarios.Expect(st == 0 && r != null, $"{label}({id}) returns clean response (status={st})");
         }
 
@@ -779,7 +780,7 @@ internal static class BgsChecks
         JoinGameResponse joinUnknownResp = null;
         grSvc.JoinGame(Ctrl(host), JoinGameRequest.CreateBuilder()
             .SetGameHandle(GameHandle.CreateBuilder().SetGameInstanceId(99999999))
-            .AddPlayer(Player.CreateBuilder().SetGameAccount(BgsGameAccountHandle.CreateBuilder().SetId((uint)accHost.GameAccount.PersistentID)))
+            .AddPlayer(Player.CreateBuilder().SetGameAccount(BgsGameAccountHandle.CreateBuilder().SetId((uint)accHost.GameAccount.PersistentID).SetProgram(17459).SetRegion(1)))
             .Build(), r => joinUnknownResp = r);
         ok &= Scenarios.Expect(joinUnknownResp != null && host.MatchmakingResults.Contains(31001u),
             "GameRequestService.JoinGame on missing game responds and notifies result 31001");

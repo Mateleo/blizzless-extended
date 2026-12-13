@@ -409,9 +409,14 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             else
                                 ((HandlerController)controller).Status = 300001;
                             break;
-                        case 41: // ClientAccountTransferRequest (ignored offline)
-                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(
-                                TransferAccountResponse.CreateBuilder().SetStatus(1).Build().ToByteString()));
+                        case 41: // ClientAccountTransferRequest: region transfers don't exist offline, refuse it
+                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(TransferAccountResponse.CreateBuilder()
+                                .SetLocalAccountId(D3.OnlineService.GameAccountHandle.CreateBuilder()
+                                    .SetId((uint)((HandlerController)controller).Client.Account.GameAccount.PersistentID)
+                                    .SetProgram(17459).SetRegion(1))
+                                .SetToken(0)
+                                .SetStatus(1)
+                                .Build().ToByteString()));
                             break;
                         case 120: //Creation of a guild
                             ByteString CreatedGuild = CreateGuild(((HandlerController)controller).Client,

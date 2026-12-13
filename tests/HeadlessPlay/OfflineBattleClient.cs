@@ -25,9 +25,12 @@ public static class OfflineBattleClient
         return client;
     }
 
-    public static RecordingBattleClient LogInAccount(Account account)
+    /// <param name="active">Report the null socket as open, as a logged-in client's is. Server code skips inactive
+    /// connections (stale subscribers, party invites), so BGS scenarios log in this way.</param>
+    public static RecordingBattleClient LogInAccount(Account account, bool active = false)
     {
         var channel = DispatchProxy.Create<ISocketChannel, NullChannel>();
+        ((NullChannel)(object)channel).Active = active;
         var client = new RecordingBattleClient(channel) { Account = account };
         account.GameAccount.LoggedInClient = client;
         return client;
@@ -75,8 +78,11 @@ public static class OfflineBattleClient
 
     public class NullChannel : DispatchProxy
     {
+        public bool Active;
+
         protected override object Invoke(MethodInfo targetMethod, object[] args)
         {
+            if (targetMethod.Name is "get_Active" or "get_Open") return Active;
             var t = targetMethod.ReturnType;
             if (t == typeof(void)) return null;
             if (t == typeof(Task)) return Task.CompletedTask;
