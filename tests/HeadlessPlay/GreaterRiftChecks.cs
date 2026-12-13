@@ -1,5 +1,7 @@
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.MPQ.FileFormats;
+using DiIiS_NA.Core.Storage;
+using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
@@ -44,10 +46,10 @@ internal static class GreaterRiftChecks
         ok &= Scenarios.Expect(!s.WaitUntil(() => game.ActiveNephalemPortal, TimeSpan.FromMilliseconds(400)) &&
             leader.Toon.GameAccount.BigPortalKey == size - 1, $"{label} rejects a missing key without charging anyone");
         foreach (var bot in s.Bots) bot.Toon.GameAccount.BigPortalKey = 1;
-        var row = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][380479].Data).TieredLootRunLevelTables[tier - 1];
+        var rows = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][380479].Data).TieredLootRunLevelTables;
+        var row = rows[tier - 1];
         if (empower)
         {
-            var rows = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][380479].Data).TieredLootRunLevelTables;
             ok &= Scenarios.Expect(rows.Count == 150 && rows.Take(11).All(r => r.AncientChance == 0) &&
                 rows.Skip(11).All(r => r.AncientChance == .1f) && new[] { 75, 85, 90, 100, 150 }.All(t =>
                 {
@@ -134,15 +136,28 @@ internal static class GreaterRiftChecks
             s.WaitUntil(() => (blob = bot.Client.Inbox.OfType<GenericBlobMessage>()
                 .LastOrDefault(m => m.Id == (int)Opcodes.RiftEndScreenInfoBlobMessage)) != null, Wait);
             var info = blob == null ? null : D3.GameMessage.RiftEndScreenInfo.ParseFrom(blob.Data);
+            var saved = DBSessions.SessionGet<DBToon>(p.Toon.PersistentID);
             var earned = xp - p.ExperienceNext + Player.ParagonLevelBorders.Skip(1).Take(p.ParagonLevel).Sum();
             ok &= Scenarios.Expect(info?.RiftTier == tier && info.Success == !expired && info.ParticipantGameAccountsCount == size &&
                 p.Inventory.GetGoldAmount() - initialGold == info.GoldReward && earned == info.XpReward &&
                 info.GoldReward == (int)(17720 * row.GoldMod) && info.XpReward == (long)(29000000 * row.XPMod) &&
                 info.NewPersonalBest == (!expired && size == 1) &&
-                p.Toon.DbToon.HighestSoloRift == (!expired && size == 1 ? tier : 0) &&
+                saved?.HighestSoloRift == (!expired && size == 1 ? tier : 0) &&
+                saved.HighestUnlockedRift == (expired ? 0 : tier + 3) &&
                 p.Attributes[GameAttributes.Highest_Unlocked_Rift_Level] == (expired ? 13 : tier + 3) &&
                 p.Attributes[GameAttributes.Jewel_Upgrades_Max] == 0,
                 $"{label} bot{bot.Index} screen success={info?.Success}, paid {p.Inventory.GetGoldAmount() - initialGold} gold, {earned} XP");
+        }
+        if (expired)
+        {
+            // Repeat the same tileset without recreating the game, this time in a normal rift.
+            Player.NextRiftFirstFloor = rift.SNO;
+            Open(-1);
+            if (!RiftPartyChecks.Enter(s, leader, ActorSno._x1_openworld_lootrunportal, "repeat floor")) return false;
+            var fresh = leader.Player.World;
+            ok &= Scenarios.Expect(fresh != rift && fresh.SNO == rift.SNO && fresh.Monsters.Any(m => m.Visible && !m.Dead)
+                && fresh.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal).Count == 0,
+                "same tileset regenerated with live enemies and no stale guardian exit");
         }
         return ok;
     }

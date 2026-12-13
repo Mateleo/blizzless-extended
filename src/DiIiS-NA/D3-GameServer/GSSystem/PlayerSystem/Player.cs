@@ -1970,6 +1970,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             //288843, //x1_lr_tileset_sewers
         };
 
+        // A tileset may still contain the last run's dead monsters and its guardian exit.
+        // Leave occupied floors alone until everyone has returned to town.
+        maps = maps.Except(game.Players.Values.Select(p => p.World.SNO)).ToArray();
+        World FreshFloor(WorldSno sno)
+        {
+            if (game.WorldExists(sno)) game.RemoveWorld(game.GetWorld(sno));
+            return game.GetWorld(sno);
+        }
+
         switch (message.Field0)
         {
             #region Нефалемский портал
@@ -1995,7 +2004,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 InGameClient.Game.WorldOfPortalNephalemSec = map;
 
-                nephalemPWorld = InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalem);
+                nephalemPWorld = FreshFloor(game.WorldOfPortalNephalem);
                 newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
 
                 var exitSceneSno = -1;
@@ -2008,7 +2017,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 // starting point to arrive at: the wanted one if the floor has it, else its entry point.
                 int PrepareSecondFloor(int wantedTag)
                 {
-                    var nephalemPWorldS2 = InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalemSec);
+                    var nephalemPWorldS2 = FreshFloor(game.WorldOfPortalNephalemSec);
                     foreach (var atr in nephalemPWorldS2.Actors.Values)
                         if (atr is Portal portal1)
                         {
@@ -2183,9 +2192,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
                 InGameClient.Game.WorldOfPortalNephalem = map;
 
-                // A previously cleared tileset is cached by SNO. Reusing it would give an empty rift.
-                if (game.WorldExists(map)) game.RemoveWorld(game.GetWorld(map));
-                nephalemPWorld = game.GetWorld(map);
+                nephalemPWorld = FreshFloor(map);
                 if (nephalemPWorld == null || !nephalemPWorld.StartingPoints.Any())
                 {
                     game.ActiveNephalemPortal = game.NephalemGreater = false;
