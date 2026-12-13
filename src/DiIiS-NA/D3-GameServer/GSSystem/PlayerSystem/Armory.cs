@@ -137,7 +137,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			// the potion the button shows: the saved one while the hero carries it, else the bottomless health potion,
 			// which is a real backpack item; the client draws the loadout's potion from that item
 			var potionGbid = _player.Toon.DbActiveSkills.PotionGBID;
-			var potion = (potionGbid == -1 ? null : _player.Inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == potionGbid))
+			var potion = _player.Inventory.GetButtonPotion()
+				?? (potionGbid == -1 ? null : _player.Inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == potionGbid))
 				?? _player.Inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == BottomlessPotion);
 			loadout.SetEquippedPotion(D3.Hero.LoadoutPotion.CreateBuilder()
 				.SetItemIdLow(potion?.DBInventory != null ? (long)potion.DBInventory.Id : -1).SetGbidPotion(potion?.GBHandle.GBID ?? BottomlessPotion));
@@ -221,11 +222,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				if (_player.SkillSet.LegendaryPowers[slot] != loadout.GetGbidLegendaryPowers(slot))
 					_player.Consume(client, new AssignLegendaryPowerMessage { SNOSkill = loadout.GetGbidLegendaryPowers(slot), Field1 = slot });
 
+			// the potion button is equipment slot 17: put the loadout's potion there from the bag, or take the one
+			// there off for the bottomless potion
 			var potionGbid = loadout.HasEquippedPotion ? loadout.EquippedPotion.GbidPotion : -1;
-			if (potionGbid != -1 && potionGbid != BottomlessPotion && inventory.GetBackPackItems().Any(i => i.GBHandle.GBID == potionGbid))
-				_player.UpdateSavedSkills(row => row.PotionGBID = potionGbid);
-			else if ((potionGbid == -1 || potionGbid == BottomlessPotion) && _player.Toon.DbActiveSkills.PotionGBID != -1)
+			var onButton = inventory.GetButtonPotion();
+			var wanted = potionGbid == -1 || potionGbid == BottomlessPotion || onButton?.GBHandle.GBID == potionGbid ? null :
+				inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == potionGbid);
+			if (wanted != null)
+				inventory.EquipPotion(wanted);
+			else if ((potionGbid == -1 || potionGbid == BottomlessPotion) && (onButton != null || _player.Toon.DbActiveSkills.PotionGBID != -1))
+			{
+				if (onButton != null) inventory.UnequipPotion();
 				_player.UpdateSavedSkills(row => row.PotionGBID = -1); // back to the bottomless potion
+			}
 			_player.UpdateHeroState();
 
 			client.SendMessage(new PlayerLoadoutEquipResultsMessage

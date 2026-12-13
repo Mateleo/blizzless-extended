@@ -3268,7 +3268,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     /// </summary>
     public void SetPotionButton(Item potion)
     {
-        var gbid = potion.GBHandle.GBID;
+        var gbid = potion?.GBHandle.GBID ?? -1; // none: the bottomless health potion
         UpdateSavedSkills(row => row.PotionGBID = gbid, () => { if (InGameClient != null && World != null) UpdateHeroState(); });
     }
 
@@ -3280,7 +3280,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         var bottomless = StringHashHelper.HashItemName("HealthPotionBottomless");
         var gbid = Toon.DbActiveSkills.PotionGBID;
-        var potion = (gbid == -1 ? null : Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == gbid))
+        var potion = Inventory?.GetButtonPotion()
+            ?? (gbid == -1 ? null : Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == gbid))
             ?? Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == bottomless);
         return new HotbarButtonData
         {

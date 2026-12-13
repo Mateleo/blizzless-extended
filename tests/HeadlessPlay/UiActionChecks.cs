@@ -88,7 +88,31 @@ internal static class UiActionChecks
         ok &= Scenarios.Expect(bot.Client.WaitFor<HeroStateMessage>(m => bot.Client.MessagesAfter(mark).Contains(m) &&
                 m.State.PlayerSavedData.HotBarButton.ItemGBId == second.Hash && m.State.PlayerSavedData.HotBarButton.ItemAnn == (int)otherAnn, Wait) != null,
             "and the client is shown it on the button");
-        return ok & Scenarios.Expect(player.Inventory.GetBackPackItems().Contains(other), "the potion stays in the bag");
+        ok &= Scenarios.Expect(player.Inventory.GetButtonPotion() == other && !player.Inventory.GetBackPackItems().Contains(other) &&
+                other.EquipmentSlot == Inventory.PotionButtonSlot,
+            "it leaves the bag for the potion button's slot 17, as the client shows it");
+        ok &= Scenarios.Expect(s.WaitUntil(() => DBSessions.SessionQuerySingle<DBInventory>(i => i.Id == other.DBInventory.Id)?.EquipmentSlot == Inventory.PotionButtonSlot, Wait),
+            "and it is saved in slot 17");
+
+        // Another potion on the button sends the first back to the bag; dragging it off leaves the bottomless one.
+        var firstOnButton = player.Inventory.GetBackPackItems().First(i => i.GBHandle.GBID == definition.Hash);
+        bot.Client.Send(new InventoryRequestMoveMessage
+        {
+            Id = (int)Opcodes.InventoryRequestMoveMessage, ItemID = ann,
+            Location = new InvLoc { OwnerID = 0, EquipmentSlot = Inventory.PotionButtonSlot },
+        });
+        ok &= Scenarios.Expect(s.WaitUntil(() => player.Inventory.GetButtonPotion() == firstOnButton && player.Inventory.GetBackPackItems().Contains(other), Wait),
+            "a second potion on the button swaps the first one back into the bag");
+        var (col, row) = Enumerable.Range(0, 60).Select(i => (i % 10, i / 10))
+            .First(p => player.Inventory.GetBag().GetItem(p.Item2, p.Item1) == null);
+        bot.Client.Send(new InventoryRequestMoveMessage
+        {
+            Id = (int)Opcodes.InventoryRequestMoveMessage, ItemID = ann,
+            Location = new InvLoc { OwnerID = player.DynamicID(player), EquipmentSlot = 0, Column = col, Row = row },
+        });
+        return ok & Scenarios.Expect(s.WaitUntil(() => player.Inventory.GetButtonPotion() == null && player.Inventory.GetBackPackItems().Contains(firstOnButton) &&
+                player.Toon.DbActiveSkills.PotionGBID == -1, Wait),
+            $"dragging it off the button puts it in the bag and the button back to the bottomless potion ({player.Toon.DbActiveSkills.PotionGBID})");
     }
 
     /// <summary>Skills panel: dragging skill 0 onto button 1 (542) swaps them, runes included, and saves it.</summary>
