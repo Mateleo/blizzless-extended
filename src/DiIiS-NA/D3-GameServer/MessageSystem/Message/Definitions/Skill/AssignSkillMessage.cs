@@ -26,7 +26,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill
         {
             buffer.WriteInt(32, SNOSkill);
             buffer.WriteInt(3, RuneIndex - (-1));
-            buffer.WriteInt(5, SkillIndex);
+            buffer.WriteInt(3, SkillIndex);
             buffer.WriteInt(32, Field3);
         }
 

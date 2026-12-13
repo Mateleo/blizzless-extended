@@ -86,8 +86,21 @@ internal static class UiActionChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => (db = player.Toon.DbActiveSkills).Skill0 == b.snoSkill && db.Skill1 == a.snoSkill && db.Rune1 == a.snoRune, Wait),
             $"the swap is saved (Skill0 {db.Skill0}, Skill1 {db.Skill1}, Rune1 {db.Rune1})");
         s.Bot0.Client.Send(new SwapSkillsMessage { Id = (int)Opcodes.SwapSkillsMessage, SkillIndex = 1, SkillIndex1 = 0 });
-        return ok & Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill == a.snoSkill && skills[1].snoSkill == b.snoSkill, Wait),
+        ok &= Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill == a.snoSkill && skills[1].snoSkill == b.snoSkill, Wait),
             "swapping back restores the buttons");
+
+        // Elective Mode picker: choosing button 0's skill for button 1 sends one AssignSkill (110), for button 1 only.
+        // The real client then shows button 1's old skill (here none) on button 0; a skill is never on two buttons.
+        s.Bot0.Client.Send(new AssignSkillMessage { Id = (int)Opcodes.AssignSkillMessage, SNOSkill = a.snoSkill, RuneIndex = a.snoRune, SkillIndex = 1 });
+        ok &= Scenarios.Expect(s.WaitUntil(() => skills[1].snoSkill == a.snoSkill && skills[0].snoSkill == b.snoSkill, Wait),
+            $"picking button 0's skill for button 1 swaps them ({skills[0].snoSkill}/{skills[1].snoSkill}, was {a.snoSkill}/{b.snoSkill})");
+        ok &= Scenarios.Expect(s.WaitUntil(() => (db = player.Toon.DbActiveSkills).Skill1 == a.snoSkill && db.Skill0 == b.snoSkill, Wait),
+            $"and the swap is saved, no skill twice (Skill0 {db.Skill0}, Skill1 {db.Skill1})");
+        ok &= Scenarios.Expect(player.Attributes[GameAttributes.Skill, a.snoSkill] == 1, "the picked skill stays learned");
+        s.Bot0.Client.Send(new AssignSkillMessage { Id = (int)Opcodes.AssignSkillMessage, SNOSkill = a.snoSkill, RuneIndex = a.snoRune, SkillIndex = 0 });
+        return ok & Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill == a.snoSkill && skills[1].snoSkill == b.snoSkill &&
+                player.Toon.DbActiveSkills.Skill0 == a.snoSkill && player.Toon.DbActiveSkills.Skill1 == b.snoSkill, Wait),
+            "picking it back for button 0 restores the buttons");
     }
 
     /// <summary>Paragon panel -> Reset (461) refunds only the tab it is sent for.</summary>

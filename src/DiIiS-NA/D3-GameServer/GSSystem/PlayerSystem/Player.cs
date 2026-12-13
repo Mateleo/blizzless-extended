@@ -2490,6 +2490,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void OnAssignActiveSkill(GameClient client, AssignSkillMessage message)
     {
+        if (message.SkillIndex < 0 || message.SkillIndex >= SkillSet.ActiveSkills.Length) return;
+        // Skills panel (Elective Mode): picking a skill that is on another button sends only this button's
+        // assignment. The real client then expects the skill it replaces on the button the picked one left
+        // (a swap), never the same skill on two buttons.
+        var other = Array.FindIndex(SkillSet.ActiveSkills, s => s.snoSkill == message.SNOSkill);
+        if (message.SNOSkill != -1 && other >= 0 && other != message.SkillIndex)
+            OnSwapSkills(message.SkillIndex, other);
+
         var old_skills = SkillSet.ActiveSkills.Select(s => s.snoSkill).ToList();
         foreach (var skill in old_skills)
         {
@@ -2499,7 +2507,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
 
         var oldSNOSkill = SkillSet.ActiveSkills[message.SkillIndex].snoSkill; // find replaced skills SNO.
-        if (oldSNOSkill != -1)
+        if (oldSNOSkill != -1 && oldSNOSkill != message.SNOSkill)
         {
             Attributes[GameAttributes.Skill, oldSNOSkill] = 0;
             World.BuffManager.RemoveBuffs(this, oldSNOSkill);
