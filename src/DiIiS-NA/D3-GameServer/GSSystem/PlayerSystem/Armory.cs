@@ -36,6 +36,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		/// </summary>
 		public const int Items = 13;
 
+		/// <summary>The potion button's default: the bottomless health potion every hero has.</summary>
+		static readonly int BottomlessPotion = DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("HealthPotionBottomless");
+
 		readonly Player _player;
 		readonly D3.Hero.Loadout[] _loadouts = new D3.Hero.Loadout[Loadouts];
 
@@ -131,10 +134,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				loadout.AddActiveSkills(D3.Hero.SkillWithRune.CreateBuilder().SetSnoSkill(skill.snoSkill).SetRuneType(skill.snoRune));
 			loadout.AddRangeSnoTraits(skills.PassiveSkills);
 			loadout.AddRangeGbidLegendaryPowers(skills.LegendaryPowers);
+			// the potion the button shows: the saved one while the hero carries it, else the bottomless health potion,
+			// which is a real backpack item; the client draws the loadout's potion from that item
 			var potionGbid = _player.Toon.DbActiveSkills.PotionGBID;
-			var potion = potionGbid == -1 ? null : _player.Inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == potionGbid);
+			var potion = (potionGbid == -1 ? null : _player.Inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == potionGbid))
+				?? _player.Inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == BottomlessPotion);
 			loadout.SetEquippedPotion(D3.Hero.LoadoutPotion.CreateBuilder()
-				.SetItemIdLow(potion?.DBInventory != null ? (long)potion.DBInventory.Id : -1).SetGbidPotion(potionGbid));
+				.SetItemIdLow(potion?.DBInventory != null ? (long)potion.DBInventory.Id : -1).SetGbidPotion(potion?.GBHandle.GBID ?? BottomlessPotion));
 			_loadouts[index] = loadout.Build();
 			Persist();
 			Send(index);
@@ -216,10 +222,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					_player.Consume(client, new AssignLegendaryPowerMessage { SNOSkill = loadout.GetGbidLegendaryPowers(slot), Field1 = slot });
 
 			var potionGbid = loadout.HasEquippedPotion ? loadout.EquippedPotion.GbidPotion : -1;
-			if (potionGbid != -1 && inventory.GetBackPackItems().Any(i => i.GBHandle.GBID == potionGbid))
-			{
+			if (potionGbid != -1 && potionGbid != BottomlessPotion && inventory.GetBackPackItems().Any(i => i.GBHandle.GBID == potionGbid))
 				_player.UpdateSavedSkills(row => row.PotionGBID = potionGbid);
-			}
+			else if ((potionGbid == -1 || potionGbid == BottomlessPotion) && _player.Toon.DbActiveSkills.PotionGBID != -1)
+				_player.UpdateSavedSkills(row => row.PotionGBID = -1); // back to the bottomless potion
 			_player.UpdateHeroState();
 
 			client.SendMessage(new PlayerLoadoutEquipResultsMessage
@@ -259,6 +265,27 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return item != null && item.TryGetDynamicID(_player, out var ann) ? (int)ann : -1;
 		}
 
+		/// <summary>
+		/// The loadout's potion as the client draws it: from the item's ANN. With no item (ANN -1) the client shows its
+		/// magenta "I need an icon" placeholder whatever the GBID, so the default potion (GBID -1 or the bottomless one,
+		/// as loadouts saved before stored it) points at the bottomless health potion the hero carries in its backpack.
+		/// </summary>
+		LoadoutPotionData Potion(D3.Hero.Loadout loadout)
+		{
+			var gbid = loadout.HasEquippedPotion && loadout.EquippedPotion.GbidPotion != -1 ? loadout.EquippedPotion.GbidPotion : BottomlessPotion;
+			var ann = loadout.HasEquippedPotion ? Ann(loadout.EquippedPotion.ItemIdLow) : -1;
+			if (ann == -1)
+			{
+				var bottomless = _player.Inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == BottomlessPotion);
+				if (bottomless != null && bottomless.TryGetDynamicID(_player, out var id))
+				{
+					ann = (int)id;
+					gbid = BottomlessPotion;
+				}
+			}
+			return new LoadoutPotionData { Field0 = ann, Field1 = gbid };
+		}
+
 		public PlayerLoadoutDataMessage Describe(int index)
 		{
 			var loadout = _loadouts[index];
@@ -267,11 +294,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				LoadoutIndex = index,
 				Name = Fit(loadout.Name),
 				TabIcon = TabIcon(index),
-				EqippedPotion = new LoadoutPotionData
-				{
-					Field0 = loadout.HasEquippedPotion ? Ann(loadout.EquippedPotion.ItemIdLow) : -1,
-					Field1 = loadout.HasEquippedPotion ? loadout.EquippedPotion.GbidPotion : -1,
-				},
+				EqippedPotion = Potion(loadout),
 			};
 			for (var n = 0; n < Items; n++)
 			{

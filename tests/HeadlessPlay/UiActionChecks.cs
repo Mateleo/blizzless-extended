@@ -182,6 +182,16 @@ internal static class UiActionChecks
         var skills = player.SkillSet.ActiveSkills;
         var skill0 = skills[0].snoSkill;
 
+        // The bottomless health potion is a backpack item (a monster drops it once to a hero without one).
+        var bottomless = StringHashHelper.HashItemName("HealthPotionBottomless");
+        var bottomlessItem = inv.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == bottomless);
+        if (bottomlessItem == null)
+        {
+            bottomlessItem = ItemGenerator.CreateItem(player, ItemGenerator.GetItemDefinition(bottomless));
+            inv.PickUp(bottomlessItem);
+        }
+        var bottomlessAnn = (int)Reveal(s, player, bottomlessItem);
+
         // Save
         var mark = bot.Client.MarkInbox();
         bot.Client.Send(new PlayerLoadoutSaveMessage { Id = (int)Opcodes.PlayerLoadoutSaveMessage, Field0 = 2, Name = "Alpha" });
@@ -196,6 +206,19 @@ internal static class UiActionChecks
         ok &= Scenarios.Expect(data is { Name: "Alpha" } && data.Equipment[(int)EquipmentSlotId.Main_Hand - 1].annItem == (int)weaponAnn &&
                 data.ActiveSkills[0].Field0 == skill0,
             $"and the client gets the loadout with the weapon's ANN {weaponAnn:X} ({data?.Equipment[3].annItem:X})");
+        // With no potion of its own on the button the hero uses the bottomless one, a real backpack item. The client
+        // draws the loadout's Potion slot from the item's ANN: ANN -1 showed its magenta "I need an icon" placeholder
+        // (real client, whatever the GBID).
+        ok &= Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID != -1 ||
+                (saved?.EquippedPotion.GbidPotion == bottomless && (bottomlessItem.DBInventory == null || saved.EquippedPotion.ItemIdLow == (long)bottomlessItem.DBInventory.Id) &&
+                 data?.EqippedPotion.Field1 == bottomless && data.EqippedPotion.Field0 == bottomlessAnn && bottomlessAnn != -1),
+            $"the loadout's potion is the hero's bottomless health potion (saved {saved?.EquippedPotion.ItemIdLow}/{saved?.EquippedPotion.GbidPotion}, " +
+            $"sent ANN {data?.EqippedPotion.Field0:X}/{data?.EqippedPotion.Field1}, item ANN {bottomlessAnn:X})");
+        // and the potion button points at the same item, or the client lights Equip on a loadout that matches the hero
+        var savedData = (PlayerSavedData)typeof(Player).GetMethod("GetSavedData", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(player, null)!;
+        ok &= Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID != -1 ||
+                (savedData.HotBarButton.ItemAnn == bottomlessAnn && savedData.HotBarButton.ItemGBId == bottomless),
+            $"the potion button is the same bottomless potion (ANN {savedData.HotBarButton.ItemAnn:X})");
 
         // Rename, tab icon. A name of 53 bytes or more fails the client's decode of the whole loadout (sent on every
         // join), so a longer one (30 Cyrillic letters, 60 bytes) is cut to 52 bytes at a character boundary.

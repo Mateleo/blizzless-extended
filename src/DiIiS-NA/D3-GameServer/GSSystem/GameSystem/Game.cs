@@ -937,6 +937,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					Empty = false;
 					joinedPlayer.SendLastWaypointLevelArea();
 					joinedPlayer.Armory.SendAll(); // the armory's tabs and saved loadouts
+					// The hero state went out before the backpack was revealed, so its potion button had no item ANN; the
+					// client then lit Equip on a loadout that matches the hero (its potion is that item). Send it again.
+					joinedPlayer.UpdateHeroState();
 
 					if (!ActiveNephalemPortal)
 					{
