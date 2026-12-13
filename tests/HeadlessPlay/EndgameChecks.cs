@@ -41,6 +41,10 @@ internal static class EndgameChecks
             CommandManager.TryParse("!powerful", client);
             CommandManager.TryParse("!levelup 1", client);
             ok &= Scenarios.Expect(p.Attributes.FixedMap.Contains(FixedAttribute.Powerful) && p.Level == 1, "Tester can invoke !powerful but not !levelup");
+            var hit = p.Attributes[GameAttributes.Damage_Weapon_Average_Total, 0];
+            var dps = p.Attributes[GameAttributes.Damage_Weapon_Max_Total, 0] - p.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
+            ok &= Scenarios.Expect(float.IsFinite(hit) && hit > 1e9f && float.IsFinite(dps),
+                $"!powerful gives a huge finite weapon damage, not NaN (average {hit}, spread {dps})");
             CommandManager.TryParse("!powerful", client);
             client.Account.DBAccount.UserLevel = Account.UserLevels.GM;
             CommandManager.TryParse("!levelup 68", client);
