@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using DiIiS_NA.Core.Helpers.Math;
+using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.D3_GameServer;
 
 namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
@@ -664,6 +666,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					return 3;
 				default: return 0;
 			}
+		}
+
+		// Guardian equipment is independent of the difficulty selected in town. The count caps at
+		// twelve at GR90. Patch 2.3 added guaranteed legendaries from GR50. The guarantee and the
+		// 2.5% base for the remaining rolls are estimates (10.83 at GR90, 11.89 at GR100).
+		// https://us.forums.blizzard.com/en/d3/t/looting-ancient-items-a-statistical-analysis-of-gr-90-runs/34273
+		public static IEnumerable<int> GreaterRiftLoot(int tier, GameBalance.TieredLootRunLevelTable row)
+		{
+			int bonus = Math.Min(9, tier / 10);
+			int guaranteed = bonus + (tier >= 50 ? 1 : 0);
+			for (int i = 0; i < 3 + bonus; i++)
+				yield return i < guaranteed || FastRandom.Instance.NextDouble() < 0.025 * (1 + row.LegendaryMod)
+					? 9 : Rare;
 		}
 
 		// Death's Breath per level 61+ elite, in hundredths. At T16 three are guaranteed

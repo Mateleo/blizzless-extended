@@ -2346,9 +2346,9 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public float F2 { get; private set; }
             public float GoldMod { get; private set; }
             public float XPMod { get; private set; }
-            public float F5 { get; private set; }
+            public float LegendaryMod { get; private set; }
             public float ShardMod { get; private set; }
-            public float F7 { get; private set; }
+            public float AncientChance { get; private set; }
             public int UpgradeAttempts { get; private set; }
             public int I1 { get; private set; }
             public long EmpowerCost { get; private set; }
@@ -2362,9 +2362,9 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 F2 = stream.ReadValueF32();
                 GoldMod = stream.ReadValueF32();
                 XPMod = stream.ReadValueF32();
-                F5 = stream.ReadValueF32();
+                LegendaryMod = stream.ReadValueF32();
                 ShardMod = stream.ReadValueF32();
-                F7 = stream.ReadValueF32();
+                AncientChance = stream.ReadValueF32();
                 UpgradeAttempts = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 EmpowerCost = stream.ReadValueS64();

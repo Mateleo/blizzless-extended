@@ -5,6 +5,7 @@ using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
@@ -44,7 +45,20 @@ internal static class GreaterRiftChecks
             leader.Toon.GameAccount.BigPortalKey == size - 1, $"{label} rejects a missing key without charging anyone");
         foreach (var bot in s.Bots) bot.Toon.GameAccount.BigPortalKey = 1;
         var row = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][380479].Data).TieredLootRunLevelTables[tier - 1];
-        if (empower) leader.Player.Inventory.AddGoldAmount((int)row.EmpowerCost);
+        if (empower)
+        {
+            var rows = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][380479].Data).TieredLootRunLevelTables;
+            ok &= Scenarios.Expect(rows.Count == 150 && rows.Take(11).All(r => r.AncientChance == 0) &&
+                rows.Skip(11).All(r => r.AncientChance == .1f) && new[] { 75, 85, 90, 100, 150 }.All(t =>
+                {
+                    var drops = LootManager.GreaterRiftLoot(t, rows[t - 1]).ToList();
+                    return drops.Count == Math.Min(12, 3 + t / 10) && drops.Count(q => q >= 9) >= drops.Count - 2;
+                }), "guardian gear caps at 12 and ancient eligibility follows the tier table");
+            Open(13);
+            ok &= Scenarios.Expect(!s.WaitUntil(() => game.ActiveNephalemPortal, TimeSpan.FromMilliseconds(400)) &&
+                leader.Toon.GameAccount.BigPortalKey == 1, "locked GR14 refused without spending a key");
+            leader.Player.Inventory.AddGoldAmount((int)row.EmpowerCost);
+        }
         var gold = leader.Player.Inventory.GetGoldAmount();
         Open((tier - 1) | (empower ? 1 << 30 : 0));
         foreach (var bot in s.Bots)
@@ -82,6 +96,10 @@ internal static class GreaterRiftChecks
             var p = bot.Player;
             var attempts = p.Attributes[GameAttributes.Jewel_Upgrades_Max] + p.Attributes[GameAttributes.Jewel_Upgrades_Bonus];
             var gem = p.GroundItems.Values.FirstOrDefault(i => i.Attributes.Contains(GameAttributes.Jewel_Rank));
+            var gear = p.GroundItems.Values.Where(i => i.ItemDefinition.ItemLevel == 70 &&
+                i.Attributes[GameAttributes.Item_Quality_Level] >= 5 && !i.Attributes.Contains(GameAttributes.Jewel_Rank)).ToList();
+            ok &= Scenarios.Expect(gear.Count == 3 + tier / 10 && gear.Count(i => i.Attributes[GameAttributes.Item_Quality_Level] >= 9) >= tier / 10,
+                $"{label} bot{bot.Index} guardian dropped {gear.Count} level 70 equipment items");
             var shards = p.GroundItems.Values.FirstOrDefault(i => i.ItemDefinition.Name == "HoradricRelic");
             ok &= Scenarios.Expect(shards?.Attributes[GameAttributes.ItemStackQuantityLo] == (int)Math.Round(20 * (1 + row.ShardMod)),
                 $"{label} bot{bot.Index} blood shards {shards?.Attributes[GameAttributes.ItemStackQuantityLo]}");

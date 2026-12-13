@@ -822,9 +822,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						});
 
 						Target.World.SpawnRandomUniqueGem(Target, plr3);
-						foreach (var chance in LootManager.GetDropRates(7, plr3.Level))
-							if (FastRandom.Instance.NextDouble() < chance)
-								Target.World.SpawnRandomEquip(Target, plr3, LootManager.GetLootQuality(7, game.Difficulty));
+						foreach (var quality in LootManager.GreaterRiftLoot(game.NephalemGreaterLevel + 1, game.GreaterRiftRow))
+							Target.World.SpawnRandomEquip(Target, plr3, quality);
 					}
 					else
 					{
