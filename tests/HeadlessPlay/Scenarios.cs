@@ -69,6 +69,8 @@ public static class Scenarios
         ["skeletonking"] = SkeletonKingChecks.Run,
         ["vendor"] = VendorChecks.Run,
         ["bossvote"] = VendorChecks.BossVote,
+        ["uiactions"] = UiActionChecks.Run,
+        ["armory"] = UiActionChecks.Armory,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
