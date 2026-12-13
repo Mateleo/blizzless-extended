@@ -77,7 +77,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
           Opcodes.SimpleMessage92,
           Opcodes.SimpleMessage93,
           Opcodes.SimpleMessage94,
-          Opcodes.SimpleMessage95
+          Opcodes.EquipmentManagerClosedMessage
     })]
     public class SimpleMessage : GameMessage
     {

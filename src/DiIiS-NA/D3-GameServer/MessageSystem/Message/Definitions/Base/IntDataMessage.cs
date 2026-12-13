@@ -29,10 +29,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
         Opcodes.LowedGameDifficulty,
         Opcodes.RaisedGameDifficulty,
         Opcodes.IntDataMessage21,
-        Opcodes.IntDataMessage22,
+        Opcodes.RemoveCosmeticMessage,
         Opcodes.IntDataMessage23,
-        Opcodes.IntDataMessage24,
-        Opcodes.IntDataMessage25,
+        Opcodes.PlayerLoadoutEquipMessage,
+        Opcodes.PlayerLoadoutClearMessage,
         Opcodes.IntDataMessage26,
         })]
     public class IntDataMessage : GameMessage
