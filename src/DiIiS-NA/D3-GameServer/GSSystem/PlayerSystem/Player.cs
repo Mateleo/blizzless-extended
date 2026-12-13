@@ -3254,16 +3254,21 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
     }
 
-    /// <summary>The potion button: the saved potion while the hero still carries one, else the bottomless health potion.</summary>
+    /// <summary>
+    /// The potion button: the saved potion while the hero still carries one, else the bottomless health potion (the
+    /// backpack item when the hero carries it, so an armory loadout pointing at that item matches the button).
+    /// </summary>
     private HotbarButtonData PotionButton()
     {
+        var bottomless = StringHashHelper.HashItemName("HealthPotionBottomless");
         var gbid = Toon.DbActiveSkills.PotionGBID;
-        var potion = gbid == -1 ? null : Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == gbid);
+        var potion = (gbid == -1 ? null : Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == gbid))
+            ?? Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == bottomless);
         return new HotbarButtonData
         {
             SNOSkill = -1,
             RuneType = -1,
-            ItemGBId = potion != null ? gbid : StringHashHelper.HashItemName("HealthPotionBottomless"),
+            ItemGBId = potion?.GBHandle.GBID ?? bottomless,
             ItemAnn = potion != null && potion.TryGetDynamicID(this, out var ann) ? (int)ann : -1
         };
     }
