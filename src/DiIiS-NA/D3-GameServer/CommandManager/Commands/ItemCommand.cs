@@ -69,6 +69,9 @@ public class ItemCommand : CommandGroup
                 item.Attributes[GameAttributes.Jewel_Rank] = rank;
                 item.UpdateLegendaryGemAttributes();
             }
+            // The hero's own drop, like loot: in a party only the owner's ground items are picked up
+            // (potions and gold are vacuumed only from there), so without this a party GM could never take it.
+            player.GroundItems[item.GlobalID] = item;
             item.EnterWorld(position);
         }
 
@@ -111,6 +114,7 @@ public class ItemCommand : CommandGroup
                 player.Position.Z);
 
             var item = ItemGenerator.GenerateRandom(player, type);
+            player.GroundItems[item.GlobalID] = item;
             item.EnterWorld(position);
         }
 
