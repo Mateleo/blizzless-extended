@@ -58,6 +58,8 @@ public static class Scenarios
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,
         ["riftfloors"] = RiftFloorChecks.Run,
+        ["pilotreach"] = PilotReachChecks.Run,
+        ["afk"] = AfkChecks.Run,
         ["crafting"] = CraftingChecks.Run,
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,
