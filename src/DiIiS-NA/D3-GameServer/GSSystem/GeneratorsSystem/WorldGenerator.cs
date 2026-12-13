@@ -63,6 +63,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		public WorldGenerator(Game game)
 		{
 			Game = game;
+			_ = MonsterAffixGenerator.AllRandomAffixes;
 		}
 
 		public static Dictionary<int, int> DefaultConversationLists = new();
@@ -2671,7 +2672,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (rangedMonsterHandle == null) rangedMonsterHandle = meleeMonsterHandle;
 						else
 							if (meleeMonsterHandle == null) meleeMonsterHandle = rangedMonsterHandle;
-						for (int n = 0; n < 5; n++)
+						int maxMembers = 5;
+						for (int n = 0; n < maxMembers; n++)
 						{
 							if (n == 0 || FastRandom.Instance.NextDouble() < 0.85)
 							{
@@ -2689,7 +2691,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								);
 								if (actor > 0)
 									if (n == 0)
-										packAffixes = MonsterAffixGenerator.Generate(world.GetActorByGlobalId(actor), Math.Min(world.Game.Difficulty + 1, 5));
+									{
+										var leader = world.GetActorByGlobalId(actor);
+										packAffixes = MonsterAffixGenerator.Generate(leader, MonsterAffixGenerator.AffixCountForDifficulty(world.Game.Difficulty));
+										if (leader != null && leader.Attributes[GameAttributes.Minion_Count_Bonus_Percent] > 0f)
+											maxMembers = 9;
+									}
 									else
 										MonsterAffixGenerator.CopyAffixes(world.GetActorByGlobalId(actor), packAffixes);
 							}
@@ -2751,7 +2758,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									);
 									if (actor > 0)
 										if (n == 0)
-											packAffixes = MonsterAffixGenerator.Generate(world.GetActorByGlobalId(actor), Math.Min(world.Game.Difficulty + 1, 5));
+											packAffixes = MonsterAffixGenerator.Generate(world.GetActorByGlobalId(actor), MonsterAffixGenerator.AffixCountForDifficulty(world.Game.Difficulty));
 										else
 											MonsterAffixGenerator.CopyAffixes(world.GetActorByGlobalId(actor), packAffixes);
 								}

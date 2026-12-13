@@ -141,7 +141,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				Monster leaderMob = null;
 				List<Affix> packAffixes = new List<Affix>();
-				for (int n = 0; n < (LastSolo ? 1 : 4); n++)
+				int maxMembers = LastSolo ? 1 : 4;
+				for (int n = 0; n < maxMembers; n++)
 				{
 					if (n == 0)
 					{
@@ -150,13 +151,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						else
 							leaderMob = new Rare(Target.World, LastMob, new TagMap());
 						leaderMob.EnterWorld(Target.Position);
+						leaderMob.GroupId = (int)(leaderMob.GlobalID & 0x7FFFFFFF);
+						if (leaderMob.GroupId == 0) leaderMob.GroupId = 1;
 						leaderMob.Unstuck();
 						leaderMob.Teleport(new Vector3D(leaderMob.Position.X, leaderMob.Position.Y, leaderMob.World.GetZForLocation(leaderMob.Position, Target.Position.Z)));
-						packAffixes = MonsterAffixGenerator.Generate(leaderMob, Math.Min(Target.World.Game.Difficulty + 1, 5));
+						packAffixes = leaderMob is Unique
+							? leaderMob.AffixList
+							: MonsterAffixGenerator.Generate(leaderMob, MonsterAffixGenerator.AffixCountForDifficulty(Target.World.Game.Difficulty));
+						if (!LastSolo && leaderMob.Attributes[GameAttributes.Minion_Count_Bonus_Percent] > 0f)
+							maxMembers = 7;
 					}
 					else
 					{
 						var minion = new RareMinion(Target.World, LastMob, new TagMap());
+						minion.GroupId = leaderMob.GroupId;
 						minion.EnterWorld(RandomDirection(leaderMob.Position, 5f, 10f));
 						minion.Unstuck();
 						minion.Teleport(new Vector3D(minion.Position.X, minion.Position.Y, minion.World.GetZForLocation(minion.Position, Target.Position.Z)));
@@ -225,19 +233,25 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				Monster leaderMob = null;
 				List<Affix> packAffixes = new List<Affix>();
-				for (int n = 0; n < 4; n++)
+				int maxMembers = 4;
+				for (int n = 0; n < maxMembers; n++)
 				{
 					if (n == 0)
 					{
 						leaderMob = new Rare(Target.World, LastMob, new TagMap());
 						leaderMob.EnterWorld(Target.Position);
+						leaderMob.GroupId = (int)(leaderMob.GlobalID & 0x7FFFFFFF);
+						if (leaderMob.GroupId == 0) leaderMob.GroupId = 1;
 						leaderMob.Unstuck();
 						leaderMob.Teleport(new Vector3D(leaderMob.Position.X, leaderMob.Position.Y, leaderMob.World.GetZForLocation(leaderMob.Position, Target.Position.Z)));
-						packAffixes = MonsterAffixGenerator.Generate(leaderMob, Math.Min(Target.World.Game.Difficulty + 1, 5));
+						packAffixes = MonsterAffixGenerator.Generate(leaderMob, MonsterAffixGenerator.AffixCountForDifficulty(Target.World.Game.Difficulty));
+						if (leaderMob.Attributes[GameAttributes.Minion_Count_Bonus_Percent] > 0f)
+							maxMembers = 7;
 					}
 					else
 					{
 						var minion = new RareMinion(Target.World, LastMob, new TagMap());
+						minion.GroupId = leaderMob.GroupId;
 						minion.EnterWorld(RandomDirection(leaderMob.Position, 5f, 10f));
 						minion.Unstuck();
 						minion.Teleport(new Vector3D(minion.Position.X, minion.Position.Y, minion.World.GetZForLocation(minion.Position, Target.Position.Z)));

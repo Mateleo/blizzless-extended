@@ -50,6 +50,7 @@ public static class Scenarios
         ["presence"] = PresenceChecks.Run,
         ["inventory"] = InventoryTravel.Run,
         ["affixes"] = AffixChecks.Run,
+        ["eliteaffixes"] = EliteAffixChecks.Run,
         ["minimap"] = MinimapChecks.Run,
         ["itemcmd"] = ItemCommandChecks.Run,
         ["monsterz"] = MonsterHeightChecks.Run,

@@ -51,7 +51,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			//this.Attributes[GameAttribute.Damage_Weapon_Min, 0] *= 3.5f;
 			//this.Attributes[GameAttribute.Damage_Weapon_Delta, 0] *= 3.5f;
 
-			MonsterAffixGenerator.Generate(this, Math.Min(World.Game.Difficulty + 1, 5));
+			MonsterAffixGenerator.Generate(this, MonsterAffixGenerator.AffixCountForDifficulty(World.Game.Difficulty));
+		}
+
+		internal override RareMonsterNamesMessage CreateRareNamesMessage(Player player)
+		{
+			var affixes = MonsterAffixGenerator.BuildRareMonsterAffixesArray(this);
+			if (affixes[0] == -1) return null;
+			return new RareMonsterNamesMessage()
+			{
+				ann = DynamicID(player),
+				RareNames = new int[2] { -1, -1 },
+				MonsterAffixes = affixes
+			};
 		}
 
 		public override int Quality
