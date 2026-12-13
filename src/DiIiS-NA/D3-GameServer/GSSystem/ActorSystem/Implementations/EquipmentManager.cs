@@ -18,7 +18,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
         public override void OnTargeted(Player player, TargetMessage message)
         {
-            //            player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.ANNDataMessage23) - Бафф (шрайн)
+            // the loadouts first, with the item ids as they are now, then open the armory window
+            player.Armory.SendAll();
             player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.ANNDataMessage45)
             {
                 ActorID = DynamicID(player)

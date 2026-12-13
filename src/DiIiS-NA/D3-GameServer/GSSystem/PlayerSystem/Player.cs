@@ -123,6 +123,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     /// Skillset for the player (or actually for player's toons class).
     /// </summary>
     public SkillSet SkillSet { get; private set; }
+    /// <summary>The armory's saved loadouts.</summary>
+    public Armory Armory { get; private set; }
 
     /// <summary>
     /// The inventory of player's toon.
@@ -358,6 +360,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         HirelingScoundrelUnlocked = achievements.Any(dba => dba.AchievementId == 74987243307147);
         HirelingEnchantressUnlocked = achievements.Any(dba => dba.AchievementId == 74987243307145);
         SkillSet = new SkillSet(this, Toon.Class, Toon);
+        Armory = new Armory(this);
         GroundItems = new Dictionary<uint, Item>();
         Followers = new Dictionary<uint, ActorSno>();
         Conversations = new ConversationManager(this);
@@ -1659,6 +1662,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     client.BnetClient, Google.ProtocolBuffers.ByteString.CopyFrom(achievementsRequest.Data)).ToByteArray()
             });
         else if (message is UpdateBannerMessage updateBanner) UpdateBanner(updateBanner.Data);
+        else if (Armory.Consume(message)) { }
         else Logger.Warn("Player {0}: no handler for {1} (opcode {2}).", Toon?.Name, message.GetType().Name, message.Id);
     }
 

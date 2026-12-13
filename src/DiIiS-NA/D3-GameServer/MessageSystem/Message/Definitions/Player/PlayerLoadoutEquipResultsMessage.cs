@@ -12,6 +12,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
         public bool SocketsChanged;
         public int[] RemovedItemANNs;
 
+        public PlayerLoadoutEquipResultsMessage() : base(Opcodes.PlayerLoadoutEquipResultsMessage) { }
+
         public override void Parse(GameBitBuffer buffer)
         {
             SocketsChanged = buffer.ReadBool();
@@ -30,7 +32,14 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 
         public override void AsText(StringBuilder b, int pad)
         {
-            throw new NotImplementedException();
+            b.Append(' ', pad);
+            b.AppendLine("PlayerLoadoutEquipResultsMessage:");
+            b.Append(' ', pad++);
+            b.AppendLine("{");
+            b.Append(' ', pad); b.AppendLine("SocketsChanged: " + (SocketsChanged ? "true" : "false"));
+            b.Append(' ', pad); b.AppendLine("RemovedItemANNs: " + string.Join(", ", RemovedItemANNs.Select(a => "0x" + a.ToString("X8"))));
+            b.Append(' ', --pad);
+            b.AppendLine("}");
         }
     }
 }

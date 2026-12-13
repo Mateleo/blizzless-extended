@@ -25,10 +25,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
         {
             LoadoutIndex = buffer.ReadInt(32);
             for (int i = 0; i < Equipment.Length; i++)
-                Equipment[i].Parse(buffer);
-            EqippedPotion.Parse(buffer);
+                (Equipment[i] = new LoadoutItemData()).Parse(buffer);
+            (EqippedPotion = new LoadoutPotionData()).Parse(buffer);
             for (int i = 0; i < ActiveSkills.Length; i++)
-                ActiveSkills[i].Parse(buffer);
+                (ActiveSkills[i] = new LoadoutSkillData()).Parse(buffer);
             for (int i = 0; i < SnoTraits.Length; i++)
                 SnoTraits[i] = buffer.ReadInt(32);
             for (int i = 0; i < GbidLegendaryPowers.Length; i++)
@@ -55,7 +55,18 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 
         public override void AsText(StringBuilder b, int pad)
         {
-            throw new NotImplementedException();
+            b.Append(' ', pad);
+            b.AppendLine("PlayerLoadoutDataMessage:");
+            b.Append(' ', pad++);
+            b.AppendLine("{");
+            b.Append(' ', pad); b.AppendLine("LoadoutIndex: " + LoadoutIndex + ", Name: \"" + Name + "\", TabIcon: " + TabIcon);
+            b.Append(' ', pad); b.AppendLine("Equipment: " + string.Join(", ", Equipment.Select(e => e == null ? "null"
+                : "0x" + e.annItem.ToString("X8") + (e.Field1?.Length > 0 ? "[" + string.Join(" ", e.Field1) + "]" : ""))));
+            b.Append(' ', pad); b.AppendLine("Potion: " + (EqippedPotion == null ? "null" : "0x" + EqippedPotion.Field0.ToString("X8") + " gbid " + EqippedPotion.Field1));
+            b.Append(' ', pad); b.AppendLine("ActiveSkills: " + string.Join(", ", ActiveSkills.Select(s => s == null ? "null" : s.Field0 + "/" + s.Field1)));
+            b.Append(' ', pad); b.AppendLine("SnoTraits: " + string.Join(", ", SnoTraits) + ", GbidLegendaryPowers: " + string.Join(", ", GbidLegendaryPowers));
+            b.Append(' ', --pad);
+            b.AppendLine("}");
         }
     }
 }
