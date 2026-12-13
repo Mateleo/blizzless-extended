@@ -174,7 +174,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					var pullPos = MonsterAffixHelpers.WalkableNear(User.World, User.Position, 3f, 7f);
 					Target.PlayEffectGroup(170232);
-					Target.Teleport(pullPos);
+					Target.Snap(pullPos);
 					Target.PlayEffectGroup(170232);
 				}
 				WeaponDamage(Target, 0.2f, DamageType.Physical);
@@ -828,7 +828,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				foreach (var victim in victims.Actors)
 				{
 					victim.PlayEffectGroup(170232);
-					victim.Teleport(exitPos);
+					victim.Snap(exitPos);
 					victim.PlayEffectGroup(170232);
 					WeaponDamage(victim, 0.3f, DamageType.Arcane);
 				}
