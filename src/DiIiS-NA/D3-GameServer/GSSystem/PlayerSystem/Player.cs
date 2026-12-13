@@ -1636,6 +1636,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             DeactivateCamera(client, mode);
         else if (message is JewelUpgradeMessage upgradeMessage) JewelUpgrade(client, upgradeMessage);
         else if (message is SwitchCosmeticMessage cosmeticMessage) SwitchCosmetic(client, cosmeticMessage);
+        else if (message is IntDataMessage { Id: (int)Opcodes.RemoveCosmeticMessage } removeCosmetic) SetCosmetic(removeCosmetic.Field0, -1);
         else if (message is PlayerIndexMessage { Id: (int)Opcodes.TeleportToPlayerMessage } teleportToPlayer)
             TeleportToPlayer(teleportToPlayer.PlayerIndex);
         else if (message is PlayerIndexMessage { Id: (int)Opcodes.InspectStartMessage }) { } // the client reads the profile over bnet
@@ -1712,38 +1713,61 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
     }
 
+    /// <summary>
+    /// Inventory -> Appearance: picking wings, a pennant, a pet or a portrait frame (opcode 518, the cosmetic's GBID).
+    /// </summary>
     public void SwitchCosmetic(GameClient client, SwitchCosmeticMessage message)
     {
-        var Definition = ItemGenerator.GetItemDefinition(message.Field0);
-
-        ;
-        if (Definition.Name.ToLower().Contains("portrait"))
-            client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic4 = message.Field0;
-
-        var RangeCosmetic = new[]
+        var slot = CosmeticSlot(message.Field0);
+        if (slot == 0)
         {
-            D3.Hero.VisualCosmeticItem.CreateBuilder()
-                .SetGbid(client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic1).Build(), // Wings
-            D3.Hero.VisualCosmeticItem.CreateBuilder()
-                .SetGbid(client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic2).Build(), // Flag
-            D3.Hero.VisualCosmeticItem.CreateBuilder()
-                .SetGbid(client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic3).Build(), // Pet
-            D3.Hero.VisualCosmeticItem.CreateBuilder()
-                .SetGbid(client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic4).Build() // Frame
+            Logger.Warn("SwitchCosmetic: {0} is not a cosmetic ({1}).", message.Field0, Toon?.Name);
+            return;
+        }
+        SetCosmetic(slot, message.Field0);
+    }
+
+    /// <summary>The hero's cosmetic slot for a cosmetic item: 1 wings, 2 pennant, 3 pet, 4 portrait frame, 0 none.</summary>
+    public static int CosmeticSlot(int gbid)
+    {
+        var definition = ItemGenerator.GetItemDefinition(gbid);
+        if (definition == null) return 0;
+        return ItemGroup.FromHash(definition.ItemTypesGBID)?.Name switch
+        {
+            "CosmeticWings" => 1,
+            "CosmeticPennant" => 2,
+            "CosmeticPet" => 3,
+            "CosmeticPortraitFrame" => 4,
+            _ => 0
         };
+    }
 
-        //RangeCosmetic[request.CosmeticItemType - 1] = D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(unchecked((int)request.Gbid)).Build();
+    /// <summary>
+    /// Wears a cosmetic in <paramref name="slot"/> (1-4, see <see cref="CosmeticSlot"/>), or takes it off with -1
+    /// (opcode 519 sends the slot when the worn cosmetic is clicked again). Saved on the hero, shown to everyone in
+    /// the game and in the hero's battle.net presence.
+    /// </summary>
+    public void SetCosmetic(int slot, int gbid)
+    {
+        switch (slot)
+        {
+            case 1: Toon.Cosmetic1 = gbid; break;
+            case 2: Toon.Cosmetic2 = gbid; break;
+            case 3: Toon.Cosmetic3 = gbid; break;
+            case 4: Toon.Cosmetic4 = gbid; break;
+            default: return;
+        }
 
-        client.BnetClient.Account.GameAccount.CurrentToon.StateChanged();
-
-        var NewVisual = D3.Hero.VisualEquipment.CreateBuilder()
-            .AddRangeVisualItem(client.BnetClient.Account.GameAccount.CurrentToon.HeroVisualEquipmentField.Value
-                .VisualItemList).AddRangeCosmeticItem(RangeCosmetic).Build();
-
-        client.BnetClient.Account.GameAccount.CurrentToon.HeroVisualEquipmentField.Value = NewVisual;
-        client.BnetClient.Account.GameAccount.ChangedFields.SetPresenceFieldValue(client.BnetClient.Account.GameAccount
-            .CurrentToon.HeroVisualEquipmentField);
-        client.BnetClient.Account.GameAccount.NotifyUpdate();
+        var visual = Toon.HeroVisualEquipmentField.Value;
+        Toon.HeroVisualEquipmentField.Value = D3.Hero.VisualEquipment.CreateBuilder()
+            .AddRangeVisualItem(visual.VisualItemList)
+            .AddRangeCosmeticItem(new[] { Toon.Cosmetic1, Toon.Cosmetic2, Toon.Cosmetic3, Toon.Cosmetic4 }
+                .Select(g => D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(g).Build()))
+            .Build();
+        Toon.StateChanged();
+        Toon.GameAccount.ChangedFields.SetPresenceFieldValue(Toon.HeroVisualEquipmentField);
+        Toon.GameAccount.NotifyUpdate();
+        Inventory.SendVisualInventory(this);
     }
 
     public void ResetParagonPoints(GameClient client, ResetParagonPointsMessage message)
