@@ -98,7 +98,15 @@ namespace DiIiS_NA.REST
                 return;
             }
 
-            ReadHandler(args.BytesTransferred);
+            try
+            {
+                ReadHandler(args.BytesTransferred);
+            }
+            catch (Exception ex)
+            {
+                Logger.WarnException(ex, "REST ReadHandler threw");
+                CloseSocket();
+            }
         }
 
         public abstract void ReadHandler(int transferredBytes);

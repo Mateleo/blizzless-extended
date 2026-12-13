@@ -22,7 +22,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
         public DPathSinData SinusData;
         public float SpeedMult;
 
-        public ACDTranslateDetPathSpiralMessage() : base(Opcodes.ACDTranslateDetPathSpiralMessage) { }
+        public ACDTranslateDetPathSpiralMessage() : base(Opcodes.ACDTranslateDetPathSpiralMessage)
+        {
+            SinusData = new DPathSinData();
+        }
 
         public override void Parse(GameBitBuffer buffer)
         {

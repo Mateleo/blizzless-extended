@@ -50,6 +50,7 @@ public static class Scenarios
         ["presence"] = PresenceChecks.Run,
         ["inventory"] = InventoryTravel.Run,
         ["affixes"] = AffixChecks.Run,
+        ["eliteaffixes"] = EliteAffixChecks.Run,
         ["minimap"] = MinimapChecks.Run,
         ["itemcmd"] = ItemCommandChecks.Run,
         ["monsterz"] = MonsterHeightChecks.Run,
@@ -211,6 +212,7 @@ public static class Scenarios
                         Session.LevelAreasAt(bot.Player.World, bot.Player.Position).Contains(first.SNOLevelArea), TimeSpan.FromSeconds(10)),
                     $"map waypoint #0 lands in its level area ({first.SNOLevelArea})");
         }
+        idsOk &= Expect(s.Game.WorstTickMs < 100.0, $"waypoints: worst tick {s.Game.WorstTickMs:F1}ms < 100ms");
         return idsOk && failures == 0;
     }
 

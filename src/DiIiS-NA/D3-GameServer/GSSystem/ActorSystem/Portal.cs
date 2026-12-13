@@ -1431,43 +1431,61 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.LoadingWarping));
 			if (World.IsPvP)
 				Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
-			var world = World.Game.GetWorld((WorldSno)Destination.WorldSNO);
-			if (world != null && world != World && GeneratorsSystem.SyntheticTilesets.Covers(world.SNO) &&
+
+			// A level that is not loaded yet is generated off the game tick; the rest runs on the tick once it is ready.
+			var sourceWorld = World;
+			var game = sourceWorld.Game;
+			var destination = new ResolvedPortalDestination
+			{
+				WorldSNO = Destination.WorldSNO,
+				DestLevelAreaSNO = Destination.DestLevelAreaSNO,
+				StartingPointActorTag = Destination.StartingPointActorTag
+			};
+			var travel = player.BeginTravel();
+			game.RunWithWorld((WorldSno)destination.WorldSNO, world =>
+			{
+				if (!player.IsTravelling(travel)) return;
+				EnterDestination(player, sourceWorld, world, destination);
+			});
+		}
+
+		private void EnterDestination(Player player, World sourceWorld, World world, ResolvedPortalDestination destination)
+		{
+			var game = sourceWorld.Game;
+			if (world != null && world != sourceWorld && GeneratorsSystem.SyntheticTilesets.Covers(world.SNO) &&
 			    GeneratorsSystem.SyntheticTilesets.Through(this, world) is { } wayBack)
 				world.PrevLocation = wayBack;
 
-			if (Destination.DestLevelAreaSNO == 288482 && World.Game.ActiveNephalemTimer == false && World.Game.NephalemGreater == false)
+			if (destination.DestLevelAreaSNO == 288482 && game.ActiveNephalemTimer == false && game.NephalemGreater == false)
 			{
-				
-				foreach (var plr in World.Game.Players.Values)
+				foreach (var plr in game.Players.Values)
 					plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Misc.TimedEventStartedMessage()
 					{
 						Event = new ActiveEvent()
 						{
 							snoTimedEvent = 0x0005D6EA,
-							StartTime = World.Game.TickCounter,
-							ExpirationTime = World.Game.TickCounter + 54000,
+							StartTime = game.TickCounter,
+							ExpirationTime = game.TickCounter + 54000,
 							ArtificiallyElapsedTime = 0
 						}
 					});
-				//*/
-				World.Game.ActiveNephalemTimer = true;
+				game.ActiveNephalemTimer = true;
 				player.StartConversation(world, 330142);
-			} 
-			else if (Destination.DestLevelAreaSNO == 288482 && World.Game.ActiveNephalemTimer == false && World.Game.NephalemGreater == true)
+			}
+			else if (destination.DestLevelAreaSNO == 288482 && game.ActiveNephalemTimer == false && game.NephalemGreater == true)
 			{
-				World.Game.TiredRiftTimer = new TickerSystem.SecondsTickTimer(World.Game, 900.0f);
-				foreach (var plr in World.Game.Players.Values)
+				game.TiredRiftTimer = new TickerSystem.SecondsTickTimer(game, 900.0f);
+				foreach (var plr in game.Players.Values)
 				{
 					plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.SimpleMessage92) { });
-					
+
 					plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Misc.TimedEventStartedMessage()
 					{
 						Event = new ActiveEvent()
 						{
 							snoTimedEvent = 0x0005D6EA,
-							StartTime = World.Game.TickCounter,
-							ExpirationTime = World.Game.TiredRiftTimer.TimeoutTick,
+							StartTime = game.TickCounter,
+							ExpirationTime = game.TiredRiftTimer.TimeoutTick,
 							ArtificiallyElapsedTime = 0
 						}
 					});
@@ -1477,30 +1495,27 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						Field0 = 0x0005D6EA
 					});
 				}
-				World.Game.ActiveNephalemTimer = true;
+				game.ActiveNephalemTimer = true;
 				player.StartConversation(world, 0x0005099E);
-
-
-			}
-
-
-			if (world == null)
-			{
-				world = GetSmartWorld(Destination.WorldSNO);
 			}
 
 			if (world == null)
 			{
-				Logger.Warn("Portal's destination world does not exist (WorldSNO = {0})", Destination.WorldSNO);
+				world = GetSmartWorld(destination.WorldSNO);
+			}
+
+			if (world == null)
+			{
+				Logger.Warn("Portal's destination world does not exist (WorldSNO = {0})", destination.WorldSNO);
 				return;
 			}
 			Logger.Info("World - {0} - {1}", world.SNO, world.WorldSNO.Name);
 
-			var startingPoint = world.GetStartingPointById(Destination.StartingPointActorTag);
+			var startingPoint = world.GetStartingPointById(destination.StartingPointActorTag);
 			// Out of a side dungeon built from its tileset: the very point beside the portal taken in, as the world
 			// outside can repeat its tag (the Blood Marsh's ladders), or a spot beside it when no point stands close.
 			Vector3D landing = null;
-			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && GeneratorsSystem.SyntheticTilesets.ReturnTo(World) is { } returnSpot &&
+			if (GeneratorsSystem.SyntheticTilesets.Covers(sourceWorld.SNO) && GeneratorsSystem.SyntheticTilesets.ReturnTo(sourceWorld) is { } returnSpot &&
 			    returnSpot.World == world)
 			{
 				startingPoint = returnSpot.Point;
@@ -1509,40 +1524,40 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (startingPoint == null && landing == null)
 				startingPoint = GetSmartStartingPoint(world);
 			// An untagged exit of a generated level (the Halls of Agony to the Butcher's lair): use the world's own entrance.
-			if (startingPoint == null && landing == null && Destination.StartingPointActorTag == -1)
+			if (startingPoint == null && landing == null && destination.StartingPointActorTag == -1)
 				startingPoint = world.Actors.Values.OfType<StartingPoint>().OrderBy(sp => sp.SNO != ActorSno._start_location_0).FirstOrDefault();
 			if (landing != null)
 			{
-				if (world == World) player.Teleport(landing);
+				if (world == sourceWorld) player.Teleport(landing);
 				else player.ChangeWorld(world, landing);
-				foreach (var bounty in World.Game.QuestManager.Bounties)
-					bounty.CheckLevelArea(Destination.DestLevelAreaSNO);
+				foreach (var bounty in game.QuestManager.Bounties)
+					bounty.CheckLevelArea(destination.DestLevelAreaSNO);
 			}
 			else if (startingPoint != null)
 			{
 				if (SNO == ActorSno._a2dun_zolt_portal_timedevent) //a2 timed event
 				{
-					if (!World.Game.QuestManager.SideQuests[120396].Completed)
+					if (!game.QuestManager.SideQuests[120396].Completed)
 						player.ShowConfirmation(DynamicID(player), (() => {
 							player.ChangeWorld(world, startingPoint);
 						}));
 				}
 				else
 				{
-					if (world == World)
+					if (world == sourceWorld)
 						player.Teleport(startingPoint.Position);
 					else
 						player.ChangeWorld(world, startingPoint);
 				}
 
-				if (World.Game.QuestProgress.QuestTriggers.ContainsKey(Destination.DestLevelAreaSNO)) //EnterLevelArea
+				if (game.QuestProgress.QuestTriggers.ContainsKey(destination.DestLevelAreaSNO)) //EnterLevelArea
 				{
-					var trigger = World.Game.QuestProgress.QuestTriggers[Destination.DestLevelAreaSNO];
+					var trigger = game.QuestProgress.QuestTriggers[destination.DestLevelAreaSNO];
 					if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 					{
 						try
 						{
-							trigger.QuestEvent.Execute(World); // launch a questEvent
+							trigger.QuestEvent.Execute(sourceWorld); // launch a questEvent
 						}
 						catch (Exception e)
 						{
@@ -1550,14 +1565,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						}
 					}
 				}
-				if (World.Game.SideQuestProgress.QuestTriggers.ContainsKey(Destination.DestLevelAreaSNO)) //EnterLevelArea
+				if (game.SideQuestProgress.QuestTriggers.ContainsKey(destination.DestLevelAreaSNO)) //EnterLevelArea
 				{
-					var trigger = World.Game.SideQuestProgress.QuestTriggers[Destination.DestLevelAreaSNO];
+					var trigger = game.SideQuestProgress.QuestTriggers[destination.DestLevelAreaSNO];
 					if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 					{
 						try
 						{
-							trigger.QuestEvent.Execute(World); // launch a questEvent
+							trigger.QuestEvent.Execute(sourceWorld); // launch a questEvent
 						}
 						catch (Exception e)
 						{
@@ -1565,15 +1580,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						}
 					}
 				}
-				if (World.Game.SideQuestProgress.GlobalQuestTriggers.ContainsKey(Destination.DestLevelAreaSNO)) //EnterLevelArea
+				if (game.SideQuestProgress.GlobalQuestTriggers.ContainsKey(destination.DestLevelAreaSNO)) //EnterLevelArea
 				{
-					var trigger = World.Game.SideQuestProgress.GlobalQuestTriggers[Destination.DestLevelAreaSNO];
+					var trigger = game.SideQuestProgress.GlobalQuestTriggers[destination.DestLevelAreaSNO];
 					if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 					{
 						try
 						{
-							trigger.QuestEvent.Execute(World); // launch a questEvent
-							World.Game.SideQuestProgress.GlobalQuestTriggers.Remove(Destination.DestLevelAreaSNO);
+							trigger.QuestEvent.Execute(sourceWorld); // launch a questEvent
+							game.SideQuestProgress.GlobalQuestTriggers.Remove(destination.DestLevelAreaSNO);
 						}
 						catch (Exception e)
 						{
@@ -1581,11 +1596,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						}
 					}
 				}
-				foreach (var bounty in World.Game.QuestManager.Bounties)
-					bounty.CheckLevelArea(Destination.DestLevelAreaSNO);
+				foreach (var bounty in game.QuestManager.Bounties)
+					bounty.CheckLevelArea(destination.DestLevelAreaSNO);
 			}
 			else
-				Logger.Warn("Portal's tagged starting point does not exist (Tag = {0})", Destination.StartingPointActorTag);
+				Logger.Warn("Portal's tagged starting point does not exist (Tag = {0})", destination.StartingPointActorTag);
 		}
 	}
 }

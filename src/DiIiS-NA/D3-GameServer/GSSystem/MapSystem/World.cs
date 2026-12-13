@@ -210,7 +210,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// </summary>
 		/// <param name="game">The parent game.</param>
 		/// <param name="sno">The sno for the world.</param>
-		public World(Game game, WorldSno sno)
+		public World(Game game, WorldSno sno, bool registerInGame = true)
 			: base(sno == WorldSno.pvp_duel_small_multi ? 99999 : game.NewWorldId)
 		{
 			WorldSNO = new SNOHandle(SNOGroup.Worlds, (int)sno);
@@ -230,7 +230,10 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			_powerManager = new PowerManager();
 			_buffManager = new BuffManager();
 
-			Game.AddWorld(this);
+			if (registerInGame)
+				Game.AddWorld(this);
+			else
+				Game.TrackBuildingWorld(this);
 			//this.Game.StartTracking(this); // start tracking the dynamicId for the world.
 
 			if (SNO == WorldSno.x1_bog_01) //Blood Marsh
@@ -289,6 +292,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		{
 			foreach (var player in Players.Values)
 			{
+				if (player?.InGameClient == null || player.World != this) continue;
 				player.InGameClient.SendTick(); // if there's available messages to send, will handle ticking and flush the outgoing buffer.
 			}
 
@@ -296,6 +300,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 			foreach (var player in Players.Values) // get players in the world.
 			{
+				if (player == null || player.World != this) continue;
 				foreach (var actor in player.GetActorsInRange().OfType<IUpdateable>()) // get IUpdateable actors in range.
 				{
 					if (actorsToUpdate.Contains(actor)) // don't let a single actor in range of more than players to get updated more thance per tick /raist.
@@ -312,6 +317,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 			foreach (var actor in actorsToUpdate) // trigger the updates.
 			{
+				if (actor is WorldObject wo && wo.World != this) continue;
 				actor.Update(tickCounter);
 			}
 

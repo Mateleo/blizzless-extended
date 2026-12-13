@@ -148,15 +148,21 @@ namespace DiIiS_NA.LoginServer.Battle
 			if (msg.GetHeader().ServiceId == _responseServiceId)
 			{
 				if (_pendingResponses.Count == 0) return;
-				RPCCallBack done = _pendingResponses[(int)header.Token];
-				if (done != null)
+				if (_pendingResponses.TryGetValue((int)header.Token, out var done) && done != null)
 				{
+					_pendingResponses.Remove((int)header.Token);
 					var service = Service.GetByID(header.ServiceId);
 					if (service != null)
 					{
-						IMessage message = DescriptorProto.ParseFrom(payload);
-						done.Action(message);
-						_pendingResponses.Remove((int)header.Token);
+						try
+						{
+							IMessage message = DescriptorProto.ParseFrom(payload);
+							done.Action(message);
+						}
+						catch (Exception e)
+						{
+							Logger.WarnException(e, $"RPC response handler threw (serviceId {header.ServiceId}, token {header.Token})");
+						}
 					}
 					else
 						Logger.Debug(
@@ -242,12 +248,17 @@ namespace DiIiS_NA.LoginServer.Battle
 						#endregion
 
 						MethodDescriptor method =
-							service.DescriptorForType.Methods.Single(m => GetMethodId(m) == header.MethodId);
-						IMessage proto = service.GetRequestPrototype(method);
-						IBuilder builder = proto.WeakCreateBuilderForType();
-						IMessage message = builder.WeakMergeFrom(ByteString.CopyFrom(payload)).WeakBuild();
+							service.DescriptorForType.Methods.FirstOrDefault(m => GetMethodId(m) == header.MethodId);
+						if (method == null)
+						{
+							Logger.Warn("Unknown RPC method id {0} on service {1}", header.MethodId, service.GetType().Name);
+							return;
+						}
 						try
 						{
+							IMessage proto = service.GetRequestPrototype(method);
+							IBuilder builder = proto.WeakCreateBuilderForType();
+							IMessage message = builder.WeakMergeFrom(ByteString.CopyFrom(payload)).WeakBuild();
 							lock (service)
 							{
 								HandlerController controller = new()

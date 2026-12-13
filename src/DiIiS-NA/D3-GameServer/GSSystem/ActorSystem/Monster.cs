@@ -384,12 +384,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
+		internal virtual MessageSystem.Message.Definitions.Misc.RareMonsterNamesMessage CreateRareNamesMessage(Player player) => null;
+
 		protected override bool OnReveal(Player player)
 		{
 			if (!base.OnReveal(player))
 				return false;
 
 			UpdatePartyScaling(player.World.Game.Players.Count);
+			var rareNames = CreateRareNamesMessage(player);
+			if (rareNames != null)
+				player.InGameClient.SendMessage(rareNames);
 			return true;
 		}
 

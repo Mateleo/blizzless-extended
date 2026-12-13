@@ -83,8 +83,9 @@ internal static class RiftFloorChecks
             if (way != null)
                 ok &= Scenarios.Expect(s.Game.GetWorld(second).GetStartingPointById(way.StartingPointActorTag) != null,
                     $"{first}: it arrives at a starting point of {second} (tag {way.StartingPointActorTag})");
-            var newErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
+            var newErrors = BotLogTarget.ErrorsSince(errors).ToArray();
             ok &= Scenarios.Expect(newErrors.Length == 0, $"{first}: no server errors ({string.Join(" | ", newErrors)})");
+            ok &= Scenarios.Expect(s.Game.WorstTickMs < 100.0, $"{first}: worst tick {s.Game.WorstTickMs:F1}ms < 100ms");
         }
         ok &= SecondFloorOnly(o, toons);
         ok &= SpawnTablesExist();
@@ -189,8 +190,9 @@ internal static class RiftFloorChecks
         }
         ok &= Scenarios.Expect(s.Game.ActiveNephalemKilledMobs,
             $"second floor only: killing the last monster of the last floor completed the rift (progress {s.Game.ActiveNephalemProgress})");
-        var newErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
+        var newErrors = BotLogTarget.ErrorsSince(errors).ToArray();
         ok &= Scenarios.Expect(newErrors.Length == 0, $"second floor only: no server errors ({string.Join(" | ", newErrors)})");
+        ok &= Scenarios.Expect(s.Game.WorstTickMs < 100.0, $"second floor only: worst tick {s.Game.WorstTickMs:F1}ms < 100ms");
         return ok;
     }
 }

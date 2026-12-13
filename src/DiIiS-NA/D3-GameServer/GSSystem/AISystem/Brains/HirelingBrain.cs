@@ -47,7 +47,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 		public override void Think(int tickCounter)
 		{
-			if (Owner == null) return;
+			if (Owner == null || Body?.World == null || Owner.World != Body.World) return;
 
 			if (Body.World.Game.Paused) return;
 

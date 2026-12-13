@@ -133,7 +133,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							ElementDamages[entry.DamageType] += entry.MinDamage + (float)PowerContext.Rand.NextDouble() * entry.DamageDelta;
 						break;
 					case Minion:
-						var master = (Context.User as Minion).Master;
+						var master = (Context.User as Minion)?.Master;
+						if (master == null) break;
 						var dmg_mul = (Context.User as Minion).DamageCoefficient;
 
 						ElementDamages[entry.DamageType] += entry.WeaponDamageMultiplier * dmg_mul * (
@@ -179,7 +180,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						ElementDamages[entry.DamageType] *= 1f - Target.Attributes[GameAttributes.Damage_Percent_Reduction_From_Type, (int)entry.DamageType.HitEffect] + Target.Attributes[GameAttributes.Amplify_Damage_Type_Percent, (int)entry.DamageType.HitEffect];
 						break;
 					case Minion:
-						ElementDamages[entry.DamageType] *= ReductionFromResistance((Target as Minion).Master.Attributes[GameAttributes.Resistance_Total, (int)entry.DamageType.HitEffect], Context.User.Attributes[GameAttributes.Level]);
+						if ((Target as Minion)?.Master != null)
+							ElementDamages[entry.DamageType] *= ReductionFromResistance((Target as Minion).Master.Attributes[GameAttributes.Resistance_Total, (int)entry.DamageType.HitEffect], Context.User.Attributes[GameAttributes.Level]);
 						break;
 				}
 			}
@@ -232,11 +234,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			ScaleDamage(1f - attackPayload.Context.User.Attributes[GameAttributes.Damage_Done_Reduction_Percent], "Damage done reduction", kind: "Mitigation");
 			ScaleDamage(1f + Context.User.Attributes[GameAttributes.Power_Damage_Percent_Bonus, attackPayload.Context.PowerSNO], "Skill damage bonus", MeterProtocol.Additive);
 			var damageOwner = (Context.User as Minion)?.Master ?? Context.User;
-			ScaleDamage(1f + (damageOwner.World.BuffManager.GetFirstBuff<MantleOfChannelingBuff>(damageOwner)?.DamageBonus ?? 0f), "Mantle of Channeling", MeterProtocol.Independent, CombatMeter.ItemSource(damageOwner, MantleOfChannelingBuff.ItemPowerSNO, "requires channeling"));
+			ScaleDamage(1f + (damageOwner?.World?.BuffManager.GetFirstBuff<MantleOfChannelingBuff>(damageOwner)?.DamageBonus ?? 0f), "Mantle of Channeling", MeterProtocol.Independent, CombatMeter.ItemSource(damageOwner, MantleOfChannelingBuff.ItemPowerSNO, "requires channeling"));
 			ScaleDamage(1f - (Target.World.BuffManager.GetFirstBuff<MantleOfChannelingBuff>(Target)?.DamageReduction ?? 0f), "Mantle incoming reduction", kind: "Mitigation");
 			ScaleDamage(1f - (Target.World.BuffManager.GetFirstBuff<FlameWardBuff>(Target)?.DamageReduction ?? 0f), "Flame Ward", kind: "Mitigation");
 			ScaleDamage(1f - (Target.World.BuffManager.GetFirstBuff<AquilaBuff>(Target)?.DamageReduction ?? 0f), "Aquila Cuirass", kind: "Mitigation");
-			ScaleDamage(1f + (damageOwner.World.BuffManager.GetFirstBuff<SquirtsBuff>(damageOwner)?.DamageBonus ?? 0f), "Squirt's Necklace", MeterProtocol.Independent,
+			ScaleDamage(1f + (damageOwner?.World?.BuffManager.GetFirstBuff<SquirtsBuff>(damageOwner)?.DamageBonus ?? 0f), "Squirt's Necklace", MeterProtocol.Independent,
 				CombatMeter.ItemSource(damageOwner, EquippedLegendaryPowers.Squirts, "10% per stack"));
 			ScaleDamage(1f + (Target.World.BuffManager.GetFirstBuff<SquirtsBuff>(Target)?.DamageTakenBonus ?? 0f), "Squirt's incoming penalty", kind: "Mitigation");
 			if (Context.PowerSNO == SkillsSystem.Skills.Wizard.Offensive.EnergyTwister)
@@ -246,8 +248,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					ScaleDamage(1f + twisterOwner.GetLegendaryPowerValue(EnergyTwister.ValtheksRebukePowerSNO), "Valthek's Rebuke", MeterProtocol.Independent, CombatMeter.ItemSource(twisterOwner, EnergyTwister.ValtheksRebukePowerSNO, "Energy Twister"));
 					ScaleDamage(1f + twisterOwner.GetLegendaryPowerValue(EnergyTwister.RanslorsFollyPowerSNO), "Ranslor's Folly", MeterProtocol.Independent, CombatMeter.ItemSource(twisterOwner, EnergyTwister.RanslorsFollyPowerSNO, "Energy Twister"));
 				}
-				ScaleDamage(1f + (Context.User.World.BuffManager.GetFirstBuff<EtchedSigilBuff>(Context.User)?.DamageBonus ?? 0f), "Etched Sigil", MeterProtocol.Independent, CombatMeter.ItemSource(Context.User, EtchedSigilBuff.ItemPowerSNO, "Twister while channeling"));
-				ScaleDamage(1f + (Context.User.World.BuffManager.GetFirstBuff<TwistedSwordBuff>(Context.User)?.DamageBonus ?? 0f), "Twisted Sword", MeterProtocol.Independent, CombatMeter.ItemSource(Context.User, TwistedSwordBuff.ItemPowerSNO, "roll × active casts, capped at 3"));
+				ScaleDamage(1f + (Context.User?.World?.BuffManager.GetFirstBuff<EtchedSigilBuff>(Context.User)?.DamageBonus ?? 0f), "Etched Sigil", MeterProtocol.Independent, CombatMeter.ItemSource(Context.User, EtchedSigilBuff.ItemPowerSNO, "Twister while channeling"));
+				ScaleDamage(1f + (Context.User?.World?.BuffManager.GetFirstBuff<TwistedSwordBuff>(Context.User)?.DamageBonus ?? 0f), "Twisted Sword", MeterProtocol.Independent, CombatMeter.ItemSource(Context.User, TwistedSwordBuff.ItemPowerSNO, "roll × active casts, capped at 3"));
 			}
 
 			if (PowerMath.Distance2D(Context.User.Position, Target.Position) < 6f)

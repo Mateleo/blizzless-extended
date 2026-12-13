@@ -24,6 +24,23 @@ public static class DataDump
             }
             return true;
         }
+        if (Environment.GetEnvironmentVariable("MONSTERAFFIXES") == "1")
+        {
+            static string PowerName(int sno) => sno > 0 && MPQStorage.Data.Assets[SNOGroup.Power].TryGetValue(sno, out var a) ? $"{sno}:{a.Name}" : sno.ToString();
+            foreach (var asset in MPQStorage.Data.Assets[SNOGroup.GameBalance].Values)
+            {
+                if (asset.Data is not DiIiS_NA.Core.MPQ.FileFormats.GameBalance gb || gb.MonsterAffixes == null || gb.MonsterAffixes.Count == 0) continue;
+                foreach (var a in gb.MonsterAffixes)
+                {
+                    var attrs = string.Join(", ", a.Attributes.Where(x => x.AttributeId > 0).Select(x => $"{x.AttributeId}({x.SNOParam})=[{string.Join(",", x.Formula)}]"));
+                    var minAttrs = string.Join(", ", a.MinionAttributes.Where(x => x.AttributeId > 0).Select(x => $"{x.AttributeId}({x.SNOParam})=[{string.Join(",", x.Formula)}]"));
+                    Console.WriteLine($"MAFFIX {a.Name} hash={a.Hash} type={(int)a.AffixType}({a.AffixType}) maffix={(int)a.MonsterAffix}({a.MonsterAffix}) res={a.Resistance} " +
+                                      $"champ={PowerName(a.SNOOnSpawnPowerChampion)} rare={PowerName(a.SNOOnSpawnPowerRare)} min={PowerName(a.SNOOnSpawnPowerMinion)} " +
+                                      $"i0..8=[{a.I0},{a.I1},{a.I2},{a.I3},{a.I4},{a.I5},{a.I6},{a.I7},{a.I8}] attrs=[{attrs}] minAttrs=[{minAttrs}]");
+                }
+            }
+            return true;
+        }
         var group = Enum.Parse<SNOGroup>(Environment.GetEnvironmentVariable("ASSET_GROUP") ?? "Scene", true);
         var match = new Regex(Environment.GetEnvironmentVariable("ASSET_MATCH") ?? ".", RegexOptions.IgnoreCase);
         foreach (var (id, asset) in MPQStorage.Data.Assets[group].OrderBy(kv => kv.Value.Name))

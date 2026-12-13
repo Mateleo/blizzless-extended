@@ -11,9 +11,12 @@ namespace DiIiS_NA.Core.Helpers.Math
 
 		private static readonly Logger Logger = LogManager.CreateLogger(nameof(FastRandom));
 		
+		private static readonly object _seedLock = new();
 		private static readonly FastRandom _seedRng = new(Environment.TickCount);
 
-		public static readonly FastRandom Instance = new FastRandom();
+		[ThreadStatic]
+		private static FastRandom _threadInstance;
+		public static FastRandom Instance => _threadInstance ??= new FastRandom();
 
 		#endregion
 
@@ -31,7 +34,9 @@ namespace DiIiS_NA.Core.Helpers.Math
 
 		public FastRandom()
 		{
-			Reinitialise(_seedRng.NextInt());
+			int seed;
+			lock (_seedLock) seed = _seedRng.NextInt();
+			Reinitialise(seed);
 		}
 
 		public FastRandom(int seed)
