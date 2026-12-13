@@ -24,6 +24,9 @@ internal static class DifficultyChecks
         using (var setup = new Session(o, heroes, act: 3000, difficulty: 9))
         {
             setup.JoinAll(TimeSpan.FromSeconds(90));
+            setup.Bot0.Client.Send(new RaiseGameDifficulty());
+            ok &= Scenarios.Expect(!setup.WaitUntil(() => setup.Game.Difficulty > 9, TimeSpan.FromMilliseconds(500)),
+                "raising past Torment VI refused before 70");
             EndgameChecks.LevelTo(setup.Bot0.Player, 70);
             ok &= Scenarios.Expect(heroes[0].HighestUnlockedDifficulty.Value == 19, "Torment XVI at 70");
         }

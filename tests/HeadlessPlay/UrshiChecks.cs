@@ -39,6 +39,11 @@ internal static class UrshiChecks
         s.Game.NephalemGreaterLevel = 9;
         p.Attributes[GameAttributes.Jewel_Upgrades_Max] = 2;
         ok &= Upgrade(s, bot, gem, true);
+        gem.Attributes[GameAttributes.Jewel_Rank] = 99;
+        var capped = bot.Client.MarkInbox();
+        bot.Client.Send(new JewelUpgradeMessage { ActorID = gem.DynamicID(p) });
+        ok &= Scenarios.Expect(!s.WaitUntil(() => bot.Client.MessagesAfter(capped).OfType<JewelUpgradeResultsMessage>().Any(),
+            TimeSpan.FromMilliseconds(500)) && p.Attributes[GameAttributes.Jewel_Upgrades_Used] == 1, "max rank refuses an attempt without spending it");
         gem.Attributes[GameAttributes.Jewel_Rank] = 26;
         ok &= Upgrade(s, bot, gem, false);
         var mark = bot.Client.MarkInbox();
