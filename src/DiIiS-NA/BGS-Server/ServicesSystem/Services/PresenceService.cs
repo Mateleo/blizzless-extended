@@ -18,57 +18,67 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void BatchSubscribe(IRpcController controller, BatchSubscribeRequest request, Action<BatchSubscribeResponse> done)
         {
-            
+            var client = ((HandlerController)controller).Client;
             var response = BatchSubscribeResponse.CreateBuilder();
-            var EntityId = request.EntityIdList[0];
-            response.AddSubscribeFailed(SubscribeResult.CreateBuilder().SetEntityId(request.EntityIdList[0]).SetResult(0));
-            Task.Run(() =>
-            {
 
-                foreach (var req in request.EntityIdList)
+            foreach (var req in request.EntityIdList)
+            {
+                switch (req.GetHighIdType())
                 {
-                    switch (req.GetHighIdType())
+                    case EntityIdHelper.HighIdType.AccountId:
                     {
-                        case EntityIdHelper.HighIdType.AccountId:
+                        var account = AccountManager.GetAccountByPersistentID(req.Low);
+                        if (account != null)
                         {
-                            var account = AccountManager.GetAccountByPersistentID(req.Low);
-                            if (account != null)
-                            {
-                                Logger.MethodTrace($"{(((HandlerController)controller).Client)} {account}");
-                                account.AddSubscriber((((HandlerController)controller).Client), request.ObjectId);
-                                response.AddSubscribeFailed(SubscribeResult.CreateBuilder().SetEntityId(req)
-                                    .SetResult(0));
-                            }
+                            Logger.MethodTrace($"{client} {account}");
+                            account.AddSubscriber(client, request.ObjectId);
                         }
-                            break;
-                        case EntityIdHelper.HighIdType.GameAccountId:
+                        else
                         {
-                            var gameAccount = GameAccountManager.GetAccountByPersistentID(req.Low);
-                            if (gameAccount != null)
-                            {
-                                Logger.MethodTrace($"{(((HandlerController)controller).Client)} {gameAccount}");
-                                gameAccount.AddSubscriber((((HandlerController)controller).Client), request.ObjectId);
-                                response.AddSubscribeFailed(SubscribeResult.CreateBuilder().SetEntityId(req)
-                                    .SetResult(0));
-                            }
+                            response.AddSubscribeFailed(SubscribeResult.CreateBuilder().SetEntityId(req).SetResult(4));
                         }
-                            break;
-                        default:
-                            Logger.Warn("Received an unhandled Presence.Subscribe request with type {0} (0x{1})", req.GetHighIdType(), req.High.ToString("X16"));
-                            break;
+                        break;
                     }
+                    case EntityIdHelper.HighIdType.GameAccountId:
+                    {
+                        var gameAccount = GameAccountManager.GetAccountByPersistentID(req.Low);
+                        if (gameAccount != null)
+                        {
+                            Logger.MethodTrace($"{client} {gameAccount}");
+                            gameAccount.AddSubscriber(client, request.ObjectId);
+                        }
+                        else
+                        {
+                            response.AddSubscribeFailed(SubscribeResult.CreateBuilder().SetEntityId(req).SetResult(4));
+                        }
+                        break;
+                    }
+                    default:
+                        Logger.Warn("Received an unhandled Presence.BatchSubscribe request with type {0} (0x{1})", req.GetHighIdType(), req.High.ToString("X16"));
+                        response.AddSubscribeFailed(SubscribeResult.CreateBuilder().SetEntityId(req).SetResult(4));
+                        break;
                 }
-                //*/
-            });
+            }
 
             done(response.Build());
-
-            //throw new NotImplementedException();
         }
 
         public override void BatchUnsubscribe(IRpcController controller, BatchUnsubscribeRequest request, Action<NoData> done)
         {
-            Logger.Fatal("Batch Unsubscribe not implemented");
+            var client = ((HandlerController)controller).Client;
+            foreach (var req in request.EntityIdList)
+            {
+                switch (req.GetHighIdType())
+                {
+                    case EntityIdHelper.HighIdType.AccountId:
+                        AccountManager.GetAccountByPersistentID(req.Low)?.RemoveSubscriber(client);
+                        break;
+                    case EntityIdHelper.HighIdType.GameAccountId:
+                        GameAccountManager.GetAccountByPersistentID(req.Low)?.RemoveSubscriber(client);
+                        break;
+                }
+            }
+            done(NoData.DefaultInstance);
         }
 
         public override void Query(IRpcController controller, QueryRequest request, Action<QueryResponse> done)
@@ -79,13 +89,16 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             {
                 case EntityIdHelper.HighIdType.AccountId:
                 {
-                    var gameAccount = AccountManager.GetAccountByPersistentID(request.EntityId.Low);
-                    foreach (var key in request.KeyList)
+                    var account = AccountManager.GetAccountByPersistentID(request.EntityId.Low);
+                    if (account != null)
                     {
-                        Logger.MethodTrace(
-                            $"{(((HandlerController)controller).Client)} {gameAccount} - {(FieldKeyHelper.Program)key.Program}, {(FieldKeyHelper.OriginatingClass)key.Group}, {key.Field}");
-                        var field = gameAccount.QueryField(key);
-                        if (field != null) builder.AddField(field);
+                        foreach (var key in request.KeyList)
+                        {
+                            Logger.MethodTrace(
+                                $"{(((HandlerController)controller).Client)} {account} - {(FieldKeyHelper.Program)key.Program}, {(FieldKeyHelper.OriginatingClass)key.Group}, {key.Field}");
+                            var field = account.QueryField(key);
+                            if (field != null) builder.AddField(field);
+                        }
                     }
                 }
                     break;
@@ -93,12 +106,15 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 case EntityIdHelper.HighIdType.GameAccountId:
                 {
                     var gameAccount = GameAccountManager.GetAccountByPersistentID(request.EntityId.Low);
-                    foreach (var key in request.KeyList)
+                    if (gameAccount != null)
                     {
-                        Logger.MethodTrace(
-                            $"{(((HandlerController)controller).Client)} {gameAccount} - {(FieldKeyHelper.Program)key.Program}, {(FieldKeyHelper.OriginatingClass)key.Group}, {key.Field}");
-                        var field = gameAccount.QueryField(key);
-                        if (field != null) builder.AddField(field);
+                        foreach (var key in request.KeyList)
+                        {
+                            Logger.MethodTrace(
+                                $"{(((HandlerController)controller).Client)} {gameAccount} - {(FieldKeyHelper.Program)key.Program}, {(FieldKeyHelper.OriginatingClass)key.Group}, {key.Field}");
+                            var field = gameAccount.QueryField(key);
+                            if (field != null) builder.AddField(field);
+                        }
                     }
                 }
                     break;

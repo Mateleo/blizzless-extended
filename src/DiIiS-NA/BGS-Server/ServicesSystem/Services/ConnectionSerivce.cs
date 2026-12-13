@@ -15,7 +15,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         private static readonly Logger Logger = LogManager.CreateLogger();
         public override void Bind(IRpcController controller, BindRequest request, Action<BindResponse> done)
         {
-            throw new NotImplementedException();
+            done(BindResponse.DefaultInstance);
         }
 
         public override void Connect(IRpcController controller, ConnectRequest request, Action<ConnectResponse> done)
@@ -54,15 +54,18 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void Echo(IRpcController controller, EchoRequest request, Action<EchoResponse> done)
         {
-            throw new NotImplementedException();
+            var resp = EchoResponse.CreateBuilder();
+            if (request.HasTime) resp.SetTime(request.Time);
+            if (request.HasPayload) resp.SetPayload(request.Payload);
+            done(resp.Build());
         }
         public override void Encrypt(IRpcController controller, EncryptRequest request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
         public override void ForceDisconnect(IRpcController controller, DisconnectNotification request, Action<NO_RESPONSE> done)
         {
-            throw new NotImplementedException();
+            done(NO_RESPONSE.DefaultInstance);
         }
         public override void KeepAlive(IRpcController controller, NoData request, Action<NO_RESPONSE> done)
         {

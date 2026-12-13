@@ -15,12 +15,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
     {
         public override void GetFacebookAccountLinkStatus(IRpcController controller, GetFacebookAccountLinkStatusRequest request, Action<GetFacebookAccountLinkStatusResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetFacebookAccountLinkStatusResponse.DefaultInstance);
         }
 
         public override void GetFacebookAuthCode(IRpcController controller, GetFacebookAuthCodeRequest request, Action<GetFacebookAuthCodeResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetFacebookAuthCodeResponse.DefaultInstance);
         }
 
         public override void GetFacebookBnetFriends(IRpcController controller, GetFacebookBnetFriendsRequest request, Action<NoData> done)
@@ -30,22 +30,22 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void GetFacebookSettings(IRpcController controller, NoData request, Action<GetFacebookSettingsResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetFacebookSettingsResponse.DefaultInstance);
         }
 
         public override void GetGoogleAccountLinkStatus(IRpcController controller, GetGoogleAccountLinkStatusRequest request, Action<GetGoogleAccountLinkStatusResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetGoogleAccountLinkStatusResponse.DefaultInstance);
         }
 
         public override void GetGoogleAuthToken(IRpcController controller, GetGoogleAuthTokenRequest request, Action<GetGoogleAuthTokenResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetGoogleAuthTokenResponse.DefaultInstance);
         }
 
         public override void GetGoogleSettings(IRpcController controller, NoData request, Action<GetGoogleSettingsResponse> done)
         {
-            throw new NotImplementedException();
+            done(GetGoogleSettingsResponse.DefaultInstance);
         }
     }
 }

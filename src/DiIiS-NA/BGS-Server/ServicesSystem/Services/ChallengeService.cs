@@ -14,22 +14,22 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
     {
         public override void ChallengeAnswered(IRpcController controller, ChallengeAnsweredRequest request, Action<ChallengeAnsweredResponse> done)
         {
-            throw new NotImplementedException();
+            done(ChallengeAnsweredResponse.DefaultInstance);
         }
 
         public override void ChallengeCancelled(IRpcController controller, ChallengeCancelledRequest request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
 
         public override void ChallengePicked(IRpcController controller, ChallengePickedRequest request, Action<ChallengePickedResponse> done)
         {
-            throw new NotImplementedException();
+            done(ChallengePickedResponse.DefaultInstance);
         }
 
         public override void SendChallengeToUser(IRpcController controller, SendChallengeToUserRequest request, Action<SendChallengeToUserResponse> done)
         {
-            throw new NotImplementedException();
+            done(SendChallengeToUserResponse.DefaultInstance);
         }
     }
 }

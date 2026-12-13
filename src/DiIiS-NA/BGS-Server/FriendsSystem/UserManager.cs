@@ -19,37 +19,157 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 		private static readonly UserManager _instance = new UserManager();
 		public static UserManager Instance { get { return _instance; } }
 
+		private static readonly object _stateLock = new();
+		private static readonly Dictionary<ulong, List<bgs.protocol.user_manager.v1.RecentPlayer>> _recentPlayers = new();
+		private static readonly Dictionary<ulong, HashSet<ulong>> _sessionBlocked = new();
+		private const int MaxRecentPlayers = 50;
+
+		public static List<bgs.protocol.user_manager.v1.RecentPlayer> GetRecentPlayers(ulong accountId)
+		{
+			lock (_stateLock)
+			{
+				return _recentPlayers.TryGetValue(accountId, out var list)
+					? list.ToList()
+					: new List<bgs.protocol.user_manager.v1.RecentPlayer>();
+			}
+		}
+
+		public static void AddRecentPlayers(BattleClient client, IList<bgs.protocol.user_manager.v1.RecentPlayer> players)
+		{
+			if (client?.Account == null || players == null || players.Count == 0) return;
+			var ownerId = client.Account.PersistentID;
+			var added = new List<bgs.protocol.user_manager.v1.RecentPlayer>();
+
+			lock (_stateLock)
+			{
+				if (!_recentPlayers.TryGetValue(ownerId, out var list))
+				{
+					list = new List<bgs.protocol.user_manager.v1.RecentPlayer>();
+					_recentPlayers[ownerId] = list;
+				}
+				foreach (var player in players)
+				{
+					if (!player.HasEntityId) continue;
+					list.RemoveAll(p => p.HasEntityId && p.EntityId.Low == player.EntityId.Low);
+					list.Insert(0, player);
+					added.Add(player);
+				}
+				if (list.Count > MaxRecentPlayers)
+					list.RemoveRange(MaxRecentPlayers, list.Count - MaxRecentPlayers);
+			}
+
+			if (added.Count > 0)
+			{
+				var notif = bgs.protocol.user_manager.v1.RecentPlayersAddedNotification.CreateBuilder()
+					.AddRangePlayer(added)
+					.Build();
+				client.MakeTargetedRpc(Instance, (lid) =>
+					bgs.protocol.user_manager.v1.UserManagerListener.CreateStub(client)
+						.OnRecentPlayersAdded(new HandlerController() { ListenerId = lid }, notif, callback => { }));
+			}
+		}
+
+		public static void ClearRecentPlayers(BattleClient client)
+		{
+			if (client?.Account == null) return;
+			var ownerId = client.Account.PersistentID;
+			List<bgs.protocol.user_manager.v1.RecentPlayer> removed;
+
+			lock (_stateLock)
+			{
+				if (!_recentPlayers.TryGetValue(ownerId, out var list) || list.Count == 0) return;
+				removed = list.ToList();
+				list.Clear();
+			}
+
+			var notif = bgs.protocol.user_manager.v1.RecentPlayersRemovedNotification.CreateBuilder()
+				.AddRangePlayer(removed)
+				.Build();
+			client.MakeTargetedRpc(Instance, (lid) =>
+				bgs.protocol.user_manager.v1.UserManagerListener.CreateStub(client)
+					.OnRecentPlayersRemoved(new HandlerController() { ListenerId = lid }, notif, callback => { }));
+		}
+
+		private static Account ResolveTargetAccount(bgs.protocol.EntityId targetId)
+		{
+			if (targetId == null) return null;
+			return targetId.GetHighIdType() switch
+			{
+				EntityIdHelper.HighIdType.AccountId => AccountManager.GetAccountByPersistentID(targetId.Low),
+				EntityIdHelper.HighIdType.GameAccountId => GameAccountManager.GetAccountByPersistentID(targetId.Low)?.Owner,
+				_ => AccountManager.GetAccountByPersistentID(targetId.Low) ?? GameAccountManager.GetAccountByPersistentID(targetId.Low)?.Owner,
+			};
+		}
+
+		public static bool IsBlocked(Account blocker, ulong targetAccountId)
+		{
+			if (blocker == null) return false;
+			if (blocker.IgnoreIds.Contains(targetAccountId)) return true;
+			lock (_stateLock)
+				return _sessionBlocked.TryGetValue(blocker.PersistentID, out var set) && set.Contains(targetAccountId);
+		}
+
+		public static void BlockAccountForSession(BattleClient client, bgs.protocol.user_manager.v1.BlockPlayerRequest request)
+		{
+			var target = ResolveTargetAccount(request.TargetId);
+			var blocker = client?.Account;
+			if (target == null || blocker == null) return;
+
+			lock (_stateLock)
+			{
+				if (!_sessionBlocked.TryGetValue(blocker.PersistentID, out var set))
+				{
+					set = new HashSet<ulong>();
+					_sessionBlocked[blocker.PersistentID] = set;
+				}
+				set.Add(target.PersistentID);
+			}
+
+			SendBlockedNotification(client, target);
+		}
+
 		public static void BlockAccount(BattleClient client, bgs.protocol.user_manager.v1.BlockPlayerRequest request)
 		{
-			var blocked = GameAccountManager.GetAccountByPersistentID(request.TargetId.Low);
-			var blocker = client.Account;
+			var target = ResolveTargetAccount(request.TargetId);
+			var blocker = client?.Account;
+			if (target == null || blocker == null) return;
 
-			if (!blocker.IgnoreIds.Contains(blocked.Owner.PersistentID))
-				blocker.IgnoreIds.Add(blocked.Owner.PersistentID);
-			AddIgnoreToDB(blocker, blocked.Owner);
+			if (!blocker.IgnoreIds.Contains(target.PersistentID))
+				blocker.IgnoreIds.Add(target.PersistentID);
+			AddIgnoreToDB(blocker, target);
 
+			SendBlockedNotification(client, target);
+		}
+
+		private static void SendBlockedNotification(BattleClient client, Account target)
+		{
 			var blockedPlayer = bgs.protocol.user_manager.v1.BlockedPlayer.CreateBuilder()
-				.SetAccountId(bgs.protocol.EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.AccountId).SetLow(blocked.Owner.PersistentID))
-				.SetName(blocked.Owner.BattleTag)
-				//.AddRole(0)
+				.SetAccountId(bgs.protocol.EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.AccountId).SetLow(target.PersistentID))
+				.SetName(target.BattleTag)
 				.Build();
 
-			var notifyBlock = bgs.protocol.user_manager.v1.BlockedPlayerAddedNotification.CreateBuilder();
-			notifyBlock.SetPlayer(blockedPlayer);
-			notifyBlock.SetGameAccountId(blocked.BnetEntityId);
+			var notifyBlock = bgs.protocol.user_manager.v1.BlockedPlayerAddedNotification.CreateBuilder()
+				.SetPlayer(blockedPlayer);
+			if (target.GameAccount != null)
+				notifyBlock.SetGameAccountId(target.GameAccount.BnetEntityId);
 
-			client.MakeTargetedRpc(UserManager.Instance, (lid) =>
+			client.MakeTargetedRpc(Instance, (lid) =>
 				bgs.protocol.user_manager.v1.UserManagerListener.CreateStub(client).OnBlockedPlayerAdded(new HandlerController() { ListenerId = lid }, notifyBlock.Build(), callback => { }));
 		}
 
 		public static void UnblockAccount(BattleClient client, bgs.protocol.user_manager.v1.UnblockPlayerRequest request)
 		{
-			var blocked = AccountManager.GetAccountByPersistentID(request.TargetId.Low);
-			var blocker = client.Account;
-
+			var blocked = ResolveTargetAccount(request.TargetId);
+			var blocker = client?.Account;
+			if (blocked == null || blocker == null) return;
 
 			if (blocker.IgnoreIds.Contains(blocked.PersistentID))
 				blocker.IgnoreIds.Remove(blocked.PersistentID);
+			lock (_stateLock)
+			{
+				if (_sessionBlocked.TryGetValue(blocker.PersistentID, out var set))
+					set.Remove(blocked.PersistentID);
+			}
 			RemoveIgnoreFromDB(blocker, blocked);
 
 			var blockedPlayer = bgs.protocol.user_manager.v1.BlockedPlayer.CreateBuilder()
@@ -57,10 +177,10 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 				.SetName(blocked.BattleTag)
 				.Build();
 
-			var notifyUnblock = bgs.protocol.user_manager.v1.BlockedPlayerRemovedNotification.CreateBuilder();
-			notifyUnblock.SetPlayer(blockedPlayer);
+			var notifyUnblock = bgs.protocol.user_manager.v1.BlockedPlayerRemovedNotification.CreateBuilder()
+				.SetPlayer(blockedPlayer);
 
-			client.MakeTargetedRpc(UserManager.Instance, (lid) =>
+			client.MakeTargetedRpc(Instance, (lid) =>
 				bgs.protocol.user_manager.v1.UserManagerListener.CreateStub(client).OnBlockedPlayerRemoved(new HandlerController() { ListenerId = lid }, notifyUnblock.Build(), callback => { }));
 		}
 
