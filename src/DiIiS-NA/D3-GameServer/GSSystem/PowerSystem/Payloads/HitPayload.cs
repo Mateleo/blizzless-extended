@@ -143,7 +143,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						);
 						break;
 					default:
-						ElementDamages[entry.DamageType] += entry.WeaponDamageMultiplier * (Context.User.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0] + ((float)PowerContext.Rand.NextDouble() * Context.User.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0]));
+						if (entry.IsWeaponBasedDamage)
+							ElementDamages[entry.DamageType] += entry.WeaponDamageMultiplier * (Context.User.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0] + ((float)PowerContext.Rand.NextDouble() * Context.User.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0]));
+						else // a fixed amount (Reflects Damage, Molten's death blast): it used to count as weapon damage times 0
+							ElementDamages[entry.DamageType] += entry.MinDamage + (float)PowerContext.Rand.NextDouble() * entry.DamageDelta;
 						break;
 				}
 				
