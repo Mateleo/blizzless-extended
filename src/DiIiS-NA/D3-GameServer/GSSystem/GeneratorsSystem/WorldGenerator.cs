@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.Extensions;
@@ -62,26 +63,85 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		public WorldGenerator(Game game)
 		{
 			Game = game;
+			_ = MonsterAffixGenerator.AllRandomAffixes;
 		}
 
 		public static Dictionary<int, int> DefaultConversationLists = new();
 
+		private static readonly ConcurrentDictionary<int, List<DRLG_Container>> _drlgContainersCache = new();
+		private static readonly ConcurrentDictionary<ulong, List<DRLG_Tile>> _drlgTilesCache = new();
+
+		private static List<DRLG_Container> GetDrlgContainers(int worldSno) =>
+			_drlgContainersCache.GetOrAdd(worldSno, sno =>
+			{
+				using var session = DiIiS_NA.Core.Storage.WorldSceneBase.Provider.SessionFactory.OpenStatelessSession();
+				return session.Query<DRLG_Container>().Where(dbt => dbt.WorldSNO == sno).ToList();
+			});
+
+		private static List<DRLG_Tile> GetDrlgTiles(ulong containerId) =>
+			_drlgTilesCache.GetOrAdd(containerId, id =>
+			{
+				using var session = DiIiS_NA.Core.Storage.WorldSceneBase.Provider.SessionFactory.OpenStatelessSession();
+				return session.Query<DRLG_Tile>().Where(dbt => dbt.Head_Container == (int)id).ToList();
+			});
+
+		private readonly object _lazyLock = new();
 		private readonly List<int> LoadedLevelAreas = new();
 
-		public void CheckLevelArea(World world, int levelAreaSNO)
+		/// <summary>Scenes of a lazy level area still to be filled with monsters, a few per tick.</summary>
+		private readonly Queue<(World World, int LevelArea, Scene Scene)> _pendingLayouts = new();
+
+		/// <summary>How far from the hero entering a lazy level area its scenes get their monsters at once.</summary>
+		private const float ImmediateLayoutRange = 60f;
+
+		public void CheckLevelArea(World world, int levelAreaSNO, Vector3D near = null)
 		{
 			if (SpawnGenerator.Spawns.ContainsKey(levelAreaSNO) && SpawnGenerator.Spawns[levelAreaSNO].LazyLoad)
-				if (!LoadedLevelAreas.Contains(levelAreaSNO))
+			{
+				List<Scene> scenes;
+				lock (_lazyLock)
 				{
+					if (LoadedLevelAreas.Contains(levelAreaSNO)) return;
 					LoadedLevelAreas.Add(levelAreaSNO);
-
-					// Load monsters for level area; a level area can be marked lazy without having scenes in this game
-					if (_lazyLevelAreas.TryGetValue(levelAreaSNO, out var scenes))
-						foreach (var scene in scenes)
-						{
-							LoadMonstersLayout(world, levelAreaSNO, scene);
-						}
+					_lazyLevelAreas.TryGetValue(levelAreaSNO, out scenes);
 				}
+				// Load monsters for level area; a level area can be marked lazy without having scenes in this game.
+				// Filling a whole area at once took up to half a second of one tick: the scenes around the hero are
+				// filled now, the rest by PopulatePendingLayouts over the next ticks.
+				if (scenes != null)
+					foreach (var scene in near == null ? scenes : scenes.OrderBy(s => DistanceTo(s, near)).ToList())
+					{
+						if (near == null || DistanceTo(scene, near) <= ImmediateLayoutRange)
+							LoadMonstersLayout(world, levelAreaSNO, scene);
+						else
+							lock (_lazyLock)
+								_pendingLayouts.Enqueue((world, levelAreaSNO, scene));
+					}
+			}
+		}
+
+		/// <summary>Fills queued lazy scenes with monsters until <paramref name="budget"/> is spent. Called once a tick.</summary>
+		public void PopulatePendingLayouts(TimeSpan budget)
+		{
+			var start = System.Diagnostics.Stopwatch.GetTimestamp();
+			while (System.Diagnostics.Stopwatch.GetElapsedTime(start) < budget)
+			{
+				(World World, int LevelArea, Scene Scene) next;
+				lock (_lazyLock)
+					if (!_pendingLayouts.TryDequeue(out next))
+						return;
+				if (next.World.Game.GetWorldIfLoaded(next.World.SNO) != next.World)
+					continue; // the world was closed (a rift floor) or regenerated meanwhile
+				LoadMonstersLayout(next.World, next.LevelArea, next.Scene);
+			}
+		}
+
+		private static float DistanceTo(Scene scene, Vector3D point)
+		{
+			var bounds = scene.Bounds;
+			var dx = Math.Max(Math.Max(bounds.Left - point.X, 0f), point.X - bounds.Right);
+			var dy = Math.Max(Math.Max(bounds.Top - point.Y, 0f), point.Y - bounds.Bottom);
+			return MathF.Sqrt(dx * dx + dy * dy);
 		}
 
 		public World Generate(WorldSno worldSNO)
@@ -94,7 +154,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			var worldAsset = MPQStorage.Data.Assets[SNOGroup.Worlds][(int)worldSNO];
 			Dictionary<int, List<Scene>> levelAreas = new Dictionary<int, List<Scene>>();
-			World world = new World(Game, worldSNO);
+			World world = new World(Game, worldSNO, registerInGame: false);
 			bool DRLGEmuActive = false;
 			world.worldData = (DiIiS_NA.Core.MPQ.FileFormats.World)worldAsset.Data;
 			if (worldSNO == WorldSno.a2dun_swr_swr_to_oasis_level01)
@@ -110,7 +170,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				if (!GameServerConfig.Instance.DRLGemu)
 					Logger.Warn("DRLG-Emu is Disabled.");
 				string DRLGVersion = "1.8";
-				var WorldContainer = DBSessions.WorldSession.Query<DRLG_Container>().Where(dbt => dbt.WorldSNO == (int)worldSNO).ToList();
+				var WorldContainer = GetDrlgContainers((int)worldSNO);
 				if (WorldContainer.Count > 0 && worldSNO != WorldSno.a1trdun_level05_templar && GameServerConfig.Instance.DRLGemu)
 				{
 					DRLGEmuActive = true;
@@ -203,11 +263,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				List<DRLGEmuScene> endChunks = new List<DRLGEmuScene> { };
 				List<DRLGEmuScene> fillerChunks = new List<DRLGEmuScene> { };
 
-				var WorldContainer = DBSessions.WorldSession.Query<DRLG_Container>().Where(dbt => dbt.WorldSNO == (int)world.SNO).First();
-				var tiles = DBSessions.WorldSession.Query<DRLG_Tile>().Where(dbt => dbt.Head_Container == (int)WorldContainer.Id).ToList();
+				var WorldContainer = GetDrlgContainers((int)world.SNO).First();
+				var tiles = GetDrlgTiles(WorldContainer.Id);
 
 			REP:
-				tiles = DBSessions.WorldSession.Query<DRLG_Tile>().Where(dbt => dbt.Head_Container == (int)WorldContainer.Id).ToList();
+				tiles = GetDrlgTiles(WorldContainer.Id);
 				//All Scenes
 				foreach (var Tile in tiles)
 				{
@@ -2434,7 +2494,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (!SpawnGenerator.Spawns.ContainsKey(wid)) break;
 						if (SpawnGenerator.Spawns[wid].LazyLoad)
 						{
-							_lazyLevelAreas.Add(wid, levelAreas.First().Value);
+							lock (_lazyLock) _lazyLevelAreas[wid] = levelAreas.First().Value;
 							break;
 						}
 						else
@@ -2521,7 +2581,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (!SpawnGenerator.Spawns.ContainsKey(la)) break;
 						if (SpawnGenerator.Spawns[la].LazyLoad)
 						{
-							_lazyLevelAreas.Add(la, levelAreas[la]);
+							lock (_lazyLock) _lazyLevelAreas[la] = levelAreas[la];
 							break;
 						}
 						else
@@ -2648,7 +2708,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (rangedMonsterHandle == null) rangedMonsterHandle = meleeMonsterHandle;
 						else
 							if (meleeMonsterHandle == null) meleeMonsterHandle = rangedMonsterHandle;
-						for (int n = 0; n < 5; n++)
+						int maxMembers = 5;
+						for (int n = 0; n < maxMembers; n++)
 						{
 							if (n == 0 || FastRandom.Instance.NextDouble() < 0.85)
 							{
@@ -2666,7 +2727,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								);
 								if (actor > 0)
 									if (n == 0)
-										packAffixes = MonsterAffixGenerator.Generate(world.GetActorByGlobalId(actor), Math.Min(world.Game.Difficulty + 1, 5));
+									{
+										var leader = world.GetActorByGlobalId(actor);
+										packAffixes = MonsterAffixGenerator.Generate(leader, MonsterAffixGenerator.AffixCount(leader));
+										if (leader != null && leader.Attributes[GameAttributes.Minion_Count_Bonus_Percent] > 0f)
+											maxMembers = 9;
+									}
 									else
 										MonsterAffixGenerator.CopyAffixes(world.GetActorByGlobalId(actor), packAffixes);
 							}
@@ -2728,7 +2794,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									);
 									if (actor > 0)
 										if (n == 0)
-											packAffixes = MonsterAffixGenerator.Generate(world.GetActorByGlobalId(actor), Math.Min(world.Game.Difficulty + 1, 5));
+										{
+											var leader = world.GetActorByGlobalId(actor);
+											packAffixes = MonsterAffixGenerator.Generate(leader, MonsterAffixGenerator.AffixCount(leader));
+										}
 										else
 											MonsterAffixGenerator.CopyAffixes(world.GetActorByGlobalId(actor), packAffixes);
 								}

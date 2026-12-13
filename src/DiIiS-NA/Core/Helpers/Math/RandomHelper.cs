@@ -6,7 +6,8 @@ namespace DiIiS_NA.Core.Helpers.Math;
 
 public static class RandomHelper
 {
-	private static readonly Random Random = new();
+	// Shared by game loops, world generation and network threads: System.Random is not thread-safe, Random.Shared is.
+	private static Random Random => Random.Shared;
 
 	public static int Next()
 	{

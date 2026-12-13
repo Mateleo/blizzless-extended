@@ -103,34 +103,39 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				Destination.StartingPointActorTag = 24;
 			}
 
-			var world = World.Game.GetWorld((WorldSno)Destination.WorldSNO);
+			var sourceWorld = World;
+			var game = sourceWorld.Game;
+			var destWorldSno = (WorldSno)Destination.WorldSNO;
+			var destStartTag = Destination.StartingPointActorTag;
 
-			if (world == null)
-			{
-				Logger.Warn("Portal's destination world does not exist (WorldSNO = {0})", Destination.WorldSNO);
-				return;
-			}
+			// Pre-generate the destination off the tick while the player confirms and channels.
+			game.PrepareWorldAsync(destWorldSno);
 
-			var startingPoint = world.GetStartingPointById(Destination.StartingPointActorTag);
+			player.ShowConfirmation(DynamicID(player), (() => {
+				player.StartCasting(150, new Action(() => {
+					var travel = player.BeginTravel();
+					game.RunWithWorld(destWorldSno, world =>
+					{
+						if (!player.IsTravelling(travel)) return;
+						if (world == null)
+						{
+							Logger.Warn("Portal's destination world does not exist (WorldSNO = {0})", (int)destWorldSno);
+							return;
+						}
 
-			if (startingPoint == null)
-				startingPoint = GetSmartStartingPoint(world);
-
-			if (startingPoint != null)
-			{
-
-				player.ShowConfirmation(DynamicID(player), (() => {
-					player.StartCasting(150, new Action(() => {
-						if (world == World)
-							player.Teleport(startingPoint.Position);
+						var startingPoint = world.GetStartingPointById(destStartTag) ?? GetSmartStartingPoint(world);
+						if (startingPoint != null)
+						{
+							if (world == sourceWorld)
+								player.Teleport(startingPoint.Position);
+							else
+								player.ChangeWorld(world, startingPoint);
+						}
 						else
-							player.ChangeWorld(world, startingPoint);
-					}));
+							Logger.Warn("Portal's tagged starting point does not exist (Tag = {0})", destStartTag);
+					});
 				}));
-
-			}
-			else
-				Logger.Warn("Portal's tagged starting point does not exist (Tag = {0})", Destination.StartingPointActorTag);
+			}));
 		}
 	}
 }

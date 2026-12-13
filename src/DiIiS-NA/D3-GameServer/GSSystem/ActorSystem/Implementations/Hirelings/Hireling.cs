@@ -288,13 +288,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 
 		public void Update(int tickCounter)
 		{
-			if (Brain == null)
+			if (Brain == null || World == null)
 				return;
 
 			if (!Dead)
 				Brain.Update(tickCounter);
 
-			if (World.Game.TickCounter % 30 == 0 && !Dead)
+			if (World == null || Dead)
+				return;
+
+			if (World.Game.TickCounter % 30 == 0)
 			{
 				float tickSeconds = 1f / 60f * (World.Game.TickCounter - _lastResourceUpdateTick);
 				_lastResourceUpdateTick = World.Game.TickCounter;

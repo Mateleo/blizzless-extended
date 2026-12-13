@@ -123,6 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			//baseMessage.ActorId = (int)this.Target.DynamicID;
 			baseMessage.StartPosition = _startPosition;
 			baseMessage.TargetPosition = Velocity;
+			baseMessage.SinusData ??= new MessageSystem.Message.Fields.DPathSinData();
 
 			Target.World.BroadcastIfRevealed(plr => { baseMessage.DynamicId = Target.DynamicID(plr); return baseMessage; }, Target);
 		}

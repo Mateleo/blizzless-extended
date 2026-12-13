@@ -1,5 +1,6 @@
 ﻿using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.GeneratorsSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
@@ -20,25 +21,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			//MonsterAffixGenerator.Generate(this, this.World.Game.Difficulty + 1);
 		}
 
-		protected override bool OnReveal(Player player)
+		internal override RareMonsterNamesMessage CreateRareNamesMessage(Player player) => new RareMonsterNamesMessage()
 		{
-			if (!base.OnReveal(player)) return false;
-
-			var affixGbids = new int[8] { -1, -1, -1, -1, -1, -1, -1, -1 };
-			for (int i = 0; i < AffixList.Count - 1; i++)
-			{
-				affixGbids[i] = AffixList[i].AffixGbid;
-			}
-
-			player.InGameClient.SendMessage(new RareMonsterNamesMessage()
-			{
-				ann = DynamicID(player),
-				RareNames = new int[2] { -1, -1 },
-				MonsterAffixes = affixGbids
-			});
-
-			return true;
-		}
+			ann = DynamicID(player),
+			RareNames = new int[2] { -1, -1 },
+			MonsterAffixes = MonsterAffixGenerator.BuildRareMonsterAffixesArray(this)
+		};
 
 		public override int Quality
 		{

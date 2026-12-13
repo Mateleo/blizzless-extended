@@ -38,6 +38,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public override ActorType ActorType => ActorType.Monster;
 		public TickTimer DestroyTimer { get; }
 
+		/// <summary>An Illusionist copy: it dies like any monster but grants no loot, experience, elite kill or rift progress.</summary>
+		public bool IsIllusion { get; set; }
+
 		private int _adjustedPlayers = 1;
 		private object _adjustLock = new object();
 		/// <summary>Solo, unscaled maximum hit points; party scaling multiplies this.</summary>
@@ -384,12 +387,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
+		internal virtual MessageSystem.Message.Definitions.Misc.RareMonsterNamesMessage CreateRareNamesMessage(Player player) => null;
+
 		protected override bool OnReveal(Player player)
 		{
 			if (!base.OnReveal(player))
 				return false;
 
 			UpdatePartyScaling(player.World.Game.Players.Count);
+			var rareNames = CreateRareNamesMessage(player);
+			if (rareNames != null)
+				player.InGameClient.SendMessage(rareNames);
 			return true;
 		}
 

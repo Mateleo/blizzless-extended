@@ -73,6 +73,7 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 					return false;
 
 				var account = GetAccountByEmail(email);
+				if (account == null) return false;
 				account.DBAccount.DiscordTag = discordTag;
 				account.DBAccount.DiscordId = discordId;
 				DBSessions.SessionUpdate(account.DBAccount);
@@ -128,27 +129,40 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 
 		public static Account GetAccountByEmail(string email)
 		{
-			if (LoadedAccounts.Any(a => a.Value.Email.ToLower() == email.ToLower()))
-				return LoadedAccounts[LoadedAccounts.Single(a => a.Value.Email.ToLower() == email.ToLower()).Key];
-			else
+			if (string.IsNullOrWhiteSpace(email))
+				return null;
+
+			Account cached = null;
+			foreach (var pair in LoadedAccounts)
+			{
+				if (!string.Equals(pair.Value?.Email, email, StringComparison.OrdinalIgnoreCase))
+					continue;
+				if (cached == null)
+					cached = pair.Value;
+				else
+				{
+					Logger.Warn("Multiple loaded accounts match email {0}; using id {1}.", email, cached.PersistentID);
+					break;
+				}
+			}
+			if (cached != null)
+				return cached;
+
 			{
 				var lowerEmail = email.ToLower();
 				// QueryOver cannot translate ToLower(); the LINQ provider can.
 				using var session = DiIiS_NA.Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
 				List<DBAccount> dbAcc = session.Query<DBAccount>().Where(dba => dba.Email.ToLower() == lowerEmail).ToList();
-				if (dbAcc.Count == 0)
+				if (dbAcc.Count == 0 || dbAcc[0] == null)
 				{
 					Logger.Warn($"DBAccount is null from email {email}!");
 					return null;
 				}
-				if (dbAcc.First() == null)
-				{
-					Logger.Warn($"DBAccount is null from email {email}!");
-					return null;
-				}
+				if (dbAcc.Count > 1)
+					Logger.Warn("Multiple DBAccounts ({0}) match email {1}; using id {2}.", dbAcc.Count, email, dbAcc[0].Id);
 
-				Logger.MethodTrace($"id - {dbAcc.First().Id}");
-				return GetDatabaseAccountByPersistentID(dbAcc.First());
+				Logger.MethodTrace($"id - {dbAcc[0].Id}");
+				return GetDatabaseAccountByPersistentID(dbAcc[0]);
 			}
 		}
 
@@ -164,6 +178,8 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 
 		public static Account GetAccountByBattletag(string battletag)
 		{
+			if (string.IsNullOrWhiteSpace(battletag))
+				return null;
 			// Accept the plain Name#1234 identifier and defensively strip any display markup the
 			// client echoed back from the Add Friend dialog (#113).
 			string[] tagparts = StripBattleTagMarkup(battletag).Split(new[] { '#' }, StringSplitOptions.RemoveEmptyEntries);
@@ -182,28 +198,27 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			}
 			//else
 			//Logger.Debug("GetAccountByBattletag \"{0}\"", battletag);
-			return GetDatabaseAccountByPersistentID(dbAcc.First());
+			return GetDatabaseAccountByPersistentID(dbAcc[0]);
 		}
 
 		public static Account GetAccountByName(string btname) //pretty bad to use it
 		{
+			if (string.IsNullOrWhiteSpace(btname))
+				return null;
 			List<DBAccount> dbAcc = DBSessions.SessionQueryWhere<DBAccount>(dba => dba.BattleTagName == btname);
 			if (dbAcc.Count == 0)
 			{
 				Logger.Warn("$[olive]$GetAccountByName(\"{0}\")$[/]$: DBAccount is null!", btname);
 				return null;
 			}
-			return GetDatabaseAccountByPersistentID(dbAcc.First());
+			return GetDatabaseAccountByPersistentID(dbAcc[0]);
 		}
 
 		public static Account GetAccountByPersistentID(ulong persistentId)
 		{
-			if (LoadedAccounts.ContainsKey(persistentId))
-				return LoadedAccounts[persistentId];
-			else
-			{
-				return GetDatabaseAccountByPersistentID(DBSessions.SessionGet<DBAccount>(persistentId));
-			}
+			if (LoadedAccounts.TryGetValue(persistentId, out var account))
+				return account;
+			return GetDatabaseAccountByPersistentID(DBSessions.SessionGet<DBAccount>(persistentId));
 		}
 
 		public static Account GetDatabaseAccountByPersistentID(DBAccount dbAccount)
@@ -294,9 +309,23 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			if (string.IsNullOrEmpty(ticket))
 				return null;
 
-			var matches = DBSessions.SessionQueryWhere<DBAccount>(dba => dba.SaltedTicket == ticket);
-			if (matches.Count != 1)
+			// The ticket is "<password> asa <address>". Accounts made before addresses were stored in lower case keep
+			// the address as typed then: match the address in any case, the password exactly.
+			var separator = ticket.IndexOf(" asa ", StringComparison.Ordinal);
+			if (separator < 0)
 				return null;
+			var password = ticket[..separator];
+			var lowerTicket = ticket.ToLowerInvariant();
+			List<DBAccount> matches;
+			using (var session = DiIiS_NA.Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession())
+				matches = session.Query<DBAccount>().Where(dba => dba.SaltedTicket.ToLower() == lowerTicket).ToList()
+					.Where(dba => dba.SaltedTicket.StartsWith(password + " asa ", StringComparison.Ordinal)).ToList();
+			if (matches.Count != 1)
+			{
+				if (matches.Count > 1)
+					Logger.Warn("{0} accounts share the login of {1}; refusing it.", matches.Count, ticket[(separator + 5)..]);
+				return null;
+			}
 
 			var dbAccount = matches[0];
 			if (LoadedAccounts.TryGetValue(dbAccount.Id, out var account) && account.SaltedTicket == ticket)

@@ -1,6 +1,7 @@
 ﻿using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
+using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using System;
 using System.Collections.Generic;
@@ -38,6 +39,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		public override bool Apply()
 		{
+			if (Target == null || Target.Attributes[GameAttributes.Immune_To_Knockback] || Target.Attributes[GameAttributes.Immunity])
+				return false;
+
 			Vector3D destination = _destination ?? PowerMath.TranslateDirection2D(User.Position, Target.Position,
 																   _magnitude < 0f ? User.Position : Target.Position,
 																   (float)Math.Sqrt(Math.Abs(_magnitude)));

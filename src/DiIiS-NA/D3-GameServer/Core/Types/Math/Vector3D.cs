@@ -128,7 +128,7 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			return dist < distanceMax && dist > distanceMin;
 		}
 
-		private static Random rand = new Random();
+		private static Random rand => Random.Shared;
 
 		public Vector3D Around(float radius)
 		{

@@ -31,25 +31,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		}
 
-		protected override bool OnReveal(Player player)
+		internal override RareMonsterNamesMessage CreateRareNamesMessage(Player player) => new RareMonsterNamesMessage()
 		{
-			if (!base.OnReveal(player)) return false;
-
-			var affixGbids = new int[8] { -1, -1, -1, -1, -1, -1, -1, -1 };
-			for (int i = 0; i < AffixList.Count - 1; i++)
-			{
-				affixGbids[i] = AffixList[i].AffixGbid;
-			}
-			
-			player.InGameClient.SendMessage(new RareMonsterNamesMessage()
-			{
-				ann = DynamicID(player),
-				RareNames = new int[2] { NamePrefix, NameSuffix },
-				MonsterAffixes = affixGbids
-			});
-			
-			return true;
-		}
+			ann = DynamicID(player),
+			RareNames = new int[2] { NamePrefix, NameSuffix },
+			MonsterAffixes = MonsterAffixGenerator.BuildRareMonsterAffixesArray(this)
+		};
 
 		public override int Quality
 		{

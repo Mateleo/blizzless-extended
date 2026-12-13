@@ -44,6 +44,8 @@ public static class OfflineBattleClient
 
         /// <summary>Every server-to-client BGS notification recorded by this client.</summary>
         public readonly ConcurrentQueue<(string Method, IMessage Message)> Notifications = new();
+        /// <summary>Error codes of every AuthenticationListener.OnLogonComplete sent to this client (0: logged in).</summary>
+        public readonly ConcurrentQueue<uint> LogonResults = new();
 
         public RecordingBattleClient(ISocketChannel channel) : base(channel, null) { }
 
@@ -73,6 +75,7 @@ public static class OfflineBattleClient
             Notifications.Enqueue((method.Name, request));
             if (request is MatchmakingResultNotification result) MatchmakingResults.Enqueue(result.Result);
             try { done?.Invoke(responsePrototype); } catch { }
+            if (request is bgs.protocol.authentication.v1.LogonResult logon) LogonResults.Enqueue(logon.ErrorCode);
         }
     }
 
@@ -84,6 +87,22 @@ public static class OfflineBattleClient
         {
             if (targetMethod.Name is "get_Active" or "get_Open") return Active;
             var t = targetMethod.ReturnType;
+            if (t == typeof(void)) return null;
+            if (t == typeof(Task)) return Task.CompletedTask;
+            return t.IsValueType ? Activator.CreateInstance(t) : null;
+        }
+    }
+
+    /// <summary>A channel handler context whose channel is a <see cref="NullChannel"/>: responses written to it vanish.</summary>
+    public class NullContext : DispatchProxy
+    {
+        static readonly DotNetty.Transport.Channels.IChannel Channel =
+            DispatchProxy.Create<DotNetty.Transport.Channels.IChannel, NullChannel>();
+
+        protected override object Invoke(MethodInfo targetMethod, object[] args)
+        {
+            var t = targetMethod.ReturnType;
+            if (t == typeof(DotNetty.Transport.Channels.IChannel)) return Channel;
             if (t == typeof(void)) return null;
             if (t == typeof(Task)) return Task.CompletedTask;
             return t.IsValueType ? Activator.CreateInstance(t) : null;

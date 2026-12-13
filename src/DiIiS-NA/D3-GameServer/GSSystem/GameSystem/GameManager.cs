@@ -6,6 +6,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -17,7 +18,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 	public static class GameManager
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
-		public static readonly Dictionary<int, Game> Games = new Dictionary<int, Game>();
+		public static readonly ConcurrentDictionary<int, Game> Games = new();
 
 		public static Game CreateGame(int gameId, int initialLevel)
 		{
@@ -25,18 +26,21 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				return createdGame;
 
 			var game = new Game(gameId, initialLevel);
-			Games.Add(gameId, game);
+			Games.TryAdd(gameId, game);
 			return game;
 		}
 
 		public static Game GetGameById(int gameId)
 		{
-			return !Games.ContainsKey(gameId) ? null : Games[gameId];
+			return !Games.TryGetValue(gameId, out var game) ? null : game;
 		}
 
 		public static int GetIdByGame(Game game)
 		{
-			return !Games.ContainsValue(game) ? -1 : Games.Keys.First(g => Games[g] == game);
+			foreach (var pair in Games)
+				if (pair.Value == game)
+					return pair.Key;
+			return -1;
 		}
 
 		public static void RemovePlayerFromGame(GameClient gameClient)
@@ -82,71 +86,74 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                 if (game != null)
                 {
                     var gameId = game.GameId;
-                    if (!Games.ContainsKey(gameId))
+                    lock (game.UpdateLock)
                     {
-                        Logger.Trace("RemovePlayerFromGame() game {0} is already closed; the logout was still answered.", gameId);
-                        return;
-                    }
-
-                    if (!game.Players.ContainsKey(gameClient))
-                    {
-                        Logger.Trace("RemovePlayerFromGame() player ({0}) already left game {1}; the repeated logout was still answered.",
-                            gameClient.Player.Toon.Name, gameId);
-                        return;
-                    }
-
-                    Player p = null;
-                    if (!game.Players.TryRemove(gameClient, out p))
-                    {
-                        Logger.Error("Can't remove player ({0}) from game with id: {1}", gameClient.Player.Toon.Name,
-                            gameId);
-                        return;
-                    }
-
-                    // Party members read this to tell whether they can rejoin the game (#123).
-                    gameClient.BnetClient?.Account?.GameAccount?.LeaveGameSession((ulong)gameId);
-
-                    if (p != null)
-                    {
-
-                        //TODO: Move this inside player OnLeave event
-                        var toon = p.Toon;
-                        toon.TimePlayed += (int)(DateTime.UtcNow.ToUnixTime() - toon.LoginTime);
-                        toon.ExperienceNext = p.ExperienceNext;
-
-                        ClientSystem.GameServer.GSBackend.PlayerLeft(gameId);
-
-                        if (p.InGameClient != null)
+                        if (!Games.ContainsKey(gameId) || !game.Working)
                         {
-                            var minions = p.Followers.Keys.ToList();
-                            foreach (var minion in minions)
-                                p.DestroyFollowerById(minion);
-                            p.World.Leave(p);
+                            Logger.Trace("RemovePlayerFromGame() game {0} is already closed; the logout was still answered.", gameId);
+                            return;
                         }
 
-                        if (gameClient.BnetClient != null)
+                        if (!game.Players.ContainsKey(gameClient))
                         {
-                            gameClient.BnetClient.Account.GameAccount.ScreenStatus = D3.PartyMessage.ScreenStatus
-                                .CreateBuilder().SetScreen(1).SetStatus(0).Build();
-                            gameClient.BnetClient.Account.GameAccount.NotifyUpdate();
-
+                            Logger.Trace("RemovePlayerFromGame() player ({0}) already left game {1}; the repeated logout was still answered.",
+                                gameClient.Player.Toon.Name, gameId);
+                            return;
                         }
-                        else
+
+                        Player p = null;
+                        if (!game.Players.TryRemove(gameClient, out p))
                         {
-                            try
+                            Logger.Error("Can't remove player ({0}) from game with id: {1}", gameClient.Player.Toon.Name,
+                                gameId);
+                            return;
+                        }
+
+                        // Party members read this to tell whether they can rejoin the game (#123).
+                        gameClient.BnetClient?.Account?.GameAccount?.LeaveGameSession((ulong)gameId);
+
+                        if (p != null)
+                        {
+
+                            //TODO: Move this inside player OnLeave event
+                            var toon = p.Toon;
+                            toon.TimePlayed += (int)(DateTime.UtcNow.ToUnixTime() - toon.LoginTime);
+                            toon.ExperienceNext = p.ExperienceNext;
+
+                            ClientSystem.GameServer.GSBackend.PlayerLeft(gameId);
+
+                            if (p.InGameClient != null)
                             {
-                                ClientSystem.GameServer.GSBackend.UpdateClient(toon.GameAccount.PersistentID,
-                                    toon.Level, 1);
+                                var minions = p.Followers.Keys.ToList();
+                                foreach (var minion in minions)
+                                    p.DestroyFollowerById(minion);
+                                p.World?.Leave(p);
                             }
-                            catch
+
+                            if (gameClient.BnetClient != null)
                             {
-                                Logger.Warn("Exception on RemovePlayerFromGame()");
+                                gameClient.BnetClient.Account.GameAccount.ScreenStatus = D3.PartyMessage.ScreenStatus
+                                    .CreateBuilder().SetScreen(1).SetStatus(0).Build();
+                                gameClient.BnetClient.Account.GameAccount.NotifyUpdate();
+
+                            }
+                            else
+                            {
+                                try
+                                {
+                                    ClientSystem.GameServer.GSBackend.UpdateClient(toon.GameAccount.PersistentID,
+                                        toon.Level, 1);
+                                }
+                                catch
+                                {
+                                    Logger.Warn("Exception on RemovePlayerFromGame()");
+                                }
                             }
                         }
-                    }
 
-                    // The party shrank: monsters scale back down and keep their injuries.
-                    game.UpdatePartyScaling();
+                        // The party shrank: monsters scale back down and keep their injuries.
+                        game.UpdatePartyScaling();
+                    }
                 }
                 else
                 {

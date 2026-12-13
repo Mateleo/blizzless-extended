@@ -137,6 +137,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 		private bool _DoCriticalHit(Actor user, Actor target, float chcBonus = 0f)
 		{
+			if (target?.World == null || user == null) return false;
 			if (target.Attributes[GameAttributes.Ignores_Critical_Hits]) return false;
 
 			//Monk -> Exploding Palm
