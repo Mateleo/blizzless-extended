@@ -3515,7 +3515,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             if (PreviousLevelArea != scene.Specification.SNOLevelAreas[0])
             {
                 PreviousLevelArea = scene.Specification.SNOLevelAreas[0];
-                World.Game.WorldGenerator.CheckLevelArea(World, PreviousLevelArea);
+                World.Game.WorldGenerator.CheckLevelArea(World, PreviousLevelArea, Position);
                 if (InGameClient.Game.TickCounter % 600 == 0)
                     CheckLevelAreaCriteria(PreviousLevelArea);
             }

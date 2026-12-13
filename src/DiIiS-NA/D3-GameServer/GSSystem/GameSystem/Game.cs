@@ -600,6 +600,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 								Logger.WarnException(e, "tick action exception: ");
 							}
 						}
+						WorldGenerator?.PopulatePendingLayouts(TimeSpan.FromMilliseconds(8));
 						tickActionsMs = tickWatch.ElapsedMilliseconds - lockAcquiredMs;
 
 						foreach (var pair in _worlds.Where(pair => pair.Value.HasPlayersIn))
@@ -2265,6 +2266,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				return inFlight.GetAwaiter().GetResult();
 			return GenerateWorld(worldSno);
 		}
+
+		/// <summary>The world if it is loaded in this game, without generating it.</summary>
+		public World GetWorldIfLoaded(WorldSno worldSno) => _worlds.TryGetValue(worldSno, out var world) ? world : null;
 
 		public bool WorldExists(WorldSno worldSno)
 		{

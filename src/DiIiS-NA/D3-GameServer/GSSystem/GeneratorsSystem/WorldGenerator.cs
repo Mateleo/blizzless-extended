@@ -88,7 +88,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		private readonly object _lazyLock = new();
 		private readonly List<int> LoadedLevelAreas = new();
 
-		public void CheckLevelArea(World world, int levelAreaSNO)
+		/// <summary>Scenes of a lazy level area still to be filled with monsters, a few per tick.</summary>
+		private readonly Queue<(World World, int LevelArea, Scene Scene)> _pendingLayouts = new();
+
+		/// <summary>How far from the hero entering a lazy level area its scenes get their monsters at once.</summary>
+		private const float ImmediateLayoutRange = 60f;
+
+		public void CheckLevelArea(World world, int levelAreaSNO, Vector3D near = null)
 		{
 			if (SpawnGenerator.Spawns.ContainsKey(levelAreaSNO) && SpawnGenerator.Spawns[levelAreaSNO].LazyLoad)
 			{
@@ -99,13 +105,43 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					LoadedLevelAreas.Add(levelAreaSNO);
 					_lazyLevelAreas.TryGetValue(levelAreaSNO, out scenes);
 				}
-				// Load monsters for level area; a level area can be marked lazy without having scenes in this game
+				// Load monsters for level area; a level area can be marked lazy without having scenes in this game.
+				// Filling a whole area at once took up to half a second of one tick: the scenes around the hero are
+				// filled now, the rest by PopulatePendingLayouts over the next ticks.
 				if (scenes != null)
-					foreach (var scene in scenes)
+					foreach (var scene in near == null ? scenes : scenes.OrderBy(s => DistanceTo(s, near)).ToList())
 					{
-						LoadMonstersLayout(world, levelAreaSNO, scene);
+						if (near == null || DistanceTo(scene, near) <= ImmediateLayoutRange)
+							LoadMonstersLayout(world, levelAreaSNO, scene);
+						else
+							lock (_lazyLock)
+								_pendingLayouts.Enqueue((world, levelAreaSNO, scene));
 					}
 			}
+		}
+
+		/// <summary>Fills queued lazy scenes with monsters until <paramref name="budget"/> is spent. Called once a tick.</summary>
+		public void PopulatePendingLayouts(TimeSpan budget)
+		{
+			var start = System.Diagnostics.Stopwatch.GetTimestamp();
+			while (System.Diagnostics.Stopwatch.GetElapsedTime(start) < budget)
+			{
+				(World World, int LevelArea, Scene Scene) next;
+				lock (_lazyLock)
+					if (!_pendingLayouts.TryDequeue(out next))
+						return;
+				if (next.World.Game.GetWorldIfLoaded(next.World.SNO) != next.World)
+					continue; // the world was closed (a rift floor) or regenerated meanwhile
+				LoadMonstersLayout(next.World, next.LevelArea, next.Scene);
+			}
+		}
+
+		private static float DistanceTo(Scene scene, Vector3D point)
+		{
+			var bounds = scene.Bounds;
+			var dx = Math.Max(Math.Max(bounds.Left - point.X, 0f), point.X - bounds.Right);
+			var dy = Math.Max(Math.Max(bounds.Top - point.Y, 0f), point.Y - bounds.Bottom);
+			return MathF.Sqrt(dx * dx + dy * dy);
 		}
 
 		public World Generate(WorldSno worldSNO)
