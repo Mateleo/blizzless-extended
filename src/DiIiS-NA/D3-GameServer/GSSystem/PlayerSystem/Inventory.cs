@@ -389,6 +389,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		/// This covers moving items within the backpack, from equipment
 		/// slot to backpack and from backpack to equipment slot
 		/// </summary>
+		/// <summary>The equipment slot the real client moves a potion to when it is dropped on the potion button.</summary>
+		public const int PotionButtonSlot = 17;
+
 		public void HandleInventoryRequestMoveMessage(InventoryRequestMoveMessage request)
 		{
 			// TODO Normal inventory movement does not require setting of inv loc msg! Just Tick. /fasbat
@@ -400,6 +403,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					return;
 				else
 					item = _owner.ActiveHireling.GetItemByDynId(_owner, request.ItemID);
+			}
+
+			// The potion button: the 2.8 client drops a potion on it as a move to equipment slot 17 (no
+			// ChangeUsableItemMessage). The potion stays in the bag; the button points at it.
+			if (request.Location.EquipmentSlot == PotionButtonSlot)
+			{
+				if (Item.IsPotion(item.ItemType) && GetBackPackItems().Contains(item))
+					_owner.SetPotionButton(item);
+				return;
 			}
 
 			if (!CheckItemSlots(item, request.Location.EquipmentSlot)) return;

@@ -3242,8 +3242,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Logger.Warn("{0}: potion button set to an item it doesn't carry ({1}, GBID {2}).", Toon?.Name, message.ItemID, message.Field1);
             return;
         }
-        var gbid = message.Field1;
-        UpdateSavedSkills(row => row.PotionGBID = gbid);
+        SetPotionButton(potion);
     }
 
     /// <summary>
@@ -3251,15 +3250,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     /// queue, re-reading it there after the changes queued before. Reading it on the game thread and writing it in the
     /// background let two quick changes overwrite each other: a skill swap saved only one of its two buttons.
     /// </summary>
-    public void UpdateSavedSkills(Action<DBActiveSkills> change)
+    public void UpdateSavedSkills(Action<DBActiveSkills> change, Action then = null)
     {
         var id = Toon.PersistentID;
-        World.Game.GameDbSession.Enqueue(session =>
+        var game = World.Game;
+        game.GameDbSession.Enqueue(session =>
         {
             var row = session.Query<DBActiveSkills>().Single(s => s.DBToon.Id == id);
             change(row);
             session.Update(row);
+            if (then != null) game.EnqueueTickAction(then); // back on the game thread, once the row is written
         });
+    }
+
+    /// <summary>
+    /// Puts a potion the hero carries on the potion button: saved, then shown (the hero state carries the button).
+    /// </summary>
+    public void SetPotionButton(Item potion)
+    {
+        var gbid = potion.GBHandle.GBID;
+        UpdateSavedSkills(row => row.PotionGBID = gbid, () => { if (InGameClient != null && World != null) UpdateHeroState(); });
     }
 
     /// <summary>

@@ -67,8 +67,28 @@ internal static class UiActionChecks
         // A potion the hero doesn't carry is refused.
         bot.Client.Send(new ChangeUsableItemMessage { Id = (int)Opcodes.ChangeUsableItemMessage, ItemID = ann, Field1 = bottomless });
         Thread.Sleep(500);
-        return ok & Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID == definition.Hash,
+        ok &= Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID == definition.Hash,
             "a potion button GBID that doesn't match the item is ignored");
+
+        // The real 2.8 client drops a potion on the button as a move to equipment slot 17, not as 119.
+        var second = ItemGenerator.Items.Values.FirstOrDefault(d => d.Hash != bottomless && d.Hash != definition.Hash &&
+            ItemGroup.FromHash(d.ItemTypesGBID) is { } type && Item.IsPotion(type) && d.Name.StartsWith("HealthPotion"));
+        if (!Scenarios.Expect(second != null, "a second health potion")) return false;
+        var other = ItemGenerator.CreateItem(player, second);
+        player.Inventory.PickUp(other);
+        var otherAnn = Reveal(s, player, other);
+        var mark = bot.Client.MarkInbox();
+        bot.Client.Send(new InventoryRequestMoveMessage
+        {
+            Id = (int)Opcodes.InventoryRequestMoveMessage, ItemID = otherAnn,
+            Location = new InvLoc { OwnerID = 0, EquipmentSlot = Inventory.PotionButtonSlot },
+        });
+        ok &= Scenarios.Expect(s.WaitUntil(() => player.Toon.DbActiveSkills.PotionGBID == second.Hash, Wait),
+            $"dropping {second.Name} on the button (move to slot 17) saves it ({player.Toon.DbActiveSkills.PotionGBID})");
+        ok &= Scenarios.Expect(bot.Client.WaitFor<HeroStateMessage>(m => bot.Client.MessagesAfter(mark).Contains(m) &&
+                m.State.PlayerSavedData.HotBarButton.ItemGBId == second.Hash && m.State.PlayerSavedData.HotBarButton.ItemAnn == (int)otherAnn, Wait) != null,
+            "and the client is shown it on the button");
+        return ok & Scenarios.Expect(player.Inventory.GetBackPackItems().Contains(other), "the potion stays in the bag");
     }
 
     /// <summary>Skills panel: dragging skill 0 onto button 1 (542) swaps them, runes included, and saves it.</summary>
