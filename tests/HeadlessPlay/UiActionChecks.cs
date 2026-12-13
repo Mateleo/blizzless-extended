@@ -1,0 +1,249 @@
+using System.Reflection;
+using DiIiS_NA.Core.Helpers.Hash;
+using DiIiS_NA.Core.Storage;
+using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
+using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
+
+namespace HeadlessPlay;
+
+/// <summary>
+/// Client actions that had no server handler, or a wrong one (see docs/client-message-coverage.md), each sent the
+/// way the 2.8.0 client sends it: the potion button, dragging a skill onto another button, a paragon tab's Reset,
+/// cancelling a looping cast, cosmetics on and off, and the armory's loadouts.
+/// </summary>
+internal static class UiActionChecks
+{
+    static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+
+    static uint Reveal(Session s, Player player, Item item)
+    {
+        s.WaitUntil(() => item.TryGetDynamicID(player, out _), Wait);
+        item.TryGetDynamicID(player, out var id);
+        return id;
+    }
+
+    static bool CanEquip(Inventory inventory, Item item, EquipmentSlotId slot) =>
+        (bool)typeof(Inventory).GetMethod("IsValidEquipmentRequest", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(inventory, new object[] { item, (int)slot })!;
+
+    public static bool Run(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"uia{Guid.NewGuid():N}"), act: 3000);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var ok = Potion(s);
+        ok &= SwapSkills(s);
+        ok &= ParagonReset(s);
+        ok &= CancelLoopingCast(s);
+        ok &= Cosmetics(s);
+        return ok;
+    }
+
+    /// <summary>Dragging a potion onto the potion button (119: its ANN and GBID) keeps it there across games.</summary>
+    static bool Potion(Session s)
+    {
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var bottomless = StringHashHelper.HashItemName("HealthPotionBottomless");
+        var definition = ItemGenerator.Items.Values.FirstOrDefault(d => d.Hash != bottomless &&
+            ItemGroup.FromHash(d.ItemTypesGBID) is { } type && Item.IsPotion(type) && d.Name.StartsWith("HealthPotion"));
+        if (!Scenarios.Expect(definition != null, "a health potion other than the bottomless one")) return false;
+        var potion = ItemGenerator.CreateItem(player, definition);
+        player.Inventory.PickUp(potion);
+        var ann = Reveal(s, player, potion);
+        bot.Client.Send(new ChangeUsableItemMessage { Id = (int)Opcodes.ChangeUsableItemMessage, ItemID = ann, Field1 = definition.Hash });
+        var ok = Scenarios.Expect(s.WaitUntil(() => player.Toon.DbActiveSkills.PotionGBID == definition.Hash, Wait),
+            $"the potion button saves {definition.Name} ({player.Toon.DbActiveSkills.PotionGBID})");
+        var savedData = (PlayerSavedData)typeof(Player).GetMethod("GetSavedData", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(player, null)!;
+        ok &= Scenarios.Expect(savedData.HotBarButton is { } button && button.ItemGBId == definition.Hash && button.ItemAnn == (int)ann,
+            $"the hero's saved data shows it on the potion button ({savedData.HotBarButton.ItemGBId})");
+
+        // A potion the hero doesn't carry is refused.
+        bot.Client.Send(new ChangeUsableItemMessage { Id = (int)Opcodes.ChangeUsableItemMessage, ItemID = ann, Field1 = bottomless });
+        Thread.Sleep(500);
+        return ok & Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID == definition.Hash,
+            "a potion button GBID that doesn't match the item is ignored");
+    }
+
+    /// <summary>Skills panel: dragging skill 0 onto button 1 (542) swaps them, runes included, and saves it.</summary>
+    static bool SwapSkills(Session s)
+    {
+        var player = s.Bot0.Player;
+        var skills = player.SkillSet.ActiveSkills;
+        var (a, b) = ((skills[0].snoSkill, skills[0].snoRune), (skills[1].snoSkill, skills[1].snoRune));
+        if (!Scenarios.Expect(a.snoSkill != -1, $"the hero has a skill on button 0 ({a.snoSkill})")) return false;
+        s.Bot0.Client.Send(new SwapSkillsMessage { Id = (int)Opcodes.SwapSkillsMessage, SkillIndex = 0, SkillIndex1 = 1 });
+        var ok = Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill == b.snoSkill && skills[1].snoSkill == a.snoSkill &&
+                skills[1].snoRune == a.snoRune, Wait),
+            $"buttons 0 and 1 swapped ({skills[0].snoSkill}/{skills[1].snoSkill}, was {a.snoSkill}/{b.snoSkill})");
+        DBActiveSkills db = null;
+        ok &= Scenarios.Expect(s.WaitUntil(() => (db = player.Toon.DbActiveSkills).Skill0 == b.snoSkill && db.Skill1 == a.snoSkill && db.Rune1 == a.snoRune, Wait),
+            $"the swap is saved (Skill0 {db.Skill0}, Skill1 {db.Skill1}, Rune1 {db.Rune1})");
+        s.Bot0.Client.Send(new SwapSkillsMessage { Id = (int)Opcodes.SwapSkillsMessage, SkillIndex = 1, SkillIndex1 = 0 });
+        return ok & Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill == a.snoSkill && skills[1].snoSkill == b.snoSkill, Wait),
+            "swapping back restores the buttons");
+    }
+
+    /// <summary>Paragon panel -> Reset (461) refunds only the tab it is sent for.</summary>
+    static bool ParagonReset(Session s)
+    {
+        var player = s.Bot0.Player;
+        var field = typeof(Player).GetField("ParagonBonuses", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var bonuses = (ushort[])field.GetValue(player)!;
+        bonuses[0] = 5;  // Core
+        bonuses[4] = 7;  // Offense
+        bonuses[8] = 3;  // Defense
+        s.Bot0.Client.Send(new ResetParagonPointsMessage { Field0 = 1 });
+        var id = player.Toon.PersistentID;
+        var ok = Scenarios.Expect(s.WaitUntil(() => bonuses[4] == 0, Wait) && bonuses[0] == 5 && bonuses[8] == 3,
+            $"Reset on the Offense tab clears only Offense (Core {bonuses[0]}, Offense {bonuses[4]}, Defense {bonuses[8]})");
+        var saved = DBSessions.SessionGet<DBToon>(id)?.ParagonBonuses;
+        return ok & Scenarios.Expect(saved != null && saved[0] == 5 && saved[4] == 0 && saved[8] == 3,
+            $"and the hero's saved points match ({(saved == null ? "none" : string.Join(",", saved.Take(12)))})");
+    }
+
+    /// <summary>Clicking away during a looping cast (89, e.g. the town portal) stops it: the cast's result never runs.</summary>
+    static bool CancelLoopingCast(Session s)
+    {
+        var player = s.Bot0.Player;
+        var finished = false;
+        player.StartCasting(60 * 5, () => finished = true);
+        s.Bot0.Client.Send(new DWordDataMessage { Id = (int)Opcodes.CancelLoopingSkillMessage, Field0 = -1 });
+        var ok = Scenarios.Expect(s.WaitUntil(() => !player.IsCasting, Wait), "the cast stops");
+        Thread.Sleep(6000);
+        return ok & Scenarios.Expect(!finished, "and its result never runs");
+    }
+
+    /// <summary>Appearance: wings, pennant, pet and frame (518, the cosmetic's GBID), then off again (519, the slot).</summary>
+    static bool Cosmetics(Session s)
+    {
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var id = player.Toon.PersistentID;
+        var ok = true;
+        int[] Saved() { var t = DBSessions.SessionGet<DBToon>(id); return new[] { t.Cosmetic1, t.Cosmetic2, t.Cosmetic3, t.Cosmetic4 }; }
+
+        for (var slot = 1; slot <= 4; slot++)
+        {
+            var gbid = ItemGenerator.Items.Keys.FirstOrDefault(g => Player.CosmeticSlot(g) == slot);
+            if (!(ok &= Scenarios.Expect(gbid != 0, $"a cosmetic for slot {slot}"))) continue;
+            var mark = bot.Client.MarkInbox();
+            bot.Client.Send(new SwitchCosmeticMessage { Id = (int)Opcodes.SwitchCosmeticMessage, Field0 = gbid });
+            ok &= Scenarios.Expect(s.WaitUntil(() => Saved()[slot - 1] == gbid, Wait),
+                $"slot {slot}: {ItemGenerator.GetItemDefinition(gbid).Name} is worn and saved ({string.Join(",", Saved())})");
+            ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<VisualInventoryMessage>()
+                    .Any(m => m.EquipmentList.CosmeticEquipment[slot - 1].GbId == gbid), Wait),
+                $"slot {slot}: the hero's visual inventory shows it");
+            ok &= Scenarios.Expect(player.Toon.HeroVisualEquipmentField.Value.CosmeticItemList.Any(c => c.Gbid == gbid),
+                $"slot {slot}: the hero's battle.net appearance shows it");
+        }
+
+        var before = Saved();
+        bot.Client.Send(new IntDataMessage(Opcodes.RemoveCosmeticMessage) { Field0 = 1 });
+        bot.Client.Send(new IntDataMessage(Opcodes.RemoveCosmeticMessage) { Field0 = 4 });
+        return ok & Scenarios.Expect(s.WaitUntil(() => Saved() is var c && c[0] == -1 && c[3] == -1 && c[1] == before[1] && c[2] == before[2], Wait),
+            $"removing the wings and the frame takes off only those ({string.Join(",", Saved())})");
+    }
+
+    /// <summary>
+    /// The armory: Save the current gear, skills and passives (531), Rename (535), change the tab icon (534), Equip
+    /// (530) after changing gear and skills, Clear (532), each saved on the hero and answered with the loadout (537),
+    /// the tab icon of an empty one (539) or the equip result (541).
+    /// </summary>
+    public static bool Armory(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"arm{Guid.NewGuid():N}"), act: 3000);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var inv = player.Inventory;
+        var id = player.Toon.PersistentID;
+
+        var ok = Scenarios.Expect(bot.Client.Inbox.OfType<PlayerLoadoutTabIconMessage>()
+                .Where(m => m.Id == (int)Opcodes.PlayerLoadoutTabIconMessage1).Select(m => m.Field0).Distinct().Count() == 10,
+            "joining sends the ten loadout tabs");
+
+        D3.Hero.Loadout SavedLoadout(int index)
+        {
+            var bytes = DBSessions.SessionGet<DBToon>(id)?.EquipmentManager;
+            if (bytes == null) return null;
+            var data = D3.Hero.EquipmentManagerData.ParseFrom(bytes);
+            return index < data.LoadoutsCount ? data.GetLoadouts(index) : null;
+        }
+
+        var weapon = inv.GetEquippedItems().FirstOrDefault(i => i.EquipmentSlot == (int)EquipmentSlotId.Main_Hand);
+        if (!Scenarios.Expect(weapon?.DBInventory != null, $"the hero wears a saved main-hand weapon ({weapon?.ItemDefinition.Name})")) return false;
+        var skills = player.SkillSet.ActiveSkills;
+        var skill0 = skills[0].snoSkill;
+
+        // Save
+        var mark = bot.Client.MarkInbox();
+        bot.Client.Send(new PlayerLoadoutSaveMessage { Id = (int)Opcodes.PlayerLoadoutSaveMessage, Field0 = 2, Name = "Alpha" });
+        ok &= Scenarios.Expect(s.WaitUntil(() => SavedLoadout(2)?.Name == "Alpha", Wait), "Save stores loadout 2 \"Alpha\" on the hero");
+        var saved = SavedLoadout(2);
+        ok &= Scenarios.Expect(saved != null && saved.EquippedItemsCount == 13 &&
+                saved.GetEquippedItems((int)EquipmentSlotId.Main_Hand - 1).ItemIdLow == (long)weapon.DBInventory.Id &&
+                saved.GetActiveSkills(0).SnoSkill == skill0 && saved.SnoTraitsCount == 4,
+            $"with the worn weapon (item {weapon.DBInventory.Id}) and skill {skill0}");
+        var data = bot.Client.WaitFor<PlayerLoadoutDataMessage>(m => bot.Client.MessagesAfter(mark).Contains(m) && m.LoadoutIndex == 2, Wait);
+        var weaponAnn = Reveal(s, player, weapon);
+        ok &= Scenarios.Expect(data is { Name: "Alpha" } && data.Equipment[(int)EquipmentSlotId.Main_Hand - 1].annItem == (int)weaponAnn &&
+                data.ActiveSkills[0].Field0 == skill0,
+            $"and the client gets the loadout with the weapon's ANN {weaponAnn:X} ({data?.Equipment[3].annItem:X})");
+
+        // Rename, tab icon
+        bot.Client.Send(new PlayerLoadoutSaveMessage { Id = (int)Opcodes.PlayerLoadoutRenameMessage, Field0 = 2, Name = "Gamma" });
+        ok &= Scenarios.Expect(s.WaitUntil(() => SavedLoadout(2)?.Name == "Gamma", Wait), "Rename saves the new name");
+        bot.Client.Send(new PlayerLoadoutTabIconMessage(Opcodes.PlayerLoadoutTabIconMessage) { Field0 = 2, TabIcon = 7 });
+        ok &= Scenarios.Expect(s.WaitUntil(() => SavedLoadout(2)?.TabIcon == 7, Wait), "the tab icon is saved");
+
+        // Change the weapon and skill 0, then Equip puts the loadout's back.
+        var other = Enumerable.Range(0, 500).Select(_ => ItemGenerator.GenerateRandomEquip(player, 10, 3, 4, ownerClass: player.Toon.Class, canBeUnidentified: false))
+            .FirstOrDefault(i => i != null && Item.IsWeapon(i.ItemType) && !Item.Is2H(i.ItemType) && !Item.IsOffhand(i.ItemType) &&
+                CanEquip(inv, i, EquipmentSlotId.Main_Hand));
+        if (!Scenarios.Expect(other != null, "a second one-handed weapon")) return false;
+        inv.PickUp(other);
+        var otherAnn = Reveal(s, player, other);
+        bot.Client.Send(new InventoryRequestMoveMessage
+        {
+            Id = (int)Opcodes.InventoryRequestMoveMessage, ItemID = otherAnn,
+            Location = new InvLoc { OwnerID = player.DynamicID(player), EquipmentSlot = (int)EquipmentSlotId.Main_Hand },
+        });
+        ok &= Scenarios.Expect(s.WaitUntil(() => other.EquipmentSlot == (int)EquipmentSlotId.Main_Hand, Wait), "another weapon is equipped");
+        bot.Client.Send(new SwapSkillsMessage { Id = (int)Opcodes.SwapSkillsMessage, SkillIndex = 0, SkillIndex1 = 1 });
+        ok &= Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill != skill0, Wait), "and skill 0 moved away");
+
+        mark = bot.Client.MarkInbox();
+        bot.Client.Send(new IntDataMessage(Opcodes.PlayerLoadoutEquipMessage) { Field0 = 2 });
+        ok &= Scenarios.Expect(s.WaitUntil(() => weapon.EquipmentSlot == (int)EquipmentSlotId.Main_Hand, Wait) &&
+                inv.GetBackPackItems().Contains(other),
+            $"Equip puts the saved weapon back on (worn: {inv.GetEquippedItems().FirstOrDefault(i => i.EquipmentSlot == 4)?.ItemDefinition.Name})");
+        ok &= Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill == skill0 && player.Toon.DbActiveSkills.Skill0 == skill0, Wait),
+            $"and skill {skill0} on button 0 ({skills[0].snoSkill})");
+        var result = bot.Client.WaitFor<PlayerLoadoutEquipResultsMessage>(m => bot.Client.MessagesAfter(mark).Contains(m), Wait);
+        otherAnn = Reveal(s, player, other);
+        ok &= Scenarios.Expect(result != null && result.RemovedItemANNs.Contains((int)otherAnn),
+            $"the equip result lists the weapon taken off ({(result == null ? "none" : string.Join(",", result.RemovedItemANNs.Select(a => a.ToString("X"))))})");
+
+        // Clear keeps the tab icon and tells the client the loadout is empty.
+        mark = bot.Client.MarkInbox();
+        bot.Client.Send(new IntDataMessage(Opcodes.PlayerLoadoutClearMessage) { Field0 = 2 });
+        ok &= Scenarios.Expect(s.WaitUntil(() => SavedLoadout(2) is { HasName: false, TabIcon: 7 }, Wait), "Clear empties the loadout and keeps its icon");
+        ok &= Scenarios.Expect(bot.Client.WaitFor<PlayerLoadoutTabIconMessage>(m => bot.Client.MessagesAfter(mark).Contains(m) &&
+                m.Id == (int)Opcodes.PlayerLoadoutTabIconMessage1 && m.Field0 == 2 && m.TabIcon == 7, Wait) != null,
+            "and the client is told the loadout is empty");
+
+        // An empty loadout equips nothing; the window-closed message is accepted.
+        bot.Client.Send(new IntDataMessage(Opcodes.PlayerLoadoutEquipMessage) { Field0 = 2 });
+        bot.Client.Send(new SimpleMessage(Opcodes.EquipmentManagerClosedMessage));
+        Thread.Sleep(500);
+        ok &= Scenarios.Expect(weapon.EquipmentSlot == (int)EquipmentSlotId.Main_Hand && bot.Client.Connected, "equipping an empty loadout changes nothing");
+        return ok;
+    }
+}

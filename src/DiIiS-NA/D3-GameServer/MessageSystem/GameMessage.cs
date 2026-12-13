@@ -100,7 +100,17 @@ namespace DiIiS_NA.GameServer.MessageSystem
 		{
 			var builder = new StringBuilder();
 			builder.AppendLine("GameMessage(0x" + Id.ToString("X4") + ") - Opcode - " + Id);
-			AsText(builder, 0);
+			// The packet dump calls this for every message before it is handled or sent. Several message classes
+			// have no text form (their AsText throws NotImplementedException); GameClient took that exception for
+			// a missing handler and dropped the message, so with packet dumps on those client actions did nothing.
+			try
+			{
+				AsText(builder, 0);
+			}
+			catch (NotImplementedException)
+			{
+				builder.AppendLine(GetType().Name + " (no text form)");
+			}
 			return builder.ToString();
 		}
 	}

@@ -115,7 +115,7 @@ namespace DiIiS_NA.GameServer.ClientSystem
 									Player?.MarkActive();
 								if (message.Id is 96 or 369 or 269)
 									message.Consumer = Consumers.Inventory;
-								if (message.Id is (int)Opcodes.TeleportToWaypoint or (int)Opcodes.GambleMessage)
+								if (message.Id is (int)Opcodes.TeleportToWaypoint or (int)Opcodes.GambleMessage or (int)Opcodes.CancelLoopingSkillMessage)
 									message.Consumer = Consumers.Player;
 								// Client requests without their own consumer (busy flag, NPC cancel, in-game achievements,
 								// ...) go to the player, who handles them or logs that nothing answers that button.

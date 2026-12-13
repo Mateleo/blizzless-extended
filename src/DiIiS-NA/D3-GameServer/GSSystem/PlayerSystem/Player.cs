@@ -123,6 +123,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     /// Skillset for the player (or actually for player's toons class).
     /// </summary>
     public SkillSet SkillSet { get; private set; }
+    /// <summary>The armory's saved loadouts.</summary>
+    public Armory Armory { get; private set; }
 
     /// <summary>
     /// The inventory of player's toon.
@@ -358,6 +360,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         HirelingScoundrelUnlocked = achievements.Any(dba => dba.AchievementId == 74987243307147);
         HirelingEnchantressUnlocked = achievements.Any(dba => dba.AchievementId == 74987243307145);
         SkillSet = new SkillSet(this, Toon.Class, Toon);
+        Armory = new Armory(this);
         GroundItems = new Dictionary<uint, Item>();
         Followers = new Dictionary<uint, ActorSno>();
         Conversations = new ConversationManager(this);
@@ -1579,9 +1582,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (message is AssignSkillMessage skillMessage) OnAssignActiveSkill(client, skillMessage);
         else if (message is AssignTraitsMessage traitsMessage) OnAssignPassiveSkills(client, traitsMessage);
         else if (message is UnassignSkillMessage unassignSkillMessage) OnUnassignActiveSkill(client, unassignSkillMessage);
+        else if (message is SwapSkillsMessage swapSkillsMessage) OnSwapSkills(swapSkillsMessage.SkillIndex, swapSkillsMessage.SkillIndex1);
         else if (message is TargetMessage targetMessage) OnObjectTargeted(client, targetMessage);
         else if (message is ACDClientTranslateMessage translateMessage) OnPlayerMovement(client, translateMessage);
         else if (message is TryWaypointMessage waypointMessage) TeleportToWaypoint(waypointMessage.nWaypoint);
+        else if (message is DWordDataMessage { Id: (int)Opcodes.CancelLoopingSkillMessage })
+        {
+            // The client stops a cast with a looping animation (town portal, banner, ...) when the player clicks
+            // elsewhere before it ends; without this the cast still finished and, e.g., the portal still opened.
+            if (IsCasting) StopCasting();
+        }
         else if (message is DWordDataMessage { Id: (int)Opcodes.TeleportToWaypoint } mapWaypointMessage)
             TeleportToWaypoint(mapWaypointMessage.Field0); // picked on the map rather than at a waypoint
         else if (message is TradeMessage tradeMessage) PlayerTrade.Handle(this, tradeMessage);
@@ -1631,6 +1641,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             DeactivateCamera(client, mode);
         else if (message is JewelUpgradeMessage upgradeMessage) JewelUpgrade(client, upgradeMessage);
         else if (message is SwitchCosmeticMessage cosmeticMessage) SwitchCosmetic(client, cosmeticMessage);
+        else if (message is IntDataMessage { Id: (int)Opcodes.RemoveCosmeticMessage } removeCosmetic) SetCosmetic(removeCosmetic.Field0, -1);
         else if (message is PlayerIndexMessage { Id: (int)Opcodes.TeleportToPlayerMessage } teleportToPlayer)
             TeleportToPlayer(teleportToPlayer.PlayerIndex);
         else if (message is PlayerIndexMessage { Id: (int)Opcodes.InspectStartMessage }) { } // the client reads the profile over bnet
@@ -1653,6 +1664,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     client.BnetClient, Google.ProtocolBuffers.ByteString.CopyFrom(achievementsRequest.Data)).ToByteArray()
             });
         else if (message is UpdateBannerMessage updateBanner) UpdateBanner(updateBanner.Data);
+        else if (Armory.Consume(message)) { }
         else Logger.Warn("Player {0}: no handler for {1} (opcode {2}).", Toon?.Name, message.GetType().Name, message.Id);
     }
 
@@ -1707,38 +1719,61 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
     }
 
+    /// <summary>
+    /// Inventory -> Appearance: picking wings, a pennant, a pet or a portrait frame (opcode 518, the cosmetic's GBID).
+    /// </summary>
     public void SwitchCosmetic(GameClient client, SwitchCosmeticMessage message)
     {
-        var Definition = ItemGenerator.GetItemDefinition(message.Field0);
-
-        ;
-        if (Definition.Name.ToLower().Contains("portrait"))
-            client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic4 = message.Field0;
-
-        var RangeCosmetic = new[]
+        var slot = CosmeticSlot(message.Field0);
+        if (slot == 0)
         {
-            D3.Hero.VisualCosmeticItem.CreateBuilder()
-                .SetGbid(client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic1).Build(), // Wings
-            D3.Hero.VisualCosmeticItem.CreateBuilder()
-                .SetGbid(client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic2).Build(), // Flag
-            D3.Hero.VisualCosmeticItem.CreateBuilder()
-                .SetGbid(client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic3).Build(), // Pet
-            D3.Hero.VisualCosmeticItem.CreateBuilder()
-                .SetGbid(client.BnetClient.Account.GameAccount.CurrentToon.Cosmetic4).Build() // Frame
+            Logger.Warn("SwitchCosmetic: {0} is not a cosmetic ({1}).", message.Field0, Toon?.Name);
+            return;
+        }
+        SetCosmetic(slot, message.Field0);
+    }
+
+    /// <summary>The hero's cosmetic slot for a cosmetic item: 1 wings, 2 pennant, 3 pet, 4 portrait frame, 0 none.</summary>
+    public static int CosmeticSlot(int gbid)
+    {
+        var definition = ItemGenerator.GetItemDefinition(gbid);
+        if (definition == null) return 0;
+        return ItemGroup.FromHash(definition.ItemTypesGBID)?.Name switch
+        {
+            "CosmeticWings" => 1,
+            "CosmeticPennant" => 2,
+            "CosmeticPet" => 3,
+            "CosmeticPortraitFrame" => 4,
+            _ => 0
         };
+    }
 
-        //RangeCosmetic[request.CosmeticItemType - 1] = D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(unchecked((int)request.Gbid)).Build();
+    /// <summary>
+    /// Wears a cosmetic in <paramref name="slot"/> (1-4, see <see cref="CosmeticSlot"/>), or takes it off with -1
+    /// (opcode 519 sends the slot when the worn cosmetic is clicked again). Saved on the hero, shown to everyone in
+    /// the game and in the hero's battle.net presence.
+    /// </summary>
+    public void SetCosmetic(int slot, int gbid)
+    {
+        switch (slot)
+        {
+            case 1: Toon.Cosmetic1 = gbid; break;
+            case 2: Toon.Cosmetic2 = gbid; break;
+            case 3: Toon.Cosmetic3 = gbid; break;
+            case 4: Toon.Cosmetic4 = gbid; break;
+            default: return;
+        }
 
-        client.BnetClient.Account.GameAccount.CurrentToon.StateChanged();
-
-        var NewVisual = D3.Hero.VisualEquipment.CreateBuilder()
-            .AddRangeVisualItem(client.BnetClient.Account.GameAccount.CurrentToon.HeroVisualEquipmentField.Value
-                .VisualItemList).AddRangeCosmeticItem(RangeCosmetic).Build();
-
-        client.BnetClient.Account.GameAccount.CurrentToon.HeroVisualEquipmentField.Value = NewVisual;
-        client.BnetClient.Account.GameAccount.ChangedFields.SetPresenceFieldValue(client.BnetClient.Account.GameAccount
-            .CurrentToon.HeroVisualEquipmentField);
-        client.BnetClient.Account.GameAccount.NotifyUpdate();
+        var visual = Toon.HeroVisualEquipmentField.Value;
+        Toon.HeroVisualEquipmentField.Value = D3.Hero.VisualEquipment.CreateBuilder()
+            .AddRangeVisualItem(visual.VisualItemList)
+            .AddRangeCosmeticItem(new[] { Toon.Cosmetic1, Toon.Cosmetic2, Toon.Cosmetic3, Toon.Cosmetic4 }
+                .Select(g => D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(g).Build()))
+            .Build();
+        Toon.StateChanged();
+        Toon.GameAccount.ChangedFields.SetPresenceFieldValue(Toon.HeroVisualEquipmentField);
+        Toon.GameAccount.NotifyUpdate();
+        Inventory.SendVisualInventory(this);
     }
 
     public void ResetParagonPoints(GameClient client, ResetParagonPointsMessage message)
@@ -2374,10 +2409,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         UpdatePercentageHP(PercHPbeforeChange);
     }
 
+    /// <summary>
+    /// Paragon panel -> Reset (opcode 461). The client sends the tab it shows (0 Core, 1 Offense, 2 Defense,
+    /// 3 Utility) and clears only that tab's points on its side, so only that category is refunded.
+    /// </summary>
     private void OnResetParagonPointsMessage(GameClient client, ResetParagonPointsMessage message)
     {
-        ParagonBonuses = new ushort[]
-            { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+        var category = message.Field0;
+        if (category < 0 || category * 4 >= ParagonBonuses.Length) return;
+        for (var i = category * 4; i < category * 4 + 4; i++)
+            ParagonBonuses[i] = 0;
         var dbToon = Toon.DbToon;
         dbToon.ParagonBonuses = ParagonBonuses;
         World.Game.GameDbSession.SessionUpdate(dbToon);
@@ -2543,6 +2584,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes.BroadcastChangedIfRevealed();
         UpdateHeroState();
         UpdatePercentageHP(PercHPbeforeChange);
+    }
+
+    /// <summary>
+    /// Skills panel: dragging a skill onto another button (left/right mouse or bar 1-4) swaps the two (opcode 542).
+    /// The client already shows the swap; keep the skills, runes and hotbar in the same order and save them.
+    /// </summary>
+    public void OnSwapSkills(int first, int second)
+    {
+        var skills = SkillSet.ActiveSkills;
+        if (first == second || first < 0 || second < 0 || first >= skills.Length || second >= skills.Length) return;
+        (skills[first].snoSkill, skills[second].snoSkill) = (skills[second].snoSkill, skills[first].snoSkill);
+        (skills[first].snoRune, skills[second].snoRune) = (skills[second].snoRune, skills[first].snoRune);
+        foreach (var index in new[] { first, second })
+        {
+            SkillSet.HotBarSkills[index].ItemAnn = skills[index].snoRune;
+            SkillSet.SwitchUpdateSkills(index, skills[index].snoSkill, skills[index].snoRune, Toon);
+        }
+        SetAttributesSkillSets();
+        Attributes.BroadcastChangedIfRevealed();
+        UpdateHeroState();
     }
 
     private void OnUnassignActiveSkill(GameClient client, UnassignSkillMessage message)
@@ -3145,11 +3206,50 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     }
 
     //*/
+    /// <summary>
+    /// Dragging a potion onto the potion button (opcode 119: the potion's ann and GBID). Only a potion the hero
+    /// carries is kept; it is saved and shown on the button again when the hero comes back.
+    /// </summary>
     private void OnEquipPotion(GameClient client, ChangeUsableItemMessage message)
     {
-        var activeSkills = Toon.DbActiveSkills;
-        activeSkills.PotionGBID = message.Field1;
-        World.Game.GameDbSession.SessionUpdate(activeSkills);
+        var potion = Inventory.GetItemByDynId(this, message.ItemID);
+        if (potion == null || !Item.IsPotion(potion.ItemType) || potion.GBHandle.GBID != message.Field1)
+        {
+            Logger.Warn("{0}: potion button set to an item it doesn't carry ({1}, GBID {2}).", Toon?.Name, message.ItemID, message.Field1);
+            return;
+        }
+        var gbid = message.Field1;
+        UpdateSavedSkills(row => row.PotionGBID = gbid);
+    }
+
+    /// <summary>
+    /// Changes the hero's saved skills row (skills, runes, passives, cube powers, potion) on the game's database
+    /// queue, re-reading it there after the changes queued before. Reading it on the game thread and writing it in the
+    /// background let two quick changes overwrite each other: a skill swap saved only one of its two buttons.
+    /// </summary>
+    public void UpdateSavedSkills(Action<DBActiveSkills> change)
+    {
+        var id = Toon.PersistentID;
+        World.Game.GameDbSession.Enqueue(session =>
+        {
+            var row = session.Query<DBActiveSkills>().Single(s => s.DBToon.Id == id);
+            change(row);
+            session.Update(row);
+        });
+    }
+
+    /// <summary>The potion button: the saved potion while the hero still carries one, else the bottomless health potion.</summary>
+    private HotbarButtonData PotionButton()
+    {
+        var gbid = Toon.DbActiveSkills.PotionGBID;
+        var potion = gbid == -1 ? null : Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == gbid);
+        return new HotbarButtonData
+        {
+            SNOSkill = -1,
+            RuneType = -1,
+            ItemGBId = potion != null ? gbid : StringHashHelper.HashItemName("HealthPotionBottomless"),
+            ItemAnn = potion != null && potion.TryGetDynamicID(this, out var ann) ? (int)ann : -1
+        };
     }
 
     public void ToonStateChanged()
@@ -4455,21 +4555,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private PlayerSavedData GetSavedData()
     {
-        var item = StringHashHelper.HashItemName("HealthPotionBottomless");
-
         return new PlayerSavedData()
         {
             HotBarButtons = SkillSet.HotBarSkills,
-            HotBarButton = new HotbarButtonData
-            {
-                SNOSkill = -1,
-                RuneType = -1,
-                ItemGBId =
-                    StringHashHelper.HashItemName(
-                        "HealthPotionBottomless") //2142362846//this.Toon.DBActiveSkills.PotionGBID
-                ,
-                ItemAnn = -1
-            },
+            HotBarButton = PotionButton(),
             SkillSlotEverAssigned = 0x0F, //0xB4,
             PlaytimeTotal = Toon.TimePlayed,
             WaypointFlags = GameModsConfig.Instance.Quest.UnlockAllWaypoints ? 0x0000ffff : World.Game.WaypointFlags,

@@ -43,3 +43,21 @@ Directory.Delete(root, true);
 if (!left.SequenceEqual(expected) && !left.SequenceEqual(expected.Select(n => n == expected[4] ? DateTime.Now.AddMinutes(-1).ToString("yyyy-MM-dd_HH-mm") : n)))
     throw new InvalidOperationException($"Log pruning kept: {string.Join(", ", left)}");
 Console.WriteLine("PASS old log session folders are pruned to KeepSessions, other entries untouched");
+
+// The packet dump turns every game message into text before it is handled. A message class without a text form
+// (AsText throws NotImplementedException) must still give a dump line, or GameClient drops the message unhandled.
+var noText = new DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player.PlayerLoadoutSetSlotMessage();
+var dump = noText.AsText();
+if (!dump.Contains("PlayerLoadoutSetSlotMessage"))
+    throw new InvalidOperationException($"Packet dump text: {dump}");
+var withoutText = typeof(DiIiS_NA.GameServer.MessageSystem.GameMessage).Assembly.GetTypes()
+    .Where(t => t.IsSubclassOf(typeof(DiIiS_NA.GameServer.MessageSystem.GameMessage)) && !t.IsAbstract && t.GetConstructor(Type.EmptyTypes) != null)
+    .Count(t =>
+    {
+        try { ((DiIiS_NA.GameServer.MessageSystem.GameMessage)Activator.CreateInstance(t)!).AsText(); return false; }
+        catch (NotImplementedException) { return true; }
+        catch { return false; } // other failures come from unset fields of an empty message, not from a missing text form
+    });
+if (withoutText != 0)
+    throw new InvalidOperationException($"{withoutText} message classes still throw NotImplementedException from AsText()");
+Console.WriteLine("PASS game messages without a text form still give a packet dump line instead of throwing");

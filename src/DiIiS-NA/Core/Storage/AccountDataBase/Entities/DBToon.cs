@@ -39,6 +39,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual string Stats { get; set; }
 		public virtual byte[] Lore { get; set; }
 		public virtual byte[] Settings { get; set; }
+		/// <summary>Armory loadouts: a serialized D3.Hero.EquipmentManagerData, null before the first save.</summary>
+		public virtual byte[] EquipmentManager { get; set; }
 		public virtual bool Deleted { get; set; }
 		public virtual bool Archieved { get; set; }
 		public virtual int WingsActive { get; set; }

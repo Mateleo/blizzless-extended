@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 {
-    [Message(new[] { Opcodes.PlayerLoadoutSaveMessage, Opcodes.PlayerLoadoutSaveMessage1 })]
+    [Message(new[] { Opcodes.PlayerLoadoutSaveMessage, Opcodes.PlayerLoadoutRenameMessage })]
     public class PlayerLoadoutSaveMessage : GameMessage
     {
         public int Field0;
@@ -26,7 +26,14 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 
         public override void AsText(StringBuilder b, int pad)
         {
-            //throw new NotImplementedException();
+            b.Append(' ', pad);
+            b.AppendLine("PlayerLoadoutSaveMessage:");
+            b.Append(' ', pad++);
+            b.AppendLine("{");
+            b.Append(' ', pad); b.AppendLine("Field0: 0x" + Field0.ToString("X8") + " (" + Field0 + ")");
+            b.Append(' ', pad); b.AppendLine("Name: \"" + Name + "\"");
+            b.Append(' ', --pad);
+            b.AppendLine("}");
         }
     }
 }

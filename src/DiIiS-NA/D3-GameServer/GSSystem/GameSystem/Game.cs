@@ -868,6 +868,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 					Empty = false;
 					joinedPlayer.SendLastWaypointLevelArea();
+					joinedPlayer.Armory.SendAll(); // the armory's tabs and saved loadouts
 
 					if (!ActiveNephalemPortal)
 					{
@@ -1337,14 +1338,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						break;
 				}
 
-				for (int i = 0; i < 10; i++)
-				{
-					plr.Key.SendMessage(new PlayerLoadoutTabIconMessage(Opcodes.PlayerLoadoutTabIconMessage1) // 534 is the client's request: the client drops a game that sends it ("game assets don't match")
-					{
-						Field0 = i,
-						TabIcon = i
-					});
-				}
+				plr.Value.Armory.SendAll();
 
 				plr.Key.SendMessage(new RevealTeamMessage() { Team = 0, TeamFlags = 0, TeamColoring = -1 });
 				plr.Key.SendMessage(new RevealTeamMessage() { Team = 1, TeamFlags = 0, TeamColoring = 2 });

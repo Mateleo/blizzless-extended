@@ -1088,7 +1088,7 @@ namespace DiIiS_NA.GameServer.MessageSystem
         IntDataMessage21 = 516, // //SIZE12
         DebugDrawMovementTypeMessage = 517, // //SIZE144
         SwitchCosmeticMessage = 518, // //SIZE12//SwitchICONonCharacter
-        IntDataMessage22 = 519, // //SIZE12
+        RemoveCosmeticMessage = 519, // //SIZE12 IntDataMessage: cosmetic slot 1-4 (wings, pennant, pet, portrait frame)
         HoradricQuestCursedRealmResults = 520, // //SIZE16
         FirstOfTheDayMessage = 521, // //SIZE32
         PlatinumAwardedMessage = 522, // //SIZE24
@@ -1097,14 +1097,14 @@ namespace DiIiS_NA.GameServer.MessageSystem
         RiftEndScreenInfoBlobMessage = 525, // //SIZE12GenericBlobMessage36
         GenericBlobMessage37 = 526, // //SIZE12//
         SetDungeonResultsMessage = 527, // //SIZE56
-        SimpleMessage95 = 528, // //SIZE8
+        EquipmentManagerClosedMessage = 528, // //SIZE8 SimpleMessage: the armory window was closed
         IntDataMessage23 = 529, // //SIZE12
-        IntDataMessage24 = 530, // //SIZE12
+        PlayerLoadoutEquipMessage = 530, // //SIZE12 IntDataMessage: armory -> Equip (loadout index)
         PlayerLoadoutSaveMessage = 531, // //SIZE68
-        IntDataMessage25 = 532, // //SIZE12
+        PlayerLoadoutClearMessage = 532, // //SIZE12 IntDataMessage: armory -> Clear (loadout index)
         PlayerLoadoutSetSlotMessage = 533, // //SIZE20
         PlayerLoadoutTabIconMessage = 534, // //SIZE16
-        PlayerLoadoutSaveMessage1 = 535, // //SIZE68
+        PlayerLoadoutRenameMessage = 535, // //SIZE68 armory -> Rename (index, name)
         ANNDataMessage45 = 536, // //SIZE12
         PlayerLoadoutDataMessage = 537, // //SIZE 808 - 2.7.4
         PlayerLoadoutDataMessage1 = 538, // //SIZE 808 - 2.7.4
