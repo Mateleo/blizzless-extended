@@ -77,8 +77,21 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				return;
 			}
 
-			var extensionBytes = request.Params.UnknownFields.FieldDictionary[105].LengthDelimitedList[0].ToByteArray();
-			var channelInvitationInfo = ChannelInvitationParams.ParseFrom(extensionBytes);
+			ChannelInvitationParams channelInvitationInfo = null;
+			if (request.HasParams && request.Params.HasExtension(ChannelInvitationParams.ChannelParams))
+			{
+				channelInvitationInfo = request.Params.GetExtension(ChannelInvitationParams.ChannelParams);
+			}
+			else if (request.HasParams && request.Params.UnknownFields.FieldDictionary.TryGetValue(105, out var extField) && extField.LengthDelimitedList.Count > 0)
+			{
+				channelInvitationInfo = ChannelInvitationParams.ParseFrom(extField.LengthDelimitedList[0].ToByteArray());
+			}
+			if (channelInvitationInfo == null)
+			{
+				((HandlerController) controller).Status = 3;
+				done(NoData.DefaultInstance);
+				return;
+			}
 
 			var channel = ChannelManager.GetChannelByEntityId(channelInvitationInfo.ChannelId);
 			if (channel == null)

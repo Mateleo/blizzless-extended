@@ -1960,32 +1960,16 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         internal static ByteString CollectAchivementsSnapshot(BattleClient client, ByteString data)
         {
             var request = AchievementsGetSnapshot.ParseFrom(data);
+            var targetAccount = (request.HasGameAccountId
+                ? GameAccountManager.GetAccountByPersistentID(request.GameAccountId.Id)
+                : null) ?? client.Account.GameAccount;
             var snapshot = D3.Achievements.Snapshot.CreateBuilder();
 
-            foreach (var achievement in client.Account.GameAccount.Achievements)
-            {
-                if (achievement.AchievementId == 1)
-                {
-                    /*
-                    AchievementCriteria.Add(CriteriaUpdateRecord.CreateBuilder()
-                            .SetCriteriaId32AndFlags8(3367569)
-                            .SetQuantity32((uint)ach.Criteria.Count())
-                            .Build()
-                            );
-                    //*/
-                }
-
+            foreach (var achievement in targetAccount.Achievements)
                 snapshot.AddAchievementSnapshot(achievement);
-            }
 
-            foreach (var criteria in client.Account.GameAccount.AchievementCriteria)
-            {
-                uint countOfTravels = 0;
-                if (criteria.CriteriaId32AndFlags8 == 3367569)
-                    countOfTravels++;
+            foreach (var criteria in targetAccount.AchievementCriteria)
                 snapshot.AddCriteriaSnapshot(criteria);
-            }
-
 
             return AchievementsSnapshot.CreateBuilder().SetErrorCode(0).SetGameAccountId(request.GameAccountId)
                 .SetSnapshot(snapshot).Build().ToByteString();

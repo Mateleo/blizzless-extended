@@ -139,7 +139,7 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 		{
 			this.PersistentId = dbGuild.Id;
 			this.GuildId = D3.GameMessage.GuildId.CreateBuilder().SetGuildId_(dbGuild.Id).Build();
-			this.IsClan = (dbGuild.Category == 0);
+			this.IsClan = !string.IsNullOrEmpty(dbGuild.Tag);
 			this.IsLFM = dbGuild.IsLFM;
 			this.IsInviteRequired = dbGuild.IsInviteRequired;
 			this.Prefix = dbGuild.Tag;
