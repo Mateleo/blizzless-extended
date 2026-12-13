@@ -210,7 +210,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// </summary>
 		/// <param name="game">The parent game.</param>
 		/// <param name="sno">The sno for the world.</param>
-		public World(Game game, WorldSno sno)
+		public World(Game game, WorldSno sno, bool registerInGame = true)
 			: base(sno == WorldSno.pvp_duel_small_multi ? 99999 : game.NewWorldId)
 		{
 			WorldSNO = new SNOHandle(SNOGroup.Worlds, (int)sno);
@@ -230,7 +230,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			_powerManager = new PowerManager();
 			_buffManager = new BuffManager();
 
-			Game.AddWorld(this);
+			if (registerInGame)
+				Game.AddWorld(this);
 			//this.Game.StartTracking(this); // start tracking the dynamicId for the world.
 
 			if (SNO == WorldSno.x1_bog_01) //Blood Marsh

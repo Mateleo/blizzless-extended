@@ -119,6 +119,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// NOTE: This tracks by WorldSNO rather than by DynamicID; this.Objects _does_ still contain the world since it is a DynamicObject
 		/// </summary>
 		private readonly ConcurrentDictionary<WorldSno, World> _worlds;
+		private readonly ConcurrentDictionary<WorldSno, Task<World>> _pendingWorlds = new();
+		private readonly ConcurrentQueue<Action> _tickActions = new();
+
+		public void EnqueueTickAction(Action action)
+		{
+			if (action == null || !Working) return;
+			_tickActions.Enqueue(action);
+		}
 
 		public List<World> Worlds => _worlds.Values.ToList();
 
@@ -419,7 +427,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// <summary>
 		/// Returns a new dynamicId for worlds.
 		/// </summary>
-		public uint NewWorldId => _lastWorldId++;
+		public uint NewWorldId
+		{
+			get
+			{
+				lock (_obj)
+				{
+					return _lastWorldId++;
+				}
+			}
+		}
 
 		public QuestManager QuestManager { get; private set; }
 		//public AI.Pather Pathfinder { get; private set; }
@@ -547,6 +564,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				Stopwatch tickWatch = new Stopwatch();
 				tickWatch.Restart();
 				bool shouldClose = false;
+				long lockAcquiredMs = 0, tickActionsMs = 0, worldsMs = 0;
 
 				// Include time spent sleeping or descheduled, not just time spent updating worlds.
 				Interlocked.Add(ref _tickCounter, schedule.Advance(gameWatch.ElapsedMilliseconds));
@@ -555,12 +573,27 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				// only update worlds with active players in it - so mob brain()'s in empty worlds doesn't get called and take actions for nothing. /raist.
 				lock (_updateLock)
 				{
+					lockAcquiredMs = tickWatch.ElapsedMilliseconds;
 					if (Players.Count == 0 && !Empty)
 					{
 						shouldClose = true;
 					}
 					else if (!Paused)
 					{
+						while (_tickActions.TryDequeue(out var tickAction))
+						{
+							if (!Working) break;
+							try
+							{
+								tickAction();
+							}
+							catch (Exception e)
+							{
+								Logger.WarnException(e, "tick action exception: ");
+							}
+						}
+						tickActionsMs = tickWatch.ElapsedMilliseconds - lockAcquiredMs;
+
 						foreach (var pair in _worlds.Where(pair => pair.Value.HasPlayersIn))
 						{
 							if (!Working) break;
@@ -573,6 +606,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 								Logger.WarnException(e, "update worlds exception: ");
 							}
 						}
+						worldsMs = tickWatch.ElapsedMilliseconds - lockAcquiredMs - tickActionsMs;
 
 						PvPTimer?.Update(_tickCounter);
 						GlobalPvPTimer?.Update(_tickCounter);
@@ -606,12 +640,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					if (tickWatch.ElapsedMilliseconds >= UpdateFrequency * 2)
 					{
 						Logger.Error(
-							$"took [{tickWatch.ElapsedMilliseconds}ms] more than Game.UpdateFrequency [{UpdateFrequency}ms].");
+							$"took [{tickWatch.ElapsedMilliseconds}ms] more than Game.UpdateFrequency [{UpdateFrequency}ms] (lock:{lockAcquiredMs}ms actions:{tickActionsMs}ms worlds:{worldsMs}ms).");
 					}
 					else if (tickWatch.ElapsedMilliseconds >= UpdateFrequency * 1.5)
 					{
 						Logger.Warn(
-							$"took [{tickWatch.ElapsedMilliseconds}ms] more than Game.UpdateFrequency [{UpdateFrequency}ms].");
+							$"took [{tickWatch.ElapsedMilliseconds}ms] more than Game.UpdateFrequency [{UpdateFrequency}ms] (lock:{lockAcquiredMs}ms actions:{tickActionsMs}ms worlds:{worldsMs}ms).");
 					}
 					else
 					{
@@ -629,6 +663,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private readonly Stopwatch _updateStatsWatch = Stopwatch.StartNew();
 		private double _updateTimeTotal, _updateTimeMax;
 		private int _updateCount, _updatesOverBudget;
+		public double WorstTickMs { get; private set; }
 
 		/// <summary>
 		/// Logs how long game updates took every <see cref="UpdateStatsSeconds"/> seconds, to tell server lag apart from
@@ -639,6 +674,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			_updateCount++;
 			_updateTimeTotal += milliseconds;
 			_updateTimeMax = Math.Max(_updateTimeMax, milliseconds);
+			if (milliseconds > WorstTickMs) WorstTickMs = milliseconds;
 			if (milliseconds > UpdateFrequency) _updatesOverBudget++;
 			if (_updateStatsWatch.Elapsed.TotalSeconds < UpdateStatsSeconds) return;
 
@@ -2085,48 +2121,96 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				_worlds.TryRemove(world.SNO, out removed);
 		}
 
+		private WorldSno NormalizeWorldSno(WorldSno worldSno) =>
+			CurrentAct != 3000 && worldSno == WorldSno.x1_tristram_adventure_mode_hub //fix for a1 Tristram
+				? WorldSno.trout_town
+				: worldSno;
+
+		/// <summary>
+		/// Generates <paramref name="worldSno"/> on a background task if it is not yet loaded, deduplicating
+		/// concurrent requests and registering the finished world only once complete.
+		/// </summary>
+		public Task<World> PrepareWorldAsync(WorldSno worldSno)
+		{
+			if (worldSno == WorldSno.__NONE || !Working)
+				return Task.FromResult<World>(null);
+
+			worldSno = NormalizeWorldSno(worldSno);
+			if (_worlds.TryGetValue(worldSno, out var existing))
+				return Task.FromResult(existing);
+
+			lock (_pendingWorlds)
+			{
+				if (_worlds.TryGetValue(worldSno, out existing))
+					return Task.FromResult(existing);
+				if (_pendingWorlds.TryGetValue(worldSno, out var inFlight))
+					return inFlight;
+
+				var task = Task.Run(() =>
+				{
+					try
+					{
+						if (!Working) return null;
+						var world = WorldGenerator.Generate(worldSno);
+						if (world == null)
+						{
+							Logger.Warn("Failed to generate world with sno: {0}", worldSno);
+							return null;
+						}
+						if (Working)
+							AddWorld(world);
+						return _worlds.TryGetValue(worldSno, out var registered) ? registered : world;
+					}
+					finally
+					{
+						lock (_pendingWorlds)
+							_pendingWorlds.TryRemove(worldSno, out _);
+					}
+				});
+				_pendingWorlds[worldSno] = task;
+				return task;
+			}
+		}
+
+		/// <summary>
+		/// Runs <paramref name="onReady"/> with the requested world on the game loop (under the update lock).
+		/// If the world is already loaded, runs synchronously; otherwise prepares it in the background so the
+		/// game tick never stalls on level generation.
+		/// </summary>
+		public void RunWithWorld(WorldSno worldSno, Action<World> onReady)
+		{
+			if (onReady == null || !Working) return;
+			if (worldSno == WorldSno.__NONE)
+			{
+				onReady(null);
+				return;
+			}
+
+			var normalized = NormalizeWorldSno(worldSno);
+			if (_worlds.TryGetValue(normalized, out var existing))
+			{
+				onReady(existing);
+				return;
+			}
+
+			PrepareWorldAsync(normalized).ContinueWith(t =>
+			{
+				if (!Working) return;
+				var world = t.IsCompletedSuccessfully ? t.Result : null;
+				EnqueueTickAction(() => onReady(world));
+			}, TaskScheduler.Default);
+		}
+
 		public World GetWorld(WorldSno worldSno)
 		{
 			if (worldSno == WorldSno.__NONE)
 				return null;
 
-			World world;
+			worldSno = NormalizeWorldSno(worldSno);
+			if (_worlds.TryGetValue(worldSno, out var world))
+				return world;
 
-			if (CurrentAct != 3000 && worldSno == WorldSno.x1_tristram_adventure_mode_hub) //fix for a1 Tristram
-				worldSno = WorldSno.trout_town;
-
-			if (!WorldExists(worldSno)) // If it doesn't exist, try to load it
-			{
-				//Task loading = Task.Run(() => {world = this.WorldGenerator.Generate(worldSNO);});
-				//if (!loading.Wait(TimeSpan.FromSeconds(30)))
-				//Logger.Warn("Failed to generate world with sno: {0}", worldSNO);
-				//bool loaded = false;
-
-				//Action action = (() => {
-				//	world = this.WorldGenerator.Generate(worldSNO);
-				//});
-				//this.WorldGenerator.Actions.Enqueue(action);
-				//while (!loaded && this.Working)
-				//{
-				/*var timer = new System.Timers.Timer(1);
-				timer.Elapsed += (src, args) => { if (!this.WorldGenerator.Actions.Contains(action)) loaded = true; };
-				timer.AutoReset = false;
-				timer.Start();*/
-				//Task.Delay(1000).ContinueWith(t => { if (!this.WorldGenerator.Actions.Contains(action)) loaded = true; }).Wait();
-				//}
-				world = WorldGenerator.Generate(worldSno);
-				if (world == null)
-				{
-					Logger.Warn("Failed to generate world with sno: {0}", worldSno);
-					// The World constructor registered it before generation failed: drop the empty shell, or the
-					// portal sends the player into a world with no scenes.
-					_worlds.TryRemove(worldSno, out _);
-					return null;
-				}
-			}
-
-			_worlds.TryGetValue(worldSno, out world);
-			return world;
+			return PrepareWorldAsync(worldSno).GetAwaiter().GetResult();
 		}
 
 		public bool WorldExists(WorldSno worldSno)

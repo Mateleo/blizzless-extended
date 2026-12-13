@@ -1885,9 +1885,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         //
         var activated = false;
         var newTagMap = new TagMap();
-        World nephalemPWorld = null;
+        var game = InGameClient.Game;
+        var townWorld = World;
         Actor lootRunObelisk = null;
-        Portal portal = null;
         var map = WorldSno.__NONE;
         var maps = new WorldSno[]
         {
@@ -1903,6 +1903,27 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             //288843, //x1_lr_tileset_sewers
         };
 
+        void ActivateObelisk()
+        {
+            lootRunObelisk = townWorld.GetActorBySNO(ActorSno._x1_openworld_lootrunobelisk_b);
+            lootRunObelisk.PlayAnimation(5, (AnimationSno)lootRunObelisk.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening]);
+            lootRunObelisk.Attributes[GameAttributes.Team_Override] = activated ? -1 : 2;
+            lootRunObelisk.Attributes[GameAttributes.Untargetable] = !activated;
+            lootRunObelisk.Attributes[GameAttributes.NPC_Is_Operatable] = activated;
+            lootRunObelisk.Attributes[GameAttributes.Operatable] = activated;
+            lootRunObelisk.Attributes[GameAttributes.Operatable_Story_Gizmo] = activated;
+            lootRunObelisk.Attributes[GameAttributes.Disabled] = !activated;
+            lootRunObelisk.Attributes[GameAttributes.Immunity] = !activated;
+            lootRunObelisk.Attributes.BroadcastChangedIfRevealed();
+
+            lootRunObelisk.CollFlags = 0;
+            townWorld.BroadcastIfRevealed(plr => new ACDCollFlagsMessage
+            {
+                ActorID = lootRunObelisk.DynamicID(plr),
+                CollFlags = 0
+            }, lootRunObelisk);
+        }
+
         switch (message.Field0)
         {
             #region Нефалемский портал
@@ -1911,216 +1932,197 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Logger.Debug("Calling Nephalem Portal (Normal)");
                 activated = false;
 
-                foreach (var oldp in World.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
+                foreach (var oldp in townWorld.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
                              ActorSno._x1_openworld_tiered_rifts_portal)) oldp.Destroy();
 
                 map = NextRiftFirstFloor != WorldSno.__NONE ? NextRiftFirstFloor : maps.PickRandom();
                 NextRiftFirstFloor = WorldSno.__NONE;
                 newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0)); //World
                 newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
-                InGameClient.Game.WorldOfPortalNephalem = map;
+                game.WorldOfPortalNephalem = map;
 
                 while (true)
                 {
                     map = maps.PickRandom();
-                    if (map != InGameClient.Game.WorldOfPortalNephalem) break;
+                    if (map != game.WorldOfPortalNephalem) break;
                 }
 
-                InGameClient.Game.WorldOfPortalNephalemSec = map;
+                game.WorldOfPortalNephalemSec = map;
 
-                nephalemPWorld = InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalem);
-                newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
+                ActivateObelisk();
 
-                var exitSceneSno = -1;
-                foreach (var scene in nephalemPWorld.Scenes.Values)
-                    if (scene.SceneSNO.Name.ToLower().Contains("exit"))
-                        exitSceneSno = scene.SceneSNO.Id;
-                var exitSetted = false;
+                var floor1Task = game.PrepareWorldAsync(game.WorldOfPortalNephalem);
+                var floor2Task = game.PrepareWorldAsync(game.WorldOfPortalNephalemSec);
 
-                // Loads the second floor, leaves it one way out (its entrance, to town), and returns the
-                // starting point to arrive at: the wanted one if the floor has it, else its entry point.
-                int PrepareSecondFloor(int wantedTag)
+                System.Threading.Tasks.Task.WhenAll(
+                    System.Threading.Tasks.Task.Delay(3500), floor1Task, floor2Task)
+                    .ContinueWith(_ =>
                 {
-                    var nephalemPWorldS2 = InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalemSec);
-                    foreach (var atr in nephalemPWorldS2.Actors.Values)
-                        if (atr is Portal portal1)
-                        {
-                            if (!portal1.CurrentScene.SceneSNO.Name.ToLower().Contains("entrance"))
-                            {
-                                portal1.Destroy();
-                            }
-                            else
-                            {
-                                portal1.Destination.DestLevelAreaSNO = 332339;
-                                portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
-                                portal1.Destination.StartingPointActorTag = 172;
-                            }
-                        }
-                        else if (atr is Waypoint)
-                        {
-                            atr.Destroy();
-                        }
-                    return nephalemPWorldS2.GetStartingPointById(wantedTag) != null ? wantedTag : RiftEntryPoint(nephalemPWorldS2);
-                }
+                    if (!game.Working) return;
+                    var nephalemPWorld = floor1Task.IsCompletedSuccessfully ? floor1Task.Result : null;
+                    var nephalemPWorldS2 = floor2Task.IsCompletedSuccessfully ? floor2Task.Result : null;
+                    if (nephalemPWorld == null || nephalemPWorldS2 == null) return;
 
-                foreach (var actor in nephalemPWorld.Actors.Values)
-                    if (actor is Portal actor1)
+                    game.EnqueueTickAction(() =>
                     {
-                        if (!actor1.CurrentScene.SceneSNO.Name.ToLower().Contains("entrance"))
+                        if (!game.Working) return;
+                        newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
+
+                        var exitSetted = false;
+
+                        // Loads the second floor, leaves it one way out (its entrance, to town), and returns the
+                        // starting point to arrive at: the wanted one if the floor has it, else its entry point.
+                        int PrepareSecondFloor(int wantedTag)
                         {
-                            if (!actor1.CurrentScene.SceneSNO.Name.ToLower().Contains("exit"))
+                            foreach (var atr in nephalemPWorldS2.Actors.Values)
+                                if (atr is Portal portal1)
+                                {
+                                    if (!portal1.CurrentScene.SceneSNO.Name.ToLower().Contains("entrance"))
+                                    {
+                                        portal1.Destroy();
+                                    }
+                                    else
+                                    {
+                                        portal1.Destination.DestLevelAreaSNO = 332339;
+                                        portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
+                                        portal1.Destination.StartingPointActorTag = 172;
+                                    }
+                                }
+                                else if (atr is Waypoint)
+                                {
+                                    atr.Destroy();
+                                }
+                            return nephalemPWorldS2.GetStartingPointById(wantedTag) != null ? wantedTag : RiftEntryPoint(nephalemPWorldS2);
+                        }
+
+                        foreach (var actor in nephalemPWorld.Actors.Values)
+                            if (actor is Portal actor1)
                             {
-                                actor1.Destroy();
+                                if (!actor1.CurrentScene.SceneSNO.Name.ToLower().Contains("entrance"))
+                                {
+                                    if (!actor1.CurrentScene.SceneSNO.Name.ToLower().Contains("exit"))
+                                    {
+                                        actor1.Destroy();
+                                    }
+                                    else if (!exitSetted)
+                                    {
+                                        actor1.Destination.DestLevelAreaSNO = 288684;
+                                        actor1.Destination.WorldSNO = (int)game.WorldOfPortalNephalemSec;
+                                        exitSetted = true;
+                                        actor1.Destination.StartingPointActorTag = PrepareSecondFloor(actor1.Destination.StartingPointActorTag);
+                                    }
+                                    else
+                                    {
+                                        actor1.Destroy();
+                                    }
+                                }
+                                else
+                                {
+                                    actor1.Destination.DestLevelAreaSNO = 332339;
+                                    actor1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
+                                    actor1.Destination.StartingPointActorTag = 24;
+                                }
                             }
-                            else if (!exitSetted)
+                            else if (actor is Waypoint)
                             {
-                                actor1.Destination.DestLevelAreaSNO = 288684;
-                                actor1.Destination.WorldSNO = (int)InGameClient.Game.WorldOfPortalNephalemSec;
+                                actor.Destroy();
+                            }
+
+                        // Some tilesets (ice caves, crypt, corrupted spire) end in a dungeon stone instead of a portal:
+                        // it leads to the second floor, or the rift could not be finished there.
+                        if (!exitSetted)
+                        {
+                            var stone = nephalemPWorld.Actors.Values.OfType<DungeonStonePortal>()
+                                .FirstOrDefault(a => a.CurrentScene?.SceneSNO.Name.ToLower().Contains("exit") == true)
+                                ?? nephalemPWorld.Actors.Values.OfType<DungeonStonePortal>().FirstOrDefault();
+                            if (stone != null)
+                            {
+                                stone.LeadTo(new ResolvedPortalDestination
+                                {
+                                    WorldSNO = (int)game.WorldOfPortalNephalemSec,
+                                    DestLevelAreaSNO = 288684,
+                                    StartingPointActorTag = PrepareSecondFloor(-1)
+                                });
                                 exitSetted = true;
-                                actor1.Destination.StartingPointActorTag = PrepareSecondFloor(actor1.Destination.StartingPointActorTag);
                             }
                             else
-                            {
-                                actor1.Destroy();
-                            }
+                                Logger.Warn("Rift {0} has no way to its second floor", nephalemPWorld.SNO);
                         }
-                        else
+
+                        var portal = new Portal(townWorld, ActorSno._x1_openworld_lootrunportal, newTagMap);
+                        portal.EnterWorld(lootRunObelisk.Position);
+                        foreach (var plr in game.Players.Values)
                         {
-                            actor1.Destination.DestLevelAreaSNO = 332339;
-                            actor1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
-                            actor1.Destination.StartingPointActorTag = 24;
-                        }
-                    }
-                    else if (actor is Waypoint)
-                    {
-                        actor.Destroy();
-                    }
-
-                // Some tilesets (ice caves, crypt, corrupted spire) end in a dungeon stone instead of a portal:
-                // it leads to the second floor, or the rift could not be finished there.
-                if (!exitSetted)
-                {
-                    var stone = nephalemPWorld.Actors.Values.OfType<DungeonStonePortal>()
-                        .FirstOrDefault(a => a.CurrentScene?.SceneSNO.Name.ToLower().Contains("exit") == true)
-                        ?? nephalemPWorld.Actors.Values.OfType<DungeonStonePortal>().FirstOrDefault();
-                    if (stone != null)
-                    {
-                        stone.LeadTo(new ResolvedPortalDestination
-                        {
-                            WorldSNO = (int)InGameClient.Game.WorldOfPortalNephalemSec,
-                            DestLevelAreaSNO = 288684,
-                            StartingPointActorTag = PrepareSecondFloor(-1)
-                        });
-                        exitSetted = true;
-                    }
-                    else
-                        Logger.Warn("Rift {0} has no way to its second floor", nephalemPWorld.SNO);
-                }
-
-                #region Activation
-
-                lootRunObelisk = World.GetActorBySNO(ActorSno._x1_openworld_lootrunobelisk_b);
-                lootRunObelisk.PlayAnimation(5, (AnimationSno)lootRunObelisk.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening]);
-                lootRunObelisk.Attributes[GameAttributes.Team_Override] = activated ? -1 : 2;
-                lootRunObelisk.Attributes[GameAttributes.Untargetable] = !activated;
-                lootRunObelisk.Attributes[GameAttributes.NPC_Is_Operatable] = activated;
-                lootRunObelisk.Attributes[GameAttributes.Operatable] = activated;
-                lootRunObelisk.Attributes[GameAttributes.Operatable_Story_Gizmo] = activated;
-                lootRunObelisk.Attributes[GameAttributes.Disabled] = !activated;
-                lootRunObelisk.Attributes[GameAttributes.Immunity] = !activated;
-                lootRunObelisk.Attributes.BroadcastChangedIfRevealed();
-
-                lootRunObelisk.CollFlags = 0;
-                World.BroadcastIfRevealed(plr => new ACDCollFlagsMessage
-                {
-                    ActorID = lootRunObelisk.DynamicID(plr),
-                    CollFlags = 0
-                }, lootRunObelisk);
-                portal = new Portal(World, ActorSno._x1_openworld_lootrunportal, newTagMap);
-
-                TickTimer timeout = new SecondsTickTimer(World.Game, 3.5f);
-                var boom = System.Threading.Tasks.Task<bool>.Factory.StartNew(() => WaitToSpawn(timeout));
-                boom.ContinueWith(delegate
-                {
-                    portal.EnterWorld(lootRunObelisk.Position);
-                    //Quest - 382695 - The Great Nephalem
-                    //Quest - 337492 - Just Nephalem
-                    foreach (var plr in InGameClient.Game.Players.Values)
-                    {
-                        plr.InGameClient.SendMessage(new QuestUpdateMessage()
-                        {
-                            snoQuest = 0x00052654,
-                            snoLevelArea = 0x000466E2,
-                            StepID = -1,
-                            DisplayButton = true,
-                            Failed = false
-                        });
-
-                        plr.InGameClient.SendMessage(new QuestCounterMessage()
-                        {
-                            snoQuest = 0x00052654,
-                            snoLevelArea = 0x000466E2,
-                            StepID = -1,
-                            Checked = 1,
-                            Counter = 1
-                        });
-
-                        plr.InGameClient.SendMessage(new QuestUpdateMessage()
-                        {
-                            snoQuest = 0x00052654,
-                            snoLevelArea = 0x000466E2,
-                            StepID = 1,
-                            DisplayButton = true,
-                            Failed = false
-                        });
-
-                        plr.InGameClient.Game.ActiveNephalemPortal = true;
-                        plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
-
-                        plr.InGameClient.SendMessage(new GameSyncedDataMessage
-                        {
-                            SyncedData = new GameSyncedData
+                            plr.InGameClient.SendMessage(new QuestUpdateMessage()
                             {
-                                GameSyncedFlags = 6,
-                                Act = 3000, //act id
-                                InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-                                MonsterLevel = 0x64E4425E, //MonsterLevel
-                                RandomWeatherSeed = InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-                                OpenWorldMode = -1, //OpenWorldMode
-                                OpenWorldModeAct = -1, //OpenWorldModeAct
-                                OpenWorldModeParam = -1, //OpenWorldModeParam
-                                OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
-                                OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
-                                OpenWorldBonusAct = -1, //OpenWorldBonusAct
-                                SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
-                                LootRunOpen = -1, //LootRunOpen //0 - Великий Портал
-                                OpenLootRunLevel = 0, //OpenLootRunLevel
-                                LootRunBossDead = 0, //LootRunBossDead
-                                HunterPlayerIdx = 0, //HunterPlayerIdx
-                                LootRunBossActive = -1, //LootRunBossActive
-                                TieredLootRunFailed = 0, //TieredLootRunFailed
-                                LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
-                                SetDungeonActive = 0, //SetDungeonActive
-                                Pregame = 0, //Pregame
-                                PregameEnd = 0, //PregameEnd
-                                RoundStart = 0, //RoundStart
-                                RoundEnd = 0, //RoundEnd
-                                PVPGameOver = 0x0, //PVPGameOver
-                                field_v273 = 0x0,
-                                TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-                                TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-                                PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
-                                PartyGuideHeroId =
-                                    0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)this.Players.Values.First().Toon.PersistentID }
-                                TiredRiftPaticipatingHeroID =
-                                    new long[] { 0x0, 0x0, 0x0, 0x0 } //TiredRiftPaticipatingHeroID
-                            }
-                        });
-                    }
+                                snoQuest = 0x00052654,
+                                snoLevelArea = 0x000466E2,
+                                StepID = -1,
+                                DisplayButton = true,
+                                Failed = false
+                            });
+
+                            plr.InGameClient.SendMessage(new QuestCounterMessage()
+                            {
+                                snoQuest = 0x00052654,
+                                snoLevelArea = 0x000466E2,
+                                StepID = -1,
+                                Checked = 1,
+                                Counter = 1
+                            });
+
+                            plr.InGameClient.SendMessage(new QuestUpdateMessage()
+                            {
+                                snoQuest = 0x00052654,
+                                snoLevelArea = 0x000466E2,
+                                StepID = 1,
+                                DisplayButton = true,
+                                Failed = false
+                            });
+
+                            plr.InGameClient.Game.ActiveNephalemPortal = true;
+                            plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
+
+                            plr.InGameClient.SendMessage(new GameSyncedDataMessage
+                            {
+                                SyncedData = new GameSyncedData
+                                {
+                                    GameSyncedFlags = 6,
+                                    Act = 3000, //act id
+                                    InitialMonsterLevel = game.InitialMonsterLevel, //InitialMonsterLevel
+                                    MonsterLevel = 0x64E4425E, //MonsterLevel
+                                    RandomWeatherSeed = game.WeatherSeed, //RandomWeatherSeed
+                                    OpenWorldMode = -1, //OpenWorldMode
+                                    OpenWorldModeAct = -1, //OpenWorldModeAct
+                                    OpenWorldModeParam = -1, //OpenWorldModeParam
+                                    OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
+                                    OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
+                                    OpenWorldBonusAct = -1, //OpenWorldBonusAct
+                                    SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
+                                    LootRunOpen = -1, //LootRunOpen //0 - Великий Портал
+                                    OpenLootRunLevel = 0, //OpenLootRunLevel
+                                    LootRunBossDead = 0, //LootRunBossDead
+                                    HunterPlayerIdx = 0, //HunterPlayerIdx
+                                    LootRunBossActive = -1, //LootRunBossActive
+                                    TieredLootRunFailed = 0, //TieredLootRunFailed
+                                    LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
+                                    SetDungeonActive = 0, //SetDungeonActive
+                                    Pregame = 0, //Pregame
+                                    PregameEnd = 0, //PregameEnd
+                                    RoundStart = 0, //RoundStart
+                                    RoundEnd = 0, //RoundEnd
+                                    PVPGameOver = 0x0, //PVPGameOver
+                                    field_v273 = 0x0,
+                                    TeamWins = new[] { 0x0, 0x0 }, //TeamWins
+                                    TeamScore = new[] { 0x0, 0x0 }, //TeamScore
+                                    PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
+                                    PartyGuideHeroId = 0x0,
+                                    TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 }
+                                }
+                            });
+                        }
+                    });
                 });
-
-                #endregion
-
 
                 break;
 
@@ -2129,162 +2131,142 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             #region Великий портал
 
             default:
-                InGameClient.Game.NephalemGreaterLevel = message.Field0;
+                game.NephalemGreaterLevel = message.Field0;
 
                 Logger.Debug("Calling Nephalem Portal (Level: {0})", message.Field0);
                 activated = false;
-                foreach (var oldp in World.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
+                foreach (var oldp in townWorld.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
                              ActorSno._x1_openworld_tiered_rifts_portal)) oldp.Destroy();
 
-                InGameClient.Game.ActiveNephalemPortal = true;
-                InGameClient.Game.NephalemGreater = true;
+                game.ActiveNephalemPortal = true;
+                game.NephalemGreater = true;
                 //disable banner while greater is active enable once boss is killed or portal is closed /advocaite
                 Attributes[GameAttributes.Banner_Usable] = false;
                 map = maps.PickRandom();
                 newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0)); //World
                 newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
-                InGameClient.Game.WorldOfPortalNephalem = map;
+                game.WorldOfPortalNephalem = map;
 
-                nephalemPWorld = InGameClient.Game.GetWorld(map);
-                newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
-                foreach (var actor in nephalemPWorld.Actors.Values)
-                    if (actor is Portal portal1)
-                    {
-                        if (!portal1.CurrentScene.SceneSNO.Name.ToLower().Contains("entrance"))
-                        {
-                            portal1.Destroy();
-                        }
-                        else
-                        {
-                            portal1.Destination.DestLevelAreaSNO = 332339;
-                            portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
-                            portal1.Destination.StartingPointActorTag = 24;
-                        }
-                    }
-                    else if (actor is Waypoint)
-                    {
-                        actor.Destroy();
-                    }
+                ActivateObelisk();
 
-                #region Активация
-
-                lootRunObelisk = World.GetActorBySNO(ActorSno._x1_openworld_lootrunobelisk_b);
-                lootRunObelisk.PlayAnimation(5, (AnimationSno)lootRunObelisk.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening]);
-                lootRunObelisk.Attributes[GameAttributes.Team_Override] = activated ? -1 : 2;
-                lootRunObelisk.Attributes[GameAttributes.Untargetable] = !activated;
-                lootRunObelisk.Attributes[GameAttributes.NPC_Is_Operatable] = activated;
-                lootRunObelisk.Attributes[GameAttributes.Operatable] = activated;
-                lootRunObelisk.Attributes[GameAttributes.Operatable_Story_Gizmo] = activated;
-                lootRunObelisk.Attributes[GameAttributes.Disabled] = !activated;
-                lootRunObelisk.Attributes[GameAttributes.Immunity] = !activated;
-                lootRunObelisk.Attributes.BroadcastChangedIfRevealed();
-
-                lootRunObelisk.CollFlags = 0;
-                World.BroadcastIfRevealed(plr => new ACDCollFlagsMessage
+                var greaterFloorTask = game.PrepareWorldAsync(map);
+                System.Threading.Tasks.Task.WhenAll(
+                    System.Threading.Tasks.Task.Delay(3500), greaterFloorTask)
+                    .ContinueWith(_ =>
                 {
-                    ActorID = lootRunObelisk.DynamicID(plr),
-                    CollFlags = 0
-                }, lootRunObelisk);
-                portal = new Portal(World, ActorSno._x1_openworld_tiered_rifts_portal, newTagMap);
+                    if (!game.Working) return;
+                    var nephalemPWorld = greaterFloorTask.IsCompletedSuccessfully ? greaterFloorTask.Result : null;
+                    if (nephalemPWorld == null) return;
 
-                TickTimer altTimeout = new SecondsTickTimer(World.Game, 3.5f);
-                var altBoom = System.Threading.Tasks.Task<bool>.Factory.StartNew(() => WaitToSpawn(altTimeout));
-                altBoom.ContinueWith(delegate
-                {
-                    portal.EnterWorld(lootRunObelisk.Position);
-                    //Quest - 382695 - Великий Нефалемский
-                    //Quest - 337492 - Просто Нефалемский
-
-                    //this.ChangeWorld(NephalemPWorld, NephalemPWorld.GetStartingPointById(172).Position);
-
-                    foreach (var plr in InGameClient.Game.Players.Values)
+                    game.EnqueueTickAction(() =>
                     {
-                        plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
-                        plr.InGameClient.SendMessage(new QuestUpdateMessage()
-                        {
-                            snoQuest = 337492,
-                            snoLevelArea = 0x000466E2,
-                            StepID = -1,
-                            DisplayButton = true,
-                            Failed = false
-                        });
-                        plr.InGameClient.SendMessage(new QuestCounterMessage()
-                        {
-                            snoQuest = 337492,
-                            snoLevelArea = 0x000466E2,
-                            StepID = -1,
-                            Checked = 1,
-                            Counter = 1
-                        });
-                        plr.InGameClient.SendMessage(new QuestUpdateMessage()
-                        {
-                            snoQuest = 337492,
-                            snoLevelArea = 0x000466E2,
-                            StepID = 13,
-                            DisplayButton = true,
-                            Failed = false
-                        });
-                        plr.InGameClient.SendMessage(new GameSyncedDataMessage
-                        {
-                            SyncedData = new GameSyncedData
+                        if (!game.Working) return;
+                        newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
+                        foreach (var actor in nephalemPWorld.Actors.Values)
+                            if (actor is Portal portal1)
                             {
-                                GameSyncedFlags = 6,
-                                Act = 3000, //act id
-                                InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-                                MonsterLevel = 0x64E4425E, //MonsterLevel
-                                RandomWeatherSeed = InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-                                OpenWorldMode = -1, //OpenWorldMode
-                                OpenWorldModeAct = -1, //OpenWorldModeAct
-                                OpenWorldModeParam = -1, //OpenWorldModeParam
-                                OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
-                                OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
-                                OpenWorldBonusAct = -1, //OpenWorldBonusAct
-                                SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
-                                LootRunOpen = 44, //LootRunOpen //0 - Великий Портал
-                                OpenLootRunLevel = 0, //OpenLootRunLevel
-                                LootRunBossDead = 0, //LootRunBossDead
-                                HunterPlayerIdx = 0, //HunterPlayerIdx
-                                LootRunBossActive = -1, //LootRunBossActive
-                                TieredLootRunFailed = 0, //TieredLootRunFailed
-                                LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
-                                SetDungeonActive = 0, //SetDungeonActive
-                                Pregame = 0, //Pregame
-                                PregameEnd = 0, //PregameEnd
-                                RoundStart = 0, //RoundStart
-                                RoundEnd = 0, //RoundEnd
-                                PVPGameOver = 0x0, //PVPGameOver
-                                field_v273 = 0x0,
-                                TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-                                TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-                                PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
-                                PartyGuideHeroId =
-                                    0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)this.Players.Values.First().Toon.PersistentID }
-                                TiredRiftPaticipatingHeroID =
-                                    new long[] { 0x0, 0x0, 0x0, 0x0 } //TiredRiftPaticipatingHeroID
+                                if (!portal1.CurrentScene.SceneSNO.Name.ToLower().Contains("entrance"))
+                                {
+                                    portal1.Destroy();
+                                }
+                                else
+                                {
+                                    portal1.Destination.DestLevelAreaSNO = 332339;
+                                    portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
+                                    portal1.Destination.StartingPointActorTag = 24;
+                                }
                             }
-                        });
-                        plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
+                            else if (actor is Waypoint)
+                            {
+                                actor.Destroy();
+                            }
+
+                        var portal = new Portal(townWorld, ActorSno._x1_openworld_tiered_rifts_portal, newTagMap);
+                        portal.EnterWorld(lootRunObelisk.Position);
+                        foreach (var plr in game.Players.Values)
                         {
-                            Field0 = 0x3E0FC64C
-                        });
-                        plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
-                        {
-                            Field0 = 1
-                        });
-                        plr.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
-                        {
-                            Field0 = 0
-                        });
-                        plr.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent)
-                        {
-                            Field0 = -1
-                        });
-                        plr.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
-                    }
+                            plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
+                            plr.InGameClient.SendMessage(new QuestUpdateMessage()
+                            {
+                                snoQuest = 337492,
+                                snoLevelArea = 0x000466E2,
+                                StepID = -1,
+                                DisplayButton = true,
+                                Failed = false
+                            });
+                            plr.InGameClient.SendMessage(new QuestCounterMessage()
+                            {
+                                snoQuest = 337492,
+                                snoLevelArea = 0x000466E2,
+                                StepID = -1,
+                                Checked = 1,
+                                Counter = 1
+                            });
+                            plr.InGameClient.SendMessage(new QuestUpdateMessage()
+                            {
+                                snoQuest = 337492,
+                                snoLevelArea = 0x000466E2,
+                                StepID = 13,
+                                DisplayButton = true,
+                                Failed = false
+                            });
+                            plr.InGameClient.SendMessage(new GameSyncedDataMessage
+                            {
+                                SyncedData = new GameSyncedData
+                                {
+                                    GameSyncedFlags = 6,
+                                    Act = 3000, //act id
+                                    InitialMonsterLevel = game.InitialMonsterLevel, //InitialMonsterLevel
+                                    MonsterLevel = 0x64E4425E, //MonsterLevel
+                                    RandomWeatherSeed = game.WeatherSeed, //RandomWeatherSeed
+                                    OpenWorldMode = -1, //OpenWorldMode
+                                    OpenWorldModeAct = -1, //OpenWorldModeAct
+                                    OpenWorldModeParam = -1, //OpenWorldModeParam
+                                    OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
+                                    OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
+                                    OpenWorldBonusAct = -1, //OpenWorldBonusAct
+                                    SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
+                                    LootRunOpen = 44, //LootRunOpen //0 - Великий Портал
+                                    OpenLootRunLevel = 0, //OpenLootRunLevel
+                                    LootRunBossDead = 0, //LootRunBossDead
+                                    HunterPlayerIdx = 0, //HunterPlayerIdx
+                                    LootRunBossActive = -1, //LootRunBossActive
+                                    TieredLootRunFailed = 0, //TieredLootRunFailed
+                                    LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
+                                    SetDungeonActive = 0, //SetDungeonActive
+                                    Pregame = 0, //Pregame
+                                    PregameEnd = 0, //PregameEnd
+                                    RoundStart = 0, //RoundStart
+                                    RoundEnd = 0, //RoundEnd
+                                    PVPGameOver = 0x0, //PVPGameOver
+                                    field_v273 = 0x0,
+                                    TeamWins = new[] { 0x0, 0x0 }, //TeamWins
+                                    TeamScore = new[] { 0x0, 0x0 }, //TeamScore
+                                    PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
+                                    PartyGuideHeroId = 0x0,
+                                    TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 }
+                                }
+                            });
+                            plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
+                            {
+                                Field0 = 0x3E0FC64C
+                            });
+                            plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
+                            {
+                                Field0 = 1
+                            });
+                            plr.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
+                            {
+                                Field0 = 0
+                            });
+                            plr.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent)
+                            {
+                                Field0 = -1
+                            });
+                            plr.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
+                        }
+                    });
                 });
-
-                #endregion
-
 
                 break;
 
@@ -2917,59 +2899,69 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void TeleportToWaypoint(int waypointId)
     {
-        var info = World.Game.GetWayPointInfoById(waypointId);
-        var wpWorld = info == null ? null : World.Game.GetWorld((WorldSno)info.SNOWorld);
-        var destination = wpWorld == null ? null : WaypointDestination(wpWorld, waypointId, info.SNOLevelArea);
-        if (destination == null)
+        var game = World.Game;
+        var info = game.GetWayPointInfoById(waypointId);
+        if (info == null)
         {
-            Logger.Warn($"TeleportToWaypoint: no destination for waypoint {waypointId} ({(WorldSno?)info?.SNOWorld}/{info?.SNOLevelArea})");
+            Logger.Warn($"TeleportToWaypoint: no destination for waypoint {waypointId} (null/null)");
             return;
         }
-        Logger.Debug("---Waypoint Debug---");
-        var proximity = new RectangleF(destination.X - 1f, destination.Y - 1f, 2f, 2f);
-        var scenes = wpWorld.QuadTree.Query<Scene>(proximity);
-        if (scenes.Count == 0) return; // cork (is it real?)
 
-        var scene = scenes[0]; // Parent scene /fasbat
-
-        if (scenes.Count == 2) // What if it's a subscene?
-            if (scenes[1].ParentChunkID != 0xFFFFFFFF)
-                scene = scenes[1];
-
-        var levelArea = scene.Specification.SNOLevelAreas[0];
-        Logger.Debug(
-            $"TeleportToWaypoint: Id: {waypointId}, WorldId: {wpWorld.SNO}, levelArea: {levelArea}");
         InGameClient.SendMessage(new SimpleMessage(Opcodes.LoadingWarping));
-        if (wpWorld == World)
-            Teleport(destination);
-        else
-            ChangeWorld(wpWorld, destination);
-
-        //handling quest triggers
-        if (World.Game.QuestProgress.QuestTriggers.ContainsKey(levelArea)) //EnterLevelArea
+        game.RunWithWorld((WorldSno)info.SNOWorld, wpWorld =>
         {
-            var trigger = World.Game.QuestProgress.QuestTriggers[levelArea];
-            if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
-                try
-                {
-                    trigger.QuestEvent.Execute(World); // launch a questEvent
-                }
-                catch (Exception e)
-                {
-                    Logger.WarnException(e, "questEvent()");
-                }
-        }
+            if (InGameClient == null || !game.Players.ContainsKey(InGameClient)) return;
+            var destination = wpWorld == null ? null : WaypointDestination(wpWorld, waypointId, info.SNOLevelArea);
+            if (destination == null)
+            {
+                Logger.Warn($"TeleportToWaypoint: no destination for waypoint {waypointId} ({(WorldSno)info.SNOWorld}/{info.SNOLevelArea})");
+                return;
+            }
+            Logger.Debug("---Waypoint Debug---");
+            var proximity = new RectangleF(destination.X - 1f, destination.Y - 1f, 2f, 2f);
+            var scenes = wpWorld.QuadTree.Query<Scene>(proximity);
+            if (scenes.Count == 0) return; // cork (is it real?)
 
-        foreach (var bounty in World.Game.QuestManager.Bounties)
-            bounty.CheckLevelArea(levelArea);
+            var scene = scenes[0]; // Parent scene /fasbat
 
-        InGameClient.SendMessage(new PortedToWaypointMessage
-        {
-            PlayerIndex = PlayerIndex,
-            LevelAreaSNO = levelArea
+            if (scenes.Count == 2) // What if it's a subscene?
+                if (scenes[1].ParentChunkID != 0xFFFFFFFF)
+                    scene = scenes[1];
+
+            var levelArea = scene.Specification.SNOLevelAreas[0];
+            Logger.Debug(
+                $"TeleportToWaypoint: Id: {waypointId}, WorldId: {wpWorld.SNO}, levelArea: {levelArea}");
+            if (wpWorld == World)
+                Teleport(destination);
+            else
+                ChangeWorld(wpWorld, destination);
+
+            //handling quest triggers
+            if (World.Game.QuestProgress.QuestTriggers.ContainsKey(levelArea)) //EnterLevelArea
+            {
+                var trigger = World.Game.QuestProgress.QuestTriggers[levelArea];
+                if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
+                    try
+                    {
+                        trigger.QuestEvent.Execute(World); // launch a questEvent
+                    }
+                    catch (Exception e)
+                    {
+                        Logger.WarnException(e, "questEvent()");
+                    }
+            }
+
+            foreach (var bounty in World.Game.QuestManager.Bounties)
+                bounty.CheckLevelArea(levelArea);
+
+            InGameClient.SendMessage(new PortedToWaypointMessage
+            {
+                PlayerIndex = PlayerIndex,
+                LevelAreaSNO = levelArea
+            });
+            SendLastWaypointLevelArea(levelArea);
+            Logger.Debug("---Waypoint Debug End---");
         });
-        SendLastWaypointLevelArea(levelArea);
-        Logger.Debug("---Waypoint Debug End---");
     }
 
     /// <summary>
@@ -3748,10 +3740,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     /// </summary>
     public void RevealScenesToPlayer()
     {
-        //List<Scene> scenes_around = this.GetScenesInRegion(DefaultQueryProximityLenght * 2);
-        var scenesAround = World.Scenes.Values.ToList();
-        if (!World.worldData.DynamicWorld)
-            scenesAround = GetScenesInRegion(DefaultQueryProximityLenght * 3);
+        var scenesAround = World.worldData.DynamicWorld
+            ? World.Scenes.LiveValues().ToList()
+            : GetScenesInRegion(DefaultQueryProximityLenght * 3);
+        var aroundIds = new HashSet<uint>(scenesAround.Count);
+        foreach (var scene in scenesAround)
+            aroundIds.Add(scene.GlobalID);
 
         foreach (var scene in scenesAround) // reveal scenes in player's proximity.
         {
@@ -3765,13 +3759,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 scene.Reveal(this);
         }
 
-        foreach (var scene in World.Scenes.Values) // unreveal far scenes
+        foreach (var revealedId in RevealedObjects.Keys.ToArray()) // unreveal far scenes
         {
-            if (!scene.IsRevealedToPlayer(this) || scenesAround.Contains(scene))
-                continue;
-
-            if (scene.Parent !=
-                null) // if it's a subscene, always make sure it's parent get reveals first and then it reveals his childs.
+            if (aroundIds.Contains(revealedId)) continue;
+            if (!World.Scenes.TryGetValue(revealedId, out var scene)) continue;
+            if (scene.Parent != null)
                 scene.Parent.Unreveal(this);
             else
                 scene.Unreveal(this);
@@ -3796,7 +3788,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             WorldSno.a1trdun_level05_templar
         };
 
-        var actorsAround = specialWorlds.Contains(World.SNO) ? World.Actors.Values.ToList() : GetActorsInRange(range);
+        var actorsAround = specialWorlds.Contains(World.SNO) ? World.Actors.LiveValues().ToList() : GetActorsInRange(range);
+        var aroundIds = new HashSet<uint>(actorsAround.Count);
+        foreach (var actor in actorsAround)
+            aroundIds.Add(actor.GlobalID);
 
         foreach (var actor in actorsAround) // reveal actors in player's proximity.
         {
@@ -3818,10 +3813,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 actor.ActorType != ActorType.CustomBrain) actor.Reveal(this);
         }
 
-        foreach (var actor in World.Actors.Values) // unreveal far actors
+        foreach (var revealedId in RevealedObjects.Keys.ToArray()) // unreveal far actors
         {
-            if ((actor is Player && (!World.IsPvP || actor == this)) ||
-                actorsAround.Contains(actor)) // if the actors is already revealed, skip it.
+            if (aroundIds.Contains(revealedId)) continue;
+            var actor = World.GetActorByGlobalId(revealedId);
+            if (actor == null) continue;
+            if (actor is Player && (!World.IsPvP || actor == this))
                 continue;
 
             actor.Unreveal(this);
