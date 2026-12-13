@@ -72,9 +72,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			var destAreaSno = Destination.DestLevelAreaSNO;
 			var destStartTag = Destination.StartingPointActorTag;
 
+			var travel = player.BeginTravel();
 			game.RunWithWorld(destWorldSno, world =>
 			{
-				if (player.InGameClient == null || !game.Players.ContainsKey(player.InGameClient)) return;
+				if (!player.IsTravelling(travel)) return;
 				if (world == null)
 				{
 					Logger.Warn("Portal's destination world does not exist (WorldSNO = {0})", (int)destWorldSno);
