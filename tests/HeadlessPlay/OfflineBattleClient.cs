@@ -31,6 +31,9 @@ public static class OfflineBattleClient
         /// <summary>Result codes of every GameRequestListener.OnMatchmakingResult sent to this client.</summary>
         public readonly ConcurrentQueue<uint> MatchmakingResults = new();
 
+        /// <summary>Error codes of every AuthenticationListener.OnLogonComplete sent to this client (0: logged in).</summary>
+        public readonly ConcurrentQueue<uint> LogonResults = new();
+
         public RecordingBattleClient(ISocketChannel channel) : base(channel, null) { }
 
         public override void MakeRpc(Action<ulong> rpc)
@@ -41,6 +44,7 @@ public static class OfflineBattleClient
         void IRpcChannel.CallMethod(MethodDescriptor method, IRpcController controller, IMessage request, IMessage responsePrototype, Action<IMessage> done)
         {
             if (request is MatchmakingResultNotification result) MatchmakingResults.Enqueue(result.Result);
+            if (request is bgs.protocol.authentication.v1.LogonResult logon) LogonResults.Enqueue(logon.ErrorCode);
         }
     }
 
@@ -49,6 +53,22 @@ public static class OfflineBattleClient
         protected override object Invoke(MethodInfo targetMethod, object[] args)
         {
             var t = targetMethod.ReturnType;
+            if (t == typeof(void)) return null;
+            if (t == typeof(Task)) return Task.CompletedTask;
+            return t.IsValueType ? Activator.CreateInstance(t) : null;
+        }
+    }
+
+    /// <summary>A channel handler context whose channel is a <see cref="NullChannel"/>: responses written to it vanish.</summary>
+    public class NullContext : DispatchProxy
+    {
+        static readonly DotNetty.Transport.Channels.IChannel Channel =
+            DispatchProxy.Create<DotNetty.Transport.Channels.IChannel, NullChannel>();
+
+        protected override object Invoke(MethodInfo targetMethod, object[] args)
+        {
+            var t = targetMethod.ReturnType;
+            if (t == typeof(DotNetty.Transport.Channels.IChannel)) return Channel;
             if (t == typeof(void)) return null;
             if (t == typeof(Task)) return Task.CompletedTask;
             return t.IsValueType ? Activator.CreateInstance(t) : null;

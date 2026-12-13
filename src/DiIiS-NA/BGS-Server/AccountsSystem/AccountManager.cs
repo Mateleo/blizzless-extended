@@ -309,9 +309,23 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			if (string.IsNullOrEmpty(ticket))
 				return null;
 
-			var matches = DBSessions.SessionQueryWhere<DBAccount>(dba => dba.SaltedTicket == ticket);
-			if (matches.Count != 1)
+			// The ticket is "<password> asa <address>". Accounts made before addresses were stored in lower case keep
+			// the address as typed then: match the address in any case, the password exactly.
+			var separator = ticket.IndexOf(" asa ", StringComparison.Ordinal);
+			if (separator < 0)
 				return null;
+			var password = ticket[..separator];
+			var lowerTicket = ticket.ToLowerInvariant();
+			List<DBAccount> matches;
+			using (var session = DiIiS_NA.Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession())
+				matches = session.Query<DBAccount>().Where(dba => dba.SaltedTicket.ToLower() == lowerTicket).ToList()
+					.Where(dba => dba.SaltedTicket.StartsWith(password + " asa ", StringComparison.Ordinal)).ToList();
+			if (matches.Count != 1)
+			{
+				if (matches.Count > 1)
+					Logger.Warn("{0} accounts share the login of {1}; refusing it.", matches.Count, ticket[(separator + 5)..]);
+				return null;
+			}
 
 			var dbAccount = matches[0];
 			if (LoadedAccounts.TryGetValue(dbAccount.Id, out var account) && account.SaltedTicket == ticket)
