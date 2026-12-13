@@ -1581,6 +1581,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is TargetMessage targetMessage) OnObjectTargeted(client, targetMessage);
         else if (message is ACDClientTranslateMessage translateMessage) OnPlayerMovement(client, translateMessage);
         else if (message is TryWaypointMessage waypointMessage) TeleportToWaypoint(waypointMessage.nWaypoint);
+        else if (message is DWordDataMessage { Id: (int)Opcodes.CancelLoopingSkillMessage })
+        {
+            // The client stops a cast with a looping animation (town portal, banner, ...) when the player clicks
+            // elsewhere before it ends; without this the cast still finished and, e.g., the portal still opened.
+            if (IsCasting) StopCasting();
+        }
         else if (message is DWordDataMessage { Id: (int)Opcodes.TeleportToWaypoint } mapWaypointMessage)
             TeleportToWaypoint(mapWaypointMessage.Field0); // picked on the map rather than at a waypoint
         else if (message is TradeMessage tradeMessage) PlayerTrade.Handle(this, tradeMessage);
@@ -2348,10 +2354,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         UpdatePercentageHP(PercHPbeforeChange);
     }
 
+    /// <summary>
+    /// Paragon panel -> Reset (opcode 461). The client sends the tab it shows (0 Core, 1 Offense, 2 Defense,
+    /// 3 Utility) and clears only that tab's points on its side, so only that category is refunded.
+    /// </summary>
     private void OnResetParagonPointsMessage(GameClient client, ResetParagonPointsMessage message)
     {
-        ParagonBonuses = new ushort[]
-            { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+        var category = message.Field0;
+        if (category < 0 || category * 4 >= ParagonBonuses.Length) return;
+        for (var i = category * 4; i < category * 4 + 4; i++)
+            ParagonBonuses[i] = 0;
         var dbToon = Toon.DbToon;
         dbToon.ParagonBonuses = ParagonBonuses;
         World.Game.GameDbSession.SessionUpdate(dbToon);
