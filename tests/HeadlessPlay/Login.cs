@@ -35,8 +35,29 @@ internal static class Login
         ok &= Scenarios.Expect(found?.PersistentID == created.PersistentID,
             $"an account that is not loaded is found by {email.ToUpperInvariant()} (got {found?.Email ?? "nothing"})");
 
+        // Edge cases on AccountManager lookups: missing, empty/null, and duplicate loaded accounts must not throw.
+        ok &= Scenarios.Expect(AccountManager.GetAccountByEmail(null) == null, "GetAccountByEmail(null) returns null");
+        ok &= Scenarios.Expect(AccountManager.GetAccountByEmail("") == null, "GetAccountByEmail(\"\") returns null");
+        ok &= Scenarios.Expect(AccountManager.GetAccountByEmail($"missing.{tag}@headless") == null, "GetAccountByEmail(missing) returns null");
+        ok &= Scenarios.Expect(AccountManager.GetAccountBySaltTicket(null) == null, "GetAccountBySaltTicket(null) returns null");
+        ok &= Scenarios.Expect(AccountManager.GetAccountBySaltTicket("nonexistent ticket") == null, "GetAccountBySaltTicket(missing) returns null");
+
+        const ulong fakeDuplicateId = 999_999_999;
+        AccountManager.LoadedAccounts.TryAdd(fakeDuplicateId, new DiIiS_NA.LoginServer.AccountsSystem.Account(created.DBAccount));
+        try
+        {
+            var dupFound = AccountManager.GetAccountByEmail(email);
+            ok &= Scenarios.Expect(dupFound != null, "GetAccountByEmail returns a match instead of throwing on duplicate loaded entries");
+        }
+        finally
+        {
+            AccountManager.LoadedAccounts.TryRemove(fakeDuplicateId, out _);
+        }
+
         ok &= Scenarios.Expect(Post(port, null).StartsWith("HTTP/1.1 400"), "a login post without a body is refused with 400");
         ok &= Scenarios.Expect(Post(port, "{\"inputs\":").StartsWith("HTTP/1.1 400"), "a login post with a truncated body is refused with 400");
+        ok &= Scenarios.Expect(Post(port, "{\"inputs\":[{\"input_id\":\"account_name\",\"value\":null},{\"input_id\":\"password\",\"value\":null}]}").StartsWith("HTTP/1.1 400"),
+            "a login post with null input values is refused with 400");
         ok &= Scenarios.Expect(LogsIn(port, email.ToLowerInvariant()), "the listener still accepts a valid login afterwards");
         return ok;
     }

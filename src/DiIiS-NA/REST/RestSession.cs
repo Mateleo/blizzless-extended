@@ -140,14 +140,24 @@ namespace DiIiS_NA.REST
 
         void HandleLoginRequest(HttpHeader request)
         {
-            LogonData loginForm = Json.CreateObject<LogonData>(request.Content);
             LogonResult loginResult = new LogonResult();
+            LogonData loginForm = null;
+            try
+            {
+                loginForm = string.IsNullOrEmpty(request.Content) ? null : Json.CreateObject<LogonData>(request.Content);
+            }
+            catch (Exception ex)
+            {
+                Logger.WarnException(ex, "HandleLoginRequest: malformed login body");
+            }
+
             if (loginForm?.Inputs is null or {Count: 0})
             {
                 loginResult.AuthenticationState = "LOGIN";
                 loginResult.ErrorCode = "UNABLE_TO_DECODE";
                 loginResult.ErrorMessage = "There was an internal error while connecting to Battle.net. Please try again later.";
                 SendResponse(HttpCode.BadRequest, loginResult);
+                CloseSocket();
                 return;
             }
 
@@ -156,23 +166,31 @@ namespace DiIiS_NA.REST
 
             foreach (var input in loginForm.Inputs)
             {
+                if (input == null) continue;
                 switch (input.Id)
                 {
                     case "account_name":
-                        login = input.Value;
+                        login = input.Value ?? "";
                         break;
                     case "password":
-                        password = input.Value;
+                        password = input.Value ?? "";
                         break;
                 }
             }
 
             bool result = false;
-            
-            if(AccountManager.GetAccountBySaltTicket(password + " asa " + login.ToLower()) != null)
+            try
             {
-                loginResult.LoginTicket = password + " asa " + login.ToLower();// "AiDiE";
-                result = true;
+                if (!string.IsNullOrEmpty(login) && !string.IsNullOrEmpty(password) &&
+                    AccountManager.GetAccountBySaltTicket(password + " asa " + login.ToLower()) != null)
+                {
+                    loginResult.LoginTicket = password + " asa " + login.ToLower();// "AiDiE";
+                    result = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.WarnException(ex, "HandleLoginRequest: authentication lookup failed");
             }
 
             if (result)

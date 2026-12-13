@@ -33,33 +33,14 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		{
 			if (dbGameAccount == null)
 				return null;
-			if (LoadedGameAccounts.ContainsKey(dbGameAccount.Id))
-			{
-				// LoadedGameAccounts[dbGameAccount.Id].DBGameAccount = dbGameAccount;
-				return LoadedGameAccounts[dbGameAccount.Id];
-			}
-			else
-			{
-				var account = new GameAccount(dbGameAccount);
-				LoadedGameAccounts.TryAdd(dbGameAccount.Id, account);
-				return account;
-			}
+			return LoadedGameAccounts.GetOrAdd(dbGameAccount.Id, _ => new GameAccount(dbGameAccount));
 		}
 
-		//Not needed... we emulate only D3, or not?
-		/*
-		public static Dictionary<ulong, GameAccount> GetGameAccountsForAccountProgram(Account account, FieldKeyHelper.Program program)
-		{
-			
-			return GameAccounts.Where(pair => pair.Value.Owner != null).Where(pair => (pair.Value.Owner.PersistentID == account.PersistentID) && (pair.Value.Program == program)).ToDictionary(pair => pair.Key, pair => pair.Value);
-		}
-		*/
 		public static GameAccount GetAccountByPersistentID(ulong persistentId)
 		{
-			if (LoadedGameAccounts.ContainsKey(persistentId))
-				return LoadedGameAccounts[persistentId];
-			else
-				return GetGameAccountByDBGameAccount(DBSessions.SessionGet<DBGameAccount>(persistentId));
+			if (LoadedGameAccounts.TryGetValue(persistentId, out var account))
+				return account;
+			return GetGameAccountByDBGameAccount(DBSessions.SessionGet<DBGameAccount>(persistentId));
 		}
 
 		public static GameAccount CreateGameAccount(Account account)
