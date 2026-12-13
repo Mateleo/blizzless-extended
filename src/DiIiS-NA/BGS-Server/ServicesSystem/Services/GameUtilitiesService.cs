@@ -281,7 +281,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(loginData));
                             break;
-                        case 7:
+                        case 7: // CancelLoginDataRequest (no payload); the client ignores what comes back
                             var getAccountSettings = GetGameAccountSettings(((HandlerController)controller).Client);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(getAccountSettings)
                                 .Build());
@@ -599,12 +599,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 ((HandlerController)controller).Client, request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(currentPrimaryWalletResponse));
                             break;
-                        case 214: // Store acknowledge order (offline/disabled)
-                        case 215: // Store get product (offline/disabled)
-                        case 217: // Store acknowledge entitlements (offline/disabled)
+                        case 214: // Store request (store disabled offline)
+                        case 215: // D3.Store.GetProduct (store disabled offline)
+                        case 217: // Store request (store disabled offline)
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
-                        case 216: //Collection
+                        case 216: // D3.Store.AcknowledgeMissingLicenses at login; answered with a CS snapshot, which 2.8.0 accepts
                             ByteString test = TestRequest(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(test));
@@ -614,7 +614,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 ((HandlerController)controller).Client, request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(GetAchievementsSnapshot));
                             break;
-                        case 250: //Purchase
+                        case 250: // MatchmakingGetStats (Create Game, public game counts)
                             ByteString SwitchParams = SwitchParameters(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(SwitchParams));
@@ -627,7 +627,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         case 271: // Warden3 ServiceSendData (ignored offline)
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
-                        case 290: // HttpProxyRequest (in-game web/news proxy, disabled offline)
+                        case 290: // HttpProxyRequest (disabled offline; no real client has sent it)
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
                         default:
