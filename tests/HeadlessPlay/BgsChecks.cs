@@ -214,9 +214,12 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(deletedDigest.HeroId.IdLow == heroIds[0].IdLow && deletedDigest.HeroName == "RenamedBarb",
             $"GetDeletedHero(25) returns deleted hero digest ({deletedDigest.HeroName})");
 
-        var (_, undelStatus) = CallV2(client, 22, UndeleteHero.CreateBuilder().SetUndeleteHeroId(heroIds[0].IdLow).Build());
+        var (undelResp, undelStatus) = CallV2(client, 22, UndeleteHero.CreateBuilder().SetUndeleteHeroId(heroIds[0].IdLow).Build());
         ok &= Scenarios.Expect(undelStatus == 0 && ToonManager.GetToonsForGameAccount(acc.GameAccount).Any(t => t.PersistentID == heroIds[0].IdLow),
             $"UndeleteHero(22) restores hero into active list (status={undelStatus})");
+        // The real client refreshes its hero list only when the answer carries a CustomMessage, as DeleteHero's does.
+        ok &= Scenarios.Expect(undelResp?.ResultList.Any(a => a.Name == "CustomMessage") == true,
+            "UndeleteHero(22) answers with a CustomMessage, like DeleteHero(2)");
 
         // Hardcore death -> ArchiveHardcore(24) -> GetFallenHeros(23) -> DeleteFallenHero(26).
         necroToon.Dead = true;
