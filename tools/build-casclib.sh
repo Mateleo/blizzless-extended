@@ -22,6 +22,10 @@ fi
 if ! grep -qE 'typedef DWORD\s+\* LPDWORD;' "$casc/src/CascPort.h"; then
   patch -d "$casc" -p1 --forward --silent < "$repo/tools/casclib-linux.patch"
 fi
+# Open .build.info and the other build files read-only, so a read-only game folder works (shared with Windows).
+if grep -q 'FileStream_OpenFile(szFileName, 0)' "$casc/src/CascFiles.cpp"; then
+  patch -d "$casc" -p1 --forward --silent < "$repo/tools/casclib-read-only.patch"
+fi
 
 build="$repo/external/casclib-build"
 cmake -S "$casc" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCASC_BUILD_SHARED_LIB=ON -DCASC_BUILD_STATIC_LIB=OFF \

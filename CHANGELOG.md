@@ -385,6 +385,7 @@ These changes come from [Noxeramas' fork](https://github.com/Noxeramas/blizzless
 ## Game Data and Protocol
 
 - Game data readers have been updated for 2.8.0: item records, Paragon bonuses, game balance tables and cube recipes.
+- The game folder only needs to be readable. CascLib asked for write access when it checked .build.info, so a read-only install fell back to the 2.7.4 MPQs. tools/build-casclib.ps1 now applies a small patch that opens those files read-only.
 - 2.8.0's new game requests are now translated to the ones the server knows.
 - Updated message layouts for hero state, game flags, saved quests and conversations, loadouts with four legendary power slots, loadout items and trickle updates.
 - Fixed attribute encoding: narrow values are packed the way the client reads them, two attributes changed type, and eight attributes are no longer shifted twice.
