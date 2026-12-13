@@ -719,22 +719,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public void LowDifficulty(GameClient client, LowGameDifficulty message)
 		{
-			Difficulty--;
-			SetDifficulty(Difficulty);
-			foreach (var plr in Players.Values)
-				plr.InGameClient.SendMessage(
-					new MessageSystem.Message.Definitions.Misc.HandicapMessage(Opcodes.HandicapMessage)
-						{ Difficulty = (uint)Difficulty });
+			if (!NephalemGreater && Difficulty > 0) SetDifficulty(Difficulty - 1);
 		}
 
 		public void RaiseDifficulty(GameClient client, RaiseGameDifficulty message)
 		{
-			Difficulty++;
-			SetDifficulty(Difficulty);
-			foreach (var plr in Players.Values)
-				plr.InGameClient.SendMessage(
-					new MessageSystem.Message.Definitions.Misc.HandicapMessage(Opcodes.HandicapMessage)
-						{ Difficulty = (uint)Difficulty });
+			if (!NephalemGreater && Difficulty < 19 && (Difficulty < 9 || Players.Values.All(p => p.Level >= 70)))
+				SetDifficulty(Difficulty + 1);
 		}
 
 		/// <summary>
@@ -1396,35 +1387,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public void SetDifficulty(int diff)
 		{
 			Difficulty = Math.Clamp(diff, 0, 19);
-			diff++;
-			if (diff > 0)
-			{
-				var handicapLevels = (GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][256027].Data;
-				var handicap = handicapLevels.HandicapLevelTables[diff];
-				var healthModifier = handicap.HPMod;
-				var damageModifier = handicap.DmgMod;
-				// The installed data uses zero for Normal's baseline instead of an explicit 1.
-				if (Difficulty == 0)
-				{
-					if (healthModifier == 0f) healthModifier = 1f;
-					if (damageModifier == 0f) damageModifier = 1f;
-				}
-				HpModifier = healthModifier * GameModsConfig.Instance.Rate.HealthByDifficulty[Difficulty]
-					* GameModsConfig.Instance.Monster.HealthMultiplier;
-				DmgModifier = damageModifier * GameModsConfig.Instance.Rate.GetDamageByDifficulty(Difficulty)
-					* GameModsConfig.Instance.Monster.DamageMultiplier;
-				XpModifier = (1f + handicapLevels.HandicapLevelTables[diff].XPMod) * GameModsConfig.Instance.Rate.Experience;
-				GoldModifier = (1f + handicapLevels.HandicapLevelTables[diff].GoldMod * GameModsConfig.Instance.Rate.Gold);
-			}
-			else
-			{
-				HpModifier = GameModsConfig.Instance.Rate.HealthByDifficulty[diff] * GameModsConfig.Instance.Monster.HealthMultiplier;
-				DmgModifier = GameModsConfig.Instance.Rate.GetDamageByDifficulty(diff) * GameModsConfig.Instance.Monster.DamageMultiplier;
-				XpModifier = 1f + GameModsConfig.Instance.Rate.Experience;
-				GoldModifier = (1f * GameModsConfig.Instance.Rate.Gold);
-			}
-			
-			Logger.Info($"$[italic]$Updated Game #$[underline]${GameId}$[/]$ difficulty to {diff}.$[/]$");
+			var levels = (GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][256027].Data;
+			// Row zero is unused. Normal has zeroes for its two baseline multipliers.
+			var row = levels.HandicapLevelTables[Difficulty + 1];
+			var mods = GameModsConfig.Instance;
+			HpModifier = (Difficulty == 0 && row.HPMod == 0 ? 1f : row.HPMod)
+				* mods.Rate.HealthByDifficulty[Difficulty] * mods.Monster.HealthMultiplier;
+			DmgModifier = (Difficulty == 0 && row.DmgMod == 0 ? 1f : row.DmgMod)
+				* mods.Rate.GetDamageByDifficulty(Difficulty) * mods.Monster.DamageMultiplier;
+			XpModifier = (1f + row.XPMod) * mods.Rate.Experience;
+			GoldModifier = (1f + row.GoldMod) * mods.Rate.Gold;
+			Logger.Info($"$[italic]$Updated Game #$[underline]${GameId}$[/]$ difficulty to {Difficulty}.$[/]$");
 
 			foreach (var wld in _worlds)
 			foreach (var monster in wld.Value.Monsters)

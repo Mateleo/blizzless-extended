@@ -60,6 +60,7 @@ public static class Scenarios
         ["riftfloors"] = RiftFloorChecks.Run,
         ["crafting"] = CraftingChecks.Run,
         ["kadala70"] = EndgameChecks.Kadala70,
+        ["difficulties"] = DifficultyChecks.Run,
         ["paragon"] = EndgameChecks.Paragon,
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,

@@ -838,24 +838,12 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				// Smart Loot: equipment rolls for the player's class 85% of the time, otherwise for another class.
 				if (toonClass == ToonClass.Unknown && type == null)
 					toonClass = ItemGenerator.SmartLootClass(player);
-				if (toonClass == ToonClass.Unknown && type == null)
-				{
-					var item = ItemGenerator.GenerateRandomEquip(player, level, forceQuality, forceQuality, canBeUnidentified: canBeUnidentified);
-					if (item == null) return null;
-					player.GroundItems[item.GlobalID] = item;
-
-					DropItem(source, null, item);
-					return item;
-				}
-				else
-				{
-					var item = ItemGenerator.GenerateRandomEquip(player, level, forceQuality, forceQuality, type: type,ownerClass: toonClass, canBeUnidentified: canBeUnidentified);
-					if (item == null) return null;
-					player.GroundItems[item.GlobalID] = item;
-
-					DropItem(source, null, item);
-					return item;
-				}
+				var item = ItemGenerator.GenerateRandomEquip(player, level, forceQuality, forceQuality, type: type,
+					ownerClass: toonClass, canBeUnidentified: canBeUnidentified, torment: Game.Difficulty >= 4 || Game.NephalemGreater);
+				if (item == null) return null;
+				player.GroundItems[item.GlobalID] = item;
+				DropItem(source, null, item);
+				return item;
 			}
 
 			return null;
@@ -944,7 +932,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// <param name="position">The position for drop.</param>
 		public void SpawnGold(Actor source, Player player, int Min = -1)
 		{
-			int amount = (int)(LootManager.GetGoldAmount(player.Attributes[GameAttributes.Level]) * Game.GoldModifier * GameModsConfig.Instance.Rate.Gold);
+			int amount = (int)(LootManager.GetGoldAmount(player.Attributes[GameAttributes.Level]) * Game.GoldModifier);
 			if (Min != -1)
 				amount += Min;
 			var item = ItemGenerator.CreateGold(player, amount); // somehow the actual ammount is not shown on ground /raist.

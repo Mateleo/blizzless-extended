@@ -208,7 +208,7 @@ namespace DiIiS_NA.LoginServer.Toons
 		}
 
 		public IntPresenceField HighestUnlockedDifficulty => new IntPresenceField(FieldKeyHelper.Program.D3,
-			FieldKeyHelper.OriginatingClass.Hero, 7, 0, 9);
+			FieldKeyHelper.OriginatingClass.Hero, 7, 0, Level >= 70 ? 19 : 9);
 
 		/// <summary>
 		/// D3 EntityID encoded id.
@@ -1241,6 +1241,7 @@ namespace DiIiS_NA.LoginServer.Toons
 		{
 			Level++;
 			GameAccount.ChangedFields.SetIntPresenceFieldValue(HeroLevelField);
+			if (Level == 70) GameAccount.ChangedFields.SetIntPresenceFieldValue(HighestUnlockedDifficulty);
 		}
 
 		public void ParagonLevelUp()

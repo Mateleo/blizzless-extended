@@ -428,12 +428,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				{
 					grantedExp = (int)(grantedExp * rangedPlayer.World.Game.XpModifier);
 
-					float tempExp = grantedExp * GameModsConfig.Instance.Rate.Experience;
-
-					rangedPlayer.UpdateExp(Math.Max((int)tempExp, 1));
-					var a = (int)rangedPlayer.Attributes[GameAttributes.Experience_Bonus];
-					var a1 = (int)rangedPlayer.Attributes[GameAttributes.Experience_Bonus_Percent];
-
+					rangedPlayer.UpdateExp(Math.Max(grantedExp, 1));
 					rangedPlayer.KilledMonstersTempCount++;
 				}
 
@@ -953,9 +948,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
 							if (FastRandom.Instance.NextDouble() < 0.15)
 								Target.World.SpawnRandomPotion(Target, lootSpawnPlayer);
-							if (Target.World.Game.Difficulty > 1)
-								if (FastRandom.Instance.NextDouble() < 0.15)
-									Target.World.SpawnItem(Target, lootSpawnPlayer, 2087837753);
 							if (FastRandom.Instance.NextDouble() < 0.04)
 								Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
 							//Logger.Debug("seed: {0}", seed);
@@ -997,8 +989,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 							if (Target is Champion or Rare or Unique or Boss)
 							{
-								//if (FastRandom.Instance.NextDouble() < LootManager.GetEssenceDropChance(this.Target.World.Game.Difficulty))
-								//	this.Target.World.SpawnEssence(this.Target, plr);
+								var count = LootManager.DeathsBreathCount(Target.Attributes[GameAttributes.Level],
+									Target.World.Game.Difficulty, FastRandom.Instance.Next(100));
+								for (var i = 0; i < count; i++)
+									Target.World.SpawnItem(Target, lootSpawnPlayer, 2087837753);
 								if (Target.World.Game.IsSeasoned)
 									Target.World.SpawnBloodShards(Target, lootSpawnPlayer);
 							}

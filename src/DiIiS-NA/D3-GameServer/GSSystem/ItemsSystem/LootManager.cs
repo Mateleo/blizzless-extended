@@ -666,33 +666,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 		}
 
-		public static float GetEssenceDropChance(int difficulty)
+		// Death's Breath per level 61+ elite, in hundredths. At T16 three are guaranteed
+		// and a fourth drops half the time. https://d3resource.com/difficulties/
+		private static readonly int[] DeathsBreathRates =
+			{ 15, 18, 21, 25, 31, 37, 44, 53, 64, 75, 90, 115, 125, 150, 190, 212, 225, 275, 305, 350 };
+
+		public static int DeathsBreathCount(int level, int difficulty, int roll)
 		{
-			difficulty = TabledDifficulty(difficulty);
-			switch (difficulty)
-			{
-				case 0:
-					return 0.15f;
-				case 1:
-					return 0.18f;
-				case 2:
-					return 0.21f;
-				case 3:
-					return 0.25f;
-				case 4: //T1
-					return 0.31f;
-				case 5: //T2
-					return 0.37f;
-				case 6: //T3
-					return 0.44f;
-				case 7: //T4
-					return 0.53f;
-				case 8: //T5
-					return 0.64f;
-				case 9: //T6
-					return 0.77f;
-				default: return 0f;
-			}
+			if (level < 61) return 0;
+			var rate = DeathsBreathRates[difficulty];
+			return rate / 100 + (roll < rate % 100 ? 1 : 0);
 		}
 	}
 }
