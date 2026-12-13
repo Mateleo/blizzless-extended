@@ -465,7 +465,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				{
 					Logger.Warn("All players disconnected, closing game session.");
 					Dispose();
-					GameManager.Games.Remove(GameId);
+					GameManager.Games.TryRemove(GameId, out _);
 				}
 			}));
 		}
@@ -529,6 +529,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		#region update & tick managment
 
 		private readonly object _updateLock = new();
+		internal object UpdateLock => _updateLock;
 
 		public int MissedTicks = 0;
 		public bool UpdateInProgress = false;
@@ -545,26 +546,24 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				Stopwatch tickWatch = new Stopwatch();
 				tickWatch.Restart();
-				if (Players.Count == 0 && !Empty)
-				{
-					Logger.Info("All players disconnected, game session $[underline red]$closed$[/]$");
-					Dispose();
-					GameManager.Games.Remove(GameId);
-					return;
-				}
-
+				bool shouldClose = false;
 
 				// Include time spent sleeping or descheduled, not just time spent updating worlds.
 				Interlocked.Add(ref _tickCounter, schedule.Advance(gameWatch.ElapsedMilliseconds));
 
-				if (!Paused)
+				// Lock Game instance to prevent incoming messages and disconnects from modifying state while updating
+				// only update worlds with active players in it - so mob brain()'s in empty worlds doesn't get called and take actions for nothing. /raist.
+				lock (_updateLock)
 				{
-					// Lock Game instance to prevent incoming messages from modifying state while updating
-					// only update worlds with active players in it - so mob brain()'s in empty worlds doesn't get called and take actions for nothing. /raist.
-					lock (_updateLock)
+					if (Players.Count == 0 && !Empty)
+					{
+						shouldClose = true;
+					}
+					else if (!Paused)
 					{
 						foreach (var pair in _worlds.Where(pair => pair.Value.HasPlayersIn))
 						{
+							if (!Working) break;
 							try
 							{
 								pair.Value.Update(_tickCounter);
@@ -580,6 +579,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						LockdownTimer?.Update(_tickCounter);
 						QuestTimer?.Update(_tickCounter);
 					}
+				}
+
+				if (shouldClose)
+				{
+					Logger.Info("All players disconnected, game session $[underline red]$closed$[/]$");
+					Dispose();
+					return;
 				}
 
 				if (gameWatch.ElapsedMilliseconds >= nextMeterSnapshot)
@@ -1619,14 +1625,18 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// </summary>
 		public void Dispose()
 		{
-			Working = false;
-			if (Players.Count > 0)
-				foreach (var plr in Players.Keys)
-					plr.Connection.Disconnect();
-			_worlds.Clear();
+			lock (_updateLock)
+			{
+				if (!Working) return;
+				Working = false;
+				if (Players.Count > 0)
+					foreach (var plr in Players.Keys)
+						plr.Connection.Disconnect();
+				_worlds.Clear();
+			}
 			Thread.Sleep(1000);
 			GameDbSession.SessionDispose();
-			GameManager.Games.Remove(GameId);
+			GameManager.Games.TryRemove(GameId, out _);
 		}
 
 		public void TeleportToBossEncounter(int snoId, IEnumerable<Player> entering = null)

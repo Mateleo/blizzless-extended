@@ -289,6 +289,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		{
 			foreach (var player in Players.Values)
 			{
+				if (player?.InGameClient == null || player.World != this) continue;
 				player.InGameClient.SendTick(); // if there's available messages to send, will handle ticking and flush the outgoing buffer.
 			}
 
@@ -296,6 +297,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 			foreach (var player in Players.Values) // get players in the world.
 			{
+				if (player == null || player.World != this) continue;
 				foreach (var actor in player.GetActorsInRange().OfType<IUpdateable>()) // get IUpdateable actors in range.
 				{
 					if (actorsToUpdate.Contains(actor)) // don't let a single actor in range of more than players to get updated more thance per tick /raist.
@@ -312,6 +314,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 			foreach (var actor in actorsToUpdate) // trigger the updates.
 			{
+				if (actor is WorldObject wo && wo.World != this) continue;
 				actor.Update(tickCounter);
 			}
 
