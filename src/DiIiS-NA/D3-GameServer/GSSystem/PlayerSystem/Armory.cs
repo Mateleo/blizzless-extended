@@ -30,7 +30,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		static readonly Logger Logger = LogManager.CreateLogger(nameof(Armory));
 
 		public const int Loadouts = 10;
-		/// <summary>Loadout item order: equipment slots Helm (1) to Neck (13).</summary>
+		/// <summary>
+		/// Loadout item n is the item in equipment slot n + 1 (Helm 1 to Neck 13): the client's "current gear matches
+		/// loadout" check (0x140740530) compares item n with the item in slot n + 1 and its gems with slot 20.
+		/// </summary>
 		public const int Items = 13;
 
 		readonly Player _player;
@@ -85,7 +88,26 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		}
 
 		/// <summary>The client's name field is a fixed char array: drop the padding.</summary>
-		static string Clean(string name) => name?.Trim('\0', ' ') ?? "";
+		static string Clean(string name) => Fit(name?.Trim('\0', ' ') ?? "");
+
+		/// <summary>
+		/// The longest name the client decodes: its char[53] decoder (0x1406f7f60) fails the whole message when the length
+		/// is 53 bytes or more. A name cut inside a UTF-8 character comes back from the decoder longer (U+FFFD is 3
+		/// bytes), so the name is cut again here, at a character boundary.
+		/// </summary>
+		public const int MaxNameBytes = 52;
+
+		static string Fit(string name)
+		{
+			if (System.Text.Encoding.UTF8.GetByteCount(name) <= MaxNameBytes) return name;
+			var chars = name.Replace("�", "");
+			while (chars.Length > 0 && System.Text.Encoding.UTF8.GetByteCount(chars) > MaxNameBytes)
+				chars = chars.Substring(0, char.IsLowSurrogate(chars[^1]) && chars.Length > 1 ? chars.Length - 2 : chars.Length - 1);
+			return chars;
+		}
+
+		/// <summary>The client reads a loadout skill's rune as a bounded value in [-1, 4] (3 bits) and fails the message outside it.</summary>
+		static int Rune(int rune) => rune is >= -1 and <= 4 ? rune : -1;
 
 		static bool Valid(int index) => index is >= 0 and < Loadouts;
 
@@ -243,7 +265,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			var message = new PlayerLoadoutDataMessage(Opcodes.PlayerLoadoutDataMessage)
 			{
 				LoadoutIndex = index,
-				Name = loadout.Name,
+				Name = Fit(loadout.Name),
 				TabIcon = TabIcon(index),
 				EqippedPotion = new LoadoutPotionData
 				{
@@ -264,7 +286,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			for (var n = 0; n < message.ActiveSkills.Length; n++)
 			{
 				var skill = n < loadout.ActiveSkillsCount ? loadout.GetActiveSkills(n) : null;
-				message.ActiveSkills[n] = new LoadoutSkillData { Field0 = skill?.SnoSkill ?? -1, Field1 = skill?.RuneType ?? -1 };
+				message.ActiveSkills[n] = new LoadoutSkillData { Field0 = skill?.SnoSkill ?? -1, Field1 = Rune(skill?.RuneType ?? -1) };
 			}
 			for (var n = 0; n < message.SnoTraits.Length; n++)
 				message.SnoTraits[n] = n < loadout.SnoTraitsCount ? loadout.GetSnoTraits(n) : -1;

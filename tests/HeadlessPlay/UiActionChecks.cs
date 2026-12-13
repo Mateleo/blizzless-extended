@@ -197,7 +197,14 @@ internal static class UiActionChecks
                 data.ActiveSkills[0].Field0 == skill0,
             $"and the client gets the loadout with the weapon's ANN {weaponAnn:X} ({data?.Equipment[3].annItem:X})");
 
-        // Rename, tab icon
+        // Rename, tab icon. A name of 53 bytes or more fails the client's decode of the whole loadout (sent on every
+        // join), so a longer one (30 Cyrillic letters, 60 bytes) is cut to 52 bytes at a character boundary.
+        var longName = new string('Ж', 30);
+        mark = bot.Client.MarkInbox();
+        bot.Client.Send(new PlayerLoadoutSaveMessage { Id = (int)Opcodes.PlayerLoadoutRenameMessage, Field0 = 2, Name = longName });
+        var renamed = bot.Client.WaitFor<PlayerLoadoutDataMessage>(m => bot.Client.MessagesAfter(mark).Contains(m) && m.LoadoutIndex == 2, Wait);
+        ok &= Scenarios.Expect(renamed?.Name == longName.Substring(0, 26) && SavedLoadout(2)?.Name == longName.Substring(0, 26),
+            $"a 60-byte name is cut to 52 bytes ({System.Text.Encoding.UTF8.GetByteCount(renamed?.Name ?? "")})");
         bot.Client.Send(new PlayerLoadoutSaveMessage { Id = (int)Opcodes.PlayerLoadoutRenameMessage, Field0 = 2, Name = "Gamma" });
         ok &= Scenarios.Expect(s.WaitUntil(() => SavedLoadout(2)?.Name == "Gamma", Wait), "Rename saves the new name");
         bot.Client.Send(new PlayerLoadoutTabIconMessage(Opcodes.PlayerLoadoutTabIconMessage) { Field0 = 2, TabIcon = 7 });
