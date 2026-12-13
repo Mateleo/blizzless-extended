@@ -1415,7 +1415,8 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeB Movement_Destroys_Waller_Walls = new(1396, "Movement_Destroys_Waller_Walls");
         public static readonly GameAttributeB Mail_Flag_Icon = new(1397, "Mail_Flag_Icon");
         public static readonly GameAttributeF Tiered_Loot_Run_Key_Level = new(1398, "Tiered_Loot_Run_Key_Level", defaultValue: -1);
-        public static readonly GameAttributeF In_Tiered_Loot_Run_Level = new(1399, "In_Tiered_Loot_Run_Level", defaultValue: -1);
+        // An int in 2.8: sent as a float, the rift HUD showed "Rift Difficulty 1,094,713,345" (12.0f read as an int, plus one).
+        public static readonly GameAttributeI In_Tiered_Loot_Run_Level = new(1399, "In_Tiered_Loot_Run_Level", defaultValue: -1);
         public static readonly GameAttributeB Is_Loot_Run_Boss = new(1400, "Is_Loot_Run_Boss");
         public static readonly GameAttributeB ForcedMove = new(1401, "ForcedMove");
         public static readonly GameAttributeI Effective_Level = new(1402, "Effective_Level", script: "Max(Upscaled_Level, Level)");
