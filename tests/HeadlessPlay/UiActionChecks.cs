@@ -196,6 +196,12 @@ internal static class UiActionChecks
         ok &= Scenarios.Expect(data is { Name: "Alpha" } && data.Equipment[(int)EquipmentSlotId.Main_Hand - 1].annItem == (int)weaponAnn &&
                 data.ActiveSkills[0].Field0 == skill0,
             $"and the client gets the loadout with the weapon's ANN {weaponAnn:X} ({data?.Equipment[3].annItem:X})");
+        // With no potion of its own on the button the hero uses the bottomless one; GBID -1 showed the client's
+        // magenta "I need an icon" placeholder in the loadout's Potion slot.
+        var bottomless = StringHashHelper.HashItemName("HealthPotionBottomless");
+        ok &= Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID != -1 ||
+                (saved?.EquippedPotion.GbidPotion == bottomless && data?.EqippedPotion.Field1 == bottomless),
+            $"the loadout's potion is the bottomless health potion ({saved?.EquippedPotion.GbidPotion}, sent {data?.EqippedPotion.Field1})");
 
         // Rename, tab icon. A name of 53 bytes or more fails the client's decode of the whole loadout (sent on every
         // join), so a longer one (30 Cyrillic letters, 60 bytes) is cut to 52 bytes at a character boundary.

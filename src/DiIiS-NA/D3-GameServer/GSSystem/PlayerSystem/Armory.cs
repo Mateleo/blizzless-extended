@@ -36,6 +36,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		/// </summary>
 		public const int Items = 13;
 
+		/// <summary>The potion button's default: the bottomless health potion every hero has.</summary>
+		static readonly int BottomlessPotion = DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("HealthPotionBottomless");
+
 		readonly Player _player;
 		readonly D3.Hero.Loadout[] _loadouts = new D3.Hero.Loadout[Loadouts];
 
@@ -131,10 +134,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				loadout.AddActiveSkills(D3.Hero.SkillWithRune.CreateBuilder().SetSnoSkill(skill.snoSkill).SetRuneType(skill.snoRune));
 			loadout.AddRangeSnoTraits(skills.PassiveSkills);
 			loadout.AddRangeGbidLegendaryPowers(skills.LegendaryPowers);
+			// the potion the button shows: the saved one while the hero carries it, else the bottomless health potion
 			var potionGbid = _player.Toon.DbActiveSkills.PotionGBID;
 			var potion = potionGbid == -1 ? null : _player.Inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == potionGbid);
 			loadout.SetEquippedPotion(D3.Hero.LoadoutPotion.CreateBuilder()
-				.SetItemIdLow(potion?.DBInventory != null ? (long)potion.DBInventory.Id : -1).SetGbidPotion(potionGbid));
+				.SetItemIdLow(potion?.DBInventory != null ? (long)potion.DBInventory.Id : -1).SetGbidPotion(potion != null ? potionGbid : BottomlessPotion));
 			_loadouts[index] = loadout.Build();
 			Persist();
 			Send(index);
@@ -216,10 +220,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					_player.Consume(client, new AssignLegendaryPowerMessage { SNOSkill = loadout.GetGbidLegendaryPowers(slot), Field1 = slot });
 
 			var potionGbid = loadout.HasEquippedPotion ? loadout.EquippedPotion.GbidPotion : -1;
-			if (potionGbid != -1 && inventory.GetBackPackItems().Any(i => i.GBHandle.GBID == potionGbid))
-			{
+			if (potionGbid != -1 && potionGbid != BottomlessPotion && inventory.GetBackPackItems().Any(i => i.GBHandle.GBID == potionGbid))
 				_player.UpdateSavedSkills(row => row.PotionGBID = potionGbid);
-			}
+			else if ((potionGbid == -1 || potionGbid == BottomlessPotion) && _player.Toon.DbActiveSkills.PotionGBID != -1)
+				_player.UpdateSavedSkills(row => row.PotionGBID = -1); // back to the bottomless potion
 			_player.UpdateHeroState();
 
 			client.SendMessage(new PlayerLoadoutEquipResultsMessage
@@ -270,7 +274,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				EqippedPotion = new LoadoutPotionData
 				{
 					Field0 = loadout.HasEquippedPotion ? Ann(loadout.EquippedPotion.ItemIdLow) : -1,
-					Field1 = loadout.HasEquippedPotion ? loadout.EquippedPotion.GbidPotion : -1,
+					// GBID -1 shows the client's missing-icon placeholder; loadouts saved before this kept -1 for the default
+					Field1 = loadout.HasEquippedPotion && loadout.EquippedPotion.GbidPotion != -1 ? loadout.EquippedPotion.GbidPotion : BottomlessPotion,
 				},
 			};
 			for (var n = 0; n < Items; n++)
