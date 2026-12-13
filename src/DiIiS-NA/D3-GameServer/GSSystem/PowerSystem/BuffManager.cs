@@ -18,12 +18,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			// update buffs and mark finished ones as removed
 			foreach (Actor target in keys)
+			{
+				// A destroyed actor (despawned without dying) keeps no buffs: its permanent ones would tick forever.
+				if (target.World == null && target is not PlayerSystem.Player)
+				{
+					_buffs.Remove(target);
+					continue;
+				}
 				_RemoveBuffsIf(target, buff => buff.Update());
+			}
 
 			// clean up removed buffs
 			foreach (Actor target in keys)
 			{
-				if (target == null) continue;
+				if (target == null || !_buffs.ContainsKey(target)) continue;
 				_buffs[target].RemoveAll(buff => buff == null);
 				if (_buffs[target].Count == 0)
 					_buffs.Remove(target);
