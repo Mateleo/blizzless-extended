@@ -1746,40 +1746,61 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
     }
 
+    // Displayed rift tier minus the current rank, before the attempt.
+    // https://diablo.fandom.com/wiki/Legendary_Gems
+    public static int JewelUpgradeChance(int tier, int rank) => (tier - rank) switch
+    {
+        >= 10 => 100,
+        9 => 90,
+        8 => 80,
+        7 => 70,
+        >= 0 => 60,
+        -1 => 30,
+        -2 => 15,
+        -3 => 8,
+        -4 => 4,
+        -5 => 2,
+        >= -15 => 1,
+        _ => 0
+    };
+
     public void JewelUpgrade(GameClient client, JewelUpgradeMessage message)
     {
-        // Urshi upgrades a gem in the bags or stash, or one socketed in equipped jewelry
-        bool IsUpgraded(Item gem) => gem.IsRevealedToPlayer(this) && gem.DynamicID(this) == message.ActorID;
-        var socketedIn = Inventory.GetEquippedItems().FirstOrDefault(item => item.Gems.Any(IsUpgraded));
-        var Jewel = socketedIn?.Gems.First(IsUpgraded) ?? Inventory.GetItemByDynId(this, message.ActorID);
-        // only with an attempt left from a Greater Rift (the client asks for no more, a modified one might)
-        if (Jewel == null || !Jewel.Attributes.Contains(GameAttributes.Jewel_Rank) ||
+        if (World.Game.NephalemGreaterLevel < 0 ||
             Attributes[GameAttributes.Jewel_Upgrades_Used] >= Attributes[GameAttributes.Jewel_Upgrades_Max] + Attributes[GameAttributes.Jewel_Upgrades_Bonus])
             return;
-        Jewel.Attributes[GameAttributes.Jewel_Rank]++;
-        Jewel.UpdateLegendaryGemAttributes();
-        Jewel.Attributes.BroadcastChangedIfRevealed();
-        if (socketedIn == null)
-            Jewel.SaveAttributes();
-        else
+
+        // Urshi upgrades a gem in the bags or stash, or one socketed in equipped jewelry.
+        bool Matches(Item item) => item.TryGetDynamicID(this, out var id) && id == message.ActorID;
+        var socketedIn = Inventory.GetEquippedItems().FirstOrDefault(item => item.Gems.Any(Matches));
+        var gem = socketedIn?.Gems.First(Matches) ?? Inventory.GetItemByDynId(this, message.ActorID);
+        if (gem == null || !gem.Attributes.Contains(GameAttributes.Jewel_Rank)) return;
+
+        var rank = gem.Attributes[GameAttributes.Jewel_Rank];
+        var cap = gem.ItemDefinition.JewelMaxRank;
+        if (rank >= (cap > 0 ? cap : 150)) return;
+        var success = FastRandom.Instance.Chance(JewelUpgradeChance(World.Game.NephalemGreaterLevel + 1, rank));
+        if (success)
         {
-            Inventory.SaveSocketedGemRank(socketedIn, Jewel);
-            UpdateLegacyOfDreams();
-        }
-        Attributes[GameAttributes.Jewel_Upgrades_Used]++;
-        Attributes.BroadcastChangedIfRevealed();
-        if (Attributes[GameAttributes.Jewel_Upgrades_Used] == Attributes[GameAttributes.Jewel_Upgrades_Max] +
-            Attributes[GameAttributes.Jewel_Upgrades_Bonus])
-        {
-            Attributes[GameAttributes.Jewel_Upgrades_Max] = 0;
-            Attributes[GameAttributes.Jewel_Upgrades_Bonus] = 0;
-            Attributes[GameAttributes.Jewel_Upgrades_Used] = 0;
+            gem.Attributes[GameAttributes.Jewel_Rank]++;
+            gem.UpdateLegendaryGemAttributes();
+            gem.Attributes.BroadcastChangedIfRevealed();
+            if (socketedIn == null)
+                gem.SaveAttributes();
+            else
+            {
+                Inventory.SaveSocketedGemRank(socketedIn, gem);
+                UpdateLegacyOfDreams();
+            }
         }
 
-        InGameClient.SendMessage(new JewelUpgradeResultsMessage()
+        // Failed rolls spend an attempt too. Keep Used at the limit until Orek closes the rift.
+        Attributes[GameAttributes.Jewel_Upgrades_Used]++;
+        Attributes.BroadcastChangedIfRevealed();
+        InGameClient.SendMessage(new JewelUpgradeResultsMessage
         {
             ActorID = message.ActorID,
-            Field1 = 1
+            Field1 = success ? 1 : 0
         });
     }
 

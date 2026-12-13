@@ -299,6 +299,7 @@ internal static class CraftingChecks
         var rank = Rank();
         Upgrade();
         var ok = Scenarios.Expect(Rank() == rank, $"no upgrade without a Greater Rift's attempts (rank {rank} -> {Rank()})");
+        s.Game.NephalemGreaterLevel = 12; // GR13 guarantees each of the first three upgrades.
         player.Attributes[GameAttributes.Jewel_Upgrades_Max] = 3;
         player.Attributes[GameAttributes.Jewel_Upgrades_Bonus] = 0;
         player.Attributes[GameAttributes.Jewel_Upgrades_Used] = 0;

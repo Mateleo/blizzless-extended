@@ -604,6 +604,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 for (int i = 0; i < 2; i++)
                     Attribute1[i] = new AttributeSpecifier(stream);
                 JewelSecondaryEffectUnlockRank = stream.ReadValueS32(); //1296 in the installed 2.8.0 item records
+                stream.Position = start + 1364;
+                JewelMaxRank = stream.ReadValueS32(); // -1 for gems without a lower cap
             }
 
 
