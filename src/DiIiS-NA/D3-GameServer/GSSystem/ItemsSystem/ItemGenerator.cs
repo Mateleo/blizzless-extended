@@ -1129,6 +1129,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			ToonClass.Crusader, ToonClass.Necromancer
 		};
 
+		// Class sets, legendary potions and follower relics in Items_Legendary.gam.
+		private const int TormentOnlyItemFlag = 0x100000;
 		private const int HardcoreOnlyItemFlag = 0x40000; // ItemTable.Flags (Ancestors' Grace)
 
 		// ItemTable.Flags of season theme items, which drop only during their season: soul shards, ethereals, Hellforge
@@ -1153,7 +1155,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		// generates a random equip item (for vendors)
 		public static Item GenerateRandomEquip(ActorSystem.Actor owner, int level, int minQuality = 1,
 			int maxQuality = -1, ItemTypeTable type = null, ToonClass ownerClass = ToonClass.Unknown,
-			bool crafted = false, bool canBeUnidentified = true)
+			bool crafted = false, bool canBeUnidentified = true, bool torment = true)
 		{
 			if (level < 0) level = owner.Attributes[GameAttributes.Level];
 			int quality = minQuality;
@@ -1163,8 +1165,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				quality = RandomHelper.Next(minQuality, maxQuality);
 
 			if (quality > 8)
-				return CreateLegendary(owner, PickByDropWeight(LegendaryPool(level, type, ownerClass, (owner as Player)?.Toon.IsHardcore ?? false)),
-					level, ownerClass, quality, crafted, canBeUnidentified);
+				return CreateLegendary(owner, PickByDropWeight(LegendaryPool(level, type, ownerClass, (owner as Player)?.Toon.IsHardcore ?? false, torment: torment)),
+					level, ownerClass, quality, crafted, canBeUnidentified, torment);
 
 			// at 70 only level-70 bases, as on live (Ascended Crown, not Zischagge); every type has one
 			var minLevel = level >= 70 ? 70 : Math.Max(Math.Min(level - 3, 60), 1);
@@ -1215,7 +1217,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		// A legendary of a definition from LegendaryPool (none if it's null), scaled to level.
 		private static Item CreateLegendary(ActorSystem.Actor owner, ItemTable legaDefinition, int level, ToonClass ownerClass,
-			int quality, bool crafted = false, bool canBeUnidentified = true)
+			int quality, bool crafted = false, bool canBeUnidentified = true, bool torment = true)
 		{
 			if (legaDefinition == null)
 				return null; // no legendary matched (e.g. of the requested type)
@@ -1225,7 +1227,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			legaDefinition.CrafterRequiredLevel = level;
 			for (int i = 0; i < 6; i++)
 				legaDefinition.MaxAffixLevel[i] = level;
-			return CreateItemForClass(owner, legaDefinition, ownerClass, quality, crafted, canBeUnidentified);
+			var oldRank = AffixGenerator.ForcedAncientRank;
+			if (!torment) AffixGenerator.ForcedAncientRank = 0;
+			try
+			{
+				return CreateItemForClass(owner, legaDefinition, ownerClass, quality, crafted, canBeUnidentified);
+			}
+			finally
+			{
+				AffixGenerator.ForcedAncientRank = oldRank;
+			}
 		}
 
 		/// <summary>
@@ -1235,7 +1246,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		/// of the player's level or below, or of level 16 or below at any level, as maxroll's gamble calculator has it.
 		/// </summary>
 		public static List<ItemTable> LegendaryPool(int level, ItemTypeTable type, ToonClass ownerClass, bool hardcore = false,
-			bool gambled = false) =>
+			bool gambled = false, bool torment = true) =>
 			Items.Values
 				.Where(def =>
 					DropWeight(def) > 0
@@ -1243,6 +1254,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					&& UniqueItems.UniqueItemStats.ContainsKey(def.Hash)
 					&& (type == null || ItemGroup.HierarchyToHashList(ItemGroup.FromHash(def.ItemTypesGBID)).Contains(type.Hash))
 					&& DropsFor(def, ownerClass)
+					&& (torment || (def.Flags & TormentOnlyItemFlag) == 0)
 					&& (hardcore || (def.Flags & HardcoreOnlyItemFlag) == 0)
 					&& (def.Flags & SeasonThemeItemFlag) == 0
 				).ToList();
@@ -1375,14 +1387,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			"x1_Emerald"
 		};
 
-		public static Item GenerateRandomUniqueGem(ActorSystem.Actor player)
+		public static Item GenerateRandomUniqueGem(Player player)
 		{
-			string baseN = "Unique_";
-			string gemName = "Gem";
-
-			int gem_grade = RandomHelper.Next(1, 24); // gems 001 to 023 (Legacy of Dreams)
-			gemName += string.Format("_0{0:00}", gem_grade) + "_x1";
-			return Cook((player as Player), baseN + gemName);
+			var storage = player.Inventory.GetBackPackItems().Concat(player.Inventory.GetStashItems())
+				.Concat(player.Inventory.GetEquippedItems()).ToArray();
+			var owned = storage.Concat(storage.SelectMany(item => item.Gems))
+				.Select(item => item.ItemDefinition.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			// Boon of the Hoarder (Greed) and the Red Soul Shard (anniversary event) have their own sources.
+			var missing = Enumerable.Range(1, 23).Where(n => n is not (14 or 22))
+				.Select(n => $"Unique_Gem_{n:000}_x1")
+				.Where(name => !owned.Contains(name) && Items.ContainsKey(StringHashHelper.HashItemName(name))).ToList();
+			if (missing.Count == 0) return null;
+			const string baneOfThePowerful = "Unique_Gem_001_x1";
+			return Cook(player, missing.Contains(baneOfThePowerful) ? baneOfThePowerful : missing.PickRandom());
 		}
 
 		public static Item GenerateRandomGem(ActorSystem.Actor player, int level, bool is_goblin)

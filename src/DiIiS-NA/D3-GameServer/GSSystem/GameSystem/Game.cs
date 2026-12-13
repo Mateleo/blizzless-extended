@@ -77,7 +77,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public WorldSno WorldOfPortalNephalemSec = WorldSno.__NONE;
 		public int NephalemGreaterLevel = -1;
 		public bool NephalemGreater = false;
-		public bool NephalemBuff = false;
+		public static List<GameBalance.TieredLootRunLevelTable> GreaterRiftLevels =>
+			((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][380479].Data).TieredLootRunLevelTables;
+		public GameBalance.TieredLootRunLevelTable GreaterRiftRow => NephalemGreater ? GreaterRiftLevels[NephalemGreaterLevel] : null;
+		public bool InGreaterRift(World world) => NephalemGreater && world.SNO == WorldOfPortalNephalem;
+		public bool GreaterRiftTimed;
+		public bool UrshiVisited;
+		public long[] RiftHeroes = new long[PlayerSlots];
 		public bool ActiveNephalemPortal = false;
 		public bool ActiveNephalemTimer = false;
 		public float ActiveNephalemProgress = 0f;
@@ -719,22 +725,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public void LowDifficulty(GameClient client, LowGameDifficulty message)
 		{
-			Difficulty--;
-			SetDifficulty(Difficulty);
-			foreach (var plr in Players.Values)
-				plr.InGameClient.SendMessage(
-					new MessageSystem.Message.Definitions.Misc.HandicapMessage(Opcodes.HandicapMessage)
-						{ Difficulty = (uint)Difficulty });
+			if (!NephalemGreater && Difficulty > 0) SetDifficulty(Difficulty - 1);
 		}
 
 		public void RaiseDifficulty(GameClient client, RaiseGameDifficulty message)
 		{
-			Difficulty++;
-			SetDifficulty(Difficulty);
-			foreach (var plr in Players.Values)
-				plr.InGameClient.SendMessage(
-					new MessageSystem.Message.Definitions.Misc.HandicapMessage(Opcodes.HandicapMessage)
-						{ Difficulty = (uint)Difficulty });
+			if (!NephalemGreater && Difficulty < 19 && (Difficulty < 9 || Players.Values.All(p => p.Level >= 70)))
+				SetDifficulty(Difficulty + 1);
 		}
 
 		/// <summary>
@@ -797,7 +794,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 								OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 								OpenWorldBonusAct = -1, //OpenWorldBonusAct
 								SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
-								LootRunOpen = GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
+								LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
 								OpenLootRunLevel = 0, //OpenLootRunLevel
 								LootRunBossDead = 0, //LootRunBossDead
 								HunterPlayerIdx = 0, //HunterPlayerIdx
@@ -872,11 +869,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					Empty = false;
 					joinedPlayer.SendLastWaypointLevelArea();
 
-					foreach (var portal in StartingWorld.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
-						         ActorSno._x1_openworld_tiered_rifts_portal,
-						         ActorSno._x1_openworld_tiered_rifts_challenge_portal))
+					if (!ActiveNephalemPortal)
 					{
-						portal.Destroy();
+						foreach (var portal in StartingWorld.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
+						             ActorSno._x1_openworld_tiered_rifts_portal,
+						             ActorSno._x1_openworld_tiered_rifts_challenge_portal))
+							portal.Destroy();
 					}
 
 					ClientSystem.GameServer.GSBackend.PlayerJoined(GameId);
@@ -1292,7 +1290,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 						OpenWorldBonusAct = -1, //OpenWorldBonusAct
 						SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
-						LootRunOpen = GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
+						LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
 						OpenLootRunLevel = 0, //OpenLootRunLevel
 						LootRunBossDead = 0, //LootRunBossDead
 						HunterPlayerIdx = 0, //HunterPlayerIdx
@@ -1396,35 +1394,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public void SetDifficulty(int diff)
 		{
 			Difficulty = Math.Clamp(diff, 0, 19);
-			diff++;
-			if (diff > 0)
-			{
-				var handicapLevels = (GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][256027].Data;
-				var handicap = handicapLevels.HandicapLevelTables[diff];
-				var healthModifier = handicap.HPMod;
-				var damageModifier = handicap.DmgMod;
-				// The installed data uses zero for Normal's baseline instead of an explicit 1.
-				if (Difficulty == 0)
-				{
-					if (healthModifier == 0f) healthModifier = 1f;
-					if (damageModifier == 0f) damageModifier = 1f;
-				}
-				HpModifier = healthModifier * GameModsConfig.Instance.Rate.HealthByDifficulty[Difficulty]
-					* GameModsConfig.Instance.Monster.HealthMultiplier;
-				DmgModifier = damageModifier * GameModsConfig.Instance.Rate.GetDamageByDifficulty(Difficulty)
-					* GameModsConfig.Instance.Monster.DamageMultiplier;
-				XpModifier = (1f + handicapLevels.HandicapLevelTables[diff].XPMod) * GameModsConfig.Instance.Rate.Experience;
-				GoldModifier = (1f + handicapLevels.HandicapLevelTables[diff].GoldMod * GameModsConfig.Instance.Rate.Gold);
-			}
-			else
-			{
-				HpModifier = GameModsConfig.Instance.Rate.HealthByDifficulty[diff] * GameModsConfig.Instance.Monster.HealthMultiplier;
-				DmgModifier = GameModsConfig.Instance.Rate.GetDamageByDifficulty(diff) * GameModsConfig.Instance.Monster.DamageMultiplier;
-				XpModifier = 1f + GameModsConfig.Instance.Rate.Experience;
-				GoldModifier = (1f * GameModsConfig.Instance.Rate.Gold);
-			}
-			
-			Logger.Info($"$[italic]$Updated Game #$[underline]${GameId}$[/]$ difficulty to {diff}.$[/]$");
+			var levels = (GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][256027].Data;
+			// Row zero is unused. Normal has zeroes for its two baseline multipliers.
+			var row = levels.HandicapLevelTables[Difficulty + 1];
+			var mods = GameModsConfig.Instance;
+			HpModifier = (Difficulty == 0 && row.HPMod == 0 ? 1f : row.HPMod)
+				* mods.Rate.HealthByDifficulty[Difficulty] * mods.Monster.HealthMultiplier;
+			DmgModifier = (Difficulty == 0 && row.DmgMod == 0 ? 1f : row.DmgMod)
+				* mods.Rate.GetDamageByDifficulty(Difficulty) * mods.Monster.DamageMultiplier;
+			XpModifier = (1f + row.XPMod) * mods.Rate.Experience;
+			GoldModifier = (1f + row.GoldMod) * mods.Rate.Gold;
+			Logger.Info($"$[italic]$Updated Game #$[underline]${GameId}$[/]$ difficulty to {Difficulty}.$[/]$");
 
 			foreach (var wld in _worlds)
 			foreach (var monster in wld.Value.Monsters)
@@ -1498,7 +1478,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				snoActorPortrait = joinedPlayer.Toon.DbToon.Cosmetic4,
 				Level = joinedPlayer.Toon.Level,
 				AltLevel = (ushort)joinedPlayer.Toon.ParagonLevel,
-				HighestHeroSoloRiftLevel = 0,
+				HighestHeroSoloRiftLevel = joinedPlayer.Toon.DbToon.HighestSoloRift,
 				StateData = joinedPlayer.GetStateData(),
 				JustJoined = false,
 				Field9 = 0x77EA0000,

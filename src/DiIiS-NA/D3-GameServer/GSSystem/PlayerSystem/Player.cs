@@ -1522,10 +1522,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Level_Cap] = Program.MAX_LEVEL;
         Attributes[GameAttributes.Level] = Level;
         Attributes[GameAttributes.Alt_Level] = ParagonLevel;
+        Attributes[GameAttributes.Highest_Solo_Rift_Level] = Toon.DbToon.HighestSoloRift;
+        Attributes[GameAttributes.Highest_Hero_Solo_Rift_Level] = Toon.DbToon.HighestSoloRift;
+        Attributes[GameAttributes.Highest_Unlocked_Rift_Level] = Math.Max(13, Toon.DbToon.HighestUnlockedRift);
         if (Level == Program.MAX_LEVEL)
         {
-            Attributes[GameAttributes.Alt_Experience_Next_Lo] = (int)(ExperienceNext % uint.MaxValue);
-            Attributes[GameAttributes.Alt_Experience_Next_Hi] = (int)(ExperienceNext / uint.MaxValue);
+            SetParagonExperience(ExperienceNext);
         }
         else
         {
@@ -1747,40 +1749,61 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
     }
 
+    // Displayed rift tier minus the current rank, before the attempt.
+    // https://diablo.fandom.com/wiki/Legendary_Gems
+    public static int JewelUpgradeChance(int tier, int rank) => (tier - rank) switch
+    {
+        >= 10 => 100,
+        9 => 90,
+        8 => 80,
+        7 => 70,
+        >= 0 => 60,
+        -1 => 30,
+        -2 => 15,
+        -3 => 8,
+        -4 => 4,
+        -5 => 2,
+        >= -15 => 1,
+        _ => 0
+    };
+
     public void JewelUpgrade(GameClient client, JewelUpgradeMessage message)
     {
-        // Urshi upgrades a gem in the bags or stash, or one socketed in equipped jewelry
-        bool IsUpgraded(Item gem) => gem.IsRevealedToPlayer(this) && gem.DynamicID(this) == message.ActorID;
-        var socketedIn = Inventory.GetEquippedItems().FirstOrDefault(item => item.Gems.Any(IsUpgraded));
-        var Jewel = socketedIn?.Gems.First(IsUpgraded) ?? Inventory.GetItemByDynId(this, message.ActorID);
-        // only with an attempt left from a Greater Rift (the client asks for no more, a modified one might)
-        if (Jewel == null || !Jewel.Attributes.Contains(GameAttributes.Jewel_Rank) ||
+        if (World.Game.NephalemGreaterLevel < 0 ||
             Attributes[GameAttributes.Jewel_Upgrades_Used] >= Attributes[GameAttributes.Jewel_Upgrades_Max] + Attributes[GameAttributes.Jewel_Upgrades_Bonus])
             return;
-        Jewel.Attributes[GameAttributes.Jewel_Rank]++;
-        Jewel.UpdateLegendaryGemAttributes();
-        Jewel.Attributes.BroadcastChangedIfRevealed();
-        if (socketedIn == null)
-            Jewel.SaveAttributes();
-        else
+
+        // Urshi upgrades a gem in the bags or stash, or one socketed in equipped jewelry.
+        bool Matches(Item item) => item.TryGetDynamicID(this, out var id) && id == message.ActorID;
+        var socketedIn = Inventory.GetEquippedItems().FirstOrDefault(item => item.Gems.Any(Matches));
+        var gem = socketedIn?.Gems.First(Matches) ?? Inventory.GetItemByDynId(this, message.ActorID);
+        if (gem == null || !gem.Attributes.Contains(GameAttributes.Jewel_Rank)) return;
+
+        var rank = gem.Attributes[GameAttributes.Jewel_Rank];
+        var cap = gem.ItemDefinition.JewelMaxRank;
+        if (rank >= (cap > 0 ? cap : 150)) return;
+        var success = FastRandom.Instance.Chance(JewelUpgradeChance(World.Game.NephalemGreaterLevel + 1, rank));
+        if (success)
         {
-            Inventory.SaveSocketedGemRank(socketedIn, Jewel);
-            UpdateLegacyOfDreams();
-        }
-        Attributes[GameAttributes.Jewel_Upgrades_Used]++;
-        Attributes.BroadcastChangedIfRevealed();
-        if (Attributes[GameAttributes.Jewel_Upgrades_Used] == Attributes[GameAttributes.Jewel_Upgrades_Max] +
-            Attributes[GameAttributes.Jewel_Upgrades_Bonus])
-        {
-            Attributes[GameAttributes.Jewel_Upgrades_Max] = 0;
-            Attributes[GameAttributes.Jewel_Upgrades_Bonus] = 0;
-            Attributes[GameAttributes.Jewel_Upgrades_Used] = 0;
+            gem.Attributes[GameAttributes.Jewel_Rank]++;
+            gem.UpdateLegendaryGemAttributes();
+            gem.Attributes.BroadcastChangedIfRevealed();
+            if (socketedIn == null)
+                gem.SaveAttributes();
+            else
+            {
+                Inventory.SaveSocketedGemRank(socketedIn, gem);
+                UpdateLegacyOfDreams();
+            }
         }
 
-        InGameClient.SendMessage(new JewelUpgradeResultsMessage()
+        // Failed rolls spend an attempt too. Keep Used at the limit until Orek closes the rift.
+        Attributes[GameAttributes.Jewel_Upgrades_Used]++;
+        Attributes.BroadcastChangedIfRevealed();
+        InGameClient.SendMessage(new JewelUpgradeResultsMessage
         {
             ActorID = message.ActorID,
-            Field1 = 1
+            Field1 = success ? 1 : 0
         });
     }
 
@@ -1874,15 +1897,59 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return (entrance ?? points.FirstOrDefault())?.TargetId ?? 172;
     }
 
+    // Keep progression local to the hero. A party clear unlocks tiers without setting a solo record.
+    public bool RecordGreaterRift()
+    {
+        var game = World.Game;
+        if (!game.GreaterRiftTimed) return false;
+        int tier = game.NephalemGreaterLevel + 1;
+        int advance = game.LastTieredRiftTimeout > 600 ? 3 : game.LastTieredRiftTimeout > 300 ? 2 : 1;
+        int unlocked = Math.Min(Game.GreaterRiftLevels.Count, tier + advance);
+        var hero = Toon.DbToon;
+        bool best = game.RiftHeroes.Count(id => id != 0) == 1 && tier > hero.HighestSoloRift;
+        lock (hero)
+        {
+            if (best)
+            {
+                hero.HighestSoloRift = tier;
+                Attributes[GameAttributes.Highest_Solo_Rift_Level] = tier;
+                Attributes[GameAttributes.Highest_Hero_Solo_Rift_Level] = tier;
+                InGameClient.SendMessage(new PlayerIntValMessage { Field0 = PlayerIndex, Field1 = tier });
+            }
+            hero.HighestUnlockedRift = Math.Max(Attributes[GameAttributes.Highest_Unlocked_Rift_Level], unlocked);
+            Attributes[GameAttributes.Highest_Unlocked_Rift_Level] = hero.HighestUnlockedRift;
+            DBSessions.SessionUpdate(hero);
+        }
+        return best;
+    }
+
+    public void SendRiftState()
+    {
+        var game = World.Game;
+        InGameClient.SendMessage(new GameSyncedDataMessage
+        {
+            SyncedData = new GameSyncedData
+            {
+                GameSyncedFlags = 6, Act = 3000, InitialMonsterLevel = game.InitialMonsterLevel,
+                MonsterLevel = 0x64E4425E, RandomWeatherSeed = game.WeatherSeed,
+                OpenWorldMode = -1, OpenWorldModeAct = -1, OpenWorldModeParam = -1,
+                OpenWorldTransitionTime = 100, OpenWorldDefaultAct = 100, OpenWorldBonusAct = -1,
+                SNODungeonFinderLevelArea = 1, LootRunOpen = game.NephalemGreaterLevel,
+                LootRunBossActive = -1, TieredLootRunFailed = game.NephalemGreater && game.ActiveNephalemKilledBoss && !game.GreaterRiftTimed ? 1 : 0,
+                TeamWins = new int[2], TeamScore = new int[2], PVPGameResult = new int[2],
+                TiredRiftPaticipatingHeroID = game.RiftHeroes
+            }
+        });
+    }
+
+    public bool EmpoweredRift { get; private set; }
+
     public void OpenNephalem(GameClient client, RiftStartAcceptedMessage message)
     {
-        //396751 - X1_OpenWorld_Tiered_Rifts_Portal - Великий портал
-        //345935 - X1_OpenWorld_LootRunPortal - Обычные порталы
-        //408511 - X1_OpenWorld_Tiered_Rifts_Challenge_Portal
+        var game = World.Game;
+        if (game.ActiveNephalemPortal || game.CurrentAct != 3000 ||
+            World.GetActorBySNO(ActorSno._x1_openworld_lootrunobelisk_b) == null) return;
 
-        //1073741824 - Первый уровень Великого бафнутого
-        //0 - Первый уровень Великого
-        //
         var activated = false;
         var newTagMap = new TagMap();
         World nephalemPWorld = null;
@@ -1902,6 +1969,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
             //288843, //x1_lr_tileset_sewers
         };
+
+        // A tileset may still contain the last run's dead monsters and its guardian exit.
+        // Leave occupied floors alone until everyone has returned to town.
+        maps = maps.Except(game.Players.Values.Select(p => p.World.SNO)).ToArray();
+        World FreshFloor(WorldSno sno)
+        {
+            if (game.WorldExists(sno)) game.RemoveWorld(game.GetWorld(sno));
+            return game.GetWorld(sno);
+        }
 
         switch (message.Field0)
         {
@@ -1928,7 +2004,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 InGameClient.Game.WorldOfPortalNephalemSec = map;
 
-                nephalemPWorld = InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalem);
+                nephalemPWorld = FreshFloor(game.WorldOfPortalNephalem);
                 newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
 
                 var exitSceneSno = -1;
@@ -1941,7 +2017,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 // starting point to arrive at: the wanted one if the floor has it, else its entry point.
                 int PrepareSecondFloor(int wantedTag)
                 {
-                    var nephalemPWorldS2 = InGameClient.Game.GetWorld(InGameClient.Game.WorldOfPortalNephalemSec);
+                    var nephalemPWorldS2 = FreshFloor(game.WorldOfPortalNephalemSec);
                     foreach (var atr in nephalemPWorldS2.Actors.Values)
                         if (atr is Portal portal1)
                         {
@@ -2077,45 +2153,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         plr.InGameClient.Game.ActiveNephalemPortal = true;
                         plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
 
-                        plr.InGameClient.SendMessage(new GameSyncedDataMessage
-                        {
-                            SyncedData = new GameSyncedData
-                            {
-                                GameSyncedFlags = 6,
-                                Act = 3000, //act id
-                                InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-                                MonsterLevel = 0x64E4425E, //MonsterLevel
-                                RandomWeatherSeed = InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-                                OpenWorldMode = -1, //OpenWorldMode
-                                OpenWorldModeAct = -1, //OpenWorldModeAct
-                                OpenWorldModeParam = -1, //OpenWorldModeParam
-                                OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
-                                OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
-                                OpenWorldBonusAct = -1, //OpenWorldBonusAct
-                                SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
-                                LootRunOpen = -1, //LootRunOpen //0 - Великий Портал
-                                OpenLootRunLevel = 0, //OpenLootRunLevel
-                                LootRunBossDead = 0, //LootRunBossDead
-                                HunterPlayerIdx = 0, //HunterPlayerIdx
-                                LootRunBossActive = -1, //LootRunBossActive
-                                TieredLootRunFailed = 0, //TieredLootRunFailed
-                                LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
-                                SetDungeonActive = 0, //SetDungeonActive
-                                Pregame = 0, //Pregame
-                                PregameEnd = 0, //PregameEnd
-                                RoundStart = 0, //RoundStart
-                                RoundEnd = 0, //RoundEnd
-                                PVPGameOver = 0x0, //PVPGameOver
-                                field_v273 = 0x0,
-                                TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-                                TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-                                PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
-                                PartyGuideHeroId =
-                                    0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)this.Players.Values.First().Toon.PersistentID }
-                                TiredRiftPaticipatingHeroID =
-                                    new long[] { 0x0, 0x0, 0x0, 0x0 } //TiredRiftPaticipatingHeroID
-                            }
-                        });
+                        plr.SendRiftState();
                     }
                 });
 
@@ -2129,23 +2167,51 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             #region Великий портал
 
             default:
-                InGameClient.Game.NephalemGreaterLevel = message.Field0;
-
-                Logger.Debug("Calling Nephalem Portal (Level: {0})", message.Field0);
-                activated = false;
+                // Field0 is zero based. Bit 30 marks an empowered entry (GR1 = 0x40000000).
+                const int empowered = 1 << 30;
+                var tier = message.Field0 & ~empowered;
+                var party = game.Players.Values.ToArray();
+                if (tier < 0 || tier >= Game.GreaterRiftLevels.Count ||
+                    tier >= Attributes[GameAttributes.Highest_Unlocked_Rift_Level] ||
+                    party.Any(p => p.Level < Program.MAX_LEVEL || p.Toon.GameAccount.BigPortalKey <= 0)) return;
+                var cost = (message.Field0 & empowered) == 0 ? 0 : checked((int)Game.GreaterRiftLevels[tier].EmpowerCost);
+                if (cost > Inventory.GetGoldAmount() || (ulong)cost > Toon.GameAccount.Gold) return;
+                game.NephalemGreaterLevel = tier;
+                game.GreaterRiftTimed = false;
+                game.UrshiVisited = false;
+                game.WorldOfPortalNephalemSec = WorldSno.__NONE;
+                game.RiftHeroes = new long[Game.PlayerSlots];
+                Logger.Debug("Calling Nephalem Portal (Level: {0})", tier + 1);
                 foreach (var oldp in World.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
                              ActorSno._x1_openworld_tiered_rifts_portal)) oldp.Destroy();
 
                 InGameClient.Game.ActiveNephalemPortal = true;
                 InGameClient.Game.NephalemGreater = true;
-                //disable banner while greater is active enable once boss is killed or portal is closed /advocaite
-                Attributes[GameAttributes.Banner_Usable] = false;
                 map = maps.PickRandom();
                 newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0)); //World
                 newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
                 InGameClient.Game.WorldOfPortalNephalem = map;
 
-                nephalemPWorld = InGameClient.Game.GetWorld(map);
+                nephalemPWorld = FreshFloor(map);
+                if (nephalemPWorld == null || !nephalemPWorld.StartingPoints.Any())
+                {
+                    game.ActiveNephalemPortal = game.NephalemGreater = false;
+                    game.NephalemGreaterLevel = -1;
+                    return;
+                }
+                foreach (var member in party)
+                {
+                    game.RiftHeroes[member.PlayerIndex] = (long)member.Toon.PersistentID;
+                    member.Toon.GameAccount.BigPortalKey--;
+                    member.Inventory.UpdateCurrencies();
+                    member.Attributes[GameAttributes.Banner_Usable] = false;
+                    member.Attributes[GameAttributes.Participating_In_Tiered_Loot_Run] = true;
+                    member.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = tier;
+                    member.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
+                    member.EmpoweredRift = member == this && cost > 0;
+                    member.Attributes.BroadcastChangedIfRevealed();
+                }
+                if (cost > 0) Inventory.RemoveGoldAmount(cost);
                 newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
                 foreach (var actor in nephalemPWorld.Actors.Values)
                     if (actor is Portal portal1)
@@ -2197,7 +2263,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                     //this.ChangeWorld(NephalemPWorld, NephalemPWorld.GetStartingPointById(172).Position);
 
-                    foreach (var plr in InGameClient.Game.Players.Values)
+                    foreach (var plr in party)
                     {
                         plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
                         plr.InGameClient.SendMessage(new QuestUpdateMessage()
@@ -2224,52 +2290,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             DisplayButton = true,
                             Failed = false
                         });
-                        plr.InGameClient.SendMessage(new GameSyncedDataMessage
-                        {
-                            SyncedData = new GameSyncedData
-                            {
-                                GameSyncedFlags = 6,
-                                Act = 3000, //act id
-                                InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-                                MonsterLevel = 0x64E4425E, //MonsterLevel
-                                RandomWeatherSeed = InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-                                OpenWorldMode = -1, //OpenWorldMode
-                                OpenWorldModeAct = -1, //OpenWorldModeAct
-                                OpenWorldModeParam = -1, //OpenWorldModeParam
-                                OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
-                                OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
-                                OpenWorldBonusAct = -1, //OpenWorldBonusAct
-                                SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
-                                LootRunOpen = 44, //LootRunOpen //0 - Великий Портал
-                                OpenLootRunLevel = 0, //OpenLootRunLevel
-                                LootRunBossDead = 0, //LootRunBossDead
-                                HunterPlayerIdx = 0, //HunterPlayerIdx
-                                LootRunBossActive = -1, //LootRunBossActive
-                                TieredLootRunFailed = 0, //TieredLootRunFailed
-                                LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
-                                SetDungeonActive = 0, //SetDungeonActive
-                                Pregame = 0, //Pregame
-                                PregameEnd = 0, //PregameEnd
-                                RoundStart = 0, //RoundStart
-                                RoundEnd = 0, //RoundEnd
-                                PVPGameOver = 0x0, //PVPGameOver
-                                field_v273 = 0x0,
-                                TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-                                TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-                                PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
-                                PartyGuideHeroId =
-                                    0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)this.Players.Values.First().Toon.PersistentID }
-                                TiredRiftPaticipatingHeroID =
-                                    new long[] { 0x0, 0x0, 0x0, 0x0 } //TiredRiftPaticipatingHeroID
-                            }
-                        });
+                        plr.SendRiftState();
                         plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
                         {
                             Field0 = 0x3E0FC64C
                         });
                         plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
                         {
-                            Field0 = 1
+                            Field0 = party.Length
                         });
                         plr.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
                         {
@@ -2279,7 +2307,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         {
                             Field0 = -1
                         });
-                        plr.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
                     }
                 });
 
@@ -5455,73 +5482,62 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private object _XPlock = new();
 
-    public void UpdateExp(int addedExp)
+    // The client receives two 32-bit words. A single Paragon level can take more than 2^32 XP.
+    private void SetParagonExperience(long remaining)
+    {
+        ExperienceNext = remaining;
+        Attributes[GameAttributes.Alt_Experience_Next_Lo] = unchecked((int)remaining);
+        Attributes[GameAttributes.Alt_Experience_Next_Hi] = (int)(remaining >> 32);
+    }
+
+    public void UpdateExp(long addedExp)
     {
         lock (_XPlock)
         {
-            if (Dead) return;
-            if (World.Game.IsHardcore && Attributes[GameAttributes.Level] >= 70)
-                addedExp *= 5;
-
-            // To'do verify this formula.
-            // Remove this if to remove paragon level cap.
-            //if (Attributes[GameAttributes.Alt_Level] >= 515)
-            //{
-            //    var XPcap = 91.262575239831f * Math.Pow(Attributes[GameAttributes.Alt_Level], 3) -
-            //                44301.083380565047f * Math.Pow(Attributes[GameAttributes.Alt_Level], 2) +
-            //                3829010.395566940308f * Attributes[GameAttributes.Alt_Level] + 322795582.543823242188f;
-            //    addedExp = (int)((float)(ParagonLevelBorders[Attributes[GameAttributes.Alt_Level]] / XPcap) * addedExp);
-            //}
+            if (Dead || addedExp <= 0) return;
+            long award = addedExp;
+            if (World.Game.IsHardcore && Level >= Program.MAX_LEVEL)
+                award *= 5;
 
             if (Attributes[GameAttributes.Rest_Experience_Lo] > 0)
             {
-                var multipliedExp = (int)Math.Min(addedExp * Attributes[GameAttributes.Rest_Experience_Bonus_Percent],
+                var multipliedExp = (int)Math.Min(award * Attributes[GameAttributes.Rest_Experience_Bonus_Percent],
                     Attributes[GameAttributes.Rest_Experience_Lo]);
-                addedExp += multipliedExp;
+                award += multipliedExp;
                 Attributes[GameAttributes.Rest_Experience_Lo] -= multipliedExp;
             }
 
-            if (Attributes[GameAttributes.Level] == Attributes[GameAttributes.Level_Cap])
-                Attributes[GameAttributes.Alt_Experience_Next_Lo] -= addedExp;
-            else
-                Attributes[GameAttributes.Experience_Next_Lo] -= addedExp;
-
-            // Levelup
-            while (Attributes[GameAttributes.Level] >= Attributes[GameAttributes.Level_Cap]
-                       ? Attributes[GameAttributes.Alt_Experience_Next_Lo] <= 0
-                       : Attributes[GameAttributes.Experience_Next_Lo] <= 0)
+            var remaining = ExperienceNext - award;
+            while (remaining <= 0)
             {
-                // No more levelup at Level_Cap
-                if (Attributes[GameAttributes.Level] >= Attributes[GameAttributes.Level_Cap])
+                if (Level >= Program.MAX_LEVEL)
                 {
+                    if (ParagonLevel + 1 >= ParagonLevelBorders.Count)
+                    {
+                        remaining = 0;
+                        break;
+                    }
                     ParagonLevel++;
                     Toon.ParagonLevelUp();
                     ParagonLevelUp();
-                    Attributes[GameAttributes.Alt_Level]++;
+                    Attributes[GameAttributes.Alt_Level] = ParagonLevel;
+                    var category = ParagonLevel > 800 ? 0 : (ParagonLevel - 1) % 4;
+                    Attributes[GameAttributes.Paragon_Bonus_Points_Available, category]++;
                     InGameClient.SendMessage(new ParagonLevel()
                     {
                         PlayerIndex = PlayerIndex,
                         Level = ParagonLevel
                     });
-                    Conversations.StartConversation(0x0002A777); //LevelUp Conversation
-
-                    Attributes[GameAttributes.Alt_Experience_Next_Lo] += (int)ParagonLevelBorders[Attributes[GameAttributes.Alt_Level]];
-                    // On level up, health is set to max
+                    Conversations.StartConversation(0x0002A777);
+                    remaining += ParagonLevelBorders[ParagonLevel];
                     Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-                    // set resources to max as well
                     Attributes[GameAttributes.Resource_Cur, Attributes[GameAttributes.Resource_Type_Primary] - 1] =
-                        Attributes[GameAttributes.Resource_Max_Total,
-                            Attributes[GameAttributes.Resource_Type_Primary] - 1];
+                        Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Primary] - 1];
                     Attributes[GameAttributes.Resource_Cur, Attributes[GameAttributes.Resource_Type_Secondary] - 1] =
-                        Attributes[GameAttributes.Resource_Max_Total,
-                            Attributes[GameAttributes.Resource_Type_Secondary] - 1];
-
-                    ExperienceNext = Attributes[GameAttributes.Alt_Experience_Next_Lo];
-                    Attributes.BroadcastChangedIfRevealed();
-
+                        Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Secondary] - 1];
                     PlayEffect(Effect.ParagonLevelUp, null, false);
-                    World.PowerManager.RunPower(this, 252038); //g_LevelUp_AA.pow 252038
-                    return;
+                    World.PowerManager.RunPower(this, 252038);
+                    continue;
                 }
 
                 Level++;
@@ -5590,16 +5606,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 Conversations.StartConversation(0x0002A777); //LevelUp Conversation
 
-                if (Attributes[GameAttributes.Level] >= Attributes[GameAttributes.Level_Cap])
-                {
-                    Attributes[GameAttributes.Alt_Experience_Next_Lo] = (int)ParagonLevelBorders[Toon.ParagonLevel];
-                    Toon.ExperienceNext = (int)ParagonLevelBorders[Toon.ParagonLevel];
-                }
-                else
-                {
-                    Attributes[GameAttributes.Experience_Next_Lo] += (int)LevelBorders[Attributes[GameAttributes.Level]];
-                    Toon.ExperienceNext = Attributes[GameAttributes.Experience_Next_Lo];
-                }
+                // At the cap, join the account's existing Paragon progress and carry any surplus XP.
+                remaining += Level == Program.MAX_LEVEL ? Toon.ParagonExperienceNext : LevelBorders[Level];
+                if (Level < Program.MAX_LEVEL && remaining > 0)
+                    Toon.ExperienceNext = remaining;
 
                 // 4 main attributes are incremented according to class
                 Attributes[GameAttributes.Strength] = Strength;
@@ -5674,9 +5684,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 }
             }
 
-            ExperienceNext = Attributes[GameAttributes.Level] == 70
-                ? Attributes[GameAttributes.Alt_Experience_Next_Lo]
-                : Attributes[GameAttributes.Experience_Next_Lo];
+            if (Level == Program.MAX_LEVEL)
+                SetParagonExperience(remaining);
+            else
+            {
+                ExperienceNext = remaining;
+                Attributes[GameAttributes.Experience_Next_Lo] = (int)remaining;
+            }
             Attributes.BroadcastChangedIfRevealed();
             Toon.GameAccount.NotifyUpdate();
 

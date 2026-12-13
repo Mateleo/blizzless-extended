@@ -154,7 +154,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Attributes[GameAttributes.Hitpoints_Cur] = healthFraction * Attributes[GameAttributes.Hitpoints_Max_Total];
 
 				var damage = monsterLevels.MonsterLevel[World.Game.MonsterLevel];
-				var scale = DmgMultiplier * World.Game.DmgModifier * WeaponDamageMultiplier *
+				var damageModifier = World.Game.InGreaterRift(World)
+					? World.Game.GreaterRiftRow.DmgMod * GameModsConfig.Instance.Monster.DamageMultiplier
+					: World.Game.DmgModifier;
+				var scale = DmgMultiplier * damageModifier * WeaponDamageMultiplier *
 					bonus * PartyDamageMultiplier(_adjustedPlayers);
 				Attributes[GameAttributes.Damage_Weapon_Min, 0] = damage.Dmg * scale;
 				Attributes[GameAttributes.Damage_Weapon_Delta, 0] = damage.DmgDelta * scale;
@@ -335,8 +338,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		private float PartyDamageMultiplier(int count) => 1f + 0.05f * (count - 1) * World.Game.Difficulty;
-		private float PartyHealthMultiplier(int count) => 1f + (0.75f + 0.1f * World.Game.Difficulty) * (count - 1);
+		private float PartyDamageMultiplier(int count) => 1f + 0.05f * (count - 1) * (World.Game.InGreaterRift(World) ? 0 : World.Game.Difficulty);
+		private float PartyHealthMultiplier(int count) => 1f + (0.75f + 0.1f * (World.Game.InGreaterRift(World) ? 0 : World.Game.Difficulty)) * (count - 1);
 
 		/// <summary>The health table row: the game's starting level when solo, the first player's level in a party.</summary>
 		internal int HealthLevel()
@@ -349,7 +352,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private float SoloHitpointsMax(GameBalance monsterLevels, int level)
 		{
 			var row = monsterLevels.MonsterLevel[level];
-			return (row.HPMin + _hitpointsRoll * row.HPDelta) * HpMultiplier * World.Game.HpModifier;
+			var healthModifier = World.Game.InGreaterRift(World)
+				? World.Game.GreaterRiftRow.HPMod * GameModsConfig.Instance.Monster.HealthMultiplier
+				: World.Game.HpModifier;
+			return (row.HPMin + _hitpointsRoll * row.HPDelta) * HpMultiplier * healthModifier;
 		}
 
 		internal void UpdatePartyScaling(int count)

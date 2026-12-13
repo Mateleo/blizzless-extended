@@ -64,7 +64,7 @@ internal static class VendorChecks
         bot.Client.Send(new RequestSellItemMessage(id));
         ok &= Scenarios.Expect(s.WaitUntil(() => inv.GetGoldAmount() == gold + sell, TimeSpan.FromSeconds(5)),
             $"selling pays {sell} (gold {gold} -> {inv.GetGoldAmount()})");
-        ok &= Scenarios.Expect(inv.GetBuybackItems().Contains(item), "the sold item is in the buyback tab");
+        ok &= Scenarios.Expect(s.WaitUntil(() => inv.GetBuybackItems().Contains(item), TimeSpan.FromSeconds(5)), "the sold item is in the buyback tab");
 
         gold = inv.GetGoldAmount();
         id = Reveal(s, player, item);

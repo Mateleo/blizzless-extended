@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using DiIiS_NA.Core.Helpers.Math;
+using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.D3_GameServer;
 
 namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
@@ -666,33 +668,29 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 		}
 
-		public static float GetEssenceDropChance(int difficulty)
+		// Guardian equipment is independent of the difficulty selected in town. The count caps at
+		// twelve at GR90. Patch 2.3 added guaranteed legendaries from GR50. The guarantee and the
+		// 2.5% base for the remaining rolls are estimates (10.83 at GR90, 11.89 at GR100).
+		// https://us.forums.blizzard.com/en/d3/t/looting-ancient-items-a-statistical-analysis-of-gr-90-runs/34273
+		public static IEnumerable<int> GreaterRiftLoot(int tier, GameBalance.TieredLootRunLevelTable row)
 		{
-			difficulty = TabledDifficulty(difficulty);
-			switch (difficulty)
-			{
-				case 0:
-					return 0.15f;
-				case 1:
-					return 0.18f;
-				case 2:
-					return 0.21f;
-				case 3:
-					return 0.25f;
-				case 4: //T1
-					return 0.31f;
-				case 5: //T2
-					return 0.37f;
-				case 6: //T3
-					return 0.44f;
-				case 7: //T4
-					return 0.53f;
-				case 8: //T5
-					return 0.64f;
-				case 9: //T6
-					return 0.77f;
-				default: return 0f;
-			}
+			int bonus = Math.Min(9, tier / 10);
+			int guaranteed = bonus + (tier >= 50 ? 1 : 0);
+			for (int i = 0; i < 3 + bonus; i++)
+				yield return i < guaranteed || FastRandom.Instance.NextDouble() < 0.025 * (1 + row.LegendaryMod)
+					? 9 : Rare;
+		}
+
+		// Death's Breath per level 61+ elite, in hundredths. At T16 three are guaranteed
+		// and a fourth drops half the time. https://d3resource.com/difficulties/
+		private static readonly int[] DeathsBreathRates =
+			{ 15, 18, 21, 25, 31, 37, 44, 53, 64, 75, 90, 115, 125, 150, 190, 212, 225, 275, 305, 350 };
+
+		public static int DeathsBreathCount(int level, int difficulty, int roll)
+		{
+			if (level < 61) return 0;
+			var rate = DeathsBreathRates[difficulty];
+			return rate / 100 + (roll < rate % 100 ? 1 : 0);
 		}
 	}
 }

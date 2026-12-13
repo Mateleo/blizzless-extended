@@ -235,8 +235,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             {
                 Attributes[GameAttributes.Item_Quality_Level] = 9;
                 if (!Attributes.Contains(GameAttributes.Jewel_Rank))
-                    Attributes[GameAttributes.Jewel_Rank] = 1;
-                //Attributes[GameAttribute.Jewel_Rank] = 1;
+                    Attributes[GameAttributes.Jewel_Rank] = 0;
             }
 
             if (ItemDefinition.Name.ToLower().Contains("norm_season")) Attributes[GameAttributes.Item_Quality_Level] = 9;

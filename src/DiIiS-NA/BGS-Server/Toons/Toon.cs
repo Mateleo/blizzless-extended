@@ -208,7 +208,7 @@ namespace DiIiS_NA.LoginServer.Toons
 		}
 
 		public IntPresenceField HighestUnlockedDifficulty => new IntPresenceField(FieldKeyHelper.Program.D3,
-			FieldKeyHelper.OriginatingClass.Hero, 7, 0, 9);
+			FieldKeyHelper.OriginatingClass.Hero, 7, 0, Level >= 70 ? 19 : 9);
 
 		/// <summary>
 		/// D3 EntityID encoded id.
@@ -470,7 +470,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get
 			{
 				if (!ParagonLevelChanged && LoginServerConfig.Instance.Enabled) return _cachedParagonLevel;
-				_cachedParagonLevel = GameAccount.DBGameAccount.ParagonLevel;
+				_cachedParagonLevel = IsHardcore ? GameAccount.DBGameAccount.ParagonLevelHardcore : GameAccount.DBGameAccount.ParagonLevel;
 				ParagonLevelChanged = false;
 
 				return _cachedParagonLevel;
@@ -845,7 +845,7 @@ namespace DiIiS_NA.LoginServer.Toons
 					//deprecated //.SetLastPlayedDifficulty(dbToon.CurrentDifficulty)
 
 					//deprecated //.SetHighestCompletedDifficulty(0)
-					.SetHighestSoloRiftCompleted(3)
+					.SetHighestSoloRiftCompleted((uint)dbToon.HighestSoloRift)
 					.SetLastPlayedQuest(dbToon.CurrentQuestId)
 					.SetLastPlayedQuestStep(dbToon.CurrentQuestStepId)
 					.SetTimePlayed((uint)dbToon.TimePlayed);
@@ -1241,6 +1241,7 @@ namespace DiIiS_NA.LoginServer.Toons
 		{
 			Level++;
 			GameAccount.ChangedFields.SetIntPresenceFieldValue(HeroLevelField);
+			if (Level == 70) GameAccount.ChangedFields.SetIntPresenceFieldValue(HighestUnlockedDifficulty);
 		}
 
 		public void ParagonLevelUp()

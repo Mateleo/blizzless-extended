@@ -62,8 +62,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			if (Target is Player playerTarget)
 			{
-				if(playerTarget.World.Game.NephalemGreater)
-					playerTarget.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count]++;
 				if (playerTarget.SkillSet.HasPassive(218501) && playerTarget.World.BuffManager.GetFirstBuff<SpiritVesselCooldownBuff>(playerTarget) == null) //SpiritWessel (wd)
 				{
 					playerTarget.Attributes[GameAttributes.Hitpoints_Cur] = playerTarget.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.15f;
@@ -428,12 +426,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				{
 					grantedExp = (int)(grantedExp * rangedPlayer.World.Game.XpModifier);
 
-					float tempExp = grantedExp * GameModsConfig.Instance.Rate.Experience;
-
-					rangedPlayer.UpdateExp(Math.Max((int)tempExp, 1));
-					var a = (int)rangedPlayer.Attributes[GameAttributes.Experience_Bonus];
-					var a1 = (int)rangedPlayer.Attributes[GameAttributes.Experience_Bonus_Percent];
-
+					rangedPlayer.UpdateExp(Math.Max(grantedExp, 1));
 					rangedPlayer.KilledMonstersTempCount++;
 				}
 
@@ -644,8 +637,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			//Nephalem Rift
 			// Either floor of the rift: the second floor's scenes are level area 288684, whose kills never counted, so a
 			// first floor short of monsters left the guardian unreachable.
-			if ((Target.CurrentScene.Specification.SNOLevelAreas[0] is 332339 or 288482 ||
-			     Target.World.SNO == Target.World.Game.WorldOfPortalNephalem ||
+			if ((Target.World.SNO == Target.World.Game.WorldOfPortalNephalem ||
 			     Target.World.SNO == Target.World.Game.WorldOfPortalNephalemSec) &&
 			    Target.World.Game.ActiveNephalemTimer && Target.World.Game.ActiveNephalemKilledMobs == false)
 			{
@@ -656,10 +648,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					? killer
 					: Target.World.Players.Values.OrderBy(p => MovementHelpers.GetDistance(p.Position, Target.Position)).FirstOrDefault()
 					  ?? Target.World.Game.Players.Values.FirstOrDefault();
-				// The second floor is the last one: once it has no monster left, the rift has nothing more to kill and
+				// Greater Rifts have one floor, ordinary rifts two. On the final floor, once it has no monster left, the rift has nothing more to kill and
 				// the guardian comes (live rifts always have more ahead), even if part of floor 1 was skipped.
 				var game = Target.World.Game;
-				if (!game.NephalemGreater && Target.World.SNO == game.WorldOfPortalNephalemSec)
+				if (game.InGreaterRift(Target.World) || Target.World.SNO == game.WorldOfPortalNephalemSec)
 				{
 					// Traps (the corrupted spire's spike traps) and event triggers are monsters nobody kills: they don't count
 					var ahead = Target.World.Monsters.Any(m => m != Target && !m.Dead && m.Visible && !m.Hidden &&
@@ -766,6 +758,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				var game = Target.World.Game;
 				if (game.NephalemGreater && game.TiredRiftTimer != null)
 				{
+					game.GreaterRiftTimed = game.TiredRiftTimer.Running;
 					game.LastTieredRiftTimeout = (int)((game.TiredRiftTimer.TimeoutTick - game.TickCounter) * game.UpdateFrequency /
 						(game.TickRate * 1000f));
 					game.TiredRiftTimer.Stop();
@@ -773,18 +766,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 				if (game.NephalemGreater)
 				{
-					Target.World.SpawnMonster(ActorSno._p1_lr_tieredrift_nephalem, Target.Position);
+					if (game.GreaterRiftTimed) Target.World.SpawnMonster(ActorSno._p1_lr_tieredrift_nephalem, Target.Position);
 					TagMap newTagMap = new TagMap();
 					newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, 332336, 0)); //World
 					newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 332339, 0)); //Zone
 					newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, 24, 0)); //Entry-Point
 					var portal = new Portal(Target.World, ActorSno._x1_openworld_lootrunportal, newTagMap);
-					portal.EnterWorld(new Core.Types.Math.Vector3D(Target.Position.X + 10f, Target.Position.Y + 10f,
+					portal.EnterWorld(new Core.Types.Math.Vector3D(Target.Position.X + 3f, Target.Position.Y + 3f,
 						Target.Position.Z));
 				}
 				foreach (var plr3 in Target.World.Game.Players.Values)
 				{
-					//Enable banner /advocaite
+					if (game.NephalemGreater && !game.RiftHeroes.Contains((long)plr3.Toon.PersistentID)) continue;
 					plr3.Attributes[GameAttributes.Banner_Usable] = true;
 					if (Target.World.Game.NephalemGreater)
 					{
@@ -801,31 +794,36 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						{
 							snoQuest = 0x00052654,
 							snoLevelArea = 0x000466E2,
-							StepID = 34,
+							StepID = game.GreaterRiftTimed ? 34 : 46,
 							DisplayButton = true,
 							Failed = false
 						});
 
-						plr3.Attributes[GameAttributes.Jewel_Upgrades_Max] = 3;
+						plr3.Attributes[GameAttributes.Jewel_Upgrades_Max] = game.GreaterRiftTimed ? game.GreaterRiftRow.UpgradeAttempts : 0;
 						plr3.Attributes[GameAttributes.Jewel_Upgrades_Used] = 0;
 						plr3.Attributes[GameAttributes.Jewel_Upgrades_Bonus] = 0;
-						if (plr3.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] == 0)
+						if (game.GreaterRiftTimed && plr3.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] == 0)
 							plr3.Attributes[GameAttributes.Jewel_Upgrades_Bonus]++;
-						if (plr3.InGameClient.Game.NephalemBuff)
+						if (game.GreaterRiftTimed && plr3.EmpoweredRift)
 							plr3.Attributes[GameAttributes.Jewel_Upgrades_Bonus]++;
 
-						plr3.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
-						{
-							Message = "Messages:TieredRift_Success",
-							Param1 = plr3.InGameClient.Game.LastTieredRiftTimeout / 60, //Minutes
-							Param2 = plr3.InGameClient.Game.LastTieredRiftTimeout % 60 //Seconds
-						});
+						plr3.Attributes.BroadcastChangedIfRevealed();
+						plr3.SendRiftState();
+						if (game.GreaterRiftTimed)
+							plr3.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
+							{
+								Message = "Messages:TieredRift_Success",
+								Param1 = game.LastTieredRiftTimeout / 60,
+								Param2 = game.LastTieredRiftTimeout % 60
+							});
 						plr3.InGameClient.SendMessage(new SNODataMessage(Opcodes.TimedEventResetMessage)
 						{
 							Field0 = 0x0005D6EA
 						});
 
 						Target.World.SpawnRandomUniqueGem(Target, plr3);
+						foreach (var quality in LootManager.GreaterRiftLoot(game.NephalemGreaterLevel + 1, game.GreaterRiftRow))
+							Target.World.SpawnRandomEquip(Target, plr3, quality);
 					}
 					else
 					{
@@ -869,18 +867,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					orek.Attributes[GameAttributes.Conversation_Icon, 3] = 2;
 					orek.Attributes.BroadcastChangedIfRevealed();
 					// Unique spawn
-					Target.World.SpawnBloodShards(Target, plr3, RandomHelper.Next(10, 30));
+					var shards = game.NephalemGreater ? (int)Math.Round(20 * (1 + game.GreaterRiftRow.ShardMod)) : RandomHelper.Next(10, 30);
+					Target.World.SpawnBloodShards(Target, plr3, shards);
 					Target.World.SpawnGold(Target, plr3);
 					Target.World.SpawnGold(Target, plr3);
 					Target.World.SpawnGold(Target, plr3);
-					plr3.Toon.GameAccount.BigPortalKey++;
-					Target.World.Game.ActiveNephalemProgress = 0f;
-					plr3.InGameClient.BnetClient.SendServerWhisper(
-						"You have completed the Nephalem Rift! You have been rewarded with a Big Portal Key and 10-30 Blood Shards!");
+					if (!game.NephalemGreater && plr3.Level >= 70)
+					{
+						plr3.Toon.GameAccount.BigPortalKey++;
+						plr3.Inventory.UpdateCurrencies();
+					}
+					game.ActiveNephalemProgress = 0f;
 				}
 			}
 
-			if (Context != null)
+			// Greater Rift trash grants XP and progress, but only the guardian drops loot.
+			if (Context != null && !Target.World.Game.InGreaterRift(Target.World))
 			{
 				if (Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
 				    Context.User.Attributes[GameAttributes.Level] == 70) //keys
@@ -953,9 +955,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
 							if (FastRandom.Instance.NextDouble() < 0.15)
 								Target.World.SpawnRandomPotion(Target, lootSpawnPlayer);
-							if (Target.World.Game.Difficulty > 1)
-								if (FastRandom.Instance.NextDouble() < 0.15)
-									Target.World.SpawnItem(Target, lootSpawnPlayer, 2087837753);
 							if (FastRandom.Instance.NextDouble() < 0.04)
 								Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
 							//Logger.Debug("seed: {0}", seed);
@@ -997,8 +996,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 							if (Target is Champion or Rare or Unique or Boss)
 							{
-								//if (FastRandom.Instance.NextDouble() < LootManager.GetEssenceDropChance(this.Target.World.Game.Difficulty))
-								//	this.Target.World.SpawnEssence(this.Target, plr);
+								var count = LootManager.DeathsBreathCount(Target.Attributes[GameAttributes.Level],
+									Target.World.Game.Difficulty, FastRandom.Instance.Next(100));
+								for (var i = 0; i < count; i++)
+									Target.World.SpawnItem(Target, lootSpawnPlayer, 2087837753);
 								if (Target.World.Game.IsSeasoned)
 									Target.World.SpawnBloodShards(Target, lootSpawnPlayer);
 							}
@@ -1204,6 +1205,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 		{
 			//death implementation
 			Player player = (Player)Target;
+			if (player.World.Game.InGreaterRift(player.World) && player.World.Game.TiredRiftTimer != null)
+				player.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count]++;
 			if (Math.Abs(player.Attributes[GameAttributes.Item_Power_Passive, 248629] - 1) < Globals.FLOAT_TOLERANCE)
 				player.PlayEffectGroup(248680);
 			player.StopCasting();
