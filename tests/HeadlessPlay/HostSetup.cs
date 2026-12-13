@@ -107,6 +107,7 @@ public static class HostSetup
         AccountManager.PreLoadAccounts();
         GameAccountManager.PreLoadGameAccounts();
         ToonManager.PreLoadToons();
+        DiIiS_NA.Program.Watchdog ??= new DiIiS_NA.LoginServer.Watchdog();
         DiIiS_NA.GameServer.AchievementSystem.AchievementManager.Initialize();
 
         var watch = System.Diagnostics.Stopwatch.StartNew();

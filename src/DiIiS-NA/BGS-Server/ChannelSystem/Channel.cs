@@ -234,7 +234,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 		{
 			if (HasUser(client))
 			{
-				Logger.Warn("Attempted to add client {0} to channel when it was already a member of the channel", client.SocketConnection.RemoteAddress.ToString());
+				Logger.Warn("Attempted to add client {0} to channel when it was already a member of the channel", client.SocketConnection?.RemoteAddress?.ToString() ?? client.ToString());
 				return;
 			}
 
@@ -295,9 +295,9 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				return;
 			}
 
-			foreach (var member in this.Members)
+			foreach (var member in this.Members.Keys.ToList())
 			{
-				RemoveMember(member.Key, RemoveReason.Dissolved);
+				RemoveMember(member, RemoveReason.Dissolved);
 				System.Threading.Tasks.Task.Delay(100).Wait();
 			}
 		}
@@ -313,22 +313,24 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			if (client == null || client.Account == null || client.Account.GameAccount == null)
 			{
 				if (client != null)
-					Logger.Warn("Could not remove client {0} from channel {1}.", client.SocketConnection.RemoteAddress.ToString(), this.ToString());
+					Logger.Warn("Could not remove client {0} from channel {1}.", client.SocketConnection?.RemoteAddress?.ToString() ?? client.ToString(), this.ToString());
 				return;
 			}
 			else if (!HasUser(client))
 			{
-				Logger.Warn("Attempted to remove non-member client {0} from channel {1}.", client.SocketConnection.RemoteAddress.ToString(), this.ToString());
+				Logger.Warn("Attempted to remove non-member client {0} from channel {1}.", client.SocketConnection?.RemoteAddress?.ToString() ?? client.ToString(), this.ToString());
 				return;
 			}
 			else if (!client.Channels.ContainsValue(this) && !client.ChatChannels.Contains(this))
 			{
-				Logger.Warn("Client {0} being removed from a channel ({1}) he's not associated with.", client.SocketConnection.RemoteAddress.ToString(), this.ToString());
+				Logger.Warn("Client {0} being removed from a channel ({1}) he's not associated with.", client.SocketConnection?.RemoteAddress?.ToString() ?? client.ToString(), this.ToString());
 			}
 
 			lock (this.Members)
 			{
-				var memberId = this.Members[client].Identity.GameAccountId;
+				if (!this.Members.TryGetValue(client, out var member))
+					return;
+				var memberId = member.Identity.GameAccountId;
 				var leaveMessage = bgs.protocol.channel.v1.LeaveNotification.CreateBuilder()
 					// The client's channel tracker drops an OnLeave without a channel id ("OnLeave notification
 					// missing channel id"), which leaves a party switch stuck in "join in progress". Use the same
@@ -420,7 +422,11 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				client.SendServerWhisper(string.Format("Your have been muted in public chat channels by Moderator.\nRemained time: {0} s.", client.Account.MuteTime - DateTime.Now.ToUnixTime()));
 				return;
 			}
-			GameServer.CommandManager.CommandManager.TryParse(message.AttributeList[0].Value.StringValue, client); // try parsing it as a command and respond it if so.
+			var text = message.AttributeCount > 0 && message.AttributeList[0].HasValue && message.AttributeList[0].Value.HasStringValue
+				? message.AttributeList[0].Value.StringValue
+				: string.Empty;
+			if (!string.IsNullOrEmpty(text))
+				GameServer.CommandManager.CommandManager.TryParse(text, client); // try parsing it as a command and respond it if so.
 
 			var notificationBuilder =
 				bgs.protocol.channel.v1.SendMessageNotification.CreateBuilder()
@@ -434,9 +440,9 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			var notification = notificationBuilder.Build();
 
 			if (this.Name == "")
-				Logger.ChatMessage("[Group][{0}]: {1}", client.Account.BattleTagName, message.AttributeList[0].Value.StringValue);
+				Logger.ChatMessage("[Group][{0}]: {1}", client.Account.BattleTagName, text);
 			else
-				Logger.ChatMessage("[Public][{0}#{1}][{2}]: {3}", this.Name, this.BucketIndex, client.Account.BattleTagName, message.AttributeList[0].Value.StringValue);
+				Logger.ChatMessage("[Public][{0}#{1}][{2}]: {3}", this.Name, this.BucketIndex, client.Account.BattleTagName, text);
 
 			foreach (var pair in this.Members) // send to all members of channel even to the actual one that sent the message else he'll not see his own message.
 			{
@@ -574,7 +580,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 		public override string ToString()
 		{
-			return String.Format("{{ Channel: [id: {0}] [owner: {1}] }}", this.DynamicId, this.Owner != null ? this.Owner.Account.GameAccount.CurrentToon.ToString() : "N/A");
+			return String.Format("{{ Channel: [id: {0}] [owner: {1}] }}", this.DynamicId, this.Owner?.Account?.GameAccount?.CurrentToon?.ToString() ?? "N/A");
 		}
 	}
 }

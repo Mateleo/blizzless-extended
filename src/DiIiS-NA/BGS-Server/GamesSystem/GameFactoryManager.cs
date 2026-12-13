@@ -178,7 +178,10 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			bool ChallengeRift = false;
 
 
-			D3.OnlineService.GameCreateParams Params = D3.OnlineService.GameCreateParams.ParseFrom(request.Options.CreationProperties.GetAttribute(0).Value.BlobValue);
+			var paramsAttr = request.Options.CreationProperties.AttributeList.FirstOrDefault(a => a.Name == "GameCreateParams");
+			if (paramsAttr == null)
+				return new List<GameDescriptor>();
+			D3.OnlineService.GameCreateParams Params = D3.OnlineService.GameCreateParams.ParseFrom(paramsAttr.Value.BlobValue);
 
 			foreach (var attribute in request.Options.MatchmakerFilter.AttributeList)
 			{
@@ -278,11 +281,13 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 					GameQuest = request.GameQuest;
 					break;
 				case 2: //"Adventure"
-					
+					handicap = request.HandicapLevel;
 					Difficulty = request.HandicapLevel;
 					GameTag = request.GameTag;
 					break;
 				case 3: //"Adventure"
+				case 9: //"ChallengeRift / Portals"
+					handicap = request.HandicapLevel;
 					break;
 			}
 
@@ -326,6 +331,11 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 							break;
 
 						case Mode.Portals:
+							if (game.GameCreateParams?.GameType == 9)
+							{
+								games++;
+								players += (uint)game.PlayersCount;
+							}
 							break;
 
 					}

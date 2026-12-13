@@ -28,6 +28,55 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 		}
 
 
+		private static readonly object _attrLock = new();
+		private static readonly Dictionary<(ulong OwnerId, ulong TargetId), Dictionary<string, bgs.protocol.Attribute>> _friendAttributes = new();
+
+		public static List<bgs.protocol.Attribute> GetFriendAttributes(ulong ownerId, ulong targetId)
+		{
+			lock (_attrLock)
+			{
+				return _friendAttributes.TryGetValue((ownerId, targetId), out var attrs)
+					? attrs.Values.ToList()
+					: new List<bgs.protocol.Attribute>();
+			}
+		}
+
+		public static void SetFriendAttributes(BattleClient client, ulong targetAccountId, IList<bgs.protocol.Attribute> attributes)
+		{
+			if (client?.Account == null || attributes == null || attributes.Count == 0) return;
+			var ownerId = client.Account.PersistentID;
+			List<bgs.protocol.Attribute> updated;
+			lock (_attrLock)
+			{
+				var key = (ownerId, targetAccountId);
+				if (!_friendAttributes.TryGetValue(key, out var map))
+				{
+					map = new Dictionary<string, bgs.protocol.Attribute>();
+					_friendAttributes[key] = map;
+				}
+				foreach (var attr in attributes)
+					map[attr.Name] = attr;
+				updated = map.Values.ToList();
+			}
+
+			var friendBuilder = bgs.protocol.friends.v1.Friend.CreateBuilder()
+				.SetAccountId(bgs.protocol.EntityId.CreateBuilder()
+					.SetHigh((ulong)EntityIdHelper.HighIdType.AccountId)
+					.SetLow(targetAccountId))
+				.SetPrivileges(384)
+				.AddRole(1)
+				.AddRangeAttribute(updated);
+
+			var notif = bgs.protocol.friends.v1.UpdateFriendStateNotification.CreateBuilder()
+				.SetChangedFriend(friendBuilder)
+				.SetAccountId(client.Account.BnetEntityId)
+				.Build();
+
+			client.MakeTargetedRpc(Instance, (lid) =>
+				bgs.protocol.friends.v1.FriendsListener.CreateStub(client)
+					.OnUpdateFriendState(new HandlerController() { ListenerId = lid }, notif, callback => { }));
+		}
+
 		public static bool AreFriends(Account account1, Account account2)
 		{
 
@@ -75,7 +124,7 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 		//Done
 		public static void HandleIgnore(BattleClient client, bgs.protocol.friends.v1.IgnoreInvitationRequest request)
 		{
-			var invitation = OnGoingInvitations[request.InvitationId];
+			if (!OnGoingInvitations.TryGetValue(request.InvitationId, out var invitation)) return;
 
 			var inviter = AccountManager.GetAccountByPersistentID(invitation.InviterIdentity.AccountId.Low);
 			var invitee = AccountManager.GetAccountByPersistentID(invitation.InviteeIdentity.AccountId.Low);
@@ -198,6 +247,7 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 		public static void HandleRemove(BattleClient client, bgs.protocol.friends.v1.RemoveFriendRequest request)
 		{
 			var removee = AccountManager.GetAccountByPersistentID(request.TargetId.Low);
+			if (removee == null) return;
 			var remover = client.Account;
 
 			var removeeAsFriend = bgs.protocol.friends.v1.Friend.CreateBuilder()

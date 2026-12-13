@@ -139,7 +139,7 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 		{
 			this.PersistentId = dbGuild.Id;
 			this.GuildId = D3.GameMessage.GuildId.CreateBuilder().SetGuildId_(dbGuild.Id).Build();
-			this.IsClan = (dbGuild.Category == 0);
+			this.IsClan = !string.IsNullOrEmpty(dbGuild.Tag);
 			this.IsLFM = dbGuild.IsLFM;
 			this.IsInviteRequired = dbGuild.IsInviteRequired;
 			this.Prefix = dbGuild.Tag;
@@ -253,14 +253,20 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 			}
 
 			this.Members.Remove(account);
-			this.Channel.RemoveMember(account.LoggedInClient, Channel.RemoveReason.Left);
+			if (account.LoggedInClient != null)
+			{
+				this.Channel.RemoveMember(account.LoggedInClient, Channel.RemoveReason.Left);
+				if (!this.IsClan)
+					this.GroupChatChannel.RemoveMember(account.LoggedInClient, Channel.RemoveReason.Left);
+			}
 			if (this.IsClan)
 			{
 				this.ParagonRatings.Remove(account);
 				this.AddNews(account, 3);
 			}
 			var dbRow = DBSessions.SessionQuerySingle<DBGuildMember>(m => m.DBGuild.Id == this.PersistentId && m.DBGameAccount.Id == account.PersistentID);
-			DBSessions.SessionDelete(dbRow);
+			if (dbRow != null)
+				DBSessions.SessionDelete(dbRow);
 		}
 
 		public void AddSuggestion(GameAccount account, GameAccount inviter)
@@ -468,8 +474,40 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 			}
 		}
 
+		public void SetLeader(GameAccount newLeader)
+		{
+			if (newLeader == null || !this.HasMember(newLeader) || newLeader == this.Owner) return;
+
+			var oldLeader = this.Owner;
+			this.Owner = newLeader;
+
+			if (oldLeader != null && this.Members.TryGetValue(oldLeader, out var oldMember))
+			{
+				oldMember.Rank = 2;
+				DBSessions.SessionUpdate(oldMember);
+				this.UpdateMemberAttributes(oldLeader);
+			}
+
+			if (this.Members.TryGetValue(newLeader, out var newMember))
+			{
+				newMember.Rank = 1;
+				DBSessions.SessionUpdate(newMember);
+				this.UpdateMemberAttributes(newLeader);
+			}
+
+			lock (this.DBGuild)
+			{
+				var dbGuild = this.DBGuild;
+				dbGuild.Creator = newLeader.DBGameAccount;
+				DBSessions.SessionUpdate(dbGuild);
+			}
+
+			this.AddNews(newLeader, 7);
+		}
+
 		public void NotifyChannels(GameAccount account)
 		{
+			if (account?.LoggedInClient == null) return;
 			var guildChannelId = bgs.protocol.Attribute.CreateBuilder()
 				.SetName("channel_id")
 				.SetValue(bgs.protocol.Variant.CreateBuilder().SetEntityIdValue(
@@ -534,12 +572,15 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 
 		public void UpdateChannelAttributes()
 		{
-			var notification = bgs.protocol.channel.v1.UpdateChannelStateNotification.CreateBuilder().SetStateChange(this.ChannelState).Build();
-			var altnotification = bgs.protocol.channel.v1.JoinNotification.CreateBuilder().SetChannelState(this.ChannelState).Build(); 
+			var notification = bgs.protocol.channel.v1.UpdateChannelStateNotification.CreateBuilder()
+				.SetChannelId(this.Channel.ClientChannelId)
+				.SetStateChange(this.ChannelState)
+				.Build();
 
 			foreach (var member in this.Channel.Members)
-				//member.Key.MakeTargetedRPC(this.Channel, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub(member.Key).OnUpdateChannelState(new HandlerController() { ListenerId = lid }, notification, callback => { }));
-				member.Key.MakeTargetedRpc(this.Channel, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub(member.Key).OnJoin(new HandlerController() { ListenerId = lid }, altnotification, callback => { }));
+				member.Key.MakeTargetedRpc(this.Channel, (lid) =>
+					bgs.protocol.channel.v1.ChannelListener.CreateStub(member.Key)
+						.OnUpdateChannelState(new HandlerController() { ListenerId = lid }, notification, callback => { }));
 		}
 
 		public void UpdateMemberAttributes(GameAccount member)
@@ -560,6 +601,7 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 			channelMember.SetState(state);
 
 			var notification = bgs.protocol.channel.v1.UpdateMemberStateNotification.CreateBuilder()
+				.SetChannelId(this.Channel.ClientChannelId)
 				.AddStateChange(channelMember)
 				.Build();
 

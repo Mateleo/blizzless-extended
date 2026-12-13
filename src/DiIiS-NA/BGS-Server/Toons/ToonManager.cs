@@ -221,12 +221,17 @@ namespace DiIiS_NA.LoginServer.Toons
 
 		public static Toon GetDeletedToon(GameAccount account)
 		{
-			var query = DBSessions.SessionQueryWhere<DBToon>(dbt => dbt.DBGameAccount.Id == account.PersistentID && dbt.Deleted);
-			return query.Any() ? GetToonByLowId(query.Last().Id) : null;
+			var query = DBSessions.SessionQueryWhere<DBToon>(dbt => dbt.DBGameAccount.Id == account.PersistentID && dbt.Deleted && !dbt.Archieved);
+			var latest = query.OrderByDescending(dbt => dbt.Id).FirstOrDefault();
+			return latest != null ? GetToonByLowId(latest.Id) : null;
 		}
 
 		public static List<Toon> GetToonsForGameAccount(GameAccount account) =>
-			DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == account.PersistentID)
+			DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == account.PersistentID && !t.Deleted && !t.Archieved)
+				.Select(dbt => GetToonByLowId(dbt.Id)).ToList();
+
+		public static List<Toon> GetFallenToonsForGameAccount(GameAccount account) =>
+			DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == account.PersistentID && t.isHardcore && t.Dead && t.Archieved && !t.Deleted)
 				.Select(dbt => GetToonByLowId(dbt.Id)).ToList();
 
 		public static int TotalToons => DBSessions.SessionQuery<DBToon>().Count;
@@ -306,60 +311,44 @@ namespace DiIiS_NA.LoginServer.Toons
 			DBSessions.SessionSave(ActiveSkills);
 		}
 
+		private static DBInventory CloneNewbieItem(DBInventory template, Toon toon, bool isHardcore) => new()
+		{
+			EquipmentSlot = template.EquipmentSlot,
+			LocationX = template.LocationX,
+			LocationY = template.LocationY,
+			Count = template.Count,
+			FirstGem = template.FirstGem,
+			SecondGem = template.SecondGem,
+			ThirdGem = template.ThirdGem,
+			TransmogGBID = template.TransmogGBID,
+			GbId = template.GbId,
+			Durability = template.Durability,
+			Affixes = template.Affixes,
+			Attributes = template.Attributes,
+			DBToon = toon.DbToon,
+			DBGameAccount = toon.GameAccount.DBGameAccount,
+			isHardcore = isHardcore,
+		};
+
 		public static void CreateStartEquipment(Toon toon, bool isHardcore)
 		{
-			DBInventory pants = NewbiePants;
-			pants.DBToon = toon.DbToon;
-			pants.DBGameAccount = toon.GameAccount.DBGameAccount;
-			pants.isHardcore = isHardcore;
-			DBSessions.SessionSave(pants);
+			DBSessions.SessionSave(CloneNewbieItem(NewbiePants, toon, isHardcore));
+			DBSessions.SessionSave(CloneNewbieItem(NewbieArmor, toon, isHardcore));
 
-			DBInventory armor = NewbieArmor;
-			armor.DBToon = toon.DbToon;
-			armor.DBGameAccount = toon.GameAccount.DBGameAccount;
-			armor.isHardcore = isHardcore;
-			DBSessions.SessionSave(armor);
-
-			DBInventory weapon;
-			switch (toon.DbToon.Class)
+			DBInventory weaponTemplate = toon.DbToon.Class switch
 			{
-				case ToonClass.Barbarian:
-					weapon = NewbieAxe;
-					break;
-				case ToonClass.Crusader:
-					weapon = NewbieFlail;
-					break;
-				case ToonClass.DemonHunter:
-					weapon = NewbieBow;
-					break;
-				case ToonClass.Monk:
-					weapon = NewbieFist;
-					break;
-				case ToonClass.WitchDoctor:
-					weapon = NewbieKnife;
-					break;
-				case ToonClass.Wizard:
-					weapon = NewbieWand;
-					break;
-				case ToonClass.Necromancer:
-					weapon = NewbieNecromancer;
-					break;
-				default:
-					weapon = NewbieKnife;
-					break;
-			}
-			weapon.DBToon = toon.DbToon;
-			weapon.DBGameAccount = toon.GameAccount.DBGameAccount;
-			weapon.isHardcore = isHardcore;
-			DBSessions.SessionSave(weapon);
+				ToonClass.Barbarian => NewbieAxe,
+				ToonClass.Crusader => NewbieFlail,
+				ToonClass.DemonHunter => NewbieBow,
+				ToonClass.Monk => NewbieFist,
+				ToonClass.WitchDoctor => NewbieKnife,
+				ToonClass.Wizard => NewbieWand,
+				ToonClass.Necromancer => NewbieNecromancer,
+				_ => NewbieKnife,
+			};
+			DBSessions.SessionSave(CloneNewbieItem(weaponTemplate, toon, isHardcore));
 			if (toon.DbToon.Class == ToonClass.Crusader) //add shield
-			{
-				weapon = NewbieShield;
-				weapon.DBToon = toon.DbToon;
-				weapon.DBGameAccount = toon.GameAccount.DBGameAccount;
-				weapon.isHardcore = isHardcore;
-				DBSessions.SessionSave(weapon);
-			}
+				DBSessions.SessionSave(CloneNewbieItem(NewbieShield, toon, isHardcore));
 		}
 
 		public static void CreateHirelingProfile(Toon toon, int type)
@@ -379,10 +368,9 @@ namespace DiIiS_NA.LoginServer.Toons
 		{
 			if (toon == null) return;
 
-			if (toon.GameAccount.DBGameAccount.LastPlayedHero != null && toon.GameAccount.DBGameAccount.LastPlayedHero.Id == toon.PersistentID)
-				toon.GameAccount.DBGameAccount.LastPlayedHero = null;
-
 			toon.Deleted = true;
+			if (toon.GameAccount.CurrentToon?.PersistentID == toon.PersistentID)
+				toon.GameAccount.CurrentToon = toon.GameAccount.Toons.FirstOrDefault();
 			Logger.Debug("Deleting toon {0}", toon.PersistentID);
 		}
 

@@ -311,9 +311,25 @@ public class GameAccount : PersistentRPCObject
 
     public Toon CurrentToon
     {
-        get => _currentToonId == 0 ? null : ToonManager.GetToonByLowId(_currentToonId);
+        get
+        {
+            if (_currentToonId == 0) return null;
+            var toon = ToonManager.GetToonByLowId(_currentToonId);
+            if (toon == null || toon.Deleted || toon.Archieved) return null;
+            return toon;
+        }
         set
         {
+            if (value == null)
+            {
+                _currentToonId = 0;
+                lock (DBGameAccount)
+                {
+                    SetField(x => x.LastPlayedHero = null);
+                }
+                ChangedFields.SetPresenceFieldValue(LastPlayedHeroIdField);
+                return;
+            }
             if (value.GameAccount.PersistentID != PersistentID) return; //just in case...
             _currentToonId = value.PersistentID;
             lock (DBGameAccount)
@@ -856,10 +872,22 @@ public class GameAccount : PersistentRPCObject
         set => _criteria = value;
     }
 
+    public byte[] SeenTutorials
+    {
+        get => GetField(x => x.SeenTutorials) ?? System.Array.Empty<byte>();
+        set
+        {
+            lock (DBGameAccount)
+            {
+                SetField(x => x.SeenTutorials = value ?? System.Array.Empty<byte>());
+            }
+        }
+    }
+
     private ClassInfo GetClassInfo(ToonClass className)
     {
         uint playtime = 0;
-        uint highestLevel = 1;
+        uint highestLevel = 0;
         var _toons = DBSessions.SessionQueryWhere<DBToon>(
             dbi =>
                 dbi.DBGameAccount.Id == PersistentID
@@ -919,12 +947,15 @@ public class GameAccount : PersistentRPCObject
             .SetName("D3.NotificationMessage.Payload")
             .SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(update.Build().ToByteString())));
 
-        LoggedInClient.MakeRpc((lid) =>
-            bgs.protocol.notification.v1.NotificationListener.CreateStub(LoggedInClient).OnNotificationReceived(
-                new HandlerController()
-                {
-                    ListenerId = lid
-                }, notification.Build(), callback => { }));
+        if (LoggedInClient != null)
+        {
+            LoggedInClient.MakeRpc((lid) =>
+                bgs.protocol.notification.v1.NotificationListener.CreateStub(LoggedInClient).OnNotificationReceived(
+                    new HandlerController()
+                    {
+                        ListenerId = lid
+                    }, notification.Build(), callback => { }));
+        }
         return true;
     }
 
@@ -933,6 +964,7 @@ public class GameAccount : PersistentRPCObject
         get
         {
             var dbGAcc = DBGameAccount;
+            var fallenCount = (uint)ToonManager.GetFallenToonsForGameAccount(this).Count;
             var profile = AccountProfile.CreateBuilder()
                 .SetParagonLevel((uint)dbGAcc.ParagonLevel)
                 .SetDeprecatedBestLadderParagonLevel((uint)dbGAcc.ParagonLevel)
@@ -940,9 +972,7 @@ public class GameAccount : PersistentRPCObject
                 .SetBloodShardsCollected((uint)dbGAcc.TotalBloodShards)
                 .SetSeasonId(1)
                 .AddSeasons(1)
-                //deprecated //.SetHighestDifficulty(Convert.ToUInt32(progress[0], 10))
-                .SetNumFallenHeroes(3)
-                .SetParagonLevelHardcore(0) // Hardcore Paragon Level
+                .SetNumFallenHeroes(fallenCount)
                 .SetBountiesCompleted((uint)dbGAcc.TotalBounties) // Executed orders
                 .SetLootRunsCompleted(0) // Closed by the Nephalemic Portals
                 .SetPvpWins(0)
@@ -951,8 +981,7 @@ public class GameAccount : PersistentRPCObject
                 .SetMonstersKilled(dbGAcc.TotalKilled) // Killed monsters
                 .SetElitesKilled(dbGAcc.ElitesKilled) // Special Enemies Killed
                 .SetGoldCollected(dbGAcc.TotalGold) // Collected gold
-                .SetHighestHardcoreLevel(0) // Maximum level in hermetic mode
-                .SetHardcoreMonstersKilled(0) // Killed monsters in ger mode
+                .SetHardcoreMonstersKilled(dbGAcc.HardTotalKilled)
                 .SetHighestHardcoreLevel(GetHighestHardcoreLevel())
                 .SetClassBarbarian(GetClassInfo(ToonClass.Barbarian))
                 .SetClassCrusader(GetClassInfo(ToonClass.Crusader))
@@ -963,11 +992,14 @@ public class GameAccount : PersistentRPCObject
                 .SetClassNecromancer(GetClassInfo(ToonClass.Necromancer));
 
 
-            if (dbGAcc.BossProgress[0] != 0xff) profile.SetHighestBossDifficulty1(dbGAcc.BossProgress[0]);
-            if (dbGAcc.BossProgress[1] != 0xff) profile.SetHighestBossDifficulty2(dbGAcc.BossProgress[1]);
-            if (dbGAcc.BossProgress[2] != 0xff) profile.SetHighestBossDifficulty3(dbGAcc.BossProgress[2]);
-            if (dbGAcc.BossProgress[3] != 0xff) profile.SetHighestBossDifficulty4(dbGAcc.BossProgress[3]);
-            if (dbGAcc.BossProgress[4] != 0xff) profile.SetHighestBossDifficulty5(dbGAcc.BossProgress[4]);
+            if (dbGAcc.BossProgress is { Length: >= 5 })
+            {
+                if (dbGAcc.BossProgress[0] != 0xff) profile.SetHighestBossDifficulty1(dbGAcc.BossProgress[0]);
+                if (dbGAcc.BossProgress[1] != 0xff) profile.SetHighestBossDifficulty2(dbGAcc.BossProgress[1]);
+                if (dbGAcc.BossProgress[2] != 0xff) profile.SetHighestBossDifficulty3(dbGAcc.BossProgress[2]);
+                if (dbGAcc.BossProgress[3] != 0xff) profile.SetHighestBossDifficulty4(dbGAcc.BossProgress[3]);
+                if (dbGAcc.BossProgress[4] != 0xff) profile.SetHighestBossDifficulty5(dbGAcc.BossProgress[4]);
+            }
             foreach (var hero in Toons)
                 profile.AddHeroes(HeroMiniProfile.CreateBuilder()
                     .SetHeroName(hero.Name)
@@ -977,11 +1009,8 @@ public class GameAccount : PersistentRPCObject
                     .SetHeroLevel(hero.Level)
                     .SetHeroVisualEquipment(hero.HeroVisualEquipmentField.Value)
                 );
-            profile.SetNumFallenHeroes(1);
 
             return profile.Build();
-
-            //*/
         }
     }
 
@@ -1014,17 +1043,17 @@ public class GameAccount : PersistentRPCObject
     {
         get
         {
-            if (CurrentToon.IsHardcore) return GetField<int>(x=>x.Platinum);
-            return GetField<int>(x=>x.Platinum);
+            if (CurrentToon != null && CurrentToon.IsHardcore) return GetField<int>(x => x.HardPlatinum);
+            return GetField<int>(x => x.Platinum);
         }
         set
         {
             lock (DBGameAccount)
             {
-                if (CurrentToon.IsHardcore)
+                if (CurrentToon != null && CurrentToon.IsHardcore)
                     SetField(x => x.HardPlatinum = value);
                 else
-                    SetField(x => x.HardPlatinum = value);
+                    SetField(x => x.Platinum = value);
             }
         }
     }

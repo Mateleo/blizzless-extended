@@ -23,7 +23,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void GenerateSSOToken(IRpcController controller, GenerateSSOTokenRequest request, Action<GenerateSSOTokenResponse> done)
         {
-            throw new NotImplementedException();
+            done(GenerateSSOTokenResponse.DefaultInstance);
         }
 
         public override void GenerateWebCredentials(IRpcController controller, GenerateWebCredentialsRequest request, Action<GenerateWebCredentialsResponse> done)
@@ -136,22 +136,22 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void ModuleMessage(IRpcController controller, ModuleMessageRequest request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
 
         public override void ModuleNotify(IRpcController controller, ModuleNotification request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
 
         public override void SelectGameAccount(IRpcController controller, SelectGameAccountRequest request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
 
         public override void SelectGameAccountDEPRECATED(IRpcController controller, EntityId request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
 
         public override void VerifyWebCredentials(IRpcController controller, VerifyWebCredentialsRequest request, Action<NoData> done)

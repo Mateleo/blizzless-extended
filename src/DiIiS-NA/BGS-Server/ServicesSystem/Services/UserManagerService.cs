@@ -24,17 +24,22 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 			var builder = SubscribeResponse.CreateBuilder();
 
-			var blockedIds = ((HandlerController) controller).Client.Account.IgnoreIds;
+			var client = ((HandlerController) controller).Client;
+			var blockedIds = client.Account.IgnoreIds;
 
 			foreach (var blocked in blockedIds)
 			{
 				var blockedAccount = AccountManager.GetAccountByPersistentID(blocked);
+				if (blockedAccount == null) continue;
 				var blockedPlayer = BlockedPlayer.CreateBuilder()
 					.SetAccountId(EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.AccountId).SetLow(blockedAccount.PersistentID))
 					.SetName(blockedAccount.BattleTag)
 					.Build();
 				builder.AddBlockedPlayers(blockedPlayer);
 			}
+
+			foreach (var recent in UserManager.GetRecentPlayers(client.Account.PersistentID))
+				builder.AddRecentPlayers(recent);
 
 			done(builder.Build());
 		}
@@ -43,11 +48,14 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		{
 			Logger.MethodTrace("");
 			done(NoData.DefaultInstance);
+			UserManager.AddRecentPlayers(((HandlerController) controller).Client, request.PlayersList);
 		}
 
 		public override void ClearRecentPlayers(IRpcController controller, ClearRecentPlayersRequest request, Action<NoData> done)
 		{
-			throw new NotImplementedException();
+			Logger.MethodTrace("");
+			done(NoData.DefaultInstance);
+			UserManager.ClearRecentPlayers(((HandlerController) controller).Client);
 		}
 
 		public override void BlockPlayer(IRpcController controller, BlockPlayerRequest request, Action<NoData> done)
@@ -68,12 +76,15 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void BlockPlayerForSession(IRpcController controller, BlockPlayerRequest request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            Logger.MethodTrace("");
+            done(NoData.DefaultInstance);
+            UserManager.BlockAccountForSession(((HandlerController) controller).Client, request);
         }
 
         public override void Unsubscribe(IRpcController controller, UnsubscribeRequest request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            UserManager.Instance.RemoveSubscriber(((HandlerController) controller).Client);
+            done(NoData.DefaultInstance);
         }
     }
 }

@@ -17,41 +17,56 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void Publish(IRpcController controller, PublishRequest request, Action<NoData> done)
         {
-            throw new NotImplementedException();
+            done(NoData.DefaultInstance);
         }
 
         public override void SendNotification(IRpcController controller, Notification request, Action<NoData> done)
         {
+            var hc = (HandlerController)controller;
+            var sender = hc.Client;
 
             switch (request.GetNotificationType())
             {
                 case NotificationTypeHelper.NotificationType.Whisper:
+                    var targetAccount = request.TargetId.GetHighIdType() == EntityIdHelper.HighIdType.AccountId
+                        ? AccountManager.GetAccountByPersistentID(request.TargetId.Low)?.GameAccount
+                        : GameAccountManager.GetAccountByPersistentID(request.TargetId.Low);
+                    Logger.Trace(string.Format("NotificationRequest.Whisper by {0} to {1}", sender.Account.GameAccount, targetAccount));
 
-                    var targetAccount = GameAccountManager.GetAccountByPersistentID(request.TargetId.Low);
-                    Logger.Trace(string.Format("NotificationRequest.Whisper by {0} to {1}", ((HandlerController) controller).Client.Account.GameAccount, targetAccount));
+                    if (targetAccount == null || targetAccount.LoggedInClient == null)
+                    {
+                        hc.Status = 4;
+                        break;
+                    }
 
-                    if (targetAccount.LoggedInClient == null) return;
+                    if (FriendsSystem.UserManager.IsBlocked(targetAccount.Owner, sender.Account.PersistentID))
+                    {
+                        hc.Status = 403;
+                        break;
+                    }
 
-                    if (targetAccount == ((HandlerController) controller).Client.Account.GameAccount)
-                        CommandManager.TryParse(request.AttributeList[0].Value.StringValue, ((HandlerController) controller).Client); // try parsing it as a command and respond it if so.
+                    if (targetAccount == sender.Account.GameAccount)
+                    {
+                        if (request.AttributeCount > 0)
+                            CommandManager.TryParse(request.AttributeList[0].Value.StringValue, sender);
+                    }
                     else
                     {
                         var notification = Notification.CreateBuilder(request)
-                            .SetSenderId(((HandlerController) controller).Client.Account.GameAccount.BnetEntityId)
-                            .SetSenderAccountId(((HandlerController) controller).Client.Account.BnetEntityId)
+                            .SetSenderId(sender.Account.GameAccount.BnetEntityId)
+                            .SetSenderAccountId(sender.Account.BnetEntityId)
                             .Build();
 
                         targetAccount.LoggedInClient.MakeRpc((lid) =>
-                            NotificationListener.CreateStub(targetAccount.LoggedInClient).OnNotificationReceived(controller, notification, callback => { }));
+                            NotificationListener.CreateStub(targetAccount.LoggedInClient)
+                                .OnNotificationReceived(new HandlerController() { ListenerId = lid }, notification, callback => { }));
                     }
                     break;
                 default:
                     Logger.Warn("Unhandled notification type: {0}", request.Type);
                     break;
             }
-            //*/
-            var builder = NoData.CreateBuilder();
-            done(builder.Build());
+            done(NoData.DefaultInstance);
         }
 
         public override void Subscribe(IRpcController controller, SubscribeRequest request, Action<NoData> done)

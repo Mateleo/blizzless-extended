@@ -33,14 +33,15 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				.AddRole(Role.CreateBuilder().SetId(1).SetName("battle_tag_friend").Build())
 				.AddRole(Role.CreateBuilder().SetId(2).SetName("real_id_friend").Build());
 
-			var friendsIDs = (((HandlerController) controller).Client).Account.FriendsIds;
+			var client = ((HandlerController) controller).Client;
+			var friendsIDs = client.Account.FriendsIds;
 			foreach (var dbidFriend in friendsIDs) // send friends list.
 			{
 				var resp = Friend.CreateBuilder()
 					.SetAccountId(EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.AccountId).SetLow(dbidFriend))
 					.SetPrivileges(384)
-
-					.AddRole(1);
+					.AddRole(1)
+					.AddRangeAttribute(FriendManager.GetFriendAttributes(client.Account.PersistentID, dbidFriend));
 				builder.AddFriends(resp.Build());
 			}
 
@@ -61,12 +62,26 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		}
 		public override void SendInvitation(IRpcController controller, SendInvitationRequest request, Action<NoData> done)
 		{
-			var extensionBytes = request.Params.UnknownFields.FieldDictionary[103].LengthDelimitedList[0].ToByteArray();
-			var friendRequest = FriendInvitationParams.ParseFrom(extensionBytes);
+			ByteString extensionPayload = null;
+			FriendInvitationParams friendRequest = null;
+			if (request.HasParams && request.Params.HasExtension(FriendInvitationParams.FriendParams))
+			{
+				friendRequest = request.Params.GetExtension(FriendInvitationParams.FriendParams);
+				extensionPayload = friendRequest.ToByteString();
+			}
+			else if (request.HasParams && request.Params.UnknownFields.FieldDictionary.TryGetValue(103, out var extField) && extField.LengthDelimitedList.Count > 0)
+			{
+				extensionPayload = extField.LengthDelimitedList[0];
+				friendRequest = FriendInvitationParams.ParseFrom(extensionPayload.ToByteArray());
+			}
+			else
+			{
+				friendRequest = FriendInvitationParams.DefaultInstance;
+			}
 
 			var response = NoData.CreateBuilder();
 
-			if (friendRequest.TargetEmail.ToLower() == (((HandlerController) controller).Client).Account.Email.ToLower())
+			if (friendRequest.HasTargetEmail && friendRequest.TargetEmail.ToLower() == (((HandlerController) controller).Client).Account.Email.ToLower())
 			{
 				(((HandlerController) controller).Status) = 317202;
 				done(response.Build());
@@ -74,7 +89,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			}
 
 			// The client may echo back the decorated tag it was shown (#113), so compare plain tags.
-			if (string.Equals(AccountManager.StripBattleTagMarkup(friendRequest.TargetBattleTag),
+			if (friendRequest.HasTargetBattleTag && string.Equals(AccountManager.StripBattleTagMarkup(friendRequest.TargetBattleTag),
 				(((HandlerController) controller).Client).Account.BattleTagRaw, StringComparison.OrdinalIgnoreCase))
 			{
 				(((HandlerController) controller).Status) = 317202;
@@ -82,14 +97,16 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				return;
 			}
 
-			Account invitee;
+			Account invitee = null;
 
 			Logger.Trace("Friend request body: {0}", friendRequest.ToString());
 
 			if (friendRequest.HasTargetEmail)
 				invitee = AccountManager.GetAccountByEmail(friendRequest.TargetEmail);
-			else
+			else if (friendRequest.HasTargetBattleTag)
 				invitee = AccountManager.GetAccountByBattletag(friendRequest.TargetBattleTag);
+			else if (request.HasTargetId)
+				invitee = AccountManager.GetAccountByPersistentID(request.TargetId.Low);
 
 			if (invitee == null)
 			{
@@ -97,6 +114,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 					(((HandlerController) controller).Status) = 4;
 				else
 					(((HandlerController) controller).Status) = 317203;
+				done(response.Build());
+				return;
+			}
+			else if (invitee.PersistentID == (((HandlerController) controller).Client).Account.PersistentID)
+			{
+				(((HandlerController) controller).Status) = 317202;
 				done(response.Build());
 				return;
 			}
@@ -127,6 +150,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 			Logger.Trace("{0} sent {1} friend invitation.", (((HandlerController) controller).Client).Account, invitee);
 
+			var unknownFields = UnknownFieldSet.CreateBuilder()
+				.AddField(9, UnknownField.CreateBuilder().AddFixed32(17459).Build());
+			if (extensionPayload != null)
+				unknownFields.AddField(103, UnknownField.CreateBuilder().AddLengthDelimited(extensionPayload).Build());
+
 			var invitation = ReceivedInvitation.CreateBuilder()
 				.SetId(FriendManager.InvitationIdCounter++) // we may actually need to store invitation ids in database with the actual invitation there. /raist.				
 				.SetInviterIdentity(Identity.CreateBuilder().SetAccountId((((HandlerController) controller).Client).Account.BnetEntityId))
@@ -134,10 +162,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				.SetInviterName((((HandlerController) controller).Client).Account.BattleTagName)
 				.SetInviteeName(invitee.BattleTagName)
 				.SetCreationTime(DateTime.Now.ToUnixTime())
-				.SetUnknownFields(UnknownFieldSet.CreateBuilder()
-								.AddField(9, UnknownField.CreateBuilder().AddFixed32(17459).Build())
-								.AddField(103, UnknownField.CreateBuilder().AddLengthDelimited(request.Params.UnknownFields.FieldDictionary[103].LengthDelimitedList[0]).Build())
-								.Build());
+				.SetUnknownFields(unknownFields.Build());
 
 			done(response.Build());
 
@@ -199,25 +224,30 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			Logger.MethodTrace(request.ToString());
 
 			var builder = ViewFriendsResponse.CreateBuilder();
-			var friendsIDs = AccountManager.GetAccountByPersistentID(request.TargetId.Low).FriendsIds;
-			foreach (var dbidFriend in friendsIDs) // send friends list.
+			var targetAccount = AccountManager.GetAccountByPersistentID(request.TargetId.Low);
+			if (targetAccount != null)
 			{
-				var friend = AccountManager.GetAccountByPersistentID(dbidFriend);
-				var resp = FriendOfFriend.CreateBuilder()
-					.SetAccountId(EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.AccountId).SetLow(dbidFriend))
-					.SetBattleTag(friend.BattleTagRaw)
-					.SetFullName(friend.BattleTagName)
-					.SetPrivileges(384)
-					.AddRole(1);
-				builder.AddFriends(resp.Build());
+				foreach (var dbidFriend in targetAccount.FriendsIds) // send friends list.
+				{
+					var friend = AccountManager.GetAccountByPersistentID(dbidFriend);
+					if (friend == null) continue;
+					var resp = FriendOfFriend.CreateBuilder()
+						.SetAccountId(EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.AccountId).SetLow(dbidFriend))
+						.SetBattleTag(friend.BattleTagRaw)
+						.SetFullName(friend.BattleTagName)
+						.SetPrivileges(384)
+						.AddRole(1);
+					builder.AddFriends(resp.Build());
+				}
 			}
 			done(builder.Build());
 		}
 		public override void UpdateFriendState(IRpcController controller, UpdateFriendStateRequest request, Action<NoData> done)
 		{
 			Logger.MethodTrace(request.ToString());
-
 			done(NoData.CreateBuilder().Build());
+			if (request.HasTargetId)
+				FriendManager.SetFriendAttributes(((HandlerController) controller).Client, request.TargetId.Low, request.AttributeList);
 		}
 		public override void Unsubscribe(IRpcController controller, UnsubscribeRequest request, Action<NoData> done)
 		{
@@ -234,15 +264,27 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		}
 		public override void GetFriendList(IRpcController controller, GetFriendListRequest request, Action<GetFriendListResponse> done)
 		{
-			throw new NotImplementedException();
+			var client = ((HandlerController) controller).Client;
+			var builder = GetFriendListResponse.CreateBuilder();
+			foreach (var dbidFriend in client.Account.FriendsIds)
+			{
+				builder.AddFriends(Friend.CreateBuilder()
+					.SetAccountId(EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.AccountId).SetLow(dbidFriend))
+					.SetPrivileges(384)
+					.AddRole(1)
+					.AddRangeAttribute(FriendManager.GetFriendAttributes(client.Account.PersistentID, dbidFriend)));
+			}
+			done(builder.Build());
 		}
 		public override void CreateFriendship(IRpcController controller, CreateFriendshipRequest request, Action<NoData> done)
 		{
-			throw new NotImplementedException();
+			done(NoData.DefaultInstance);
 		}
 		public override void SetAttribute(IRpcController controller, SetAttributeRequest request, Action<NoData> done)
 		{
-			throw new NotImplementedException();
+			done(NoData.DefaultInstance);
+			if (request.HasTargetId)
+				FriendManager.SetFriendAttributes(((HandlerController) controller).Client, request.TargetId.Id, request.AttributeList);
 		}
 
 	}

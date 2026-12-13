@@ -40,6 +40,13 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             if (game == null || game.GameCreateParams == null)
             {
                 Logger.Warn("JoinGame: {0} asked for unknown game {1}", client.Account?.GameAccount?.CurrentToon?.Name, gameId);
+                var failed = MatchmakingResultNotification.CreateBuilder()
+                    .SetRequestId(id)
+                    .SetResult(31001)
+                    .Build();
+                foreach (var joiner in joiners)
+                    joiner.MakeRpc((lid) => GameRequestListener.CreateStub(joiner)
+                        .OnMatchmakingResult(new HandlerController() { ListenerId = lid }, failed, callback => { }));
                 return;
             }
             if (!GameFactoryManager.HasFreePlayerSlot(game))
@@ -208,7 +215,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
                 (((HandlerController) controller).Client).MakeTargetedRpc((((HandlerController) controller).Client).CurrentChannel, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub((((HandlerController) controller).Client)).OnUpdateChannelState(new HandlerController() { ListenerId = lid }, notificationPermission, callback => { }));
             }            
-            gameFound.StartGame(gameFound != null ? queuedClients : clients, gameFound.DynamicId);
+            if (gameFound == null)
+                return;
+            if (gameFound.Started)
+                gameFound.JoinGame(queuedClients, gameFound.DynamicId);
+            else
+                gameFound.StartGame(queuedClients, gameFound.DynamicId);
             
             var notificationFound = bgs.protocol.notification.v1.Notification.CreateBuilder()
                 .SetSenderId(bgs.protocol.EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.GameAccountId).SetLow(0).Build())
