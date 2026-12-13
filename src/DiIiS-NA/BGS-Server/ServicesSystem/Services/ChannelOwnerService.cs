@@ -57,6 +57,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		public override void JoinChannel(IRpcController controller, JoinChannelRequest request, Action<JoinChannelResponse> done)
 		{
 			var channel = ChannelManager.GetChannelByEntityId(request.ChannelId);
+			if (channel == null)
+			{
+				((HandlerController) controller).Status = 4;
+				done(JoinChannelResponse.DefaultInstance);
+				return;
+			}
 
 			channel.Join((((HandlerController) controller).Client), request.ObjectId);
 			var builder = JoinChannelResponse.CreateBuilder().SetObjectId(channel.DynamicId).SetMemberId(((HandlerController) controller).Client.Account.BnetEntityId);
@@ -66,11 +72,15 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			done(builder.Build());
 		}
 
-        
-
         public override void SubscribeChannel(IRpcController controller, SubscribeChannelRequest request, Action<SubscribeChannelResponse> done)
 		{
 			var channel = ChannelManager.GetChannelByEntityId(request.ChannelId);
+			if (channel == null)
+			{
+				((HandlerController) controller).Status = 4;
+				done(SubscribeChannelResponse.DefaultInstance);
+				return;
+			}
 			var builder = SubscribeChannelResponse.CreateBuilder();
 			
 			builder.SetObjectId(channel.DynamicId);
@@ -78,7 +88,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			
 			(((HandlerController) controller).Client).ChatChannels.Add(channel);
 			channel.Join((((HandlerController) controller).Client), request.ObjectId);
-
 		}
 	}
 }

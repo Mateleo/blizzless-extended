@@ -85,7 +85,7 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 
 		private static KeyValuePair<string, BattleBackend.ServerDescriptor> ChooseGameServer()
 		{
-			return Program.BattleBackend.GameServers.First();
+			return Program.BattleBackend?.GameServers?.FirstOrDefault() ?? default;
 		}
 
 		public void StartGame(List<BattleClient> clients, ulong objectId)
@@ -93,7 +93,11 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			Logger.MethodTrace($"objectId: {objectId}");
 			var owner = this.Owner.Account.GameAccount.CurrentToon.DbToon;
 
-			if (Program.BattleBackend.GameServers.Count == 0) return;
+			if (Program.BattleBackend?.GameServers == null || Program.BattleBackend.GameServers.Count == 0 || this.GServer.Key == null)
+			{
+				this.Started = true;
+				return;
+			}
 
 			Program.BattleBackend.CreateGame(
 				this.GServer.Key,
