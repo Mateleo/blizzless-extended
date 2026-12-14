@@ -227,10 +227,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		public void BroadcastIfRevealed()
 		{
 			FixedMap.Apply(this);
-			if (_parent.World != null)
-				SendMessage(_parent.World.Players.Values
-					.Where(@player => @player.RevealedObjects.ContainsKey(_parent.GlobalID))
-					.Select(@player => @player.InGameClient));
+			var clients = RevealedClients();
+			if (clients != null)
+				SendMessage(clients);
 		}
 
 		/// <summary>
@@ -239,10 +238,25 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		public void BroadcastChangedIfRevealed()
 		{
 			FixedMap.Apply(this);
-			if (_parent.World != null)
-				SendChangedMessage(_parent.World.Players.Values
-					.Where(@player => @player.RevealedObjects.ContainsKey(_parent.GlobalID))
-					.Select(@player => @player.InGameClient));
+			var clients = RevealedClients();
+			if (clients != null)
+				SendChangedMessage(clients);
+		}
+
+		/// <summary>
+		/// The clients the parent actor is revealed to. An item in a player's bags or equipment keeps the world it was
+		/// picked up in, so its owner's world is searched too: a gem picked up in town and upgraded by Urshi in the rift
+		/// stayed at rank 0 on the client.
+		/// </summary>
+		private IEnumerable<GameClient> RevealedClients()
+		{
+			var world = _parent.World;
+			var ownerWorld = (_parent as Item)?.Owner is Player { World: { } w } && w != world ? w : null;
+			if (world == null && ownerWorld == null) return null;
+			IEnumerable<Player> players = world?.Players.Values ?? Enumerable.Empty<Player>();
+			if (ownerWorld != null) players = players.Concat(ownerWorld.Players.Values);
+			return players.Where(@player => @player.RevealedObjects.ContainsKey(_parent.GlobalID))
+				.Select(@player => @player.InGameClient);
 		}
 
 		#endregion

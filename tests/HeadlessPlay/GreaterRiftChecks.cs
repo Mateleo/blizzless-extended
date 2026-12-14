@@ -43,6 +43,13 @@ internal static class GreaterRiftChecks
             else AutoplayGear.Equip(s, bot, 70);
             bot.Player.Attributes[GameAttributes.God] = true;
         }
+        // A gem picked up in town, upgraded in the rift (the real client's case): it keeps the town as its world.
+        Item townGem;
+        lock (gate)
+        {
+            townGem = ItemGenerator.Cook(leader.Player, "Unique_Gem_002_x1");
+            leader.Player.Inventory.PickUp(townGem);
+        }
         leader.Toon.GameAccount.BigPortalKey = size == 1 ? 0 : 1;
         Open(tier - 1);
         ok &= Scenarios.Expect(!s.WaitUntil(() => game.ActiveNephalemPortal, TimeSpan.FromMilliseconds(400)) &&
@@ -127,6 +134,7 @@ internal static class GreaterRiftChecks
                 m.Id == (int)Opcodes.OpenArtisanWindowMessage && m.ActorID == urshi.DynamicID(p)), Wait), "Urshi window opened");
             lock (gate) p.Inventory.PickUp(gem);
             ok &= UrshiChecks.Upgrade(s, bot, gem, true);
+            if (bot.Index == 0) ok &= UrshiChecks.Upgrade(s, bot, townGem, true);
         }
         foreach (var bot in s.Bots)
         {

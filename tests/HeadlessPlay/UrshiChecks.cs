@@ -2,6 +2,8 @@ using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 
 namespace HeadlessPlay;
 
@@ -19,8 +21,15 @@ internal static class UrshiChecks
         var result = s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<JewelUpgradeResultsMessage>()
             .Any(m => m.ActorID == id && m.Field1 == (success ? 1 : 0)), TimeSpan.FromSeconds(4));
         var rank = gem.Attributes[GameAttributes.Jewel_Rank];
-        return Scenarios.Expect(result && rank == before + (success ? 1 : 0) && p.Attributes[GameAttributes.Jewel_Upgrades_Used] == used + 1,
-            $"bot{bot.Index} upgrade {(success ? "success" : "failure")} response, rank {before} -> {rank}, attempt {used + 1}");
+        // The client shows the gem's rank from the attribute, not from the result message.
+        var shown = !success || s.WaitUntil(() => bot.Client.MessagesAfter(mark).SelectMany(m => m switch
+            {
+                AttributeSetValueMessage one when one.ActorID == id => new[] { one.Attribute },
+                AttributesSetValuesMessage many when many.ActorID == id => many.atKeyVals,
+                _ => Array.Empty<NetAttributeKeyValue>(),
+            }).Any(kv => kv.Attribute == GameAttributes.Jewel_Rank && kv.Int == rank), TimeSpan.FromSeconds(2));
+        return Scenarios.Expect(result && shown && rank == before + (success ? 1 : 0) && p.Attributes[GameAttributes.Jewel_Upgrades_Used] == used + 1,
+            $"bot{bot.Index} upgrade {(success ? "success" : "failure")} response, rank {before} -> {rank} (client told: {shown}), attempt {used + 1}");
     }
 
     public static bool Run(Options o)
