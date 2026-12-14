@@ -2,9 +2,12 @@ using System.Reflection;
 using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
@@ -186,9 +189,14 @@ internal static class UiActionChecks
         var ok = true;
         int[] Saved() { var t = DBSessions.SessionGet<DBToon>(id); return new[] { t.Cosmetic1, t.Cosmetic2, t.Cosmetic3, t.Cosmetic4 }; }
 
+        // Real client: in a game, Appearance / the Collection listed nothing until the game sent the collection.
+        var owned = bot.Client.Inbox.OfType<GenericBlobMessage>().Where(m => m.Id == (int)Opcodes.CosmeticItemsBlobMessage)
+            .Select(m => D3.CosmeticItems.CosmeticItems.ParseFrom(m.Data).CosmeticItems_Count).FirstOrDefault();
+        ok &= Scenarios.Expect(owned > 0, $"joining sends the cosmetics the hero can wear ({owned})");
+
         for (var slot = 1; slot <= 4; slot++)
         {
-            var gbid = ItemGenerator.Items.Keys.FirstOrDefault(g => Player.CosmeticSlot(g) == slot);
+            var gbid = ItemGenerator.Items.Keys.FirstOrDefault(g => Player.CosmeticSlot(g) == slot && (slot != 3 || Player.CosmeticPetActor(g) != 0));
             if (!(ok &= Scenarios.Expect(gbid != 0, $"a cosmetic for slot {slot}"))) continue;
             var mark = bot.Client.MarkInbox();
             bot.Client.Send(new SwitchCosmeticMessage { Id = (int)Opcodes.SwitchCosmeticMessage, Field0 = gbid });
@@ -199,13 +207,47 @@ internal static class UiActionChecks
                 $"slot {slot}: the hero's visual inventory shows it");
             ok &= Scenarios.Expect(player.Toon.HeroVisualEquipmentField.Value.CosmeticItemList.Any(c => c.Gbid == gbid),
                 $"slot {slot}: the hero's battle.net appearance shows it");
+            if (slot == 3)
+            {
+                // The client draws no pet from the visual inventory: the server's pet actor follows the hero.
+                var petActor = (int)Player.CosmeticPetActor(gbid);
+                ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>()
+                        .Any(m => m.ActorSNOId == petActor && m.WorldLocation?.Scale > 0), Wait) && CosmeticPets(player).Count() == 1,
+                    $"slot 3: the pet {petActor} follows the hero, drawn at a size above 0 ({CosmeticPets(player).Count()} pet)");
+            }
+            if (slot >= 3)
+            {
+                // Real client: the frame and the pet are ints there; sent as floats it drew the default frame.
+                var attribute = slot == 3 ? GameAttributes.Current_Cosmetic_Pet : GameAttributes.Cosmetic_Portrait_Frame;
+                ok &= Scenarios.Expect(attribute.EncodingType == GameAttributeEncoding.Int && s.WaitUntil(() => PlayerAttribute(bot, mark, attribute, gbid), Wait),
+                    $"slot {slot}: the hero's {attribute.Name} is sent as the int {gbid}");
+            }
         }
 
         var before = Saved();
         bot.Client.Send(new IntDataMessage(Opcodes.RemoveCosmeticMessage) { Field0 = 1 });
         bot.Client.Send(new IntDataMessage(Opcodes.RemoveCosmeticMessage) { Field0 = 4 });
-        return ok & Scenarios.Expect(s.WaitUntil(() => Saved() is var c && c[0] == -1 && c[3] == -1 && c[1] == before[1] && c[2] == before[2], Wait),
+        ok &= Scenarios.Expect(s.WaitUntil(() => Saved() is var c && c[0] == -1 && c[3] == -1 && c[1] == before[1] && c[2] == before[2], Wait),
             $"removing the wings and the frame takes off only those ({string.Join(",", Saved())})");
+        var off = bot.Client.MarkInbox();
+        bot.Client.Send(new IntDataMessage(Opcodes.RemoveCosmeticMessage) { Field0 = 3 });
+        return ok & Scenarios.Expect(s.WaitUntil(() => Saved()[2] == -1 && !CosmeticPets(player).Any() && PlayerAttribute(bot, off, GameAttributes.Current_Cosmetic_Pet, -1), Wait),
+            $"taking the pet off removes it ({CosmeticPets(player).Count()} pet left)");
+    }
+
+    static IEnumerable<CosmeticPet> CosmeticPets(Player player) =>
+        player.Followers.Keys.Select(player.World.GetActorByGlobalId).OfType<CosmeticPet>();
+
+    /// <summary>Whether the bot was told, after <paramref name="mark"/>, that its hero's <paramref name="attribute"/> is <paramref name="value"/>.</summary>
+    static bool PlayerAttribute(Bot bot, GameMessage mark, GameAttribute attribute, int value)
+    {
+        var id = bot.Player.DynamicID(bot.Player);
+        return bot.Client.MessagesAfter(mark).SelectMany(m => m switch
+        {
+            AttributeSetValueMessage one when one.ActorID == id => new[] { one.Attribute },
+            AttributesSetValuesMessage many when many.ActorID == id => many.atKeyVals,
+            _ => Array.Empty<NetAttributeKeyValue>(),
+        }).Any(kv => kv.Attribute == attribute && kv.Int == value);
     }
 
     /// <summary>

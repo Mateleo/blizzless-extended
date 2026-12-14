@@ -1438,10 +1438,10 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeF XP_Potion_Buff_Expiration = new(1418, "XP_Potion_Buff_Expiration");
         public static readonly GameAttributeF Gold_Find_Potion_Buff_Expiration = new(1419, "Gold_Find_Potion_Buff_Expiration");
         public static readonly GameAttributeF Bloodshard_Potion_Buff_Expiration = new(1420, "Bloodshard_Potion_Buff_Expiration");
-        public static readonly GameAttributeF Current_Cosmetic_Pet = new(1421, "Current_Cosmetic_Pet", defaultValue: -1);
+        public static readonly GameAttributeI Current_Cosmetic_Pet = new(1421, "Current_Cosmetic_Pet", defaultValue: -1, u4: 3, u5: 1); // the pet's GBID; an int in the client
         public static readonly GameAttributeF Cosmetic_Pet_Power = new(1422, "Cosmetic_Pet_Power");
         public static readonly GameAttributeF Cosmetic_Pet_Expiration = new(1423, "Cosmetic_Pet_Expiration");
-        public static readonly GameAttributeF Cosmetic_Portrait_Frame = new(1424, "Cosmetic_Portrait_Frame", defaultValue: -1);
+        public static readonly GameAttributeI Cosmetic_Portrait_Frame = new(1424, "Cosmetic_Portrait_Frame", defaultValue: -1, u4: 3, u5: 1); // the frame's GBID; an int in the client
         public static readonly GameAttributeI HQ_Hot_Cold_State = new(1425, "HQ_Hot_Cold_State", defaultValue: -1, min: -1, max: 2, bitCount: 2);
         public static readonly GameAttributeF HQ_Cursed_Realm_Reagents_Collected = new(1426, "HQ_Cursed_Realm_Reagents_Collected");
         public static readonly GameAttributeF HQ_Cursed_Realm_Reagents_Dropped = new(1427, "HQ_Cursed_Realm_Reagents_Dropped");

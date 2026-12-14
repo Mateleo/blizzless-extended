@@ -1989,7 +1989,13 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         #region Collection and store
 
-        private ByteString GetCollectionAccout(BattleClient client, ByteString data)
+        private ByteString GetCollectionAccout(BattleClient client, ByteString data) => CosmeticCollection().ToByteString();
+
+        /// <summary>
+        /// Every cosmetic the account owns (offline: all of them). The lobby asks for it (GetCosmeticItems, 19); in a
+        /// game the client lists Appearance / the Collection from CosmeticItemsBlobMessage instead.
+        /// </summary>
+        public static D3.CosmeticItems.CosmeticItems CosmeticCollection()
         {
             var C = D3.CosmeticItems.CosmeticItems.CreateBuilder();
 
@@ -2567,7 +2573,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
             #endregion
 
-            return C.Build().ToByteString();
+            return C.Build();
         }
 
         private ByteString CurrentPrimaryWallet(BattleClient client, ByteString data)

@@ -948,6 +948,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					// The hero state went out before the backpack was revealed, so its potion button had no item ANN; the
 					// client then lit Equip on a loadout that matches the hero (its potion is that item). Send it again.
 					joinedPlayer.UpdateHeroState();
+					// The cosmetics the hero can wear: in a game the client lists Appearance from this, not from bnet.
+					joinedPlayer.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.CosmeticItemsBlobMessage)
+						{ Data = LoginServer.ServicesSystem.Services.GameUtilitiesService.CosmeticCollection().ToByteArray() });
+					joinedPlayer.ApplyCosmetics(); // portrait frame and pet
 
 					if (!ActiveNephalemPortal)
 					{

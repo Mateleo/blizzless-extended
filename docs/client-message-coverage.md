@@ -231,7 +231,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 509 | SimpleMessage91 | SimpleMessage | Waypoint map tutorial step | none | ignored-by-design | tutorial tracking only |
 | 513 | DWordDataMessage16 | DWordDataMessage | — | none | not-sent | no send site in the PC client |
 | 516 | IntDataMessage21 | IntDataMessage | — | none | not-sent | no send site in the PC client |
-| 518 | SwitchCosmeticMessage | SwitchCosmeticMessage | Appearance: wear wings / pennant / pet / frame | Player.SwitchCosmetic | works | `uiactions` (fixed: only portrait frames were saved) |
+| 518 | SwitchCosmeticMessage | SwitchCosmeticMessage | Appearance: wear wings / pennant / pet / frame | Player.SwitchCosmetic | works | `uiactions` (fixed: only portrait frames were saved; the pet had no actor, real client qa10) |
 | 519 | RemoveCosmeticMessage | IntDataMessage | Appearance: take a cosmetic off (click the worn one) | Player.SetCosmetic(slot, -1) | works | `uiactions` (fixed: was unhandled) |
 | 528 | EquipmentManagerClosedMessage | SimpleMessage | Armory window closed | Armory.Consume (no answer) | works | `armory` (was unhandled) |
 | 529 | IntDataMessage23 | IntDataMessage | — | none | not-sent | no send site in the PC client |
