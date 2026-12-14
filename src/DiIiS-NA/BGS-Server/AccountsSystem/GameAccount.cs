@@ -850,13 +850,24 @@ public class GameAccount : PersistentRPCObject
     private List<AchievementUpdateRecord> _achievements = null;
     private List<CriteriaUpdateRecord> _criteria = null;
 
+    private readonly object _achievementsLoadLock = new();
+
+    /// <summary>
+    /// The account's achievements, read from the database on first use (and again after being set to null, as at
+    /// the next login). Achievement tasks run on other threads, so the lists are loaded under a lock and only
+    /// published once filled: a reader racing the load used to get the new, still empty list.
+    /// </summary>
     public List<AchievementUpdateRecord> Achievements
     {
         get
         {
-            if (_achievements == null)
-                SetField();
-            return _achievements;
+            var achievements = _achievements;
+            if (achievements != null) return achievements;
+            lock (_achievementsLoadLock)
+            {
+                if (_achievements == null) SetField();
+                return _achievements;
+            }
         }
         set => _achievements = value;
     }
@@ -865,9 +876,13 @@ public class GameAccount : PersistentRPCObject
     {
         get
         {
-            if (_criteria == null)
-                SetField();
-            return _criteria;
+            var criteria = _criteria;
+            if (criteria != null) return criteria;
+            lock (_achievementsLoadLock)
+            {
+                if (_criteria == null) SetField();
+                return _criteria;
+            }
         }
         set => _criteria = value;
     }
@@ -1081,8 +1096,8 @@ public class GameAccount : PersistentRPCObject
 
     private void SetField()
     {
-        Achievements = new List<AchievementUpdateRecord>();
-        AchievementCriteria = new List<CriteriaUpdateRecord>();
+        var achievements = new List<AchievementUpdateRecord>();
+        var criteriaRecords = new List<CriteriaUpdateRecord>();
 
         var achs = DBSessions
             .SessionQueryWhere<Core.Storage.AccountDataBase.Entities.DBAchievements>(dbi =>
@@ -1094,10 +1109,10 @@ public class GameAccount : PersistentRPCObject
                 // the longest one is the count.
                 var countOfTravels = (uint)GameServer.AchievementSystem.AchievementManager.UnserializeBytes(ach.Criteria)
                     .Count(criteria => criteria == 3367569);
-                var previous = AchievementCriteria.FirstOrDefault(c => c.CriteriaId32AndFlags8 == 3367569);
+                var previous = criteriaRecords.FirstOrDefault(c => c.CriteriaId32AndFlags8 == 3367569);
                 if (previous != null && previous.Quantity32 >= countOfTravels) continue;
-                if (previous != null) AchievementCriteria.Remove(previous);
-                AchievementCriteria.Add(CriteriaUpdateRecord.CreateBuilder()
+                if (previous != null) criteriaRecords.Remove(previous);
+                criteriaRecords.Add(CriteriaUpdateRecord.CreateBuilder()
                     .SetCriteriaId32AndFlags8(3367569)
                     .SetQuantity32(countOfTravels)
                     .Build()
@@ -1106,7 +1121,7 @@ public class GameAccount : PersistentRPCObject
             else
             {
                 if (ach.CompleteTime != -1)
-                    Achievements.Add(AchievementUpdateRecord.CreateBuilder()
+                    achievements.Add(AchievementUpdateRecord.CreateBuilder()
                         .SetAchievementId(ach.AchievementId) //74987243307105)
                         .SetCompletion(ach.CompleteTime) //1476016727)
                         .Build()
@@ -1116,20 +1131,23 @@ public class GameAccount : PersistentRPCObject
                     ach.CompleteTime == -1)
                     foreach (var criteria in GameServer.AchievementSystem.AchievementManager.UnserializeBytes(
                                  ach.Criteria))
-                        AchievementCriteria.Add(CriteriaUpdateRecord.CreateBuilder()
+                        criteriaRecords.Add(CriteriaUpdateRecord.CreateBuilder()
                             .SetCriteriaId32AndFlags8(criteria)
                             .SetQuantity32(1)
                             .Build()
                         );
 
                 if (ach.Quantity > 0 && ach.CompleteTime == -1)
-                    AchievementCriteria.Add(CriteriaUpdateRecord.CreateBuilder()
+                    criteriaRecords.Add(CriteriaUpdateRecord.CreateBuilder()
                         .SetCriteriaId32AndFlags8(
                             (uint)GameServer.AchievementSystem.AchievementManager.GetMainCriteria(ach.AchievementId))
                         .SetQuantity32((uint)ach.Quantity)
                         .Build()
                     );
             }
+
+        _criteria = criteriaRecords;
+        _achievements = achievements;
     }
 
     public bool IsOnline
