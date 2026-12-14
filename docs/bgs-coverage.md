@@ -150,7 +150,7 @@ Calls marked `real` were made by real clients; the rest are known to the client'
 | FriendsService RemoveFriend / ViewFriends / GetFriendList | Remove Friend, friend's friends | `FriendService` | works | bgssocial |
 | FriendsService UpdateFriendState / SetAttribute | friend note | `FriendManager.SetFriendAttributes` | partial: kept until the server restarts | bgssocial |
 | notification.NotificationService Subscribe / Unsubscribe | login | `NotificationService` | works | real 11/26 |
-| NotificationService SendNotification (whisper) | Whisper a friend | `NotificationService` | works: offline target answers status 4, a target who blocked you 403, a whisper to yourself runs chat commands | bgssocial |
+| NotificationService SendNotification (whisper) | Whisper a friend | `NotificationService` | works: unknown target answers status 4, a logged-out one 316802 (the client prints its own "player offline" text for that code), a target who blocked you 403, a whisper to yourself runs chat commands | bgssocial |
 | user_manager.UserManagerService Subscribe / AddRecentPlayers | Recent Players | `UserManagerService` | partial: recent players are kept until the server restarts | real 32 AddRecentPlayers; bgssocial |
 | UserManagerService ClearRecentPlayers | Recent Players, clear | `UserManager.ClearRecentPlayers` | partial, same | bgssocial |
 | UserManagerService BlockPlayer / UnblockPlayer | Block / Unblock (block list persisted) | `UserManager` | works | bgssocial |

@@ -14,6 +14,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
     public class NotificationService : bgs.protocol.notification.v1.NotificationService, IServerService
     {
         private static readonly Logger Logger = LogManager.CreateLogger();
+        public const uint WhisperTargetOffline = 316802;
 
         public override void Publish(IRpcController controller, PublishRequest request, Action<NoData> done)
         {
@@ -33,9 +34,16 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         : GameAccountManager.GetAccountByPersistentID(request.TargetId.Low);
                     Logger.Trace(string.Format("NotificationRequest.Whisper by {0} to {1}", sender.Account.GameAccount, targetAccount));
 
-                    if (targetAccount == null || targetAccount.LoggedInClient == null)
+                    if (targetAccount == null)
                     {
                         hc.Status = 4;
+                        break;
+                    }
+                    if (targetAccount.LoggedInClient == null)
+                    {
+                        // The 2.8 client shows its "WhisperPlayerOffline" text for this code (the whisper callback compares
+                        // the status with 0x4D582); any other non-zero code gives "There was an error sending the whisper".
+                        hc.Status = WhisperTargetOffline;
                         break;
                     }
 

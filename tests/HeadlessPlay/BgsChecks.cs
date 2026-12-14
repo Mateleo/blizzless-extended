@@ -514,7 +514,7 @@ internal static class BgsChecks
                 "FriendService.ViewFriends lists friend's friends");
         }
 
-        // NotificationService: online whisper delivered, offline whisper returns status 4 without hanging, blocked whisper refused with 403.
+        // NotificationService: online whisper delivered, unknown target status 4, logged-out target 316802, blocked whisper refused with 403.
         var notifSvc = (BgsNotificationService)Service.GetByID(0x0A);
         clientB.ClearNotifications();
         var onlineWhisperCtrl = Ctrl(clientA);
@@ -535,7 +535,23 @@ internal static class BgsChecks
             .SetType("WHISPER")
             .Build(), r => offlineWhisperResp = r);
         ok &= Scenarios.Expect(offlineWhisperResp != null && offlineWhisperCtrl.Status == 4,
-            $"NotificationService.SendNotification answers offline WHISPER with status 4 without hanging (status={offlineWhisperCtrl.Status})");
+            $"NotificationService.SendNotification answers a WHISPER to an unknown account with status 4 without hanging (status={offlineWhisperCtrl.Status})");
+
+        // A known player who is not logged in: the 2.8 client prints its "player offline" text only for 316802.
+        var offTag = $"BgsSocOff{Interlocked.Increment(ref _seq)}{Guid.NewGuid().ToString("N")[..4]}";
+        var accOff = AccountManager.CreateAccount($"{offTag}@bgs.test", "Headless1", offTag);
+        GameAccount gaOff = null;
+        try { gaOff = accOff.GameAccount; } catch { }
+        if (gaOff == null) GameAccountManager.CreateGameAccount(accOff);
+        var offFriendCtrl = Ctrl(clientA);
+        NoData offFriendResp = null;
+        notifSvc.SendNotification(offFriendCtrl, Notification.CreateBuilder()
+            .SetTargetId(accOff.BnetEntityId)
+            .SetType("WHISPER")
+            .AddAttribute(AttributeV1.CreateBuilder().SetName("whisper").SetValue(VariantV1.CreateBuilder().SetStringValue("are you there")))
+            .Build(), r => offFriendResp = r);
+        ok &= Scenarios.Expect(offFriendResp != null && offFriendCtrl.Status == BgsNotificationService.WhisperTargetOffline,
+            $"NotificationService.SendNotification answers a WHISPER to a logged-out player with 316802, the client's \"player offline\" code (status={offFriendCtrl.Status})");
 
         // UserManagerService: Subscribe, AddRecentPlayers, ClearRecentPlayers, BlockPlayer (blocks whisper), UnblockPlayer, BlockPlayerForSession.
         var umSvc = (BgsUserManagerService)Service.GetByID(0x35);
