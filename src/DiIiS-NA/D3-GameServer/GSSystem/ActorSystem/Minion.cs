@@ -161,10 +161,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			(Brain as MinionBrain).AddPresetPower(powerSNO);
 		}
 
+		/// <summary>Whether the owner's HUD lists this minion (PetMessage); a cosmetic pet is not a pet in that sense.</summary>
+		protected virtual bool ListedAsPet => true;
+
 		protected override bool OnReveal(Player player)
 		{
 			if (!base.OnReveal(player))
 				return false;
+			if (!ListedAsPet) return true;
 			if (QuestFollower)
 			{
 				player.InGameClient.SendMessage(new PetMessage()

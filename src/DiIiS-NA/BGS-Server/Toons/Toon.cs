@@ -755,6 +755,22 @@ namespace DiIiS_NA.LoginServer.Toons
 		public GameDBSession DbSession { get; set; }
 
 		/// <summary>
+		/// Records the mode (0 campaign, 1 adventure) of the game the hero is in, in its settings; returns whether it
+		/// changed. The client's Resume Game starts the hero in that mode, but the client never saves the mode itself:
+		/// a hero with none resumed in the campaign, at Act V's first quest (its HighestUnlockedAct is 3000).
+		/// </summary>
+		public bool SetLastPlayedMode(uint mode)
+		{
+			lock (DbToon)
+			{
+				var settings = Settings;
+				if (settings.HasLastPlayedMode && settings.LastPlayedMode == mode) return false;
+				DbToon.Settings = settings.ToBuilder().SetLastPlayedMode(mode).Build().ToByteArray();
+				return true;
+			}
+		}
+
+		/// <summary>
 		/// The client's settings for this hero, such as the game mode it was last played in.
 		/// </summary>
 		public D3.Client.ToonSettings Settings
@@ -803,6 +819,14 @@ namespace DiIiS_NA.LoginServer.Toons
 				dbToon.Settings = persisted.Settings;
 			}
 		}
+
+		/// <summary>
+		/// The campaign quest the client shows in Game Settings and resumes a campaign game at. A hero saved by an
+		/// adventure game before that stopped carries the open-world quest (312429), which is no campaign quest: the
+		/// client then printed "!!Missing!! - 312430". Such a save starts the campaign at The Fallen Star.
+		/// </summary>
+		public int CampaignQuest => _allQuests.Contains(DbToon.CurrentQuestId) ? DbToon.CurrentQuestId : 87700;
+		public int CampaignQuestStep => _allQuests.Contains(DbToon.CurrentQuestId) ? DbToon.CurrentQuestStepId : -1;
 
 		private IEnumerable<DBQuestHistory> ReadCampaignHistory() =>
 			DBSessions.SessionQueryWhere<DBQuestHistory>(h => h.DBToon.Id == PersistentID)
@@ -883,8 +907,8 @@ namespace DiIiS_NA.LoginServer.Toons
 
 					//deprecated //.SetHighestCompletedDifficulty(0)
 					.SetHighestSoloRiftCompleted((uint)dbToon.HighestSoloRift)
-					.SetLastPlayedQuest(dbToon.CurrentQuestId)
-					.SetLastPlayedQuestStep(dbToon.CurrentQuestStepId)
+					.SetLastPlayedQuest(CampaignQuest)
+					.SetLastPlayedQuestStep(CampaignQuestStep)
 					.SetTimePlayed((uint)dbToon.TimePlayed);
 
 				if (dbToon.CampaignResetCount > 0)
@@ -906,12 +930,11 @@ namespace DiIiS_NA.LoginServer.Toons
 					// history, and with all of it completed a fresh hero resumes at Act V's first quest.
 					foreach (var quest in _allQuests)
 					{
-						if (quest == dbToon.CurrentQuestId) continue;
+						if (quest == CampaignQuest) continue;
 						digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(quest));
 					}
-					if (_allQuests.Contains(dbToon.CurrentQuestId))
-						digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(dbToon.CurrentQuestId)
-							.SetHighestPlayedQuestStep(dbToon.CurrentQuestStepId));
+					digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(CampaignQuest)
+						.SetHighestPlayedQuestStep(CampaignQuestStep));
 				}
 				else
 				{

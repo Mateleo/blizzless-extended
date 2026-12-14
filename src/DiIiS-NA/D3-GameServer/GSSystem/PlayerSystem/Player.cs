@@ -1774,6 +1774,35 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Toon.GameAccount.ChangedFields.SetPresenceFieldValue(Toon.HeroVisualEquipmentField);
         Toon.GameAccount.NotifyUpdate();
         Inventory.SendVisualInventory(this);
+        if (slot >= 3) ApplyCosmetics();
+    }
+
+    /// <summary>The actor a cosmetic pet item summons (its Cosmetic_Pet_Actor), or 0 if <paramref name="gbid"/> is no pet.</summary>
+    public static ActorSno CosmeticPetActor(int gbid)
+    {
+        var definition = ItemGenerator.GetItemDefinition(gbid);
+        var actor = definition?.Attribute?.FirstOrDefault(a => a.AttributeId == GameAttributes.Cosmetic_Pet_Actor.Id);
+        return actor != null && actor.SNOParam > 0 ? (ActorSno)actor.SNOParam : 0;
+    }
+
+    /// <summary>
+    /// The cosmetics the client doesn't draw from the visual equipment: the portrait frame is an attribute of the
+    /// hero, and the pet an actor of the server's that follows the hero. Applied when the hero joins a game and
+    /// whenever the pet or frame changes.
+    /// </summary>
+    public void ApplyCosmetics()
+    {
+        var petActor = CosmeticPetActor(Toon.Cosmetic3);
+        Attributes[GameAttributes.Cosmetic_Portrait_Frame] = Toon.Cosmetic4;
+        Attributes[GameAttributes.Current_Cosmetic_Pet] = petActor != 0 ? Toon.Cosmetic3 : -1;
+        Attributes.BroadcastChangedIfRevealed();
+
+        if (World == null) return;
+        var pet = Followers.Keys.Select(World.GetActorByGlobalId).OfType<CosmeticPet>().FirstOrDefault();
+        if (pet != null && pet.SNO == petActor) return;
+        if (pet != null) DestroyFollowerById(pet.GlobalID);
+        if (petActor != 0)
+            new CosmeticPet(World, this, petActor).EnterWorld(Position);
     }
 
     public void ResetParagonPoints(GameClient client, ResetParagonPointsMessage message)

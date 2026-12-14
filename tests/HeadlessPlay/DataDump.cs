@@ -24,6 +24,18 @@ public static class DataDump
             }
             return true;
         }
+        if (Environment.GetEnvironmentVariable("COSMETICS") == "1")
+        {
+            static string ActorName(int sno) => sno > 0 && MPQStorage.Data.Assets[SNOGroup.Actor].TryGetValue(sno, out var a) ? $"{sno}:{a.Name}" : sno.ToString();
+            foreach (var (gbid, def) in DiIiS_NA.GameServer.GSSystem.ItemsSystem.ItemGenerator.Items)
+            {
+                var slot = DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player.CosmeticSlot(gbid);
+                if (slot == 0) continue;
+                var attrs = string.Join(", ", def.Attribute.Where(x => x.AttributeId > 0).Select(x => $"{x.AttributeId}({x.SNOParam})=[{string.Join(",", x.Formula)}]"));
+                Console.WriteLine($"COSMETIC slot={slot} {def.Name} gbid={gbid} actor={ActorName(def.SNOActor)} frame={def.PortraitFrame} banner={def.PortraitBanner} bk={def.PortraitBkgrnd} hp={def.PortraitHPBar} start={def.StartEffect} end={def.EndEffect} skill0={def.SNOSkill0} attrs=[{attrs}]");
+            }
+            return true;
+        }
         if (Environment.GetEnvironmentVariable("MONSTERAFFIXES") == "1")
         {
             static string PowerName(int sno) => sno > 0 && MPQStorage.Data.Assets[SNOGroup.Power].TryGetValue(sno, out var a) ? $"{sno}:{a.Name}" : sno.ToString();

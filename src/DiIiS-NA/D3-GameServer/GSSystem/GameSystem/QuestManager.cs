@@ -850,6 +850,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public void SaveQuestProgress(bool questCompleted)
 		{
+			// Adventure mode runs the open-world quest (312429). Saving it replaced the hero's campaign position, and
+			// Game Settings > Campaign then showed "!!Missing!! - 312430" instead of the hero's campaign quest.
+			if (Game.CurrentActEnum == ActEnum.OpenWorld) return;
 			int act = CurrentAct, quest = Game.CurrentQuest, step = Game.CurrentStep;
 			var completedSteps = Quests[quest].Steps.Where(s => s.Value.Completed).Select(s => s.Key).ToHashSet();
 			// A finished quest is saved at its last step until the next quest saves its own first step. Leaving in

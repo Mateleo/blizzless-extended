@@ -43,6 +43,13 @@ internal static class GreaterRiftChecks
             else AutoplayGear.Equip(s, bot, 70);
             bot.Player.Attributes[GameAttributes.God] = true;
         }
+        // A gem picked up in town, upgraded in the rift (the real client's case): it keeps the town as its world.
+        Item townGem;
+        lock (gate)
+        {
+            townGem = ItemGenerator.Cook(leader.Player, "Unique_Gem_002_x1");
+            leader.Player.Inventory.PickUp(townGem);
+        }
         leader.Toon.GameAccount.BigPortalKey = size == 1 ? 0 : 1;
         Open(tier - 1);
         ok &= Scenarios.Expect(!s.WaitUntil(() => game.ActiveNephalemPortal, TimeSpan.FromMilliseconds(400)) &&
@@ -103,6 +110,12 @@ internal static class GreaterRiftChecks
         lock (gate) boss.Kill(null, false);
         var urshi = rift.GetActorsBySNO(ActorSno._p1_lr_tieredrift_nephalem).SingleOrDefault();
         ok &= Scenarios.Expect(game.TiredRiftTimer == null && (urshi != null) == !expired, $"{label} clock stopped, Urshi present = {urshi != null}");
+        // On the real client Urshi's figure covered a portal 3 yards away: a click on the way out opened her window.
+        var way = rift.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal).SingleOrDefault();
+        var apart = urshi == null || way == null ? 0f : (float)Math.Sqrt(Math.Pow(urshi.Position.X - way.Position.X, 2) + Math.Pow(urshi.Position.Y - way.Position.Y, 2));
+        ok &= Scenarios.Expect(way != null && (urshi == null || apart >= 6f) &&
+            rift.CheckLocationForFlag(way.Position, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk),
+            $"{label} way out on walkable ground, {apart:0.0} from Urshi");
         foreach (var bot in s.Bots)
         {
             var p = bot.Player;
@@ -127,6 +140,7 @@ internal static class GreaterRiftChecks
                 m.Id == (int)Opcodes.OpenArtisanWindowMessage && m.ActorID == urshi.DynamicID(p)), Wait), "Urshi window opened");
             lock (gate) p.Inventory.PickUp(gem);
             ok &= UrshiChecks.Upgrade(s, bot, gem, true);
+            if (bot.Index == 0) ok &= UrshiChecks.Upgrade(s, bot, townGem, true);
         }
         foreach (var bot in s.Bots)
         {

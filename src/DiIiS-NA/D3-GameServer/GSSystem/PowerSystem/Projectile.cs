@@ -170,7 +170,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public void LaunchCircle(Vector3D centerPosition, float radius, float speed, float duration)
 		{
-			Position.X += radius;
+			// Start on the circle, at the projectile's own angle from the center (east when it starts at the center).
+			var dx = Position.X - centerPosition.X;
+			var dy = Position.Y - centerPosition.Y;
+			var angle = dx * dx + dy * dy < 0.01f ? 0f : (float)Math.Atan2(dy, dx);
+			Position = new Vector3D(centerPosition.X + (float)Math.Cos(angle) * radius, centerPosition.Y + (float)Math.Sin(angle) * radius, Position.Z);
 			_onArrivalCalled = false;
 			_prevUpdatePosition = Position;
 			_launchPosition = Position;
@@ -197,10 +201,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			_lastSpeed = Attributes[GameAttributes.Projectile_Speed];
 
-			_mover.MoveCircle(centerPosition, radius, Attributes[GameAttributes.Projectile_Speed], duration, new MessageSystem.Message.Definitions.ACD.ACDTranslateDetPathSpiralMessage
-			{
-				AnimTag = AnimationSetKeys.IdleDefault.ID
-			});
+			_mover.MoveCircle(centerPosition, radius, Attributes[GameAttributes.Projectile_Speed], duration);
 
 			//Logger.Debug("Projectile launched, id: {0}", this.DynamicID);
 		}

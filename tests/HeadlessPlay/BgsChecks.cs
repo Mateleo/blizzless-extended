@@ -217,9 +217,10 @@ internal static class BgsChecks
         var (undelResp, undelStatus) = CallV2(client, 22, UndeleteHero.CreateBuilder().SetUndeleteHeroId(heroIds[0].IdLow).Build());
         ok &= Scenarios.Expect(undelStatus == 0 && ToonManager.GetToonsForGameAccount(acc.GameAccount).Any(t => t.PersistentID == heroIds[0].IdLow),
             $"UndeleteHero(22) restores hero into active list (status={undelStatus})");
-        // The real client refreshes its hero list only when the answer carries a CustomMessage, as DeleteHero's does.
-        ok &= Scenarios.Expect(undelResp?.ResultList.Any(a => a.Name == "CustomMessage") == true,
-            "UndeleteHero(22) answers with a CustomMessage, like DeleteHero(2)");
+        // The real client adds the restored hero from the answer's digest: an empty answer listed it as "Invalid".
+        var restoredDigest = undelResp?.ResultList.Any(a => a.Name == "CustomMessage") == true ? HeroDigest.ParseFrom(ResultBlob(undelResp)) : null;
+        ok &= Scenarios.Expect(restoredDigest?.HeroId.IdLow == heroIds[0].IdLow && restoredDigest.HeroName == "RenamedBarb" && restoredDigest.Level > 0,
+            $"UndeleteHero(22) answers with the restored hero's digest ({restoredDigest?.HeroName ?? "none"}, level {restoredDigest?.Level})");
 
         // Hardcore death -> ArchiveHardcore(24) -> GetFallenHeros(23) -> DeleteFallenHero(26).
         necroToon.Dead = true;
@@ -513,7 +514,7 @@ internal static class BgsChecks
                 "FriendService.ViewFriends lists friend's friends");
         }
 
-        // NotificationService: online whisper delivered, offline whisper returns status 4 without hanging, blocked whisper refused with 403.
+        // NotificationService: online whisper delivered, unknown target status 4, logged-out target 316802, blocked whisper refused with 403.
         var notifSvc = (BgsNotificationService)Service.GetByID(0x0A);
         clientB.ClearNotifications();
         var onlineWhisperCtrl = Ctrl(clientA);
@@ -534,7 +535,23 @@ internal static class BgsChecks
             .SetType("WHISPER")
             .Build(), r => offlineWhisperResp = r);
         ok &= Scenarios.Expect(offlineWhisperResp != null && offlineWhisperCtrl.Status == 4,
-            $"NotificationService.SendNotification answers offline WHISPER with status 4 without hanging (status={offlineWhisperCtrl.Status})");
+            $"NotificationService.SendNotification answers a WHISPER to an unknown account with status 4 without hanging (status={offlineWhisperCtrl.Status})");
+
+        // A known player who is not logged in: the 2.8 client prints its "player offline" text only for 316802.
+        var offTag = $"BgsSocOff{Interlocked.Increment(ref _seq)}{Guid.NewGuid().ToString("N")[..4]}";
+        var accOff = AccountManager.CreateAccount($"{offTag}@bgs.test", "Headless1", offTag);
+        GameAccount gaOff = null;
+        try { gaOff = accOff.GameAccount; } catch { }
+        if (gaOff == null) GameAccountManager.CreateGameAccount(accOff);
+        var offFriendCtrl = Ctrl(clientA);
+        NoData offFriendResp = null;
+        notifSvc.SendNotification(offFriendCtrl, Notification.CreateBuilder()
+            .SetTargetId(accOff.BnetEntityId)
+            .SetType("WHISPER")
+            .AddAttribute(AttributeV1.CreateBuilder().SetName("whisper").SetValue(VariantV1.CreateBuilder().SetStringValue("are you there")))
+            .Build(), r => offFriendResp = r);
+        ok &= Scenarios.Expect(offFriendResp != null && offFriendCtrl.Status == BgsNotificationService.WhisperTargetOffline,
+            $"NotificationService.SendNotification answers a WHISPER to a logged-out player with 316802, the client's \"player offline\" code (status={offFriendCtrl.Status})");
 
         // UserManagerService: Subscribe, AddRecentPlayers, ClearRecentPlayers, BlockPlayer (blocks whisper), UnblockPlayer, BlockPlayerForSession.
         var umSvc = (BgsUserManagerService)Service.GetByID(0x35);
@@ -771,6 +788,17 @@ internal static class BgsChecks
             $"ChannelService.RemoveMember kicks 3rd member (remaining={party.Members.Count})");
         // Double remove must not throw KeyNotFoundException.
         party.RemoveMember(third, Channel.RemoveReason.Kicked);
+
+        // One of the last two leaving (here going offline) keeps the party for the other: a dissolve sent the remaining
+        // member an OnLeave, and the real client then dropped out of its game.
+        host.ClearNotifications();
+        guest.ClearNotifications();
+        party.RemoveMember(host, Channel.RemoveReason.Left, wentOffline: true);
+        ok &= Scenarios.Expect(!party.HasUser(host) && party.HasUser(guest) && party.Members.Count == 1 && party.Owner == guest &&
+                guest.Notifications.Any(n => n.Message is bgs.protocol.channel.v1.MemberRemovedNotification) &&
+                !guest.Notifications.Any(n => n.Message is bgs.protocol.channel.v1.LeaveNotification) &&
+                host.Notifications.Any(n => n.Message is bgs.protocol.channel.v1.LeaveNotification),
+            $"a member leaving a two-member party leaves the other in it, told of the removal and not made to leave (remaining={party.Members.Count}, guest told to leave={guest.Notifications.Any(n => n.Message is bgs.protocol.channel.v1.LeaveNotification)})");
 
         NoData dissolveDone = null;
         chanSvc.Dissolve(removeCtrl, DissolveRequest.DefaultInstance, r => dissolveDone = r);

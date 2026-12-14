@@ -25,6 +25,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		private float _angularSpeed;
 		private float _curvatureRadius;
 		private Vector3D _curvatureCenter;
+		private float _startAngle;
+		private float _circleSpeed;
+		private int _nextCircleLegTick;
 
 		private enum MoveCommandType
 		{
@@ -102,35 +105,48 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			Target.World.BroadcastIfRevealed(plr => { baseMessage.ActorId = (int)Target.DynamicID(plr); return baseMessage; }, Target);
 		}
 
-		public void MoveCircle(Vector3D center, float radius, float speed, float duration, ACDTranslateDetPathSpiralMessage baseMessage = null)
+		// Orbit center at radius, speed units per tick. The client gets the orbit as short straight legs (ACDTranslateNormal).
+		// ACDTranslateDetPathSpiralMessage is not used: the 2.8 client hits a fatal error (c0000025) on a DPath it does not know,
+		// and its spiral path types are not mapped.
+		public void MoveCircle(Vector3D center, float radius, float speed, float duration)
 		{
 			if (Target == null || Target.World == null) return;
 
 			_curvatureCenter = new Vector3D(center);
-			_curvatureRadius = radius;
-			_angularSpeed = speed / radius;
-			_SetCircleVelocity();           //projectile is placed on trajectory in LaunchCircle
+			_curvatureRadius = Math.Max(radius, 0.1f);
+			_angularSpeed = speed / _curvatureRadius;
+			_startAngle = (float)Math.Atan2(Target.Position.Y - center.Y, Target.Position.X - center.X);
+			_circleSpeed = speed;
 			ArrivalTime = new RelativeTickTimer(Target.World.Game, (int)(duration * 60f));
 
 			_startPosition = Target.Position;
 			_endPosition = null;
 			_startTick = Target.World.Game.TickCounter;
 			_moveCommand = MoveCommandType.Circle;
-
-			if (baseMessage == null)
-				baseMessage = new ACDTranslateDetPathSpiralMessage();
-
-			//baseMessage.ActorId = (int)this.Target.DynamicID;
-			baseMessage.StartPosition = _startPosition;
-			baseMessage.TargetPosition = Velocity;
-			baseMessage.SinusData ??= new MessageSystem.Message.Fields.DPathSinData();
-
-			Target.World.BroadcastIfRevealed(plr => { baseMessage.DynamicId = Target.DynamicID(plr); return baseMessage; }, Target);
+			_SendCircleLeg(_startTick);
 		}
-		private void _SetCircleVelocity()
+
+		private const int CircleLegTicks = 12;
+
+		private Vector3D _CirclePoint(int ticks)
 		{
-			Vector3D angular = _curvatureCenter + new Vector3D(0, 0, _angularSpeed);
-			Velocity = PowerMath.CrossProduct(angular, Target.Position);
+			var angle = _startAngle + _angularSpeed * ticks;
+			return new Vector3D(_curvatureCenter.X + (float)Math.Cos(angle) * _curvatureRadius,
+				_curvatureCenter.Y + (float)Math.Sin(angle) * _curvatureRadius, _curvatureCenter.Z);
+		}
+
+		private void _SendCircleLeg(int tick)
+		{
+			_nextCircleLegTick = tick + CircleLegTicks;
+			var to = _CirclePoint(_nextCircleLegTick - _startTick);
+			var from = Target.Position;
+			var message = new ACDTranslateNormalMessage
+			{
+				Position = to,
+				Angle = (float)Math.Atan2(to.Y - from.Y, to.X - from.X),
+				MovementSpeed = Math.Max(PowerMath.Distance2D(from, to) / CircleLegTicks, _circleSpeed * 0.1f),
+			};
+			Target.World.BroadcastIfRevealed(plr => { message.ActorId = Target.DynamicID(plr); return message; }, Target);
 		}
 
 		public bool Update()
@@ -207,11 +223,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			}
 			else if (_moveCommand == MoveCommandType.Circle)
 			{
-				Target.Position = new Vector3D(_startPosition.X + Velocity.X * moveTicks,
-					_startPosition.Y + Velocity.Y * moveTicks,
-					_startPosition.Z + Velocity.Z * moveTicks);
-				_SetCircleVelocity();
-				//this.Target.TranslateFacing(this.Target.Position + this.Velocity, true);
+				Target.Position = _CirclePoint(moveTicks);
+				if (Target.World.Game.TickCounter >= _nextCircleLegTick)
+					_SendCircleLeg(Target.World.Game.TickCounter);
 			}
 			else
 			{

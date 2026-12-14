@@ -59,7 +59,7 @@ The v2 service (`GameUtilitiesServiceV2`) converts each task to the v1 shape and
 | 17 | SetAccountPrefs | Options save (server-side options) | `OnSetAccountPrefs` | works (persisted) | bgsheroes |
 | 18 | TutorialFlags | tutorial pop-up dismissed | `OnSaveTutorialFlags` | works (persisted) | bgsheroes |
 | 19 | GetCosmeticItems | Collection / wardrobe | `GetCollectionAccout` | works | bgsheroes |
-| 22 | UndeleteHero | Restore deleted hero | `OnUndeleteHero` | works | bgsheroes |
+| 22 | UndeleteHero | Restore deleted hero | `OnUndeleteHero`: answers the restored hero's digest, which the client adds to its list | works | real (qa10); bgsheroes |
 | 23 | GetFallenHeros | Hall of Fallen Heroes | `GetDeadedHeroProfs` | partial: lists archived dead hardcore heroes, but no hero ever becomes dead (see open items) | bgsheroes (hero marked dead by the test) |
 | 24 | ArchiveHardcore | dismiss a dead hardcore hero to the Hall | `OnArchiveHardcore` | partial, same reason | bgsheroes |
 | 25 | GetDeletedHero | restore offer on hero select | `OnGetDeletedHero` | works | bgsheroes |
@@ -150,7 +150,7 @@ Calls marked `real` were made by real clients; the rest are known to the client'
 | FriendsService RemoveFriend / ViewFriends / GetFriendList | Remove Friend, friend's friends | `FriendService` | works | bgssocial |
 | FriendsService UpdateFriendState / SetAttribute | friend note | `FriendManager.SetFriendAttributes` | partial: kept until the server restarts | bgssocial |
 | notification.NotificationService Subscribe / Unsubscribe | login | `NotificationService` | works | real 11/26 |
-| NotificationService SendNotification (whisper) | Whisper a friend | `NotificationService` | works: offline target answers status 4, a target who blocked you 403, a whisper to yourself runs chat commands | bgssocial |
+| NotificationService SendNotification (whisper) | Whisper a friend | `NotificationService` | works: unknown target answers status 4, a logged-out one 316802 (the client prints its own "player offline" text for that code), a target who blocked you 403, a whisper to yourself runs chat commands | bgssocial |
 | user_manager.UserManagerService Subscribe / AddRecentPlayers | Recent Players | `UserManagerService` | partial: recent players are kept until the server restarts | real 32 AddRecentPlayers; bgssocial |
 | UserManagerService ClearRecentPlayers | Recent Players, clear | `UserManager.ClearRecentPlayers` | partial, same | bgssocial |
 | UserManagerService BlockPlayer / UnblockPlayer | Block / Unblock (block list persisted) | `UserManager` | works | bgssocial |
