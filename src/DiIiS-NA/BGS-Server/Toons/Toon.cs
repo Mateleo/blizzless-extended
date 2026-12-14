@@ -820,6 +820,14 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
+		/// <summary>
+		/// The campaign quest the client shows in Game Settings and resumes a campaign game at. A hero saved by an
+		/// adventure game before that stopped carries the open-world quest (312429), which is no campaign quest: the
+		/// client then printed "!!Missing!! - 312430". Such a save starts the campaign at The Fallen Star.
+		/// </summary>
+		public int CampaignQuest => _allQuests.Contains(DbToon.CurrentQuestId) ? DbToon.CurrentQuestId : 87700;
+		public int CampaignQuestStep => _allQuests.Contains(DbToon.CurrentQuestId) ? DbToon.CurrentQuestStepId : -1;
+
 		private IEnumerable<DBQuestHistory> ReadCampaignHistory() =>
 			DBSessions.SessionQueryWhere<DBQuestHistory>(h => h.DBToon.Id == PersistentID)
 				.Where(h => _allQuests.Contains(h.QuestId));
@@ -899,8 +907,8 @@ namespace DiIiS_NA.LoginServer.Toons
 
 					//deprecated //.SetHighestCompletedDifficulty(0)
 					.SetHighestSoloRiftCompleted((uint)dbToon.HighestSoloRift)
-					.SetLastPlayedQuest(dbToon.CurrentQuestId)
-					.SetLastPlayedQuestStep(dbToon.CurrentQuestStepId)
+					.SetLastPlayedQuest(CampaignQuest)
+					.SetLastPlayedQuestStep(CampaignQuestStep)
 					.SetTimePlayed((uint)dbToon.TimePlayed);
 
 				if (dbToon.CampaignResetCount > 0)
@@ -922,12 +930,11 @@ namespace DiIiS_NA.LoginServer.Toons
 					// history, and with all of it completed a fresh hero resumes at Act V's first quest.
 					foreach (var quest in _allQuests)
 					{
-						if (quest == dbToon.CurrentQuestId) continue;
+						if (quest == CampaignQuest) continue;
 						digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(quest));
 					}
-					if (_allQuests.Contains(dbToon.CurrentQuestId))
-						digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(dbToon.CurrentQuestId)
-							.SetHighestPlayedQuestStep(dbToon.CurrentQuestStepId));
+					digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(CampaignQuest)
+						.SetHighestPlayedQuestStep(CampaignQuestStep));
 				}
 				else
 				{
