@@ -217,9 +217,10 @@ internal static class BgsChecks
         var (undelResp, undelStatus) = CallV2(client, 22, UndeleteHero.CreateBuilder().SetUndeleteHeroId(heroIds[0].IdLow).Build());
         ok &= Scenarios.Expect(undelStatus == 0 && ToonManager.GetToonsForGameAccount(acc.GameAccount).Any(t => t.PersistentID == heroIds[0].IdLow),
             $"UndeleteHero(22) restores hero into active list (status={undelStatus})");
-        // The real client refreshes its hero list only when the answer carries a CustomMessage, as DeleteHero's does.
-        ok &= Scenarios.Expect(undelResp?.ResultList.Any(a => a.Name == "CustomMessage") == true,
-            "UndeleteHero(22) answers with a CustomMessage, like DeleteHero(2)");
+        // The real client adds the restored hero from the answer's digest: an empty answer listed it as "Invalid".
+        var restoredDigest = undelResp?.ResultList.Any(a => a.Name == "CustomMessage") == true ? HeroDigest.ParseFrom(ResultBlob(undelResp)) : null;
+        ok &= Scenarios.Expect(restoredDigest?.HeroId.IdLow == heroIds[0].IdLow && restoredDigest.HeroName == "RenamedBarb" && restoredDigest.Level > 0,
+            $"UndeleteHero(22) answers with the restored hero's digest ({restoredDigest?.HeroName ?? "none"}, level {restoredDigest?.Level})");
 
         // Hardcore death -> ArchiveHardcore(24) -> GetFallenHeros(23) -> DeleteFallenHero(26).
         necroToon.Dead = true;

@@ -340,11 +340,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(CurrentToon));
                             break;
                         case 22: // UndeleteHero
-                            // Answered like DeleteHero, with an empty message: without one the 2.8 client dropped the
-                            // restore arrow but never asked for the hero list again, so the hero stayed hidden.
-                            if (OnUndeleteHero(((HandlerController)controller).Client,
-                                request.GetAttribute(2).Value.MessageValue))
-                                attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
+                            // The 2.8 client adds the restored hero to its list from this answer, the hero's digest,
+                            // and asks for nothing else: an empty answer listed it as "Invalid", no answer not at all.
+                            ByteString restored = OnUndeleteHero(((HandlerController)controller).Client,
+                                request.GetAttribute(2).Value.MessageValue);
+                            if (restored != null)
+                                attr.SetValue(Variant.CreateBuilder().SetMessageValue(restored));
                             else
                                 ((HandlerController)controller).Status = 300001;
                             break;
@@ -1295,13 +1296,13 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 client.Account.GameAccount.SeenTutorials = request.SeenTutorials.ToByteArray();
         }
 
-        private bool OnUndeleteHero(BattleClient client, ByteString data)
+        private ByteString OnUndeleteHero(BattleClient client, ByteString data)
         {
             var request = UndeleteHero.ParseFrom(data);
             var toon = ToonManager.GetToonByLowId(request.UndeleteHeroId);
             if (toon == null || !toon.Deleted || toon.Archieved ||
                 toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
-                return false;
+                return null;
 
             if (request.HasReplaceHeroId && request.ReplaceHeroId != 0 && request.ReplaceHeroId != request.UndeleteHeroId)
             {
@@ -1312,7 +1313,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
             toon.Deleted = false;
             client.Account.GameAccount.NotifyUpdate();
-            return true;
+            return toon.Digest.ToByteString();
         }
 
         private ByteString OnGetDeletedHero(BattleClient client)
