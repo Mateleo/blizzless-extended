@@ -789,6 +789,17 @@ internal static class BgsChecks
         // Double remove must not throw KeyNotFoundException.
         party.RemoveMember(third, Channel.RemoveReason.Kicked);
 
+        // One of the last two leaving (here going offline) keeps the party for the other: a dissolve sent the remaining
+        // member an OnLeave, and the real client then dropped out of its game.
+        host.ClearNotifications();
+        guest.ClearNotifications();
+        party.RemoveMember(host, Channel.RemoveReason.Left, wentOffline: true);
+        ok &= Scenarios.Expect(!party.HasUser(host) && party.HasUser(guest) && party.Members.Count == 1 && party.Owner == guest &&
+                guest.Notifications.Any(n => n.Message is bgs.protocol.channel.v1.MemberRemovedNotification) &&
+                !guest.Notifications.Any(n => n.Message is bgs.protocol.channel.v1.LeaveNotification) &&
+                host.Notifications.Any(n => n.Message is bgs.protocol.channel.v1.LeaveNotification),
+            $"a member leaving a two-member party leaves the other in it, told of the removal and not made to leave (remaining={party.Members.Count}, guest told to leave={guest.Notifications.Any(n => n.Message is bgs.protocol.channel.v1.LeaveNotification)})");
+
         NoData dissolveDone = null;
         chanSvc.Dissolve(removeCtrl, DissolveRequest.DefaultInstance, r => dissolveDone = r);
         ok &= Scenarios.Expect(dissolveDone != null && party.Members.Count == 0,

@@ -346,7 +346,10 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 					.SetChannelId(this.ClientChannelId)
 					.SetReason((uint)reason).Build();
 
-				if (this.Members.Count <= 2 && !_dissolved && !this.IsChatChannel)
+				// Dissolve only when the last member leaves. Dissolving a two-member party when one of them left sent the
+				// other an OnLeave: the 2.8 client then dropped out of its game to the lobby (real client: the leader
+				// was thrown out when the party member logged out) and created a new party channel for itself.
+				if (this.Members.Count <= 1 && !_dissolved && !this.IsChatChannel)
 				{
 					Dissolve();
 					return;
