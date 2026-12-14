@@ -11,6 +11,8 @@ using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.LoginServer.Toons;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.CommandManager;
+using DiIiS_NA.LoginServer.AccountsSystem;
 
 namespace HeadlessPlay;
 
@@ -262,11 +264,32 @@ internal static class ItemCommandChecks
             $"dual-wielded weapons: minimum damage {whole}, broken {broken} (no less than 0), repaired {repaired}");
     }
 
+    // Real client: in a two-player game a potion from `!item HealthPotionRunic` stayed on the ground. Potions are
+    // vacuumed, and in a party only from the hero's own ground items, which the command never filled.
+    static bool PartyPotion(Session s)
+    {
+        var player = s.Bot0.Player;
+        var client = s.Bot0.Bnet;
+        var level = client.Account.DBAccount.UserLevel;
+        client.Account.DBAccount.UserLevel = Account.UserLevels.GM;
+        var before = player.GetActorsInRange<Item>(60f).Select(i => i.GlobalID).ToHashSet();
+        CommandManager.TryParse("!item HealthPotionRunic", client);
+        client.Account.DBAccount.UserLevel = level;
+        var potion = player.GetActorsInRange<Item>(60f)
+            .FirstOrDefault(i => !before.Contains(i.GlobalID) && i.ItemDefinition.Name == "HealthPotionRunic");
+        if (!Scenarios.Expect(potion != null && s.Bots.Count > 1, "a GM's !item HealthPotionRunic lies on the ground in a two-player game")) return false;
+        var ok = Scenarios.Expect(player.GroundItems.ContainsKey(potion.GlobalID), "it is the GM's own drop");
+        potion.Position = player.Position;
+        player.VacuumPickup();
+        return ok & Scenarios.Expect(potion.Owner == player && player.Inventory.GetBackPackItems().Contains(potion),
+            "walking over it picks it up");
+    }
+
     public static bool Run(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"itm{Guid.NewGuid():N}"));
         s.JoinAll(TimeSpan.FromSeconds(90));
-        var ok = GoldPastInt32(s.Bot0.Player) & MysticEnchant(s.Bot0.Player) & ArtisanTraining(s.Bot0.Player) & CraftedItemLevels(s.Bot0.Player) & PickUpMaterialsAndGems(s.Bot0.Player) & TormentLoot() & BrokenWeapons(s, s.Bot0);
+        var ok = PartyPotion(s) & GoldPastInt32(s.Bot0.Player) & MysticEnchant(s.Bot0.Player) & ArtisanTraining(s.Bot0.Player) & CraftedItemLevels(s.Bot0.Player) & PickUpMaterialsAndGems(s.Bot0.Player) & TormentLoot() & BrokenWeapons(s, s.Bot0);
         foreach (var bot in s.Bots)
         {
             var player = bot.Player;

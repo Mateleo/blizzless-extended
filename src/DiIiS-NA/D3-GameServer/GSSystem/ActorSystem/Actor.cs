@@ -432,6 +432,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
+		/// <summary>
+		/// Moves the actor a short way inside its world, for a pull or a push. Teleport would re-reveal the whole
+		/// world to a player (its own actor destroyed and created again): two Vortex pulls in a row crashed the 2.8 client.
+		/// </summary>
+		public void Snap(Vector3D position)
+		{
+			if (this is not Player) { Teleport(position); return; }
+			Position = position;
+			World.BroadcastIfRevealed(plr => new ACDTranslateSyncMessage { ActorId = DynamicID(plr), Position = Position, Snap = true }, this);
+		}
+
 		public void Teleport(Vector3D position)
 		{
 			Position = position;

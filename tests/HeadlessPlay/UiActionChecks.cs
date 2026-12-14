@@ -67,8 +67,52 @@ internal static class UiActionChecks
         // A potion the hero doesn't carry is refused.
         bot.Client.Send(new ChangeUsableItemMessage { Id = (int)Opcodes.ChangeUsableItemMessage, ItemID = ann, Field1 = bottomless });
         Thread.Sleep(500);
-        return ok & Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID == definition.Hash,
+        ok &= Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID == definition.Hash,
             "a potion button GBID that doesn't match the item is ignored");
+
+        // The real 2.8 client drops a potion on the button as a move to equipment slot 17, not as 119.
+        var second = ItemGenerator.Items.Values.FirstOrDefault(d => d.Hash != bottomless && d.Hash != definition.Hash &&
+            ItemGroup.FromHash(d.ItemTypesGBID) is { } type && Item.IsPotion(type) && d.Name.StartsWith("HealthPotion"));
+        if (!Scenarios.Expect(second != null, "a second health potion")) return false;
+        var other = ItemGenerator.CreateItem(player, second);
+        player.Inventory.PickUp(other);
+        var otherAnn = Reveal(s, player, other);
+        var mark = bot.Client.MarkInbox();
+        bot.Client.Send(new InventoryRequestMoveMessage
+        {
+            Id = (int)Opcodes.InventoryRequestMoveMessage, ItemID = otherAnn,
+            Location = new InvLoc { OwnerID = 0, EquipmentSlot = Inventory.PotionButtonSlot },
+        });
+        ok &= Scenarios.Expect(s.WaitUntil(() => player.Toon.DbActiveSkills.PotionGBID == second.Hash, Wait),
+            $"dropping {second.Name} on the button (move to slot 17) saves it ({player.Toon.DbActiveSkills.PotionGBID})");
+        ok &= Scenarios.Expect(bot.Client.WaitFor<HeroStateMessage>(m => bot.Client.MessagesAfter(mark).Contains(m) &&
+                m.State.PlayerSavedData.HotBarButton.ItemGBId == second.Hash && m.State.PlayerSavedData.HotBarButton.ItemAnn == (int)otherAnn, Wait) != null,
+            "and the client is shown it on the button");
+        ok &= Scenarios.Expect(player.Inventory.GetButtonPotion() == other && !player.Inventory.GetBackPackItems().Contains(other) &&
+                other.EquipmentSlot == Inventory.PotionButtonSlot,
+            "it leaves the bag for the potion button's slot 17, as the client shows it");
+        ok &= Scenarios.Expect(s.WaitUntil(() => DBSessions.SessionQuerySingle<DBInventory>(i => i.Id == other.DBInventory.Id)?.EquipmentSlot == Inventory.PotionButtonSlot, Wait),
+            "and it is saved in slot 17");
+
+        // Another potion on the button sends the first back to the bag; dragging it off leaves the bottomless one.
+        var firstOnButton = player.Inventory.GetBackPackItems().First(i => i.GBHandle.GBID == definition.Hash);
+        bot.Client.Send(new InventoryRequestMoveMessage
+        {
+            Id = (int)Opcodes.InventoryRequestMoveMessage, ItemID = ann,
+            Location = new InvLoc { OwnerID = 0, EquipmentSlot = Inventory.PotionButtonSlot },
+        });
+        ok &= Scenarios.Expect(s.WaitUntil(() => player.Inventory.GetButtonPotion() == firstOnButton && player.Inventory.GetBackPackItems().Contains(other), Wait),
+            "a second potion on the button swaps the first one back into the bag");
+        var (col, row) = Enumerable.Range(0, 60).Select(i => (i % 10, i / 10))
+            .First(p => player.Inventory.GetBag().GetItem(p.Item2, p.Item1) == null);
+        bot.Client.Send(new InventoryRequestMoveMessage
+        {
+            Id = (int)Opcodes.InventoryRequestMoveMessage, ItemID = ann,
+            Location = new InvLoc { OwnerID = player.DynamicID(player), EquipmentSlot = 0, Column = col, Row = row },
+        });
+        return ok & Scenarios.Expect(s.WaitUntil(() => player.Inventory.GetButtonPotion() == null && player.Inventory.GetBackPackItems().Contains(firstOnButton) &&
+                player.Toon.DbActiveSkills.PotionGBID == -1, Wait),
+            $"dragging it off the button puts it in the bag and the button back to the bottomless potion ({player.Toon.DbActiveSkills.PotionGBID})");
     }
 
     /// <summary>Skills panel: dragging skill 0 onto button 1 (542) swaps them, runes included, and saves it.</summary>
@@ -86,8 +130,21 @@ internal static class UiActionChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => (db = player.Toon.DbActiveSkills).Skill0 == b.snoSkill && db.Skill1 == a.snoSkill && db.Rune1 == a.snoRune, Wait),
             $"the swap is saved (Skill0 {db.Skill0}, Skill1 {db.Skill1}, Rune1 {db.Rune1})");
         s.Bot0.Client.Send(new SwapSkillsMessage { Id = (int)Opcodes.SwapSkillsMessage, SkillIndex = 1, SkillIndex1 = 0 });
-        return ok & Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill == a.snoSkill && skills[1].snoSkill == b.snoSkill, Wait),
+        ok &= Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill == a.snoSkill && skills[1].snoSkill == b.snoSkill, Wait),
             "swapping back restores the buttons");
+
+        // Elective Mode picker: choosing button 0's skill for button 1 sends one AssignSkill (110), for button 1 only.
+        // The real client then shows button 1's old skill (here none) on button 0; a skill is never on two buttons.
+        s.Bot0.Client.Send(new AssignSkillMessage { Id = (int)Opcodes.AssignSkillMessage, SNOSkill = a.snoSkill, RuneIndex = a.snoRune, SkillIndex = 1 });
+        ok &= Scenarios.Expect(s.WaitUntil(() => skills[1].snoSkill == a.snoSkill && skills[0].snoSkill == b.snoSkill, Wait),
+            $"picking button 0's skill for button 1 swaps them ({skills[0].snoSkill}/{skills[1].snoSkill}, was {a.snoSkill}/{b.snoSkill})");
+        ok &= Scenarios.Expect(s.WaitUntil(() => (db = player.Toon.DbActiveSkills).Skill1 == a.snoSkill && db.Skill0 == b.snoSkill, Wait),
+            $"and the swap is saved, no skill twice (Skill0 {db.Skill0}, Skill1 {db.Skill1})");
+        ok &= Scenarios.Expect(player.Attributes[GameAttributes.Skill, a.snoSkill] == 1, "the picked skill stays learned");
+        s.Bot0.Client.Send(new AssignSkillMessage { Id = (int)Opcodes.AssignSkillMessage, SNOSkill = a.snoSkill, RuneIndex = a.snoRune, SkillIndex = 0 });
+        return ok & Scenarios.Expect(s.WaitUntil(() => skills[0].snoSkill == a.snoSkill && skills[1].snoSkill == b.snoSkill &&
+                player.Toon.DbActiveSkills.Skill0 == a.snoSkill && player.Toon.DbActiveSkills.Skill1 == b.snoSkill, Wait),
+            "picking it back for button 0 restores the buttons");
     }
 
     /// <summary>Paragon panel -> Reset (461) refunds only the tab it is sent for.</summary>

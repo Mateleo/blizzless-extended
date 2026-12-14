@@ -10,6 +10,8 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
@@ -74,6 +76,14 @@ internal static class GreaterRiftChecks
             b.Client.Inbox.OfType<TimedEventStartedMessage>().Any(m => m.Event.ExpirationTime == game.TiredRiftTimer.TimeoutTick &&
                 Math.Abs((m.Event.ExpirationTime - m.Event.StartTime) * game.UpdateFrequency / (1000f * game.TickRate) - 900) < 1)), Wait),
             $"{label} participants received the selected tier and one 15-minute clock");
+        // The rift HUD reads this attribute as an int: a float there showed "Rift Difficulty 1,094,713,345".
+        ok &= Scenarios.Expect(s.Bots.All(b => b.Client.Inbox.SelectMany(m => m switch
+            {
+                AttributeSetValueMessage one => new[] { one.Attribute },
+                AttributesSetValuesMessage many => many.atKeyVals,
+                _ => Array.Empty<NetAttributeKeyValue>(),
+            }).Any(kv => kv.Attribute == GameAttributes.In_Tiered_Loot_Run_Level && kv.Attribute.IsInteger && kv.Int == tier - 1)),
+            $"{label} participants received In_Tiered_Loot_Run_Level as the int {tier - 1}");
 
         var stats = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data).MonsterLevel[70];
         var sample = new Monster(rift, ActorSno._zombie_a, new TagMap());

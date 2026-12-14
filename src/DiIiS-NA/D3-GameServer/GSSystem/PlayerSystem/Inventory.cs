@@ -389,6 +389,47 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		/// This covers moving items within the backpack, from equipment
 		/// slot to backpack and from backpack to equipment slot
 		/// </summary>
+		/// <summary>The equipment slot the real client moves a potion to when it is dropped on the potion button.</summary>
+		public const int PotionButtonSlot = 17;
+
+		/// <summary>The potion on the potion button (equipment slot 17), if one was put there.</summary>
+		public Item GetButtonPotion() => _equipment.GetEquipment(PotionButtonSlot);
+
+		/// <summary>
+		/// Puts a potion from the bag in the potion button's slot; the one there before goes back to the bag, where the
+		/// new one was.
+		/// </summary>
+		public void EquipPotion(Item item)
+		{
+			int x = item.InventoryLocation.X, y = item.InventoryLocation.Y;
+			var old = _equipment.GetEquipment(PotionButtonSlot);
+			_inventoryGrid.UnplaceItem(item);
+			if (old != null)
+			{
+				_equipment.UnequipItem(old);
+				ChangeItemSlotDB(0, old);
+				ChangeItemLocationDB(x, y, old);
+				old.SetInventoryLocation(0, x, y);
+				_inventoryGrid.PlaceItem(old, y, x);
+			}
+			_equipment.EquipItem(item, PotionButtonSlot);
+			_owner.SetPotionButton(item);
+		}
+
+		/// <summary>Takes the potion off the potion button into a free bag slot; false if the bag is full.</summary>
+		public bool UnequipPotion()
+		{
+			var potion = _equipment.GetEquipment(PotionButtonSlot);
+			if (potion == null) return true;
+			if (_inventoryGrid.FindSlotForItem(-1, -1, potion) is not { } slot) return false;
+			_equipment.UnequipItem(potion);
+			ChangeItemSlotDB(0, potion);
+			ChangeItemLocationDB(slot.Column, slot.Row, potion);
+			_inventoryGrid.PlaceItem(potion, slot.Row, slot.Column);
+			_owner.SetPotionButton(null);
+			return true;
+		}
+
 		public void HandleInventoryRequestMoveMessage(InventoryRequestMoveMessage request)
 		{
 			// TODO Normal inventory movement does not require setting of inv loc msg! Just Tick. /fasbat
@@ -400,6 +441,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					return;
 				else
 					item = _owner.ActiveHireling.GetItemByDynId(_owner, request.ItemID);
+			}
+
+			// The potion button: the 2.8 client drops a potion on it as a move to equipment slot 17 (no
+			// ChangeUsableItemMessage). The potion stays in the bag; the button points at it.
+			if (request.Location.EquipmentSlot == PotionButtonSlot)
+			{
+				if (Item.IsPotion(item.ItemType) && _inventoryGrid.Items.ContainsKey(item.GlobalID))
+					EquipPotion(item);
+				return;
 			}
 
 			if (!CheckItemSlots(item, request.Location.EquipmentSlot)) return;
@@ -522,7 +572,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 					if (_equipment.IsItemEquipped(item))
 					{
-						_equipment.UnequipItem(item); // Unequip the item
+						if (_equipment.UnequipItem(item) == PotionButtonSlot) // Unequip the item
+							_owner.SetPotionButton(null); // a potion dragged off the button: the bottomless potion again
 						SendVisualInventory(_owner);
 					}
 					else
@@ -2514,7 +2565,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				//Thread.Sleep(31);
 				var slot = inv.EquipmentSlot;
-				if (slot >= (int)EquipmentSlotId.Inventory && slot <= (int)EquipmentSlotId.Neck)
+				if (slot >= (int)EquipmentSlotId.Inventory && slot <= (int)EquipmentSlotId.Neck || slot == PotionButtonSlot)
 				{
 					item = ItemGenerator.LoadFromDB(_owner, inv);
 					//item.DBInventory = inv;

@@ -11,7 +11,9 @@ using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 
 namespace HeadlessPlay;
@@ -412,8 +414,15 @@ internal static class EliteAffixChecks
             {
                 var farPos = new Vector3D(arena.X + 16f, arena.Y, arena.Z);
                 lock (s.Game.UpdateLock) player.Teleport(farPos);
+                var mark = bot.Client.MarkInbox();
                 var pulled = s.WaitUntil(() => Dist(player.Position, leader.Position) < 10f, TimeSpan.FromSeconds(5));
-                return Scenarios.Expect(pulled, $"Vortex: monster cast Vortex and pulled the hero from 16 yards to {Dist(player.Position, leader.Position):0.0}");
+                // A pull snaps the hero: re-revealing the world to it (its own actor destroyed) crashed the real client.
+                var self = player.DynamicID(player);
+                var after = s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<ACDTranslateSyncMessage>().Any(m => m.ActorId == self && m.Snap == true),
+                    TimeSpan.FromSeconds(2)) ? bot.Client.MessagesAfter(mark).ToList() : new List<GameMessage>();
+                var rerevealed = after.OfType<PlayerWarpedMessage>().Any() || after.OfType<ACDDestroyActorMessage>().Any(m => m.ActorId == self);
+                return Scenarios.Expect(pulled && after.Count > 0 && !rerevealed,
+                    $"Vortex: monster cast Vortex and snapped the hero from 16 yards to {Dist(player.Position, leader.Position):0.0} (snap seen {after.Count > 0}, re-revealed {rerevealed})");
             }
             case "Jailer":
             {

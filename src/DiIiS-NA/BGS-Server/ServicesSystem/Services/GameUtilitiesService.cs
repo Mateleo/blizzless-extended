@@ -340,8 +340,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(CurrentToon));
                             break;
                         case 22: // UndeleteHero
-                            if (!OnUndeleteHero(((HandlerController)controller).Client,
+                            // Answered like DeleteHero, with an empty message: without one the 2.8 client dropped the
+                            // restore arrow but never asked for the hero list again, so the hero stayed hidden.
+                            if (OnUndeleteHero(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue))
+                                attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
+                            else
                                 ((HandlerController)controller).Status = 300001;
                             break;
                         case 23: //Information about dead characters

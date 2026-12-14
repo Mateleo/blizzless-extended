@@ -2490,6 +2490,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void OnAssignActiveSkill(GameClient client, AssignSkillMessage message)
     {
+        if (message.SkillIndex < 0 || message.SkillIndex >= SkillSet.ActiveSkills.Length) return;
+        // Skills panel (Elective Mode): picking a skill that is on another button sends only this button's
+        // assignment. The real client then expects the skill it replaces on the button the picked one left
+        // (a swap), never the same skill on two buttons.
+        var other = Array.FindIndex(SkillSet.ActiveSkills, s => s.snoSkill == message.SNOSkill);
+        if (message.SNOSkill != -1 && other >= 0 && other != message.SkillIndex)
+            OnSwapSkills(message.SkillIndex, other);
+
         var old_skills = SkillSet.ActiveSkills.Select(s => s.snoSkill).ToList();
         foreach (var skill in old_skills)
         {
@@ -2499,7 +2507,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
 
         var oldSNOSkill = SkillSet.ActiveSkills[message.SkillIndex].snoSkill; // find replaced skills SNO.
-        if (oldSNOSkill != -1)
+        if (oldSNOSkill != -1 && oldSNOSkill != message.SNOSkill)
         {
             Attributes[GameAttributes.Skill, oldSNOSkill] = 0;
             World.BuffManager.RemoveBuffs(this, oldSNOSkill);
@@ -3234,8 +3242,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Logger.Warn("{0}: potion button set to an item it doesn't carry ({1}, GBID {2}).", Toon?.Name, message.ItemID, message.Field1);
             return;
         }
-        var gbid = message.Field1;
-        UpdateSavedSkills(row => row.PotionGBID = gbid);
+        SetPotionButton(potion);
     }
 
     /// <summary>
@@ -3243,15 +3250,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     /// queue, re-reading it there after the changes queued before. Reading it on the game thread and writing it in the
     /// background let two quick changes overwrite each other: a skill swap saved only one of its two buttons.
     /// </summary>
-    public void UpdateSavedSkills(Action<DBActiveSkills> change)
+    public void UpdateSavedSkills(Action<DBActiveSkills> change, Action then = null)
     {
         var id = Toon.PersistentID;
-        World.Game.GameDbSession.Enqueue(session =>
+        var game = World.Game;
+        game.GameDbSession.Enqueue(session =>
         {
             var row = session.Query<DBActiveSkills>().Single(s => s.DBToon.Id == id);
             change(row);
             session.Update(row);
+            if (then != null) game.EnqueueTickAction(then); // back on the game thread, once the row is written
         });
+    }
+
+    /// <summary>
+    /// Puts a potion the hero carries on the potion button: saved, then shown (the hero state carries the button).
+    /// </summary>
+    public void SetPotionButton(Item potion)
+    {
+        var gbid = potion?.GBHandle.GBID ?? -1; // none: the bottomless health potion
+        UpdateSavedSkills(row => row.PotionGBID = gbid, () => { if (InGameClient != null && World != null) UpdateHeroState(); });
     }
 
     /// <summary>
@@ -3262,7 +3280,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         var bottomless = StringHashHelper.HashItemName("HealthPotionBottomless");
         var gbid = Toon.DbActiveSkills.PotionGBID;
-        var potion = (gbid == -1 ? null : Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == gbid))
+        var potion = Inventory?.GetButtonPotion()
+            ?? (gbid == -1 ? null : Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == gbid))
             ?? Inventory?.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == bottomless);
         return new HotbarButtonData
         {
