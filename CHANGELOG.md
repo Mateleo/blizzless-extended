@@ -29,6 +29,9 @@ The level-70 endgame, the client buttons that did nothing, and a smoother server
 - **Greater Rifts work solo and in a party.** Opening one takes a keystone from each member (empowered rifts also take the gold), the timer runs, monsters scale with the tier, the guardian drops gear by tier (up to 12 items), and the results screen shows success or failure. A rift that runs out of time gives no Urshi.
 - **Urshi upgrades with live's success chance**: 100% when the cleared tier is 10 or more above the gem's rank, down to 1% far below it. A failed roll spends the attempt and the client shows the failure. You get 3 attempts, plus one for a deathless clear and one for an empowered rift; gems stop at their maximum rank.
 - Each hero keeps their best solo Greater Rift and the tiers they have unlocked.
+- Urshi's panel and the gem's tooltip show the new rank right after an upgrade; a gem picked up in town stayed at Rank 0 on screen although the upgrade was saved.
+- The Greater Rift's way out opens next to Urshi instead of under her, so it can be clicked.
+- The rift screen showed "Rift Difficulty 1,094,713,345" instead of the tier.
 - **Paragon:** experience past level 70 turns into Paragon levels (several at once, and very large grants), and the points arrive right away.
 - **Every difficulty from Normal to Torment XVI** scales monsters, experience and gold from the game's tables, applies to monsters spawned after a change in game, and unlocks like live (Torment VI before 70, XVI at 70). Death's Breath drops from level 61.
 - Kadala sells every slot at level 70, including the Necromancer's phylactery; legendaries roll for your class most of the time.
@@ -37,9 +40,9 @@ The level-70 endgame, the client buttons that did nothing, and a smoother server
 ## Buttons That Now Work
 
 - **The armory:** save, rename, clear and equip loadouts (ten per hero), with the tab icon. Equipping puts the saved gear, skills, passives, cube powers and potion back on. Loadouts are kept between sessions.
-- **The appearance tab:** wings, pennants, pets and portrait frames are worn, shown to everyone in the game, kept, and taken off by clicking them again.
+- **Cosmetics** (Shop > Collection, in the lobby and in a game): wings, pennants, pets and portrait frames are worn, shown to everyone in the game, kept, and taken off again. Pets now actually follow the hero, and the Collection is no longer empty inside a game. The portrait frame shows on the lobby portrait but not yet on the in-game portrait.
 - Dragging a skill onto another button swaps them for good; two quick skill changes no longer overwrite each other.
-- The potion on the potion button stays there.
+- A potion dropped on the potion button stays there, after rejoining and after a server restart; a loadout with the default potion shows it instead of a missing icon.
 - Clicking away while casting Town Portal or a banner cancels the cast.
 - Paragon Reset refunds only the tab you are on.
 - With the packet dump on, a few client requests were dropped; they no longer are.
@@ -47,10 +50,11 @@ The level-70 endgame, the client buttons that did nothing, and a smoother server
 
 ## Battle.net Side
 
-- **Heroes:** deleted heroes leave the hero list and can be restored; rename and season rebirth work; profiles show real fallen and hardcore counts.
-- **Friends and chat:** whispering an offline or blocking player gets an answer right away instead of hanging; block and recent players work; friend notes are kept (until a restart).
+- **Heroes:** deleted heroes leave the hero list and can be restored (a restored hero showed as "Invalid"); rename and season rebirth work; profiles show real fallen and hardcore counts.
+- **Resume Game keeps the hero in Adventure Mode** after a server restart; a new hero came back in Campaign Act V. Adventure games no longer overwrite the hero's campaign quest, which showed "!!Missing!!" in Game Settings.
+- **Friends and chat:** whispering an offline or blocking player gets an answer right away instead of hanging ("That player is offline."); block and recent players work; friend notes are kept (until a restart).
 - **Report player** saves a report.
-- **Party:** invite requests, promotion, and a chosen quest in the party's game settings are kept; leadership only passes to a connected member.
+- **Party:** invite requests, promotion, and a chosen quest in the party's game settings are kept; leadership only passes to a connected member. When one of two members logs out, the other stays in the game instead of being sent to the menu.
 - **Clans and communities:** create, invite, roster, message of the day, news, ranks and leaving.
 - All 80 hero, profile and settings requests the client can send have a handler. `docs/bgs-coverage.md` lists them.
 
@@ -60,6 +64,9 @@ The level-70 endgame, the client buttons that did nothing, and a smoother server
 - **Elite monsters:** the number of affixes follows the monster's level, the picks follow the 2.8.0 table, Illusionist clones give no loot or progress, and Reflects Damage and Molten's death blast hurt (they did 0).
 - **An item picked up while still flying** (by a pet or the potion pickup) was also put back on the ground and lost its owner, so it could be duplicated and saving it failed. It now stays where it went.
 - A game closing while a follower or player left could throw; buffs of removed monsters no longer run.
+- **Client crashes fixed:** the Orbiter elite's orbs crashed the client (this was the crash in Greater Rifts), and so did a Vortex or Wormhole elite pulling the hero twice.
+- A death to a rare elite names it instead of "!! MISSING RARE NAME!!".
+- An account's achievements reloaded at login could be read half-loaded by another thread and show as empty.
 - A login can no longer crash the server: mixed-case logins work, a login shared by two accounts is refused, a stale ticket gets a clean error, and a failing request is caught.
 - **AFK kick:** during an open rift, an idle party member is kept while another member plays. `AfkTimeoutSeconds = 0` turns the kick off.
 
@@ -67,6 +74,8 @@ The level-70 endgame, the client buttons that did nothing, and a smoother server
 
 - `d3pilot` hunts by walking distance, skips monsters it can't reach, walks over progress orbs, and `d3pilot N HERO rift` clears a rift floor by floor until the guardian dies. The pilot endpoint reports the rift's state.
 - The CascLib read-only patch from upstream also applies on Linux.
+- GM commands: `!spawn elite <affix>` spawns an elite pack with that affix; `!powerful` gives a large finite damage (it showed NaN); `!item` drops can be picked up in a party.
+- `d3redeploy` can deploy another server checkout (`D3SRC`) and name the leader's hero (`D3HERO`); `d3off account` commands write to the server's own account database.
 
 ---
 
