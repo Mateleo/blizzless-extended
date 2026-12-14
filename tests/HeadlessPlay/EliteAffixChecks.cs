@@ -12,6 +12,7 @@ using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
@@ -65,11 +66,41 @@ internal static class EliteAffixChecks
         ok &= CheckAffixCounts(s, world, templateSno);
         ok &= CheckComposition(s, world, templateSno);
         ok &= CheckAllAffixPowers(s, bot, world, arena, templateSno, skillPower);
+        ok &= CheckKilledByRare(s, bot, world, arena, templateSno);
 
         var errors = BotLogTarget.ErrorsSince(errorsBefore).ToArray();
         ok &= Scenarios.Expect(errors.Length == 0,
             $"eliteaffixes: zero server errors ({string.Join(" | ", errors)})");
         return ok;
+    }
+
+    /// <summary>
+    /// The death notice names a rare killer from the VictimMessage's two name GBIDs: -1 made the real client print
+    /// "slain by !! MISSING RARE NAME!! MISSING RARE NAME!!". Runs last: the hero stays dead.
+    /// </summary>
+    static bool CheckKilledByRare(Session s, Bot bot, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Vector3D arena, ActorSno templateSno)
+    {
+        var player = bot.Player;
+        var before = bot.Client.MarkInbox();
+        Rare rare;
+        lock (s.Game.UpdateLock)
+        {
+            rare = new Rare(world, templateSno, new TagMap());
+            rare.EnterWorld(new Vector3D(arena.X + 6f, arena.Y, arena.Z));
+            MonsterAffixGenerator.Generate(rare, 1);
+            var death = new DeathPayload(new PowerContext { World = world, User = rare }, DamageType.Physical, player, false);
+            death.Apply();
+        }
+        var names = rare.RareNameGbids;
+        VictimMessage victim = null;
+        s.WaitUntil(() => (victim = bot.Client.MessagesAfter(before).OfType<VictimMessage>().LastOrDefault()) != null, TimeSpan.FromSeconds(3));
+        lock (s.Game.UpdateLock)
+            if (rare.World != null) rare.Destroy();
+        return Scenarios.Expect(victim != null && names[0] != -1 && names[1] != -1 &&
+                                victim.KillerRareNameGBIDs.SequenceEqual(names) && victim.snoKillerActor == (int)templateSno &&
+                                victim.KillerLevel == rare.Attributes[GameAttributes.Level],
+            $"killed by a rare: VictimMessage names it (got [{string.Join(", ", victim?.KillerRareNameGBIDs ?? Array.Empty<int>())}], " +
+            $"rare [{string.Join(", ", names)}], killer level {victim?.KillerLevel})");
     }
 
     /// <summary>

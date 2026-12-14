@@ -1225,15 +1225,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			Target.World.PowerManager.CancelAllPowers(Target);
 
 			//player.Dead = true;
+			var killer = Context?.User;
 			player.InGameClient.SendMessage(new VictimMessage()
 			{
 				PlayerVictimIndex = player.PlayerIndex, //player victim
-				KillerLevel = 100,
-				KillerPlayerIndex = (Context.User is Player ? (Context.User as Player).PlayerIndex : -1),                                                                            //player killer(?)
-				KillerMonsterRarity = (Context.User is Player ? 0 : (int)Context.User.Quality),            //quality of actorKiller
-				snoKillerActor = Context.User is Player ? -1 : (int)Context.User.SNO,    //if player killer, then minion SnoId
+				KillerLevel = killer == null ? 0 : Math.Clamp(killer.Attributes[GameAttributes.Level], 0, 127),
+				KillerPlayerIndex = (killer is Player ? (killer as Player).PlayerIndex : -1),                                                                            //player killer(?)
+				KillerMonsterRarity = (killer == null || killer is Player ? 0 : (int)killer.Quality),            //quality of actorKiller
+				snoKillerActor = killer == null || killer is Player ? -1 : (int)killer.SNO,    //if player killer, then minion SnoId
 				KillerTeam = -1,                                                                            //player killer(?)
-				KillerRareNameGBIDs = new int[] { -1, -1 },
+				// The client names a rare killer from these GBIDs; -1 shows "!! MISSING RARE NAME!!".
+				KillerRareNameGBIDs = killer is Rare rareKiller ? rareKiller.RareNameGbids : new[] { -1, -1 },
 				snoPowerDmgSource = -1
 			});
 

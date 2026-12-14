@@ -28,10 +28,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		private int NamePrefix = -1;
 		private int NameSuffix = -1;
 
+		/// <summary>The two name GBIDs ("Dominus" + "Denier of Prophecy") the client builds the rare's name from.</summary>
+		internal int[] RareNameGbids => new[] { NamePrefix, NameSuffix };
+
 		internal override RareMonsterNamesMessage CreateRareNamesMessage(Player player) => new RareMonsterNamesMessage()
 		{
 			ann = DynamicID(player),
-			RareNames = new int[2] { NamePrefix, NameSuffix },
+			RareNames = RareNameGbids,
 			MonsterAffixes = MonsterAffixGenerator.BuildRareMonsterAffixesArray(this)
 		};
 
