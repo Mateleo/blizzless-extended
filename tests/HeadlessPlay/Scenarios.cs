@@ -44,6 +44,7 @@ public static class Scenarios
         ["revealstress"] = RevealStress,
         ["questresume"] = QuestResume,
         ["campaignreset"] = CampaignResetChecks.Run,
+        ["lastmode"] = LastPlayedModeChecks.Run,
         ["act1"] = ActOne.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,

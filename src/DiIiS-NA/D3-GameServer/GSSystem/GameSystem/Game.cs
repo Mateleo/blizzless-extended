@@ -816,6 +816,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 			Task.Run(() =>
 			{
+				// Resume Game reads the hero's last played mode: record the mode of this game.
+				var joinedToon = joinedPlayer.Toon;
+				if (!PvP && CurrentAct >= 0 && joinedToon.SetLastPlayedMode(CurrentAct == 3000 ? 1u : 0u))
+					GameDbSession.Enqueue(session =>
+					{
+						lock (joinedToon.DbToon) session.Update(joinedToon.DbToon);
+					});
+
 				lock (Players)
 				{
 					Players.TryAdd(joinedPlayer.InGameClient, joinedPlayer);

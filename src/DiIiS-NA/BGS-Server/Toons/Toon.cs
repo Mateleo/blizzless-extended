@@ -755,6 +755,22 @@ namespace DiIiS_NA.LoginServer.Toons
 		public GameDBSession DbSession { get; set; }
 
 		/// <summary>
+		/// Records the mode (0 campaign, 1 adventure) of the game the hero is in, in its settings; returns whether it
+		/// changed. The client's Resume Game starts the hero in that mode, but the client never saves the mode itself:
+		/// a hero with none resumed in the campaign, at Act V's first quest (its HighestUnlockedAct is 3000).
+		/// </summary>
+		public bool SetLastPlayedMode(uint mode)
+		{
+			lock (DbToon)
+			{
+				var settings = Settings;
+				if (settings.HasLastPlayedMode && settings.LastPlayedMode == mode) return false;
+				DbToon.Settings = settings.ToBuilder().SetLastPlayedMode(mode).Build().ToByteArray();
+				return true;
+			}
+		}
+
+		/// <summary>
 		/// The client's settings for this hero, such as the game mode it was last played in.
 		/// </summary>
 		public D3.Client.ToonSettings Settings
