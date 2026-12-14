@@ -59,7 +59,7 @@ The v2 service (`GameUtilitiesServiceV2`) converts each task to the v1 shape and
 | 17 | SetAccountPrefs | Options save (server-side options) | `OnSetAccountPrefs` | works (persisted) | bgsheroes |
 | 18 | TutorialFlags | tutorial pop-up dismissed | `OnSaveTutorialFlags` | works (persisted) | bgsheroes |
 | 19 | GetCosmeticItems | Collection / wardrobe | `GetCollectionAccout` | works | bgsheroes |
-| 22 | UndeleteHero | Restore deleted hero | `OnUndeleteHero` | works | bgsheroes |
+| 22 | UndeleteHero | Restore deleted hero | `OnUndeleteHero`: answers the restored hero's digest, which the client adds to its list | works | real (qa10); bgsheroes |
 | 23 | GetFallenHeros | Hall of Fallen Heroes | `GetDeadedHeroProfs` | partial: lists archived dead hardcore heroes, but no hero ever becomes dead (see open items) | bgsheroes (hero marked dead by the test) |
 | 24 | ArchiveHardcore | dismiss a dead hardcore hero to the Hall | `OnArchiveHardcore` | partial, same reason | bgsheroes |
 | 25 | GetDeletedHero | restore offer on hero select | `OnGetDeletedHero` | works | bgsheroes |
