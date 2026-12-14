@@ -34,6 +34,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 {
 	public class DeathPayload : Payload
 	{
+		// The way out of a Greater Rift stands clear of Urshi, who stays where the guardian died: at 3 yards her
+		// figure covered the portal on screen and a click on it opened her window instead.
+		internal static Core.Types.Math.Vector3D RiftExitSpot(MapSystem.World world, Core.Types.Math.Vector3D guardian)
+		{
+			foreach (var distance in new[] { 12f, 9f, 6f })
+				for (int i = 0; i < 8; i++)
+				{
+					var angle = Math.PI / 4 * i;
+					var spot = new Core.Types.Math.Vector3D(guardian.X + (float)Math.Cos(angle) * distance,
+						guardian.Y + (float)Math.Sin(angle) * distance, guardian.Z);
+					if (world.CheckLocationForFlag(spot, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
+						return spot;
+				}
+			return new Core.Types.Math.Vector3D(guardian.X + 3f, guardian.Y + 3f, guardian.Z);
+		}
+
 		static readonly Logger Logger = LogManager.CreateLogger();
 		public DamageType DeathDamageType;
 		public bool LootAndExp; //HACK: As we currently just give out random exp and loot, this is in to prevent giving this out for mobs that shouldn't give it.
@@ -783,8 +799,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 332339, 0)); //Zone
 					newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, 24, 0)); //Entry-Point
 					var portal = new Portal(Target.World, ActorSno._x1_openworld_lootrunportal, newTagMap);
-					portal.EnterWorld(new Core.Types.Math.Vector3D(Target.Position.X + 3f, Target.Position.Y + 3f,
-						Target.Position.Z));
+					portal.EnterWorld(RiftExitSpot(Target.World, Target.Position));
 				}
 				foreach (var plr3 in Target.World.Game.Players.Values)
 				{

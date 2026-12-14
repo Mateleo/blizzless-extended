@@ -110,6 +110,12 @@ internal static class GreaterRiftChecks
         lock (gate) boss.Kill(null, false);
         var urshi = rift.GetActorsBySNO(ActorSno._p1_lr_tieredrift_nephalem).SingleOrDefault();
         ok &= Scenarios.Expect(game.TiredRiftTimer == null && (urshi != null) == !expired, $"{label} clock stopped, Urshi present = {urshi != null}");
+        // On the real client Urshi's figure covered a portal 3 yards away: a click on the way out opened her window.
+        var way = rift.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal).SingleOrDefault();
+        var apart = urshi == null || way == null ? 0f : (float)Math.Sqrt(Math.Pow(urshi.Position.X - way.Position.X, 2) + Math.Pow(urshi.Position.Y - way.Position.Y, 2));
+        ok &= Scenarios.Expect(way != null && (urshi == null || apart >= 6f) &&
+            rift.CheckLocationForFlag(way.Position, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk),
+            $"{label} way out on walkable ground, {apart:0.0} from Urshi");
         foreach (var bot in s.Bots)
         {
             var p = bot.Player;
