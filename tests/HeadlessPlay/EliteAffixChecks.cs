@@ -291,7 +291,7 @@ internal static class EliteAffixChecks
             }, TimeSpan.FromSeconds(5));
             ok &= Scenarios.Expect(revealed, $"{affixName}: client received RareMonsterNamesMessage with GBID 0x{def.Hash:X8}");
 
-            if (!VerifyAffixBehavior(s, bot, world, arena, spawned, affixName, skillPower, heroStartHp, sawRoot, sawEffect))
+            if (!VerifyAffixBehavior(s, bot, world, arena, spawned, affixName, skillPower, heroStartHp, sawRoot, sawEffect, before))
             {
                 ok = false;
                 var brain = leader.Brain as DiIiS_NA.GameServer.GSSystem.AISystem.Brains.MonsterBrain;
@@ -300,6 +300,16 @@ internal static class EliteAffixChecks
                          $"action {brain?.CurrentAction?.GetType().Name ?? "none"}, " +
                          $"near effects [{string.Join(",", world.Actors.Values.Where(a => a is EffectActor && Dist(a.Position, arena) < 40f).Select(a => a.SNO).Distinct())}]");
             }
+
+            // The 2.8 client switches on DPath - 1 over 12 path types and stops with a fatal error (c0000025) on any other value.
+            var badPath = bot.Client.MessagesAfter(before).FirstOrDefault(m => m switch
+            {
+                ACDTranslateDetPathSpiralMessage spiral => spiral.DPath is < 1 or > 12,
+                ACDTranslateDetPathSinMessage sin => sin.DPath is < 1 or > 12,
+                _ => false,
+            });
+            if (badPath != null)
+                ok &= Scenarios.Expect(false, $"{affixName}: client sent {badPath.GetType().Name} with a DPath it cannot play");
 
             lock (s.Game.UpdateLock)
             {
@@ -313,7 +323,7 @@ internal static class EliteAffixChecks
 
     static bool VerifyAffixBehavior(Session s, Bot bot, DiIiS_NA.GameServer.GSSystem.MapSystem.World world,
         Vector3D arena, List<Monster> spawned, string affixName, int skillPower,
-        float heroStartHp, bool initialSawRoot, bool initialSawEffect)
+        float heroStartHp, bool initialSawRoot, bool initialSawEffect, GameMessage before)
     {
         var player = bot.Player;
         var leader = spawned[0];
@@ -525,8 +535,33 @@ internal static class EliteAffixChecks
                 return Scenarios.Expect(s.WaitUntil(() => HeroHurt() && world.BuffManager.HasBuff<MonsterAffixElectrified.LightningsBuff>(leader), TimeSpan.FromSeconds(6)),
                     "Electrified: LightningsBuff launched bolts and damaged hero");
             case "Orbiter":
-                return Scenarios.Expect(WaitEffectAndHurt(TimeSpan.FromSeconds(6), ActorSno._x1_monsteraffix_orbiter_focalpoint, ActorSno._x1_monsteraffix_orbiter_projectile_orb),
-                    "Orbiter: spawned orbiting lightning orbs and damaged hero");
+            {
+                // The orbs circle the focal point at a fixed distance, and the client is sent the legs of that circle.
+                float minR = float.MaxValue, maxR = 0f, travelled = 0f;
+                var last = new Dictionary<uint, Vector3D>();
+                var orbIds = new HashSet<uint>();
+                var hurt = s.WaitUntil(() =>
+                {
+                    var focal = world.Actors.Values.FirstOrDefault(a => a.SNO == ActorSno._x1_monsteraffix_orbiter_focalpoint);
+                    foreach (var orb in world.Actors.Values.Where(a => a.SNO == ActorSno._x1_monsteraffix_orbiter_projectile_orb).ToList())
+                    {
+                        var pos = new Vector3D(orb.Position);
+                        if (focal != null)
+                        {
+                            var r = (float)Math.Sqrt(Math.Pow(pos.X - focal.Position.X, 2) + Math.Pow(pos.Y - focal.Position.Y, 2));
+                            minR = Math.Min(minR, r);
+                            maxR = Math.Max(maxR, r);
+                        }
+                        if (last.TryGetValue(orb.GlobalID, out var prev)) travelled += Dist(prev, pos);
+                        last[orb.GlobalID] = pos;
+                        if (orb.TryGetDynamicID(player, out var id)) orbIds.Add(id);
+                    }
+                    return HeroHurt() && travelled > 10f;
+                }, TimeSpan.FromSeconds(6));
+                var legs = bot.Client.MessagesAfter(before).OfType<ACDTranslateNormalMessage>().Count(m => orbIds.Contains(m.ActorId));
+                return Scenarios.Expect(hurt && minR > 6f && maxR < 8f && legs >= 3,
+                    $"Orbiter: orbs circled the focal point at {minR:0.0}-{maxR:0.0} (radius 7), moved {travelled:0}, {legs} legs sent, damaged hero");
+            }
             case "Wormhole":
                 return Scenarios.Expect(WaitEffectAndHurt(TimeSpan.FromSeconds(6), ActorSno._x1_monsteraffix_teleportmines),
                     "Wormhole: spawned teleport mines and damaged hero");
