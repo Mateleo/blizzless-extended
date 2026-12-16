@@ -32,6 +32,9 @@ The level-70 endgame, the client buttons that did nothing, and a smoother server
 - Urshi's panel and the gem's tooltip show the new rank right after an upgrade; a gem picked up in town stayed at Rank 0 on screen although the upgrade was saved.
 - The Greater Rift's way out opens next to Urshi instead of under her, so it can be clicked.
 - The rift screen showed "Rift Difficulty 1,094,713,345" instead of the tier.
+- **Empowered Greater Rifts work with the real client:** the Empower Rift box now charges its gold and gives the extra Urshi attempt (the server looked for the choice in the wrong place).
+- **The obelisk says why it won't open a Greater Rift** (a party member below 70, a missing keystone, a locked tier or not enough gold for an empowered rift), where Accept used to do nothing.
+- The profile counts Nephalem and Greater Rifts completed (it showed "--"), and every hero of the account shows the new Paragon level right away instead of after a server restart.
 - **Paragon:** experience past level 70 turns into Paragon levels (several at once, and very large grants), and the points arrive right away.
 - **Every difficulty from Normal to Torment XVI** scales monsters, experience and gold from the game's tables, applies to monsters spawned after a change in game, and unlocks like live (Torment VI before 70, XVI at 70). Death's Breath drops from level 61.
 - Kadala sells every slot at level 70, including the Necromancer's phylactery; legendaries roll for your class most of the time.
@@ -40,7 +43,7 @@ The level-70 endgame, the client buttons that did nothing, and a smoother server
 ## Buttons That Now Work
 
 - **The armory:** save, rename, clear and equip loadouts (ten per hero), with the tab icon. Equipping puts the saved gear, skills, passives, cube powers and potion back on. Loadouts are kept between sessions.
-- **Cosmetics** (Shop > Collection, in the lobby and in a game): wings, pennants, pets and portrait frames are worn, shown to everyone in the game, kept, and taken off again. Pets now actually follow the hero, and the Collection is no longer empty inside a game. The portrait frame shows on the lobby portrait but not yet on the in-game portrait.
+- **Cosmetics** (Shop > Collection, in the lobby and in a game): wings, pennants, pets and portrait frames are worn, shown to everyone in the game, kept, and taken off again. Pets now actually follow the hero, and the Collection is no longer empty inside a game. The portrait frame shows on the in-game portrait too, for you and your party, and changes as soon as you equip or remove it; the hero's own face no longer turns into a random object there.
 - Dragging a skill onto another button swaps them for good; two quick skill changes no longer overwrite each other.
 - A potion dropped on the potion button stays there, after rejoining and after a server restart; a loadout with the default potion shows it instead of a missing icon.
 - Clicking away while casting Town Portal or a banner cancels the cast.
@@ -52,8 +55,9 @@ The level-70 endgame, the client buttons that did nothing, and a smoother server
 
 - **Heroes:** deleted heroes leave the hero list and can be restored (a restored hero showed as "Invalid"); rename and season rebirth work; profiles show real fallen and hardcore counts.
 - **Resume Game keeps the hero in Adventure Mode** after a server restart; a new hero came back in Campaign Act V. Adventure games no longer overwrite the hero's campaign quest, which showed "!!Missing!!" in Game Settings.
+- **Friends see you "In Game"** while you play in someone else's game, instead of "In Menus".
 - **Friends and chat:** whispering an offline or blocking player gets an answer right away instead of hanging ("That player is offline."); block and recent players work; friend notes are kept (until a restart).
-- **Report player** saves a report.
+- **Report player** saves a report, with the comment you typed.
 - **Party:** invite requests, promotion, and a chosen quest in the party's game settings are kept; leadership only passes to a connected member. When one of two members logs out, the other stays in the game instead of being sent to the menu.
 - **Clans and communities:** create, invite, roster, message of the day, news, ranks and leaving.
 - All 80 hero, profile and settings requests the client can send have a handler. `docs/bgs-coverage.md` lists them.
