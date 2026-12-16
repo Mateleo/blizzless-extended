@@ -610,9 +610,33 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(repDone != null && savedReports.Count == 1 && savedReports[0].Type == "harassment",
             $"ReportService.SendReport persists DBReport row (count={savedReports.Count})");
 
+        // The real 2.8 client names the report's comment "ComplaintNote" (packet.log, Report player).
+        var clientNote = $"bgs-client-note-{Guid.NewGuid():N}";
+        reportSvc.SendReport(Ctrl(clientA), SendReportRequest.CreateBuilder()
+            .SetReport(Report.CreateBuilder()
+                .SetReportType("harassment")
+                .AddAttribute(AttributeV1.CreateBuilder().SetName("ComplaintNote").SetValue(VariantV1.CreateBuilder().SetStringValue(clientNote)))
+                .AddAttribute(AttributeV1.CreateBuilder().SetName("target").SetValue(VariantV1.CreateBuilder().SetEntityIdValue(accB.GameAccount.BnetEntityId))))
+            .Build(), _ => { });
+        ok &= Scenarios.Expect(DBSessions.SessionQueryWhere<DBReport>(r => r.Note == clientNote).Count == 1,
+            "ReportService.SendReport saves the client's ComplaintNote as the report's note");
+
         NoData subRepDone = null;
         reportSvc.SubmitReport(Ctrl(clientA), SubmitReportRequest.CreateBuilder().Build(), r => subRepDone = r);
         ok &= Scenarios.Expect(subRepDone != null, "ReportService.SubmitReport completes cleanly");
+
+        // Friends saw "In Menus" while the account played: joining a game must set the screen to 0 (in game),
+        // leaving it back to 1 (menus), and the presence query for D3 group 4 field 2 must follow.
+        var ga = accA.GameAccount;
+        long Screen() => ga.QueryField(FieldKey.CreateBuilder().SetProgram((uint)FieldKeyHelper.Program.D3).SetGroup(4).SetField(2).Build()).Value.IntValue;
+        var joined = (DiIiS_NA.LoginServer.GamesSystem.GameDescriptor)System.Runtime.CompilerServices.RuntimeHelpers
+            .GetUninitializedObject(typeof(DiIiS_NA.LoginServer.GamesSystem.GameDescriptor));
+        joined.DynamicId = 0x5C2EE40;
+        ga.ScreenStatus = D3.PartyMessage.ScreenStatus.CreateBuilder().SetScreen(1).SetStatus(1).Build();
+        ga.EnterGameSession(joined);
+        ok &= Scenarios.Expect(ga.ScreenStatus.Screen == 0 && Screen() == 0, $"entering a game session shows the friend in game (screen {Screen()})");
+        ga.LeaveGameSession(joined.DynamicId);
+        ok &= Scenarios.Expect(ga.ScreenStatus.Screen == 1 && Screen() == 1, $"leaving it shows the friend in menus (screen {Screen()})");
 
         return ok;
     }

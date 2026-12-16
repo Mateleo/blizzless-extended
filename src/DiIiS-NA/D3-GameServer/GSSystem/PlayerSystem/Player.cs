@@ -1774,7 +1774,38 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Toon.GameAccount.ChangedFields.SetPresenceFieldValue(Toon.HeroVisualEquipmentField);
         Toon.GameAccount.NotifyUpdate();
         Inventory.SendVisualInventory(this);
+        if (slot == 4) BroadcastPortraitFrame();
         if (slot >= 3) ApplyCosmetics();
+    }
+
+    /// <summary>
+    /// Updates the player's trickle with their portrait frame for everyone in the game. The 2.8 client's in-game HUD
+    /// portrait reads VisualEquipment cosmetic slot 3 and then overwrites it with the player's trickle portrait frame
+    /// (defaulting to -1 when omitted), so changing slot 4 must send a fresh trickle too.
+    /// </summary>
+    public void BroadcastPortraitFrame()
+    {
+        if (World?.Game == null) return;
+        var maxHealth = Attributes[GameAttributes.Hitpoints_Max_Total];
+        var healthPct = maxHealth > 0 ? Attributes[GameAttributes.Hitpoints_Cur] / maxHealth : 1f;
+        var levelArea = CurrentScene?.Specification.SNOLevelAreas[0] ?? -1;
+        foreach (var plr in World.Game.Players.Values)
+        {
+            if (plr.InGameClient == null) continue;
+            if (plr != this && !TryGetDynamicID(plr, out _)) continue;
+            plr.InGameClient.SendMessage(new TrickleMessage
+            {
+                ActorId = DynamicID(plr),
+                ActorSNO = (int)SNO,
+                WorldLocation = new WorldPlace { WorldID = World.GlobalID, Position = Position },
+                PlayerIndex = PlayerIndex,
+                LevelAreaSNO = levelArea,
+                HealthPercent = healthPct,
+                TrickleInfoType = plr == this ? 1 : 0,
+                TieredRiftRank = plr == this && World.Game.NephalemGreater ? World.Game.NephalemGreaterLevel + 1 : null,
+                gbidPortraitFrame = Toon.Cosmetic4,
+            });
+        }
     }
 
     /// <summary>The actor a cosmetic pet item summons (its Cosmetic_Pet_Actor), or 0 if <paramref name="gbid"/> is no pet.</summary>
@@ -2246,22 +2277,30 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             #region Великий портал
 
             default:
-                // Field0 is zero based. Bit 30 marks an empowered entry (GR1 = 0x40000000).
-                const int empowered = 1 << 30;
-                var tier = message.Field0 & ~empowered;
+                // Field0 is the zero-based tier; Field1 is the Empowered Rift checkbox (UIRift_OnAccept).
+                var tier = message.Field0;
+                var isEmpowered = message.Field1;
                 var party = game.Players.Values.ToArray();
                 var cost = 0;
-                bool CanOpen()
+                string RefusalReason()
                 {
                     if (tier < 0 || tier >= Game.GreaterRiftLevels.Count ||
-                        tier >= Attributes[GameAttributes.Highest_Unlocked_Rift_Level] ||
-                        party.Any(p => p.Level < Program.MAX_LEVEL || p.Toon.GameAccount.BigPortalKey <= 0)) return false;
-                    cost = (message.Field0 & empowered) == 0 ? 0 : checked((int)Game.GreaterRiftLevels[tier].EmpowerCost);
-                    return cost <= Inventory.GetGoldAmount() && (ulong)cost <= Toon.GameAccount.Gold;
+                        tier >= Attributes[GameAttributes.Highest_Unlocked_Rift_Level])
+                        return "That Greater Rift tier is not unlocked yet.";
+                    if (party.Any(p => p.Level < Program.MAX_LEVEL))
+                        return "All party members must be level 70 to open a Greater Rift.";
+                    if (party.Any(p => p.Toon.GameAccount.BigPortalKey <= 0))
+                        return "All party members need a Greater Rift Keystone.";
+                    cost = isEmpowered ? checked((int)Game.GreaterRiftLevels[tier].EmpowerCost) : 0;
+                    if (cost > Inventory.GetGoldAmount() || (ulong)cost > Toon.GameAccount.Gold)
+                        return "Not enough gold to empower this Greater Rift.";
+                    return null;
                 }
-                if (!CanOpen())
+                if (RefusalReason() is { } refusal)
                 {
                     game.RiftOpening = false;
+                    InGameClient.SendMessage(new BroadcastTextMessage { Field0 = refusal });
+                    InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftCanceledMessage));
                     return;
                 }
                 game.NephalemGreaterLevel = tier;
@@ -2269,7 +2308,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 game.UrshiVisited = false;
                 game.WorldOfPortalNephalemSec = WorldSno.__NONE;
                 game.RiftHeroes = new long[Game.PlayerSlots];
-                Logger.Debug("Calling Nephalem Portal (Level: {0})", tier + 1);
+                Logger.Debug("Calling Nephalem Portal (Level: {0}, Empowered: {1})", tier + 1, isEmpowered);
                 foreach (var oldp in townWorld.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
                              ActorSno._x1_openworld_tiered_rifts_portal)) oldp.Destroy();
 
@@ -2285,11 +2324,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     var nephalemPWorld = floors[0];
                     // The party, the keys and the gold are checked again: they can change while the floor is built.
                     party = party.Where(p => p.InGameClient != null && game.Players.ContainsKey(p.InGameClient)).ToArray();
-                    if (nephalemPWorld == null || !nephalemPWorld.StartingPoints.Any() || party.Length == 0 || !CanOpen())
+                    var buildRefusal = nephalemPWorld == null || !nephalemPWorld.StartingPoints.Any() || party.Length == 0
+                        ? "The Greater Rift could not be opened."
+                        : RefusalReason();
+                    if (buildRefusal != null)
                     {
                         game.ActiveNephalemPortal = game.NephalemGreater = false;
                         game.NephalemGreaterLevel = -1;
                         game.RiftOpening = false;
+                        InGameClient?.SendMessage(new BroadcastTextMessage { Field0 = buildRefusal });
+                        InGameClient?.SendMessage(new SimpleMessage(Opcodes.RiftCanceledMessage));
                         return;
                     }
                     foreach (var member in party)
@@ -3004,6 +3048,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             HealthPercent = maxHealth > 0 ? Attributes[GameAttributes.Hitpoints_Cur] / maxHealth : 1f,
             TrickleInfoType = 1,
             TieredRiftRank = World.Game.NephalemGreater ? World.Game.NephalemGreaterLevel + 1 : null,
+            gbidPortraitFrame = Toon.Cosmetic4,
         });
     }
 

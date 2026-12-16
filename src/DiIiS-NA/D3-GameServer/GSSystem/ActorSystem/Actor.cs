@@ -956,7 +956,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				};
 
 				if (this is Player playerTrickle)
+				{
 					trickle.PlayerIndex = playerTrickle.PlayerIndex;
+					trickle.gbidPortraitFrame = playerTrickle.Toon.Cosmetic4;
+				}
 
 				player.InGameClient.SendMessage(trickle);
 

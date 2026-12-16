@@ -1552,7 +1552,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				ToonName = joinedPlayer.Toon.Name,
 				Team = 0x00000002,
 				Class = joinedPlayer.ClassSno,
-				snoActorPortrait = joinedPlayer.Toon.DbToon.Cosmetic4,
+				snoActorPortrait = -1,
 				Level = joinedPlayer.Toon.Level,
 				AltLevel = (ushort)joinedPlayer.Toon.ParagonLevel,
 				HighestHeroSoloRiftLevel = joinedPlayer.Toon.DbToon.HighestSoloRift,

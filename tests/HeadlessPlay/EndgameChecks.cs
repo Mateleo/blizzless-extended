@@ -26,7 +26,12 @@ internal static class EndgameChecks
 
     public static bool Paragon(Options o)
     {
-        var heroes = HostSetup.EnsureToons(o, 1, $"para{Guid.NewGuid():N}");
+        var prefix = $"para{Guid.NewGuid():N}";
+        var heroes = HostSetup.EnsureToons(o, 1, prefix);
+        // Another hero on the same account: Paragon is account wide, and its cached level went stale (profile and
+        // hero list showed the old Paragon until a restart).
+        var sibling = HostSetup.EnsureToon(o, 0, heroes[0].Class == ToonClass.Monk ? "Wizard" : "Monk", prefix);
+        var siblingBefore = sibling.ParagonLevel;
         bool ok;
         var expected = Player.ParagonLevelBorders[2] - 123;
         using (var s = new Session(o, heroes, act: 3000))
@@ -58,6 +63,11 @@ internal static class EndgameChecks
                 && p.Attributes[GameAttributes.Paragon_Bonus_Points_Available, 1] == 1
                 && p.ParagonLevel == 2 && p.Level == 70 && p.ExperienceNext == expected,
                 $"two Paragon levels in one award ({p.ParagonLevel}, {p.ExperienceNext} remaining)");
+            var ga = p.Toon.GameAccount;
+            var queried = ga.QueryField(bgs.protocol.presence.v1.FieldKey.CreateBuilder()
+                .SetProgram((uint)DiIiS_NA.LoginServer.Helpers.FieldKeyHelper.Program.D3).SetGroup(3).SetField(8).Build()).Value.IntValue;
+            ok &= Scenarios.Expect(siblingBefore == 0 && sibling.ParagonLevel == 2 && queried == 2,
+                $"the account's other hero sees Paragon {sibling.ParagonLevel} and presence group 3 field 8 answers {queried}");
         }
         using var rejoin = new Session(o, heroes, act: 3000);
         rejoin.JoinAll(TimeSpan.FromSeconds(90));

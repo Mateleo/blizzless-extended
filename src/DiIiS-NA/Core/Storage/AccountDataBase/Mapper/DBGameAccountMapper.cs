@@ -47,6 +47,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.HardTotalBloodShards);
 			Map(e => e.TotalBounties).Not.Nullable().Default("0");
 			Map(e => e.TotalBountiesHardcore).Not.Nullable().Default("0");
+			Map(e => e.TotalRifts).Not.Nullable().Default("0");
+			Map(e => e.TotalRiftsHardcore).Not.Nullable().Default("0");
 			Map(e => e.PvPTotalKilled).CustomType<PostgresUserType>();
 			Map(e => e.HardPvPTotalKilled).CustomType<PostgresUserType>();
 			Map(e => e.PvPTotalWins).CustomType<PostgresUserType>();

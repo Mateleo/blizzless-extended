@@ -10,6 +10,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
@@ -194,6 +195,16 @@ internal static class UiActionChecks
             .Select(m => D3.CosmeticItems.CosmeticItems.ParseFrom(m.Data).CosmeticItems_Count).FirstOrDefault();
         ok &= Scenarios.Expect(owned > 0, $"joining sends the cosmetics the hero can wear ({owned})");
 
+        // Real client: the HUD portrait drew the frame GBID sent as snoActorPortrait as its face (a barrel), and took
+        // the frame only from the player's trickle (gbidPortraitFrame, -1 when omitted).
+        bool FrameTrickle(GameMessage mark, int frame) => bot.Client.MessagesAfter(mark).OfType<TrickleMessage>()
+            .Any(m => m.PlayerIndex == player.PlayerIndex && m.gbidPortraitFrame == frame);
+        var initialFrame = Saved()[3];
+        ok &= Scenarios.Expect(bot.Client.Inbox.OfType<NewPlayerMessage>().Any(m => m.PlayerIndex == player.PlayerIndex) &&
+                bot.Client.Inbox.OfType<NewPlayerMessage>().Where(m => m.PlayerIndex == player.PlayerIndex).All(m => m.snoActorPortrait == -1),
+            "NewPlayerMessage leaves snoActorPortrait at -1 (the client's default face)");
+        ok &= Scenarios.Expect(FrameTrickle(null, initialFrame), $"the hero's reveal trickle carries its portrait frame {initialFrame}");
+
         for (var slot = 1; slot <= 4; slot++)
         {
             var gbid = ItemGenerator.Items.Keys.FirstOrDefault(g => Player.CosmeticSlot(g) == slot && (slot != 3 || Player.CosmeticPetActor(g) != 0));
@@ -222,13 +233,18 @@ internal static class UiActionChecks
                 ok &= Scenarios.Expect(attribute.EncodingType == GameAttributeEncoding.Int && s.WaitUntil(() => PlayerAttribute(bot, mark, attribute, gbid), Wait),
                     $"slot {slot}: the hero's {attribute.Name} is sent as the int {gbid}");
             }
+            if (slot == 4)
+                ok &= Scenarios.Expect(s.WaitUntil(() => FrameTrickle(mark, gbid), Wait),
+                    $"slot 4: a trickle gives the HUD portrait the frame {gbid}");
         }
 
         var before = Saved();
+        var frameOff = bot.Client.MarkInbox();
         bot.Client.Send(new IntDataMessage(Opcodes.RemoveCosmeticMessage) { Field0 = 1 });
         bot.Client.Send(new IntDataMessage(Opcodes.RemoveCosmeticMessage) { Field0 = 4 });
         ok &= Scenarios.Expect(s.WaitUntil(() => Saved() is var c && c[0] == -1 && c[3] == -1 && c[1] == before[1] && c[2] == before[2], Wait),
             $"removing the wings and the frame takes off only those ({string.Join(",", Saved())})");
+        ok &= Scenarios.Expect(s.WaitUntil(() => FrameTrickle(frameOff, -1), Wait), "removing the frame sends a trickle with frame -1");
         var off = bot.Client.MarkInbox();
         bot.Client.Send(new IntDataMessage(Opcodes.RemoveCosmeticMessage) { Field0 = 3 });
         return ok & Scenarios.Expect(s.WaitUntil(() => Saved()[2] == -1 && !CosmeticPets(player).Any() && PlayerAttribute(bot, off, GameAttributes.Current_Cosmetic_Pet, -1), Wait),

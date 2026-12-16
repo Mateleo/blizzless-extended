@@ -486,6 +486,9 @@ namespace DiIiS_NA.LoginServer.Toons
 					else
 						dbGAcc.ParagonLevel = value;
 					DBSessions.SessionUpdate(dbGAcc);
+					foreach (var sibling in GameAccount.Toons)
+						if (sibling != this && sibling.IsHardcore == IsHardcore)
+							sibling.ParagonLevelChanged = true;
 				}
 			}
 		}
@@ -663,6 +666,26 @@ namespace DiIiS_NA.LoginServer.Toons
 						dbGa.TotalBounties = value;
 					}
 
+					DBSessions.SessionUpdate(dbGa);
+				}
+			}
+		}
+
+		/// <summary>
+		/// Nephalem and Greater Rifts completed (total for account)
+		/// </summary>
+		public int TotalRifts
+		{
+			get => IsHardcore ? GameAccount.DBGameAccount.TotalRiftsHardcore : GameAccount.DBGameAccount.TotalRifts;
+			set
+			{
+				var dbGa = GameAccount.DBGameAccount;
+				lock (dbGa)
+				{
+					if (IsHardcore)
+						dbGa.TotalRiftsHardcore = value;
+					else
+						dbGa.TotalRifts = value;
 					DBSessions.SessionUpdate(dbGa);
 				}
 			}
@@ -1311,6 +1334,7 @@ namespace DiIiS_NA.LoginServer.Toons
 		{
 			ParagonLevel++;
 			GameAccount.ChangedFields.SetIntPresenceFieldValue(HeroParagonLevelField);
+			GameAccount.NotifyUpdate();
 		}
 
 		private readonly List<int> _allQuests = new()

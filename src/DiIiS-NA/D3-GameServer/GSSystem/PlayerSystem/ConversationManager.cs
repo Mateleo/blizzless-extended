@@ -434,6 +434,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						plr.InGameClient.BnetClient.Account.GameAccount.Platinum += 5;
 						plr.UpdateExp(xp);
 						plr.Inventory.AddGoldAmount(gold);
+						plr.Toon.TotalRifts++;
 
 					}
 					else
@@ -475,6 +476,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						// the reward screen above shows this gold and bonus experience: grant both (the experience was missing)
 						plr.Inventory.AddGoldAmount(1000 * plr.Level);
 						plr.UpdateExp(10000 * plr.Level);
+						plr.Toon.TotalRifts++;
 
 						plr.GrantCriteria(74987243379080);
 						if (plr.InGameClient.Game.Difficulty >= 2)

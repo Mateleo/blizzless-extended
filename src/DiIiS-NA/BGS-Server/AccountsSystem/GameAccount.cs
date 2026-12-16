@@ -172,6 +172,7 @@ public class GameAccount : PersistentRPCObject
     public void EnterGameSession(GamesSystem.GameDescriptor game)
     {
         CurrentGameSession = game;
+        ScreenStatus = ScreenStatus.CreateBuilder().SetScreen(0).SetStatus(0).Build();
         UpdateGameSessionPresence();
     }
 
@@ -179,6 +180,7 @@ public class GameAccount : PersistentRPCObject
     {
         if (CurrentGameSession == null || CurrentGameSession.DynamicId != gameId) return;
         CurrentGameSession = null;
+        ScreenStatus = ScreenStatus.CreateBuilder().SetScreen(1).SetStatus(0).Build();
         UpdateGameSessionPresence();
     }
 
@@ -989,7 +991,7 @@ public class GameAccount : PersistentRPCObject
                 .AddSeasons(1)
                 .SetNumFallenHeroes(fallenCount)
                 .SetBountiesCompleted((uint)dbGAcc.TotalBounties) // Executed orders
-                .SetLootRunsCompleted(0) // Closed by the Nephalemic Portals
+                .SetLootRunsCompleted((uint)dbGAcc.TotalRifts) // Closed by the Nephalemic Portals
                 .SetPvpWins(0)
                 .SetPvpTakedowns(0)
                 .SetPvpDamage(0)
@@ -1599,6 +1601,10 @@ public class GameAccount : PersistentRPCObject
                 else if (queryKey.Group == 3 && queryKey.Field == 7) //highest difficulty
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue(9).Build());
+                }
+                else if (queryKey.Group == 3 && queryKey.Field == 8) // Hero's paragon level
+                {
+                    field.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue(CurrentToon.ParagonLevel).Build());
                 }
                 else if (queryKey.Group == 4 && queryKey.Field == 1) // Channel ID if the client is online
                 {

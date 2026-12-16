@@ -41,6 +41,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int HardTotalBloodShards { get; set; }
 		public virtual int TotalBounties { get; set; }
 		public virtual int TotalBountiesHardcore { get; set; }
+		public virtual int TotalRifts { get; set; }
+		public virtual int TotalRiftsHardcore { get; set; }
 		public virtual ulong PvPTotalKilled { get; set; }
 		public virtual ulong HardPvPTotalKilled { get; set; }
 		public virtual ulong PvPTotalWins { get; set; }

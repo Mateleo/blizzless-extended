@@ -56,7 +56,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 {
                     foreach (var attr in report.AttributeList)
                     {
-                        if (attr.Name == "description" || attr.Name == "complaint_note" || attr.Name == "note")
+                        if (attr.Name.Equals("ComplaintNote", StringComparison.OrdinalIgnoreCase) ||
+                            attr.Name.Equals("description", StringComparison.OrdinalIgnoreCase) ||
+                            attr.Name.Equals("complaint_note", StringComparison.OrdinalIgnoreCase) ||
+                            attr.Name.Equals("note", StringComparison.OrdinalIgnoreCase))
                             note = attr.Value.StringValue ?? "";
                         else if (attr.Value.HasEntityIdValue && targetGa == null)
                             targetGa = GameAccountManager.GetAccountByPersistentID(attr.Value.EntityIdValue.Low)?.DBGameAccount;

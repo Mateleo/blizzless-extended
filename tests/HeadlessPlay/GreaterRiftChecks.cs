@@ -16,6 +16,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 
 namespace HeadlessPlay;
@@ -35,7 +36,16 @@ internal static class GreaterRiftChecks
         var leader = s.Bot0;
         var hub = leader.Player.World;
         var ok = true;
-        void Open(int field) => leader.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = field });
+        // UIRift_OnAccept: Field0 is the zero-based tier, Field1 the Empowered Rift checkbox.
+        void Open(int field, bool empowered = false) =>
+            leader.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = field, Field1 = empowered });
+        // A refused Accept tells the leader why in chat and cancels the client's pending rift (RiftCanceledMessage).
+        bool Refused(GameMessage mark, string reason) => s.WaitUntil(() =>
+        {
+            var after = leader.Client.MessagesAfter(mark).ToArray();
+            return after.OfType<BroadcastTextMessage>().Any(m => m.Field0.Contains(reason)) &&
+                after.Any(m => m.Id == (int)Opcodes.RiftCanceledMessage);
+        }, Wait);
 
         foreach (var bot in s.Bots)
         {
@@ -50,11 +60,26 @@ internal static class GreaterRiftChecks
             townGem = ItemGenerator.Cook(leader.Player, "Unique_Gem_002_x1");
             leader.Player.Inventory.PickUp(townGem);
         }
+        var riftsBefore = s.Bots.Select(b => b.Toon.GameAccount.DBGameAccount.TotalRifts).ToArray();
         leader.Toon.GameAccount.BigPortalKey = size == 1 ? 0 : 1;
+        var mark = leader.Client.MarkInbox();
         Open(tier - 1);
         ok &= Scenarios.Expect(!s.WaitUntil(() => game.ActiveNephalemPortal, TimeSpan.FromMilliseconds(400)) &&
             leader.Toon.GameAccount.BigPortalKey == size - 1, $"{label} rejects a missing key without charging anyone");
+        ok &= Scenarios.Expect(Refused(mark, "Keystone"), $"{label} the leader is told a keystone is missing and the rift is canceled");
         foreach (var bot in s.Bots) bot.Toon.GameAccount.BigPortalKey = 1;
+        if (size > 1)
+        {
+            // Real client: Accept with a party member under 70 did nothing at all.
+            var low = s.Bots[1].Player;
+            var level = typeof(Player).GetProperty(nameof(Player.Level))!;
+            level.SetValue(low, 69);
+            mark = leader.Client.MarkInbox();
+            Open(tier - 1);
+            ok &= Scenarios.Expect(Refused(mark, "level 70") && !game.ActiveNephalemPortal &&
+                s.Bots.All(b => b.Toon.GameAccount.BigPortalKey == 1), $"{label} a party member under 70 is reported in chat");
+            level.SetValue(low, 70);
+        }
         var rows = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][380479].Data).TieredLootRunLevelTables;
         var row = rows[tier - 1];
         if (empower)
@@ -65,13 +90,21 @@ internal static class GreaterRiftChecks
                     var drops = LootManager.GreaterRiftLoot(t, rows[t - 1]).ToList();
                     return drops.Count == Math.Min(12, 3 + t / 10) && drops.Count(q => q >= 9) >= drops.Count - 2;
                 }), "guardian gear caps at 12 and ancient eligibility follows the tier table");
+            mark = leader.Client.MarkInbox();
             Open(13);
             ok &= Scenarios.Expect(!s.WaitUntil(() => game.ActiveNephalemPortal, TimeSpan.FromMilliseconds(400)) &&
                 leader.Toon.GameAccount.BigPortalKey == 1, "locked GR14 refused without spending a key");
+            ok &= Scenarios.Expect(Refused(mark, "not unlocked"), "locked GR14: the leader is told why");
+            if (leader.Player.Inventory.GetGoldAmount() < (int)row.EmpowerCost)
+            {
+                mark = leader.Client.MarkInbox();
+                Open(tier - 1, true);
+                ok &= Scenarios.Expect(Refused(mark, "Not enough gold") && !game.ActiveNephalemPortal, "an Empowered rift without the gold is refused in chat");
+            }
             leader.Player.Inventory.AddGoldAmount((int)row.EmpowerCost);
         }
         var gold = leader.Player.Inventory.GetGoldAmount();
-        Open((tier - 1) | (empower ? 1 << 30 : 0));
+        Open(tier - 1, empower);
         foreach (var bot in s.Bots)
             if (!RiftPartyChecks.Enter(s, bot, ActorSno._x1_openworld_tiered_rifts_portal, label)) return false;
         var rift = leader.Player.World;
@@ -171,6 +204,11 @@ internal static class GreaterRiftChecks
                 p.Attributes[GameAttributes.Highest_Unlocked_Rift_Level] == (expired ? 13 : tier + 3) &&
                 p.Attributes[GameAttributes.Jewel_Upgrades_Max] == 0,
                 $"{label} bot{bot.Index} screen success={info?.Success}, paid {p.Inventory.GetGoldAmount() - initialGold} gold, {earned} XP");
+            // The profile's "Nephalem Rifts Completed" (LootRunsCompleted) counts each rift Orek closes.
+            var rifts = DBSessions.SessionGet<DBGameAccount>(bot.Toon.GameAccount.PersistentID)?.TotalRifts;
+            var profile = bot.Toon.GameAccount.Profile.LootRunsCompleted;
+            ok &= Scenarios.Expect(rifts == riftsBefore[bot.Index] + 1 && profile == (uint)rifts,
+                $"{label} bot{bot.Index} rifts completed {riftsBefore[bot.Index]} -> {rifts}, profile shows {profile}");
         }
         if (expired)
         {
