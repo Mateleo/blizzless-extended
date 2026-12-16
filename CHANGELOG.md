@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 1.5.0](#patch-150)** (in progress): the level-70 endgame (Greater Rifts, Urshi's odds, Paragon, every Torment level), the armory and appearance tabs, a fuller battle.net side, and no more pauses when a new level loads.
+- **[Patch 1.5.0](#patch-150)**: the level-70 endgame (Greater Rifts, Urshi's odds, Paragon, every Torment level), the armory and appearance tabs, a fuller battle.net side, and no more pauses when a new level loads.
 - **[Patch 1.4.0](#patch-140)**: rifts that can always be finished, solo or in a party, Kadala, the Mystic and Urshi fixed, and a server that starts three times faster on half the memory.
 - **[Patch 1.3.0](#patch-130)**: trade with your party, real numbers on the character sheet and hero profile, armor that protects, and the Skeleton King in Adventure Mode.
 - **[Patch 1.2.0](#patch-120)**: parties, friends and menus work natively, and Act I leads into Act II.
@@ -20,9 +20,9 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 1.5.0
 
-*In progress, not tagged yet.*
+*December 16, 2026*
 
-The level-70 endgame, the client buttons that did nothing, and a smoother server. Every change has a headless bot check; the gate is now 50 scenarios.
+The level-70 endgame, the client buttons that did nothing, and a smoother server. Every change has a headless bot check, and the endgame was played on two real 2.8.0 clients.
 
 ## Greater Rifts and the Endgame
 
@@ -80,6 +80,13 @@ The level-70 endgame, the client buttons that did nothing, and a smoother server
 - The CascLib read-only patch from upstream also applies on Linux.
 - GM commands: `!spawn elite <affix>` spawns an elite pack with that affix; `!powerful` gives a large finite damage (it showed NaN); `!item` drops can be picked up in a party.
 - `d3redeploy` can deploy another server checkout (`D3SRC`) and name the leader's hero (`D3HERO`); `d3off account` commands write to the server's own account database.
+
+## Known Issues
+
+- A Greater Rift's floor shows as "GREATER RIFT FLOOR -1" (#158).
+- After several deaths in a Greater Rift, the revive buttons can stay greyed; leave the game to get out (#157).
+- The extra Urshi attempt of an empowered rift and the profile's rift counts are checked by the bots, not yet on the real client (#167).
+- Recent players and friend notes are lost when the server restarts (#163); hardcore deaths are not saved (#162); season rebirth keeps the gear (#164).
 
 ---
 

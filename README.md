@@ -106,6 +106,7 @@ Each install makes its own login certificate (upstream shipped one shared key th
 | Kanai's Cube | Cow level only | **Reforge, Upgrade Rare, Convert Set, materials** |
 | Kadala | Doesn't gamble | **Gambles at any level** |
 | Rifts | Some maps can't be finished | **Every rift map finishes, solo or in a party** |
+| Endgame | No Greater Rifts, Paragon or Torment scaling | **Greater Rifts with Urshi, Paragon, Normal to Torment XVI** |
 | Legendary gems | Rank lost on relog | **Ranks saved; Legacy of Dreams works** |
 | Parties | Invites, trading and the profile don't work | **Native invites, trading, hero profile and character sheet** |
 | Runtime | .NET 7 (out of support) | **.NET 10** |
