@@ -556,6 +556,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private readonly object _updateLock = new();
 		internal object UpdateLock => _updateLock;
 
+		// Read and reset under UpdateLock. Unlike WorstTickMs this measures only tick actions and
+		// world updates, excluding time waiting for a client or the test harness to release the lock.
+		internal long WorstUpdateWorkMs { get; set; }
+
 		public int MissedTicks = 0;
 		public bool UpdateInProgress = false;
 
@@ -616,6 +620,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 							}
 						}
 						worldsMs = tickWatch.ElapsedMilliseconds - lockAcquiredMs - tickActionsMs;
+						WorstUpdateWorkMs = Math.Max(WorstUpdateWorkMs, tickActionsMs + worldsMs);
 
 						PvPTimer?.Update(_tickCounter);
 						GlobalPvPTimer?.Update(_tickCounter);
