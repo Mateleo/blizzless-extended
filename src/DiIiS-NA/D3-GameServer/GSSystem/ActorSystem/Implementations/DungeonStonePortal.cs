@@ -67,7 +67,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			player.InGameClient.SendMessage(new PortalSpecifierMessage()
 			{
 				ActorID = DynamicID(player),
-				Destination = Destination
+				Destination = World.Game.ClientDestination(Destination)
 			});
 
 			return true;

@@ -4163,7 +4163,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         {
             EnterPosition = Position,
             WorldID = world.GlobalID,
-            WorldSNO = (int)world.SNO,
+            WorldSNO = (int)world.ClientSNO,
             PlayerIndex = PlayerIndex,
             EnterLookUsed = true,
             EnterKnownLookOverrides = new EnterKnownLookOverrides { Field0 = new int[] { -1, -1, -1, -1, -1, -1 } }
