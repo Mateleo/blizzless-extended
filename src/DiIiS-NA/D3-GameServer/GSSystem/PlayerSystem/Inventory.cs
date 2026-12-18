@@ -1219,6 +1219,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			else if (message is EnchantAffixMessage affixMessage) OnEnchantAffixMessage(client, affixMessage);
 			else if (message is TryTransmogItemMessage transmogItemMessage) OnTryTransmogItemMessage(client, transmogItemMessage);
 			else if (message is DyeItemMessage dyeItemMessage) OnDyeItemMessage(client, dyeItemMessage);
+			else if (message is IntDataMessage { Id: (int)Opcodes.ServerChooseEnchantAffix } chooseMessage) OnChooseEnchantAffix(chooseMessage.Field0);
+			else if (message is SimpleMessage { Id: (int)Opcodes.UseIdentifyAllItemMessagge }) IdentifyAll();
+			else if (message is GenericBlobMessage { Id: (int)Opcodes.UnlockedDyesRequestMessage }) SendUnlockedDyes();
+			else if (message is StackPortionMessage { Id: (int)Opcodes.InventoryDropStackPortion } dropPortionMessage) OnDropStackPortion(dropPortionMessage);
 			else if (message is InventoryRepairAllMessage) RepairAll();
 			else if (message is InventoryRepairEquippedMessage) RepairEquipment();
 			else Logger.Warn("Inventory: no handler for {0} (opcode {1}).", message.GetType().Name, message.Id);
@@ -1254,12 +1258,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		private void OnEnchantAffixMessage(GameClient client, EnchantAffixMessage msg)
 		{
-			_equipment.EquipmentChanged = true;
 			List<Affix> ListWithoutNo = new List<Affix>();
 			Affix ReloadAffix = null;
 
 
 			var Item = GetItemByDynId(_owner, (uint)msg.Field0);
+			if (Item == null) return;
 			foreach (var aff in Item.AffixList)
 				if (aff.AffixGbid != msg.GBIDAffixToReroll)
 					ListWithoutNo.Add(aff);
@@ -1344,7 +1348,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				.OrderBy(_ => FastRandom.Instance.Next()) //random order
 				.GroupBy(x => x.AffixFamily1 == -1 ? x.AffixFamily0 : x.AffixFamily1)
 				.Select(x => x.First()) // only one from group
-				.Take(1) // take needed amount
+				.Take(2) // two new properties to choose from, as on live
 				.ToList();
 			if (selectedGroups.Count == 0)
 				if (ReloadAffix.Definition.Name.ToLower().Contains("socket"))
@@ -1352,75 +1356,77 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					selectedGroups = SocketsAffixs
 						.Where(x => x.OverrideLevelReq <= ReloadAffix.Definition.AffixLevelMax) //&& x.AffixLevelMin == ReloadAffix.Definition.AffixLevelMin
 						.OrderBy(_ => FastRandom.Instance.Next())
-						.Take(1)
+						.Take(2)
 						.ToList();
 				}
 				else
 					return;
-			TakeIngredients(enchantGold, enchantIngredients, costScale);
-
-			#region Удаление действующего аффикса
-			// Exactly what the affix added (#148). An item saved before affixes kept their values only has the formulas:
-			// rolling them again gives other values, so take at most what is there rather than going past zero.
-			static float TowardZero(float current, float rolled) =>
-				current == 0 || Math.Sign(current - rolled) == Math.Sign(current) ? current - rolled : 0;
-			if (!ReloadAffix.RemoveFrom(Item))
-			{
-				foreach (var effect in ReloadAffix.Definition.AttributeSpecifier)
-				{
-					//if (def.Name.Contains("Sockets")) Logger.Info("socket affix attribute: {0}, {1}", effect.AttributeId, effect.SNOParam);
-					if (effect.AttributeId > 0)
-					{
-						float result;
-						float minValue;
-						float maxValue;
-
-						if (Item.RandomGenerator == null)
-							Item.RandomGenerator = new ItemRandomHelper(Item.Attributes[GameAttributes.Seed]);
-
-						if (FormulaScript.Evaluate(effect.Formula.ToArray(), Item.RandomGenerator, out result, out minValue, out maxValue))
-						{
-							if (effect.AttributeId == 369) continue; //Durability_Max
-							if (effect.AttributeId == 380) //Sockets
-							{
-								result = Math.Max(result, 1f);
-								if (ReloadAffix.Definition.Name.Contains("Chest"))
-									result = (float)FastRandom.Instance.Next(1, 4);
-								if (ReloadAffix.Definition.Name.Contains("Bracer"))
-									result = (float)FastRandom.Instance.Next(1, 3);
-							}
-
-							if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF)
-							{
-								var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeF;
-								if (effect.SNOParam != -1)
-									Item.Attributes[attr, effect.SNOParam] = TowardZero(Item.Attributes[attr, effect.SNOParam], result);
-								else
-									Item.Attributes[attr] = TowardZero(Item.Attributes[attr], result);
-							}
-							else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeI)
-							{
-								var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeI;
-								if (effect.SNOParam != -1)
-									Item.Attributes[attr, effect.SNOParam] = (int)TowardZero(Item.Attributes[attr, effect.SNOParam], (int)result);
-								else
-									Item.Attributes[attr] = (int)TowardZero(Item.Attributes[attr], (int)result);
-							}
-						}
-					}
-				}
-			}
-			Item.Attributes.BroadcastChangedIfRevealed();
 			#endregion
-
-
-			foreach (var def in selectedGroups)
+			TakeIngredients(enchantGold, enchantIngredients, costScale);
+			// The roll is paid for: the next one costs more even if the player keeps the old property (#18).
+			Item.Attributes[GameAttributes.EnchantedAffixCount] = useCount + 1;
+			if (Item.DBInventory != null)
 			{
-				if (def != null)
+				ItemGenerator.SaveToDB(Item);
+				_owner.World.Game.GameDbSession.SessionUpdate(Item.DBInventory);
+			}
+
+			// As on live, the Mystic offers the old property and the new rolls, and the player picks one: the client
+			// sends its index in this list (ServerChooseEnchantAffix). A choice of -1 is "keep the old property", shown
+			// as the affix being replaced. A new property's values come from its seed, so what is applied is what was
+			// offered (#183).
+			var choices = new List<(AffixTable def, int seed)> { (null, 0) };
+			foreach (var def in selectedGroups.Where(d => d != null))
+				choices.Add((def, FastRandom.Instance.Next()));
+			_pendingEnchant = new PendingEnchant(Item, ReloadAffix, ListWithoutNo, choices, IsUnique);
+			var offered = new EnchantAffixChoice[6];
+			for (int i = 0; i < offered.Length; i++)
+				offered[i] = i < choices.Count
+					? new EnchantAffixChoice { GbId = choices[i].def?.Hash ?? -1, Seed = choices[i].seed }
+					: new EnchantAffixChoice { GbId = -1 };
+			_owner.InGameClient.SendMessage(new EnchantAffixChooseMessage
+			{
+				Field0 = (int)Item.DynamicID(_owner),
+				EnchantAffixChoices = offered,
+				EnchantAffixChoicesCount = choices.Count,
+			});
+		}
+
+		/// <summary>The properties the Mystic offered, which the player has not chosen from yet.</summary>
+		private sealed record PendingEnchant(Item Item, Affix Old, List<Affix> Kept, List<(AffixTable def, int seed)> Choices, bool IsUnique);
+		private PendingEnchant _pendingEnchant;
+
+		/// <summary>
+		/// The player picked one of the offered properties (its index in EnchantAffixChooseMessage's list). Keeping the
+		/// old one changes nothing; a new one replaces it, with the values its seed rolls. The answer names the item
+		/// (ClientChooseEnchantAffix), which the client reselects in the Mystic's window.
+		/// </summary>
+		private void OnChooseEnchantAffix(int index)
+		{
+			var pending = _pendingEnchant;
+			if (pending == null || index < 0 || index >= pending.Choices.Count
+				|| !GetBackPackItems().Contains(pending.Item) && !_equipment.IsItemEquipped(pending.Item)
+				|| !pending.Item.TryGetDynamicID(_owner, out var itemId))
+			{
+				Logger.Warn("Mystic: choice {0} without an offer for an item the hero has.", index);
+				return;
+			}
+			_pendingEnchant = null;
+			var item = pending.Item;
+			var old = pending.Old;
+			var (def, seed) = pending.Choices[index];
+			if (def != null)
+			{
+				_equipment.EquipmentChanged = true;
+				if (item.RandomGenerator == null)
+					item.RandomGenerator = new ItemRandomHelper(item.Attributes[GameAttributes.Seed]);
+				// Exactly what the affix added (#148). An item saved before affixes kept their values only has the formulas:
+				// rolling them again gives other values, so take at most what is there rather than going past zero.
+				static float TowardZero(float current, float rolled) =>
+					current == 0 || Math.Sign(current - rolled) == Math.Sign(current) ? current - rolled : 0;
+				if (!old.RemoveFrom(item))
 				{
-					var valuesBefore = Affix.Snapshot(Item, def);
-					List<float> Scores = new List<float>();
-					foreach (var effect in def.AttributeSpecifier)
+					foreach (var effect in old.Definition.AttributeSpecifier)
 					{
 						//if (def.Name.Contains("Sockets")) Logger.Info("socket affix attribute: {0}, {1}", effect.AttributeId, effect.SNOParam);
 						if (effect.AttributeId > 0)
@@ -1429,89 +1435,123 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							float minValue;
 							float maxValue;
 
-							if (Item.RandomGenerator == null)
-								Item.RandomGenerator = new ItemRandomHelper(Item.Attributes[GameAttributes.Seed]);
-
-							if (FormulaScript.Evaluate(effect.Formula.ToArray(), Item.RandomGenerator, out result, out minValue, out maxValue))
+							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue))
 							{
 								if (effect.AttributeId == 369) continue; //Durability_Max
 								if (effect.AttributeId == 380) //Sockets
 								{
 									result = Math.Max(result, 1f);
-									if (def.Name.Contains("Chest"))
+									if (old.Definition.Name.Contains("Chest"))
 										result = (float)FastRandom.Instance.Next(1, 4);
-									if (def.Name.Contains("Bracer"))
+									if (old.Definition.Name.Contains("Bracer"))
 										result = (float)FastRandom.Instance.Next(1, 3);
 								}
-								float score = (minValue == maxValue ? 0.5f : ((result - minValue) / (maxValue - minValue)));
-								Scores.Add(score);
-								//Logger.Debug("Randomized value for attribute " + GameAttribute.Attributes[effect.AttributeId].Name + "(" + minValue + "," + maxValue + ")" + " is " + result + ", score is " + score);
-								//var tmpAttr = GameAttribute.Attributes[effect.AttributeId];
-								//var attrName = tmpAttr.Name;
-								//
-
 
 								if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF)
 								{
 									var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeF;
 									if (effect.SNOParam != -1)
-										Item.Attributes[attr, effect.SNOParam] += result;
+										item.Attributes[attr, effect.SNOParam] = TowardZero(item.Attributes[attr, effect.SNOParam], result);
 									else
-										Item.Attributes[attr] += result;
+										item.Attributes[attr] = TowardZero(item.Attributes[attr], result);
 								}
 								else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeI)
 								{
 									var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeI;
 									if (effect.SNOParam != -1)
-										Item.Attributes[attr, effect.SNOParam] += (int)result;
+										item.Attributes[attr, effect.SNOParam] = (int)TowardZero(item.Attributes[attr, effect.SNOParam], (int)result);
 									else
-										Item.Attributes[attr] += (int)result;
+										item.Attributes[attr] = (int)TowardZero(item.Attributes[attr], (int)result);
 								}
-								//Logger.Debug("{0} - Str: {1} ({2})", n, result, item.Attributes[GameAttribute.Attributes[effect.AttributeId] as GameAttributeF]);
 							}
 						}
 					}
-					var affix = new Affix(def.Hash);
-					affix.Score = (Scores.Count == 0 ? 0 : Scores.Average());
-					affix.Record(Item, valuesBefore);
-					//Logger.Debug("Affix  " + def.Hash + ", final score is" + affix.Score);
-					Item.AffixList.Clear();
-					foreach (var Aff in ListWithoutNo)
-						Item.AffixList.Add(Aff);
-					Item.AffixList.Add(affix);
+				}
+				item.Attributes.BroadcastChangedIfRevealed();
 
-					if (!IsUnique && !Item.ItemDefinition.Name.Contains("StaffOfCow"))
+				var random = new ItemRandomHelper(seed);
+				var valuesBefore = Affix.Snapshot(item, def);
+				List<float> Scores = new List<float>();
+				foreach (var effect in def.AttributeSpecifier)
+				{
+					//if (def.Name.Contains("Sockets")) Logger.Info("socket affix attribute: {0}, {1}", effect.AttributeId, effect.SNOParam);
+					if (effect.AttributeId > 0)
 					{
-						Item.RareItemName = AffixGenerator.GenerateItemName();
+						float result;
+						float minValue;
+						float maxValue;
+
+						if (FormulaScript.Evaluate(effect.Formula.ToArray(), random, out result, out minValue, out maxValue))
+						{
+							if (effect.AttributeId == 369) continue; //Durability_Max
+							if (effect.AttributeId == 380) //Sockets
+							{
+								result = Math.Max(result, 1f);
+								if (def.Name.Contains("Chest"))
+									result = (float)FastRandom.Instance.Next(1, 4);
+								if (def.Name.Contains("Bracer"))
+									result = (float)FastRandom.Instance.Next(1, 3);
+							}
+							float score = (minValue == maxValue ? 0.5f : ((result - minValue) / (maxValue - minValue)));
+							Scores.Add(score);
+							//Logger.Debug("Randomized value for attribute " + GameAttribute.Attributes[effect.AttributeId].Name + "(" + minValue + "," + maxValue + ")" + " is " + result + ", score is " + score);
+							//var tmpAttr = GameAttribute.Attributes[effect.AttributeId];
+							//var attrName = tmpAttr.Name;
+							//
+
+
+							if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF)
+							{
+								var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeF;
+								if (effect.SNOParam != -1)
+									item.Attributes[attr, effect.SNOParam] += result;
+								else
+									item.Attributes[attr] += result;
+							}
+							else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeI)
+							{
+								var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeI;
+								if (effect.SNOParam != -1)
+									item.Attributes[attr, effect.SNOParam] += (int)result;
+								else
+									item.Attributes[attr] += (int)result;
+							}
+							//Logger.Debug("{0} - Str: {1} ({2})", n, result, item.Attributes[GameAttribute.Attributes[effect.AttributeId] as GameAttributeF]);
+						}
 					}
+				}
+				var affix = new Affix(def.Hash);
+				affix.Score = (Scores.Count == 0 ? 0 : Scores.Average());
+				affix.Record(item, valuesBefore);
+				//Logger.Debug("Affix  " + def.Hash + ", final score is" + affix.Score);
+				// The new property takes the old one's place: the client derives displayed values from the affix order.
+				var slot = item.AffixList.IndexOf(old);
+				item.AffixList.Clear();
+				foreach (var kept in pending.Kept)
+					item.AffixList.Add(kept);
+				item.AffixList.Insert(slot < 0 ? item.AffixList.Count : Math.Min(slot, item.AffixList.Count), affix);
 
-					var affixGbis = new int[Item.AffixList.Count];
-					for (int i = 0; i < Item.AffixList.Count; i++)
-					{
-						affixGbis[i] = Item.AffixList[i].AffixGbid;
-					}
-					_owner.InGameClient.SendMessage(new AffixMessage()
-					{
-						ActorID = Item.DynamicID(_owner),
-						Field1 = (Item.Unidentified ? 0x00000002 : 0x00000001),
-						aAffixGBIDs = affixGbis,
-					});
+				if (!pending.IsUnique && !item.ItemDefinition.Name.Contains("StaffOfCow"))
+					item.RareItemName = AffixGenerator.GenerateItemName();
 
-					//*/
+				_owner.InGameClient.SendMessage(new AffixMessage()
+				{
+					ActorID = itemId,
+					Field1 = (item.Unidentified ? 0x00000002 : 0x00000001),
+					aAffixGBIDs = item.AffixList.Select(a => a.AffixGbid).ToArray(),
+				});
+				item.Attributes.BroadcastChangedIfRevealed();
+				// Inventory reloads from the database on every world change, so the reroll must be saved (#18).
+				if (item.DBInventory != null)
+				{
+					ItemGenerator.SaveToDB(item);
+					_owner.World.Game.GameDbSession.SessionUpdate(item.DBInventory);
 				}
 			}
-			#endregion
-			Item.Attributes[GameAttributes.EnchantedAffixCount] = useCount + 1;
-			Item.Attributes.BroadcastChangedIfRevealed();
-			// Inventory reloads from the database on every world change, so the reroll must be saved (#18).
-			if (Item.DBInventory != null)
-			{
-				ItemGenerator.SaveToDB(Item);
-				_owner.World.Game.GameDbSession.SessionUpdate(Item.DBInventory);
-			}
+			_owner.InGameClient.SendMessage(new ANNDataMessage(Opcodes.ClientChooseEnchantAffix) { ActorID = itemId });
 			_owner.GrantCriteria(74987255495718);
-
 		}
+
 		private void OnTrySalvageAllMessage(TrySalvageAllMessage msg)
 		{
 			int last_item_gbid = 0;
@@ -1710,6 +1750,57 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}), item.Quality >= 9 ? IdentifyWithCastLegendaryPower : IdentifyWithCastPower);
 			_owner.PlayChannelAnimation(idDuration);
 		}
+		/// <summary>
+		/// Identifies every unidentified item in the backpack after the identify-all cast: the Book of Cain, and the HUD's
+		/// Identify All button (UseIdentifyAllItemMessagge, #183).
+		/// </summary>
+		public void IdentifyAll()
+		{
+			if (!GetBackPackItems().Any(i => i.Unidentified)) return;
+			int idDuration = 60;
+			_owner.StartCasting(idDuration, new Action(() =>
+			{
+				foreach (var item in GetBackPackItems().Where(i => i.Unidentified).ToList())
+					item.Identify();
+				_owner.PlayEffectGroup(IdentifySuccessEffectGroup);
+			}), IdentifyAllWithCastPower);
+			_owner.PlayChannelAnimation(idDuration);
+		}
+
+		/// <summary>
+		/// The Mystic's dye list asks which dyes are unlocked (UnlockedDyesRequest); every dye is (#183).
+		/// </summary>
+		private void SendUnlockedDyes()
+		{
+			var dyeType = DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("Dye");
+			var dyes = D3.GameMessage.UnlockedDyesData.CreateBuilder();
+			foreach (var gbid in ItemGenerator.Items.Where(d => d.Value.ItemTypesGBID == dyeType).Select(d => d.Key).OrderBy(g => g))
+				dyes.AddDyeGbids(gbid);
+			_owner.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.UnlockedDyesResultsMessage) { Data = dyes.Build().ToByteArray() });
+		}
+
+		/// <summary>
+		/// Dropping part of a stack (InventoryDropStackPortion: the cursor holds a split-off part of the stack and the
+		/// player clicks the ground). The rest stays in the backpack; a portion of the whole stack drops all of it (#183).
+		/// </summary>
+		private void OnDropStackPortion(StackPortionMessage msg)
+		{
+			if (_owner.World == null || _owner.World.IsPvP) return;
+			var stack = GetItemByDynId(_owner, msg.ItemID);
+			if (stack == null || msg.Amount <= 0 || _equipment.IsItemEquipped(stack)) return;
+			var count = stack.Attributes[GameAttributes.ItemStackQuantityLo];
+			if (msg.Amount >= count)
+			{
+				OnInventoryDropItemMessage(new InventoryDropItemMessage { ItemID = msg.ItemID });
+				return;
+			}
+			var dropped = ItemGenerator.CreateItem(_owner, stack.ItemDefinition);
+			if (dropped == null) return;
+			stack.UpdateStackCount(count - (int)msg.Amount);
+			dropped.Attributes[GameAttributes.ItemStackQuantityLo] = (int)msg.Amount;
+			_owner.World.DropItem(_owner, dropped);
+		}
+
 		//*
 		private void OnTrySalvageMessage(TrySalvageMessage msg)
 		{
