@@ -1,8 +1,12 @@
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
+using DiIiS_NA.GameServer.GSSystem.GeneratorsSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
+using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace HeadlessPlay;
@@ -12,6 +16,7 @@ internal static class CampaignNavigation
     const float Cell = 2.5f;
     const int LocalSearchBudget = 18000;
     const int ExtendedSearchBudget = 100000;
+    const int MaxDisplacements = 12;
     static readonly (int X, int Y)[] Neighbors = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
     public static bool Approach(Session session, Bot bot, Vector3D target, float radius) =>
@@ -49,9 +54,19 @@ internal static class CampaignNavigation
 
     public static bool Approach(Session session, Bot bot, Vector3D target, float radius, out string failure)
     {
-        if (WalkRoute(session, bot, target, radius, out failure, out var displaced)) return true;
-        // Combat can move a living hero off the planned line. Replan once from the actual position.
-        return displaced && WalkRoute(session, bot, target, radius, out failure, out _);
+        // Combat can move a living hero off the planned line, several times in a row: each member of a Vortex pack
+        // pulls on its own cooldown (#159). Replan from the actual position every time; only a hero that is still
+        // being moved after MaxDisplacements gives up. A move that is refused in place is not retried.
+        for (var displacements = 0; ; displacements++)
+        {
+            if (WalkRoute(session, bot, target, radius, out failure, out var displaced)) return true;
+            if (!displaced) return false;
+            if (displacements == MaxDisplacements)
+            {
+                failure = $"displaced {displacements + 1} times; last: {failure}";
+                return false;
+            }
+        }
     }
 
     static bool WalkRoute(Session session, Bot bot, Vector3D target, float radius, out string failure, out bool displaced)
@@ -96,7 +111,7 @@ internal static class CampaignNavigation
                     MovementHelpers.GetDistance(before, player.Position) > Cell;
                 failure = $"movement from {before} to {point} was not applied (connected={bot.Client.Connected}, dead={player.Dead}, " +
                     $"world={player.World?.SNO}, betweenWorlds={player.BetweenWorlds}, at={player.Position})";
-                if (displaced) Log.Info($"{bot.Name} was displaced during a walk at {session.Game.CurrentQuest}/{session.Game.CurrentStep}: {failure}");
+                if (displaced) Log.Info($"{bot.Name} was displaced during a walk at {session.Game.CurrentQuest}/{session.Game.CurrentStep}: {failure}{ElitesNear(player)}");
                 return false;
             }
             var applied = DateTime.UtcNow - sent;
@@ -107,6 +122,15 @@ internal static class CampaignNavigation
             return true;
         failure = $"bot did not finish the approach (dead={player.Dead}, world={player.World?.SNO}, at={player.Position})";
         return false;
+    }
+
+    /// <summary>Diagnostics: the elites that may have moved a hero, with their affixes and distance.</summary>
+    static string ElitesNear(Player player)
+    {
+        var elites = player.GetActorsInRange(60f).OfType<Monster>().Where(m => !m.Dead && m.AffixList.Count > 0)
+            .Select(m => $"{m.SNO} [{string.Join(", ", m.AffixList.Select(a => MonsterAffixGenerator.FindAffix(a.AffixGbid)?.Name ?? a.AffixGbid.ToString()))}] {MovementHelpers.GetDistance(m.Position, player.Position):0} yd")
+            .ToArray();
+        return elites.Length == 0 ? "; no elites near" : $"; elites near: {string.Join("; ", elites)}";
     }
 
     /// <summary>Diagnostics: the walkable cells joined to a point, flood-filled up to a budget.</summary>
