@@ -64,6 +64,7 @@ public static class Scenarios
         ["riftparty"] = RiftPartyChecks.Run,
         ["riftfloors"] = RiftFloorChecks.Run,
         ["westmgate"] = WestmarchGateChecks.Run,
+        ["scriptdoors"] = ScriptDoorChecks.Run,
         ["genstall"] = GenerationStallChecks.Run,
         ["pilotreach"] = PilotReachChecks.Run,
         ["afk"] = AfkChecks.Run,
