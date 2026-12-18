@@ -1674,6 +1674,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     client.BnetClient, Google.ProtocolBuffers.ByteString.CopyFrom(achievementsRequest.Data)).ToByteArray()
             });
         else if (message is UpdateBannerMessage updateBanner) UpdateBanner(updateBanner.Data);
+        else if (message is ANNDataMessage { Id: (int)Opcodes.NPCTalkRequestMessage } npcTalk) OnNpcPortrait(npcTalk.ActorID, false);
+        else if (message is ANNDataMessage { Id: (int)Opcodes.NPCVendorRequestMessage } npcShop) OnNpcPortrait(npcShop.ActorID, true);
+        else if (message is ANNDataMessage { Id: (int)Opcodes.TryPortraitDropMessage } portraitDrop) PlayerTrade.RequestFromPortrait(this, portraitDrop.ActorID);
+        else if (message is HelperDetachMessage helperDetach) DismissHelper(helperDetach.annHelper);
+        else if (message is SNODataMessage { Id: (int)Opcodes.ActTransitionRequestMessagge } actTravel) OnActTransitionRequest(actTravel.Field0);
+        else if (message is SNODataMessage { Id: (int)Opcodes.GameEndRequestMessageg }) OnGameEndRequest();
+        else if (message is SNODataMessage { Id: (int)Opcodes.SummonVanityPet } vanityPet) OnSummonVanityPet(vanityPet.Field0);
+        else if (message is BoolDataMessage { Id: (int)Opcodes.RequestSoftPauseStateChangeMessage } softPause) InGameClient.Game.SoftPause(this, softPause.Field0);
         else if (Armory.Consume(message)) { }
         else Logger.Warn("Player {0}: no handler for {1} (opcode {2}).", Toon?.Name, message.GetType().Name, message.Id);
     }
@@ -3295,11 +3303,109 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     }
 
     //*
+    /// <summary>
+    /// The NPC portrait in a conversation (opcodes 164, 165): Talk opens the NPC's menu or conversation as clicking the
+    /// NPC does, and the shop button of a vendor's menu opens its shop. Only an NPC the hero stands near (#184).
+    /// </summary>
+    private void OnNpcPortrait(uint dynamicId, bool shop)
+    {
+        var actor = World?.GetActorByGlobalId(World.GetGlobalId(this, dynamicId));
+        if (actor is not InteractiveNPC npc || npc.World != World || npc.Dead ||
+            PowerSystem.PowerMath.Distance2D(Position, npc.Position) > NpcPortraitRange)
+        {
+            Logger.Debug("NpcPortrait: {0} has no NPC {1} in reach.", Toon?.Name, dynamicId);
+            return;
+        }
+        LastActionTick = World.Game.TickCounter;
+        if (!shop)
+            npc.OnTargeted(this, new TargetMessage { TargetID = npc.GlobalID });
+        else if (npc is Vendor vendor)
+        {
+            SelectedNPC = vendor;
+            vendor.OpenShop(this);
+        }
+        else
+            Logger.Debug("NpcPortrait: {0} asked for the shop of {1}, which sells nothing.", Toon?.Name, npc.Name);
+    }
+
+    /// <summary>How far from an NPC its portrait still talks and sells (the client shows it for nearby NPCs).</summary>
+    private const float NpcPortraitRange = 60f;
+
+    /// <summary>The act an NPC menu's travel entry names: an act id (0, 100 ... 400), the act's number (1 ... 5) or its first world.</summary>
+    private static int CampaignActOf(int sno)
+    {
+        if (sno is 0 or 100 or 200 or 300 or 400) return sno;
+        if (sno is >= 1 and <= 5) return (sno - 1) * 100;
+        return (WorldSno)sno switch
+        {
+            WorldSno.trout_town => 0,
+            WorldSno.caout_refugeecamp => 100,
+            WorldSno.a3dun_hub_keep => 200,
+            WorldSno.a4dun_heaven_hub_keep => 300,
+            WorldSno.x1_westmarch_hub => 400,
+            _ => -1
+        };
+    }
+
+    /// <summary>
+    /// Travel to another act from an NPC's menu (opcode 404, "ActSwitchConfirm"): the party guide (or a lone hero)
+    /// restarts the campaign at that act's first quest, as finishing the previous act does (#184).
+    /// </summary>
+    private void OnActTransitionRequest(int sno)
+    {
+        var game = World?.Game;
+        var act = CampaignActOf(sno);
+        if (game == null || act < 0 || game.PvP || game.CurrentAct is 3000 or -1 || act == game.CurrentAct)
+        {
+            Logger.Debug("ActTransition: {0} cannot travel to {1} (act {2}, now {3}).", Toon?.Name, sno, act, game?.CurrentAct);
+            return;
+        }
+        if (game.Players.Count > 1 && game.Votes.Guide != this)
+        {
+            Logger.Debug("ActTransition: {0} is not the party guide.", Toon?.Name);
+            return;
+        }
+        Logger.Info("{0} travels to act {1}.", Toon?.Name, act);
+        game.ChangeAct(act);
+    }
+
+    /// <summary>The NPC menu's "end game" (opcode 403): this hero goes back to the menus; the others stay.</summary>
+    private void OnGameEndRequest() => InGameClient?.SendMessage(new QuitGameMessage { Reason = QuitGameMessage.LeftGame });
+
+    /// <summary>
+    /// "Summon vanity pet" (opcode 478) names the pet's actor: the worn pet comes back to the hero's side, so a pet
+    /// left behind or stuck is never lost. Any other actor is no pet of this hero's and is ignored (#184).
+    /// </summary>
+    private void OnSummonVanityPet(int sno)
+    {
+        var petActor = CosmeticPetActor(Toon.Cosmetic3);
+        if (World == null || petActor == 0 || (int)petActor != sno)
+        {
+            Logger.Debug("SummonVanityPet: {0} does not wear the pet {1}.", Toon?.Name, sno);
+            return;
+        }
+        var pet = Followers.Keys.Select(World.GetActorByGlobalId).OfType<CosmeticPet>().FirstOrDefault();
+        if (pet != null) DestroyFollowerById(pet.GlobalID);
+        new CosmeticPet(World, this, petActor).EnterWorld(Position);
+    }
+
+    /// <summary>Dismiss a helper (opcode 109): a hireling is sent away, a summoned follower goes away; the cosmetic pet stays.</summary>
+    private void DismissHelper(uint dynamicId)
+    {
+        var helper = World?.GetActorByGlobalId(World.GetGlobalId(this, dynamicId));
+        if (helper == null || helper is CosmeticPet) return;
+        if (helper is Hireling hireling && hireling == ActiveHireling)
+            ActiveHireling = null;
+        else if (Followers.ContainsKey(helper.GlobalID))
+            DestroyFollowerById(helper.GlobalID);
+    }
+
     private void OnHirelingDismiss(GameClient client, PetAwayMessage message)
     {
         Logger.MethodTrace(message.ActorID.ToString());
         var petId = World.GetGlobalId(this, message.ActorID);
         var pet = World.GetActorByGlobalId(petId);
+        if (pet == null) return;
         if (pet is Hireling)
             ActiveHireling = null;
         else
