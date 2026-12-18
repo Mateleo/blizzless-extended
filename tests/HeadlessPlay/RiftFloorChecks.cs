@@ -3,6 +3,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 
@@ -30,6 +31,39 @@ internal static class RiftFloorChecks
         _ => null,
     };
 
+    /// <summary>
+    /// The client numbers a rift floor by its world ("GREATER RIFT FLOOR 1" is X1_LR_Level_01, any other world is -1),
+    /// and takes the tileset from the reveal's source world (#158). Checks what <paramref name="bot"/> was told about
+    /// the floor it stands on, since <paramref name="mark"/>.
+    /// </summary>
+    internal static bool FloorTold(Session s, Bot bot, GameMessage mark, WorldSno level, string what)
+    {
+        var world = bot.Player.World;
+        RevealWorldMessage reveal = null;
+        EnterWorldMessage enter = null;
+        s.WaitUntil(() =>
+        {
+            var after = bot.Client.MessagesAfter(mark).ToArray();
+            reveal = after.OfType<RevealWorldMessage>().LastOrDefault(m => m.WorldID == world.GlobalID);
+            enter = after.OfType<EnterWorldMessage>().LastOrDefault(m => m.WorldID == world.GlobalID);
+            return reveal != null && enter != null;
+        }, TimeSpan.FromSeconds(5));
+        return Scenarios.Expect(reveal?.WorldSNO == (int)level && enter?.WorldSNO == (int)level &&
+                reveal.snoDungeonFinderSourceWorld == (int)world.SNO,
+            $"{what}: the client is told {world.SNO} is {level} (revealed as {(WorldSno?)reveal?.WorldSNO} from {(WorldSno?)reveal?.snoDungeonFinderSourceWorld}, entered as {(WorldSno?)enter?.WorldSNO})");
+    }
+
+    /// <summary>The world the portal's label on the client leads to, since <paramref name="mark"/>.</summary>
+    internal static bool PortalTold(Session s, Bot bot, GameMessage mark, Actor portal, WorldSno level, string what)
+    {
+        PortalSpecifierMessage told = null;
+        s.WaitUntil(() => (told = portal.TryGetDynamicID(bot.Player, out var id)
+            ? bot.Client.MessagesAfter(mark).OfType<PortalSpecifierMessage>().LastOrDefault(m => m.ActorID == id) : null) != null,
+            TimeSpan.FromSeconds(5));
+        return Scenarios.Expect(told?.Destination.WorldSNO == (int)level,
+            $"{what}: the client is told it leads to {level} ({(WorldSno?)told?.Destination.WorldSNO})");
+    }
+
     public static bool Run(Options o)
     {
         var ok = true;
@@ -39,6 +73,7 @@ internal static class RiftFloorChecks
             using var s = new Session(o, toons, act: 3000);
             s.JoinAll(TimeSpan.FromSeconds(90));
             var errors = BotLogTarget.ErrorCount;
+            var mark = s.Bots[0].Client.MarkInbox();
             Player.NextRiftFirstFloor = first;
             s.Bots[0].Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = -1, Field1 = false });
             if (!Scenarios.Expect(s.WaitUntil(() => s.Game.WorldOfPortalNephalem == first, TimeSpan.FromSeconds(20)),
@@ -51,6 +86,8 @@ internal static class RiftFloorChecks
             var town = s.Bots[0].Player.World;
             ok &= Scenarios.Expect(s.WaitUntil(() => town.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal).Any(p => p.Visible),
                 TimeSpan.FromSeconds(20)), $"{first}: the town rift portal opened");
+            if (town.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal).FirstOrDefault(p => p.Visible) is { } townPortal)
+                ok &= PortalTold(s, s.Bots[0], mark, townPortal, WorldSno.x1_lr_level_01, $"{first}: the town rift portal");
             var world = s.Game.GetWorld(first);
             var second = WorldSno.__NONE;
             ResolvedPortalDestination way = null;
@@ -76,6 +113,13 @@ internal static class RiftFloorChecks
                 s.WaitUntil(() => bot.Player.World == world && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
                 Thread.Sleep(1500);
                 shown = exitActor.Visible;
+                ok &= FloorTold(s, bot, mark, WorldSno.x1_lr_level_01, $"{first}: floor 1");
+                ok &= PortalTold(s, bot, mark, exitActor, WorldSno.x1_lr_level_02, $"{first}: the way to the second floor");
+                var floor2 = s.Game.GetWorld(second);
+                lock (UpdateLock.GetValue(s.Game)!)
+                    bot.Player.ChangeWorld(floor2, floor2.GetStartingPointById(Player.RiftEntryPoint(floor2)));
+                s.WaitUntil(() => bot.Player.World == floor2 && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
+                ok &= FloorTold(s, bot, mark, WorldSno.x1_lr_level_02, $"{first}: floor 2");
             }
             ok &= Scenarios.Expect(shown, $"{first}: the way to the second floor is shown (not hidden behind a door)");
             var campaign = world.Actors.Values.Count(a => a.SNO == ActorSno._x1_pand_hexmaze_en_eirenavo);

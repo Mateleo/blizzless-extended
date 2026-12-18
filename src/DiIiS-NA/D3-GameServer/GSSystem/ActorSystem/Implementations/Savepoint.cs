@@ -39,7 +39,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					snoLevelArea = SNOLevelArea,//102362,
 				});
 
-				player.SavePointData = new SavePointData() { snoWorld = (int)World.SNO, SavepointId = SavepointId };
+				player.SavePointData = new SavePointData() { snoWorld = (int)World.ClientSNO, SavepointId = SavepointId };
 				player.UpdateHeroState();
 				player.CheckPointPosition = _position; // This seemed easier than having on Death find the SavePoint based on ID, then getting its location. - DarkLotus
 			}
