@@ -133,6 +133,7 @@ internal static class RiftPartyChecks
                 b.Toon.GameAccount.BigPortalKey = 1;
             }
             s.Bots[0].Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = 1, Field1 = false });
+            ok &= PartyVoteChecks.AcceptInvitations(s);
             foreach (var bot in s.Bots)
                 if (!Enter(s, bot, ActorSno._x1_openworld_tiered_rifts_portal, "greater rift"))
                     return false;

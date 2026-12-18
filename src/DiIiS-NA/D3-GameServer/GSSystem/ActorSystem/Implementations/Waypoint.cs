@@ -178,7 +178,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						TeamWins = new[] { 0x0, 0x0 }, //TeamWins
 						TeamScore = new[] { 0x0, 0x0 }, //TeamScore
 						PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
-						PartyGuideHeroId = 0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)player.InGameClient.Game.Players.Values.First().Toon.PersistentID }
+						PartyGuideHeroId = World.Game.Votes.GuideHeroId,
 						TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 }, //TiredRiftPaticipatingHeroID
 
 					}

@@ -229,16 +229,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (Encounter == 0) return;
 			//if (this.World.Game.CurrentEncounter.activated) return;
 
-			World.Game.CurrentEncounter.Activated = true;
-			World.Game.CurrentEncounter.SnoId = Encounter;
-			World.Game.ResetBossVote();
-
-			foreach (Player plr in World.Game.Players.Values)
-				plr.InGameClient.SendMessage(new BossEncounterMessage(Opcodes.BossJoinEncounterMessage)
-				{
-					PlayerIndex = plr.PlayerIndex,
-					snoEncounter = Encounter
-				});
+			World.Game.OfferBossEncounter(Encounter, player);
 		}
 	}
 }

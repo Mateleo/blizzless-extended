@@ -108,15 +108,16 @@ internal static class VendorChecks
 
         void Offer()
         {
-            game.CurrentEncounter.Activated = true;
-            game.CurrentEncounter.SnoId = leoric;
-            game.ResetBossVote();
+            lock (RiftPartyChecks.UpdateLock.GetValue(game)!) game.OfferBossEncounter(leoric, yes.Player);
         }
 
         Offer();
+        bool Asked(Bot bot, Opcodes how) => s.WaitUntil(() => bot.Client.Inbox.Any(m => m.Id == (int)how), TimeSpan.FromSeconds(5));
+        var asked = Scenarios.Expect(Asked(yes, Opcodes.BossStartEncounterMessage) && Asked(no, Opcodes.BossJoinEncounterMessage),
+            "the player at the portal is asked to start the fight, the other to join it");
         var mark = yes.Client.MarkInbox();
-        yes.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossJoinAcceptMessage });
-        yes.Client.Send(new SimpleMessage(Opcodes.BossJoinDeclinedMessage)); // the client sends this after an accept too
+        yes.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossStartAcceptMessage });
+        yes.Client.Send(new SimpleMessage(Opcodes.BossStartDeclinedMessage)); // the client sends this after an accept too
         no.Client.Send(new SimpleMessage(Opcodes.BossJoinDeclinedMessage));
         var mask = 1 << no.Player.PlayerIndex;
         var ok = Scenarios.Expect(s.WaitUntil(() => yes.Client.MessagesAfter(mark).OfType<IntDataMessage>()
@@ -126,6 +127,17 @@ internal static class VendorChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => yes.Player.World?.SNO == WorldSno.a1trdun_king_level08, TimeSpan.FromSeconds(15)),
             $"Continue takes the accepting player to Leoric's crypt ({yes.Player.World?.SNO})");
         ok &= Scenarios.Expect(no.Player.World == start, $"the declining player stays ({no.Player.World?.SNO})");
+
+        // Decline in the start window (299) is an answer too, not a wait for the 60 s to run out.
+        Offer();
+        mark = no.Client.MarkInbox();
+        no.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossJoinAcceptMessage });
+        yes.Client.Send(new SimpleMessage(Opcodes.BossStartDeclinedMessage));
+        ok &= asked & Scenarios.Expect(s.WaitUntil(() => no.Client.MessagesAfter(mark).OfType<IntDataMessage>()
+                .Any(m => m.Id == (int)Opcodes.BossEncounterOneDeclinedMessage && m.Field0 == 1 << yes.Player.PlayerIndex), TimeSpan.FromSeconds(5)),
+            "the starter's decline asks the other player to continue without them");
+        no.Client.Send(new SimpleMessage(Opcodes.BossVoteCancelMessagge));
+        ok &= Scenarios.Expect(s.WaitUntil(() => !game.CurrentEncounter.Activated, TimeSpan.FromSeconds(5)), "Cancel closes the vote");
 
         Offer();
         var marks = s.Bots.Select(b => b.Client.MarkInbox()).ToList();
