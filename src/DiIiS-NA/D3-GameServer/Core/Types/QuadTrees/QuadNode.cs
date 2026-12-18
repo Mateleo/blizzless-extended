@@ -1,10 +1,27 @@
 ﻿using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Drawing;
 
 namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 {
+	/// <summary>
+	/// An object in a <see cref="QuadTree"/>, with the bounds it is indexed under: the object's own can change on
+	/// another thread at any moment, before the tree hears of it.
+	/// </summary>
+	internal sealed class QuadEntry
+	{
+		public readonly WorldObject Object;
+		public RectangleF Bounds;
+		public QuadNode Node;
+
+		public QuadEntry(WorldObject @object, RectangleF bounds)
+		{
+			Object = @object;
+			Bounds = bounds;
+		}
+	}
+
 	public class QuadNode
 	{
 		/// <summary>
@@ -68,9 +85,9 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		}
 
 		/// <summary>
-		/// List of contained objects.
+		/// The contained objects by global id. Guarded by the tree's lock, like the child nodes.
 		/// </summary>
-		public ConcurrentDictionary<uint, WorldObject> ContainedObjects = new ConcurrentDictionary<uint, WorldObject>();
+		internal readonly Dictionary<uint, QuadEntry> ContainedObjects = new();
 
 		/// <summary>
 		/// The bounds for node.

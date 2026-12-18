@@ -19,6 +19,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		public World World { get; set; }
 
 		protected Vector3D _position;
+		private RectangleF _bounds;
+		private readonly object _positionSync = new();
 
 		/// <summary>
 		/// The position of the object.
@@ -28,9 +30,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			get => _position;
 			set
 			{
-				_position = value;
-				if (_position == null) return;
-				Bounds = new RectangleF(Position.X, Position.Y, Size.Width, Size.Height);
+				// Together, so that two threads moving the object can't leave the bounds of one move with the
+				// position of the other (#190). The event is raised outside: it takes the quad-tree's lock.
+				lock (_positionSync)
+				{
+					_position = value;
+					if (value == null) return;
+					_bounds = new RectangleF(value.X, value.Y, Size.Width, Size.Height);
+				}
 				var handler = PositionChanged;
 				if (handler != null) handler(this, EventArgs.Empty);
 			}
@@ -49,7 +56,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		/// <summary>
 		/// Automatically calculated bounds for object used by QuadTree.
 		/// </summary>
-		public RectangleF Bounds { get; private set; }
+		public RectangleF Bounds
+		{
+			get { lock (_positionSync) return _bounds; }
+		}
 
 		/// <summary>
 		/// Scale of the object.
