@@ -54,6 +54,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeySNO TriggeredConversation1 = new TagKeySNO(528129);
 		public static TagKeyInt TriggerDistance = new TagKeyInt(528384); // raven_pecking
 		public static TagKeySNO TriggeredActor = new TagKeySNO(526592);
+		public static TagKeySNO OpenQuestRange = new TagKeySNO(527376); // gate opened by that quest range
 
 		public static TagKeySNO MinimapTexture = new TagKeySNO(548864);
 	}
