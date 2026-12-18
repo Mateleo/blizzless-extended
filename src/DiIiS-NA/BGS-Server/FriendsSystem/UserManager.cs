@@ -24,13 +24,52 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 		private static readonly Dictionary<ulong, HashSet<ulong>> _sessionBlocked = new();
 		private const int MaxRecentPlayers = 50;
 
+		private static readonly HashSet<ulong> _recentLoaded = new();
+		private static long _recentPosition = DateTime.UtcNow.Ticks;
+
+		/// <summary>Forgets the in-memory recent players so they are read from the database again, as after a server restart.</summary>
+		public static void DropRecentPlayersCache()
+		{
+			lock (_stateLock)
+			{
+				_recentPlayers.Clear();
+				_recentLoaded.Clear();
+			}
+		}
+
+		/// <summary>Reads an account's recent players from the database once, newest first. Call under _stateLock.</summary>
+		private static List<bgs.protocol.user_manager.v1.RecentPlayer> RecentListFor(ulong accountId, bool create)
+		{
+			if (!_recentLoaded.Contains(accountId))
+			{
+				try
+				{
+					var loaded = DBSessions.SessionQueryWhere<DBRecentPlayer>(r => r.OwnerId == (long)accountId)
+						.OrderByDescending(r => r.Position)
+						.Take(MaxRecentPlayers)
+						.Select(r => bgs.protocol.user_manager.v1.RecentPlayer.ParseFrom(r.Data))
+						.ToList();
+					if (loaded.Count > 0) _recentPlayers[accountId] = loaded;
+					_recentLoaded.Add(accountId);
+				}
+				catch (Exception e)
+				{
+					Logger.ErrorException(e, "UserManager.RecentListFor()");
+				}
+			}
+			if (_recentPlayers.TryGetValue(accountId, out var list)) return list;
+			if (!create) return null;
+			list = new List<bgs.protocol.user_manager.v1.RecentPlayer>();
+			_recentPlayers[accountId] = list;
+			return list;
+		}
+
 		public static List<bgs.protocol.user_manager.v1.RecentPlayer> GetRecentPlayers(ulong accountId)
 		{
 			lock (_stateLock)
 			{
-				return _recentPlayers.TryGetValue(accountId, out var list)
-					? list.ToList()
-					: new List<bgs.protocol.user_manager.v1.RecentPlayer>();
+				var list = RecentListFor(accountId, false);
+				return list != null ? list.ToList() : new List<bgs.protocol.user_manager.v1.RecentPlayer>();
 			}
 		}
 
@@ -42,11 +81,8 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 
 			lock (_stateLock)
 			{
-				if (!_recentPlayers.TryGetValue(ownerId, out var list))
-				{
-					list = new List<bgs.protocol.user_manager.v1.RecentPlayer>();
-					_recentPlayers[ownerId] = list;
-				}
+				var list = RecentListFor(ownerId, true);
+				var dropped = new List<ulong>();
 				foreach (var player in players)
 				{
 					if (!player.HasEntityId) continue;
@@ -55,7 +91,11 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 					added.Add(player);
 				}
 				if (list.Count > MaxRecentPlayers)
+				{
+					dropped.AddRange(list.Skip(MaxRecentPlayers).Select(p => p.EntityId.Low));
 					list.RemoveRange(MaxRecentPlayers, list.Count - MaxRecentPlayers);
+				}
+				SaveRecentPlayers(ownerId, added, dropped);
 			}
 
 			if (added.Count > 0)
@@ -77,9 +117,11 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 
 			lock (_stateLock)
 			{
-				if (!_recentPlayers.TryGetValue(ownerId, out var list) || list.Count == 0) return;
+				var list = RecentListFor(ownerId, false);
+				if (list == null || list.Count == 0) return;
 				removed = list.ToList();
 				list.Clear();
+				DeleteRecentPlayers(ownerId, null);
 			}
 
 			var notif = bgs.protocol.user_manager.v1.RecentPlayersRemovedNotification.CreateBuilder()
@@ -88,6 +130,42 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			client.MakeTargetedRpc(Instance, (lid) =>
 				bgs.protocol.user_manager.v1.UserManagerListener.CreateStub(client)
 					.OnRecentPlayersRemoved(new HandlerController() { ListenerId = lid }, notif, callback => { }));
+		}
+
+		private static void SaveRecentPlayers(ulong ownerId, IList<bgs.protocol.user_manager.v1.RecentPlayer> added, IList<ulong> dropped)
+		{
+			try
+			{
+				// Re-adding a player moves them to the front: replace the old row. Oldest rows past the cap go too.
+				DeleteRecentPlayers(ownerId, added.Select(p => p.EntityId.Low).Concat(dropped).ToHashSet());
+				foreach (var player in added.Reverse())
+					DBSessions.SessionSave(new DBRecentPlayer
+					{
+						OwnerId = (long)ownerId,
+						TargetId = (long)player.EntityId.Low,
+						Position = ++_recentPosition,
+						Data = player.ToByteArray()
+					});
+			}
+			catch (Exception e)
+			{
+				Logger.ErrorException(e, "UserManager.SaveRecentPlayers()");
+			}
+		}
+
+		/// <summary>Deletes an account's recent-player rows: those of <paramref name="targets"/>, or all when null.</summary>
+		private static void DeleteRecentPlayers(ulong ownerId, ISet<ulong> targets)
+		{
+			try
+			{
+				foreach (var row in DBSessions.SessionQueryWhere<DBRecentPlayer>(r => r.OwnerId == (long)ownerId))
+					if (targets == null || targets.Contains((ulong)row.TargetId))
+						DBSessions.SessionDelete(row);
+			}
+			catch (Exception e)
+			{
+				Logger.ErrorException(e, "UserManager.DeleteRecentPlayers()");
+			}
 		}
 
 		private static Account ResolveTargetAccount(bgs.protocol.EntityId targetId)

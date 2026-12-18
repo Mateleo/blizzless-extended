@@ -508,6 +508,26 @@ internal static class BgsChecks
             ok &= Scenarios.Expect(savedNote == "Best barb",
                 $"FriendService.UpdateFriendState + GetFriendList persists friend_note (got '{savedNote}')");
 
+            // #163: the note lives in the database, so it survives a server restart (memory dropped, next read loads it).
+            FriendManager.DropAttributeCache();
+            GetFriendListResponse listAfterRestart = null;
+            friendSvc.GetFriendList(Ctrl(clientA), GetFriendListRequest.DefaultInstance, r => listAfterRestart = r);
+            var noteAfterRestart = listAfterRestart?.FriendsList.FirstOrDefault(f => f.AccountId.Low == accB.PersistentID)
+                ?.AttributeList.FirstOrDefault(a => a.Name == "friend_note")?.Value.StringValue;
+            ok &= Scenarios.Expect(noteAfterRestart == "Best barb",
+                $"the friend note survives a server restart (got '{noteAfterRestart}')");
+
+            // Editing the note replaces the saved one rather than adding a second.
+            friendSvc.UpdateFriendState(Ctrl(clientA), UpdateFriendStateRequest.CreateBuilder().SetTargetId(accB.BnetEntityId)
+                .AddAttribute(AttributeV1.CreateBuilder().SetName("friend_note").SetValue(VariantV1.CreateBuilder().SetStringValue("Best barb ever")).Build()).Build(), _ => { });
+            FriendManager.DropAttributeCache();
+            listAfterRestart = null;
+            friendSvc.GetFriendList(Ctrl(clientA), GetFriendListRequest.DefaultInstance, r => listAfterRestart = r);
+            var editedAttrs = listAfterRestart?.FriendsList.FirstOrDefault(f => f.AccountId.Low == accB.PersistentID)
+                ?.AttributeList.Where(a => a.Name == "friend_note").ToList();
+            ok &= Scenarios.Expect(editedAttrs != null && editedAttrs.Count == 1 && editedAttrs[0].Value.StringValue == "Best barb ever",
+                $"an edited friend note replaces the saved one across a restart (got {editedAttrs?.Count} notes, '{editedAttrs?.FirstOrDefault()?.Value.StringValue}')");
+
             ViewFriendsResponse viewResp = null;
             friendSvc.ViewFriends(Ctrl(clientA), ViewFriendsRequest.CreateBuilder().SetTargetId(accB.BnetEntityId).Build(), r => viewResp = r);
             ok &= Scenarios.Expect(viewResp != null && viewResp.FriendsList.Any(f => f.AccountId.Low == accA.PersistentID),
@@ -563,11 +583,23 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(umSubAfterAdd != null && umSubAfterAdd.RecentPlayersList.Any(p => p.EntityId.Low == accA.PersistentID),
             "UserManagerService.AddRecentPlayers persists recent players returned by Subscribe");
 
+        // #163: recent players live in the database, so they survive a server restart.
+        UserManager.DropRecentPlayersCache();
+        bgs.protocol.user_manager.v1.SubscribeResponse umSubAfterRestart = null;
+        umSvc.Subscribe(Ctrl(clientB), bgs.protocol.user_manager.v1.SubscribeRequest.CreateBuilder().SetObjectId(301).Build(), r => umSubAfterRestart = r);
+        ok &= Scenarios.Expect(umSubAfterRestart != null && umSubAfterRestart.RecentPlayersList.Any(p => p.EntityId.Low == accA.PersistentID && p.Program == "D3"),
+            "the recent players survive a server restart");
+
         umSvc.ClearRecentPlayers(Ctrl(clientB), ClearRecentPlayersRequest.DefaultInstance, _ => { });
         bgs.protocol.user_manager.v1.SubscribeResponse umSubAfterClear = null;
         umSvc.Subscribe(Ctrl(clientB), bgs.protocol.user_manager.v1.SubscribeRequest.CreateBuilder().SetObjectId(301).Build(), r => umSubAfterClear = r);
         ok &= Scenarios.Expect(umSubAfterClear != null && umSubAfterClear.RecentPlayersCount == 0,
             "UserManagerService.ClearRecentPlayers empties recent players");
+        UserManager.DropRecentPlayersCache();
+        bgs.protocol.user_manager.v1.SubscribeResponse umSubClearedRestart = null;
+        umSvc.Subscribe(Ctrl(clientB), bgs.protocol.user_manager.v1.SubscribeRequest.CreateBuilder().SetObjectId(301).Build(), r => umSubClearedRestart = r);
+        ok &= Scenarios.Expect(umSubClearedRestart != null && umSubClearedRestart.RecentPlayersCount == 0,
+            "cleared recent players stay cleared after a server restart");
 
         umSvc.BlockPlayer(Ctrl(clientB), BlockPlayerRequest.CreateBuilder().SetTargetId(accA.BnetEntityId).Build(), _ => { });
         ok &= Scenarios.Expect(UserManager.IsBlocked(accB, accA.PersistentID),

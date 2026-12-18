@@ -30,11 +30,85 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 
 		private static readonly object _attrLock = new();
 		private static readonly Dictionary<(ulong OwnerId, ulong TargetId), Dictionary<string, bgs.protocol.Attribute>> _friendAttributes = new();
+		private static readonly HashSet<ulong> _attributesLoaded = new();
+
+		/// <summary>Forgets the in-memory friend attributes so they are read from the database again, as after a server restart.</summary>
+		public static void DropAttributeCache()
+		{
+			lock (_attrLock)
+			{
+				_friendAttributes.Clear();
+				_attributesLoaded.Clear();
+			}
+		}
+
+		/// <summary>Loads an account's friend attributes (the friend notes among them) from the database once. Call under _attrLock.</summary>
+		private static void EnsureAttributesLoaded(ulong ownerId)
+		{
+			if (_attributesLoaded.Contains(ownerId)) return;
+			try
+			{
+				foreach (var row in DBSessions.SessionQueryWhere<DBFriendAttribute>(a => a.OwnerId == (long)ownerId))
+				{
+					var key = (ownerId, (ulong)row.TargetId);
+					if (!_friendAttributes.TryGetValue(key, out var map))
+					{
+						map = new Dictionary<string, bgs.protocol.Attribute>();
+						_friendAttributes[key] = map;
+					}
+					map[row.Name] = bgs.protocol.Attribute.ParseFrom(row.Data);
+				}
+				_attributesLoaded.Add(ownerId);
+			}
+			catch (Exception e)
+			{
+				Logger.ErrorException(e, "FriendManager.EnsureAttributesLoaded()");
+			}
+		}
+
+		private static void SaveFriendAttributes(ulong ownerId, ulong targetId, IList<bgs.protocol.Attribute> attributes)
+		{
+			try
+			{
+				var existing = DBSessions.SessionQueryWhere<DBFriendAttribute>(a => a.OwnerId == (long)ownerId && a.TargetId == (long)targetId);
+				foreach (var attr in attributes)
+				{
+					var row = existing.FirstOrDefault(r => r.Name == attr.Name);
+					if (row != null)
+					{
+						row.Data = attr.ToByteArray();
+						DBSessions.SessionUpdate(row);
+					}
+					else
+						DBSessions.SessionSave(new DBFriendAttribute { OwnerId = (long)ownerId, TargetId = (long)targetId, Name = attr.Name, Data = attr.ToByteArray() });
+				}
+			}
+			catch (Exception e)
+			{
+				Logger.ErrorException(e, "FriendManager.SaveFriendAttributes()");
+			}
+		}
+
+		private static void DeleteFriendAttributes(ulong ownerId, ulong targetId)
+		{
+			lock (_attrLock)
+				_friendAttributes.Remove((ownerId, targetId));
+			try
+			{
+				foreach (var row in DBSessions.SessionQueryWhere<DBFriendAttribute>(a => a.OwnerId == (long)ownerId && a.TargetId == (long)targetId))
+					DBSessions.SessionDelete(row);
+			}
+			catch (Exception e)
+			{
+				Logger.ErrorException(e, "FriendManager.DeleteFriendAttributes()");
+			}
+		}
 
 		public static List<bgs.protocol.Attribute> GetFriendAttributes(ulong ownerId, ulong targetId)
 		{
 			lock (_attrLock)
 			{
+				EnsureAttributesLoaded(ownerId);
 				return _friendAttributes.TryGetValue((ownerId, targetId), out var attrs)
 					? attrs.Values.ToList()
 					: new List<bgs.protocol.Attribute>();
@@ -48,6 +122,7 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			List<bgs.protocol.Attribute> updated;
 			lock (_attrLock)
 			{
+				EnsureAttributesLoaded(ownerId);
 				var key = (ownerId, targetAccountId);
 				if (!_friendAttributes.TryGetValue(key, out var map))
 				{
@@ -57,6 +132,7 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 				foreach (var attr in attributes)
 					map[attr.Name] = attr;
 				updated = map.Values.ToList();
+				SaveFriendAttributes(ownerId, targetAccountId, attributes);
 			}
 
 			var friendBuilder = bgs.protocol.friends.v1.Friend.CreateBuilder()
@@ -264,6 +340,8 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			remover.FriendsIds.Remove(removee.PersistentID);
 			removee.FriendsIds.Remove(remover.PersistentID); // #117: the removee could not re-add the remover
 			RemoveFriendshipFromDB(remover, removee);
+			DeleteFriendAttributes(remover.PersistentID, removee.PersistentID); // the note goes with the friendship
+			DeleteFriendAttributes(removee.PersistentID, remover.PersistentID);
 
 			var notifyRemover = bgs.protocol.friends.v1.FriendNotification.CreateBuilder()
 				.SetTarget(removeeAsFriend)
