@@ -163,9 +163,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			SyntheticTilesets.Layout synthetic = null;
 			if (SyntheticTilesets.IsTileset(worldSNO))
 				world.worldData.DynamicWorld = true;
+			// Adventure Mode's Gardens of Hope tiers have no layout data: built from their scenes' grid (#161).
+			var gardenTier = GardensOfHopeTiers.Scenes(worldSNO);
+			if (gardenTier != null)
+				world.worldData.SceneParams = gardenTier;
 
 			//445736 - p4_forest_snow_icecave_01
-			if (world.worldData.DynamicWorld && !worldSNO.IsNotDynamicWorld()) //Gardens of Hope - 2 lvl is NOT random
+			if (world.worldData.DynamicWorld && !worldSNO.IsNotDynamicWorld() && gardenTier == null) //Gardens of Hope - 2 lvl is NOT random
 			{
 				if (!GameServerConfig.Instance.DRLGemu)
 					Logger.Warn("DRLG-Emu is Disabled.");
@@ -624,6 +628,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				case WorldSno.a4dun_garden_of_hope_random: //2nd floor of the gardens
 					foreach (var hellPortal in world.GetActorsBySNO(ActorSno._a4_heaven_gardens_hellportal))
 						hellPortal.Destroy();
+					break;
+				case WorldSno.a4dun_garden_of_hope_random_a: //Adventure Mode: 2nd and 3rd tiers of the gardens (#161)
+				case WorldSno.a4dun_garden_of_hope_random_b:
+					foreach (var hellPortal in world.GetActorsBySNO(ActorSno._a4_heaven_gardens_hellportal))
+						hellPortal.Destroy();
+					GardensOfHopeTiers.Link(world);
 					break;
                 #endregion
 				case WorldSno.a4dun_spire_level_00:

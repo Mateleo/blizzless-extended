@@ -22,6 +22,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 # Patch 1.5.2
 
 - A party member who joins an Adventure Mode game and stands still now shows to friends as being in the game instead of "In Menus" (#169).
+- The Adventure Mode Gardens of Hope 2nd and 3rd Tiers now generate: their waypoints work, and their portals lead from the 1st Tier through both to the Crystal Arch and back (#161).
 
 # Patch 1.5.1
 
