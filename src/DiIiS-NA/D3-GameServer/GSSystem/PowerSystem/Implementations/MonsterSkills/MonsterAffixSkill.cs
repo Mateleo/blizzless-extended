@@ -523,7 +523,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	[ImplementsPowerSNO(285770)] // MonsterAffix_ReflectsDamageCast
 	public class MonsterAffixReflectsDamage : MonsterAffixSkill
 	{
-		public override float CooldownTime => 10f;
+		// The power's data: SF_2 Cooldown Min 9, SF_3 Cooldown Delta 3.
+		public override float CooldownTime => 9f + (float)FastRandom.Instance.NextDouble() * 3f;
+
+		/// <summary>What one hit on a shielded monster deals back to its attacker. The power's SF_0, "Reflect Damage
+		/// Amount = 0.6 * mDamageMin#Physical": a share of the monster's own minimum physical damage, whatever the
+		/// size of the hit. (The spawn power 230877 still carries "Reflect % = 0.10", the pre-2.0 rule.)</summary>
+		public static float ReflectAmount(Actor monster) => 0.6f * monster.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
 
 		public override IEnumerable<TickTimer> Main()
 		{
@@ -534,29 +540,32 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(0)]
 		public class ReflectDamageBuff : PowerBuff
 		{
-			public override void Init() => Timeout = WaitSeconds(6f);
+			// The power's data: SF_5 Warmup Time 1, then SF_1 Buff Duration 4.
+			const float WarmupSeconds = 1f, ActiveSeconds = 4f;
+			private TickTimer _warmup;
+
+			public override void Init() => Timeout = WaitSeconds(WarmupSeconds + ActiveSeconds);
 
 			public override bool Apply()
 			{
 				if (!base.Apply()) return false;
+				_warmup = WaitSeconds(WarmupSeconds);
 				if (Target?.World != null)
-					SpawnEffect(ActorSno._monsteraffix_reflectdamage_warmup_sphere, Target.Position, 0, WaitSeconds(1.5f));
+					SpawnEffect(ActorSno._monsteraffix_reflectdamage_warmup_sphere, Target.Position, 0, WaitSeconds(WarmupSeconds));
 				return true;
 			}
 
 			public override void OnPayload(Payload payload)
 			{
-				if (payload is HitPayload hit && hit.Target == Target && hit.TotalDamage > 0f)
+				if (payload is HitPayload hit && hit.Target == Target && hit.TotalDamage > 0f && (_warmup == null || _warmup.TimedOut))
 				{
 					var attacker = hit.Context?.User;
 					if (attacker == null || attacker == Target || attacker.Dead || attacker.World != Target.World) return;
 					if (hit.Context.PowerSNO is 285770 or 230877) return;
+					var amount = ReflectAmount(Target);
+					if (amount <= 0f) return;
 					// Hit back once this hit is over: an attack made from inside the hit is too deep for
 					// AttackPayload's recursion guard and was dropped.
-					// A quarter of the hit, but never more than a tenth of the attacker's life per hit: a big hit
-					// reflected whole would kill a hero outright.
-					var amount = Math.Min(Math.Max(20f, hit.TotalDamage * 0.25f),
-						Math.Max(20f, attacker.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.1f));
 					var world = Target.World;
 					world.Game.EnqueueTickAction(() =>
 					{

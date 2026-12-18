@@ -464,8 +464,42 @@ internal static class EliteAffixChecks
                     bot.Use(skillPower, leader);
                     s.WaitUntil(() => player.Attributes[HpCur] < hpBeforeHit - 0.5f, TimeSpan.FromMilliseconds(400));
                 }
-                return Scenarios.Expect(buffReady && player.Attributes[HpCur] < hpBeforeHit - 0.5f,
+                var ok = Scenarios.Expect(buffReady && player.Attributes[HpCur] < hpBeforeHit - 0.5f,
                     $"ReflectsDamage: ReflectDamageBuff activated (buff={buffReady}, leaderHp={leaderHpBefore:0}->{leader.Attributes[HpCur]:0}, heroHp={hpBeforeHit:0}->{player.Attributes[HpCur]:0})");
+
+                // The amount follows the power's data (285770 SF_0 "0.6 * mDamageMin#Physical"), not the hit: a huge
+                // hit on the shield deals back no more than 0.6 x the monster's minimum damage before the hero's
+                // mitigation. It used to reflect a quarter of the hit, up to a tenth of the hero's life (#168).
+                float reflectCap = 0, heroBefore = 0, heroAfter = 0;
+                bool shieldUp = false;
+                lock (s.Game.UpdateLock)
+                {
+                    leader.Brain?.DeActivate(); // no melee swing muddles the hero's loss
+                    leader.Attributes[HpMax] = 10_000_000f;
+                    leader.Attributes[HpCur] = leader.Attributes[HpMaxTotal];
+                    world.BuffManager.RemoveBuffs(leader, 285770);
+                    world.BuffManager.AddBuff(leader, leader, new MonsterAffixReflectsDamage.ReflectDamageBuff());
+                    reflectCap = 0.6f * leader.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
+                }
+                // Past the shield's 1 s warmup.
+                s.WaitUntil(() => false, TimeSpan.FromSeconds(1.3));
+                lock (s.Game.UpdateLock)
+                {
+                    shieldUp = world.BuffManager.HasBuff<MonsterAffixReflectsDamage.ReflectDamageBuff>(leader);
+                    player.Attributes[GameAttributes.Cannot_Dodge] = true;
+                    player.Attributes[HpCur] = player.Attributes[HpMaxTotal];
+                    player.Attributes.BroadcastChangedIfRevealed();
+                    heroBefore = player.Attributes[HpCur];
+                    new PowerContext { World = world, User = player, PowerSNO = skillPower }.Damage(leader, 40_000f, 0f, DamageType.Physical);
+                }
+                s.WaitUntil(() => player.Attributes[HpCur] < heroBefore - 0.5f, TimeSpan.FromSeconds(1));
+                s.WaitUntil(() => false, TimeSpan.FromMilliseconds(300));
+                heroAfter = player.Attributes[HpCur];
+                lock (s.Game.UpdateLock) player.Attributes[GameAttributes.Cannot_Dodge] = false;
+                var lost = heroBefore - heroAfter;
+                ok &= Scenarios.Expect(shieldUp && lost > 0.5f && lost <= reflectCap + 0.5f,
+                    $"ReflectsDamage: a 40000 hit reflects at most 0.6 x the monster's min damage (lost {lost:0.0}, cap {reflectCap:0.0}, shield={shieldUp})");
+                return ok;
             }
             case "Missile Dampening":
             {
