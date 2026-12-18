@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.5.1](#patch-151)**: Greater Rift corpse revives stay available after repeated deaths, plus steadier automated checks.
 - **[Patch 1.5.0](#patch-150)**: the level-70 endgame (Greater Rifts, Urshi's odds, Paragon, every Torment level), the armory and appearance tabs, a fuller battle.net side, and no more pauses when a new level loads.
 - **[Patch 1.4.0](#patch-140)**: rifts that can always be finished, solo or in a party, Kadala, the Mystic and Urshi fixed, and a server that starts three times faster on half the memory.
 - **[Patch 1.3.0](#patch-130)**: trade with your party, real numbers on the character sheet and hero profile, armor that protects, and the Skeleton King in Adventure Mode.
@@ -18,7 +19,9 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Unreleased
+# Patch 1.5.1
+
+*December 18, 2026*
 
 - In a Greater Rift, reviving at the corpse no longer uses up corpse charges, so the death screen's revive buttons stay available after many deaths (#157).
 - The elite affix check measures game updates during combat and excludes time spent waiting for the test to set up each encounter (#166).
