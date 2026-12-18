@@ -45,6 +45,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `probe` | 0 | Connections that open and close without joining are dropped without an error in the server log |
 | `reveal` | 1 | An actor missing from a player's revealed objects is named in a warning instead of throwing |
 | `revealstress` | 4 | Concurrent teleports, moves and broadcasts finish without missing reveals, duplicate dynamic IDs or game-logic exceptions |
+| `movestress` | 0 | The world's position index alone, with four threads moving the same objects while others spawn, remove and query: nothing throws, no query misses an object or returns it twice, and afterwards every object is indexed where it stands (#190; `revealstress` hits this race only once in dozens of runs) |
 | `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
 | `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
 | `walkpull` | 1 | On the walk from Old Tristram's gate to Adria's cellar, champions cast Vortex at the hero four times; the bot plans its route again after each pull and still arrives (#159) |
