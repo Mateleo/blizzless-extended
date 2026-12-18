@@ -27,11 +27,11 @@ REST calls are covered elsewhere.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 52 |
+| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 56 |
 | handled | The routed consumer has a branch for it; not exercised in this survey | 46 |
-| missing | The client sends it (a send site exists) and nothing answers it | 34 |
+| missing | The client sends it (a send site exists) and nothing answers it | 29 |
 | ignored-by-design | Sent, but there is nothing for the server to do (acks, preferences, console/LAN, PVP) | 25 |
-| not-sent | No send site found and no known UI path; console, LAN or older-version messages | 46 |
+| not-sent | No send site found, or no UI in 2.8.0 that reaches it; console, LAN or older-version messages | 47 |
 
 Fixed in this change (each with a HeadlessPlay check): 89 cancel a looping cast, 119 potion button, 461 paragon
 tab reset (reset all tabs before), 518/519 cosmetics (only frames worked, none came off), 528/530/531/532/534/535
@@ -81,7 +81,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 96 | InventoryRequestSocketMessage | InventoryRequestSocketMessage | Drop a gem on a socketed item | Inventory.OnSocketMessage | works | `crafting` |
 | 97 | InventoryRequestMoveMessage1 | InventoryRequestMoveMessage | (alternate move opcode) | Inventory.HandleInventoryRequestMoveMessage | handled |  |
 | 98 | InventorySplitStackMessage | InventorySplitStackMessage | Shift-drag a stack to split it | Inventory.OnInventorySplitStackMessage | handled |  |
-| 99 | InventoryDropStackPortion | — | Drop part of a stack | none (no message class) | missing | send site 1, low impact |
+| 99 | InventoryDropStackPortion | StackPortionMessage | Split a stack (shift-click), then click the ground with the part on the cursor | Inventory.OnDropStackPortion | works | `uiactions`; send site `0x1404a632d`: item ANN at +8, amount (int64) at +0x10, the layout of 26 |
 | 100 | InventoryStackTransferMessage | InventoryStackTransferMessage | Merge two stacks | Inventory.OnInventoryStackTransferMessage | handled |  |
 | 101 | GoldTransferMessage | GoldTransferMessage | — | none | not-sent | no send site in the PC client |
 | 107 | InventorySwapToBody | ANNDataMessage | — | none | not-sent | no send site in the PC client |
@@ -138,15 +138,15 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 328 | RiftVoteCancelMessage | SimpleMessage | Rift vote: Cancel | none | missing | party rift vote |
 | 330 | RiftPaymentAcceptedMessage | BoolDataMessage | Rift payment accepted | none | missing | party rift vote |
 | 332 | SimpleMessage_v273 | — | (unknown, 2.7.3 addition) | none (no message class) | missing | send site 1, purpose not identified |
-| 342 | ReforgeMessage | ANNDataMessage | Mystic/blacksmith reforge (Kanai's Cube reforge is 359) | none | missing | send site 1 |
+| 342 | ReforgeMessage | ANNDataMessage | Old vendor reforge panel (Kanai's Cube reforge is 359) | none | not-sent | send site `0x1403f9976` in `UIReforge_OnUpdate` (`vendor_dialog_mainPage.reforge_dialog`), but no 2.8.0 vendor shows that panel: the Mystic has Enchant/Transmogrify/Dye/Train, the blacksmith Forge/Salvage/Repair/Train (real client); the only other code that touches the dialog (`0x140278820`, quick-move to a slot) acts only once it is already open |
 | 344 | EnchantAffixMessage | EnchantAffixMessage | Mystic: enchant a property | Inventory.OnEnchantAffixMessage | works | `crafting` |
-| 346 | ServerChooseEnchantAffix | IntDataMessage | Mystic: pick one of the offered properties | none | missing | send site 1; the server picks the first roll itself |
+| 346 | ServerChooseEnchantAffix | IntDataMessage | Mystic: pick one of the offered properties (Select Property) | Inventory.OnChooseEnchantAffix | works | `crafting`, `itemcmd`, real client; 345 offers the old property (-1) and two new rolls by seed, 346 carries the list index, 347 answers with the item |
 | 348 | RepairMessage | ANNDataMessage | Repair one item (repair slot) | Inventory.RepairItem | works | `vendor` |
 | 349 | RepairAllMessage | InventoryRepairAllMessage | Repair All | Inventory.RepairAll | works | `vendor` |
 | 350 | RepairEquippedMessage | InventoryRepairEquippedMessage | Repair equipped | Inventory.RepairEquipment | handled |  |
 | 353 | TryTransmogItem | TryTransmogItemMessage | Transmogrify | Inventory.OnTryTransmogItemMessage | handled |  |
 | 355 | DyeItemMessage | DyeItemMessage | Dye an item | Inventory.OnDyeItemMessage | handled |  |
-| 357 | UnlockedDyesRequestMessage | GenericBlobMessage | Dye list request (blob) | none | missing | send site 1 |
+| 357 | UnlockedDyesRequestMessage | GenericBlobMessage | Mystic: open the Dye tab (`UIDyeItem_OnUpdate`, once) | Inventory.SendUnlockedDyes | works | `uiactions`, real client (one 357 per opening); 358 `UnlockedDyesData` lists every dye |
 | 359 | TransmuteItemsMessage | TransmuteItemsMessage | Kanai's Cube: Transmute | Player.TransmuteItemsPlayer | handled | CubeRegression |
 | 362 | RequestTrainArtisanMessage | RequestTrainArtisanMessage | Train an artisan | Player.TrainArtisan | works | 2 in real sessions |
 | 364 | MysteyItemResultsMessage | ANNDataMessage | — | none | not-sent | no send site in the PC client |
@@ -154,7 +154,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 369 | CraftItemMessage | GBIDDataMessage | Craft one item | Inventory.CraftRecipe | handled |  |
 | 370 | CraftItemsMessage | CraftItemsMessage | Craft N items | Inventory.CraftRecipe | handled |  |
 | 373 | UseIdentifyItemMessage | InventoryUseIdentifyItemMessage | Identify one item | Inventory.OnInventoryUseIdentifyItemMessage | handled |  |
-| 374 | UseIdentifyAllItemMessagge | SimpleMessage | Identify all (backpack) | none | missing | send site 1 |
+| 374 | UseIdentifyAllItemMessagge | SimpleMessage | NPC menu option Identify All (interaction type 6), offered by the artisans while the backpack holds unidentified items | Inventory.IdentifyAll | works | `uiactions`, real client |
 | 375 | GemsExtractMessage | InventoryGemsExtractMessage | Jeweler: remove gems | Inventory.OnGemsExtractMessage | works | `crafting` |
 | 378 | HirelingRetrainMessage | HirelingRetrainMessage | — | yes | not-sent | no send site in the PC client |
 | 383 | TutorialShownMessage | TutorialShownMessage | Tutorial tip shown | Player.OnTutorialShown | works | 4 in real sessions |
@@ -252,12 +252,14 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
    vote kick (407, 408, 411). Solo play does not use them; in a party the vote only times out.
 2. **NPC menu**: travel to another act (404) and end the game (403). The waypoint map's act switch and the game
    menu's Leave Game work.
-3. **Mystic property choice (346)**: the server keeps the first roll; the client's choice is ignored.
-4. **Identify all (374)**, **vanity pet summon (478)**, **soft pause (473)**, **reforge (342)**, **dye list (357)**.
+3. **Mystic tooltip after an enchant**: the server applies the roll the player picked (346), but the client shows
+   the new property with the value the item's own seed gives that slot. Replicating `EnchantedAffixNew`/`Seed`
+   (ItemReplicated in 2.8.0, not in DiIiS) should fix it once their encoding is confirmed.
+4. **Vanity pet summon (478)**, **soft pause (473)**.
 5. **NPC portrait talk (164)** and **vendor from the conversation menu (165)**: clicking the NPC itself works.
 6. **Set dungeons, challenge rifts, dungeon finder, open-world mode** (312–315, 467, 469, 486, 491): the modes
    are not implemented.
-7. Purpose not identified: 332, 556 (an inventory drag), 99 (drop part of a stack), 109, 118.
+7. Purpose not identified: 332, 556 (an inventory drag), 109, 118.
 
 ## Armory message layout
 
