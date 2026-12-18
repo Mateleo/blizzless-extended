@@ -18,6 +18,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+- The elite affix check measures game updates during combat and excludes time spent waiting for the test to set up each encounter (#166).
+
 # Patch 1.5.0
 
 *December 16, 2026*
