@@ -109,6 +109,7 @@ internal static class GreaterRiftChecks
         }
         var gold = leader.Player.Inventory.GetGoldAmount();
         Open(tier - 1, empower);
+        ok &= PartyVoteChecks.AcceptInvitations(s);
         foreach (var bot in s.Bots)
             if (!RiftPartyChecks.Enter(s, bot, ActorSno._x1_openworld_tiered_rifts_portal, label)) return false;
         var rift = leader.Player.World;

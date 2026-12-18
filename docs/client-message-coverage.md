@@ -27,9 +27,9 @@ REST calls are covered elsewhere.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 56 |
-| handled | The routed consumer has a branch for it; not exercised in this survey | 46 |
-| missing | The client sends it (a send site exists) and nothing answers it | 29 |
+| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 68 |
+| handled | The routed consumer has a branch for it; not exercised in this survey | 45 |
+| missing | The client sends it (a send site exists) and nothing answers it | 18 |
 | ignored-by-design | Sent, but there is nothing for the server to do (acks, preferences, console/LAN, PVP) | 25 |
 | not-sent | No send site found, or no UI in 2.8.0 that reaches it; console, LAN or older-version messages | 47 |
 
@@ -120,8 +120,8 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 269 | TrySalvageAllMessage | TrySalvageAllMessage | Blacksmith: salvage all of a quality | Inventory.OnTrySalvageAllMessage | handled |  |
 | 293 | RequestDebugActorTooltipMessage | ANNDataMessage | — | none | not-sent | no send site in the PC client |
 | 296 | BossJoinAcceptMessage | BossEncounterAcceptMessage | Boss vote: Accept (join) | Game.AcceptBossEncounter | works | `bossvote` |
-| 297 | BossStartAcceptMessage | BossEncounterAcceptMessage | Boss vote: Accept (start) | Game.AcceptBossEncounter | handled |  |
-| 299 | BossStartDeclinedMessage | SimpleMessage | Boss vote: Decline (start) | none | missing | send site 1; the vote times out instead |
+| 297 | BossStartAcceptMessage | BossEncounterAcceptMessage | Boss vote: Accept (start, the player who used the portal) | Game.AcceptBossEncounter | works | `bossvote`; real client |
+| 299 | BossStartDeclinedMessage | SimpleMessage | Boss vote: Decline (start, the player who used the portal) | Game.DeclineBossEncounter | works | `bossvote`; real client (was unhandled, and the server never opened the start window, 298) |
 | 300 | BossJoinDeclinedMessage | SimpleMessage | Boss vote: Decline (join) | Game.DeclineBossEncounter | works | `bossvote` |
 | 305 | BossVoteContinueMessage | SimpleMessage | Boss vote: Continue without | Game.ContinueBossEncounter | works | `bossvote` |
 | 306 | BossVoteCancelMessagge | SimpleMessage | Boss vote: Cancel | Game.CancelBossEncounter | works | `bossvote` |
@@ -130,13 +130,13 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 314 | SetDungeonVoteContinueMessage | SimpleMessage | Set dungeon vote: Continue | none | missing | set dungeons are not implemented |
 | 315 | SetDungeonVoteCancelMessage | SimpleMessage | Set dungeon vote: Cancel | none | missing | set dungeons are not implemented |
 | 317 | RiftStartAcceptedMessage | RiftStartAcceptedMessage | Rift obelisk: start a rift | Player.OpenNephalem | works | `rifts`; 10 in real sessions |
-| 318 | RiftStartDeclinedMessageg | SimpleMessage | Rift start vote: Decline | none | missing | party rift vote; solo is unaffected |
-| 321 | RiftJoinDeclinedMessage | SimpleMessage | Rift join vote: Decline | none | missing | party rift vote |
-| 322 | RiftJoinAcceptedMessage | BoolDataMessage | Rift join vote: Accept | none | missing | party rift vote |
+| 318 | RiftStartDeclinedMessageg | SimpleMessage | Rift obelisk: window closed without Accept | PartyVotes.CloseRiftWindow | works | `partyvotes`; real client (was unhandled) |
+| 321 | RiftJoinDeclinedMessage | SimpleMessage | Greater Rift invitation: Cancel, or its 30 s ran out | PartyVotes.DeclineRift | works | `partyvotes`; real client (was unhandled) |
+| 322 | RiftJoinAcceptedMessage | BoolDataMessage | Greater Rift invitation: Accept (bool: own Empower tick) | PartyVotes.AcceptRift | works | `partyvotes`; real client (was unhandled) |
 | 323 | RiftJoinInfoRequest | SimpleMessage | Rift join info | none | not-sent | no send site |
-| 327 | RiftVoteContinueMessage | BoolDataMessage | Rift vote: Continue | none | missing | party rift vote |
-| 328 | RiftVoteCancelMessage | SimpleMessage | Rift vote: Cancel | none | missing | party rift vote |
-| 330 | RiftPaymentAcceptedMessage | BoolDataMessage | Rift payment accepted | none | missing | party rift vote |
+| 327 | RiftVoteContinueMessage | BoolDataMessage | "… has declined the Greater Rift. Continue?": OK | PartyVotes.ContinueRift | works | `partyvotes`; real client (was unhandled) |
+| 328 | RiftVoteCancelMessage | SimpleMessage | "… has declined the Greater Rift. Continue?": Cancel | PartyVotes.CancelRift | works | `partyvotes`; real client (was unhandled) |
+| 330 | RiftPaymentAcceptedMessage | BoolDataMessage | "You must pay a rift keystone fragment": OK (bool: at the portal) | PartyVotes.PayRift | works | `partyvotes`; real client at the portal (was unhandled) |
 | 332 | SimpleMessage_v273 | — | (unknown, 2.7.3 addition) | none (no message class) | missing | send site 1, purpose not identified |
 | 342 | ReforgeMessage | ANNDataMessage | Old vendor reforge panel (Kanai's Cube reforge is 359) | none | not-sent | send site `0x1403f9976` in `UIReforge_OnUpdate` (`vendor_dialog_mainPage.reforge_dialog`), but no 2.8.0 vendor shows that panel: the Mystic has Enchant/Transmogrify/Dye/Train, the blacksmith Forge/Salvage/Repair/Train (real client); the only other code that touches the dialog (`0x140278820`, quick-move to a slot) acts only once it is already open |
 | 344 | EnchantAffixMessage | EnchantAffixMessage | Mystic: enchant a property | Inventory.OnEnchantAffixMessage | works | `crafting` |
@@ -176,9 +176,9 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 403 | GameEndRequestMessageg | SNODataMessage | NPC menu: end the game ("PromptToEndGame") | none | missing | send site 1 |
 | 404 | ActTransitionRequestMessagge | SNODataMessage | NPC menu: travel to another act ("ActSwitchConfirm") | none | missing | send site 1; the waypoint map changes act instead |
 | 405 | ActTransitionRequestOpenWorldMessage | IntDataMessage | — | none | not-sent | no send site in the PC client |
-| 407 | StartVoteKick | VoteKickMessage | Vote kick: start | none | missing | party feature |
-| 408 | TryVoteKick | — | Vote kick: try | none (no message class) | missing | party feature |
-| 411 | ClientVoteKickVote | BoolDataMessage | Vote kick: vote | none | missing | party feature |
+| 407 | StartVoteKick | VoteKickMessage | Vote Kick: reason entered; also Kick from Party | PartyVotes.StartKick | works | `partyvotes`; real client for the vote (was unhandled) |
+| 408 | TryVoteKick | PlayerIndexMessage | Portrait menu: Vote Kick | PartyVotes.TryKick | works | `partyvotes`; real client (had no message class) |
+| 411 | ClientVoteKickVote | BoolDataMessage | Vote Kick question: Yes / No | PartyVotes.VoteKick | works | `partyvotes`; real client, both answers (was unhandled) |
 | 414 | PauseGameMessage | PauseGameMessage | Pause (solo) | Game: PauseGameMessage | handled |  |
 | 415 | FreezeGameMessage | FreezeGameMessage | — | none | not-sent | no send site in the PC client |
 | 416 | SoftPauseStateMessage | BoolDataMessage | — | none | not-sent | no send site in the PC client |
@@ -211,7 +211,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 460 | SpendParagonPointsMessage | SpendParagonPointsMessage | Paragon: spend points | Player.OnSpendParagonPointsMessage | handled |  |
 | 461 | ResetParagonPointsMessage | ResetParagonPointsMessage | Paragon: Reset (current tab) | Player.OnResetParagonPointsMessage | works | `uiactions` (fixed: reset all four tabs) |
 | 462 | ParagonPurchaseResetCategory | IntDataMessage | — | none | not-sent | no send site in the PC client |
-| 463 | RequestPromoteToPartyGuide | ANNDataMessage | Party: promote to guide | none | missing | send site 1, party feature |
+| 463 | RequestPromoteToPartyGuide | ANNDataMessage | Portrait menu: Promote to Party Guide (public game) | PartyVotes.PromoteGuide | works | `partyvotes`; real client (was unhandled) |
 | 467 | ChallengeAcceptMessage | SNODataMessage | Challenge rift: accept/cancel | none | missing | challenge rifts are not implemented |
 | 469 | SetDungeonAcceptMessage | SimpleMessage | Set dungeon: accept | none | missing | set dungeons are not implemented |
 | 472 | WarpDeadPlayerMessageg | — | — | none | not-sent | no send site in the PC client |
@@ -248,18 +248,49 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 
 ## Still missing, by player impact
 
-1. **Party votes**: rift start/join/continue/cancel (318, 321, 322, 327, 328, 330), boss start decline (299),
-   vote kick (407, 408, 411). Solo play does not use them; in a party the vote only times out.
-2. **NPC menu**: travel to another act (404) and end the game (403). The waypoint map's act switch and the game
+1. **NPC menu**: travel to another act (404) and end the game (403). The waypoint map's act switch and the game
    menu's Leave Game work.
-3. **Mystic tooltip after an enchant**: the server applies the roll the player picked (346), but the client shows
+2. **Mystic tooltip after an enchant**: the server applies the roll the player picked (346), but the client shows
    the new property with the value the item's own seed gives that slot. Replicating `EnchantedAffixNew`/`Seed`
    (ItemReplicated in 2.8.0, not in DiIiS) should fix it once their encoding is confirmed.
-4. **Vanity pet summon (478)**, **soft pause (473)**.
-5. **NPC portrait talk (164)** and **vendor from the conversation menu (165)**: clicking the NPC itself works.
-6. **Set dungeons, challenge rifts, dungeon finder, open-world mode** (312–315, 467, 469, 486, 491): the modes
+3. **Vanity pet summon (478)**, **soft pause (473)**.
+4. **NPC portrait talk (164)** and **vendor from the conversation menu (165)**: clicking the NPC itself works.
+5. **Set dungeons, challenge rifts, dungeon finder, open-world mode** (312–315, 467, 469, 486, 491): the modes
    are not implemented.
-7. Purpose not identified: 332, 556 (an inventory drag), 109, 118.
+6. Purpose not identified: 332, 556 (an inventory drag), 109, 118.
+
+## Party votes
+
+Read from the client's send and receive handlers (`d3.exe` RVAs) and then seen on two real clients.
+
+**Boss start.** 298 (`0x3e68a0`) opens the "Attention!" window on the player who used the portal, 295 the Boss Event
+invitation on the others; both run 60 s. The starter answers 297 or 299, the others 296 or 300.
+
+**Greater Rift.** 317 from the obelisk invites the rest of the party:
+
+| Opcode | Direction | Meaning |
+| --- | --- | --- |
+| 320 | server → client | Invitation with the tier (from 0), 30 s countdown; the leader's index decides who reads "invites sent" |
+| 319 | server → client | Accepted / pending / declined player masks, the marks on the portraits |
+| 321, 322 | client → server | Decline (also sent when the countdown ends), accept with the player's own Empower tick |
+| 326 | server → client | To the leader: mask of who declined; mask 0 reads "A player has disconnected. Continue the Greater Rift?" |
+| 327, 328 | client → server | Continue without them (bool: empower), cancel |
+| 324, 325 | server → client | Rift started / cancelled |
+| 329, 330 | both | "You must pay a rift keystone fragment". Index -1: at the portal, answered `true`. A player's index: teleport to that player, answered `false` and followed at once by 476 |
+| 318 | client → server | The obelisk window closed without Accept. An invitation that closes an open obelisk window sends it too, so only the leader's counts |
+
+Each player who enters pays one keystone, and the gold if they ticked Empower.
+
+**Vote kick.** 408 carries the target's index and 409 answers it by opening the reason box. 407 is {target index,
+starter index, char[1024] reason}; 410 has the same layout and asks the others, who answer 411. 412 and 413 announce a
+failed or passed vote. The client offers Vote Kick from three players up, and not within 2 minutes (`Globals`) of the
+ticks in 47 {last attempt, last successful kick}. The party leader's Kick from Party in a private game sends 407 with an
+empty reason and no 408; only `partyvotes` covers that.
+
+**Party guide.** A public game has a guide instead of the party leader's crown: `GameSyncedData.PartyGuideHeroId`, a hero
+id. 463 carries the promoted player's actor id, and the new guide goes out in 201 (GameSyncedData). The client offers the promotion only if
+it takes the game for a public one, which it reads from its battle.net game object. A party member who followed the leader
+into a public game did not get the entry after being promoted; that part is battle.net state, not answered here.
 
 ## Armory message layout
 

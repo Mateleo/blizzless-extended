@@ -73,6 +73,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                 // A leave runs twice (Leave Game, then the socket closing). Only the first one may tell the
                 // others: a second PlayerLeaveGameMessage for a freed slot shows "[Unknown] has left the game".
                 var stillInGame = Games.ContainsKey(game.GameId) && game.Players.ContainsKey(gameClient);
+                if (stillInGame) game.Votes.PlayerLeft(gameClient.Player); // while the clients still know the name
                 foreach (var player in stillInGame ? game.Players.Keys : Enumerable.Empty<GameClient>())
                 {
                     if (player == gameClient) continue;

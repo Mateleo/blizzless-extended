@@ -7,11 +7,13 @@ using System.Threading.Tasks;
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
 {
     [Message(new[] { Opcodes.StartVoteKick, Opcodes.ServerVoteKickVote })]
-    class VoteKickMessage : GameMessage
+    public class VoteKickMessage : GameMessage
     {
         public int PlayerIndexToKick;
         public int PlayerIndexInitiating;
         public string Message;
+
+        public VoteKickMessage(Opcodes id) : base(id) { }
 
         public override void Parse(GameBitBuffer buffer)
         {

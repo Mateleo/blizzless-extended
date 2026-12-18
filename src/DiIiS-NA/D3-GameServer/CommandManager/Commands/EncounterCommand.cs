@@ -1,7 +1,5 @@
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using DiIiS_NA.GameServer.MessageSystem;
-using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter;
 using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.LoginServer.Battle;
 
@@ -17,16 +15,7 @@ public class EncounterCommand : CommandGroup
         if (@params is not { Length: 1 } || !int.TryParse(@params[0], out var sno) ||
             !MPQStorage.Data.Assets[SNOGroup.BossEncounter].ContainsKey(sno))
             return "Usage: !encounter <snoBossEncounter>";
-        var game = invokerClient.InGameClient.Game;
-        game.CurrentEncounter.Activated = true;
-        game.CurrentEncounter.SnoId = sno;
-        game.ResetBossVote();
-        foreach (var plr in game.Players.Values)
-            plr.InGameClient.SendMessage(new BossEncounterMessage(Opcodes.BossJoinEncounterMessage)
-            {
-                PlayerIndex = plr.PlayerIndex,
-                snoEncounter = sno
-            });
+        invokerClient.InGameClient.Game.OfferBossEncounter(sno, invokerClient.InGameClient.Player);
         return $"Offered encounter {MPQStorage.Data.Assets[SNOGroup.BossEncounter][sno].Name} [{sno}]";
     }
 }

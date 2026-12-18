@@ -43,12 +43,12 @@ internal static class ActOneCain
         foreach (var bot in s.Bots)
         {
             if (!s.WaitUntil(() => bot.Client.MessagesAfter(marks[bot]).OfType<BossEncounterMessage>().Any(m =>
-                    m.Id == (int)Opcodes.BossJoinEncounterMessage && m.snoEncounter == Encounter &&
+                    m.Id == (int)(bot == leader ? Opcodes.BossStartEncounterMessage : Opcodes.BossJoinEncounterMessage) && m.snoEncounter == Encounter &&
                     m.PlayerIndex == bot.Player.PlayerIndex), TimeSpan.FromSeconds(5)))
                 return $"{bot.Name} did not receive the Cain encounter invitation";
         }
         foreach (var bot in s.Bots)
-            bot.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossJoinAcceptMessage });
+            bot.Client.Send(new BossEncounterAcceptMessage { Id = (int)(bot == leader ? Opcodes.BossStartAcceptMessage : Opcodes.BossJoinAcceptMessage) });
 
         foreach (var bot in s.Bots)
         {
