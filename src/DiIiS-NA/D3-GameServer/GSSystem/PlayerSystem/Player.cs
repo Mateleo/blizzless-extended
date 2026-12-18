@@ -3293,10 +3293,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Revive(CheckPointPosition);
                 break;
             case 2:
-                if (Attributes[GameAttributes.Corpse_Resurrection_Charges] > 0)
+                // In a Greater Rift the client enables every revive button only while Corpse_Resurrection_Charges > 0
+                // (0x14073e9a0; town is off and checkpoint follows corpse there), so a rift never spends charges (#157).
+                var greaterRift = World.Game.InGreaterRift(World);
+                if (greaterRift || Attributes[GameAttributes.Corpse_Resurrection_Charges] > 0)
                 {
                     Revive(Position);
-                    Attributes[GameAttributes.Corpse_Resurrection_Charges]--;
+                    if (!greaterRift) Attributes[GameAttributes.Corpse_Resurrection_Charges]--;
                 }
 
                 break;

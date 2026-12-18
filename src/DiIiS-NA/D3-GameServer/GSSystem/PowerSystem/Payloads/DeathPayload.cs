@@ -1233,6 +1233,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			Player player = (Player)Target;
 			if (player.World.Game.InGreaterRift(player.World) && player.World.Game.TiredRiftTimer != null)
 				player.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count]++;
+			// A Greater Rift greys every revive button without a corpse charge (#157); keep one even if none are configured.
+			if (player.World.Game.InGreaterRift(player.World) && player.Attributes[GameAttributes.Corpse_Resurrection_Charges] < 1)
+				player.Attributes[GameAttributes.Corpse_Resurrection_Charges] = 1;
 			if (Math.Abs(player.Attributes[GameAttributes.Item_Power_Passive, 248629] - 1) < Globals.FLOAT_TOLERANCE)
 				player.PlayEffectGroup(248680);
 			player.StopCasting();
