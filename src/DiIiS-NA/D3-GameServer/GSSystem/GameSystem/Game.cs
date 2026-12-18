@@ -594,7 +594,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					{
 						shouldClose = true;
 					}
-					else if (!Paused)
+					else if (!Paused && !SoftPaused)
 					{
 						while (_tickActions.TryDequeue(out var tickAction))
 						{
@@ -1546,6 +1546,23 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				});
 			}
 		}
+
+		/// <summary>
+		/// Solo soft pause (opcode 473): a menu is open, so the game stands still until it closes, and the client is told
+		/// the state it asked for with a SoftPauseStateMessage (#184). In a party nothing pauses and the answer is off.
+		/// </summary>
+		public void SoftPause(Player player, bool paused)
+		{
+			paused &= Players.Count == 1;
+			if (paused != _softPaused) Logger.Trace("Soft pause: {0}", paused);
+			_softPaused = paused;
+			player.InGameClient?.SendMessage(new BoolDataMessage(Opcodes.SoftPauseStateMessage) { Field0 = paused });
+		}
+
+		private bool _softPaused;
+
+		/// <summary>The lone player has a menu open: the game tick stops until it closes (a second player joining ends it).</summary>
+		public bool SoftPaused => _softPaused && Players.Count == 1;
 
 		/// <summary>
 		/// Sends NewPlayerMessage to players when a new player joins the game. 

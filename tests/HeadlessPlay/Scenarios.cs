@@ -85,6 +85,7 @@ public static class Scenarios
         ["partyvotes"] = PartyVoteChecks.Run,
         ["bossvote"] = VendorChecks.BossVote,
         ["uiactions"] = UiActionChecks.Run,
+        ["npcsolo"] = NpcSoloChecks.Run,
         ["armory"] = UiActionChecks.Armory,
         ["bgsheroes"] = BgsChecks.Heroes,
         ["bgssocial"] = BgsChecks.Social,
