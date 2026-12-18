@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
@@ -46,6 +46,77 @@ internal static class UiActionChecks
         ok &= ParagonReset(s);
         ok &= CancelLoopingCast(s);
         ok &= Cosmetics(s);
+        ok &= IdentifyAll(s);
+        ok &= UnlockedDyes(s);
+        ok &= DropStackPortion(s);
+        return ok;
+    }
+
+    /// <summary>The HUD's Identify All button (374) identifies every unidentified item in the backpack after the cast (#183).</summary>
+    static bool IdentifyAll(Session s)
+    {
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var items = new List<Item>();
+        for (var n = 0; n < 200 && items.Count < 3; n++)
+        {
+            var item = ItemGenerator.GenerateRandomEquip(player, 70, 9, 9, ownerClass: player.Toon.Class);
+            if (item == null || !player.Inventory.HasInventorySpace(item)) continue;
+            item.Unidentified = true;
+            player.Inventory.PickUp(item);
+            items.Add(item);
+        }
+        if (!Scenarios.Expect(items.Count == 3 && items.All(i => i.Unidentified), $"three unidentified legendaries in the backpack ({items.Count})")) return false;
+        foreach (var item in items) Reveal(s, player, item);
+        bot.Client.Send(new SimpleMessage(Opcodes.UseIdentifyAllItemMessagge));
+        var ok = Scenarios.Expect(s.WaitUntil(() => items.All(i => !i.Unidentified), TimeSpan.FromSeconds(10)),
+            $"Identify All identifies them ({items.Count(i => i.Unidentified)} left)");
+        ok &= Scenarios.Expect(s.WaitUntil(() => items.All(i => DBSessions.SessionQuerySingle<DBInventory>(d => d.Id == i.DBInventory.Id)?.Unidentified == false), Wait),
+            "and that is saved");
+        return ok;
+    }
+
+    /// <summary>The Mystic's dye list asks which dyes are unlocked (357); the answer (358) lists every dye (#183).</summary>
+    static bool UnlockedDyes(Session s)
+    {
+        var bot = s.Bot0;
+        var mark = bot.Client.MarkInbox();
+        bot.Client.Send(new GenericBlobMessage(Opcodes.UnlockedDyesRequestMessage) { Data = D3.GameMessage.UnlockedDyesRequest.CreateBuilder().Build().ToByteArray() });
+        var answer = bot.Client.WaitFor<GenericBlobMessage>(m => m.Id == (int)Opcodes.UnlockedDyesResultsMessage && bot.Client.MessagesAfter(mark).Contains(m), Wait);
+        if (!Scenarios.Expect(answer != null, "the dye list request is answered")) return false;
+        var gbids = D3.GameMessage.UnlockedDyesData.ParseFrom(answer.Data).DyeGbidsList;
+        var dye = StringHashHelper.HashItemName("Dye");
+        var dyes = ItemGenerator.Items.Values.Where(d => d.ItemTypesGBID == dye).Select(d => d.Hash).ToHashSet();
+        return Scenarios.Expect(gbids.Count > 0 && dyes.SetEquals(gbids),
+            $"with every dye ({gbids.Count} of {dyes.Count}, e.g. {string.Join(", ", gbids.Take(3).Select(g => ItemGenerator.GetItemDefinition(g)?.Name))})");
+    }
+
+    /// <summary>
+    /// Dropping part of a stack (99: the item's ANN and an amount): that many land on the ground, the rest stays in the
+    /// backpack and is saved; dropping the whole remainder takes the stack out of the backpack (#183).
+    /// </summary>
+    static bool DropStackPortion(Session s)
+    {
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var gem = ItemGenerator.Cook(player, "x1_Ruby_02");
+        if (!Scenarios.Expect(gem != null, "a ruby")) return false;
+        gem.Attributes[GameAttributes.ItemStackQuantityLo] = 5;
+        player.Inventory.PickUp(gem);
+        var ann = Reveal(s, player, gem);
+        int OnGround() => player.World.Actors.Values.OfType<Item>()
+            .Where(i => i.GBHandle.GBID == gem.GBHandle.GBID && !player.Inventory.GetBackPackItems().Contains(i))
+            .Sum(i => i.Attributes[GameAttributes.ItemStackQuantityLo]);
+        var ground = OnGround();
+        bot.Client.Send(new StackPortionMessage { Id = (int)Opcodes.InventoryDropStackPortion, ItemID = ann, Amount = 2 });
+        var ok = Scenarios.Expect(s.WaitUntil(() => OnGround() == ground + 2, Wait), $"two rubies of five drop on the ground ({OnGround() - ground})");
+        ok &= Scenarios.Expect(player.Inventory.GetBackPackItems().Contains(gem) && gem.Attributes[GameAttributes.ItemStackQuantityLo] == 3,
+            $"three stay in the backpack ({gem.Attributes[GameAttributes.ItemStackQuantityLo]})");
+        ok &= Scenarios.Expect(s.WaitUntil(() => DBSessions.SessionQuerySingle<DBInventory>(d => d.Id == gem.DBInventory.Id)?.Count == 3, Wait),
+            "and the stack of three is saved");
+        bot.Client.Send(new StackPortionMessage { Id = (int)Opcodes.InventoryDropStackPortion, ItemID = ann, Amount = 3 });
+        ok &= Scenarios.Expect(s.WaitUntil(() => !player.Inventory.GetBackPackItems().Contains(gem) && OnGround() == ground + 5, Wait),
+            "dropping the other three drops the stack itself");
         return ok;
     }
 
