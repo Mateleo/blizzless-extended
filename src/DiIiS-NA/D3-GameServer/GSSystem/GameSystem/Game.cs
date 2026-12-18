@@ -1148,6 +1148,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						});
 					}
 				}
+
+				// The adventure client sets its rich presence from this trickle, after it knows the mode. Movement sends
+				// it too, but a player who joins and stands still would stay "In Menus" for their friends (#169).
+				joinedPlayer.SendOwnTrickle();
 			}).ContinueWith(join => OnEnterFailed(joinedPlayer, join), TaskContinuationOptions.OnlyOnFaulted);
 		}
 
@@ -2283,6 +2287,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		/// <summary>The world if it is loaded in this game, without generating it.</summary>
 		public World GetWorldIfLoaded(WorldSno worldSno) => _worlds.TryGetValue(worldSno, out var world) ? world : null;
+
+		/// <summary>A portal's destination as the client is told it: a rift floor is its X1_LR_Level_NN world.</summary>
+		public MessageSystem.Message.Fields.ResolvedPortalDestination ClientDestination(MessageSystem.Message.Fields.ResolvedPortalDestination destination) =>
+			GetWorldIfLoaded((WorldSno)destination.WorldSNO) is { } world && world.ClientSNO != world.SNO
+				? new MessageSystem.Message.Fields.ResolvedPortalDestination
+				{
+					WorldSNO = (int)world.ClientSNO,
+					DestLevelAreaSNO = destination.DestLevelAreaSNO,
+					StartingPointActorTag = destination.StartingPointActorTag
+				}
+				: destination;
 
 		public bool WorldExists(WorldSno worldSno)
 		{

@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.5.2](#patch-152)**: Adventure Mode Gardens of Hope tiers and Greater Rift floor numbers fixed, Westmarch gates open, hardcore deaths and social notes saved, season rebirth clears gear, and friend presence stays accurate.
 - **[Patch 1.5.1](#patch-151)**: Greater Rift corpse revives stay available after repeated deaths, plus steadier automated checks.
 - **[Patch 1.5.0](#patch-150)**: the level-70 endgame (Greater Rifts, Urshi's odds, Paragon, every Torment level), the armory and appearance tabs, a fuller battle.net side, and no more pauses when a new level loads.
 - **[Patch 1.4.0](#patch-140)**: rifts that can always be finished, solo or in a party, Kadala, the Mystic and Urshi fixed, and a server that starts three times faster on half the memory.
@@ -18,6 +19,18 @@ For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) a
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
 
 ---
+
+# Patch 1.5.2
+
+*December 18, 2026*
+
+- A hardcore hero that dies is now saved as dead with its time of death, so it can be archived and shows in the Hall of Fallen Heroes (#162).
+- A party member who joins an Adventure Mode game and stands still now shows to friends as being in the game instead of "In Menus" (#169).
+- Westmarch's iron gates in rifts stand open on screen too, so they no longer stop you at a gate nobody can open (#160).
+- The floor of a Greater Rift now shows on the HUD as "Greater Rift Floor 1" instead of "Floor -1" (#158).
+- The Adventure Mode Gardens of Hope 2nd and 3rd Tiers now generate: their waypoints work, and their portals lead from the 1st Tier through both to the Crystal Arch and back (#161).
+- The Recent Players list and the notes you write on friends are now stored in the database, so they are still there after the server restarts; removing a friend also removes the note (#163).
+- A hero reborn into the season now starts without its old equipment, backpack and follower gear, with only the class starter gear, as on live (#164).
 
 # Patch 1.5.1
 
