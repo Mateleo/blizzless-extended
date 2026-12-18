@@ -20,7 +20,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 
 		protected Vector3D _position;
 		private RectangleF _bounds;
-		private readonly object _positionSync = new();
 
 		/// <summary>
 		/// The position of the object.
@@ -31,8 +30,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			set
 			{
 				// Together, so that two threads moving the object can't leave the bounds of one move with the
-				// position of the other (#190). The event is raised outside: it takes the quad-tree's lock.
-				lock (_positionSync)
+				// position of the other (#190). Nothing else locks world objects, and the event is raised outside
+				// the lock because it takes the quad-tree's.
+				lock (this)
 				{
 					_position = value;
 					if (value == null) return;
@@ -58,7 +58,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		/// </summary>
 		public RectangleF Bounds
 		{
-			get { lock (_positionSync) return _bounds; }
+			get { lock (this) return _bounds; }
 		}
 
 		/// <summary>
