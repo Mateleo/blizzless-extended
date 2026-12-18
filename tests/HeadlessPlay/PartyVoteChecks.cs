@@ -127,6 +127,18 @@ internal static class PartyVoteChecks
         no.Client.Send(new BoolDataMessage(Opcodes.RiftPaymentAcceptedMessage) { Field0 = true });
         ok &= Scenarios.Expect(s.WaitUntil(() => game.InGreaterRift(no.Player.World), TimeSpan.FromSeconds(15)) && no.Toon.GameAccount.BigPortalKey == 0 &&
             game.RiftHeroes.Contains((long)no.Toon.PersistentID), $"paying spends it and takes them in ({no.Player.World?.SNO})");
+
+        // Someone who joins the game later teleports to a player in the rift: the same question, and the client repeats the teleport once paid.
+        s.Join(gone, TimeSpan.FromSeconds(90));
+        Mark();
+        void Follow() => gone.Client.Send(new PlayerIndexMessage(Opcodes.TeleportToPlayerMessage) { PlayerIndex = yes.Player.PlayerIndex });
+        Follow();
+        ok &= Scenarios.Expect(Got(gone, m => m is PlayerIndexMessage { Id: (int)Opcodes.RiftPaymentWarningMessage } w && w.PlayerIndex == yes.Player.PlayerIndex) &&
+            gone.Toon.GameAccount.BigPortalKey == 1, "teleporting into the rift asks for a keystone first");
+        gone.Client.Send(new BoolDataMessage(Opcodes.RiftPaymentAcceptedMessage));
+        Follow();
+        ok &= Scenarios.Expect(s.WaitUntil(() => game.InGreaterRift(gone.Player.World), TimeSpan.FromSeconds(15)) && gone.Toon.GameAccount.BigPortalKey == 0,
+            $"paying takes them to that player ({gone.Player.World?.SNO})");
         return ok;
     }
 
