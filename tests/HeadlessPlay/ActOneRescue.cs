@@ -52,7 +52,7 @@ internal static class ActOneRescue
                 .Where(p => p.Destination?.WorldSNO == (int)WorldSno.trout_adriascellar && p.Visible && !p.Hidden)
                 .OrderBy(p => MovementHelpers.GetDistance(player.Position, p.Position)).FirstOrDefault();
             if (portal == null) return "Adria's cellar portal is missing";
-            if (!CampaignNavigation.Approach(s, bot, portal.Position, 5f, out var pathFailure))
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, portal.Position, 5f, out var pathFailure))
                 return $"{bot.Name} could not walk to Adria's cellar: {pathFailure}";
         }
         return ExpectStep(s, 39);
