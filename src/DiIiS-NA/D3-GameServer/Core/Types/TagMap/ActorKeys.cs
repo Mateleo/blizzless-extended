@@ -56,6 +56,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 
 
 		public static TagKeyGizmoGroup GizmoGroup = new TagKeyGizmoGroup(66305);
+		public static TagKeyInt ClientTargetable = new TagKeyInt(66317); // 0: the client can't click it
 		public static TagKeyInt DeathAnimationTag = new TagKeyInt(66308); // this is probably not the correct name since it is used only on ravens, that have a 'monster' attached to it. it may be something more general
 
 		public static TagKeySNO LootTreasureClass = new TagKeySNO(66384);
