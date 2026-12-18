@@ -261,10 +261,30 @@ internal static class BgsChecks
             $"DeleteFallenHero(26) removes fallen hero (remaining={fallenAfter.HerosCount})");
 
         // RebirthHeroRequest(33) converts non-seasonal hero to seasonal.
+        // The hero's gear is dropped on rebirth (issue #164): a bought backpack item and a loot piece go away,
+        // the account's shared stash stays, and the hero is left with its class starter gear.
+        var rebirthToon = ToonManager.GetToonByLowId(heroIds[1].IdLow);
+        var rebirthStarterCount = DBSessions.SessionQueryWhere<DBInventory>(i => i.DBToon.Id == rebirthToon.PersistentID).Count;
+        var rebirthGaDb = rebirthToon.GameAccount.DBGameAccount;
+        var gearBefore = new[]
+        {
+            new DBInventory { DBToon = rebirthToon.DbToon, DBGameAccount = rebirthGaDb, EquipmentSlot = 0, LocationX = 3, LocationY = 3, GbId = 1, Count = 1, FirstGem = -1, SecondGem = -1, ThirdGem = -1, Affixes = "", Attributes = "" },
+            new DBInventory { DBToon = rebirthToon.DbToon, DBGameAccount = rebirthGaDb, EquipmentSlot = 5, GbId = 2, Count = 1, FirstGem = -1, SecondGem = -1, ThirdGem = -1, Affixes = "", Attributes = "" },
+        };
+        foreach (var g in gearBefore) DBSessions.SessionSave(g);
+        var stashRow = new DBInventory { DBGameAccount = rebirthGaDb, EquipmentSlot = 15, GbId = 3, Count = 1, FirstGem = -1, SecondGem = -1, ThirdGem = -1, Affixes = "", Attributes = "" };
+        DBSessions.SessionSave(stashRow);
+
         var (rebirthResp, rebirthStatus) = CallV2(client, 33, RebirthHeroRequest.CreateBuilder().SetHeroId(heroIds[1].IdLow).SetIsCurrentHero(false).Build());
         var rebirthMsg = RebirthHeroResponse.ParseFrom(ResultBlob(rebirthResp));
         ok &= Scenarios.Expect(rebirthStatus == 0 && rebirthMsg.HasHeroDigest && rebirthMsg.HeroDigest.HeroId.IdLow == heroIds[1].IdLow && ToonManager.GetToonByLowId(heroIds[1].IdLow).DbToon.isSeasoned,
             $"RebirthHero(33) converts hero to seasonal (status={rebirthStatus})");
+        var gearAfter = DBSessions.SessionQueryWhere<DBInventory>(i => i.DBToon.Id == rebirthToon.PersistentID);
+        ok &= Scenarios.Expect(gearAfter.Count == rebirthStarterCount && !gearAfter.Any(i => gearBefore.Any(g => g.Id == i.Id)),
+            $"RebirthHero(33) drops the hero's gear and gives the starter gear back (before={rebirthStarterCount + gearBefore.Length}, after={gearAfter.Count})");
+        ok &= Scenarios.Expect(DBSessions.SessionGet<DBInventory>(stashRow.Id) != null,
+            "RebirthHero(33) leaves the shared stash alone");
+        DBSessions.SessionDelete(stashRow);
 
         // Banner(4), GameAccountSettings(7/8), ToonSettings(9/10), AccountPrefs(16/17), TutorialFlags(18).
         var banner = BannerConfiguration.CreateBuilder()

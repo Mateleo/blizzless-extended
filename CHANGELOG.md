@@ -22,6 +22,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 # Patch 1.5.2
 
 - A party member who joins an Adventure Mode game and stands still now shows to friends as being in the game instead of "In Menus" (#169).
+- A hero reborn into the season now starts without its old equipment, backpack and follower gear, with only the class starter gear, as on live (#164).
 
 # Patch 1.5.1
 
