@@ -22,6 +22,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 # Patch 1.5.2
 
 - A party member who joins an Adventure Mode game and stands still now shows to friends as being in the game instead of "In Menus" (#169).
+- Westmarch's iron gates in rifts stand open on screen too, so they no longer stop you at a gate nobody can open (#160).
 
 # Patch 1.5.1
 
