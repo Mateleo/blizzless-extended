@@ -2,12 +2,15 @@ using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
+using DiIiS_NA.D3_GameServer;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute;
@@ -15,6 +18,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
@@ -133,6 +137,7 @@ internal static class GreaterRiftChecks
             roll >= stats.HPMin * .9999f && roll <= (stats.HPMin + stats.HPDelta) * 1.0001f && Math.Abs(adjustment - (1 + .1 * Math.Log10(71))) < .001,
             $"{label} populated at 70, HP x{row.HPMod} roll {roll}, damage x{row.DmgMod} adjustment {adjustment}");
 
+        if (expired) ok &= ReviveAtCorpseRepeatedly(s, leader, gate, label);
         if (expired) game.TiredRiftTimer.TimeoutTick = game.TickCounter - 60;
         if (size > 1) s.Bots[1].Player.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 1;
         // Accelerate the short runs, leaving the full kill-by-kill clear to the solo run and riftparty.
@@ -222,5 +227,34 @@ internal static class GreaterRiftChecks
                 "same tileset regenerated with live enemies and no stale guardian exit");
         }
         return ok;
+    }
+
+    // Real client (#157): in a Greater Rift every death-screen button is enabled only while Corpse_Resurrection_Charges
+    // > 0 (0x14073e9a0; town is off there and checkpoint follows corpse), so spent charges greyed all three for good.
+    static bool ReviveAtCorpseRepeatedly(Session s, Bot bot, object gate, string label)
+    {
+        var p = bot.Player;
+        var rift = p.World;
+        var deaths = Math.Max(GameModsConfig.Instance.Health.ResurrectionCharges, 0) + 2;
+        for (var i = 1; i <= deaths; i++)
+        {
+            lock (gate)
+            {
+                var death = new DeathPayload(null, DamageType.Physical, p, false);
+                if (death.Successful) p.Dead = true;
+                death.Apply();
+            }
+            var charges = p.Attributes[GameAttributes.Corpse_Resurrection_Charges];
+            if (!Scenarios.Expect(p.Dead && charges > 0 && !p.Attributes[GameAttributes.Corpse_Resurrection_Disabled] &&
+                p.Attributes[GameAttributes.Corpse_Resurrection_Allowed_Game_Time] <= 0,
+                $"{label} death {i}/{deaths}: revive buttons enabled ({charges} corpse charges)")) return false;
+            var corpse = p.Position;
+            bot.Client.Send(new RessurectionPlayerMessage(Opcodes.RessurectionPlayerMessage) { Choice = 2 });
+            if (!Scenarios.Expect(s.WaitUntil(() => !p.Dead && p.World == rift, Wait) &&
+                Math.Abs(p.Position.X - corpse.X) < 1 && Math.Abs(p.Position.Y - corpse.Y) < 1,
+                $"{label} death {i}/{deaths}: revived at the corpse")) return false;
+        }
+        return Scenarios.Expect(p.Attributes[GameAttributes.Corpse_Resurrection_Charges] > 0,
+            $"{label} {deaths} corpse revives left {p.Attributes[GameAttributes.Corpse_Resurrection_Charges]} charges");
     }
 }

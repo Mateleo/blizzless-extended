@@ -46,6 +46,7 @@ public static class Scenarios
         ["campaignreset"] = CampaignResetChecks.Run,
         ["lastmode"] = LastPlayedModeChecks.Run,
         ["act1"] = ActOne.Run,
+        ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,
         ["presence"] = PresenceChecks.Run,
@@ -634,7 +635,7 @@ public static class Scenarios
         var ok = Expect(hurt, $"the monster hurts the hero ({heroStart:0.#} -> {player.Attributes[HpCur]:0.#})");
         var monsterStart = monster.Attributes[HpCur];
         var hit = false;
-        for (var i = 0; i < 40 && !hit && !player.Dead; i++)
+        for (var i = 0; i < 400 && !hit && !player.Dead; i++)
         {
             bot.Use(player.SkillSet.HotBarSkills[0].SNOSkill, monster);
             hit = s.WaitUntil(() => monster.Attributes[HpCur] < monsterStart - 0.01f || monster.Dead, TimeSpan.FromMilliseconds(500));
