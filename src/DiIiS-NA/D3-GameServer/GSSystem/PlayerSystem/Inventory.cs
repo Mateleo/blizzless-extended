@@ -1524,10 +1524,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				affix.Score = (Scores.Count == 0 ? 0 : Scores.Average());
 				affix.Record(item, valuesBefore);
 				//Logger.Debug("Affix  " + def.Hash + ", final score is" + affix.Score);
+				// The new property takes the old one's place: the client derives displayed values from the affix order.
+				var slot = item.AffixList.IndexOf(old);
 				item.AffixList.Clear();
 				foreach (var kept in pending.Kept)
 					item.AffixList.Add(kept);
-				item.AffixList.Add(affix);
+				item.AffixList.Insert(slot < 0 ? item.AffixList.Count : Math.Min(slot, item.AffixList.Count), affix);
 
 				if (!pending.IsUnique && !item.ItemDefinition.Name.Contains("StaffOfCow"))
 					item.RareItemName = AffixGenerator.GenerateItemName();

@@ -170,6 +170,7 @@ internal static class CraftingChecks
             var keys = Keys(target.Definition).ToList();
             var before = string.Join(", ", keys.Select(k => $"{GameAttributes.Attributes[k.id].Name}={Value(item, k)}"));
             var gold = inv.GetGoldAmount();
+            var slot = item.AffixList.IndexOf(target);
             var mark = bot.Client.MarkInbox();
             bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)id, GBIDAffixToReroll = target.AffixGbid });
             // The Mystic offers the old property (-1) and new ones; the player picks one by its index (346, #183).
@@ -196,8 +197,8 @@ internal static class CraftingChecks
                 ok &= Scenarios.Expect(false, $"enchanting {target.Definition.Name} on {item.ItemDefinition.Name} replaces it");
                 continue;
             }
-            var added = item.AffixList.Last().Definition;
-            ok &= Scenarios.Expect(added.Hash == offered[pick], $"choice {pick} applies the property offered there ({offered[pick]} -> {added.Hash} {added.Name})");
+            var added = item.AffixList[Math.Min(slot, item.AffixList.Count - 1)].Definition;
+            ok &= Scenarios.Expect(added.Hash == offered[pick], $"choice {pick} puts the property offered there in the old one's place {slot} ({offered[pick]} -> {added.Hash} {added.Name})");
             ok &= Scenarios.Expect(bot.Client.WaitFor<ANNDataMessage>(m => m.Id == (int)Opcodes.ClientChooseEnchantAffix && m.ActorID == id && bot.Client.MessagesAfter(mark).Contains(m), TimeSpan.FromSeconds(5)) != null,
                 "the server answers the choice with the item (347), which the client reselects");
             var leftover = keys.Where(k => !Keys(added).Contains(k) && Math.Abs(Value(item, k)) > 0.0001f).ToList();
