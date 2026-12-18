@@ -22,6 +22,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 1.6.0
 
+- Gates, bridges and shields that nothing could open are no longer shown shut where your hero could not click them: among others the crypt's Udder Chaos gates, Zoltun Kulle's sand bridges, the Fortress prison shields and a lowering door in rift crypts (#188).
 - Reflects Damage now deals back 60% of the elite's own minimum damage per hit, as in the game data, instead of a quarter of your hit capped at a tenth of your life; its shield takes 1 second to rise, lasts 4 seconds and comes back every 9 to 12 seconds (#168).
 - Party votes work: a Greater Rift now invites everyone, who can accept, empower, decline or pay a keystone to join late; declining a boss fight at its start, Vote Kick and Promote to Party Guide do what they say (#182).
 
