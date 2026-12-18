@@ -19,6 +19,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 1.5.2
+
+- A party member who joins an Adventure Mode game and stands still now shows to friends as being in the game instead of "In Menus" (#169).
+
 # Patch 1.5.1
 
 *December 18, 2026*
