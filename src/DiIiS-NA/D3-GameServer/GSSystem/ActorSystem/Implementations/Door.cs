@@ -26,14 +26,31 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public Door(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
+			if (StartsOpen())
+			{
+				isOpened = true;
+				CollFlags = 0;
+				Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
+				Attributes[GameAttributes.Gizmo_State] = 1;
+				Attributes[GameAttributes.Disabled] = true;
+			}
 			HidePortalsBehind();
 		}
+
+		/// <summary>
+		/// Westmarch's iron gates can't be clicked on the client (actor tag 66317 = 0): only an encounter script opens or
+		/// shuts them. The server runs none of those encounters, so a gate revealed shut stopped the hero for good (#160).
+		/// A gate whose marker names the quest range that opens it (Gideon's Court) is left to that quest.
+		/// </summary>
+		bool StartsOpen() =>
+			SNO is ActorSno._x1_westm_door_gate or ActorSno._x1_westm_door_gate_soul &&
+			Tags?.ContainsKey(MarkerKeys.OpenQuestRange) != true;
 
 		void HidePortalsBehind()
 		{
 			// Always shown open (see OnReveal): what stands in it must stay usable. It hid the second-floor portal of a
 			// rift whose first floor is the Zoltun ruins tileset.
-			if (SNO == ActorSno._a2dun_zolt_random_portal_timed) return;
+			if (isOpened || SNO == ActorSno._a2dun_zolt_random_portal_timed) return;
 			HiddenPortals = GetObjectsInRange<Portal>(10f).ToList();
 			NearestPortal = HiddenPortals.FirstOrDefault();
 			foreach (var portal in HiddenPortals)
