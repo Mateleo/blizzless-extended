@@ -45,6 +45,7 @@ public static class Scenarios
         ["questresume"] = QuestResume,
         ["campaignreset"] = CampaignResetChecks.Run,
         ["lastmode"] = LastPlayedModeChecks.Run,
+        ["hardcore"] = HardcoreChecks.Run,
         ["act1"] = ActOne.Run,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,

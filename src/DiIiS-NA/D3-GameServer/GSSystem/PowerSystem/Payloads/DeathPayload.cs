@@ -1,4 +1,5 @@
 ﻿using System;
+using DiIiS_NA.Core.Storage;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -1289,9 +1290,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (player.World.Game.IsHardcore)
 				{
 					player.AddTimedAction(3f, (_) => player.Revive(player.CheckPointPosition));
+					// Save the fall (#162): ArchiveHardcore needs a dead hero, and the Hall of Fallen Heroes lists the archived ones.
 					var toon = player.Toon.DbToon;
-					toon.Deaths++;
-					player.World.Game.GameDbSession.SessionUpdate(toon);
+					lock (toon)
+					{
+						toon.Deaths++;
+						if (!toon.Dead) toon.TimeDeadHarcode = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+						toon.Dead = true;
+					}
+					DBSessions.SessionUpdate(toon);
 				}
 			}
 			//}

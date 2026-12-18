@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.5.2](#patch-152)** (in progress): a hardcore hero that dies is saved as fallen.
 - **[Patch 1.5.1](#patch-151)**: Greater Rift corpse revives stay available after repeated deaths, plus steadier automated checks.
 - **[Patch 1.5.0](#patch-150)**: the level-70 endgame (Greater Rifts, Urshi's odds, Paragon, every Torment level), the armory and appearance tabs, a fuller battle.net side, and no more pauses when a new level loads.
 - **[Patch 1.4.0](#patch-140)**: rifts that can always be finished, solo or in a party, Kadala, the Mystic and Urshi fixed, and a server that starts three times faster on half the memory.
@@ -18,6 +19,12 @@ For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) a
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
 
 ---
+
+# Patch 1.5.2
+
+*In progress, not tagged yet.*
+
+- A hardcore hero that dies is now saved as dead with its time of death, so it can be archived and shows in the Hall of Fallen Heroes (#162).
 
 # Patch 1.5.1
 
