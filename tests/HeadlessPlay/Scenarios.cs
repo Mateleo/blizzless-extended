@@ -82,6 +82,7 @@ public static class Scenarios
         ["bountyach"] = BountyAchievementChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,
         ["vendor"] = VendorChecks.Run,
+        ["partyvotes"] = PartyVoteChecks.Run,
         ["bossvote"] = VendorChecks.BossVote,
         ["uiactions"] = UiActionChecks.Run,
         ["armory"] = UiActionChecks.Armory,

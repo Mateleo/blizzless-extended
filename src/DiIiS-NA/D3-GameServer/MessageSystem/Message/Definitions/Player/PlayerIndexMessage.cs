@@ -6,7 +6,8 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 {
-    [Message(new[] { Opcodes.PlayerLeaveGameMessage, Opcodes.InspectStartMessage, Opcodes.InspectMessage, Opcodes.PortedToTownMessage, Opcodes.RiftPaymentWarningMessage, Opcodes.TeleportToPlayerMessage }, Consumers.Player)]
+    [Message(new[] { Opcodes.PlayerLeaveGameMessage, Opcodes.InspectStartMessage, Opcodes.InspectMessage, Opcodes.PortedToTownMessage, Opcodes.RiftPaymentWarningMessage, Opcodes.TeleportToPlayerMessage,
+        Opcodes.TryVoteKick, Opcodes.CanVoteKick, Opcodes.VoteKickFailed, Opcodes.VoteKickPassed }, Consumers.Player)]
     public class PlayerIndexMessage : GameMessage
     {
         public int PlayerIndex;

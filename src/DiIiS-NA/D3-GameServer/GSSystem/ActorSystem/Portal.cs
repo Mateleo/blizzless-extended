@@ -1413,8 +1413,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			// the one the hero came in by.
 			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && World.PrevLocation is { } back && back.WorldSNO != (int)WorldSno.__NONE)
 				Destination = back;
-			if (World.Game.NephalemGreater && Destination.WorldSNO == (int)World.Game.WorldOfPortalNephalem &&
-			    !World.Game.RiftHeroes.Contains((long)player.Toon.PersistentID)) return;
+			if (Destination.WorldSNO == (int)World.Game.WorldOfPortalNephalem && World.Game.Votes.AskRiftPayment(player, this)) return;
 			var doors = GetActorsInRange<Door>(10f).Where(d => d.Visible);
 			if (SNO == ActorSno._p2_totallynotacowlevel_portal && Destination.WorldSNO != (int)WorldSno.p2_totallynotacowlevel)
 			{

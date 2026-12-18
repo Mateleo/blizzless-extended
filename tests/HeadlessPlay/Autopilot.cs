@@ -1642,8 +1642,9 @@ internal static class Autopilot
                                         ActorID = confirm.ActorID,
                                     });
                                     break;
-                                case BossEncounterMessage boss when boss.Id == (int)Opcodes.BossJoinEncounterMessage:
-                                    bot.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossJoinAcceptMessage });
+                                case BossEncounterMessage boss when boss.Id is (int)Opcodes.BossJoinEncounterMessage or (int)Opcodes.BossStartEncounterMessage:
+                                    bot.Client.Send(new BossEncounterAcceptMessage { Id = boss.Id == (int)Opcodes.BossStartEncounterMessage
+                                        ? (int)Opcodes.BossStartAcceptMessage : (int)Opcodes.BossJoinAcceptMessage });
                                     break;
                                 case MapMarkerInfoMessage m when m.HashedName == questMarker && m.Active:
                                     markers[bot] = new Marker(m.Place.WorldID, m.Place.Position, DateTime.UtcNow);
