@@ -762,6 +762,19 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			Blocked, //"wall" in that direction
 			Open //"path" in that direction
 		}
+		/// <summary>
+		/// The exits a tile's name lists: "NSEW" in x1_Pand_HexMaze_NSEW_03. Hexmaze edges and exits list them one part
+		/// later (x1_Pand_HexMaze_Edge_W_01): read at the usual part, "Edge" and "Exit" passed for an east opening, so
+		/// each edge grew a branch from its closed side that no walk reaches, the floor's exit often at its end (#189).
+		/// </summary>
+		private static string ExitsOf(string name, int positionOfNav)
+		{
+			var parts = name.Split('_');
+			var at = name.Contains("hexmaze_edge", StringComparison.OrdinalIgnoreCase) ||
+			         name.Contains("hexmaze_exit", StringComparison.OrdinalIgnoreCase) ? 4 : positionOfNav;
+			return at < parts.Length ? parts[at] : "";
+		}
+
 		public static void DRLGGenerateProcess(World world, List<List<DRLGEmuScene>> container, List<DRLGEmuScene> fillers, long range)
 		{
 			if (world.worldData.SceneParams == null)
@@ -1189,7 +1202,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								}
 							}
 							placeToNewScene = waitedScene.Value;
-							toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
+							toWaitChunks = ExitsOf(currentScene.Asset.Name, positionOfNav).ToCharArray();
 
 							foreach (var point in toWaitChunks)
 								if (point != currentNav)
@@ -1334,7 +1347,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								}
 							}
 							placeToNewScene = waitedScene.Value;
-							toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
+							toWaitChunks = ExitsOf(currentScene.Asset.Name, positionOfNav).ToCharArray();
 
 							foreach (var Point in toWaitChunks)
 								if (Point != currentNav)
@@ -1480,7 +1493,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								}
 							}
 							placeToNewScene = waitedScene.Value;
-							toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
+							toWaitChunks = ExitsOf(currentScene.Asset.Name, positionOfNav).ToCharArray();
 
 							foreach (var Point in toWaitChunks)
 								if (Point != currentNav)
@@ -1626,7 +1639,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								}
 							}
 							placeToNewScene = waitedScene.Value;
-							toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
+							toWaitChunks = ExitsOf(currentScene.Asset.Name, positionOfNav).ToCharArray();
 
 							foreach (var Point in toWaitChunks)
 								if (Point != currentNav)
@@ -1692,14 +1705,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (!first) { first = true; continue; }
 						//we start to find dead ends
 						//if (CurrentScene.Asset.Name.Split('_')[PosOfNav].Contains(CurrentNav) & CurrentScene.Asset.Name.Split('_')[PosOfNav].ToCharArray().Length == 1) //Way
-						if (chunk.SNOHandle.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
+						if (ExitsOf(chunk.SNOHandle.Name, positionOfNav).Length == 1)
 						{
-							char Nav = chunk.SNOHandle.Name.Split('_')[positionOfNav].ToCharArray()[0];
+							char Nav = ExitsOf(chunk.SNOHandle.Name, positionOfNav)[0];
 							while (true)
 							{
 								currentScene = DRLGContainers[1].PickRandom();
 
-								if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(Nav)) //Exit
+								if (ExitsOf(currentScene.Asset.Name, positionOfNav).Contains(Nav)) //Exit
 								{
 									hasExit = true;
 									break;
