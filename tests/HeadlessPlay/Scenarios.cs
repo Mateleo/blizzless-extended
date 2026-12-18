@@ -39,6 +39,7 @@ public static class Scenarios
         ["probe"] = Probe,
         ["assets"] = DataDump.Run,
         ["sidedungeons"] = SideDungeonChecks.Run,
+        ["gardens"] = GardensOfHopeChecks.Run,
         ["full"] = Full,
         ["reveal"] = Reveal,
         ["revealstress"] = RevealStress,
