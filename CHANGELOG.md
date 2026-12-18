@@ -26,6 +26,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - Reflects Damage now deals back 60% of the elite's own minimum damage per hit, as in the game data, instead of a quarter of your hit capped at a tenth of your life; its shield takes 1 second to rise, lasts 4 seconds and comes back every 9 to 12 seconds (#168).
 - Party votes work: a Greater Rift now invites everyone, who can accept, empower, decline or pay a keystone to join late; declining a boss fight at its start, Vote Kick and Promote to Party Guide do what they say (#182).
 - The Mystic now offers the old property and two new rolls and enchants the one you pick; artisans offer Identify All while you carry unidentified items, the Dye tab lists every dye, and dropping part of a stack on the ground works (#183).
+- Moving while something else moves you or a monster beside you (a teleport, a knockback, a party member) can no longer lose track of where you stand, which made that move fail and could leave a hero or monster out of reach of skills and area effects (#190).
 
 # Patch 1.5.2
 
