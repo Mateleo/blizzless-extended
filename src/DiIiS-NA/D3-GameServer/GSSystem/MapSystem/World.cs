@@ -60,6 +60,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public SNOHandle WorldSNO { get; private set; }
         public WorldSno SNO => (WorldSno)WorldSNO.Id;
 
+		/// <summary>
+		/// The world the client is told this is. A rift floor is built, and known to the server, by its tileset, but the
+		/// client numbers the floors by X1_LR_Level_01..10 ("GREATER RIFT FLOOR -1" for any other world, #158). It stays
+		/// the same for the life of the world: a floor left occupied keeps its number when the next rift opens.
+		/// </summary>
+		public WorldSno ClientSNO { get; }
+
         /// <summary>
 		/// QuadTree that contains scenes & actors.
 		/// </summary>
@@ -216,6 +223,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			WorldSNO = new SNOHandle(SNOGroup.Worlds, (int)sno);
 
 			Game = game;
+			ClientSNO = sno == game.WorldOfPortalNephalem ? WorldSno.x1_lr_level_01
+				: sno == game.WorldOfPortalNephalemSec ? WorldSno.x1_lr_level_02
+				: sno;
 
 			_scenes = new ConcurrentDictionary<uint, Scene>();
 			_actors = new ConcurrentDictionary<uint, Actor>();
@@ -459,14 +469,15 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				player.InGameClient.SendMessage(new RevealWorldMessage() // Reveal world to player
 				{
 					WorldID = GlobalID,
-					WorldSNO = WorldSNO.Id,
+					WorldSNO = (int)ClientSNO,
 					OriginX = 540,
 					OriginY = -600,
 					StitchSizeInFeetX = sceneGridSize,
 					StitchSizeInFeetY = sceneGridSize,
 					WorldSizeInFeetX = 5040,
 					WorldSizeInFeetY = 5040,
-					snoDungeonFinderSourceWorld = -1
+					// A rift floor's tileset: the client takes the skybox from it
+					snoDungeonFinderSourceWorld = ClientSNO != SNO ? (int)SNO : -1
 				});
 				player.InGameClient.SendMessage(new WorldStatusMessage { WorldID = GlobalID, Field1 = false });
 				//*
@@ -503,7 +514,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				player.RevealedObjects.TryRemove(GlobalID, out _);
 
 				player.InGameClient.SendMessage(new WorldStatusMessage { WorldID = GlobalID, Field1 = true });
-				player.InGameClient.SendMessage(new PrefetchDataMessage(Opcodes.PrefetchWorldMessage) { SNO = WorldSNO.Id });
+				player.InGameClient.SendMessage(new PrefetchDataMessage(Opcodes.PrefetchWorldMessage) { SNO = (int)ClientSNO });
 				//player.InGameClient.SendMessage(new WorldDeletedMessage() { WorldID = this.GlobalID });
 
 				return true;
