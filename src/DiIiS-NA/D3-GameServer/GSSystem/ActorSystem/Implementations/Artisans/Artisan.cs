@@ -15,7 +15,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 			: base(world, sno, tags)
 		{
 			Interactions.Add(new CraftInteraction());
-			//Interactions.Add(new IdentifyAllInteraction());
+			// The 2.8.0 client sends Identify All (374) only from an NPC menu's IdentifyAll option; it shows while the
+			// backpack holds unidentified items (#183).
+			Interactions.Add(new IdentifyAllInteraction());
 		}
 
 		public override void OnCraft(Player player)
