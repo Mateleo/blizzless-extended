@@ -53,6 +53,29 @@ public static class DataDump
             }
             return true;
         }
+        if (Environment.GetEnvironmentVariable("POWERS") is { Length: > 0 } powerMatch)
+        {
+            // POWERS=<regex on the name or SNO>: each power's script formulas (index, source text, comment).
+            var re = new Regex(powerMatch, RegexOptions.IgnoreCase);
+            foreach (var (id, asset) in MPQStorage.Data.Assets[SNOGroup.Power].OrderBy(kv => kv.Key))
+            {
+                if (!re.IsMatch(asset.Name) && !re.IsMatch(id.ToString())) continue;
+                if (asset.Data is not DiIiS_NA.Core.MPQ.FileFormats.Power p) continue;
+                Console.WriteLine($"POWER {id} {asset.Name} lua={p.LuaName}");
+                for (int i = 0; i < p.ScriptFormulaDetails.Count; i++)
+                {
+                    var f = p.ScriptFormulaDetails[i];
+                    if (string.IsNullOrEmpty(f.CharArray1) && string.IsNullOrEmpty(f.CharArray2)) continue;
+                    var tag = DiIiS_NA.GameServer.GSSystem.PowerSystem.PowerTagHelper.GenerateTagForScriptFormula(i);
+                    var map = DiIiS_NA.GameServer.GSSystem.PowerSystem.PowerTagHelper.FindTagMapWithKey(id, tag);
+                    var text = map != null ? map[tag]?.OpCodeName : null;
+                    DiIiS_NA.GameServer.GSSystem.PowerSystem.ScriptFormulaEvaluator.Evaluate(id, tag,
+                        new DiIiS_NA.GameServer.GSSystem.ObjectsSystem.GameAttributeMap(null), new Random(1), out var value);
+                    Console.WriteLine($"  SF_{i}: {f.CharArray1} = {text ?? "(none)"} -> {value} ops=[{(map != null ? string.Join(",", Enumerable.Range(0, map[tag].OpCodeArray.Length / 4).Select(k => BitConverter.ToInt32(map[tag].OpCodeArray, k * 4))) : "")}]");
+                }
+            }
+            return true;
+        }
         var group = Enum.Parse<SNOGroup>(Environment.GetEnvironmentVariable("ASSET_GROUP") ?? "Scene", true);
         var match = new Regex(Environment.GetEnvironmentVariable("ASSET_MATCH") ?? ".", RegexOptions.IgnoreCase);
         foreach (var (id, asset) in MPQStorage.Data.Assets[group].OrderBy(kv => kv.Value.Name))
