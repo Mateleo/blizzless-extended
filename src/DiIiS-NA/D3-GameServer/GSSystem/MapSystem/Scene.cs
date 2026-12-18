@@ -528,7 +528,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				specification.SNOCombatMusic = -1;//World.Environment.snoCombatMusic;
 				specification.SNOAmbient = World.Environment.snoAmbient;
 				specification.SNOReverb = World.Environment.snoReverb;
-				specification.SNOPresetWorld = (int)World.SNO;
+				specification.SNOPresetWorld = (int)World.ClientSNO;
 			}
 			else if (World.Environment != null)
 			{
@@ -537,7 +537,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				specification.SNOAmbient = World.Environment.snoAmbient;
 				specification.SNOReverb = World.Environment.snoReverb;
 				specification.SNOWeather = World.Environment.snoWeather;
-				specification.SNOPresetWorld = (int)World.SNO;
+				specification.SNOPresetWorld = (int)World.ClientSNO;
 
 			}
 			else
@@ -548,7 +548,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				specification.SNOReverb = -1;
 				if (specification.SNOWeather == -1)
 					specification.SNOWeather = 0x00013220;
-				specification.SNOPresetWorld = (int)World.SNO;
+				specification.SNOPresetWorld = (int)World.ClientSNO;
 			}
 
 			if (World.Game.InGreaterRift(World))

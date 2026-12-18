@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -901,9 +901,22 @@ namespace DiIiS_NA.LoginServer.Toons
 				dbToon.CurrentDifficulty = 0;
 				DBSessions.SessionUpdate(dbToon);
 			}
+			ResetGearForRebirth();
 			StateChanged();
 			GameAccount.ChangedFields.SetPresenceFieldValue(HeroLevelField);
 			GameAccount.NotifyUpdate();
+		}
+
+		/// <summary>
+		/// A reborn hero starts the season like a new one: everything it carried (equipment, backpack, hireling
+		/// gear) is dropped and the class starter gear is given back. The shared stash belongs to the account
+		/// (no toon) and stays.
+		/// </summary>
+		private void ResetGearForRebirth()
+		{
+			foreach (var item in DBSessions.SessionQueryWhere<DBInventory>(inv => inv.DBToon.Id == PersistentID).ToList())
+				DBSessions.SessionDelete(item);
+			ToonManager.CreateStartEquipment(this, IsHardcore);
 		}
 
 		public D3.Hero.Digest Digest

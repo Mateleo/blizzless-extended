@@ -112,6 +112,9 @@ internal static class GreaterRiftChecks
         foreach (var bot in s.Bots)
             if (!RiftPartyChecks.Enter(s, bot, ActorSno._x1_openworld_tiered_rifts_portal, label)) return false;
         var rift = leader.Player.World;
+        // Any other world reads "GREATER RIFT FLOOR -1" on the client (#158)
+        foreach (var bot in s.Bots)
+            ok &= RiftFloorChecks.FloorTold(s, bot, null, WorldSno.x1_lr_level_01, $"{label} bot{bot.Index}");
         ok &= Scenarios.Expect(s.Bots.All(b => b.Toon.GameAccount.BigPortalKey == 0) &&
             gold - leader.Player.Inventory.GetGoldAmount() == (empower ? row.EmpowerCost : 0),
             $"{label} one key per hero, empowerment cost {gold - leader.Player.Inventory.GetGoldAmount()}");
