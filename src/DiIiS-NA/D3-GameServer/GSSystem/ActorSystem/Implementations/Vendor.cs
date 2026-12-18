@@ -164,6 +164,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			base.OnTargeted(player, message);
 			//player.RefreshReveal();
+			OpenShop(player);
+		}
+
+		/// <summary>Shows the shop's stock and opens its window (clicking the vendor, or its shop button in the NPC menu).</summary>
+		public void OpenShop(Player player)
+		{
 			_vendorGrid.Reveal(player);
 			player.InGameClient.SendMessage(new OpenTradeWindowMessage((int)DynamicID(player)));
 		}

@@ -73,6 +73,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			a != null && b != null && a != b && a.Trade == null && b.Trade == null && a.World != null && a.World == b.World
 			&& !a.Dead && !b.Dead && PowerSystem.PowerMath.Distance2D(a.Position, b.Position) <= MaxDistance;
 
+		/// <summary>An item dropped on a party member's portrait (opcode 118) asks that hero to trade, as the menu's Trade entry does.</summary>
+		public static void RequestFromPortrait(Player requester, uint targetId) => Request(requester, targetId);
+
 		static void Request(Player requester, uint targetId)
 		{
 			var target = requester.World?.Game.Players.Values.FirstOrDefault(p => p != requester && p.IsRevealedToPlayer(requester) && p.DynamicID(requester) == targetId);

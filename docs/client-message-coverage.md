@@ -27,9 +27,9 @@ REST calls are covered elsewhere.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 68 |
+| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 76 |
 | handled | The routed consumer has a branch for it; not exercised in this survey | 45 |
-| missing | The client sends it (a send site exists) and nothing answers it | 18 |
+| missing | The client sends it (a send site exists) and nothing answers it | 10 |
 | ignored-by-design | Sent, but there is nothing for the server to do (acks, preferences, console/LAN, PVP) | 25 |
 | not-sent | No send site found, or no UI in 2.8.0 that reaches it; console, LAN or older-version messages | 47 |
 
@@ -86,13 +86,13 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 101 | GoldTransferMessage | GoldTransferMessage | — | none | not-sent | no send site in the PC client |
 | 107 | InventorySwapToBody | ANNDataMessage | — | none | not-sent | no send site in the PC client |
 | 108 | InventoryRequestUseMessage | InventoryRequestUseMessage | Right-click to use an item / the potion button | Inventory.OnInventoryRequestUseMessage | works | `crafting`; 381 in real sessions |
-| 109 | HelperDetachMessage | HelperDetachMessage | Dismiss a helper (follower detach) | none | missing | send site 1, low impact |
+| 109 | HelperDetachMessage | HelperDetachMessage | Dismiss a helper (follower detach) | Player.DismissHelper | works | `npcsolo`; dismisses a hireling or a summoned follower, never the cosmetic pet | |
 | 110 | AssignSkillMessage | AssignSkillMessage | Skills panel: put a skill on a button | Player.OnAssignActiveSkill | works | `armory` (Equip path) |
 | 111 | UnassignSkillMessage | UnassignSkillMessage | Skills panel: clear a button | Player.OnUnassignActiveSkill | handled |  |
 | 112 | AssignTraitsMessage | AssignTraitsMessage | Skills panel: passives | Player.OnAssignPassiveSkills | handled |  |
 | 113 | AssignLegendaryPowerMessage | AssignLegendaryPowerMessage | Kanai's Cube: set a cube power | KanaiCubePowers.AssignPower | handled | CubeRegression |
 | 117 | HirelingRequestLearnSkillMessage | HirelingRequestLearnSkillMessage | Follower panel: pick a skill | Player.OnHirelingRequestLearnSkill | handled |  |
-| 118 | TryPortraitDropMessage | ANNDataMessage | Drop an item on a player portrait (give) | none | missing | send site 1; trade-by-portrait, low impact |
+| 118 | TryPortraitDropMessage | ANNDataMessage | Drop an item on a player portrait (give) | PlayerTrade.RequestFromPortrait | works | `npcsolo`; asks the hero on that portrait to trade, as the menu's Trade entry | |
 | 119 | ChangeUsableItemMessage | ChangeUsableItemMessage | Drag a potion onto the potion button | Player.OnEquipPotion | works | `uiactions` (fixed: went to Inventory, which had no branch; the button was always reset) |
 | 135 | ACDClientTranslateMessage | ACDClientTranslateMessage | Movement | Player.OnPlayerMovement | works | every scenario; 50451 in real sessions |
 | 136 | PlayerTranslateFacingMessage | PlayerTranslateFacingMessage | Facing | Player (facing) | works | 152379 in real sessions |
@@ -101,8 +101,8 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 155 | AcceptResurrectMessage | SimpleMessage | Death menu: confirm revive in town | none | ignored-by-design | the choice itself comes as 33; 155 only closes the client's confirm dialog |
 | 158 | GameTickMessage | GameTickMessage | — | none | not-sent | no send site in the PC client |
 | 162 | TryWaypointMessage | TryWaypointMessage | Waypoint map: click a waypoint | Player.TeleportToWaypoint | works | `waypoints` |
-| 164 | NPCTalkRequestMessage | ANNDataMessage | Click an NPC's portrait to talk | none | missing | send site 1; talking by clicking the NPC (84) works |
-| 165 | NPCVendorRequestMessage | ANNDataMessage | Open an NPC's shop from its conversation menu | none | missing | send site 1; clicking the vendor (84) opens the shop |
+| 164 | NPCTalkRequestMessage | ANNDataMessage | Click an NPC's portrait to talk | Player.OnNpcPortrait | works | `npcsolo`; as clicking the NPC, only while the hero is within 60 yards | |
+| 165 | NPCVendorRequestMessage | ANNDataMessage | Open an NPC's shop from its conversation menu | Player.OnNpcPortrait | works | `npcsolo`; opens a vendor's shop window and selects it | |
 | 183 | PlayerBusyMessage | BoolDataMessage | Open/close a panel (busy flag) | Player (Busy attribute) | works | 32 in real sessions |
 | 184 | PlayerLorePlayingMessage | BoolDataMessage | Lore book playing | Player (LorePlaying attribute) | handled |  |
 | 185 | ClientTradeMessage | TradeMessage | Trade window | PlayerTrade.Handle | handled |  |
@@ -173,8 +173,8 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 400 | CraftInteractionMessage | CraftInteractionMessage | Open an artisan's window | InteractiveNPC | works | 1 in real sessions |
 | 401 | HirelingHireMessage | HirelingHireMessage | Hire a follower | InteractiveNPC | handled |  |
 | 402 | HirelingInventoryMessage | HirelingInventoryMessage | Follower inventory | InteractiveNPC | handled |  |
-| 403 | GameEndRequestMessageg | SNODataMessage | NPC menu: end the game ("PromptToEndGame") | none | missing | send site 1 |
-| 404 | ActTransitionRequestMessagge | SNODataMessage | NPC menu: travel to another act ("ActSwitchConfirm") | none | missing | send site 1; the waypoint map changes act instead |
+| 403 | GameEndRequestMessageg | SNODataMessage | NPC menu: end the game ("PromptToEndGame") | Player.OnGameEndRequest | works | `npcsolo`; sends this hero QuitGameMessage (left the game) | |
+| 404 | ActTransitionRequestMessagge | SNODataMessage | NPC menu: travel to another act ("ActSwitchConfirm") | Player.OnActTransitionRequest | works | `npcsolo`; campaign only: the party guide (or a lone hero) restarts at that act's first quest; the SNO is read as an act id, its number or its hub world | |
 | 405 | ActTransitionRequestOpenWorldMessage | IntDataMessage | — | none | not-sent | no send site in the PC client |
 | 407 | StartVoteKick | VoteKickMessage | Vote Kick: reason entered; also Kick from Party | PartyVotes.StartKick | works | `partyvotes`; real client for the vote (was unhandled) |
 | 408 | TryVoteKick | PlayerIndexMessage | Portrait menu: Vote Kick | PartyVotes.TryKick | works | `partyvotes`; real client (had no message class) |
@@ -215,10 +215,10 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 467 | ChallengeAcceptMessage | SNODataMessage | Challenge rift: accept/cancel | none | missing | challenge rifts are not implemented |
 | 469 | SetDungeonAcceptMessage | SimpleMessage | Set dungeon: accept | none | missing | set dungeons are not implemented |
 | 472 | WarpDeadPlayerMessageg | — | — | none | not-sent | no send site in the PC client |
-| 473 | RequestSoftPauseStateChangeMessage | BoolDataMessage | Soft pause (menu open in solo) | none | missing | send site 1; the game is not paused while a menu is open |
+| 473 | RequestSoftPauseStateChangeMessage | BoolDataMessage | Soft pause (menu open in solo) | Game.SoftPause | works | `npcsolo`; a lone player stops the game tick until it asks to resume, answered with SoftPauseStateMessage; in a party it answers off | |
 | 476 | TeleportToPlayerMessage | PlayerIndexMessage | Waypoint map: teleport to a party member | Player.TeleportToPlayer | works | 26 in real sessions |
 | 477 | TeleportToWaypoint | DWordDataMessage | Waypoint map: teleport (adventure) | Player.TeleportToWaypoint | works | `questresume`, `advwaypoints` |
-| 478 | SummonVanityPet | SNODataMessage | Vanity pet: summon | none | missing | send sites 2 |
+| 478 | SummonVanityPet | SNODataMessage | Vanity pet: summon | Player.OnSummonVanityPet | works | `npcsolo`; the worn pet is summoned again at the hero's side, any other actor is ignored | |
 | 486 | DungeonFinderBossStart | SimpleMessage | Dungeon finder: start boss | none | missing | send site 1 |
 | 489 | OpenWorldModeChangeMessageRequest | — | — | none | not-sent | no send site in the PC client |
 | 491 | OpenWorldModeChangeAcceptMessage | SimpleMessage | Open world mode: accept/cancel | none | missing | send site 1 |
