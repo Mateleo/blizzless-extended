@@ -29,6 +29,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - Westmarch's iron gates in rifts stand open on screen too, so they no longer stop you at a gate nobody can open (#160).
 - The floor of a Greater Rift now shows on the HUD as "Greater Rift Floor 1" instead of "Floor -1" (#158).
 - The Adventure Mode Gardens of Hope 2nd and 3rd Tiers now generate: their waypoints work, and their portals lead from the 1st Tier through both to the Crystal Arch and back (#161).
+- The Recent Players list and the notes you write on friends are now stored in the database, so they are still there after the server restarts; removing a friend also removes the note (#163).
 - A hero reborn into the season now starts without its old equipment, backpack and follower gear, with only the class starter gear, as on live (#164).
 
 # Patch 1.5.1
