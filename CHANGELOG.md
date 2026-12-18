@@ -20,6 +20,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Unreleased
 
+- In a Greater Rift, reviving at the corpse no longer uses up corpse charges, so the death screen's revive buttons stay available after many deaths (#157).
 - The elite affix check measures game updates during combat and excludes time spent waiting for the test to set up each encounter (#166).
 - The Act I bot check no longer gives up on the walk to Adria's cellar when a Vortex pack pulls the hero off the road more than once (#159).
 
