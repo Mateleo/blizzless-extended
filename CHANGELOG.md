@@ -25,6 +25,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 *In progress, not tagged yet.*
 
 - A hardcore hero that dies is now saved as dead with its time of death, so it can be archived and shows in the Hall of Fallen Heroes (#162).
+- A party member who joins an Adventure Mode game and stands still now shows to friends as being in the game instead of "In Menus" (#169).
 
 # Patch 1.5.1
 

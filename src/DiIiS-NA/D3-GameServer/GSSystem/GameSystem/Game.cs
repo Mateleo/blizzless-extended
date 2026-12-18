@@ -1148,6 +1148,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						});
 					}
 				}
+
+				// The adventure client sets its rich presence from this trickle, after it knows the mode. Movement sends
+				// it too, but a player who joins and stands still would stay "In Menus" for their friends (#169).
+				joinedPlayer.SendOwnTrickle();
 			}).ContinueWith(join => OnEnterFailed(joinedPlayer, join), TaskContinuationOptions.OnlyOnFaulted);
 		}
 

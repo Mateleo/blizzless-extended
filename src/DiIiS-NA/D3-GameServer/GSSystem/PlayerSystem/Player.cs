@@ -3016,7 +3016,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             if (levelArea != _trickleLevelArea)
             {
                 _trickleLevelArea = levelArea;
-                SendOwnTrickle(levelArea);
+                SendOwnTrickle();
             }
             // Reset resurrection charges on zone change
             // TODO: do not reset charges on reentering the same zone
@@ -3031,12 +3031,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     }
 
     /// <summary>
-    /// The player's own trickle (map info) for the level area they just entered. In Adventure Mode the client sets
+    /// The player's own trickle (map info) for the level area they are in. In Adventure Mode the client sets
     /// its rich presence from it: in town, in adventure, in a rift, or the greater rift level (#107). Its handler
     /// takes only trickle types 1, 3 and 6 and only the local player's own (matched by player index).
     /// </summary>
-    private void SendOwnTrickle(int levelArea)
+    public void SendOwnTrickle()
     {
+        var levelArea = CurrentScene?.Specification.SNOLevelAreas[0] ?? -1;
         var maxHealth = Attributes[GameAttributes.Hitpoints_Max_Total];
         InGameClient?.SendMessage(new TrickleMessage
         {
