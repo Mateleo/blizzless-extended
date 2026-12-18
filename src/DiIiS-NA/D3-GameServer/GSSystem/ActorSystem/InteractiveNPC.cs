@@ -259,12 +259,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 
-			var count = Interactions.Count + Conversations.Count;
+			// Identify All is offered only while the backpack holds something to identify (#183).
+			var interactions = Interactions.Where(i => i is not IdentifyAllInteraction || player.Inventory.GetBackPackItems().Any(item => item.Unidentified)).ToList();
+			var count = interactions.Count + Conversations.Count;
 			if (count == 0)
 				return;
 
 			// If there is only one conversation option, immediatly select it without showing menu
-			if (Interactions.Count == 0 && Conversations.Count == 1)
+			if (interactions.Count == 0 && Conversations.Count == 1)
 			{
 				player.Conversations.StartConversation(Conversations[0].ConversationSNO);
 				if (ForceConversationSNO == Conversations[0].ConversationSNO) ForceConversationSNO = -1;
@@ -272,7 +274,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				UpdateConversationList();
 				return;
 			}
-			if (Interactions.Count == 0 && ImportantConversationSNO > 0)
+			if (interactions.Count == 0 && ImportantConversationSNO > 0)
 			{
 				player.Conversations.StartConversation(ImportantConversationSNO);
 				if (ForceConversationSNO == Conversations[0].ConversationSNO) ForceConversationSNO = -1;
@@ -301,7 +303,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			
 
-			foreach (var inter in Interactions)
+			foreach (var inter in interactions)
 			{
 				npcInters[it] = inter.AsNPCInteraction(this, player);
 				it++;

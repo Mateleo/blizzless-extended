@@ -2,6 +2,7 @@
 using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
+using DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -12,7 +13,9 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 
 namespace HeadlessPlay;
@@ -52,7 +55,7 @@ internal static class UiActionChecks
         return ok;
     }
 
-    /// <summary>The HUD's Identify All button (374) identifies every unidentified item in the backpack after the cast (#183).</summary>
+    /// <summary>An artisan menu's Identify All (374) identifies every unidentified item in the backpack after the cast (#183).</summary>
     static bool IdentifyAll(Session s)
     {
         var bot = s.Bot0;
@@ -68,9 +71,25 @@ internal static class UiActionChecks
         }
         if (!Scenarios.Expect(items.Count == 3 && items.All(i => i.Unidentified), $"three unidentified legendaries in the backpack ({items.Count})")) return false;
         foreach (var item in items) Reveal(s, player, item);
+        // The client sends 374 only from an NPC menu's Identify All option, which the artisans offer while there is
+        // something to identify.
+        var artisan = player.World.Actors.Values.OfType<Artisan>().FirstOrDefault();
+        if (!Scenarios.Expect(artisan != null, "an artisan in town")) return false;
+        player.Teleport(artisan.Position);
+        NPCInteraction[] Menu()
+        {
+            var seen = bot.Client.MarkInbox();
+            artisan.OnTargeted(player, new TargetMessage());
+            s.WaitUntil(() => artisan.TryGetDynamicID(player, out _), Wait);
+            artisan.TryGetDynamicID(player, out var id);
+            return bot.Client.WaitFor<NPCInteractOptionsMessage>(m => m.ActorID == id && bot.Client.MessagesAfter(seen).Contains(m), Wait)?.tNPCInteraction ?? Array.Empty<NPCInteraction>();
+        }
+        var ok = Scenarios.Expect(Menu().Any(i => i?.Type == NPCInteractionType.IdentifyAll), $"{artisan.SNO}'s menu offers Identify All");
         bot.Client.Send(new SimpleMessage(Opcodes.UseIdentifyAllItemMessagge));
-        var ok = Scenarios.Expect(s.WaitUntil(() => items.All(i => !i.Unidentified), TimeSpan.FromSeconds(10)),
+        ok &= Scenarios.Expect(s.WaitUntil(() => items.All(i => !i.Unidentified), TimeSpan.FromSeconds(10)),
             $"Identify All identifies them ({items.Count(i => i.Unidentified)} left)");
+        ok &= Scenarios.Expect(player.Inventory.GetBackPackItems().Any(i => i.Unidentified) || Menu().All(i => i?.Type != NPCInteractionType.IdentifyAll),
+            "with nothing left to identify the menu doesn't offer it");
         ok &= Scenarios.Expect(s.WaitUntil(() => items.All(i => DBSessions.SessionQuerySingle<DBInventory>(d => d.Id == i.DBInventory.Id)?.Unidentified == false), Wait),
             "and that is saved");
         return ok;
