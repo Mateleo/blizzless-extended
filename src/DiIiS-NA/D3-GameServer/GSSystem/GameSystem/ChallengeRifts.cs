@@ -94,6 +94,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		/// <summary>The weekly quest: 1 kill monsters, 3 kill the guardian, 10 talk (End or EndFail), 5 done.</summary>
 		public const int QuestSno = 416175;
+		private const int TimedEvent = 0x0005D6EA; // the rift clock
 		public const int RiftLevelArea = 288482;
 		public const int HubLevelArea = 415369; // Weekly_Challenge_Hub
 		public const int ConversationEnd = 470872, ConversationEndFail = 473881, ConversationBossAlert = 472123,
@@ -305,7 +306,21 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (oldFloor != null && oldFloor.Players.Any()) return;
 			game.RiftOpening = true;
 			if (oldFloor != null) game.RemoveWorld(oldFloor);
-			foreach (var old in hub.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal)) old.Destroy();
+			ClosePortal(game);
+
+			// Set before the floor is generated: its monsters take the tier's health and damage as they spawn, and the
+			// client is told the floor is X1_LR_Level_01.
+			game.NephalemGreater = true;
+			game.NephalemGreaterLevel = Math.Clamp(week.Build.Tier - 1, 0, Game.GreaterRiftLevels.Count - 1);
+			game.GreaterRiftTimed = false;
+			game.UrshiVisited = true;
+			game.WorldOfPortalNephalem = week.Build.Floor;
+			game.WorldOfPortalNephalemSec = WorldSno.__NONE;
+			game.ActiveNephalemTimer = false;
+			game.ActiveNephalemProgress = 0;
+			game.ActiveNephalemKilledMobs = false;
+			game.ActiveNephalemKilledBoss = false;
+			game.RiftHeroes = new long[Game.PlayerSlots];
 
 			game.PrepareWorldAsync(week.Build.Floor, week.Seed).ContinueWith(t => game.EnqueueTickAction(() =>
 			{
@@ -314,28 +329,18 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				if (floor == null || !floor.StartingPoints.Any())
 				{
 					Logger.Warn("Challenge Rift {0}: floor {1} could not be generated", week.Number, week.Build.Floor);
+					game.NephalemGreater = false;
+					game.NephalemGreaterLevel = -1;
 					return;
 				}
-				OpenRun(game, hub, floor, obelisk.Position);
+				OpenPortal(game, hub, floor, obelisk);
 			}));
 		}
 
-		private static void OpenRun(Game game, World hub, World floor, DiIiS_NA.GameServer.Core.Types.Math.Vector3D at)
+		private static void OpenPortal(Game game, World hub, World floor, Actor obelisk)
 		{
 			var week = game.Challenge;
 			game.ChallengeRun = new ChallengeRun { Floor = floor.SNO };
-			game.NephalemGreater = true;
-			game.NephalemGreaterLevel = Math.Clamp(week.Build.Tier - 1, 0, Game.GreaterRiftLevels.Count - 1);
-			game.GreaterRiftTimed = false;
-			game.UrshiVisited = true;
-			game.WorldOfPortalNephalem = floor.SNO;
-			game.WorldOfPortalNephalemSec = WorldSno.__NONE;
-			game.ActiveNephalemPortal = true;
-			game.ActiveNephalemTimer = false;
-			game.ActiveNephalemProgress = 0;
-			game.ActiveNephalemKilledMobs = false;
-			game.ActiveNephalemKilledBoss = false;
-			game.RiftHeroes = new long[Game.PlayerSlots];
 
 			// The floor's own ways out lead back to the hub; no waypoint.
 			foreach (var actor in floor.Actors.Values.ToArray())
@@ -351,52 +356,101 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				}
 				else if (actor is ActorSystem.Implementations.Waypoint) actor.Destroy();
 
-			foreach (var plr in game.Players.Values)
-			{
-				game.RiftHeroes[plr.PlayerIndex] = (long)plr.Toon.PersistentID;
-				plr.Attributes[GameAttributes.Participating_In_Tiered_Loot_Run] = true;
-				plr.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = game.NephalemGreaterLevel;
-				plr.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
-				plr.Attributes[GameAttributes.In_Tiered_Challenge_Rift] = 1f;
-				plr.Attributes.BroadcastChangedIfRevealed();
-			}
-
 			var tags = new TagMap();
 			tags.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)floor.SNO, 0)); // world
 			tags.Add(new TagKeySNO(526853), new TagMapEntry(526853, RiftLevelArea, 0)); // zone
 			tags.Add(new TagKeySNO(526851), new TagMapEntry(526851, Player.RiftEntryPoint(floor), 0)); // entry point
-			var riftPortal = new Portal(hub, ActorSno._x1_openworld_challenge_rifts_portal, tags);
-			riftPortal.EnterWorld(at);
-
-			foreach (var plr in game.Players.Values)
-			{
-				plr.ShowGreaterRift(game.Players.Count);
-				Quest(plr, 1);
-			}
+			game.ActiveNephalemPortal = true;
+			SetObeliskUsable(hub, false);
+			new Portal(hub, ActorSno._x1_openworld_challenge_rifts_portal, tags).EnterWorld(obelisk.Position);
 			Logger.Info("Challenge Rift {0}: {1} tier {2} open (seed {3})", week.Number, floor.SNO, week.Build.Tier, week.Seed);
 		}
 
-		/// <summary>The first player stepped into the floor: the clock starts.</summary>
-		public static void OnEnterFloor(Game game)
+		/// <summary>
+		/// The portal opens on the obelisk itself, and the client clicks the obelisk through it: while the portal is open
+		/// the obelisk cannot be targeted.
+		/// </summary>
+		private static void SetObeliskUsable(World hub, bool usable)
 		{
-			if (game.ChallengeRun is not { StartTick: null } run) return;
-			run.StartTick = game.TickCounter;
-			game.ActiveNephalemTimer = true;
-			foreach (var plr in game.Players.Values)
+			foreach (var obelisk in hub.GetActorsBySNO(ActorSno._p2_weeklychallenge_obelisk))
 			{
-				plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.SimpleMessage92));
-				plr.InGameClient.SendMessage(new TimedEventStartedMessage
+				obelisk.Attributes[GameAttributes.Untargetable] = !usable;
+				obelisk.Attributes[GameAttributes.Operatable] = usable;
+				obelisk.Attributes[GameAttributes.Gizmo_Has_Been_Operated] = !usable;
+				obelisk.Attributes.BroadcastChangedIfRevealed();
+			}
+		}
+
+		/// <summary>The hub's portal closes and the obelisk can start another run.</summary>
+		private static void ClosePortal(Game game)
+		{
+			if (game.GetWorldIfLoaded(WorldSno.weekly_challenge_hub) is not { } hub) return;
+			game.ActiveNephalemPortal = false;
+			foreach (var portal in hub.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal)) portal.Destroy();
+			SetObeliskUsable(hub, true);
+		}
+
+		public static void OnEnterWorld(Player player, World world)
+		{
+			if (world.SNO == WorldSno.weekly_challenge_hub) OnEnterHub(player);
+			else if (world.SNO == world.Game.ChallengeRun?.Floor) OnEnterFloor(player);
+		}
+
+		/// <summary>
+		/// A player steps into the floor: they join the run, and the first one starts its clock. The last one out of the
+		/// hub closes the portal, so coming back there before the guardian is dead means starting again at the obelisk.
+		/// </summary>
+		private static void OnEnterFloor(Player player)
+		{
+			var game = player.World.Game;
+			var run = game.ChallengeRun;
+			var first = run.StartTick == null;
+			run.StartTick ??= game.TickCounter;
+			game.ActiveNephalemTimer = !run.Finished;
+			game.RiftHeroes[player.PlayerIndex] = (long)player.Toon.PersistentID;
+			player.Attributes[GameAttributes.Banner_Usable] = false;
+			player.Attributes[GameAttributes.Participating_In_Tiered_Loot_Run] = true;
+			player.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = game.NephalemGreaterLevel;
+			player.Attributes[GameAttributes.In_Tiered_Challenge_Rift] = 1f;
+			if (first) player.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
+			player.Attributes.BroadcastChangedIfRevealed();
+			if (!run.Finished)
+			{
+				player.ShowGreaterRift(game.Players.Count);
+				Quest(player, game.ActiveNephalemKilledMobs ? 3 : 1);
+				player.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage) { Field0 = game.ActiveNephalemProgress });
+				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.SimpleMessage92));
+				player.InGameClient.SendMessage(new TimedEventStartedMessage
 				{
 					Event = new ActiveEvent
 					{
-						snoTimedEvent = 0x0005D6EA,
-						StartTime = game.TickCounter,
-						ExpirationTime = game.TickCounter + (int)(1000 / game.UpdateFrequency * game.TickRate * 3600),
+						snoTimedEvent = TimedEvent,
+						StartTime = run.StartTick.Value,
+						ExpirationTime = run.StartTick.Value + (int)(1000 / game.UpdateFrequency * game.TickRate * 3600),
 						ArtificiallyElapsedTime = 0
 					}
 				});
-				plr.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent) { Field0 = 0x0005D6EA });
+				player.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent) { Field0 = TimedEvent });
 			}
+			if (first) player.Conversations.StartConversation(ConversationStartBanter);
+			if (game.ActiveNephalemPortal && game.GetWorldIfLoaded(WorldSno.weekly_challenge_hub)?.Players.Values.Any(p => p != player) != true) ClosePortal(game);
+		}
+
+		/// <summary>Back in the hub: no rift on the HUD any more, and the obelisk is free once nobody is left in the rift.</summary>
+		private static void OnEnterHub(Player player)
+		{
+			var game = player.World.Game;
+			if (game.ChallengeRun is not { StartTick: not null } run) return;
+			player.Attributes[GameAttributes.Banner_Usable] = true;
+			player.Attributes[GameAttributes.Participating_In_Tiered_Loot_Run] = false;
+			player.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = -1;
+			player.Attributes[GameAttributes.In_Tiered_Challenge_Rift] = 0f;
+			player.Attributes.BroadcastChangedIfRevealed();
+			player.InGameClient.SendMessage(new SNODataMessage(Opcodes.TimedEventResetMessage) { Field0 = TimedEvent });
+			player.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage) { Field0 = 0 });
+			player.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent) { Field0 = 0 });
+			Quest(player, 5);
+			if (game.ActiveNephalemPortal && game.GetWorldIfLoaded(run.Floor)?.Players.Values.Any(p => p != player) != true) ClosePortal(game);
 		}
 
 		/// <summary>The progress bar is full: the guardian comes, the same one every attempt.</summary>
@@ -449,7 +503,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					snoQuest = QuestSno, snoLevelArea = RiftLevelArea, StepID = 3, TaskIndex = 0, Checked = 1, Counter = 1
 				});
 				Quest(plr, 10);
-				plr.InGameClient.SendMessage(new SNODataMessage(Opcodes.TimedEventResetMessage) { Field0 = 0x0005D6EA });
+				plr.InGameClient.SendMessage(new SNODataMessage(Opcodes.TimedEventResetMessage) { Field0 = TimedEvent });
 				plr.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.RiftEndScreenInfoBlobMessage)
 				{
 					Data = D3.GameMessage.RiftEndScreenInfo.CreateBuilder()
@@ -479,6 +533,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				plr.Conversations.StartConversation(run.BeatTarget ? ConversationEnd : ConversationEndFail);
 			}
 			game.ActiveNephalemTimer = false;
+			ClosePortal(game);
 		}
 
 		/// <summary>

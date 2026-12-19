@@ -20,6 +20,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			User.PlayEffectGroup(202824);
 			yield return WaitSeconds(0.2f);
 			var world = World.Game.StartingWorld;
+			if (World.Game.IsChallengeRift)
+			{
+				// Out of a Challenge Rift: back beside the obelisk, to start again. The hub has no town portal.
+				if (world == World) yield break;
+				((Player)User).InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(MessageSystem.Opcodes.LoadingWarping));
+				User.ChangeWorld(world, World.Game.StartPosition);
+				yield break;
+			}
 			var proximity = new RectangleF(User.Position.X - 1f, User.Position.Y - 1f, 2f, 2f);
 			var scenes = World.QuadTree.Query<Scene>(proximity);
 			var scene = scenes[0]; // Parent scene /fasbat

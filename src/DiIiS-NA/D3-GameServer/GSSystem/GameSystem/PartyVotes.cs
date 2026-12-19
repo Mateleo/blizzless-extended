@@ -211,7 +211,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			lock (_game.UpdateLock)
 			{
-				if (!_game.NephalemGreater || _game.RiftHeroes.Contains((long)player.Toon.PersistentID)) return false;
+				if (!_game.NephalemGreater || _game.IsChallengeRift || _game.RiftHeroes.Contains((long)player.Toon.PersistentID)) return false;
 				if (RiftEntryRefusal(player) is { } refusal)
 				{
 					Tell(player, refusal);
@@ -237,7 +237,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			lock (_game.UpdateLock)
 			{
 				if (!_riftPayments.Remove(player, out var portal) || throughPortal != (portal != null)) return;
-				if (!_game.NephalemGreater || _game.RiftHeroes.Contains((long)player.Toon.PersistentID)) return;
+				if (!_game.NephalemGreater || _game.IsChallengeRift || _game.RiftHeroes.Contains((long)player.Toon.PersistentID)) return;
 				if (RiftEntryRefusal(player) is { } refusal)
 				{
 					Tell(player, refusal);

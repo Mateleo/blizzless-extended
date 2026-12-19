@@ -966,7 +966,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					// The cosmetics the hero can wear: in a game the client lists Appearance from this, not from bnet.
 					joinedPlayer.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.CosmeticItemsBlobMessage)
 						{ Data = LoginServer.ServicesSystem.Services.GameUtilitiesService.CosmeticCollection().ToByteArray() });
-					joinedPlayer.ApplyCosmetics(); // portrait frame and pet
+					// Portrait frame and pet, on the game tick: it walks the hero's followers while the tick summons them
+					// (a Necromancer's skeletons), which threw the hero out of the game now and then.
+					EnqueueTickAction(joinedPlayer.ApplyCosmetics);
 
 					if (!ActiveNephalemPortal)
 					{
@@ -1275,6 +1277,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					StartingWorldSno = WorldSno.weekly_challenge_hub;
 					QuestProgress = new QuestRegistry(this);
 					Challenge = ChallengeRiftWeek.Current;
+					// the week's hero is level 70 whoever comes in
+					InitialMonsterLevel = MonsterLevel = 70;
 					break;
 			}
 		}

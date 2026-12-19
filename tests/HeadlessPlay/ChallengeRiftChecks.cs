@@ -42,6 +42,7 @@ internal static class ChallengeRiftChecks
         var realClass = hero.Class;
         var realItems = Items(hero.PersistentID);
         var realName = hero.Name;
+        var platinum = hero.GameAccount.Platinum;
         using (var s = new Session(o, toons, mode: Game.Mode.ChallengeRift))
         {
             s.JoinAll(TimeSpan.FromSeconds(90));
@@ -66,11 +67,15 @@ internal static class ChallengeRiftChecks
             var obelisk = p.World.GetActorsBySNO(ActorSno._p2_weeklychallenge_obelisk).FirstOrDefault();
             if (!Scenarios.Expect(obelisk != null, "the hub has the obelisk")) return false;
             if (!Scenarios.Expect(s.WaitUntil(() => obelisk.TryGetDynamicID(p, out _), Wait), "the obelisk is revealed")) return false;
+            ok &= Scenarios.Expect(hero.GameAccount.Platinum == platinum && p.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] == -1,
+                "the preset hero's gear and level earn no achievement");
             var xp = p.ExperienceNext;
             bot.Use(-1, obelisk);
             if (!Scenarios.Expect(s.WaitUntil(() => game.ActiveNephalemPortal && game.ChallengeRun != null &&
                     p.World.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal).Any(a => a.Visible), TimeSpan.FromSeconds(60)),
                     "the obelisk opens the challenge portal")) return false;
+            // The portal stands on the obelisk and the client clicks the obelisk through it.
+            ok &= Scenarios.Expect(obelisk.Attributes[GameAttributes.Untargetable], "the obelisk cannot be clicked while its portal is open");
             // A slow clear first: a victory screen, but no cache.
             if (!Attempt(s, bot, gate, 0, out _, out _, out var slowEnd, slow: true)) return false;
             ok &= Scenarios.Expect(slowEnd.ChallengeRiftRewardState == 0 && Mails(hero.PersistentID) == 0 &&
@@ -268,6 +273,21 @@ internal static class ChallengeRiftChecks
         var rift = p.World;
         var ok = Scenarios.Expect(rift.SNO == week.Build.Floor, $"{label}: the floor is {rift.SNO}");
         layout = Layout(rift);
+        var hub = game.GetWorldIfLoaded(WorldSno.weekly_challenge_hub);
+        ok &= Scenarios.Expect(!hub.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal).Any() &&
+                               hub.GetActorsBySNO(ActorSno._p2_weeklychallenge_obelisk).All(a => !a.Attributes[GameAttributes.Untargetable]),
+            $"{label}: the portal closed behind the hero and the obelisk is free again");
+        ok &= Scenarios.Expect(rift.ClientSNO == WorldSno.x1_lr_level_01 && p.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] == week.Build.Tier - 1,
+            $"{label}: the client is told it is floor 1 ({rift.ClientSNO}) of a tier {p.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] + 1} rift");
+        lock (gate)
+        {
+            var monsters = rift.Monsters.Where(m => !m.Dead && m.Attributes[GameAttributes.Hitpoints_Max] > 0).ToArray();
+            var spawned = monsters.Select(m => m.Attributes[GameAttributes.Damage_Weapon_Min, 0]).ToArray();
+            foreach (var m in monsters) m.UpdateStats();
+            var off = monsters.Where((m, i) => Math.Abs(m.Attributes[GameAttributes.Damage_Weapon_Min, 0] - spawned[i]) > spawned[i] * 0.01f).ToArray();
+            ok &= Scenarios.Expect(game.MonsterLevel == 70 && off.Length == 0,
+                $"{label}: {monsters.Length} level {game.MonsterLevel} monsters spawned at the tier's strength ({off.Length} off)");
+        }
         ok &= Scenarios.Expect(s.WaitUntil(() => game.ChallengeRun.StartTick != null &&
                 bot.Client.MessagesAfter(mark).OfType<TimedEventStartedMessage>().Any(), Wait) && game.TiredRiftTimer == null,
             $"{label}: the clock starts on entry, with no 15-minute limit");
@@ -302,7 +322,8 @@ internal static class ChallengeRiftChecks
         var back = p.World.GetActorsBySNO(ActorSno._p6_weekly_challenge_return_portal).OfType<Portal>().FirstOrDefault();
         if (!Scenarios.Expect(back != null && s.WaitUntil(() => back.TryGetDynamicID(p, out _), Wait), "a way back to the hub opened")) return false;
         bot.Use(-1, back);
-        return Scenarios.Expect(s.WaitUntil(() => bot.InWorld && p.World.SNO == WorldSno.weekly_challenge_hub, Wait), "the way back leads to the hub");
+        return Scenarios.Expect(s.WaitUntil(() => bot.InWorld && p.World.SNO == WorldSno.weekly_challenge_hub, Wait) &&
+                                p.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] == -1, "the way back leads to the hub, out of the rift's tier");
     }
 
     /// <summary>The floor's scenes and monsters, in order, positions rounded.</summary>

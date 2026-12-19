@@ -1457,12 +1457,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			if (destination.DestLevelAreaSNO == 288482 && game.IsChallengeRift)
 			{
-				// A Challenge Rift has no 15-minute limit: the clock runs against the week's time to beat.
-				if (game.ChallengeRun is { StartTick: null })
-				{
-					GameSystem.ChallengeRifts.OnEnterFloor(game);
-					player.StartConversation(world, GameSystem.ChallengeRifts.ConversationStartBanter);
-				}
+				// No 15-minute limit: entering the floor starts the week's clock (ChallengeRifts.OnEnterWorld).
 			}
 			else if (destination.DestLevelAreaSNO == 288482 && game.ActiveNephalemTimer == false && game.NephalemGreater == false)
 			{

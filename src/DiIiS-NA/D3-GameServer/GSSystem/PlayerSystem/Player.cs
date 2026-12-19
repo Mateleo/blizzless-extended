@@ -4395,6 +4395,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             DisableStoneOfRecall();
         else
             EnableStoneOfRecall();
+        if (world.Game.IsChallengeRift) ChallengeRifts.OnEnterWorld(this, world);
 
         Reveal(this);
 
@@ -5372,6 +5373,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         InGameClient.SendMessage(new GenericBlobMessage(Opcodes.TutorialStateMessage) { Data = state.ToByteArray() });
     }
 
+    /// <summary>Playing the Challenge Rift's preset hero: its gear, level and kills earn the account no achievements.</summary>
+    private bool PlaysChallengeHero => Toon.DbToon.ChallengeHero;
+
     private readonly List<ulong> _unlockedAchievements = new();
     private readonly List<ulong> _unlockCriteria = new();
 
@@ -5382,6 +5386,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void GrantAchievement(ulong id)
     {
+        if (PlaysChallengeHero) return;
         if (_unlockedAchievements.Contains(id)) return;
         if (InGameClient.BnetClient.Account.GameAccount.Achievements.Any(a => a.AchievementId == id && a.Completion != -1)) return;
         if (_unlockedAchievements.Contains(id)) return;
@@ -5415,6 +5420,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void AddAchievementCounter(ulong id, uint count)
     {
+        if (PlaysChallengeHero) return;
         lock (_achievementCounters)
         {
             if (!_achievementCounters.ContainsKey(id))
@@ -5440,6 +5446,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void GrantCriteria(ulong id)
     {
+        if (PlaysChallengeHero) return;
         if (_unlockCriteria.Contains(id)) return;
         _unlockCriteria.Add(id);
         try
@@ -5454,6 +5461,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UpdateQuantity(ulong id, uint counter)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UpdateQuantity(Toon.GameAccount.PersistentID, id, counter);
@@ -5466,6 +5474,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UpdateAchievementCounter(int type, uint addCounter, int comparand = -1, ulong achiId = 0)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UpdateAchievementCounter(Toon.GameAccount.PersistentID, type,
@@ -5479,6 +5488,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UpdateSingleAchievementCounter(ulong achievementId, uint addCounter)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UpdateSingleAchievementCounter(Toon.GameAccount.PersistentID,
@@ -5492,6 +5502,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckQuestCriteria(int questId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckQuestCriteria(Toon.GameAccount.PersistentID, questId,
@@ -5505,6 +5516,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckKillMonsterCriteria(ActorSno actorSno, int type)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             ClientSystem.GameServer.GSBackend.CheckKillMonsterCriteria(Toon.GameAccount.PersistentID, (int)actorSno,
@@ -5518,6 +5530,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckLevelCap()
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckLevelCap(Toon.GameAccount.PersistentID);
@@ -5530,6 +5543,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckSalvageItemCriteria(int itemId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckSalvageItemCriteria(Toon.GameAccount.PersistentID,
@@ -5543,6 +5557,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckConversationCriteria(int convId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckConversationCriteria(Toon.GameAccount.PersistentID,
@@ -5556,6 +5571,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckLevelAreaCriteria(int laId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckLevelAreaCriteria(Toon.GameAccount.PersistentID, laId);
@@ -5580,6 +5596,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UniqueItemIdentified(ulong itemId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UniqueItemIdentified(Toon.GameAccount.PersistentID, itemId);
