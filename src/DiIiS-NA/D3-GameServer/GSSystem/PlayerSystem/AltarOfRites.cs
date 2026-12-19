@@ -11,6 +11,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.LoginServer.Toons;
@@ -184,7 +185,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		/// </summary>
 		public static void Unlock(Player player, ActivateNodeMessage message)
 		{
-			void Refuse(string why) => Logger.Debug("Altar of Rites: {0} cannot unlock node {1}: {2}.", player.Toon?.Name, message.Node, why);
+			// The window waits for this answer: the node's bit in it says whether the payment went through.
+			void Answer() => player.InGameClient.SendMessage(new DWordDataMessage((int)Opcodes.AltarNodesMessage)
+				{ Field0 = player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes] });
+			void Refuse(string why)
+			{
+				Logger.Debug("Altar of Rites: {0} cannot unlock node {1}: {2}.", player.Toon?.Name, message.Node, why);
+				Answer();
+			}
 
 			if (player.PlaysChallengeHero) { Refuse("a Challenge Rift's hero"); return; }
 			if (!player.GetActorsInRange<DarkAlchemyAltar>(50f).Any()) { Refuse("no altar near"); return; }
@@ -217,6 +225,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			Load(player);
 			player.RefreshAttributes();
+			Answer();
 			Logger.Info("{0} unlocks node {1} of the Altar of Rites.", player.Toon.Name, message.Node);
 		}
 

@@ -2,7 +2,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
-using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
@@ -19,6 +19,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		}
 
 		public override void OnTargeted(Player player, TargetMessage message) =>
-			player.InGameClient.SendMessage(new DWordDataMessage((int)Opcodes.OpenAltarMessage) { Field0 = (int)DynamicID(player) });
+			player.InGameClient.SendMessage(new GizmoInteractMessage { GizmoID = DynamicID(player) });
 	}
 }

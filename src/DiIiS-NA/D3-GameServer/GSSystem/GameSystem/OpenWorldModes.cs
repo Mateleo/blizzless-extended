@@ -7,6 +7,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Act;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
@@ -47,8 +48,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public OpenWorldModes(Game game) => _game = game;
 
-		/// <summary>What the synced game data says: the mode about to start, and when.</summary>
-		public int Mode => _change?.Mode ?? -1;
+		/// <summary>What the synced game data says: the mode about to start, and when. Without one the client wants 0.</summary>
+		public int Mode => _change?.Mode ?? 0;
 		public int Act => _change?.Act ?? -1;
 		public int Param => _change?.Param ?? -1;
 		public int? TransitionTick => _change?.Tick;
@@ -182,7 +183,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					_rebuilding = false;
 					if (!built.IsCompletedSuccessfully) Logger.WarnException(built.Exception, "OpenWorldMode: town worlds");
 					quests.Quests[OpenWorldQuest].Steps[-1].OnAdvance.Invoke();
-					foreach (var player in _game.Players.Values) _game.ShowOpenWorld(player);
+					foreach (var player in _game.Players.Values)
+					{
+						// The client only drops its quests, the old bounties, when the act changes.
+						player.InGameClient.SendMessage(new ActTransitionMessage { Act = 0, OnJoin = true });
+						_game.ShowOpenWorld(player);
+					}
 					quests.Advance();
 					foreach (var player in _game.Players.Values)
 					{

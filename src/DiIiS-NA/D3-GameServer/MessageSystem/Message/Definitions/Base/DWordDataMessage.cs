@@ -11,7 +11,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
         Opcodes.RequestLANGameParamsMessage, Opcodes.CancelLoopingSkillMessage,
         Opcodes.CancelWalkMessageg,Opcodes.DisplayVagueLockedErrorMessage,
         Opcodes.TrialOverMessagge,Opcodes.SendPlayerPrefsMessage, Opcodes.AccountFlagsSyncMessage,Opcodes.AccountStashTabsRewardedForSeasonSyncMessagge,Opcodes.ConsoleSaveMessage,
-        Opcodes.ConsoleSyncHeroActiveHireling,Opcodes.TeleportToWaypoint,Opcodes.DWordDataMessage16,Opcodes.DWordDataMessage17,Opcodes.DWordDataMessage18,Opcodes.OpenAltarMessage})]
+        Opcodes.ConsoleSyncHeroActiveHireling,Opcodes.TeleportToWaypoint,Opcodes.DWordDataMessage16,Opcodes.DWordDataMessage17,Opcodes.DWordDataMessage18,Opcodes.AltarNodesMessage})]
     public class DWordDataMessage : GameMessage, ISelfHandler
     {
         public int Field0;

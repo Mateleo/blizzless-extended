@@ -1125,7 +1125,8 @@ namespace DiIiS_NA.GameServer.MessageSystem
         PlayerIndexMessage16 = 551, // //SIZE 12 - 2.7.4
         UnlockableRandomAffixMessage = 553, // //SIZE124 - 2.7.4
         ActivateNodeMessage = 556, // //SIZE 16 Altar of Rites: pay for a seal or potion power (2.8.0)
-        OpenAltarMessage = 557, // //SIZE 12 - DWordDataMessage: the altar's window (2.8.0)
+        AltarNodesMessage = 557, // //SIZE 12 - DWordDataMessage: the answer to it, the unlocked nodes (2.8.0)
+        GizmoInteractMessage = 558, // //SIZE 16 opens the window of a gizmo, the Altar of Rites (2.8.0)
         #endregion
     }
 }
