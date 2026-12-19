@@ -326,7 +326,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         GBHandle.Type = (int)ActorType.Player;
         GBHandle.GBID = Toon.ClassId;
         Level = dbToon.Level;
-        ParagonLevel = Toon.ParagonLevel;
+        ParagonLevel = dbToon.ChallengeHero ? ChallengeRifts.HeroParagon : Toon.ParagonLevel;
         ExperienceNext = Toon.ExperienceNext;
         ParagonBonuses = dbToon.ParagonBonuses;
         CurrentWingsPowerId = dbToon.WingsActive;
@@ -609,8 +609,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         // Until the Paragon 800 should be distributed on the 4 tabs,
         // after that only in the first Core tab.
-        var baseParagonPoints = Math.Min(Toon.ParagonLevel, 800);
-        var extraParagonPoints = Math.Max(0, Toon.ParagonLevel - 800);
+        var paragon = PlaysChallengeHero ? ChallengeRifts.HeroParagon : Toon.ParagonLevel;
+        var baseParagonPoints = Math.Min(paragon, 800);
+        var extraParagonPoints = Math.Max(0, paragon - 800);
         for (var i = 0; i < 4; i++)
         {
             Attributes[GameAttributes.Paragon_Bonus_Points_Available, i] = baseParagonPoints / 4;

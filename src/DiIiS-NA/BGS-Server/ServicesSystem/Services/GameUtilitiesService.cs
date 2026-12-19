@@ -3592,7 +3592,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
             var heroId = 0x7FFF0000UL + (ulong)week.Number;
             var response = ChallengeRiftFetchHeroDataResponse.CreateBuilder()
-                .SetAltLevel(1)
+                .SetAltLevel(GameServer.GSSystem.GameSystem.ChallengeRifts.HeroParagon)
                 .SetBattleTag($"Challenge {week.Number}#0000")
                 .SetHeroDigest(D3.Hero.Digest.CreateBuilder()
                     .SetVersion(905)

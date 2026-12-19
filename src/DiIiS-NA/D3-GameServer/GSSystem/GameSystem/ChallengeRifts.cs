@@ -77,6 +77,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public bool Finished;
 		public int CompletionMs;
 		public bool BeatTarget;
+		/// <summary>What a kill's rift progress is multiplied by (see ChallengeRifts.ShareToKill).</summary>
+		public float ProgressScale = 1;
 		public HashSet<ulong> Rewarded = new();
 	}
 
@@ -94,6 +96,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		/// <summary>The weekly quest: 1 kill monsters, 3 kill the guardian, 10 talk (End or EndFail), 5 done.</summary>
 		public const int QuestSno = 416175;
+		private const float ShareToKill = 0.5f;
 		private const int TimedEvent = 0x0005D6EA; // the rift clock
 		public const int RiftLevelArea = 288482;
 		public const int HubLevelArea = 415369; // Weekly_Challenge_Hub
@@ -126,38 +129,38 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			// The witch doctor a real 2.8.0 challenge served (its skills and items, 5:18 to beat).
 			new(ToonClass.WitchDoctor, false, "Zunimassa",
 				Gear("P68_Unique_Helm_Set_04", "P68_Unique_Shoulder_Set_04", "P68_Unique_Chest_Set_04", "P68_Unique_Gloves_Set_04",
-					"P68_Unique_Pants_Set_04", "P68_Unique_Boots_Set_04", "P4_Unique_Dagger_002", "P68_Unique_Mojo_003"),
+					"P68_Unique_Pants_Set_04", "P68_Unique_Boots_Set_04", "Unique_Sword_1H_112_x1", "P68_Unique_Mojo_003"),
 				new[] { (108506, 4), (69867, 1), (67668, 4), (106237, 0), (117402, 4), (67616, 1) },
 				new[] { 208628, 208639, 208594, 218191 }, Array.Empty<string>(),
-				WorldSno.x1_lr_tileset_westmarch, 20, 318566),
+				WorldSno.x1_lr_tileset_westmarch, 5, 318566),
 			new(ToonClass.Barbarian, false, "Korlic",
 				Gear("P68_Unique_Helm_Set_05", "P68_Unique_Shoulder_Set_05", "P68_Unique_Chest_Set_05", "P68_Unique_Gloves_Set_05",
 					"P68_Unique_Pants_Set_05", "P68_Unique_Boots_Set_05", "Unique_Mighty_2H_010_x1", null),
 				new[] { (Barbarian.FuryGenerators.Frenzy, 0), (Barbarian.FurySpenders.Whirlwind, 2), (Barbarian.FurySpenders.Sprint, 1),
 					(Barbarian.FurySpenders.BattleRage, 0), (Barbarian.Situational.WrathOfTheBerserker, 1), (Barbarian.Situational.IgnorePain, 0) },
 				new[] { Barbarian.Passives.Ruthless, Barbarian.Passives.WeaponsMaster, Barbarian.Passives.BerserkerRage, Barbarian.Passives.Animosity },
-				Array.Empty<string>(), WorldSno.x1_lr_tileset_fortress_large, 20, 330000),
+				Array.Empty<string>(), WorldSno.x1_lr_tileset_fortress_large, 10, 330000),
 			new(ToonClass.Wizard, true, "Tal Rasha",
 				Gear("P68_Unique_Helm_Set_03", "P68_Unique_Shoulder_Set_03", "P68_Unique_Chest_Set_03", "P68_Unique_Gloves_Set_03",
 					"P68_Unique_Pants_Set_03", "P68_Unique_Boots_Set_03", "Unique_Wand_012_x1", "Unique_Orb_011_x1"),
 				new[] { (Wizard.Signature.MagicMissile, 0), (Wizard.Offensive.ArcaneOrb, 1), (Wizard.Offensive.Meteor, 0),
 					(Wizard.Utility.FrostNova, 0), (Wizard.Utility.DiamondSkin, 0), (Wizard.Utility.Teleport, 0) },
 				new[] { Wizard.Passives.GlassCannon, Wizard.Passives.Evocation, Wizard.Passives.AstralPresence, Wizard.Passives.Blur },
-				Array.Empty<string>(), WorldSno.x1_lr_tileset_zoltruins, 20, 330000),
+				Array.Empty<string>(), WorldSno.x1_lr_tileset_zoltruins, 15, 330000),
 			new(ToonClass.Crusader, false, "Akkhan",
 				Gear("P67_Unique_Helm_Set_01", "P67_Unique_Shoulder_Set_01", "P67_Unique_Chest_Set_01", "P67_Unique_Gloves_Set_01",
-					"P67_Unique_Pants_Set_01", "P67_Unique_Boots_Set_01", "Unique_Sword_1H_018_x1", "Unique_Shield_012_x1"),
+					"P67_Unique_Pants_Set_01", "P67_Unique_Boots_Set_01", "Unique_Flail_1H_101_x1", "Unique_Shield_012_x1"),
 				new[] { (Crusader.FaithGenerators.Punish, 0), (Crusader.FaithSpenders.BlessedHammer, 0), (Crusader.FaithSpenders.FallingSword, 0),
 					(Crusader.Situational.IronSkin, 0), (Crusader.Situational.LawsOfValor, 0), (Crusader.Situational.Consecration, 0) },
 				new[] { Crusader.Passives.HeavenlyStrength, Crusader.Passives.Fervor, Crusader.Passives.HolyCause, Crusader.Passives.Wrathful },
-				Array.Empty<string>(), WorldSno.x1_lr_tileset_icecave, 20, 330000),
+				Array.Empty<string>(), WorldSno.x1_lr_tileset_icecave, 7, 330000),
 			new(ToonClass.Monk, true, "Inna",
 				Gear("P67_Unique_Helm_Set_02", "P67_Unique_Shoulder_Set_02", "P67_Unique_Chest_Set_02", "P67_Unique_Gloves_Set_02",
-					"P67_Unique_Pants_Set_02", "P67_Unique_Boots_Set_02", "Unique_Fist_010_x1", "Unique_Fist_011_x1"),
+					"P67_Unique_Pants_Set_02", "P67_Unique_Boots_Set_02", "P4_Unique_Fist_102", "P4_Unique_Fist_102"),
 				new[] { (Monk.SpiritGenerator.FistsOfThunder, 0), (Monk.SpiritSpenders.WaveOfLight, 0), (Monk.SpiritSpenders.DashingStrike, 0),
 					(Monk.SpiritSpenders.BlindingFlash, 0), (Monk.SpiritSpenders.Serenity, 0), (Monk.Mantras.MantraOfConviction, 0) },
 				new[] { Monk.Passives.Resolve, Monk.Passives.SeizeTheInitiative, Monk.Passives.ExaltedSoul, Monk.Passives.FleetFooted },
-				Array.Empty<string>(), WorldSno.x1_lr_tileset_hexmaze, 20, 330000),
+				Array.Empty<string>(), WorldSno.x1_lr_tileset_hexmaze, 12, 330000),
 			new(ToonClass.DemonHunter, false, "Natalya",
 				Gear("P69_Unique_Helm_Set_06", "P69_Unique_Shoulder_Set_06", "P69_Unique_Chest_Set_06", "P69_Unique_Gloves_Set_06",
 					"P69_Unique_Pants_Set_06", "P69_Unique_Boots_Set_06", "Unique_HandXBow_001_x1", "Unique_Quiver_101_x1"),
@@ -165,15 +168,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					(DemonHunter.HatredSpenders.Chakram, 0), (DemonHunter.Discipline.Vault, 0), (DemonHunter.Discipline.Companion, 0),
 					(DemonHunter.Discipline.ShadowPower, 0) },
 				new[] { DemonHunter.Passives.SteadyAim, DemonHunter.Passives.Archery, DemonHunter.Passives.CullTheWeak, DemonHunter.Passives.Awareness },
-				Array.Empty<string>(), WorldSno.x1_lr_tileset_crypt, 20, 330000),
+				Array.Empty<string>(), WorldSno.x1_lr_tileset_crypt, 14, 330000),
 			new(ToonClass.Necromancer, true, "Rathma",
 				Gear("P69_Necro_Set_5_Helm", "P69_Necro_Set_5_Shoulders", "P69_Necro_Set_5_Chest", "P69_Necro_Set_5_Gloves",
-					"P69_Necro_Set_5_Pants", "P69_Necro_Set_5_Boots", "P6_Unique_Scythe1H_04", null),
+					"P69_Necro_Set_5_Pants", "P69_Necro_Set_5_Boots", "P61_Unique_Scythe2H_04", null),
 				new[] { (Necromancer.MainSkills.BoneSpikes, 0), (Necromancer.SecondrySkills.BoneSpear, 0), (Necromancer.ExtraSkills.CommandSkeleton, 0),
 					(Necromancer.ExtraSkills.BoneArmor, 0), (Necromancer.ExtraSkills.BloodRush, 0), (Necromancer.ExtraSkills.Simulacrum, 0) },
 				new[] { Necromancer.Passives.SwiftHarvesting, Necromancer.Passives.BloodIsPower, Necromancer.Passives.StandAlone,
 					Necromancer.Passives.DarkReaping },
-				Array.Empty<string>(), WorldSno.x1_lr_tileset_corruptspire, 20, 330000),
+				Array.Empty<string>(), WorldSno.x1_lr_tileset_corruptspire, 5, 330000),
 		};
 
 		#region Hero
@@ -196,7 +199,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					Class = build.Class,
 					Name = build.HeroName,
 					Flags = build.Female ? ToonFlags.Female : ToonFlags.Male,
-					ParagonBonuses = new ushort[16],
 					CurrentQuestId = -1,
 					CurrentQuestStepId = -1,
 					CurrentAct = 3000,
@@ -264,7 +266,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			dbToon.isSeasoned = false;
 			dbToon.CurrentDifficulty = 0;
 			dbToon.HighestSoloRift = 0;
+			dbToon.ParagonBonuses = HeroParagonPoints.ToArray();
 		}
+
+		/// <summary>The challenge heroes' own Paragon level: every account plays the same hero, whatever its Paragon.</summary>
+		public const int HeroParagon = 2800;
+
+		// Paragon points spent, tab by tab: Core (main attribute, Vitality, movement speed, resource), then the 50 points
+		// each of the four Offense, Defense and Utility bonuses take.
+		private static readonly ushort[] HeroParagonPoints = { 1900, 200, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50 };
 
 		/// <summary>
 		/// Gives the player's challenge hero the build's gear, cooked in a scope seeded from the week, so everyone plays
@@ -281,12 +291,34 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						Logger.Warn("Challenge Rift {0}: no item {1} in the game data", week.Number, name);
 						continue;
 					}
-					var item = ItemGenerator.Cook(player, name, 1);
+					// A challenge hero is a finished one: ancient items, well rolled.
+					var item = Enumerable.Range(0, RollsPerItem).Select(_ => ItemGenerator.Cook(player, name, 1)).MaxBy(i => Worth(player, i));
 					item.Owner = player;
 					item.SetInventoryLocation((int)slot, 0, 0);
 					player.Inventory.SaveItemToDB(account, player.Toon.DbToon, slot, item);
 				}
 			player.Toon.VisualEquipmentChanged = true;
+		}
+
+		private const int RollsPerItem = 60;
+
+		/// <summary>How good a roll is for the hero: weapon damage first, then the main attribute, criticals, speed and toughness.</summary>
+		private static float Worth(Player player, Item item)
+		{
+			var a = item.Attributes;
+			var main = player.Toon.HeroTable.CoreAttribute switch
+			{
+				DiIiS_NA.Core.MPQ.FileFormats.GameBalance.PrimaryAttribute.Strength => a[GameAttributes.Strength_Item],
+				DiIiS_NA.Core.MPQ.FileFormats.GameBalance.PrimaryAttribute.Dexterity => a[GameAttributes.Dexterity_Item],
+				_ => a[GameAttributes.Intelligence_Item]
+			};
+			// Physical weapon damage feeds every skill; an element's only the skills of that element (HitPayload).
+			var weapon = Enumerable.Range(0, 7).Sum(t =>
+				(a[GameAttributes.Damage_Weapon_Min_Total, t] + a[GameAttributes.Damage_Weapon_Delta_Total, t] / 2) * (t == 0 ? 1 : 0.2f));
+			return weapon * 2
+			       + main + a[GameAttributes.Vitality_Item]
+			       + (a[GameAttributes.Weapon_Crit_Chance] + a[GameAttributes.Crit_Percent_Bonus_Capped]) * 10000 + a[GameAttributes.Crit_Damage_Percent] * 1000
+			       + a[GameAttributes.Attacks_Per_Second_Percent] * 5000 + a[GameAttributes.Hitpoints_Max_Percent_Bonus_Item] * 3000;
 		}
 
 		#endregion
@@ -340,7 +372,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private static void OpenPortal(Game game, World hub, World floor, Actor obelisk)
 		{
 			var week = game.Challenge;
-			game.ChallengeRun = new ChallengeRun { Floor = floor.SNO };
+			// Killing ShareToKill of what stands on the floor brings the guardian, whatever the floor's size.
+			var progress = floor.Monsters.Where(m => !m.Dead && m.Visible).Sum(m => m.Quality + 1);
+			game.ChallengeRun = new ChallengeRun { Floor = floor.SNO, ProgressScale = Math.Max(1f, 650f / Math.Max(1f, progress * ShareToKill)) };
 
 			// The floor's own ways out lead back to the hub; no waypoint.
 			foreach (var actor in floor.Actors.Values.ToArray())
@@ -366,19 +400,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Logger.Info("Challenge Rift {0}: {1} tier {2} open (seed {3})", week.Number, floor.SNO, week.Build.Tier, week.Seed);
 		}
 
-		/// <summary>
-		/// The portal opens on the obelisk itself, and the client clicks the obelisk through it: while the portal is open
-		/// the obelisk cannot be targeted.
-		/// </summary>
 		private static void SetObeliskUsable(World hub, bool usable)
 		{
-			foreach (var obelisk in hub.GetActorsBySNO(ActorSno._p2_weeklychallenge_obelisk))
-			{
-				obelisk.Attributes[GameAttributes.Untargetable] = !usable;
-				obelisk.Attributes[GameAttributes.Operatable] = usable;
-				obelisk.Attributes[GameAttributes.Gizmo_Has_Been_Operated] = !usable;
-				obelisk.Attributes.BroadcastChangedIfRevealed();
-			}
+			foreach (var obelisk in hub.Actors.Values.OfType<ActorSystem.Implementations.ChallengeObelisk>()) obelisk.SetUsable(usable);
 		}
 
 		/// <summary>The hub's portal closes and the obelisk can start another run.</summary>
@@ -416,7 +440,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			player.Attributes.BroadcastChangedIfRevealed();
 			if (!run.Finished)
 			{
-				player.ShowGreaterRift(game.Players.Count);
+				// What ShowGreaterRift sends, less the Greater Rift quest: the challenge has its own.
+				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
+				player.SendRiftState();
+				player.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage) { Field0 = game.Challenge.Seed });
+				player.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount) { Field0 = game.Players.Count });
 				Quest(player, game.ActiveNephalemKilledMobs ? 3 : 1);
 				player.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage) { Field0 = game.ActiveNephalemProgress });
 				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.SimpleMessage92));
@@ -426,7 +454,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					{
 						snoTimedEvent = TimedEvent,
 						StartTime = run.StartTick.Value,
-						ExpirationTime = run.StartTick.Value + (int)(1000 / game.UpdateFrequency * game.TickRate * 3600),
+						// the clock bar runs out with the time to beat
+						ExpirationTime = run.StartTick.Value + (int)(game.Challenge.Build.TargetMs / (float)game.UpdateFrequency * game.TickRate),
 						ArtificiallyElapsedTime = 0
 					}
 				});

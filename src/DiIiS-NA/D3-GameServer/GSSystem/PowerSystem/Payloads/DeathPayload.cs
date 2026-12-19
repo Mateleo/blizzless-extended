@@ -671,7 +671,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			    Target.World.Game.ActiveNephalemTimer && Target.World.Game.ActiveNephalemKilledMobs == false)
 			{
 				Target.World.Game.ActiveNephalemProgress +=
-					GameModsConfig.Instance.NephalemRift.ProgressMultiplier * (Target.Quality + 1);
+					GameModsConfig.Instance.NephalemRift.ProgressMultiplier * (Target.Quality + 1) *
+					(Target.World.Game.ChallengeRun?.ProgressScale ?? 1f);
 				// The killer, else whoever is in this rift: the leader (player index 0) may be waiting in town or gone.
 				var master = Context?.User as Player is { } killer && killer.World == Target.World
 					? killer

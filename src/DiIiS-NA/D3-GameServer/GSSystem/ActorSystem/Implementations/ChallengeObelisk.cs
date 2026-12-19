@@ -4,6 +4,7 @@ using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
@@ -23,9 +24,28 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
             Attributes.BroadcastChangedIfRevealed();
         }
 
+        private int _solid;
+
+        /// <summary>
+        /// The challenge portal opens on the obelisk itself. While it is open the obelisk can be neither clicked (the
+        /// client picks it through the portal, which would start the run again) nor bumped into (it stands between the
+        /// hero and the portal).
+        /// </summary>
+        public void SetUsable(bool usable)
+        {
+            if (usable == !Attributes[GameAttributes.Untargetable]) return;
+            Attributes[GameAttributes.Untargetable] = !usable;
+            Attributes[GameAttributes.Operatable] = usable;
+            Attributes[GameAttributes.Gizmo_Has_Been_Operated] = !usable;
+            Attributes.BroadcastChangedIfRevealed();
+            if (!usable) _solid = CollFlags;
+            CollFlags = usable ? _solid : 0;
+            World.BroadcastIfRevealed(plr => new ACDCollFlagsMessage { ActorID = DynamicID(plr), CollFlags = CollFlags }, this);
+        }
+
         public override void OnTargeted(Player player, TargetMessage message)
         {
-            if (!World.Game.IsChallengeRift) return;
+            if (!World.Game.IsChallengeRift || Attributes[GameAttributes.Untargetable]) return;
             PlayAnimation(5, (AnimationSno)AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening]);
             ChallengeRifts.StartRun(player, this);
         }
