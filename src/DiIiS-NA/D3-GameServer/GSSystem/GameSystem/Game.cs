@@ -985,6 +985,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					}
 
 					ClientSystem.GameServer.GSBackend.PlayerJoined(GameId);
+					// A party member who followed the leader into a public game has a battle.net game session the client
+					// built as private; only this message makes it public, and with it the guide's Promote to Party
+					// Guide entry and Make Game Public greyed out (#205).
+					if (BattleNetGame(joinedPlayer) is { Public: true } publicGame) TellGameIsPublic(joinedPlayer, publicGame);
 
 
 					//joinedPlayer.InGameClient.SendTick();
@@ -1563,6 +1567,25 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				Field0 = message.Field0,
 				Field1 = message.Field1
 			});
+			// The others' clients keep a private game session otherwise (#205).
+			foreach (var player in Players.Values.Where(p => p.InGameClient != client))
+				player.InGameClient.SendMessage(new OpenGameToPublicMessage(Opcodes.OpenedGameToPublicMessage) { Field0 = message.Field0 ?? "" });
+		}
+
+		/// <summary>The battle.net game a player was sent into, if it is this one.</summary>
+		private LoginServer.GamesSystem.GameDescriptor BattleNetGame(Player player) =>
+			player.InGameClient.BnetClient?.Account?.GameAccount?.CurrentGameSession is { } game && game.DynamicId == (ulong)GameId ? game : null;
+
+		/// <summary>
+		/// OpenedGameToPublicMessage (388): the 2.8.0 client marks its game session public ("GameSession promoted to
+		/// public"), which it otherwise does only for a game it created or found itself. Field0 is the game's name, Field1
+		/// asks a party leader's client to update the party's game settings, which a joining player has no need of.
+		/// </summary>
+		private static void TellGameIsPublic(Player player, LoginServer.GamesSystem.GameDescriptor game)
+		{
+			var name = game.GameCreateParams is { HasName: true } p ? p.Name : "";
+			if (name.Length > 15) name = name[..15]; // the client's char[16]
+			player.InGameClient.SendMessage(new OpenGameToPublicMessage(Opcodes.OpenedGameToPublicMessage) { Field0 = name });
 		}
 
 		private void OnPause(GameClient client, PauseGameMessage message)

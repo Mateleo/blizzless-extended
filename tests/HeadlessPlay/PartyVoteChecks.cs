@@ -33,7 +33,7 @@ internal static class PartyVoteChecks
         return ok;
     }
 
-    public static bool Run(Options o) => Rift(o) & Kick(o);
+    public static bool Run(Options o) => Rift(o) & Kick(o) & PublicGame(o);
 
     static bool Rift(Options o)
     {
@@ -235,6 +235,43 @@ internal static class PartyVoteChecks
         b.Bnet.PartyChannel = party;
         Start(b, a.Player.PlayerIndex, "");
         ok &= Scenarios.Expect(Got(a, m => m is QuitGameMessage { Reason: QuitGameMessage.RemovedFromGame }), "the party leader's kick removes the member without a vote");
+        return ok;
+    }
+    /// <summary>
+    /// A public game (#205): the 2.8.0 client takes its game session for public only if it created or found the game
+    /// itself, or on OpenedGameToPublicMessage (388). Without it a member who followed the leader in never got
+    /// Promote to Party Guide after being promoted.
+    /// </summary>
+    static bool PublicGame(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"pvp{Guid.NewGuid():N}"), act: 3000);
+        var game = s.Game;
+        var (a, b) = (s.Bots[0], s.Bots[1]);
+        static bool Opened(Bot bot, GameMessage mark, bool leader) => bot.Client.MessagesAfter(mark)
+            .Any(m => m is OpenGameToPublicMessage { Id: (int)Opcodes.OpenedGameToPublicMessage } p && p.Field1 == leader);
+        var ok = true;
+
+        s.Join(a, TimeSpan.FromSeconds(90)); // no battle.net game session: a private game, as far as it knows
+        Thread.Sleep(300);
+        ok &= Scenarios.Expect(!Opened(a, null, false), "a player who is not in a public battle.net game is not told it is public");
+
+        var listed = (DiIiS_NA.LoginServer.GamesSystem.GameDescriptor)System.Runtime.CompilerServices.RuntimeHelpers
+            .GetUninitializedObject(typeof(DiIiS_NA.LoginServer.GamesSystem.GameDescriptor));
+        listed.DynamicId = (ulong)game.GameId;
+        listed.Public = true;
+        OfflineBattleClient.LogIn(b.Toon);
+        b.Toon.GameAccount.EnterGameSession(listed);
+        var markA = a.Client.MarkInbox();
+        s.Join(b, TimeSpan.FromSeconds(90));
+        ok &= Scenarios.Expect(s.WaitUntil(() => Opened(b, null, false), Wait) && !Opened(a, markA, false),
+            "joining a public game tells the joining player's client the game is public (388), and nobody else");
+
+        markA = a.Client.MarkInbox();
+        var markB = b.Client.MarkInbox();
+        a.Client.Send(new OpenGameToPublicMessage { Field0 = "", Field1 = true });
+        ok &= Scenarios.Expect(s.WaitUntil(() => Opened(a, markA, true) && Opened(b, markB, false), Wait),
+            "Make Game Public answers the player who asked and tells the others too");
+        b.Toon.GameAccount.LeaveGameSession(listed.DynamicId);
         return ok;
     }
 }
