@@ -7,10 +7,12 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.LoginServer.Toons;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
 namespace HeadlessPlay;
@@ -140,9 +142,18 @@ internal static class CraftingChecks
             _ => float.NaN,
         };
 
-        // an affix whose stats nothing else on the item gives, so they must be 0 once it is gone
+        // an affix whose stats nothing else on the item gives, so they must be 0 once it is gone; once a property was
+        // enchanted, only that one can be enchanted again (#202)
         Affix Target(Item item) => item.AffixList.FirstOrDefault(a => a.Definition != null && !a.Definition.Name.ToLower().Contains("socket") && Keys(a.Definition).Any() &&
+            (item.Attributes[GameAttributes.EnchantedAffixNew] == -1 || item.Attributes[GameAttributes.EnchantedAffixNew] == a.AffixGbid) &&
             Keys(a.Definition).All(k => item.AffixList.Where(o => o != a && o.Definition != null).All(o => !Keys(o.Definition).Contains(k)) && Value(item, k) != 0));
+        // what the client was told about the item's attributes since mark
+        IEnumerable<NetAttributeKeyValue> Told(GameMessage mark, uint item) => bot.Client.MessagesAfter(mark).SelectMany(m => m switch
+        {
+            AttributeSetValueMessage one when one.ActorID == item => new[] { one.Attribute },
+            AttributesSetValuesMessage many when many.ActorID == item => many.atKeyVals,
+            _ => Array.Empty<NetAttributeKeyValue>(),
+        });
 
         var ok = true;
         var tried = 0;
@@ -159,6 +170,8 @@ internal static class CraftingChecks
                 item = inv.GetBackPackItems().FirstOrDefault(i => ids.Contains(i.GlobalID) && Target(i) != null);
                 if (item == null) break;
                 enchanted.RemoveAll(i => i.GlobalID == item.GlobalID);
+                ok &= Scenarios.Expect(item.Attributes[GameAttributes.EnchantedAffixOld] != -1 && item.AffixList.Any(a => a.AffixGbid == item.Attributes[GameAttributes.EnchantedAffixNew]),
+                    $"the enchant is saved: {item.ItemDefinition.Name} reloads with old {item.Attributes[GameAttributes.EnchantedAffixOld]}, new {item.Attributes[GameAttributes.EnchantedAffixNew]}, seed {item.Attributes[GameAttributes.EnchantedAffixSeed]}");
             }
             else if (!inv.HasInventorySpace(item)) continue;
             var target = Target(item);
@@ -171,6 +184,7 @@ internal static class CraftingChecks
             var before = string.Join(", ", keys.Select(k => $"{GameAttributes.Attributes[k.id].Name}={Value(item, k)}"));
             var gold = inv.GetGoldAmount();
             var slot = item.AffixList.IndexOf(target);
+            var oldBefore = item.Attributes[GameAttributes.EnchantedAffixOld];
             var mark = bot.Client.MarkInbox();
             bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)id, GBIDAffixToReroll = target.AffixGbid });
             // The Mystic offers the old property (-1) and new ones; the player picks one by its index (346, #183).
@@ -208,20 +222,47 @@ internal static class CraftingChecks
             ok &= Scenarios.Expect(inv.GetGoldAmount() < gold, $"the enchant costs gold ({gold} -> {inv.GetGoldAmount()})");
             var families = item.AffixList.Where(a => a.Definition != null).Select(a => a.Definition.AffixFamily0).ToList();
             ok &= Scenarios.Expect(families.Distinct().Count() == families.Count, $"no affix family twice on {item.ItemDefinition.Name} ({string.Join(", ", item.AffixList.Select(a => a.Definition?.Name))})");
+            // The tooltip rolls the enchanted property from EnchantedAffixSeed, so the client is told the chosen property
+            // and the seed it was offered with, and which property the item rolled there (kept through re-enchants).
+            var seed = offer.EnchantAffixChoices[pick].Seed;
+            var wantOld = oldBefore == -1 ? target.AffixGbid : oldBefore;
+            bool Has(GameAttributeI a, int v) => Told(mark, id).Any(kv => kv.Attribute == a && kv.Int == v);
+            // (a re-enchant leaves Old as the client already has it, so it isn't sent again)
+            var told = s.WaitUntil(() => (oldBefore != -1 || Has(GameAttributes.EnchantedAffixOld, wantOld)) && Has(GameAttributes.EnchantedAffixCount, item.Attributes[GameAttributes.EnchantedAffixCount]) && Has(GameAttributes.EnchantedAffixNew, offered[pick]) && Has(GameAttributes.EnchantedAffixSeed, seed), TimeSpan.FromSeconds(3));
+            ok &= Scenarios.Expect(told && item.Attributes[GameAttributes.EnchantedAffixOld] == wantOld && item.Attributes[GameAttributes.EnchantedAffixNew] == offered[pick]
+                && item.Attributes[GameAttributes.EnchantedAffixSeed] == seed,
+                $"the client is told the enchant (old {item.Attributes[GameAttributes.EnchantedAffixOld]}, want {wantOld}; new {item.Attributes[GameAttributes.EnchantedAffixNew]}, want {offered[pick]}; " +
+                $"seed {item.Attributes[GameAttributes.EnchantedAffixSeed]}, want {seed}; told {told}: " +
+                string.Join(" ", Told(mark, id).Where(kv => kv.Attribute.Id is >= 423 and <= 426).Select(kv => $"{kv.Attribute.Id}={kv.Int}")) + $", {Told(mark, id).Count()} values in all)");
+            // another property of an enchanted item can't be enchanted
+            var other = item.AffixList.FirstOrDefault(a => a.Definition != null && a.AffixGbid != offered[pick]);
+            if (other != null)
+            {
+                var otherMark = bot.Client.MarkInbox();
+                bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)id, GBIDAffixToReroll = other.AffixGbid });
+                ok &= Scenarios.Expect(bot.Client.WaitFor<EnchantAffixChooseMessage>(m => m.Field0 == (int)id && bot.Client.MessagesAfter(otherMark).Contains(m), TimeSpan.FromSeconds(1)) == null,
+                    $"once {added.Name} was enchanted, {other.Definition.Name} can't be");
+            }
             if (tried <= 5) enchanted.Add(item);
         }
         ok &= Scenarios.Expect(tried > 0, $"{tried} enchants tried");
+        // The enchant count was saved as a float (the client reads an integer): an item saved then still loads 2 uses.
+        var saved = inv.GetBackPackItems().First();
+        var legacy = new Item(player.World, saved.ItemDefinition, Enumerable.Empty<Affix>(),
+            string.Join(";", saved.Attributes.Serialize().Split(';').Where(p => !p.StartsWith("426,"))) + $";426,:{BitConverter.SingleToInt32Bits(2f)}|2");
+        ok &= Scenarios.Expect(legacy.Attributes[GameAttributes.EnchantedAffixCount] == 2, $"an enchant count saved as a float loads as {legacy.Attributes[GameAttributes.EnchantedAffixCount]}, want 2");
+        legacy.Destroy();
 
         // Keeping the old property: the roll is paid and counted, the item doesn't change. A choice without an offer
         // changes nothing either.
-        var kept = inv.GetBackPackItems().FirstOrDefault(i => Target(i) != null);
+        var kept = inv.GetBackPackItems().Where(i => Target(i) != null).OrderBy(i => i.Attributes[GameAttributes.EnchantedAffixNew] == -1).FirstOrDefault();
         if (Scenarios.Expect(kept != null, "an item to enchant and keep"))
         {
             kept.TryGetDynamicID(player, out var keptId);
             var keptTarget = Target(kept);
             var affixes = kept.AffixList.Select(a => a.AffixGbid).ToArray();
             var values = Keys(keptTarget.Definition).Select(k => Value(kept, k)).ToArray();
-            var uses = (int)kept.Attributes[GameAttributes.EnchantedAffixCount];
+            var uses = kept.Attributes[GameAttributes.EnchantedAffixCount];
             var gold = inv.GetGoldAmount();
             var mark = bot.Client.MarkInbox();
             bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)keptId, GBIDAffixToReroll = keptTarget.AffixGbid });
