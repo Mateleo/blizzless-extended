@@ -11,7 +11,7 @@ using DiIiS_NA.LoginServer.AccountsSystem;
 namespace HeadlessPlay;
 
 /// <summary>
-/// The Altar of Rites (#187): a click opens its window (557), and the window's Sacrifice button (556) pays for a seal. Buys all
+/// The Altar of Rites (#187): a click opens its window (558), and the window's Sacrifice button (556) pays for a seal and is answered (557). Buys all
 /// 26 in an order the client's graph allows, each with exactly what it costs, and checks what they do and that they stay.
 /// </summary>
 internal static class AltarChecks
@@ -95,14 +95,19 @@ internal static class AltarChecks
         var altar = player.World.GetActorBySNO(ActorSno._p75_darkalchemy_gizmo_altar);
         if (!Scenarios.Expect(altar != null, "the altar stands in New Tristram")) return false;
         var ok = true;
+        var mark = bot.Client.MarkInbox();
 
         int Nodes() => player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes];
         void Send(int node, Item item = null) => bot.Client.Send(new ActivateNodeMessage { Node = node, ItemID = item == null ? -1 : (int)item.DynamicID(player) });
+        bool Answered(int nodes) => s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<DWordDataMessage>().Any(m =>
+            m.Id == (int)Opcodes.AltarNodesMessage && m.Field0 == nodes), Wait);
         bool Refused(int node)
         {
             var before = Nodes();
+            mark = bot.Client.MarkInbox();
             Send(node);
-            return !s.WaitUntil(() => Nodes() != before, TimeSpan.FromMilliseconds(700));
+            // The window waits for an answer, also to a refusal.
+            return Answered(before) && Nodes() == before;
         }
         void Clear() => Zero(account);
         Item Give(string name)
@@ -116,13 +121,13 @@ internal static class AltarChecks
             }
         }
 
-        // 557: the window opens on the altar, named as this client knows it.
+        // 558: the window opens on the altar, named as this client knows it.
         lock (gate) player.Teleport(altar.Position + new Vector3D(8, 0, 0));
         s.WaitUntil(() => altar.TryGetDynamicID(player, out _), Wait);
-        var mark = bot.Client.MarkInbox();
+        mark = bot.Client.MarkInbox();
         bot.Use(-1, altar);
-        ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<DWordDataMessage>().Any(m =>
-            m.Id == (int)Opcodes.OpenAltarMessage && (uint)m.Field0 == altar.DynamicID(player)), Wait), "a click on it opens its window");
+        ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<GizmoInteractMessage>().Any(m =>
+            m.GizmoID == altar.DynamicID(player)), Wait), "a click on it opens its window");
 
         // Refusals.
         Clear();
@@ -167,7 +172,7 @@ internal static class AltarChecks
                 AttributeSetValueMessage one => new[] { one.Attribute },
                 AttributesSetValuesMessage many => many.atKeyVals,
                 _ => Array.Empty<DiIiS_NA.GameServer.MessageSystem.Message.Fields.NetAttributeKeyValue>()
-            }).Any(v => v.Attribute == GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes && v.Int == Nodes()), Wait), $"seal {i + 1}: the client is told");
+            }).Any(v => v.Attribute == GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes && v.Int == Nodes()), Wait) && Answered(Nodes()), $"seal {i + 1}: the client is told");
         }
         ok &= Scenarios.Expect(Refused(0) && Refused(26), "the potion powers want Primordial Ashes, and a seal is bought once");
 

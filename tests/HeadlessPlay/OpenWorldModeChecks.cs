@@ -50,6 +50,14 @@ internal static class OpenWorldModeChecks
                 m.tNPCInteraction.Any(i => i?.Type == NPCInteractionType.CloseGreaterRift)), TimeSpan.FromSeconds(2));
         }
 
+        // The client reads the window's mode and countdown at fixed places of the synced data: +16 and +28, after a 5-bit flag.
+        var wire = new GameBitBuffer(1024);
+        new GameSyncedData { OpenWorldMode = 3, OpenWorldTransitionTime = 777, LootRunOpen = 12, TeamWins = new int[2], TeamScore = new int[2],
+            PVPGameResult = new int[2], TiredRiftPaticipatingHeroID = new long[4] }.Encode(wire);
+        wire.Position = 5;
+        var ints = Enumerable.Range(0, 12).Select(_ => wire.ReadInt(32)).ToArray();
+        ok &= Scenarios.Expect(ints[3] == 3 && ints[6] == 777 && ints[11] == 12, "201: mode, countdown and Greater Rift level where the 2.8.0 client reads them");
+
         // 332
         ok &= Scenarios.Expect(!CloseOffered(), "332: no Greater Rift, no 'Close Greater Rift' in Orek's menu");
         bot.Toon.GameAccount.BigPortalKey = 2;
@@ -105,7 +113,8 @@ internal static class OpenWorldModeChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => game.CurrentStep == 2 && game.GetWorldIfLoaded(WorldSno.trout_town) is { } again && again != fields, Built),
             "489: the world is a new one");
         ok &= Scenarios.Expect(game.QuestManager.Bounties.Count == bounties.Length && !game.QuestManager.Bounties.Intersect(bounties).Any(), "489: with new bounties");
-        ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<ActTransitionMessage>().Any(m => m.Act == 3000) &&
+        // The client keeps its old bounties unless the act changes.
+        ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<ActTransitionMessage>().Select(m => m.Act).SequenceEqual(new[] { 0, 3000 }) &&
             game.QuestManager.Bounties.All(b => bot.Client.MessagesAfter(mark).OfType<QuestUpdateMessage>().Any(m => m.snoQuest == b.BountySNOid)), Wait),
             "489: the client hears of both");
         lock (gate) player.ChangeWorld(game.GetWorld(WorldSno.trout_town), game.GetWorld(WorldSno.trout_town).Monsters.First().Position);
