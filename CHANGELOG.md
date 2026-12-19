@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.6.1](#patch-161)**: Mystic enchant tooltips show the chosen value, full elemental resistances apply on game join, far Electrified/Molten elites no longer slow down the game, public-game party edge cases and Challenge Hub / Set Dungeon UI polish are fixed, and achievement updates stay thread-safe.
 - **[Patch 1.6.0](#patch-160)**: Set Dungeons (all 28), Challenge Rifts, the Altar of Rites, every remaining 2.8.0 client game message answered (party votes, Mystic property choice, Identify All, dyes, stack split drop, NPC menu travel/pause/trade, Dungeon Finder & Open World reset), plus Reflects Damage, script-only doors, hexmaze layouts and movement-index thread safety.
 - **[Patch 1.5.2](#patch-152)**: Adventure Mode Gardens of Hope tiers and Greater Rift floor numbers fixed, Westmarch gates open, hardcore deaths and social notes saved, season rebirth clears gear, and friend presence stays accurate.
 - **[Patch 1.5.1](#patch-151)**: Greater Rift corpse revives stay available after repeated deaths, plus steadier automated checks.
@@ -23,14 +24,16 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 1.6.1
 
+*December 19, 2026*
+
+QA polish and stability fixes following Patch 1.6.0.
+
 - The Challenge Hub no longer keeps an empty 0% progress bar and the weekly quest's bonus line on the tracker after you come back from a rift, and the Set Dungeon "Continue?" window closes by itself when its 60 seconds run out instead of staying up with an OK that does nothing (#206).
 - Your hero's elemental resistances include Intelligence and all-resistance as soon as you join a game, instead of only after the next gear change (#203).
 - After enchanting an item at the Mystic, its tooltip shows the value you picked instead of a different roll, and only the enchanted property can be enchanted again, as on live (#202).
 - The game no longer slows down the longer you play in New Tristram's fields: Electrified, Molten and Missile Dampening elites far from any hero no longer leave thousands of bolts, fire trails and bubbles behind (#204).
 - In public games, a party member who followed the leader in and is promoted to guide now gets Promote to Party Guide, Join Game no longer fails with code 300005 after leaving one, and a third player joining Adventure Mode no longer reshuffles the crypt portals (#205).
 - Earning achievements no longer causes a rare error when the game or your profile reads them at the same moment (#207).
-
----
 
 # Patch 1.6.0
 
