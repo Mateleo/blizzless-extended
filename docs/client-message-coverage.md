@@ -27,9 +27,9 @@ REST calls are covered elsewhere.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 77 |
+| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 82 |
 | handled | The routed consumer has a branch for it; not exercised in this survey | 45 |
-| missing | The client sends it (a send site exists) and nothing answers it | 9 |
+| missing | The client sends it (a send site exists) and nothing answers it | 4 |
 | ignored-by-design | Sent, but there is nothing for the server to do (acks, preferences, console/LAN, PVP) | 25 |
 | not-sent | No send site found, or no UI in 2.8.0 that reaches it; console, LAN or older-version messages | 47 |
 
@@ -125,10 +125,10 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 300 | BossJoinDeclinedMessage | SimpleMessage | Boss vote: Decline (join) | Game.DeclineBossEncounter | works | `bossvote` |
 | 305 | BossVoteContinueMessage | SimpleMessage | Boss vote: Continue without | Game.ContinueBossEncounter | works | `bossvote` |
 | 306 | BossVoteCancelMessagge | SimpleMessage | Boss vote: Cancel | Game.CancelBossEncounter | works | `bossvote` |
-| 312 | SetDungeonJoinDeclinedMessage | SimpleMessage | Set dungeon vote: Decline | none | missing | set dungeons are not implemented |
-| 313 | SetDungeonJoinAcceptedMessage | SimpleMessage | Set dungeon vote: Accept | none | missing | set dungeons are not implemented |
-| 314 | SetDungeonVoteContinueMessage | SimpleMessage | Set dungeon vote: Continue | none | missing | set dungeons are not implemented |
-| 315 | SetDungeonVoteCancelMessage | SimpleMessage | Set dungeon vote: Cancel | none | missing | set dungeons are not implemented |
+| 312 | SetDungeonJoinDeclinedMessage | SimpleMessage | Set Dungeon vote: Decline (also sent when its 30 s countdown ends) | SetDungeonEntry.Answer | works | `setdungeonparty` |
+| 313 | SetDungeonJoinAcceptedMessage | SimpleMessage | Set Dungeon vote: Accept | SetDungeonEntry.Answer | works | `setdungeonparty` |
+| 314 | SetDungeonVoteContinueMessage | SimpleMessage | Set Dungeon vote: Continue without those who declined | SetDungeonEntry.Continue | works | `setdungeonparty` |
+| 315 | SetDungeonVoteCancelMessage | SimpleMessage | Set Dungeon vote: Cancel instead of continuing | SetDungeonEntry.Continue | works | `setdungeonparty` |
 | 317 | RiftStartAcceptedMessage | RiftStartAcceptedMessage | Rift obelisk: start a rift | Player.OpenNephalem | works | `rifts`; 10 in real sessions |
 | 318 | RiftStartDeclinedMessageg | SimpleMessage | Rift obelisk: window closed without Accept | PartyVotes.CloseRiftWindow | works | `partyvotes`; real client (was unhandled) |
 | 321 | RiftJoinDeclinedMessage | SimpleMessage | Greater Rift invitation: Cancel, or its 30 s ran out | PartyVotes.DeclineRift | works | `partyvotes`; real client (was unhandled) |
@@ -213,7 +213,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 462 | ParagonPurchaseResetCategory | IntDataMessage | — | none | not-sent | no send site in the PC client |
 | 463 | RequestPromoteToPartyGuide | ANNDataMessage | Portrait menu: Promote to Party Guide (public game) | PartyVotes.PromoteGuide | works | `partyvotes`; real client (was unhandled) |
 | 467 | ChallengeAcceptMessage | SNODataMessage | Challenge rift: accept/cancel | Player.OnChallengeAccept | works | `challengerift`; in the Challenge Hub it opens the week's rift, as the obelisk does, and is ignored anywhere else. Only the dialog's Ok sends it (Cancel sends nothing), and the 2.8.0 client never opens that dialog: its challenge list (SNO group) is empty. Real client through the obelisk: mode panel, hub, rift, victory screen, cache handed to the real hero and opened |
-| 469 | SetDungeonAcceptMessage | SimpleMessage | Set dungeon: accept | none | missing | set dungeons are not implemented |
+| 469 | SetDungeonAcceptMessage | SimpleMessage | Set Dungeon totem: Accept | SetDungeonEntry.Accept | works | `setdungeon`, `setdungeonparty` |
 | 472 | WarpDeadPlayerMessageg | — | — | none | not-sent | no send site in the PC client |
 | 473 | RequestSoftPauseStateChangeMessage | BoolDataMessage | Soft pause (menu open in solo) | Game.SoftPause | works | `npcsolo`; a lone player stops the game tick until it asks to resume, answered with SoftPauseStateMessage; in a party it answers off | |
 | 476 | TeleportToPlayerMessage | PlayerIndexMessage | Waypoint map: teleport to a party member | Player.TeleportToPlayer | works | 26 in real sessions |
@@ -251,8 +251,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 1. **Mystic tooltip after an enchant**: the server applies the roll the player picked (346), but the client shows
    the new property with the value the item's own seed gives that slot. Replicating `EnchantedAffixNew`/`Seed`
    (ItemReplicated in 2.8.0, not in DiIiS) should fix it once their encoding is confirmed.
-2. **Set dungeons, dungeon finder, open-world mode** (312–315, 469, 486, 491): the modes
-   are not implemented.
+2. **Dungeon finder, open-world mode** (486, 491): the modes are not implemented.
 3. Purpose not identified: 332, 556 (an inventory drag).
 
 ## Party votes
@@ -287,6 +286,30 @@ empty reason and no 408; only `partyvotes` covers that.
 id. 463 carries the promoted player's actor id, and the new guide goes out in 201 (GameSyncedData). The client offers the promotion only if
 it takes the game for a public one, which it reads from its battle.net game object. A party member who followed the leader
 into a public game did not get the entry after being promoted; that part is battle.net state, not answered here.
+
+## Set Dungeons
+
+Read from the client's handlers. A totem opens its dungeon to a hero who wears the whole set it belongs to.
+
+| Opcode | Direction | Meaning |
+| --- | --- | --- |
+| 468 | server → client | {player index, label, label}: the totem's window with Accept. Both labels are the hash of `Sets_<Key>`, e.g. `Sets_Barb_Might`, looked up in `p4_SetDung_Titles` and `p4_SetDung_Descriptions` |
+| 469 | client → server | Accept in that window; closing it sends nothing |
+| 310 | server → client | Same fields as 468: the invitation the rest of the party gets, 30 s countdown |
+| 307 | server → client | Accepted / pending / declined player masks, the marks on the portraits |
+| 312, 313 | client → server | Decline (also sent when the countdown ends), accept |
+| 309 | server → client | To those who accepted: mask of who declined, "Do you wish to continue?"; mask 0 reads "A player has disconnected" |
+| 314, 315 | client → server | Continue without them, cancel |
+| 308, 311 | server → client | Cancelled / started; both close the windows |
+| 470 | server → client | The dungeon cannot be opened now |
+| 527 | server → client | Results: kills, objectives and times in seconds |
+| 471 | server → client | The tick at which the dungeon closes |
+
+What the player reads inside are the dungeon's own quests (kills, two objectives, timer, mastery), whose counts come
+from the game data, and lines of the `MessagesSetDungeons` string list. The totems' positions, the sets and the
+achievements come from the game data too. Which monsters stand where, the objectives' rules beyond their count and text,
+and the length of the time limit (5 minutes here) are not in it. The basic tier needs its kills and one
+objective; mastery every monster and both objectives within the time.
 
 ## Armory message layout
 
