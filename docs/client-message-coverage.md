@@ -14,10 +14,12 @@ REST calls are covered elsewhere.
   through `0x1404a3350`. A scan of the direct calls to these (with the opcode loaded into `ecx`) found 156 send
   sites. *Sites* below counts them per opcode. Some messages are sent without a direct call with a constant opcode
   (518 SwitchCosmetic and 495 Gamble have no site but are sent), so *no send site* means "not found", not "never".
-- **UI action.** The client registers its UI callbacks in `0x140035190` as `{function, name, hash}` entries (411
+- **UI action.** The client registers its UI callbacks in `0x140035190` as `{name, hash, function}` entries (411
   of them, e.g. `UI_EquipmentManager_SaveLoadout`). Walking up to four callers from each send site to a registered
   callback, then reading the decompiled function, names the button. Where that was not done the column says
   *not identified*.
+- **Message types.** `0x1408a6e00(opcode, &type, &size)` is the client's own opcode → message class table; its answer
+  beats a guess from the layout (332 SimpleMessage, 489 OpenWorldModeChangeMessage, 556 ActivateNodeMessage).
 - **Real sessions.** The live server's session logs (12 sessions, 4.3 GB) list 25 incoming opcodes, nearly all from
   the pilot; their counts are given as evidence. None of them logged an unhandled message.
 - **HeadlessPlay.** Scenario names in back-quotes send the message over TCP the way the client does and check the
@@ -27,11 +29,11 @@ REST calls are covered elsewhere.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 82 |
+| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 87 |
 | handled | The routed consumer has a branch for it; not exercised in this survey | 45 |
-| missing | The client sends it (a send site exists) and nothing answers it | 4 |
+| missing | The client sends it (a send site exists) and nothing answers it | 0 |
 | ignored-by-design | Sent, but there is nothing for the server to do (acks, preferences, console/LAN, PVP) | 25 |
-| not-sent | No send site found, or no UI in 2.8.0 that reaches it; console, LAN or older-version messages | 47 |
+| not-sent | No send site found, or no UI in 2.8.0 that reaches it; console, LAN or older-version messages | 46 |
 
 Fixed in this change (each with a HeadlessPlay check): 89 cancel a looping cast, 119 potion button, 461 paragon
 tab reset (reset all tabs before), 518/519 cosmetics (only frames worked, none came off), 528/530/531/532/534/535
@@ -137,7 +139,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 327 | RiftVoteContinueMessage | BoolDataMessage | "… has declined the Greater Rift. Continue?": OK | PartyVotes.ContinueRift | works | `partyvotes`; real client (was unhandled) |
 | 328 | RiftVoteCancelMessage | SimpleMessage | "… has declined the Greater Rift. Continue?": Cancel | PartyVotes.CancelRift | works | `partyvotes`; real client (was unhandled) |
 | 330 | RiftPaymentAcceptedMessage | BoolDataMessage | "You must pay a rift keystone fragment": OK (bool: at the portal) | PartyVotes.PayRift | works | `partyvotes`; real client at the portal (was unhandled) |
-| 332 | SimpleMessage_v273 | — | (unknown, 2.7.3 addition) | none (no message class) | missing | send site 1, purpose not identified |
+| 332 | CloseGreaterRiftMessage | SimpleMessage | Orek's menu: Close Greater Rift | Player → Rifts.CloseGreaterRift | works | `openworld`; NPC menu entry type 11, which the server offers and the client greys out in a party (was unhandled, and the entry was never offered) |
 | 342 | ReforgeMessage | ANNDataMessage | Old vendor reforge panel (Kanai's Cube reforge is 359) | none | not-sent | send site `0x1403f9976` in `UIReforge_OnUpdate` (`vendor_dialog_mainPage.reforge_dialog`), but no 2.8.0 vendor shows that panel: the Mystic has Enchant/Transmogrify/Dye/Train, the blacksmith Forge/Salvage/Repair/Train (real client); the only other code that touches the dialog (`0x140278820`, quick-move to a slot) acts only once it is already open |
 | 344 | EnchantAffixMessage | EnchantAffixMessage | Mystic: enchant a property | Inventory.OnEnchantAffixMessage | works | `crafting` |
 | 346 | ServerChooseEnchantAffix | IntDataMessage | Mystic: pick one of the offered properties (Select Property) | Inventory.OnChooseEnchantAffix | works | `crafting`, `itemcmd`, real client; 345 offers the old property (-1) and two new rolls by seed, 346 carries the list index, 347 answers with the item |
@@ -219,10 +221,10 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 476 | TeleportToPlayerMessage | PlayerIndexMessage | Waypoint map: teleport to a party member | Player.TeleportToPlayer | works | 26 in real sessions |
 | 477 | TeleportToWaypoint | DWordDataMessage | Waypoint map: teleport (adventure) | Player.TeleportToWaypoint | works | `questresume`, `advwaypoints` |
 | 478 | SummonVanityPet | SNODataMessage | Vanity pet: summon | Player.OnSummonVanityPet | works | `npcsolo`; the worn pet is summoned again at the hero's side, any other actor is ignored | |
-| 486 | DungeonFinderBossStart | SimpleMessage | Dungeon finder: start boss | none | missing | send site 1 |
-| 489 | OpenWorldModeChangeMessageRequest | — | — | none | not-sent | no send site in the PC client |
-| 491 | OpenWorldModeChangeAcceptMessage | SimpleMessage | Open world mode: accept/cancel | none | missing | send site 1 |
-| 492 | OpenWorldModeResetRequestMessage | SimpleMessage | — | none | not-sent | no send site in the PC client |
+| 486 | DungeonFinderBossStart | SimpleMessage | Rift HUD: Enter Boss Room | Player → Rifts.GoToGuardian | works | `openworld`; with a full progress bar it brings the guardian, or takes the hero to the one already there (was unhandled) |
+| 489 | OpenWorldModeChangeMessageRequest | OpenWorldModeChangeMessage | Game Reset window, as its starter: Accept | OpenWorldModes.Request | works | `openworld`; the send site is the window's Ok callback (`0x1403ea3b0`) |
+| 491 | OpenWorldModeChangeAcceptMessage | SimpleMessage | Game Reset window, as another party member: Accept | OpenWorldModes.Accept | works | `openworld`; Cancel only hides the window and sends nothing (was unhandled) |
+| 492 | OpenWorldModeResetRequestMessage | SimpleMessage | — | OpenWorldModes.Offer (Game Reset) | not-sent | no send site in the PC client; answered like `!openworld reset` if one ever comes |
 | 495 | GambleMessage | GBIDDataMessage | Kadala: gamble | Player (routed in GameClient) | works | `crafting` |
 | 496 | LowGameDifficulty | LowGameDifficulty | Lower difficulty | Game: LowGameDifficulty | handled |  |
 | 500 | RaiseGameDifficulty | RaiseGameDifficulty | Raise difficulty | Game: RaiseGameDifficulty | handled |  |
@@ -244,15 +246,43 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 542 | SwapSkillsMessage | SwapSkillsMessage | Skills: drag a skill onto another button (swap) | Player.OnSwapSkills | works | `uiactions` (fixed: was unhandled) |
 | 543 | GBIDDataMessage5 | GBIDDataMessage | — | none | not-sent | no send site in the PC client |
 | 544 | BoolDataMessage15 | BoolDataMessage | — | none | not-sent | no send site in the PC client |
-| 556 | ? | — | Inventory drag (unknown purpose) | none (no message class) | missing | send site 1, purpose not identified |
+| 556 | ActivateNodeMessage | ActivateNodeMessage | Altar of Rites: Sacrifice | AltarOfRites.Unlock | works | `altar`; {node, item to sacrifice or -1} (was unhandled, and the altar was not in the world) |
 
 ## Still missing, by player impact
 
 1. **Mystic tooltip after an enchant**: the server applies the roll the player picked (346), but the client shows
    the new property with the value the item's own seed gives that slot. Replicating `EnchantedAffixNew`/`Seed`
    (ItemReplicated in 2.8.0, not in DiIiS) should fix it once their encoding is confirmed.
-2. **Dungeon finder, open-world mode** (486, 491): the modes are not implemented.
-3. Purpose not identified: 332, 556 (an inventory drag).
+
+Every one of the 34 messages #165 found unanswered is now answered.
+
+## Game reset, rift guardian and Altar of Rites
+
+Read from the client's send and receive handlers; `openworld` and `altar` run them.
+
+**Game reset** (`openworldmode_main`, "Game Reset"). Modes: 1 Bounties, 2 Nephalem Rift, 3 Game Reset.
+
+| Opcode | Direction | Meaning |
+| --- | --- | --- |
+| 488 | server → client | {mode, act, param}: opens the window with Accept and Cancel on whoever starts it |
+| 489 | client → server | Accept, with the same three values |
+| 490 | server → client | {player index}: opens it on the others with Accept and a countdown. Mode, act, param and the tick it ends at come from 201 (GameSyncedData), so that goes first |
+| 491 | client → server | Accept from one of the others |
+
+No button of the 2.8.0 client asks for 488, so `!openworld reset`, `bounties` or `rift` does. The reset comes when everyone
+accepted or after 60 s: the rift ends, everyone stands in town, every other world is built anew with new bounties.
+
+**Enter Boss Room** (486, `UI_DungeonFinder_OnClick`) belongs to the rift HUD. The client never shows or hides the button
+by itself.
+
+**Close Greater Rift** (332) is NPC menu entry 11. The client greys it out with more than one player, without an open
+Greater Rift, or while a reward is being chosen.
+
+**Altar of Rites.** 557 (server → client, the altar's actor id) opens the window, 556 pays for a node: 0–25 the seals, 26–28
+the potion powers, 29 the last one. Attribute 1481 (`Heros_Unlocked_Dark_Alchemy_Nodes`) holds the unlocked ones, a bit
+each. The graph and the prices are in the client's static initialisers (`0x1400cd000`–`0x1400d3b40`) and mirrored in
+`AltarOfRites`. The potion powers cost Primordial Ashes, which come from primal items; this server drops none, so nodes
+26–29 stay locked.
 
 ## Party votes
 
