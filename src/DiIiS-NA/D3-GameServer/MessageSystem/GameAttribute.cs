@@ -89,6 +89,8 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public Func<GameAttributeMap, int?, GameAttributeValue> ScriptFunc = null;
         public List<GameAttributeDependency> Dependents = null;
         public bool ScriptedAndSettable = false;
+        /// <summary>The script reads attributes under the key it is asked for, so each key has a value of its own.</summary>
+        public bool ScriptUsesKey = false;
 
 		protected GameAttribute(int id, string name, GameAttributeEncoding encodingType, int u3 = -1, int u4 = 0, int u5 = 0, string script = "", ReplicationFlags flags = 0, int bitCount = 32)
 		{

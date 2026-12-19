@@ -520,9 +520,26 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 					{
 						// TODO: always update dependent values for now, but eventually make this lazy
 						RawSetAttributeValue(dependent.Attribute, usekey, dependent.Attribute.ScriptFunc(this, usekey));
+
+						// A value every key of the dependent reads (Resistance_All#NONE in each element's Resistance_Total)
+						// changes all of them, or clients keep the old ones until something sets each key again.
+						if (!dependent.IsManualDependency && dependent.UsesExplicitKey && dependent.Attribute.ScriptUsesKey)
+							foreach (var other in KeysOf(dependent.Attribute))
+								RawSetAttributeValue(dependent.Attribute, other, dependent.Attribute.ScriptFunc(this, other));
 					}
 				}
 			}
+		}
+
+		/// <summary>The keys an attribute has a value for, apart from none.</summary>
+		private List<int> KeysOf(GameAttribute attribute)
+		{
+			var keys = new List<int>();
+			lock (attrLock)
+				foreach (var id in _attributeValues.Keys)
+					if (id.Id == attribute.Id && id.Key is { } key)
+						keys.Add(key);
+			return keys;
 		}
 
 		public int this[GameAttributeI attribute]
