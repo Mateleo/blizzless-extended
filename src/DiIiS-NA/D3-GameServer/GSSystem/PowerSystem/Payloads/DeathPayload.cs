@@ -95,6 +95,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					playerTarget.World.BuffManager.AddBuff(playerTarget, playerTarget, new NearDeathExperienceCooldownBuff());
 					return;
 				}
+				if (GameSystem.SetDungeonRun.OnFatal(playerTarget)) return;
 			}
 			if (Target is Hireling hireling)
 			{
@@ -165,6 +166,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (Context?.User is Player plr) //Hitpoints_On_Kill
 				if (plr.Attributes[GameAttributes.Hitpoints_On_Kill] > 0)
 					plr.AddHP(plr.Attributes[GameAttributes.Hitpoints_On_Kill]);
+
+			GameSystem.SetDungeonRun.OnDeath(Target, Context);
 
 			// HACK: add to hackish list thats used to defer deleting actor and filter it from powers targetting
 			if (!(Target is Boss))
@@ -444,7 +447,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 
 
-				if (LootAndExp)
+				// A Challenge Rift gives no experience.
+				if (LootAndExp && !rangedPlayer.World.Game.IsChallengeRift)
 				{
 					grantedExp = (int)(grantedExp * rangedPlayer.World.Game.XpModifier);
 
@@ -496,7 +500,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 					if (rangedPlayer.Toon.Class == ToonClass.WitchDoctor)
 					{
-						if (Context.User.Attributes[GameAttributes.Team_Override] == 1)
+						if (Context?.User.Attributes[GameAttributes.Team_Override] == 1)
 							rangedPlayer.AddAchievementCounter(74987243307564, 1);
 					}
 
@@ -670,7 +674,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			    Target.World.Game.ActiveNephalemTimer && Target.World.Game.ActiveNephalemKilledMobs == false)
 			{
 				Target.World.Game.ActiveNephalemProgress +=
-					GameModsConfig.Instance.NephalemRift.ProgressMultiplier * (Target.Quality + 1);
+					GameModsConfig.Instance.NephalemRift.ProgressMultiplier * (Target.Quality + 1) *
+					(Target.World.Game.ChallengeRun?.ProgressScale ?? 1f);
 				// The killer, else whoever is in this rift: the leader (player index 0) may be waiting in town or gone.
 				var master = Context?.User as Player is { } killer && killer.World == Target.World
 					? killer
@@ -688,83 +693,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					if (!ahead)
 						game.ActiveNephalemProgress = Math.Max(game.ActiveNephalemProgress, 651);
 				}
-				foreach (var plr3 in Target.World.Game.Players.Values)
+				if (GameModsConfig.Instance.NephalemRift.AutoFinish && Target.World.Monsters.Count(s => !s.Dead) <= GameModsConfig.Instance.NephalemRift.AutoFinishThreshold)
+					game.ActiveNephalemProgress = 651;
+				foreach (var plr3 in game.Players.Values)
 				{
-					if (GameModsConfig.Instance.NephalemRift.AutoFinish && Target.World.Monsters.Count(s => !s.Dead) <= GameModsConfig.Instance.NephalemRift.AutoFinishThreshold) Target.World.Game.ActiveNephalemProgress = 651;
 					plr3.InGameClient.SendMessage(new SimpleMessage(Opcodes.KillCounterRefresh));
 					plr3.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
 					{
-						Field0 = Target.World.Game.ActiveNephalemProgress
+						Field0 = game.ActiveNephalemProgress
 					});
-
-					if (Target.World.Game.ActiveNephalemProgress <= 650) continue;
-					Target.World.Game.ActiveNephalemKilledMobs = true;
-					if (Target.World.Game.NephalemGreater)
-					{
-						plr3.InGameClient.SendMessage(new QuestCounterMessage()
-						{
-							snoQuest = 0x00052654,
-							snoLevelArea = 0x000466E2,
-							StepID = 13,
-							TaskIndex = 0,
-							Checked = 1,
-							Counter = 1
-						});
-						plr3.InGameClient.SendMessage(new QuestUpdateMessage()
-						{
-							snoQuest = 0x00052654,
-							snoLevelArea = 0x000466E2,
-							StepID = 16,
-							DisplayButton = true,
-							Failed = false
-						});
-					}
-					else
-					{
-						plr3.InGameClient.SendMessage(new QuestCounterMessage()
-						{
-							snoQuest = 0x00052654,
-							snoLevelArea = 0x000466E2,
-							StepID = 1,
-							TaskIndex = 0,
-							Checked = 1,
-							Counter = 1
-						});
-						plr3.InGameClient.SendMessage(new QuestUpdateMessage()
-						{
-							snoQuest = 0x00052654,
-							snoLevelArea = 0x000466E2,
-							StepID = 3,
-							DisplayButton = true,
-							Failed = false
-						});
-					}
-
-					plr3.InGameClient.SendMessage(new PlayMusicMessage(Opcodes.PlayMusicMessage)
-					{
-						SNO = 0x0005BBD8
-					});
-
-					plr3.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameChatTextMessage)
-						{ Message = "Messages:LR_BossSpawned" });
-					plr3.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
-						{ Message = "Messages:LR_BossSpawned" });
-
 				}
 
-				if (Target.World.Game.ActiveNephalemKilledMobs)
-				{
-					// once for the party, beside whoever finished it in this rift (was: at the leader's position, even
-					// from town, and never when the leader had left)
-					StartConversation(Target.World, 366542);
-					var spot = master?.World == Target.World ? master.Position : Target.Position;
-					Player.SpawnNephalemBoss(Target.World, spot);
-				}
+				// once for the party, beside whoever finished it in this rift (was: at the leader's position, even
+				// from town, and never when the leader had left)
+				if (GameSystem.Rifts.ProgressFull(game))
+					GameSystem.Rifts.SummonGuardian(Target.World, master?.World == Target.World ? master.Position : Target.Position);
 
 				if (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance))
 				{
 					//spawn spheres for mining indicator
-					for (int i = 0; i < Target.Quality + 1; i++)
+					var orbs = Target.Quality + 1;
+					if (Target.Quality > 1 && master != null && AltarOfRites.Has(master, AltarOfRites.MoreOrbs)) orbs++;
+					for (int i = 0; i < orbs; i++)
 					{
 						var position = new Core.Types.Math.Vector3D(
 							Target.Position.X + (float)RandomHelper.NextDouble() * 30f,
@@ -778,7 +728,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 
 			//Nephalem Rift Boss Killed
-			if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss])
+			if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss] && Target.World.Game.IsChallengeRift)
+				GameSystem.ChallengeRifts.OnGuardianKilled(Target);
+			else if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss])
 			{
 				Target.World.Game.ActiveNephalemKilledBoss = true;
 				// A Greater Rift's clock, Urshi and the way out belong to the rift, not to each player: with two players
@@ -908,11 +860,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 			}
 
-			// Greater Rift trash grants XP and progress, but only the guardian drops loot.
+			// Greater Rift trash grants XP and progress, but only the guardian drops loot; a Challenge Rift drops none.
 			if (Context != null && !illusion && !Target.World.Game.InGreaterRift(Target.World))
 			{
-				if (Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
-				    Context.User.Attributes[GameAttributes.Level] == 70) //keys
+				// Keys: not from a monster that has no loot, such as a Set Dungeon's (#185).
+				if (LootAndExp && Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
+				    Context.User.Attributes[GameAttributes.Level] == 70)
 				{
 					switch (Target)
 					{
@@ -1025,6 +978,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							{
 								var count = LootManager.DeathsBreathCount(Target.Attributes[GameAttributes.Level],
 									Target.World.Game.Difficulty, FastRandom.Instance.Next(100));
+								if (AltarOfRites.Has(lootSpawnPlayer, AltarOfRites.MoreDeathsBreath)) count *= 2;
 								for (var i = 0; i < count; i++)
 									Target.World.SpawnItem(Target, lootSpawnPlayer, 2087837753);
 								if (Target.World.Game.IsSeasoned)

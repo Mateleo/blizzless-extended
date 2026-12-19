@@ -2228,6 +2228,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				base.Remove();
 				User.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] -= 1f;
 				User.Attributes[GameAttributes.Walk_Passability_Power_SNO] = -1;
+				if (User is Player altarHero) AltarOfRites.RestorePassability(altarHero);
 				User.Attributes.BroadcastChangedIfRevealed();
 			}
 		}
@@ -2701,6 +2702,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					Target.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] -= ScriptFormula(4);
 					Target.Attributes[GameAttributes.Walk_Passability_Power_SNO] = -1;
+					if (Target is Player altarHero) AltarOfRites.RestorePassability(altarHero);
 				}
 				if (Rune_B > 0)
 					Target.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] -= ScriptFormula(8);

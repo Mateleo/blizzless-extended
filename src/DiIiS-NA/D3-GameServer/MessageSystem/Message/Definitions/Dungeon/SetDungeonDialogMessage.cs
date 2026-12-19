@@ -6,14 +6,15 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Dungeon
 {
-    [Message(Opcodes.SetDungeonJoinMessage)]
+    /// <summary>A Set Dungeon's window: the totem's own (468) or the invitation to the rest of the party (310).</summary>
+    [Message(new[] { Opcodes.SetDungeonJoinMessage, Opcodes.SetDungeonStartMessage })]
     public class SetDungeonJoinMessage : GameMessage
     {
         public int PlayerIndex;
         public int LabelDescription;
         public int LabelTitle;
 
-        public SetDungeonJoinMessage() : base(Opcodes.SetDungeonJoinMessage) { }
+        public SetDungeonJoinMessage(Opcodes opcode = Opcodes.SetDungeonJoinMessage) : base(opcode) { }
 
         public override void Parse(GameBitBuffer buffer)
         {

@@ -15,7 +15,8 @@ namespace HeadlessPlay;
 /// <summary>
 /// The pilot endpoint's reach=1 on every rift tileset: monsters come ordered by walking distance over the navmesh,
 /// each walk is at least the straight line, the nearest one has a route, a bot walks to it, and a monster placed
-/// where no walk gets (outside the navmesh) is reported unreachable instead of being the next target.
+/// where no walk gets (outside the navmesh) is reported unreachable instead of being the next target. Every tile of
+/// the layout with walkable ground is walked to from the start (#189).
 /// </summary>
 internal static class PilotReachChecks
 {
@@ -51,6 +52,27 @@ internal static class PilotReachChecks
                 }
         }
         return null;
+    }
+
+    /// <summary>
+    /// Top-level tiles of the world's layout that have walkable ground but none a walk from the flood's start reaches:
+    /// hexmaze edges used to grow branches from their closed side, so each such floor had tiles (and monsters, often
+    /// the exit) cut off (#189).
+    /// </summary>
+    static string[] CutOffTiles(World world, Dictionary<(int X, int Y), int> flood)
+    {
+        var cut = new List<string>();
+        foreach (var sc in world.Scenes.Values.Where(sc => sc.Parent == null))
+        {
+            var b = sc.Bounds;
+            bool walkable = false, reached = false;
+            for (var x = (int)MathF.Floor(b.Left / 2.5f); x * 2.5f < b.Right && !reached; x++)
+                for (var y = (int)MathF.Floor(b.Top / 2.5f); y * 2.5f < b.Bottom && !reached; y++)
+                    if (flood.ContainsKey((x, y))) reached = true;
+                    else if (!walkable) walkable = world.CheckLocationForFlag(new Vector3D(x * 2.5f + 1.25f, y * 2.5f + 1.25f, 0), NavCellFlags.AllowWalk);
+            if (walkable && !reached) cut.Add($"{sc.SceneSNO.Name} at {sc.Position.X:0},{sc.Position.Y:0}");
+        }
+        return cut.ToArray();
     }
 
     public static bool Run(Options o)
@@ -105,11 +127,11 @@ internal static class PilotReachChecks
                 }
             }
             ok &= Scenarios.Expect(cells > 2000 && ms < 3000, $"{first}: the flood covers the floor quickly ({cells} cells, {ms} ms)");
-            // Hexmaze floors can place monsters where no walk from the start gets (an exit scene thousands of units off,
-            // maze parts without a walkable joint): there, some must be reachable; elsewhere, most
-            var hexmaze = first == WorldSno.x1_lr_tileset_hexmaze;
-            ok &= Scenarios.Expect(total > unreachable && (hexmaze || unreachable * 2 < total),
-                $"{first}: {(hexmaze ? "some" : "most")} monsters can be walked to ({total - unreachable} of {total})");
+            var cut = CutOffTiles(world, PilotDebug.Flood(world, bot.Player.Position, PilotDebug.FloodBudget));
+            ok &= Scenarios.Expect(cut.Length == 0,
+                $"{first}: every tile with walkable ground is walked to from the start ({cut.Length} cut off: {string.Join(", ", cut.Take(8))})");
+            ok &= Scenarios.Expect(total > unreachable && unreachable * 2 < total,
+                $"{first}: most monsters can be walked to ({total - unreachable} of {total})");
             float? Pd(JsonElement m) => m.GetProperty("pd").ValueKind == JsonValueKind.Null ? null : m.GetProperty("pd").GetSingle();
             var order = monsters.Select(Pd).ToArray();
             var sorted = order.Zip(order.Skip(1)).All(p => p.First == null ? p.Second == null : p.Second == null || p.First <= p.Second);

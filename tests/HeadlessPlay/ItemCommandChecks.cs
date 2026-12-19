@@ -1,3 +1,4 @@
+﻿using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
@@ -213,6 +214,7 @@ internal static class ItemCommandChecks
         var gold = inv.GetGoldAmount();
         var dust = Inventory.CraftingCurrencies.Values.Sum(c => c.Get(player.Toon.GameAccount));
         inv.Consume(player.InGameClient, new EnchantAffixMessage { Field0 = (int)item.DynamicID(player), GBIDAffixToReroll = rerolled });
+        inv.Consume(player.InGameClient, new IntDataMessage(Opcodes.ServerChooseEnchantAffix) { Field0 = 1 });
         var paid = gold - inv.GetGoldAmount();
         var used = dust - Inventory.CraftingCurrencies.Values.Sum(c => c.Get(player.Toon.GameAccount));
         var after = item.AffixList.Select(a => a.AffixGbid).OrderBy(g => g).ToArray();

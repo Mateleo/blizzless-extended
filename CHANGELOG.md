@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.6.0](#patch-160)**: Set Dungeons (all 28), Challenge Rifts, the Altar of Rites, every remaining 2.8.0 client game message answered (party votes, Mystic property choice, Identify All, dyes, stack split drop, NPC menu travel/pause/trade, Dungeon Finder & Open World reset), plus Reflects Damage, script-only doors, hexmaze layouts and movement-index thread safety.
 - **[Patch 1.5.2](#patch-152)**: Adventure Mode Gardens of Hope tiers and Greater Rift floor numbers fixed, Westmarch gates open, hardcore deaths and social notes saved, season rebirth clears gear, and friend presence stays accurate.
 - **[Patch 1.5.1](#patch-151)**: Greater Rift corpse revives stay available after repeated deaths, plus steadier automated checks.
 - **[Patch 1.5.0](#patch-150)**: the level-70 endgame (Greater Rifts, Urshi's odds, Paragon, every Torment level), the armory and appearance tabs, a fuller battle.net side, and no more pauses when a new level loads.
@@ -19,6 +20,23 @@ For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) a
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
 
 ---
+
+# Patch 1.6.0
+
+*December 19, 2026*
+
+All 34 previously unanswered 2.8.0 client game messages now have server handlers (#165), alongside Set Dungeons, Challenge Rifts, the Altar of Rites, and combat/world fixes.
+
+- Gates, bridges and shields that nothing could open are no longer shown shut where your hero could not click them: among others the crypt's Udder Chaos gates, Zoltun Kulle's sand bridges, the Fortress prison shields and a lowering door in rift crypts (#188).
+- Reflects Damage now deals back 60% of the elite's own minimum damage per hit, as in the game data, instead of a quarter of your hit capped at a tenth of your life; its shield takes 1 second to rise, lasts 4 seconds and comes back every 9 to 12 seconds (#168).
+- Party votes work: a Greater Rift now invites everyone, who can accept, empower, decline or pay a keystone to join late; declining a boss fight at its start, Vote Kick and Promote to Party Guide do what they say (#182).
+- The Mystic now offers the old property and two new rolls and enchants the one you pick; artisans offer Identify All while you carry unidentified items, the Dye tab lists every dye, and dropping part of a stack on the ground works (#183).
+- Moving while something else moves you or a monster beside you (a teleport, a knockback, a party member) can no longer lose track of where you stand, which made that move fail and could leave a hero or monster out of reach of skills and area effects (#190).
+- The NPC menu's portrait buttons talk to an NPC and open a vendor's shop, its act travel moves the campaign to that act, End Game leaves the game, Summon vanity pet brings your pet back, Dismiss helper sends a follower away, an item dropped on a party member's portrait asks to trade, and opening a menu in a solo game pauses the game until it closes (#184).
+- Set Dungeons are playable, all 28 of them: wear a full class set, use its totem, go in alone or invite your party, and clear its kills and two objectives for the basic tier or mastery, with their achievements. On the way, Plague of Toads deals damage again and a demon hunter keeps at most 2 sentries, 3 with Custom Engineering (#185).
+- Hexmaze rift floors no longer have stretches of maze nobody can walk into: every monster on them can now be reached, and so can the way to the next floor (#189).
+- Challenge Rifts work: pick the mode once you have finished a solo Greater Rift, and play the week's ready-made hero, with its own gear, skills and Paragon, through a rift that is the same for everyone and every attempt. The obelisk starts a run, the clock shows the time to beat, and the first win each week hands the Challenge Rift cache to the hero you came in with, in its backpack the next time it plays. Your own hero is left as it was. Seven builds, one per class, change every Tuesday (#186).
+- The Altar of Rites stands in New Tristram and its 26 seals can be unlocked with the original offerings, for all heroes of the account; Orek can close your Greater Rift, and `!openworld reset` starts Adventure Mode afresh with new bounties, with the Game Reset window and countdown the party gets for it (#187).
 
 # Patch 1.5.2
 

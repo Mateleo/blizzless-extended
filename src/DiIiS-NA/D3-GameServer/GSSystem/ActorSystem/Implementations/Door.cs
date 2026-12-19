@@ -38,13 +38,24 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		}
 
 		/// <summary>
-		/// Westmarch's iron gates can't be clicked on the client (actor tag 66317 = 0): only an encounter script opens or
-		/// shuts them. The server runs none of those encounters, so a gate revealed shut stopped the hero for good (#160).
-		/// A gate whose marker names the quest range that opens it (Gideon's Court) is left to that quest.
+		/// A door the client can't target (actor tag 66317 = 0) is opened by a script or not at all, and the server's
+		/// navmesh walks through it either way. Revealed shut with no script to open it, it stopped the hero for good.
+		/// Such a door starts open when its marker says it starts operated (the crypt's Udder Chaos gates, Zoltun's sand
+		/// bridges... #188), and so do the ones only an encounter the server doesn't run would open: Westmarch's iron gates
+		/// (#160), the Fortress prison shields and the Darkening of Tristram's lowering door, which every crypt scene
+		/// carries (#188). A marker naming the quest range that opens it (Gideon's Court) is left to that quest.
 		/// </summary>
-		bool StartsOpen() =>
-			SNO is ActorSno._x1_westm_door_gate or ActorSno._x1_westm_door_gate_soul &&
-			Tags?.ContainsKey(MarkerKeys.OpenQuestRange) != true;
+		bool StartsOpen()
+		{
+			// Old Tristram's exit gate: only the campaign's quest opens it. In Adventure Mode it cut the Old Ruins waypoint
+			// off from two Set Dungeon totems (#185).
+			if (SNO == ActorSno._trout_oldtristram_exit_gate && World.Game.CurrentAct == 3000) return true;
+			if (Tags?.ContainsKey(MarkerKeys.OpenQuestRange) == true) return false;
+			if (SNO is ActorSno._x1_westm_door_gate or ActorSno._x1_westm_door_gate_soul
+			    or ActorSno._x1_fortress_crystal_prison_shield or ActorSno._p43_ad_westm_door_giant_lowering) return true;
+			return ActorData.TagMap.ContainsKey(ActorKeys.ClientTargetable) && ActorData.TagMap[ActorKeys.ClientTargetable] == 0 &&
+			       Tags?.ContainsKey(MarkerKeys.StartsOperated) == true && Tags[MarkerKeys.StartsOperated] == 1;
+		}
 
 		void HidePortalsBehind()
 		{
@@ -92,6 +103,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public void Open()
 		{
+			// A script may still "open" a door that started open: replaying the animation would shut it first.
+			if (StartsOpen()) return;
+
 			Logger.MethodTrace($"Opening door $[underline green]${SNO}$[/]$ in world $[underline green]${World.SNO}$[/]$");
 			World.BroadcastIfRevealed(plr => new PlayAnimationMessage
 			{

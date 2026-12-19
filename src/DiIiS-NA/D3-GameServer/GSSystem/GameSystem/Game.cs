@@ -16,6 +16,7 @@ using DiIiS_NA.GameServer.ClientSystem;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem;
 using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Act;
@@ -87,6 +88,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public bool ActiveNephalemPortal = false;
 		/// <summary>A rift was asked for at the obelisk and its floors are being built.</summary>
 		public bool RiftOpening;
+		/// <summary>The party's rift invitation, kick vote and guide.</summary>
+		public PartyVotes Votes { get; }
+		public SetDungeonEntry SetDungeon { get; }
+		/// <summary>Adventure Mode's game reset (bounties, rift, world).</summary>
+		public OpenWorldModes Modes { get; }
 		public bool ActiveNephalemTimer = false;
 		public float ActiveNephalemProgress = 0f;
 		public bool ActiveNephalemKilledMobs = false;
@@ -144,8 +150,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			Campaign = 0,
 			Bounties = 1,
-			Portals = 6 //6?
+			/// <summary>The client's Challenge Rifts mode: its game create params carry game_type 6.</summary>
+			ChallengeRift = 6
 		}
+
+		/// <summary>The week's challenge a Challenge Rift game plays (null in any other game).</summary>
+		public ChallengeRiftWeek Challenge { get; private set; }
+		public bool IsChallengeRift => GameMode == Mode.ChallengeRift && Challenge != null;
+		/// <summary>The run started at the obelisk of a Challenge Rift game (null before the first).</summary>
+		public ChallengeRun ChallengeRun;
 
 		public struct BossEncounter
 		{
@@ -460,6 +473,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public Game(int gameId, int initalLevel, bool endless = false)
 		{
 			GameId = gameId;
+			Votes = new PartyVotes(this);
+			SetDungeon = new SetDungeonEntry(this);
+			Modes = new OpenWorldModes(this);
 			_lastObjectId = (uint)gameId * 100000;
 			Empty = true;
 			Players = new ConcurrentDictionary<GameClient, Player>();
@@ -590,7 +606,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					{
 						shouldClose = true;
 					}
-					else if (!Paused)
+					else if (!Paused && !SoftPaused)
 					{
 						while (_tickActions.TryDequeue(out var tickAction))
 						{
@@ -626,6 +642,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						GlobalPvPTimer?.Update(_tickCounter);
 						LockdownTimer?.Update(_tickCounter);
 						QuestTimer?.Update(_tickCounter);
+						SetDungeon.Update();
 					}
 				}
 
@@ -807,6 +824,41 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				SetDifficulty(Difficulty + 1);
 		}
 
+		/// <summary>The game state a player is sent on joining.</summary>
+		public GameSyncedData SyncedData() => new GameSyncedData
+		{
+			GameSyncedFlags = 6,
+			Act = CurrentAct, //act id
+			InitialMonsterLevel = InitialMonsterLevel, //InitialMonsterLevel
+			RandomWeatherSeed = WeatherSeed, //RandomWeatherSeed
+			OpenWorldMode = Modes.Mode, //OpenWorldMode
+			OpenWorldModeAct = Modes.Act, //OpenWorldModeAct
+			OpenWorldModeParam = Modes.Param, //OpenWorldModeParam
+			OpenWorldTransitionTime = Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
+			OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
+			OpenWorldBonusAct = -1, //OpenWorldBonusAct
+			RiftOpen = 0, //RiftOpen
+			LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1, //LootRunOpen //0 - Великий Портал
+			OpenLootRunLevel = 0, //OpenLootRunLevel
+			LootRunBossDead = 0, //LootRunBossDead
+			HunterPlayerIdx = 0, //HunterPlayerIdx
+			LootRunBossActive = 0, //LootRunBossActive
+			TieredLootRunFailed = 0, //TieredLootRunFailed
+			LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
+			SetDungeonActive = -1, //SetDungeonActive
+			Pregame = 0, //Pregame
+			PregameEnd = 0, //PregameEnd
+			RoundStart = 0, //RoundStart
+			RoundEnd = 0, //RoundEnd
+			PVPGameOver = 0x0, //PVPGameOver
+			field_v273 = 0x0,
+			TeamWins = new[] { 0x0, 0x0 }, //TeamWins
+			TeamScore = new[] { 0x0, 0x0 }, //TeamScore
+			PVPGameResult = new[] { -1, -1 }, //PVPGameResult
+			PartyGuideHeroId = Votes.GuideHeroId,
+			TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 }, //TiredRiftPaticipatingHeroID
+		};
+
 		/// <summary>
 		/// Allows a player to join the game.
 		/// </summary>
@@ -832,6 +884,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				lock (Players)
 				{
 					Players.TryAdd(joinedPlayer.InGameClient, joinedPlayer);
+					Votes.PlayerJoined(joinedPlayer);
 					ReleaseJoiningPlayerIndex(joinedPlayer.PlayerIndex);
 					UpdatePartyScaling();
 
@@ -859,45 +912,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					{
 						joinedPlayer.InGameClient.TickingEnabled =
 							true; // it seems bnet-servers only start ticking after player is completely in-game. /raist
-						joinedPlayer.InGameClient.SendMessage(new GameSyncedDataMessage
-						{
-							SyncedData = new GameSyncedData
-							{
-								GameSyncedFlags = 6,
-								Act = CurrentAct, //act id
-								InitialMonsterLevel = InitialMonsterLevel, //InitialMonsterLevel
-								MonsterLevel = 0x6FEA8DF5, //MonsterLevel
-								RandomWeatherSeed = 0, //RandomWeatherSeed
-								OpenWorldMode = CurrentAct == 3000 ? -1 : 0, //OpenWorldMode
-								OpenWorldModeAct = -1, //OpenWorldModeAct
-								OpenWorldModeParam = -1, //OpenWorldModeParam
-								OpenWorldTransitionTime = 0, //OpenWorldTransitionTime
-								OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
-								OpenWorldBonusAct = -1, //OpenWorldBonusAct
-								SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
-								LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
-								OpenLootRunLevel = 0, //OpenLootRunLevel
-								LootRunBossDead = 0, //LootRunBossDead
-								HunterPlayerIdx = 0, //HunterPlayerIdx
-								LootRunBossActive = 0, //LootRunBossActive
-								TieredLootRunFailed = 0, //TieredLootRunFailed
-								LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
-								SetDungeonActive = -1, //SetDungeonActive
-								Pregame = 0, //Pregame
-								PregameEnd = 0, //PregameEnd
-								RoundStart = 0, //RoundStart
-								RoundEnd = 0, //RoundEnd
-								PVPGameOver = 0x0, //PVPGameOver
-								field_v273 = 0x0,
-								TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-								TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-								PVPGameResult = new[] { -1, -1 }, //PVPGameResult
-								PartyGuideHeroId =
-									0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)this.Players.Values.First().Toon.PersistentID }
-								TiredRiftPaticipatingHeroID =
-									new long[] { 0x0, 0x0, 0x0, 0x0 }, //TiredRiftPaticipatingHeroID
-							}
-						});
+						joinedPlayer.InGameClient.SendMessage(new GameSyncedDataMessage { SyncedData = SyncedData() });
 						if ((CurrentStep == -1 || CurrentAct == 400) && (CurrentQuest == QuestsOrder[0]) &&
 						    CurrentAct != 3000)
 						{
@@ -956,7 +971,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					// The cosmetics the hero can wear: in a game the client lists Appearance from this, not from bnet.
 					joinedPlayer.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.CosmeticItemsBlobMessage)
 						{ Data = LoginServer.ServicesSystem.Services.GameUtilitiesService.CosmeticCollection().ToByteArray() });
-					joinedPlayer.ApplyCosmetics(); // portrait frame and pet
+					// Portrait frame and pet, on the game tick: it walks the hero's followers while the tick summons them
+					// (a Necromancer's skeletons), which threw the hero out of the game now and then.
+					EnqueueTickAction(joinedPlayer.ApplyCosmetics);
+					EnqueueTickAction(joinedPlayer.DeliverMailedItems); // a Challenge Rift cache earned by this hero
 
 					if (!ActiveNephalemPortal)
 					{
@@ -1058,94 +1076,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					if (CurrentAct == 3000 && !joinedPlayer.InGameClient.OpenWorldDefined)
 					{
 						joinedPlayer.InGameClient.OpenWorldDefined = true;
-						joinedPlayer.InGameClient.SendMessage(new ActTransitionMessage
-						{
-							Act = 3000,
-							OnJoin = true
-						});
-
-						foreach (var bounty in QuestManager.Bounties)
-						{
-							joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage()
-							{
-								snoQuest = bounty.BountySNOid,
-								snoLevelArea = bounty.LevelArea,
-								StepID = -1,
-								DisplayButton = true,
-								Failed = false
-							});
-						}
+						ShowOpenWorld(joinedPlayer);
 
 						CurrentQuest = 0x0004C46D;
 						QuestManager.Advance();
 
-						joinedPlayer.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
-						{
-							Field0 = 0x3E0FC64C
-						});
-
-						joinedPlayer.InGameClient.SendMessage(
-							new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
-							{
-								Field0 = 0
-							});
-
-						joinedPlayer.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
-						{
-							Field0 = 0
-						});
-
-						joinedPlayer.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent)
-						{
-							Field0 = 0
-						});
-
-						joinedPlayer.InGameClient.SendMessage(
-							new MessageSystem.Message.Definitions.Misc.SavePointInfoMessage()
-							{
-								snoLevelArea = joinedPlayer.CurrentScene.Specification.SNOLevelAreas[0], //102362,
-							});
-
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x0005727C,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x00057282,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x00057284,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x00057287,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x00057289,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
+						ShowOpenWorldHud(joinedPlayer);
 					}
 				}
 
@@ -1153,6 +1089,100 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				// it too, but a player who joins and stands still would stay "In Menus" for their friends (#169).
 				joinedPlayer.SendOwnTrickle();
 			}).ContinueWith(join => OnEnterFailed(joinedPlayer, join), TaskContinuationOptions.OnlyOnFaulted);
+		}
+
+		/// <summary>Tells a player Adventure Mode starts (over), with the game's bounties.</summary>
+		public void ShowOpenWorld(Player player)
+		{
+			player.InGameClient.SendMessage(new ActTransitionMessage
+			{
+				Act = 3000,
+				OnJoin = true
+			});
+
+			foreach (var bounty in QuestManager.Bounties)
+			{
+				player.InGameClient.SendMessage(new QuestUpdateMessage()
+				{
+					snoQuest = bounty.BountySNOid,
+					snoLevelArea = bounty.LevelArea,
+					StepID = -1,
+					DisplayButton = true,
+					Failed = false
+				});
+			}
+		}
+
+		/// <summary>The empty rift tracker, save point and act quests that go with Adventure Mode.</summary>
+		public void ShowOpenWorldHud(Player player)
+		{
+			player.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
+			{
+				Field0 = 0x3E0FC64C
+			});
+
+			player.InGameClient.SendMessage(
+				new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
+				{
+					Field0 = 0
+				});
+
+			player.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
+			{
+				Field0 = 0
+			});
+
+			player.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent)
+			{
+				Field0 = 0
+			});
+
+			player.InGameClient.SendMessage(
+				new MessageSystem.Message.Definitions.Misc.SavePointInfoMessage()
+				{
+					snoLevelArea = player.CurrentScene.Specification.SNOLevelAreas[0], //102362,
+				});
+
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x0005727C,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x00057282,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x00057284,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x00057287,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x00057289,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
 		}
 
 		/// <summary>
@@ -1260,10 +1290,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 			switch (GameMode)
 			{
-				case Mode.Portals:
+				case Mode.ChallengeRift:
+					// The client creates the game with the hero's saved act (3000 for a hero last in Adventure Mode).
+					// A Challenge Rift has no act: entered as act 3000 the hero looked for an Adventure Mode start
+					// point the Challenge Hub lacks and was thrown out, and the bounties would have been set up.
+					SetAct(0);
 					QuestsOrder = new[] { -1 };
 					StartingWorldSno = WorldSno.weekly_challenge_hub;
 					QuestProgress = new QuestRegistry(this);
+					Challenge = ChallengeRiftWeek.Current;
+					// the week's hero is level 70 whoever comes in
+					InitialMonsterLevel = MonsterLevel = 70;
 					break;
 			}
 		}
@@ -1374,16 +1411,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						GameSyncedFlags = IsSeasoned ? IsHardcore ? 6 : 4 : IsHardcore == true ? 4 : 6,
 						Act = Math.Min(CurrentAct, 3000), //act id
 						InitialMonsterLevel = InitialMonsterLevel, //InitialMonsterLevel
-						MonsterLevel = 0x7044248F, //MonsterLevel
-						RandomWeatherSeed = 0, //RandomWeatherSeed
-						OpenWorldMode = CurrentAct == 3000 ? -1 : 0, //OpenWorldMode
+						RandomWeatherSeed = WeatherSeed, //RandomWeatherSeed
+						OpenWorldMode = Modes.Mode, //OpenWorldMode
 						OpenWorldModeAct = -1, //OpenWorldModeAct
 						OpenWorldModeParam = -1, //OpenWorldModeParam
-						OpenWorldTransitionTime = 200, //OpenWorldTransitionTime
+						OpenWorldTransitionTime = Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
 						OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 						OpenWorldBonusAct = -1, //OpenWorldBonusAct
-						SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
-						LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
+						RiftOpen = 0, //RiftOpen
+						LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1, //LootRunOpen //0 - Великий Портал
 						OpenLootRunLevel = 0, //OpenLootRunLevel
 						LootRunBossDead = 0, //LootRunBossDead
 						HunterPlayerIdx = 0, //HunterPlayerIdx
@@ -1400,8 +1436,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						TeamWins = new[] { 0x0, 0x0 }, //TeamWins
 						TeamScore = new[] { 0x0, 0x0 }, //TeamScore
 						PVPGameResult = new[] { -1, -1 }, //PVPGameResult
-						PartyGuideHeroId =
-							0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)this.Players.Values.First().Toon.PersistentID }
+						PartyGuideHeroId = Votes.GuideHeroId,
 						TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 }, //TiredRiftPaticipatingHeroID
 					}
 				});
@@ -1544,6 +1579,23 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				});
 			}
 		}
+
+		/// <summary>
+		/// Solo soft pause (opcode 473): a menu is open, so the game stands still until it closes, and the client is told
+		/// the state it asked for with a SoftPauseStateMessage (#184). In a party nothing pauses and the answer is off.
+		/// </summary>
+		public void SoftPause(Player player, bool paused)
+		{
+			paused &= Players.Count == 1;
+			if (paused != _softPaused) Logger.Trace("Soft pause: {0}", paused);
+			_softPaused = paused;
+			player.InGameClient?.SendMessage(new BoolDataMessage(Opcodes.SoftPauseStateMessage) { Field0 = paused });
+		}
+
+		private bool _softPaused;
+
+		/// <summary>The lone player has a menu open: the game tick stops until it closes (a second player joining ends it).</summary>
+		public bool SoftPaused => _softPaused && Players.Count == 1;
 
 		/// <summary>
 		/// Sends NewPlayerMessage to players when a new player joins the game. 
@@ -2039,8 +2091,23 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			CurrentEncounter.Activated = false;
 		}
 
-		// Boss vote (BossJoinEncounterMessage): once every player has answered, the party enters if nobody declined.
-		// The client sends BossJoinDeclinedMessage whenever its vote window closes, right after an accept too, so it
+		// Boss vote: the player who used the portal is asked to start the fight (BossStartEncounterMessage, answered with
+		// BossStartAccept/DeclinedMessage), the others to join it (BossJoinEncounterMessage).
+		public void OfferBossEncounter(int sno, Player starter)
+		{
+			CurrentEncounter.Activated = true;
+			CurrentEncounter.SnoId = sno;
+			ResetBossVote();
+			foreach (var plr in Players.Values)
+				plr.InGameClient.SendMessage(new BossEncounterMessage(plr == starter ? Opcodes.BossStartEncounterMessage : Opcodes.BossJoinEncounterMessage)
+				{
+					PlayerIndex = plr.PlayerIndex,
+					snoEncounter = sno
+				});
+		}
+
+		// Once every player has answered, the party enters if nobody declined.
+		// The client sends its decline (BossStart/JoinDeclinedMessage) whenever its vote window closes, right after an accept too, so it
 		// counts as a decline only from a player who has not accepted.
 		// If some declined, those who accepted get "Continue without <player>?" (BossEncounterOneDeclinedMessage,
 		// a mask of the decliners) and answer Continue (enter without them) or Cancel (the vote closes for everyone).
@@ -2155,7 +2222,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// share one task, and the world is only registered (visible to the game loop, portals and players) once it
 		/// is complete.
 		/// </summary>
-		public Task<World> PrepareWorldAsync(WorldSno worldSno)
+		public Task<World> PrepareWorldAsync(WorldSno worldSno) => PrepareWorldAsync(worldSno, null);
+
+		/// <summary>
+		/// As <see cref="PrepareWorldAsync(WorldSno)"/>; with a seed, a world that is not loaded yet is generated in a
+		/// <see cref="RandomHelper.Seeded"/> scope, so the same seed builds the same layout, monsters and elites.
+		/// </summary>
+		public Task<World> PrepareWorldAsync(WorldSno worldSno, int? seed)
 		{
 			if (worldSno == WorldSno.__NONE || !Working)
 				return Task.FromResult<World>(null);
@@ -2179,7 +2252,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				{
 					try
 					{
-						return GenerateWorld(worldSno);
+						using (seed is { } s ? DiIiS_NA.Core.Helpers.Math.RandomHelper.Seeded(s) : null)
+							return GenerateWorld(worldSno);
 					}
 					finally
 					{

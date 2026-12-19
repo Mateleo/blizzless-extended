@@ -86,40 +86,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return new SceneParams
 			{
 				ChunkCount = cells.Count,
-				SceneChunks = cells.OrderBy(c => c.Key.Y).ThenBy(c => c.Key.X).Select(c => new SceneChunk
-				{
-					SNOHandle = new SNOHandle(SNOGroup.Scene, c.Value.Id),
-					PRTransform = new PRTransform(new Quaternion(new Vector3D(0, 0, 0), 1), new Vector3D(c.Key.X, c.Key.Y, 0)),
-					SceneSpecification = new SceneSpecification
-					{
-						Cell = new Vector2D { X = 0, Y = 0 },
-						SNOLevelAreas = new[] { tier.Area, -1, -1, -1 },
-						SNOPrevWorld = -1,
-						SNOPrevLevelArea = -1,
-						SNONextWorld = -1,
-						SNONextLevelArea = -1,
-						SNOMusic = template?.SNOMusic ?? -1,
-						SNOCombatMusic = template?.SNOCombatMusic ?? -1,
-						SNOAmbient = template?.SNOAmbient ?? -1,
-						SNOReverb = template?.SNOReverb ?? -1,
-						SNOWeather = template?.SNOWeather ?? -1,
-						SNOPresetWorld = -1,
-						PrevEntranceGUID = -1,
-						NextEntranceGUID = -1,
-						DRLGIndex = -1,
-						SceneChunk = -1,
-						ClusterID = -1,
-						SceneCachedValues = new SceneCachedValues
-						{
-							CachedValuesValid = 63,
-							NavMeshSizeX = c.Value.Scene.NavMesh.SquaresCountX,
-							NavMeshSizeY = c.Value.Scene.NavMesh.SquaresCountY,
-							AABB1 = c.Value.Scene.AABBBounds,
-							AABB2 = c.Value.Scene.AABBMarketSetBounds,
-							Unknown4 = new int[4],
-						},
-					},
-				}).ToList(),
+				SceneChunks = cells.OrderBy(c => c.Key.Y).ThenBy(c => c.Key.X).Select(c =>
+					SetDungeonLayouts.Chunk(c.Value.Id, c.Value.Scene, c.Key.X, c.Key.Y, tier.Area, template)).ToList(),
 			};
 		}
 

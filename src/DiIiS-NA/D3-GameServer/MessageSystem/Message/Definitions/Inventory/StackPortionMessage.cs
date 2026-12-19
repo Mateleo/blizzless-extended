@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
 {
-    [Message(Opcodes.StackPortionMessage, Consumers.Inventory)]
+    // InventoryDropStackPortion (99) has the same layout in the 2.8.0 client: the item's ANN at +8, the amount (int64)
+    // at +0x10 of a 24-byte message (send site 0x1404a632d).
+    [Message(new[] { Opcodes.StackPortionMessage, Opcodes.InventoryDropStackPortion }, Consumers.Inventory)]
     public class StackPortionMessage : GameMessage
     {
         public uint ItemID; // Item's DynamicID

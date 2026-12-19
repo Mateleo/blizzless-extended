@@ -491,6 +491,25 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
+    /// <summary>The unlocked nodes of the Altar of Rites, a bit each.</summary>
+    public int AltarNodes
+    {
+        get => CurrentToon.IsHardcore ? GetField(x=>x.HardAltarNodes) : GetField(x=>x.AltarNodes);
+        set
+        {
+            lock (DBGameAccount)
+            {
+                SetField(update =>
+                {
+                    if (CurrentToon.IsHardcore)
+                        update.HardAltarNodes = value;
+                    else
+                        update.AltarNodes = value;
+                });
+            }
+        }
+    }
+
     public int CraftItem1
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem1) : GetField(x=>x.CraftItem1);
@@ -908,7 +927,7 @@ public class GameAccount : PersistentRPCObject
         var _toons = DBSessions.SessionQueryWhere<DBToon>(
             dbi =>
                 dbi.DBGameAccount.Id == PersistentID
-                && dbi.Class == className).ToList();
+                && dbi.Class == className && !dbi.ChallengeHero).ToList();
         foreach (var toon in _toons)
         {
             playtime += (uint)toon.TimePlayed;
@@ -1217,6 +1236,13 @@ public class GameAccount : PersistentRPCObject
         }
     }
 
+    /// <summary>
+    /// The account digest's completed_solo_rift: the 2.8.0 client keeps Challenge Rifts locked ("locked until you
+    /// have completed a solo greater rift") until it is set. Any hero with a solo Greater Rift cleared sets it.
+    /// </summary>
+    public bool HasCompletedSoloRift =>
+        DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == PersistentID && t.HighestSoloRift > 0).Any();
+
     public Digest Digest
     {
         get
@@ -1230,9 +1256,11 @@ public class GameAccount : PersistentRPCObject
                     .SetRebirthsUsed(0)
                     .SetStashTabsRewardedFromSeasons(1)
                     .SetSeasonId(1)
-                    .SetCompletedSoloRift(false)
+                    .SetCompletedSoloRift(HasCompletedSoloRift)
                     .SetChallengeRiftAccountData(D3.ChallengeRifts.AccountData.CreateBuilder()
-                        .SetLastChallengeRewardEarned(416175).SetLastChallengeTried(416175)
+                        // the numbers of the last Challenge Rift whose cache this account earned, and the last it tried
+                        .SetLastChallengeRewardEarned((uint)DBGameAccount.ChallengeRewardEarned)
+                        .SetLastChallengeTried((uint)DBGameAccount.ChallengeTried)
                     )
                     .AddAltLevels((uint)DBGameAccount.ParagonLevel)
                 //.AddAltLevels((uint)this.DBGameAccount.ParagonLevelHardcore)

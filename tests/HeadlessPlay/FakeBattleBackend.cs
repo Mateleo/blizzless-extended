@@ -31,9 +31,9 @@ public sealed class FakeBattleBackend
         return true;
     }
 
-    public void CreateGame(int gameId, int level, int act, int difficulty, int quest, int step, bool hardcore = false)
+    public void CreateGame(int gameId, int level, int act, int difficulty, int quest, int step, bool hardcore = false, int mode = 0)
     {
         if (GameServerIpPort == null) throw new InvalidOperationException("game server has not registered with the backend");
-        _server.Send(GameServerIpPort, Encoding.UTF8.GetBytes($"diiiscg|{gameId}/{level}/{act}/{difficulty}/{quest}/{step}/{(hardcore ? "True" : "False")}/0/False"));
+        _server.Send(GameServerIpPort, Encoding.UTF8.GetBytes($"diiiscg|{gameId}/{level}/{act}/{difficulty}/{quest}/{step}/{(hardcore ? "True" : "False")}/{mode}/False"));
     }
 }

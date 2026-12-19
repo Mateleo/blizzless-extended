@@ -11,15 +11,15 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
         public int GameSyncedFlags;
         public int Act;
         public int InitialMonsterLevel;
-        public int MonsterLevel;
         public int RandomWeatherSeed;
-        public int OpenWorldMode;
+        public int OpenWorldMode; // 0 outside of a mode change: the open world quest then reads "Adventure Mode"
         public int OpenWorldModeAct;
         public int OpenWorldModeParam;
-        public int OpenWorldTransitionTime;
+        public int OpenWorldTransitionTime; // the tick the mode change ends at
         public int OpenWorldDefaultAct;
         public int OpenWorldBonusAct;
-        public int SNODungeonFinderLevelArea;
+        public int SNODungeonFinderLevelArea = -1;
+        public int RiftOpen; // the rift marks on the map
         public int LootRunOpen;
         public int OpenLootRunLevel;
         public int LootRunBossDead;
@@ -48,7 +48,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             GameSyncedFlags = buffer.ReadInt(5); // 5 bits since 2.8.0
             Act = buffer.ReadInt(32);
             InitialMonsterLevel = buffer.ReadInt(32);
-            MonsterLevel = buffer.ReadInt(32);
             RandomWeatherSeed = buffer.ReadInt(32);
             OpenWorldMode = buffer.ReadInt(32);
             OpenWorldModeAct = buffer.ReadInt(32);
@@ -57,6 +56,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             OpenWorldDefaultAct = buffer.ReadInt(32);
             OpenWorldBonusAct = buffer.ReadInt(32);
             SNODungeonFinderLevelArea = buffer.ReadInt(32);
+            RiftOpen = buffer.ReadInt(32);
             LootRunOpen = buffer.ReadInt(32);
             OpenLootRunLevel = buffer.ReadInt(32);
             LootRunBossDead = buffer.ReadInt(32);
@@ -88,7 +88,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             buffer.WriteInt(5, GameSyncedFlags); // 5 bits since 2.8.0
             buffer.WriteInt(32, Act);
             buffer.WriteInt(32, InitialMonsterLevel);
-            buffer.WriteInt(32, MonsterLevel);
+            // 2.8.0 has no monster level here: the weather seed is at +12, the open world mode at +16 and its tick at
+            // +28, which the Game Reset window reads (#187).
             buffer.WriteInt(32, RandomWeatherSeed);
             buffer.WriteInt(32, OpenWorldMode);
             buffer.WriteInt(32, OpenWorldModeAct);
@@ -97,6 +98,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             buffer.WriteInt(32, OpenWorldDefaultAct);
             buffer.WriteInt(32, OpenWorldBonusAct);
             buffer.WriteInt(32, SNODungeonFinderLevelArea);
+            buffer.WriteInt(32, RiftOpen);
             buffer.WriteInt(32, LootRunOpen);
             buffer.WriteInt(32, OpenLootRunLevel);
             // The 2.8.0 client stores this field and the next one at +72 and +76 of GameSyncedData and reads them
@@ -134,8 +136,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', pad);
             b.AppendLine("Act: 0x" + Act);
             b.Append(' ', pad);
-            b.AppendLine("MonsterLevel: 0x" + MonsterLevel.ToString("X8") + " (" + MonsterLevel + ")");
-            b.Append(' ', pad);
             b.AppendLine("RandomWeatherSeed: 0x" + RandomWeatherSeed.ToString("X8") + " (" + RandomWeatherSeed + ")");
             b.Append(' ', pad);
             b.AppendLine("OpenWorldMode: 0x" + OpenWorldMode.ToString("X8") + " (" + OpenWorldMode + ")");
@@ -151,6 +151,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.AppendLine("OpenWorldBonusAct: 0x" + OpenWorldBonusAct.ToString("X8") + " (" + OpenWorldBonusAct + ")");
             b.Append(' ', pad);
             b.AppendLine("SNODungeonFinderLevelArea: 0x" + SNODungeonFinderLevelArea.ToString("X8") + " (" + SNODungeonFinderLevelArea + ")");
+            b.Append(' ', pad);
+            b.AppendLine("RiftOpen: " + RiftOpen);
             b.Append(' ', pad);
             b.AppendLine("LootRunOpen: 0x" + LootRunOpen.ToString("X8") + " (" + LootRunOpen + ")");
             b.Append(' ', pad);

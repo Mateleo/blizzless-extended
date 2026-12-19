@@ -23,6 +23,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
         public override void OnTargeted(Player player, TargetMessage message)
         {
+            if (World.Game.Votes.RiftVoteOpen) return; // the party is still answering the last one
             player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.RiftStartEncounterMessage) { ActorID = DynamicID(player) });
         }
 

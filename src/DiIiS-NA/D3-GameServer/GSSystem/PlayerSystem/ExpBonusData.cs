@@ -76,6 +76,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_lastEnvironmentDestroyMonsterKillTick = 0;
 		}
 
+		/// <summary>The Altar of Rites' first seal doubles how long a streak may pause, and its reward.</summary>
+		private int AltarStreak => AltarOfRites.Has(_player, AltarOfRites.LongerKillStreaks) ? 2 : 1;
+
 		public void Update(int attackerActorType, int defeatedActorType)
 		{
 			if (attackerActorType == 7) // Player
@@ -83,7 +86,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				if (defeatedActorType == 1) // Monster
 				{
 					// Massacre
-					if (_lastMonsterKillTick + _killstreakTickTime > _player.InGameClient.Game.TickCounter)
+					if (_lastMonsterKillTick + _killstreakTickTime * AltarStreak > _player.InGameClient.Game.TickCounter)
 					{
 						_killstreakPlayer++;
 						
@@ -109,7 +112,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				else if (defeatedActorType == 5) // Environment
 				{
 					// Destruction
-					if (_lastEnvironmentDestroyTick + _killstreakTickTime > _player.InGameClient.Game.TickCounter)
+					if (_lastEnvironmentDestroyTick + _killstreakTickTime * AltarStreak > _player.InGameClient.Game.TickCounter)
 					{
 						_killstreakEnvironment++;
 					}
@@ -146,10 +149,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				case 0: // Massacre
 					{
-						if ((_killstreakPlayer > 10) && (_lastMonsterKillTick + _killstreakTickTime <= _player.InGameClient.Game.TickCounter))
+						if ((_killstreakPlayer > 10) && (_lastMonsterKillTick + _killstreakTickTime * AltarStreak <= _player.InGameClient.Game.TickCounter))
 						{
 							defeated = _killstreakPlayer;
-							expBonus = (_killstreakPlayer - 10) * 10;
+							expBonus = (_killstreakPlayer - 10) * 10 * AltarStreak;
 
 							_killstreakPlayer = 0;
 						}
@@ -157,10 +160,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					}
 				case 1: // Destruction
 					{
-						if ((_killstreakEnvironment > 5) && (_lastEnvironmentDestroyTick + _killstreakTickTime <= _player.InGameClient.Game.TickCounter))
+						if ((_killstreakEnvironment > 5) && (_lastEnvironmentDestroyTick + _killstreakTickTime * AltarStreak <= _player.InGameClient.Game.TickCounter))
 						{
 							defeated = _killstreakEnvironment;
-							expBonus = (_killstreakEnvironment - 5) * 5;
+							expBonus = (_killstreakEnvironment - 5) * 5 * AltarStreak;
 
 							_killstreakEnvironment = 0;
 						}

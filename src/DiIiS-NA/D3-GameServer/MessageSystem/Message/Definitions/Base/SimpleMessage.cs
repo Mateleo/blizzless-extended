@@ -64,6 +64,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
           Opcodes.SetDungeonAcceptMessage,
           Opcodes.SetDungeonCannotStartMessage,
           Opcodes.DynamicQuestResetMessage,
+          Opcodes.CloseGreaterRiftMessage,
           Opcodes.DungeonFinderBossStart,
           Opcodes.NewSkillKitMessage,
           Opcodes.OpenWorldModeChangeAcceptMessage,

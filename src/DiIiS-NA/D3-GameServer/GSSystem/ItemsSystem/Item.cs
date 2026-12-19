@@ -1140,6 +1140,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 return;
             }
 
+            if (GBHandle.GBID == GameSystem.ChallengeRifts.RewardBagGbid)
+            {
+                GameSystem.ChallengeRifts.OpenCache(player);
+                player.Inventory.DestroyInventoryItem(this);
+                return;
+            }
+
             if (IsTreasureBag(ItemType))
             {
                 Logger.Warn("Treasure Bag system v0.2");

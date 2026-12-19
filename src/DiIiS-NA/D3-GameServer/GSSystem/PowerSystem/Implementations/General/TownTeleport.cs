@@ -20,12 +20,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			User.PlayEffectGroup(202824);
 			yield return WaitSeconds(0.2f);
 			var world = World.Game.StartingWorld;
+			if (World.Game.IsChallengeRift)
+			{
+				// Out of a Challenge Rift: back beside the obelisk, to start again. The hub has no town portal.
+				if (world == World) yield break;
+				((Player)User).InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(MessageSystem.Opcodes.LoadingWarping));
+				User.ChangeWorld(world, World.Game.StartPosition);
+				yield break;
+			}
 			var proximity = new RectangleF(User.Position.X - 1f, User.Position.Y - 1f, 2f, 2f);
 			var scenes = World.QuadTree.Query<Scene>(proximity);
 			var scene = scenes[0]; // Parent scene /fasbat
 			int levelArea = scene.Specification.SNOLevelAreas[0];
 			((HearthPortal)World.Game.GetHearthPortal()).ReturnWorld = World.SNO;
 			((HearthPortal)World.Game.GetHearthPortal()).ReturnPosition = User.Position;
+
+			// Leaving a Set Dungeon is for good: the portal leads back to where its totem stands.
+			if (User is Player player && GameSystem.SetDungeonRun.In(World)?.HomeOf(player) is { } home)
+			{
+				((HearthPortal)World.Game.GetHearthPortal()).ReturnWorld = home.World;
+				((HearthPortal)World.Game.GetHearthPortal()).ReturnPosition = home.Position;
+				GameSystem.SetDungeonEntry.Tell(player, "Sets_Generic_TownPortal");
+			}
 
 			Vector3D exCheckpoint = User.CheckPointPosition;
 

@@ -152,15 +152,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						GameSyncedFlags = World.Game.IsSeasoned ? World.Game.IsHardcore ? 3 : 2 : World.Game.IsHardcore ? 1 : 0,
 						Act = 3000,       //act id
 						InitialMonsterLevel = player.InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-						MonsterLevel = 0x0000000, //MonsterLevel
 						RandomWeatherSeed = player.InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-						OpenWorldMode = 1, //OpenWorldMode
-						OpenWorldModeAct = 3000, //OpenWorldModeAct
-						OpenWorldModeParam = 0, //OpenWorldModeParam
-						OpenWorldTransitionTime = 0, //OpenWorldTransitionTime
+						OpenWorldMode = World.Game.Modes.Mode, //OpenWorldMode
+						OpenWorldModeAct = World.Game.Modes.Act, //OpenWorldModeAct
+						OpenWorldModeParam = World.Game.Modes.Param, //OpenWorldModeParam
+						OpenWorldTransitionTime = World.Game.Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
 						OpenWorldDefaultAct = 1, //OpenWorldDefaultAct
-						OpenWorldBonusAct = 0, //OpenWorldBonusAct
-						SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
+						OpenWorldBonusAct = -1, //OpenWorldBonusAct
+						RiftOpen = 0, //RiftOpen
 						LootRunOpen = -1, //LootRunOpen //0 - Great Portal
 						OpenLootRunLevel = -1, //OpenLootRunLevel
 						LootRunBossDead = 0, //LootRunBossDead
@@ -178,7 +177,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						TeamWins = new[] { 0x0, 0x0 }, //TeamWins
 						TeamScore = new[] { 0x0, 0x0 }, //TeamScore
 						PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
-						PartyGuideHeroId = 0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)player.InGameClient.Game.Players.Values.First().Toon.PersistentID }
+						PartyGuideHeroId = World.Game.Votes.GuideHeroId,
 						TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 }, //TiredRiftPaticipatingHeroID
 
 					}

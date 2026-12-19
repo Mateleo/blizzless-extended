@@ -326,7 +326,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         GBHandle.Type = (int)ActorType.Player;
         GBHandle.GBID = Toon.ClassId;
         Level = dbToon.Level;
-        ParagonLevel = Toon.ParagonLevel;
+        ParagonLevel = dbToon.ChallengeHero ? ChallengeRifts.HeroParagon : Toon.ParagonLevel;
         ExperienceNext = Toon.ExperienceNext;
         ParagonBonuses = dbToon.ParagonBonuses;
         CurrentWingsPowerId = dbToon.WingsActive;
@@ -411,6 +411,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         SetAttributesMovement();
         SetAttributesMisc();
         SetAttributesOther();
+        AltarOfRites.Load(this);
         Inventory ??= new Inventory(this);
         SkillSet ??= new SkillSet(this, Toon.Class, Toon);
         KanaiCube.ApplyPowers(this);
@@ -605,12 +606,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.General_Cooldown] = 0;
     }
 
+    /// <summary>Works out the hero's attributes again and shows them, after something other than gear changed them.</summary>
+    public void RefreshAttributes()
+    {
+        SetAttributesByItems();
+        SetAttributesByItemProcs();
+        SetAttributesByGems();
+        SetAttributesByItemSets();
+        SetAttributesByPassives();
+        SetAttributesByParagon();
+        Attributes.BroadcastChangedIfRevealed();
+        UpdatePercentageHP(PercHPbeforeChange);
+    }
+
     public void SetAttributesByParagon()
     {
         // Until the Paragon 800 should be distributed on the 4 tabs,
         // after that only in the first Core tab.
-        var baseParagonPoints = Math.Min(Toon.ParagonLevel, 800);
-        var extraParagonPoints = Math.Max(0, Toon.ParagonLevel - 800);
+        var paragon = PlaysChallengeHero ? ChallengeRifts.HeroParagon : Toon.ParagonLevel;
+        var baseParagonPoints = Math.Min(paragon, 800);
+        var extraParagonPoints = Math.Max(0, paragon - 800);
         for (var i = 0; i < 4; i++)
         {
             Attributes[GameAttributes.Paragon_Bonus_Points_Available, i] = baseParagonPoints / 4;
@@ -671,6 +686,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
             //Logger.Debug("Paragon attribute {0} - value {1}", bonus.Attribute[0].AttributeId, (result * assigned_bonuses[slot_index]));
         }
+
+        AltarOfRites.Apply(this);
     }
 
     public float PercHPbeforeChange = 0;
@@ -1558,7 +1575,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = (int)1;
         Attributes[GameAttributes.Hitpoints_Factor_Level] = (int)Toon.HeroTable.HitpointsFactorLevel;
-        Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f; // + Math.Max(this.Level - 35, 0);
+        Attributes[GameAttributes.Hitpoints_Factor_Vitality] = PlaysChallengeHero ? ChallengeRifts.HeroLifePerVitality : 10f; // + Math.Max(this.Level - 35, 0);
         Attributes[GameAttributes.Hitpoints_Max] = (int)Toon.HeroTable.HitpointsMax;
 
         Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
@@ -1632,9 +1649,30 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is AssignLegendaryPowerMessage legendaryPowerMessage) KanaiCube.AssignPower(this, legendaryPowerMessage);
         else if (message is RiftStartAcceptedMessage acceptedMessage) OpenNephalem(client, acceptedMessage);
         else if (message is BossEncounterAcceptMessage) InGameClient.Game.AcceptBossEncounter(this);
-        else if (message is SimpleMessage { Id: (int)Opcodes.BossJoinDeclinedMessage }) InGameClient.Game.DeclineBossEncounter(this);
+        else if (message is SimpleMessage { Id: (int)Opcodes.BossJoinDeclinedMessage or (int)Opcodes.BossStartDeclinedMessage }) InGameClient.Game.DeclineBossEncounter(this);
         else if (message is SimpleMessage { Id: (int)Opcodes.BossVoteContinueMessage }) InGameClient.Game.ContinueBossEncounter();
         else if (message is SimpleMessage { Id: (int)Opcodes.BossVoteCancelMessagge }) InGameClient.Game.CancelBossEncounter();
+        else if (message is SimpleMessage { Id: (int)Opcodes.RiftStartDeclinedMessageg }) InGameClient.Game.Votes.CloseRiftWindow(this);
+        else if (message is BoolDataMessage { Id: (int)Opcodes.RiftJoinAcceptedMessage } riftJoin) InGameClient.Game.Votes.AcceptRift(this, riftJoin.Field0);
+        else if (message is SimpleMessage { Id: (int)Opcodes.RiftJoinDeclinedMessage }) InGameClient.Game.Votes.DeclineRift(this);
+        else if (message is BoolDataMessage { Id: (int)Opcodes.RiftVoteContinueMessage } riftContinue) InGameClient.Game.Votes.ContinueRift(this, riftContinue.Field0);
+        else if (message is SimpleMessage { Id: (int)Opcodes.RiftVoteCancelMessage }) InGameClient.Game.Votes.CancelRift(this);
+        else if (message is BoolDataMessage { Id: (int)Opcodes.RiftPaymentAcceptedMessage } riftPayment) InGameClient.Game.Votes.PayRift(this, riftPayment.Field0);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonAcceptMessage }) InGameClient.Game.SetDungeon.Accept(this);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonJoinAcceptedMessage }) InGameClient.Game.SetDungeon.Answer(this, true);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonJoinDeclinedMessage }) InGameClient.Game.SetDungeon.Answer(this, false);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonVoteContinueMessage }) InGameClient.Game.SetDungeon.Continue(this, true);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonVoteCancelMessage }) InGameClient.Game.SetDungeon.Continue(this, false);
+        else if (message is ActivateNodeMessage activateNode) AltarOfRites.Unlock(this, activateNode);
+        else if (message is SimpleMessage { Id: (int)Opcodes.DungeonFinderBossStart }) Rifts.GoToGuardian(this);
+        else if (message is SimpleMessage { Id: (int)Opcodes.CloseGreaterRiftMessage }) Rifts.CloseGreaterRift(this);
+        else if (message is OpenWorldModeChangeMessage { Id: (int)Opcodes.OpenWorldModeChangeMessageRequest } modeRequest) InGameClient.Game.Modes.Request(this, modeRequest);
+        else if (message is SimpleMessage { Id: (int)Opcodes.OpenWorldModeChangeAcceptMessage }) InGameClient.Game.Modes.Accept(this);
+        else if (message is SimpleMessage { Id: (int)Opcodes.OpenWorldModeResetRequestMessage }) InGameClient.Game.Modes.Offer(this, OpenWorldModes.GameReset);
+        else if (message is PlayerIndexMessage { Id: (int)Opcodes.TryVoteKick } tryKick) InGameClient.Game.Votes.TryKick(this, tryKick.PlayerIndex);
+        else if (message is VoteKickMessage { Id: (int)Opcodes.StartVoteKick } startKick) InGameClient.Game.Votes.StartKick(this, startKick.PlayerIndexToKick, startKick.Message);
+        else if (message is BoolDataMessage { Id: (int)Opcodes.ClientVoteKickVote } kickVote) InGameClient.Game.Votes.VoteKick(this, kickVote.Field0);
+        else if (message is ANNDataMessage { Id: (int)Opcodes.RequestPromoteToPartyGuide } promote) InGameClient.Game.Votes.PromoteGuide(this, promote.ActorID);
         else if (message is ANNDataMessage { Id: (int)Opcodes.RepairMessage } repair) Inventory.RepairItem(repair.ActorID);
         else if (message is SimpleMessage { Id: (int)Opcodes.TriedSalvage }) { } // sent when salvaging; nothing to answer
         else if (message is DeActivateCameraCutsceneMode mode)
@@ -1664,6 +1702,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     client.BnetClient, Google.ProtocolBuffers.ByteString.CopyFrom(achievementsRequest.Data)).ToByteArray()
             });
         else if (message is UpdateBannerMessage updateBanner) UpdateBanner(updateBanner.Data);
+        else if (message is ANNDataMessage { Id: (int)Opcodes.NPCTalkRequestMessage } npcTalk) OnNpcPortrait(npcTalk.ActorID, false);
+        else if (message is ANNDataMessage { Id: (int)Opcodes.NPCVendorRequestMessage } npcShop) OnNpcPortrait(npcShop.ActorID, true);
+        else if (message is ANNDataMessage { Id: (int)Opcodes.TryPortraitDropMessage } portraitDrop) PlayerTrade.RequestFromPortrait(this, portraitDrop.ActorID);
+        else if (message is HelperDetachMessage helperDetach) DismissHelper(helperDetach.annHelper);
+        else if (message is SNODataMessage { Id: (int)Opcodes.ActTransitionRequestMessagge } actTravel) OnActTransitionRequest(actTravel.Field0);
+        else if (message is SNODataMessage { Id: (int)Opcodes.GameEndRequestMessageg }) OnGameEndRequest();
+        else if (message is SNODataMessage { Id: (int)Opcodes.SummonVanityPet } vanityPet) OnSummonVanityPet(vanityPet.Field0);
+        else if (message is SNODataMessage { Id: (int)Opcodes.ChallengeAcceptMessage } challengeAccept) OnChallengeAccept(challengeAccept.Field0);
+        else if (message is BoolDataMessage { Id: (int)Opcodes.RequestSoftPauseStateChangeMessage } softPause) InGameClient.Game.SoftPause(this, softPause.Field0);
         else if (Armory.Consume(message)) { }
         else Logger.Warn("Player {0}: no handler for {1} (opcode {2}).", Toon?.Name, message.GetType().Name, message.Id);
     }
@@ -1707,7 +1754,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Logger.Warn("TeleportToPlayer: no player with index {0} for {1}.", playerIndex, Toon?.Name);
             return;
         }
-        if (!Attributes[GameAttributes.Banner_Usable]) return;
+        // A Greater Rift belongs to those who paid for it. Paying turns the banner off, but still brings this player in.
+        var game = World.Game;
+        if (game.InGreaterRift(target.World) && game.Votes.AskRiftPayment(this, null, playerIndex)) return;
+        if (SetDungeonRun.In(target.World) is { } run && !run.Has(this)) return; // a Set Dungeon belongs to those who accepted
+        if (!Attributes[GameAttributes.Banner_Usable] && !RiftTeleportPaid) return;
+        RiftTeleportPaid = false;
 
         Logger.Info("{0} teleports to {1}.", Toon?.Name, target.Toon?.Name);
         StartCasting(150, () =>
@@ -2019,18 +2071,32 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             SyncedData = new GameSyncedData
             {
                 GameSyncedFlags = 6, Act = 3000, InitialMonsterLevel = game.InitialMonsterLevel,
-                MonsterLevel = 0x64E4425E, RandomWeatherSeed = game.WeatherSeed,
-                OpenWorldMode = -1, OpenWorldModeAct = -1, OpenWorldModeParam = -1,
-                OpenWorldTransitionTime = 100, OpenWorldDefaultAct = 100, OpenWorldBonusAct = -1,
-                SNODungeonFinderLevelArea = 1, LootRunOpen = game.NephalemGreaterLevel,
+                RandomWeatherSeed = game.WeatherSeed,
+                OpenWorldMode = game.Modes.Mode, OpenWorldModeAct = game.Modes.Act, OpenWorldModeParam = game.Modes.Param,
+                OpenWorldTransitionTime = game.Modes.TransitionTick ?? 0, OpenWorldDefaultAct = 100, OpenWorldBonusAct = -1,
+                RiftOpen = 1, LootRunOpen = game.NephalemGreaterLevel,
                 LootRunBossActive = -1, TieredLootRunFailed = game.NephalemGreater && game.ActiveNephalemKilledBoss && !game.GreaterRiftTimed ? 1 : 0,
                 TeamWins = new int[2], TeamScore = new int[2], PVPGameResult = new int[2],
-                TiredRiftPaticipatingHeroID = game.RiftHeroes
+                PartyGuideHeroId = game.Votes.GuideHeroId, TiredRiftPaticipatingHeroID = game.RiftHeroes
             }
         });
     }
 
+    /// <summary>Tells this player the game's state again, after the party guide changed.</summary>
+    public void SendSyncedData()
+    {
+        if (InGameClient?.Game is not { } game || World == null) return;
+        if (game.CurrentAct == 3000) SendRiftState();
+        else InGameClient.SendMessage(new GameSyncedDataMessage { SyncedData = game.SyncedData() });
+    }
+
     public bool EmpoweredRift { get; private set; }
+
+    /// <summary>This player just paid their way into the party's Greater Rift and teleports to a member next.</summary>
+    public bool RiftTeleportPaid { get; set; }
+
+    /// <summary>In a Challenge Rift game: the hero the player chose (and gets the cache mail), 0 elsewhere.</summary>
+    public ulong ChallengeEnteredAs { get; set; }
 
     private int _travel;
 
@@ -2046,11 +2112,110 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public void OpenNephalem(GameClient client, RiftStartAcceptedMessage message)
     {
         var game = World.Game;
-        if (game.ActiveNephalemPortal || game.RiftOpening || game.CurrentAct != 3000 ||
+        if (game.ActiveNephalemPortal || game.RiftOpening || game.Modes.Busy || game.Votes.RiftVoteOpen || game.CurrentAct != 3000 ||
             World.GetActorBySNO(ActorSno._x1_openworld_lootrunobelisk_b) == null) return;
 
+        var party = game.Players.Values.ToArray();
+        // Field0 is the zero-based tier (-1 a Nephalem Rift, which asks nobody), Field1 the Empowered Rift checkbox.
+        if (message.Field0 >= 0 && party.Length > 1 && GreaterRiftRefusal(message.Field0, party, message.Field1) == null)
+            game.Votes.AskRift(this, World, message.Field0, message.Field1);
+        else
+            OpenRift(World, message.Field0, party, message.Field1 ? new[] { this } : Array.Empty<Player>(), new[] { this });
+    }
+
+    /// <summary>Opens a Nephalem Rift for the party, as the obelisk does.</summary>
+    public void OpenNephalemRift() =>
+        OpenNephalem(InGameClient, new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = -1 });
+
+    /// <summary>Opens the Greater Rift the party agreed on, for those who accepted.</summary>
+    public void OpenGreaterRift(World townWorld, int tier, Player[] party, ICollection<Player> empowering, Player[] asked) =>
+        OpenRift(townWorld, tier, party, empowering, asked);
+
+    private string GreaterRiftRefusal(int tier, Player[] party, bool empowered)
+    {
+        if (tier < 0 || tier >= Game.GreaterRiftLevels.Count ||
+            tier >= Attributes[GameAttributes.Highest_Unlocked_Rift_Level])
+            return "That Greater Rift tier is not unlocked yet.";
+        if (party.Any(p => p.Level < Program.MAX_LEVEL))
+            return "All party members must be level 70 to open a Greater Rift.";
+        if (party.Any(p => p.Toon.GameAccount.BigPortalKey <= 0))
+            return "All party members need a Greater Rift Keystone.";
+        return empowered && !CanEmpower(tier) ? "Not enough gold to empower this Greater Rift." : null;
+    }
+
+    private bool CanEmpower(int tier) =>
+        Game.GreaterRiftLevels[tier].EmpowerCost is var cost && cost <= Inventory.GetGoldAmount() && (ulong)cost <= Toon.GameAccount.Gold;
+
+    /// <summary>Takes this player into the open Greater Rift for a keystone, and the gold if they empower their run.</summary>
+    public void JoinGreaterRift(bool empowered = false)
+    {
+        var game = InGameClient.Game;
+        var tier = game.NephalemGreaterLevel;
+        game.RiftHeroes[PlayerIndex] = (long)Toon.PersistentID;
+        Toon.GameAccount.BigPortalKey--;
+        Inventory.UpdateCurrencies();
+        Attributes[GameAttributes.Banner_Usable] = false;
+        Attributes[GameAttributes.Participating_In_Tiered_Loot_Run] = true;
+        Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = tier;
+        Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
+        EmpoweredRift = empowered && CanEmpower(tier);
+        Attributes.BroadcastChangedIfRevealed();
+        if (EmpoweredRift) Inventory.RemoveGoldAmount(checked((int)Game.GreaterRiftLevels[tier].EmpowerCost));
+    }
+
+    /// <summary>The Greater Rift's quest, tier and progress bar for a player who takes part in it.</summary>
+    public void ShowGreaterRift(int partySize)
+    {
+        if (InGameClient == null) return;
+        InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
+        InGameClient.SendMessage(new QuestUpdateMessage()
+        {
+            snoQuest = 337492,
+            snoLevelArea = 0x000466E2,
+            StepID = -1,
+            DisplayButton = true,
+            Failed = false
+        });
+        InGameClient.SendMessage(new QuestCounterMessage()
+        {
+            snoQuest = 337492,
+            snoLevelArea = 0x000466E2,
+            StepID = -1,
+            Checked = 1,
+            Counter = 1
+        });
+        InGameClient.SendMessage(new QuestUpdateMessage()
+        {
+            snoQuest = 337492,
+            snoLevelArea = 0x000466E2,
+            StepID = 13,
+            DisplayButton = true,
+            Failed = false
+        });
+        SendRiftState();
+        InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
+        {
+            Field0 = 0x3E0FC64C
+        });
+        InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
+        {
+            Field0 = partySize
+        });
+        InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
+        {
+            Field0 = 0
+        });
+        InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent)
+        {
+            Field0 = -1
+        });
+    }
+
+    /// <param name="asked">Everyone who hears of it if the rift cannot be opened after all.</param>
+    private void OpenRift(World townWorld, int riftTier, Player[] party, ICollection<Player> empowering, Player[] asked)
+    {
+        var game = townWorld.Game;
         var newTagMap = new TagMap();
-        var townWorld = World;
         Actor lootRunObelisk = null;
         var map = WorldSno.__NONE;
         var maps = new WorldSno[]
@@ -2109,7 +2274,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
 
         game.RiftOpening = true;
-        switch (message.Field0)
+        switch (riftTier)
         {
             #region Нефалемский портал
 
@@ -2277,30 +2442,17 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             #region Великий портал
 
             default:
-                // Field0 is the zero-based tier; Field1 is the Empowered Rift checkbox (UIRift_OnAccept).
-                var tier = message.Field0;
-                var isEmpowered = message.Field1;
-                var party = game.Players.Values.ToArray();
-                var cost = 0;
-                string RefusalReason()
-                {
-                    if (tier < 0 || tier >= Game.GreaterRiftLevels.Count ||
-                        tier >= Attributes[GameAttributes.Highest_Unlocked_Rift_Level])
-                        return "That Greater Rift tier is not unlocked yet.";
-                    if (party.Any(p => p.Level < Program.MAX_LEVEL))
-                        return "All party members must be level 70 to open a Greater Rift.";
-                    if (party.Any(p => p.Toon.GameAccount.BigPortalKey <= 0))
-                        return "All party members need a Greater Rift Keystone.";
-                    cost = isEmpowered ? checked((int)Game.GreaterRiftLevels[tier].EmpowerCost) : 0;
-                    if (cost > Inventory.GetGoldAmount() || (ulong)cost > Toon.GameAccount.Gold)
-                        return "Not enough gold to empower this Greater Rift.";
-                    return null;
-                }
-                if (RefusalReason() is { } refusal)
+                var tier = riftTier;
+                var isEmpowered = empowering.Contains(this);
+                void Refuse(string reason)
                 {
                     game.RiftOpening = false;
-                    InGameClient.SendMessage(new BroadcastTextMessage { Field0 = refusal });
-                    InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftCanceledMessage));
+                    InGameClient?.SendMessage(new BroadcastTextMessage { Field0 = reason });
+                    foreach (var plr in asked) plr.InGameClient?.SendMessage(new SimpleMessage(Opcodes.RiftCanceledMessage));
+                }
+                if (GreaterRiftRefusal(tier, party, isEmpowered) is { } refusal)
+                {
+                    Refuse(refusal);
                     return;
                 }
                 game.NephalemGreaterLevel = tier;
@@ -2326,29 +2478,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     party = party.Where(p => p.InGameClient != null && game.Players.ContainsKey(p.InGameClient)).ToArray();
                     var buildRefusal = nephalemPWorld == null || !nephalemPWorld.StartingPoints.Any() || party.Length == 0
                         ? "The Greater Rift could not be opened."
-                        : RefusalReason();
+                        : GreaterRiftRefusal(tier, party, isEmpowered);
                     if (buildRefusal != null)
                     {
                         game.ActiveNephalemPortal = game.NephalemGreater = false;
                         game.NephalemGreaterLevel = -1;
-                        game.RiftOpening = false;
-                        InGameClient?.SendMessage(new BroadcastTextMessage { Field0 = buildRefusal });
-                        InGameClient?.SendMessage(new SimpleMessage(Opcodes.RiftCanceledMessage));
+                        Refuse(buildRefusal);
                         return;
                     }
-                    foreach (var member in party)
-                    {
-                        game.RiftHeroes[member.PlayerIndex] = (long)member.Toon.PersistentID;
-                        member.Toon.GameAccount.BigPortalKey--;
-                        member.Inventory.UpdateCurrencies();
-                        member.Attributes[GameAttributes.Banner_Usable] = false;
-                        member.Attributes[GameAttributes.Participating_In_Tiered_Loot_Run] = true;
-                        member.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = tier;
-                        member.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 0;
-                        member.EmpoweredRift = member == this && cost > 0;
-                        member.Attributes.BroadcastChangedIfRevealed();
-                    }
-                    if (cost > 0) Inventory.RemoveGoldAmount(cost);
+                    foreach (var member in party) member.JoinGreaterRift(empowering.Contains(member));
                     newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
                     foreach (var actor in nephalemPWorld.Actors.Values)
                         if (actor is Portal portal1)
@@ -2376,52 +2514,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         portal.EnterWorld(lootRunObelisk.Position);
                         //Quest - 382695 - Великий Нефалемский
                         //Quest - 337492 - Просто Нефалемский
-                        foreach (var plr in party)
-                        {
-                            if (plr.InGameClient == null) continue;
-                            plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
-                            plr.InGameClient.SendMessage(new QuestUpdateMessage()
-                            {
-                                snoQuest = 337492,
-                                snoLevelArea = 0x000466E2,
-                                StepID = -1,
-                                DisplayButton = true,
-                                Failed = false
-                            });
-                            plr.InGameClient.SendMessage(new QuestCounterMessage()
-                            {
-                                snoQuest = 337492,
-                                snoLevelArea = 0x000466E2,
-                                StepID = -1,
-                                Checked = 1,
-                                Counter = 1
-                            });
-                            plr.InGameClient.SendMessage(new QuestUpdateMessage()
-                            {
-                                snoQuest = 337492,
-                                snoLevelArea = 0x000466E2,
-                                StepID = 13,
-                                DisplayButton = true,
-                                Failed = false
-                            });
-                            plr.SendRiftState();
-                            plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
-                            {
-                                Field0 = 0x3E0FC64C
-                            });
-                            plr.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
-                            {
-                                Field0 = party.Length
-                            });
-                            plr.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
-                            {
-                                Field0 = 0
-                            });
-                            plr.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent)
-                            {
-                                Field0 = -1
-                            });
-                        }
+                        // Those who declined too: it takes the vote's marks off the portraits.
+                        foreach (var plr in asked.Except(party)) plr.InGameClient?.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
+                        foreach (var plr in party) plr.ShowGreaterRift(party.Length);
                     });
                 }, FreshFloor(map));
 
@@ -2508,6 +2603,33 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         SetAttributesByParagon();
         Attributes.BroadcastChangedIfRevealed();
         UpdatePercentageHP(PercHPbeforeChange);
+    }
+
+    /// <summary>
+    /// Puts the items of the hero's unclaimed mail (the Challenge Rift cache) in its backpack, as claiming the mail
+    /// does. The 2.8.0 client closes on a MailDigestMessage, so the mail itself is never shown. What does not fit
+    /// stays in the mail for the next game.
+    /// </summary>
+    public void DeliverMailedItems()
+    {
+        if (World == null) return;
+        foreach (var mail in World.Game.GameDbSession.SessionQueryWhere<DBMail>(m =>
+                     m.DBToon.Id == Toon.PersistentID && !m.Claimed && m.ItemGBID != -1))
+        {
+            var definition = ItemGenerator.GetItemDefinition(mail.ItemGBID);
+            if (definition == null) continue;
+            var item = ItemGenerator.CookFromDefinition(World, definition, -1, true);
+            if (!Inventory.HasInventorySpace(item))
+            {
+                item.Destroy();
+                InGameClient.BnetClient?.SendServerWhisper($"{mail.Title}: your reward is waiting. Make room in your backpack and it is yours in your next game.");
+                break;
+            }
+            mail.Claimed = true;
+            World.Game.GameDbSession.SessionUpdate(mail);
+            Inventory.PickUp(item);
+            Logger.Info("{0} received {1} from mail \"{2}\"", Toon.Name, definition.Name, mail.Title);
+        }
     }
 
     private void OnMailRead(GameClient client, MailReadMessage message)
@@ -3245,11 +3367,129 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     }
 
     //*
+    /// <summary>
+    /// The NPC portrait in a conversation (opcodes 164, 165): Talk opens the NPC's menu or conversation as clicking the
+    /// NPC does, and the shop button of a vendor's menu opens its shop. Only an NPC the hero stands near (#184).
+    /// </summary>
+    private void OnNpcPortrait(uint dynamicId, bool shop)
+    {
+        var actor = World?.GetActorByGlobalId(World.GetGlobalId(this, dynamicId));
+        if (actor is not InteractiveNPC npc || npc.World != World || npc.Dead ||
+            PowerSystem.PowerMath.Distance2D(Position, npc.Position) > NpcPortraitRange)
+        {
+            Logger.Debug("NpcPortrait: {0} has no NPC {1} in reach.", Toon?.Name, dynamicId);
+            return;
+        }
+        LastActionTick = World.Game.TickCounter;
+        if (!shop)
+            npc.OnTargeted(this, new TargetMessage { TargetID = npc.GlobalID });
+        else if (npc is Vendor vendor)
+        {
+            SelectedNPC = vendor;
+            vendor.OpenShop(this);
+        }
+        else
+            Logger.Debug("NpcPortrait: {0} asked for the shop of {1}, which sells nothing.", Toon?.Name, npc.Name);
+    }
+
+    /// <summary>How far from an NPC its portrait still talks and sells (the client shows it for nearby NPCs).</summary>
+    private const float NpcPortraitRange = 60f;
+
+    /// <summary>The act an NPC menu's travel entry names: an act id (0, 100 ... 400), the act's number (1 ... 5) or its first world.</summary>
+    private static int CampaignActOf(int sno)
+    {
+        if (sno is 0 or 100 or 200 or 300 or 400) return sno;
+        if (sno is >= 1 and <= 5) return (sno - 1) * 100;
+        return (WorldSno)sno switch
+        {
+            WorldSno.trout_town => 0,
+            WorldSno.caout_refugeecamp => 100,
+            WorldSno.a3dun_hub_keep => 200,
+            WorldSno.a4dun_heaven_hub_keep => 300,
+            WorldSno.x1_westmarch_hub => 400,
+            _ => -1
+        };
+    }
+
+    /// <summary>
+    /// Travel to another act from an NPC's menu (opcode 404, "ActSwitchConfirm"): the party guide (or a lone hero)
+    /// restarts the campaign at that act's first quest, as finishing the previous act does (#184).
+    /// </summary>
+    private void OnActTransitionRequest(int sno)
+    {
+        var game = World?.Game;
+        var act = CampaignActOf(sno);
+        if (game == null || act < 0 || game.PvP || game.CurrentAct is 3000 or -1 || act == game.CurrentAct)
+        {
+            Logger.Debug("ActTransition: {0} cannot travel to {1} (act {2}, now {3}).", Toon?.Name, sno, act, game?.CurrentAct);
+            return;
+        }
+        if (game.Players.Count > 1 && game.Votes.Guide != this)
+        {
+            Logger.Debug("ActTransition: {0} is not the party guide.", Toon?.Name);
+            return;
+        }
+        Logger.Info("{0} travels to act {1}.", Toon?.Name, act);
+        game.ChangeAct(act);
+    }
+
+    /// <summary>The NPC menu's "end game" (opcode 403): this hero goes back to the menus; the others stay.</summary>
+    private void OnGameEndRequest() => InGameClient?.SendMessage(new QuitGameMessage { Reason = QuitGameMessage.LeftGame });
+
+    /// <summary>
+    /// "Summon vanity pet" (opcode 478) names the pet's actor: the worn pet comes back to the hero's side, so a pet
+    /// left behind or stuck is never lost. Any other actor is no pet of this hero's and is ignored (#184).
+    /// </summary>
+    private void OnSummonVanityPet(int sno)
+    {
+        var petActor = CosmeticPetActor(Toon.Cosmetic3);
+        if (World == null || petActor == 0 || (int)petActor != sno)
+        {
+            Logger.Debug("SummonVanityPet: {0} does not wear the pet {1}.", Toon?.Name, sno);
+            return;
+        }
+        var pet = Followers.Keys.Select(World.GetActorByGlobalId).OfType<CosmeticPet>().FirstOrDefault();
+        if (pet != null) DestroyFollowerById(pet.GlobalID);
+        new CosmeticPet(World, this, petActor).EnterWorld(Position);
+    }
+
+    /// <summary>
+    /// The challenge dialog's Ok (opcode 467) names the challenge SNO the server offered with ChallengeStartMessage
+    /// (464); its Cancel only closes the dialog and sends nothing. The 2.8.0 client opens that dialog for no Challenge
+    /// Rift (its mode starts from Game Settings and the hub's obelisk, and the game data has no Challenge SNO), so an
+    /// accept is taken as the obelisk's click: in the Challenge Hub it starts the week's run (#186); anywhere else
+    /// there is nothing to accept.
+    /// </summary>
+    private void OnChallengeAccept(int sno)
+    {
+        var game = World?.Game;
+        if (game is { IsChallengeRift: true } && World.SNO == WorldSno.weekly_challenge_hub &&
+            World.GetActorsBySNO(ActorSno._p2_weeklychallenge_obelisk).FirstOrDefault() is { } obelisk)
+        {
+            Logger.Debug("ChallengeAccept: {0} starts Challenge Rift {1} (sno {2}).", Toon?.Name, game.Challenge.Number, sno);
+            ChallengeRifts.StartRun(this, obelisk);
+            return;
+        }
+        Logger.Debug("ChallengeAccept: {0} has no challenge to accept (sno {1}).", Toon?.Name, sno);
+    }
+
+    /// <summary>Dismiss a helper (opcode 109): a hireling is sent away, a summoned follower goes away; the cosmetic pet stays.</summary>
+    private void DismissHelper(uint dynamicId)
+    {
+        var helper = World?.GetActorByGlobalId(World.GetGlobalId(this, dynamicId));
+        if (helper == null || helper is CosmeticPet) return;
+        if (helper is Hireling hireling && hireling == ActiveHireling)
+            ActiveHireling = null;
+        else if (Followers.ContainsKey(helper.GlobalID))
+            DestroyFollowerById(helper.GlobalID);
+    }
+
     private void OnHirelingDismiss(GameClient client, PetAwayMessage message)
     {
         Logger.MethodTrace(message.ActorID.ToString());
         var petId = World.GetGlobalId(this, message.ActorID);
         var pet = World.GetActorByGlobalId(petId);
+        if (pet == null) return;
         if (pet is Hireling)
             ActiveHireling = null;
         else
@@ -4215,6 +4455,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             DisableStoneOfRecall();
         else
             EnableStoneOfRecall();
+        if (world.Game.IsChallengeRift) ChallengeRifts.OnEnterWorld(this, world);
 
         Reveal(this);
 
@@ -4511,8 +4752,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.CantStartDisplayedPowers] = state;
         Attributes[GameAttributes.IsContentRestrictedActor] = state;
 
-        Attributes[GameAttributes.Rest_Experience_Lo] = 0;
-        Attributes[GameAttributes.Rest_Experience_Bonus_Percent] = 0;
+        if (!AltarOfRites.Has(this, AltarOfRites.LastingPools))
+        {
+            Attributes[GameAttributes.Rest_Experience_Lo] = 0;
+            Attributes[GameAttributes.Rest_Experience_Bonus_Percent] = 0;
+        }
 
         Attributes.BroadcastChangedIfRevealed();
         if (World.Game.PvP) Attributes[GameAttributes.Resurrect_As_Observer] = state;
@@ -5192,6 +5436,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         InGameClient.SendMessage(new GenericBlobMessage(Opcodes.TutorialStateMessage) { Data = state.ToByteArray() });
     }
 
+    /// <summary>Playing the Challenge Rift's preset hero: its gear, level and kills earn the account no achievements.</summary>
+    public bool PlaysChallengeHero => Toon.DbToon.ChallengeHero;
+
     private readonly List<ulong> _unlockedAchievements = new();
     private readonly List<ulong> _unlockCriteria = new();
 
@@ -5202,6 +5449,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void GrantAchievement(ulong id)
     {
+        if (PlaysChallengeHero) return;
         if (_unlockedAchievements.Contains(id)) return;
         if (InGameClient.BnetClient.Account.GameAccount.Achievements.Any(a => a.AchievementId == id && a.Completion != -1)) return;
         if (_unlockedAchievements.Contains(id)) return;
@@ -5235,6 +5483,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void AddAchievementCounter(ulong id, uint count)
     {
+        if (PlaysChallengeHero) return;
         lock (_achievementCounters)
         {
             if (!_achievementCounters.ContainsKey(id))
@@ -5260,6 +5509,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void GrantCriteria(ulong id)
     {
+        if (PlaysChallengeHero) return;
         if (_unlockCriteria.Contains(id)) return;
         _unlockCriteria.Add(id);
         try
@@ -5274,6 +5524,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UpdateQuantity(ulong id, uint counter)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UpdateQuantity(Toon.GameAccount.PersistentID, id, counter);
@@ -5286,6 +5537,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UpdateAchievementCounter(int type, uint addCounter, int comparand = -1, ulong achiId = 0)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UpdateAchievementCounter(Toon.GameAccount.PersistentID, type,
@@ -5299,6 +5551,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UpdateSingleAchievementCounter(ulong achievementId, uint addCounter)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UpdateSingleAchievementCounter(Toon.GameAccount.PersistentID,
@@ -5312,6 +5565,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckQuestCriteria(int questId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckQuestCriteria(Toon.GameAccount.PersistentID, questId,
@@ -5325,6 +5579,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckKillMonsterCriteria(ActorSno actorSno, int type)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             ClientSystem.GameServer.GSBackend.CheckKillMonsterCriteria(Toon.GameAccount.PersistentID, (int)actorSno,
@@ -5338,6 +5593,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckLevelCap()
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckLevelCap(Toon.GameAccount.PersistentID);
@@ -5350,6 +5606,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckSalvageItemCriteria(int itemId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckSalvageItemCriteria(Toon.GameAccount.PersistentID,
@@ -5363,6 +5620,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckConversationCriteria(int convId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckConversationCriteria(Toon.GameAccount.PersistentID,
@@ -5376,6 +5634,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckLevelAreaCriteria(int laId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckLevelAreaCriteria(Toon.GameAccount.PersistentID, laId);
@@ -5400,6 +5659,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UniqueItemIdentified(ulong itemId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UniqueItemIdentified(Toon.GameAccount.PersistentID, itemId);
@@ -5729,7 +5989,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 var multipliedExp = (int)Math.Min(award * Attributes[GameAttributes.Rest_Experience_Bonus_Percent],
                     Attributes[GameAttributes.Rest_Experience_Lo]);
                 award += multipliedExp;
-                Attributes[GameAttributes.Rest_Experience_Lo] -= multipliedExp;
+                if (!AltarOfRites.Has(this, AltarOfRites.LastingPools)) Attributes[GameAttributes.Rest_Experience_Lo] -= multipliedExp;
             }
 
             var remaining = ExperienceNext - award;
@@ -5792,17 +6052,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                 InGameClient.Game.IsHardcore ? 1 : 0,
                             Act = Math.Min(InGameClient.Game.CurrentAct, 3000), //act id
                             InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-                            MonsterLevel = 0x64E4425E, //MonsterLevel
                             RandomWeatherSeed = InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-                            OpenWorldMode = InGameClient.Game.CurrentAct == 3000 ? 1 : 0, //OpenWorldMode
-                            OpenWorldModeAct = -1, //OpenWorldModeAct
-                            OpenWorldModeParam = -1, //OpenWorldModeParam
-                            OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
+                            OpenWorldMode = InGameClient.Game.Modes.Mode, //OpenWorldMode
+                            OpenWorldModeAct = InGameClient.Game.Modes.Act, //OpenWorldModeAct
+                            OpenWorldModeParam = InGameClient.Game.Modes.Param, //OpenWorldModeParam
+                            OpenWorldTransitionTime = InGameClient.Game.Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
                             OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
                             OpenWorldBonusAct = -1, //OpenWorldBonusAct
-                            SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
+                            RiftOpen = 1, //RiftOpen
                             LootRunOpen =
-                                InGameClient.Game.GameMode == Game.Mode.Portals
+                                InGameClient.Game.GameMode == Game.Mode.ChallengeRift
                                     ? 0
                                     : -1, //LootRunOpen //0 - Великий Портал
                             OpenLootRunLevel = 1, //OpenLootRunLevel
@@ -5821,8 +6080,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             TeamWins = new[] { 0x0, 0x0 }, //TeamWins
                             TeamScore = new[] { 0x0, 0x0 }, //TeamScore
                             PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
-                            PartyGuideHeroId =
-                                0x0, //PartyGuideHeroId //new EntityId() { High = 0, Low = (long)this.Players.Values.First().Toon.PersistentID }
+                            PartyGuideHeroId = InGameClient.Game.Votes.GuideHeroId,
                             TiredRiftPaticipatingHeroID =
                                 new long[] { 0x0, 0x0, 0x0, 0x0 } //TiredRiftPaticipatingHeroID
                         }
@@ -5947,6 +6205,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                     //every summon and mercenary owned by you must broadcast their green text to you /H_DANILO
                     player.AddPercentageHP((int)item.Attributes[GameAttributes.Health_Globe_Bonus_Health]);
+                    if (AltarOfRites.Has(player, AltarOfRites.GlobeShield))
+                        player.World.BuffManager.AddBuff(player, player, new PowerSystem.Implementations.AltarGlobeShieldBuff());
                     //passive abilities
                     if (player.SkillSet.HasPassive(208478)) //wizard PowerHungry
                         player.World.BuffManager.AddBuff(this, this, new HungryBuff());
@@ -5973,6 +6233,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public void VacuumPickup()
     {
         var itemList = GetItemsInRange(Attributes[GameAttributes.Gold_PickUp_Radius]);
+        AltarOfRites.AddDistantPickups(this, itemList);
         foreach (var item in itemList)
             if (Item.IsGold(item.ItemType))
             {
@@ -6076,6 +6337,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                     //every summon and mercenary owned by you must broadcast their green text to you /H_DANILO
                     player.AddPercentageHP((int)item.Attributes[GameAttributes.Health_Globe_Bonus_Health]);
+                    if (AltarOfRites.Has(player, AltarOfRites.GlobeShield))
+                        player.World.BuffManager.AddBuff(player, player, new PowerSystem.Implementations.AltarGlobeShieldBuff());
                     //passive abilities
                     if (player.SkillSet.HasPassive(208478)) //wizard PowerHungry
                         player.World.BuffManager.AddBuff(this, this, new HungryBuff());
@@ -6125,68 +6388,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         });
                     }
 
-                    if (InGameClient.Game.ActiveNephalemProgress > 650)
-                    {
-                        InGameClient.Game.ActiveNephalemKilledMobs = true;
-                        foreach (var plr in InGameClient.Game.Players.Values)
-                        {
-                            if (InGameClient.Game.NephalemGreater)
-                            {
-                                plr.InGameClient.SendMessage(new QuestCounterMessage()
-                                {
-                                    snoQuest = 0x00052654,
-                                    snoLevelArea = 0x000466E2,
-                                    StepID = 13,
-                                    TaskIndex = 0,
-                                    Checked = 1,
-                                    Counter = 1
-                                });
-                                plr.InGameClient.SendMessage(new QuestUpdateMessage()
-                                {
-                                    snoQuest = 0x00052654,
-                                    snoLevelArea = 0x000466E2,
-                                    StepID = 16,
-                                    DisplayButton = true,
-                                    Failed = false
-                                });
-                            }
-                            else
-                            {
-                                plr.InGameClient.SendMessage(new QuestCounterMessage()
-                                {
-                                    snoQuest = 0x00052654,
-                                    snoLevelArea = 0x000466E2,
-                                    StepID = 1,
-                                    TaskIndex = 0,
-                                    Checked = 1,
-                                    Counter = 1
-                                });
-                                plr.InGameClient.SendMessage(new QuestUpdateMessage()
-                                {
-                                    snoQuest = 0x00052654,
-                                    snoLevelArea = 0x000466E2,
-                                    StepID = 3,
-                                    DisplayButton = true,
-                                    Failed = false
-                                });
-                            }
-
-
-                            plr.InGameClient.SendMessage(new PlayMusicMessage(Opcodes.PlayMusicMessage)
-                            {
-                                SNO = 0x0005BBD8
-                            });
-
-                            plr.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameChatTextMessage)
-                            { Message = "Messages:LR_BossSpawned" });
-                            plr.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
-                            { Message = "Messages:LR_BossSpawned" });
-                        }
-
-                        StartConversation(World, 366542);
-                        SpawnNephalemBoss(World);
-                        //358489
-                    }
+                    if (Rifts.ProgressFull(InGameClient.Game)) Rifts.SummonGuardian(World, Position);
                 }
 
                 item.Destroy();
@@ -6302,9 +6504,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                             TickTimer.WaitSeconds(World.Game, 10.0f)));
                         }
 
+                        var before = Attributes[GameAttributes.Hitpoints_Cur];
                         Attributes[GameAttributes.Hitpoints_Cur] = Math.Min(
                             Attributes[GameAttributes.Hitpoints_Cur] + quantity,
                             Attributes[GameAttributes.Hitpoints_Max_Total]);
+                        SetDungeonRun.OnLife(this, Attributes[GameAttributes.Hitpoints_Cur] - before);
 
                         Attributes.BroadcastChangedIfRevealed();
                         InGameClient.SendMessage(new FloatingNumberMessage
@@ -6318,6 +6522,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     break;
                 }
             default:
+                SetDungeonRun.OnLife(this, quantity);
                 Attributes[GameAttributes.Hitpoints_Cur] = Math.Max(
                     Attributes[GameAttributes.Hitpoints_Cur] + quantity,
                     0);
@@ -6426,6 +6631,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (SkillSet.HasPassive(205398) && Attributes[GameAttributes.Hitpoints_Cur] <
             Attributes[GameAttributes.Hitpoints_Max_Total] * 0.35f) //Relentless (Barbarian)
             amount *= 0.25f;
+        SetDungeonRun.OnSpend(this, amount);
         ModifyResourceAttribute(PrimaryResourceID, -amount);
     }
 

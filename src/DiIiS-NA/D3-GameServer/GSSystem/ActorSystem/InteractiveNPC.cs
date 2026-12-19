@@ -51,6 +51,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes[GameAttributes.MinimapActive] = true;
 			Interactions = new List<IInteraction>();
 			Conversations = new List<ConversationInteraction>();
+			if (sno == ActorSno._x1_lr_nephalem) Interactions.Add(new CloseGreaterRiftInteraction());
 
 			
 			World.Game.QuestManager.OnQuestProgress += new QuestManager.QuestProgressDelegate(QuestProgress);
@@ -259,12 +260,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 
-			var count = Interactions.Count + Conversations.Count;
+			var interactions = Interactions.Where(i => i.IsOffered(player)).ToList();
+			var count = interactions.Count + Conversations.Count;
 			if (count == 0)
 				return;
 
 			// If there is only one conversation option, immediatly select it without showing menu
-			if (Interactions.Count == 0 && Conversations.Count == 1)
+			if (interactions.Count == 0 && Conversations.Count == 1)
 			{
 				player.Conversations.StartConversation(Conversations[0].ConversationSNO);
 				if (ForceConversationSNO == Conversations[0].ConversationSNO) ForceConversationSNO = -1;
@@ -272,7 +274,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				UpdateConversationList();
 				return;
 			}
-			if (Interactions.Count == 0 && ImportantConversationSNO > 0)
+			if (interactions.Count == 0 && ImportantConversationSNO > 0)
 			{
 				player.Conversations.StartConversation(ImportantConversationSNO);
 				if (ForceConversationSNO == Conversations[0].ConversationSNO) ForceConversationSNO = -1;
@@ -282,10 +284,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 
 
-			NPCInteraction[] npcInters = new NPCInteraction[count];
+			var npcInters = new List<NPCInteraction>(count);
 
 			//bool HaveWithTitles = false;
-			var it = 0;
 			foreach (var conv in Conversations)
 			{
 				//if (entry.Type == ConversationTypes.GlobalFloat)
@@ -294,24 +295,22 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				if (Data.ConversationType != ConversationTypes.GlobalFloat)
 				{
-					npcInters[it] = conv.AsNPCInteraction(this, player);
-					it++;
+					npcInters.Add(conv.AsNPCInteraction(this, player));
 					//HaveWithTitles = true;
 				}
 			}
 			
 
-			foreach (var inter in Interactions)
+			foreach (var inter in interactions)
 			{
-				npcInters[it] = inter.AsNPCInteraction(this, player);
-				it++;
+				npcInters.Add(inter.AsNPCInteraction(this, player));
 			}
 
 
 			player.InGameClient.SendMessage(new NPCInteractOptionsMessage()
 			{
 				ActorID = DynamicID(player),
-				tNPCInteraction = npcInters,
+				tNPCInteraction = npcInters.ToArray(),
 				Type = NPCInteractOptionsType.Normal
 			});
 

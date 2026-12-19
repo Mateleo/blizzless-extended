@@ -3284,6 +3284,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						if (!actor.Slowed)
 						{
 							TimeWarp.UtilityValue++;
+							GameSystem.SetDungeonRun.OnReflect(User);
 							actor.Slowed = true;
 							actor.Attributes[GameAttributes.Projectile_Speed] /= 10f;
 						}

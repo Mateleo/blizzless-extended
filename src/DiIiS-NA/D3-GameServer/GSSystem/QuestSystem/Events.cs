@@ -3,6 +3,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
 using DiIiS_NA.GameServer.MessageSystem;
 using System;
@@ -797,6 +798,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						cache.Attributes[GameAttributes.Item_Quality_Level] = Game.Difficulty;
 						cache.Attributes[GameAttributes.IsCrafted] = true;
 						plr.Inventory.PickUp(cache);
+						AltarOfRites.GiveExtraCache(plr, cache);
 						if(plr.Toon.IsSeasoned) plr.GrantCriteria(74987258781748);
 					}
 				})
@@ -838,6 +840,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						cache.Attributes[GameAttributes.Item_Quality_Level] = Game.Difficulty;
 						cache.Attributes[GameAttributes.IsCrafted] = true;
 						plr.Inventory.PickUp(cache);
+						AltarOfRites.GiveExtraCache(plr, cache);
 						if (plr.Toon.IsSeasoned) plr.GrantCriteria(74987247833299);
 					}
 				})
@@ -879,6 +882,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						cache.Attributes[GameAttributes.Item_Quality_Level] = Game.Difficulty;
 						cache.Attributes[GameAttributes.IsCrafted] = true;
 						plr.Inventory.PickUp(cache);
+						AltarOfRites.GiveExtraCache(plr, cache);
 
 						if (plr.Toon.IsSeasoned) plr.GrantCriteria(74987248811185);
 					}
@@ -921,6 +925,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						cache.Attributes[GameAttributes.Item_Quality_Level] = Game.Difficulty;
 						cache.Attributes[GameAttributes.IsCrafted] = true;
 						plr.Inventory.PickUp(cache);
+						AltarOfRites.GiveExtraCache(plr, cache);
 						if (plr.Toon.IsSeasoned) plr.GrantCriteria(74987256262166);
 					}
 				})
@@ -962,6 +967,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						cache.Attributes[GameAttributes.Item_Quality_Level] = Game.Difficulty;
 						cache.Attributes[GameAttributes.IsCrafted] = true;
 						plr.Inventory.PickUp(cache);
+						AltarOfRites.GiveExtraCache(plr, cache);
 						if (plr.Toon.IsSeasoned) plr.GrantCriteria(74987249495955);
 					}
 				})

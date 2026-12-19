@@ -1458,7 +1458,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// The scene whose navmesh covers a point. A world can stack two scenes on one spot (Westmarch's intro street
 		/// and an empty hub scene in x1_westm_intro): the one with walkable ground wins, whatever order they were added in.
 		/// </summary>
-		private Scene NavSceneAt(Vector3D location)
+		internal Scene NavSceneAt(Vector3D location)
 		{
 			Scene found = null;
 			foreach (var s in Scenes.LiveValues())

@@ -1,4 +1,4 @@
-using DiIiS_NA.Core.MPQ;
+﻿using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
@@ -9,6 +9,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
@@ -118,8 +119,9 @@ internal static class CraftingChecks
     }
 
     /// <summary>
-    /// The Mystic: rerolling an affix takes exactly that affix's stats off the item (nothing left over), adds the
-    /// new one's, charges, and the item keeps the result after a world change.
+    /// The Mystic: an enchant offers the old property and new ones; the chosen one replaces it, taking exactly the old
+    /// affix's stats off the item (nothing left over) and adding the new one's; it charges, and the item keeps the result
+    /// after a world change. Keeping the old property changes nothing but the cost.
     /// </summary>
     static bool Enchant(Session s, Bot bot, Action travel)
     {
@@ -168,8 +170,23 @@ internal static class CraftingChecks
             var keys = Keys(target.Definition).ToList();
             var before = string.Join(", ", keys.Select(k => $"{GameAttributes.Attributes[k.id].Name}={Value(item, k)}"));
             var gold = inv.GetGoldAmount();
+            var slot = item.AffixList.IndexOf(target);
+            var mark = bot.Client.MarkInbox();
             bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)id, GBIDAffixToReroll = target.AffixGbid });
-            if (!s.WaitUntil(() => !item.AffixList.Any(a => a.AffixGbid == target.AffixGbid), TimeSpan.FromSeconds(5)))
+            // The Mystic offers the old property (-1) and new ones; the player picks one by its index (346, #183).
+            var offer = Offer(bot, mark, id);
+            var count = offer?.EnchantAffixChoicesCount ?? 0;
+            var offered = offer?.EnchantAffixChoices.Take(count).Select(c => c.GbId).ToArray() ?? Array.Empty<int>();
+            if (offer != null)
+            {
+                ok &= Scenarios.Expect(count >= 2 && offered[0] == -1 && offered.Skip(1).All(g => g != -1 && g != target.AffixGbid) && offered.Distinct().Count() == count,
+                    $"enchanting {target.Definition.Name} offers the old property and {count - 1} new ({string.Join(", ", offered)})");
+                ok &= Scenarios.Expect(item.AffixList.Any(a => a.AffixGbid == target.AffixGbid), "the item keeps the old property until one is chosen");
+            }
+            var pick = count > 1 ? 1 + tried % (count - 1) : 1;
+            if (offer != null)
+                bot.Client.Send(new IntDataMessage(Opcodes.ServerChooseEnchantAffix) { Field0 = pick });
+            if (offer == null || !s.WaitUntil(() => !item.AffixList.Any(a => a.AffixGbid == target.AffixGbid), TimeSpan.FromSeconds(5)))
             {
                 var d = target.Definition;
                 var types = ItemGroup.HierarchyToHashList(item.ItemType);
@@ -180,7 +197,10 @@ internal static class CraftingChecks
                 ok &= Scenarios.Expect(false, $"enchanting {target.Definition.Name} on {item.ItemDefinition.Name} replaces it");
                 continue;
             }
-            var added = item.AffixList.Last().Definition;
+            var added = item.AffixList[Math.Min(slot, item.AffixList.Count - 1)].Definition;
+            ok &= Scenarios.Expect(added.Hash == offered[pick], $"choice {pick} puts the property offered there in the old one's place {slot} ({offered[pick]} -> {added.Hash} {added.Name})");
+            ok &= Scenarios.Expect(bot.Client.WaitFor<ANNDataMessage>(m => m.Id == (int)Opcodes.ClientChooseEnchantAffix && m.ActorID == id && bot.Client.MessagesAfter(mark).Contains(m), TimeSpan.FromSeconds(5)) != null,
+                "the server answers the choice with the item (347), which the client reselects");
             var leftover = keys.Where(k => !Keys(added).Contains(k) && Math.Abs(Value(item, k)) > 0.0001f).ToList();
             ok &= Scenarios.Expect(leftover.Count == 0,
                 $"enchanting {target.Definition.Name} -> {added.Name} on {item.ItemDefinition.Name} removes its stats ({before} -> " +
@@ -191,8 +211,39 @@ internal static class CraftingChecks
             if (tried <= 5) enchanted.Add(item);
         }
         ok &= Scenarios.Expect(tried > 0, $"{tried} enchants tried");
+
+        // Keeping the old property: the roll is paid and counted, the item doesn't change. A choice without an offer
+        // changes nothing either.
+        var kept = inv.GetBackPackItems().FirstOrDefault(i => Target(i) != null);
+        if (Scenarios.Expect(kept != null, "an item to enchant and keep"))
+        {
+            kept.TryGetDynamicID(player, out var keptId);
+            var keptTarget = Target(kept);
+            var affixes = kept.AffixList.Select(a => a.AffixGbid).ToArray();
+            var values = Keys(keptTarget.Definition).Select(k => Value(kept, k)).ToArray();
+            var uses = (int)kept.Attributes[GameAttributes.EnchantedAffixCount];
+            var gold = inv.GetGoldAmount();
+            var mark = bot.Client.MarkInbox();
+            bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)keptId, GBIDAffixToReroll = keptTarget.AffixGbid });
+            ok &= Scenarios.Expect(Offer(bot, mark, keptId) != null, "a second item gets an offer");
+            bot.Client.Send(new IntDataMessage(Opcodes.ServerChooseEnchantAffix) { Field0 = 0 });
+            ok &= Scenarios.Expect(bot.Client.WaitFor<ANNDataMessage>(m => m.Id == (int)Opcodes.ClientChooseEnchantAffix && m.ActorID == keptId && bot.Client.MessagesAfter(mark).Contains(m), TimeSpan.FromSeconds(5)) != null,
+                "keeping the old property is answered too");
+            ok &= Scenarios.Expect(kept.AffixList.Select(a => a.AffixGbid).SequenceEqual(affixes) && Keys(keptTarget.Definition).Select(k => Value(kept, k)).SequenceEqual(values),
+                $"keeping the old property leaves {kept.ItemDefinition.Name} as it was");
+            ok &= Scenarios.Expect(inv.GetGoldAmount() < gold && kept.Attributes[GameAttributes.EnchantedAffixCount] == uses + 1,
+                $"but the roll is paid and counted ({gold} -> {inv.GetGoldAmount()} gold, use count {uses} -> {kept.Attributes[GameAttributes.EnchantedAffixCount]})");
+            gold = inv.GetGoldAmount();
+            bot.Client.Send(new IntDataMessage(Opcodes.ServerChooseEnchantAffix) { Field0 = 1 });
+            Thread.Sleep(500);
+            ok &= Scenarios.Expect(kept.AffixList.Select(a => a.AffixGbid).SequenceEqual(affixes) && inv.GetGoldAmount() == gold,
+                "a choice without an offer changes nothing");
+        }
         return ok;
     }
+
+    static EnchantAffixChooseMessage Offer(Bot bot, GameMessage mark, uint item) =>
+        bot.Client.WaitFor<EnchantAffixChooseMessage>(m => m.Field0 == (int)item && bot.Client.MessagesAfter(mark).Contains(m), TimeSpan.FromSeconds(5));
 
     /// <summary>
     /// The Jeweler: a gem from a stack of two goes into a socket (one left in the backpack), stays after a world change
