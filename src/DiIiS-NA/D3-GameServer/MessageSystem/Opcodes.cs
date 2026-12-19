@@ -901,7 +901,7 @@ namespace DiIiS_NA.GameServer.MessageSystem
         RiftPaymentWarningMessage = 329,//SIZE 12 PlayerIndexMessage5
         RiftPaymentAcceptedMessage = 330,//SIZE 12 BoolDataMessage5
         RiftStartPreloadingLeaderboardMessage = 331,//SIZE 12 GenericBlobMessage21
-        SimpleMessage_v273 = 332,//SIZE 8 New Simple message in 2.7.3
+        CloseGreaterRiftMessage = 332,//SIZE 8 Orek's "Close Greater Rift" (2.7.3)
         CameraCriptedSequenceStartMessage = 333,//SIZE 12 
         CameraSriptedSequenceStopMessage = 334, // //SIZE8
         CameraFocusMessage = 335, // //SIZE20
@@ -1124,6 +1124,8 @@ namespace DiIiS_NA.GameServer.MessageSystem
         UberBossClosingMessage = 552, // //SIZE 16 - 2.7.4
         PlayerIndexMessage16 = 551, // //SIZE 12 - 2.7.4
         UnlockableRandomAffixMessage = 553, // //SIZE124 - 2.7.4
+        ActivateNodeMessage = 556, // //SIZE 16 Altar of Rites: pay for a seal or potion power (2.8.0)
+        OpenAltarMessage = 557, // //SIZE 12 - DWordDataMessage: the altar's window (2.8.0)
         #endregion
     }
 }

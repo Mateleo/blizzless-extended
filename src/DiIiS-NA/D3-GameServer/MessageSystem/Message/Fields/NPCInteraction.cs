@@ -60,7 +60,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
         Craft = 5,
         IdentifyAll = 6,
         Hire = 7,
-        Inventory = 8
+        Inventory = 8,
+        CloseGreaterRift = 11 // 9 cosmetics, 10 armory
     }
 
     public enum NPCInteractionState
