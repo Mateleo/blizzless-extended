@@ -318,8 +318,12 @@ empty reason and no 408; only `partyvotes` covers that.
 
 **Party guide.** A public game has a guide instead of the party leader's crown: `GameSyncedData.PartyGuideHeroId`, a hero
 id. 463 carries the promoted player's actor id, and the new guide goes out in 201 (GameSyncedData). The client offers the promotion only if
-it takes the game for a public one, which it reads from its battle.net game object. A party member who followed the leader
-into a public game did not get the entry after being promoted; that part is battle.net state, not answered here.
+it takes the game for a public one: its `OnlineService::GameSession` flag at +0x50 (menu builder 0x1402b2240, item 32;
+guide test 0x1406ee300). The client sets that flag itself only in `PartyCreateGame`/`PartyFindGame::Begin`, so a member
+who followed the leader in (`BnetParty::EnterGame` builds a new session) kept a private one. The server now sends 388
+(OpenedGameToPublicMessage {char[16] game name, bool party-leader update}) to every player joining a game whose battle.net
+game is public, and to everyone when 387 makes the game public; the client's handler (0x1404a0300, "GameSession
+promoted to public.") sets the flag (#205).
 
 ## Set Dungeons
 
