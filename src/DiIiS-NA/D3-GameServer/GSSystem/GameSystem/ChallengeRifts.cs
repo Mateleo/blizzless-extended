@@ -490,9 +490,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			player.Attributes[GameAttributes.In_Tiered_Challenge_Rift] = 0f;
 			player.Attributes.BroadcastChangedIfRevealed();
 			player.InGameClient.SendMessage(new SNODataMessage(Opcodes.TimedEventResetMessage) { Field0 = TimedEvent });
-			player.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage) { Field0 = 0 });
-			player.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent) { Field0 = 0 });
-			Quest(player, 5);
 			if (game.ActiveNephalemPortal && game.GetWorldIfLoaded(run.Floor)?.Players.Values.Any(p => p != player) != true) ClosePortal(game);
 		}
 
