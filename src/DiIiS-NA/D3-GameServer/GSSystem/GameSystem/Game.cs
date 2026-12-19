@@ -969,6 +969,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					// Portrait frame and pet, on the game tick: it walks the hero's followers while the tick summons them
 					// (a Necromancer's skeletons), which threw the hero out of the game now and then.
 					EnqueueTickAction(joinedPlayer.ApplyCosmetics);
+					EnqueueTickAction(joinedPlayer.DeliverMailedItems); // a Challenge Rift cache earned by this hero
 
 					if (!ActiveNephalemPortal)
 					{

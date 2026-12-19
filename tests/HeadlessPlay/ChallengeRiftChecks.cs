@@ -152,6 +152,11 @@ internal static class ChallengeRiftChecks
         using (var s = new Session(o, toons, act: 3000))
         {
             s.JoinAll(TimeSpan.FromSeconds(90));
+            // The real hero's next game hands it the mailed cache (the 2.8.0 client closes on a mail digest).
+            var p = s.Bot0.Player;
+            ok &= Scenarios.Expect(s.WaitUntil(() => p.Inventory.GetBackPackItems().Any(i => i.GBHandle.GBID == ChallengeRifts.RewardBagGbid), Wait) &&
+                                   Mails(hero.PersistentID, claimed: false) == 0 && Mails(hero.PersistentID) == 1,
+                $"{realName}'s next game puts the mailed cache in the backpack ({Mails(hero.PersistentID, claimed: false)} unclaimed of {Mails(hero.PersistentID)})");
             s.Bot0.Client.Send(new SNODataMessage(Opcodes.ChallengeAcceptMessage) { Field0 = -1 });
             Thread.Sleep(500);
             ok &= Scenarios.Expect(s.Bot0.Client.Connected && !s.Game.ActiveNephalemPortal && s.Game.ChallengeRun == null,
@@ -346,8 +351,9 @@ internal static class ChallengeRiftChecks
             .Concat(w.Monsters.Select(m => $"monster {m.SNO} {m.Position.X:0} {m.Position.Y:0}").OrderBy(x => x, StringComparer.Ordinal))
             .ToArray();
 
-    static int Mails(ulong heroId) =>
-        DBSessions.SessionQueryWhere<DBMail>(m => m.DBToon.Id == heroId && m.ItemGBID == ChallengeRifts.RewardBagGbid).Count;
+    static int Mails(ulong heroId, bool? claimed = null) =>
+        DBSessions.SessionQueryWhere<DBMail>(m => m.DBToon.Id == heroId && m.ItemGBID == ChallengeRifts.RewardBagGbid)
+            .Count(m => claimed == null || m.Claimed == claimed);
 
     static string[] Items(ulong heroId) =>
         DBSessions.SessionQueryWhere<DBInventory>(i => i.DBToon != null && i.DBToon.Id == heroId)

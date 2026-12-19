@@ -2573,6 +2573,33 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         UpdatePercentageHP(PercHPbeforeChange);
     }
 
+    /// <summary>
+    /// Puts the items of the hero's unclaimed mail (the Challenge Rift cache) in its backpack, as claiming the mail
+    /// does. The 2.8.0 client closes on a MailDigestMessage, so the mail itself is never shown. What does not fit
+    /// stays in the mail for the next game.
+    /// </summary>
+    public void DeliverMailedItems()
+    {
+        if (World == null) return;
+        foreach (var mail in World.Game.GameDbSession.SessionQueryWhere<DBMail>(m =>
+                     m.DBToon.Id == Toon.PersistentID && !m.Claimed && m.ItemGBID != -1))
+        {
+            var definition = ItemGenerator.GetItemDefinition(mail.ItemGBID);
+            if (definition == null) continue;
+            var item = ItemGenerator.CookFromDefinition(World, definition, -1, true);
+            if (!Inventory.HasInventorySpace(item))
+            {
+                item.Destroy();
+                InGameClient.BnetClient?.SendServerWhisper($"{mail.Title}: your reward is waiting. Make room in your backpack and it is yours in your next game.");
+                break;
+            }
+            mail.Claimed = true;
+            World.Game.GameDbSession.SessionUpdate(mail);
+            Inventory.PickUp(item);
+            Logger.Info("{0} received {1} from mail \"{2}\"", Toon.Name, definition.Name, mail.Title);
+        }
+    }
+
     private void OnMailRead(GameClient client, MailReadMessage message)
     {
         //does it make sense?
