@@ -198,6 +198,15 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 						channel.AddAttribute(attr.Build());
 					}
 				}
+				else if (attribute.Name == "D3.Party.SearchForPublicGame.Params" && !(attribute.HasValue && attribute.Value.HasMessageValue))
+				{
+					// The leader clears it with an empty value once its search found the game. Re-encoded as an empty
+					// message, the members' clients read it as a new search the leader started, wait for it forever and
+					// refuse their own Join Game with 300005 "The operation is already in progress" (#205).
+					channel.AddAttribute(bgs.protocol.Attribute.CreateBuilder().SetName(attribute.Name)
+						.SetValue(bgs.protocol.Variant.CreateBuilder()).Build());
+					Logger.Debug("$[underline]$SearchForPublicGameParams$[/]$ cleared");
+				}
 				else if (attribute.Name == "D3.Party.SearchForPublicGame.Params")
 				{
 					// TODO: Find a game that fits the clients params and join /raist.
