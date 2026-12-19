@@ -13,6 +13,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 	public interface IInteraction
 	{
 		NPCInteraction AsNPCInteraction(InteractiveNPC npc, Player player);
+
+		/// <summary>Whether the NPC's menu has this entry for the player right now.</summary>
+		bool IsOffered(Player player) => true;
 	}
 
 	public class ConversationInteraction : IInteraction
@@ -66,6 +69,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 
 	public class IdentifyAllInteraction : IInteraction
 	{
+		// Only while the backpack holds something to identify (#183).
+		public bool IsOffered(Player player) => player.Inventory.GetBackPackItems().Any(item => item.Unidentified);
+
 		public NPCInteraction AsNPCInteraction(InteractiveNPC npc, Player player)
 		{
 			return new NPCInteraction()
@@ -74,6 +80,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 				ConversationSNO = -1,
 				Field2 = -1,
 				State = NPCInteractionState.New // Has items to identify? If no disable,
+			};
+		}
+	}
+
+	/// <summary>Orek's "Close Greater Rift"; picking it sends CloseGreaterRiftMessage (332).</summary>
+	public class CloseGreaterRiftInteraction : IInteraction
+	{
+		public bool IsOffered(Player player) => GameSystem.Rifts.CanClose(player);
+
+		public NPCInteraction AsNPCInteraction(InteractiveNPC npc, Player player)
+		{
+			return new NPCInteraction()
+			{
+				Type = NPCInteractionType.CloseGreaterRift,
+				ConversationSNO = -1,
+				Field2 = -1,
+				State = NPCInteractionState.New,
 			};
 		}
 	}

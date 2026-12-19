@@ -51,6 +51,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes[GameAttributes.MinimapActive] = true;
 			Interactions = new List<IInteraction>();
 			Conversations = new List<ConversationInteraction>();
+			if (sno == ActorSno._x1_lr_nephalem) Interactions.Add(new CloseGreaterRiftInteraction());
 
 			
 			World.Game.QuestManager.OnQuestProgress += new QuestManager.QuestProgressDelegate(QuestProgress);
@@ -259,8 +260,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 
-			// Identify All is offered only while the backpack holds something to identify (#183).
-			var interactions = Interactions.Where(i => i is not IdentifyAllInteraction || player.Inventory.GetBackPackItems().Any(item => item.Unidentified)).ToList();
+			var interactions = Interactions.Where(i => i.IsOffered(player)).ToList();
 			var count = interactions.Count + Conversations.Count;
 			if (count == 0)
 				return;
@@ -284,10 +284,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 
 
-			NPCInteraction[] npcInters = new NPCInteraction[count];
+			var npcInters = new List<NPCInteraction>(count);
 
 			//bool HaveWithTitles = false;
-			var it = 0;
 			foreach (var conv in Conversations)
 			{
 				//if (entry.Type == ConversationTypes.GlobalFloat)
@@ -296,8 +295,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				if (Data.ConversationType != ConversationTypes.GlobalFloat)
 				{
-					npcInters[it] = conv.AsNPCInteraction(this, player);
-					it++;
+					npcInters.Add(conv.AsNPCInteraction(this, player));
 					//HaveWithTitles = true;
 				}
 			}
@@ -305,15 +303,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			foreach (var inter in interactions)
 			{
-				npcInters[it] = inter.AsNPCInteraction(this, player);
-				it++;
+				npcInters.Add(inter.AsNPCInteraction(this, player));
 			}
 
 
 			player.InGameClient.SendMessage(new NPCInteractOptionsMessage()
 			{
 				ActorID = DynamicID(player),
-				tNPCInteraction = npcInters,
+				tNPCInteraction = npcInters.ToArray(),
 				Type = NPCInteractOptionsType.Normal
 			});
 

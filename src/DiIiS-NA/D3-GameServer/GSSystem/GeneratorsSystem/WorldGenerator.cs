@@ -676,6 +676,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					Door.Attributes[GameAttributes.Disabled] = true;
 					Door.Attributes[GameAttributes.Immunity] = true;
 					Door.Attributes.BroadcastChangedIfRevealed();
+					PlayerSystem.AltarOfRites.Place(world);
 					break;
 				case WorldSno.p43_ad_cathedral_level_01: //1st floor of the cathedral (D1 mode)
 				case WorldSno.p43_ad_cathedral_level_02: //2nd floor of the cathedral (D1 mode)

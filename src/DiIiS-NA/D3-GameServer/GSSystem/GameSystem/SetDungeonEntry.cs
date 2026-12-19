@@ -46,7 +46,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public SetDungeonEntry(Game game) => _game = game;
 
-		private bool Busy => Run != null || _vote != null || _opening;
+		/// <summary>A dungeon is open, opening or voted on.</summary>
+		public bool InUse => Run != null || _vote != null || _opening;
+
+		private bool Busy => InUse || _game.Modes.Busy;
 
 		private static void Send(IEnumerable<Player> players, Func<GameMessage> message)
 		{

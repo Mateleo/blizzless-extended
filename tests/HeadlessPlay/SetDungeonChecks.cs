@@ -282,6 +282,7 @@ internal static class SetDungeonChecks
         // Only one at a time, and the portal leads back to the totem.
         game.SetDungeon.Offer(player, dungeon);
         ok &= Expect(Got(m => m.Id == (int)Opcodes.SetDungeonCannotStartMessage), "no other dungeon opens meanwhile (470)");
+        ok &= Expect(game.Modes.Offer(player, OpenWorldModes.GameReset) != null, "nor can the game be reset");
         var portal = player.World.GetActorsBySNO(ActorSno._p4_setdung_portal_dynamicreturn).FirstOrDefault();
         if (!Expect(portal != null && s.WaitUntil(() => portal.TryGetDynamicID(player, out _), Wait), "a portal opens beside the hero")) return false;
         bot.Use(-1, portal);

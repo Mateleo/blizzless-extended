@@ -1396,4 +1396,41 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 	#endregion
+
+	#region Altar of Rites: health globe shield
+	/// <summary>A health globe shields for 5% of maximum life for 7 seconds, up to 5 times (seal P75_ItemPassive_DarkAlchemyMinor_008).</summary>
+	[ImplementsPowerSNO(488017)]
+	[ImplementsPowerBuff(1, true)]
+	public class AltarGlobeShieldBuff : PowerBuff
+	{
+		private float _shield;
+
+		private float OneGlobe => User.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.05f * EquippedLegendaryPowers.ShieldMultiplier(User);
+
+		public override void Init()
+		{
+			base.Init();
+			Timeout = WaitSeconds(7f);
+			MaxStackCount = 5;
+			_shield = OneGlobe;
+		}
+
+		public override bool Stack(Buff buff)
+		{
+			base.Stack(buff);
+			_shield = Math.Min(_shield + OneGlobe, OneGlobe * MaxStackCount);
+			Timeout = WaitSeconds(7f);
+			return true;
+		}
+
+		public override void OnPayload(Payload payload)
+		{
+			if (payload.Target != Target || payload is not HitPayload hit || !hit.IsWeaponDamage || _shield <= 0) return;
+			var absorbed = Math.Min(hit.TotalDamage, _shield);
+			hit.TotalDamage -= absorbed;
+			_shield -= absorbed;
+			if (_shield <= 0) User.World.BuffManager.RemoveBuff(User, this);
+		}
+	}
+	#endregion
 }

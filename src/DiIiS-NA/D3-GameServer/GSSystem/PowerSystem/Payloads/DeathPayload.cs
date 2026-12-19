@@ -693,87 +693,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					if (!ahead)
 						game.ActiveNephalemProgress = Math.Max(game.ActiveNephalemProgress, 651);
 				}
-				foreach (var plr3 in Target.World.Game.Players.Values)
+				if (GameModsConfig.Instance.NephalemRift.AutoFinish && Target.World.Monsters.Count(s => !s.Dead) <= GameModsConfig.Instance.NephalemRift.AutoFinishThreshold)
+					game.ActiveNephalemProgress = 651;
+				foreach (var plr3 in game.Players.Values)
 				{
-					if (GameModsConfig.Instance.NephalemRift.AutoFinish && Target.World.Monsters.Count(s => !s.Dead) <= GameModsConfig.Instance.NephalemRift.AutoFinishThreshold) Target.World.Game.ActiveNephalemProgress = 651;
 					plr3.InGameClient.SendMessage(new SimpleMessage(Opcodes.KillCounterRefresh));
 					plr3.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
 					{
-						Field0 = Target.World.Game.ActiveNephalemProgress
+						Field0 = game.ActiveNephalemProgress
 					});
-
-					if (Target.World.Game.ActiveNephalemProgress <= 650) continue;
-					Target.World.Game.ActiveNephalemKilledMobs = true;
-					if (game.IsChallengeRift)
-						GameSystem.ChallengeRifts.OnProgressFull(game, plr3);
-					else if (Target.World.Game.NephalemGreater)
-					{
-						plr3.InGameClient.SendMessage(new QuestCounterMessage()
-						{
-							snoQuest = 0x00052654,
-							snoLevelArea = 0x000466E2,
-							StepID = 13,
-							TaskIndex = 0,
-							Checked = 1,
-							Counter = 1
-						});
-						plr3.InGameClient.SendMessage(new QuestUpdateMessage()
-						{
-							snoQuest = 0x00052654,
-							snoLevelArea = 0x000466E2,
-							StepID = 16,
-							DisplayButton = true,
-							Failed = false
-						});
-					}
-					else
-					{
-						plr3.InGameClient.SendMessage(new QuestCounterMessage()
-						{
-							snoQuest = 0x00052654,
-							snoLevelArea = 0x000466E2,
-							StepID = 1,
-							TaskIndex = 0,
-							Checked = 1,
-							Counter = 1
-						});
-						plr3.InGameClient.SendMessage(new QuestUpdateMessage()
-						{
-							snoQuest = 0x00052654,
-							snoLevelArea = 0x000466E2,
-							StepID = 3,
-							DisplayButton = true,
-							Failed = false
-						});
-					}
-
-					plr3.InGameClient.SendMessage(new PlayMusicMessage(Opcodes.PlayMusicMessage)
-					{
-						SNO = 0x0005BBD8
-					});
-
-					plr3.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameChatTextMessage)
-						{ Message = "Messages:LR_BossSpawned" });
-					plr3.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
-						{ Message = "Messages:LR_BossSpawned" });
-
 				}
 
-				if (Target.World.Game.ActiveNephalemKilledMobs)
-				{
-					// once for the party, beside whoever finished it in this rift (was: at the leader's position, even
-					// from town, and never when the leader had left)
-					StartConversation(Target.World, game.IsChallengeRift ? GameSystem.ChallengeRifts.ConversationBossAlert : 366542);
-					var spot = master?.World == Target.World ? master.Position : Target.Position;
-					// A Challenge Rift's guardian is the same every attempt.
-					using (GameSystem.ChallengeRifts.GuardianSeed(game))
-						Player.SpawnNephalemBoss(Target.World, spot);
-				}
+				// once for the party, beside whoever finished it in this rift (was: at the leader's position, even
+				// from town, and never when the leader had left)
+				if (GameSystem.Rifts.ProgressFull(game))
+					GameSystem.Rifts.SummonGuardian(Target.World, master?.World == Target.World ? master.Position : Target.Position);
 
 				if (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance))
 				{
 					//spawn spheres for mining indicator
-					for (int i = 0; i < Target.Quality + 1; i++)
+					var orbs = Target.Quality + 1;
+					if (Target.Quality > 1 && master != null && AltarOfRites.Has(master, AltarOfRites.MoreOrbs)) orbs++;
+					for (int i = 0; i < orbs; i++)
 					{
 						var position = new Core.Types.Math.Vector3D(
 							Target.Position.X + (float)RandomHelper.NextDouble() * 30f,
@@ -1037,6 +978,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							{
 								var count = LootManager.DeathsBreathCount(Target.Attributes[GameAttributes.Level],
 									Target.World.Game.Difficulty, FastRandom.Instance.Next(100));
+								if (AltarOfRites.Has(lootSpawnPlayer, AltarOfRites.MoreDeathsBreath)) count *= 2;
 								for (var i = 0; i < count; i++)
 									Target.World.SpawnItem(Target, lootSpawnPlayer, 2087837753);
 								if (Target.World.Game.IsSeasoned)

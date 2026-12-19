@@ -31,6 +31,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - Set Dungeons are playable, all 28 of them: wear a full class set, use its totem, go in alone or invite your party, and clear its kills and two objectives for the basic tier or mastery, with their achievements. On the way, Plague of Toads deals damage again and a demon hunter keeps at most 2 sentries, 3 with Custom Engineering (#185).
 - Hexmaze rift floors no longer have stretches of maze nobody can walk into: every monster on them can now be reached, and so can the way to the next floor (#189).
 - Challenge Rifts work: pick the mode once you have finished a solo Greater Rift, and play the week's ready-made hero, with its own gear, skills and Paragon, through a rift that is the same for everyone and every attempt. The obelisk starts a run, the clock shows the time to beat, and the first win each week hands the Challenge Rift cache to the hero you came in with, in its backpack the next time it plays. Your own hero is left as it was. Seven builds, one per class, change every Tuesday (#186).
+- The Altar of Rites stands in New Tristram and its 26 seals can be unlocked with the original offerings, for all heroes of the account; Orek can close your Greater Rift, and `!openworld reset` starts Adventure Mode afresh with new bounties, with the Game Reset window and countdown the party gets for it (#187).
 
 # Patch 1.5.2
 
