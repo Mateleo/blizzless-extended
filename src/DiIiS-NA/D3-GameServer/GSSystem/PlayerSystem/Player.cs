@@ -2071,10 +2071,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             SyncedData = new GameSyncedData
             {
                 GameSyncedFlags = 6, Act = 3000, InitialMonsterLevel = game.InitialMonsterLevel,
-                MonsterLevel = 0x64E4425E, RandomWeatherSeed = game.WeatherSeed,
+                RandomWeatherSeed = game.WeatherSeed,
                 OpenWorldMode = game.Modes.Mode, OpenWorldModeAct = game.Modes.Act, OpenWorldModeParam = game.Modes.Param,
-                OpenWorldTransitionTime = game.Modes.TransitionTick ?? 100, OpenWorldDefaultAct = 100, OpenWorldBonusAct = -1,
-                SNODungeonFinderLevelArea = 1, LootRunOpen = game.NephalemGreaterLevel,
+                OpenWorldTransitionTime = game.Modes.TransitionTick ?? 0, OpenWorldDefaultAct = 100, OpenWorldBonusAct = -1,
+                RiftOpen = 1, LootRunOpen = game.NephalemGreaterLevel,
                 LootRunBossActive = -1, TieredLootRunFailed = game.NephalemGreater && game.ActiveNephalemKilledBoss && !game.GreaterRiftTimed ? 1 : 0,
                 TeamWins = new int[2], TeamScore = new int[2], PVPGameResult = new int[2],
                 PartyGuideHeroId = game.Votes.GuideHeroId, TiredRiftPaticipatingHeroID = game.RiftHeroes
@@ -6052,15 +6052,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                 InGameClient.Game.IsHardcore ? 1 : 0,
                             Act = Math.Min(InGameClient.Game.CurrentAct, 3000), //act id
                             InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-                            MonsterLevel = 0x64E4425E, //MonsterLevel
                             RandomWeatherSeed = InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-                            OpenWorldMode = InGameClient.Game.CurrentAct == 3000 ? 1 : 0, //OpenWorldMode
-                            OpenWorldModeAct = -1, //OpenWorldModeAct
-                            OpenWorldModeParam = -1, //OpenWorldModeParam
-                            OpenWorldTransitionTime = 0x00000064, //OpenWorldTransitionTime
+                            OpenWorldMode = InGameClient.Game.Modes.Mode, //OpenWorldMode
+                            OpenWorldModeAct = InGameClient.Game.Modes.Act, //OpenWorldModeAct
+                            OpenWorldModeParam = InGameClient.Game.Modes.Param, //OpenWorldModeParam
+                            OpenWorldTransitionTime = InGameClient.Game.Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
                             OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
                             OpenWorldBonusAct = -1, //OpenWorldBonusAct
-                            SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
+                            RiftOpen = 1, //RiftOpen
                             LootRunOpen =
                                 InGameClient.Game.GameMode == Game.Mode.ChallengeRift
                                     ? 0

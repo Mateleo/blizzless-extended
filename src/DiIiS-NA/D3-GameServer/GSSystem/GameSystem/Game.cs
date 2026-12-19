@@ -830,15 +830,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			GameSyncedFlags = 6,
 			Act = CurrentAct, //act id
 			InitialMonsterLevel = InitialMonsterLevel, //InitialMonsterLevel
-			MonsterLevel = 0x6FEA8DF5, //MonsterLevel
-			RandomWeatherSeed = 0, //RandomWeatherSeed
-			OpenWorldMode = CurrentAct == 3000 ? Modes.Mode : 0, //OpenWorldMode
+			RandomWeatherSeed = WeatherSeed, //RandomWeatherSeed
+			OpenWorldMode = Modes.Mode, //OpenWorldMode
 			OpenWorldModeAct = Modes.Act, //OpenWorldModeAct
 			OpenWorldModeParam = Modes.Param, //OpenWorldModeParam
 			OpenWorldTransitionTime = Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
 			OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 			OpenWorldBonusAct = -1, //OpenWorldBonusAct
-			SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
+			RiftOpen = 0, //RiftOpen
 			LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1, //LootRunOpen //0 - Великий Портал
 			OpenLootRunLevel = 0, //OpenLootRunLevel
 			LootRunBossDead = 0, //LootRunBossDead
@@ -1412,15 +1411,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						GameSyncedFlags = IsSeasoned ? IsHardcore ? 6 : 4 : IsHardcore == true ? 4 : 6,
 						Act = Math.Min(CurrentAct, 3000), //act id
 						InitialMonsterLevel = InitialMonsterLevel, //InitialMonsterLevel
-						MonsterLevel = 0x7044248F, //MonsterLevel
-						RandomWeatherSeed = 0, //RandomWeatherSeed
-						OpenWorldMode = CurrentAct == 3000 ? -1 : 0, //OpenWorldMode
+						RandomWeatherSeed = WeatherSeed, //RandomWeatherSeed
+						OpenWorldMode = Modes.Mode, //OpenWorldMode
 						OpenWorldModeAct = -1, //OpenWorldModeAct
 						OpenWorldModeParam = -1, //OpenWorldModeParam
-						OpenWorldTransitionTime = 200, //OpenWorldTransitionTime
+						OpenWorldTransitionTime = Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
 						OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 						OpenWorldBonusAct = -1, //OpenWorldBonusAct
-						SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
+						RiftOpen = 0, //RiftOpen
 						LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1, //LootRunOpen //0 - Великий Портал
 						OpenLootRunLevel = 0, //OpenLootRunLevel
 						LootRunBossDead = 0, //LootRunBossDead
