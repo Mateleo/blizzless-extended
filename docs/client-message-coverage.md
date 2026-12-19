@@ -250,9 +250,11 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 
 ## Still missing, by player impact
 
-1. **Mystic tooltip after an enchant**: the server applies the roll the player picked (346), but the client shows
-   the new property with the value the item's own seed gives that slot. Replicating `EnchantedAffixNew`/`Seed`
-   (ItemReplicated in 2.8.0, not in DiIiS) should fix it once their encoding is confirmed.
+Nothing known. The last entry, the Mystic tooltip after an enchant, is fixed (#202): 2.8.0 replicates
+`EnchantedAffixOld`/`New`/`Seed`/`Count` (423-426) as raw 32-bit integers. The client rolls each affix of the list
+from the item's seed and swaps `EnchantedAffixOld` for `EnchantedAffixNew` rolled from `EnchantedAffixSeed`, so the
+affix list keeps the property the item rolled in the enchanted slot (`Item.ClientAffixGbids`), and the client names
+that one when the property is enchanted again.
 
 Every one of the 34 messages #165 found unanswered is now answered.
 

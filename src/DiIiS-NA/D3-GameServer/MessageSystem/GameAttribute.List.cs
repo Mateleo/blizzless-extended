@@ -439,10 +439,13 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeB AddSocketsType_Chest = new(420, "AddSocketsType_Chest");
         public static readonly GameAttributeB AddSocketsType_Helm = new(421, "AddSocketsType_Helm");
         public static readonly GameAttributeB AddSocketsType_Jewelry = new(422, "AddSocketsType_Jewelry");
-        public static readonly GameAttributeF EnchantedAffixOld = new(423, "EnchantedAffixOld", defaultValue: -1);
-        public static readonly GameAttributeF EnchantedAffixNew = new(424, "EnchantedAffixNew", defaultValue: -1);
-        public static readonly GameAttributeF EnchantedAffixSeed = new(425, "EnchantedAffixSeed");
-        public static readonly GameAttributeF EnchantedAffixCount = new(426, "EnchantedAffixCount");
+        // The Mystic's enchant: the property the item rolled in that slot, the one chosen in its place, the seed that
+        // rolls the chosen one's values and how often the item was enchanted. 2.8.0 replicates them as raw 32-bit
+        // integers; its tooltip rolls the enchanted property from EnchantedAffixSeed instead of the item's seed (#202).
+        public static readonly GameAttributeI EnchantedAffixOld = new(423, "EnchantedAffixOld", defaultValue: -1, flags: ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeI EnchantedAffixNew = new(424, "EnchantedAffixNew", defaultValue: -1, flags: ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeI EnchantedAffixSeed = new(425, "EnchantedAffixSeed", flags: ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeI EnchantedAffixCount = new(426, "EnchantedAffixCount", flags: ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeI TransmogGBID = new(427, "TransmogGBID", defaultValue: -1, flags: ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF TransmogGBIDTempOverride = new(428, "TransmogGBIDTempOverride", defaultValue: -1, flags: ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF HighlySalvageable = new(429, "HighlySalvageable");

@@ -24,6 +24,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 # Patch 1.6.1
 
 - Your hero's elemental resistances include Intelligence and all-resistance as soon as you join a game, instead of only after the next gear change (#203).
+- After enchanting an item at the Mystic, its tooltip shows the value you picked instead of a different roll, and only the enchanted property can be enchanted again, as on live (#202).
 
 ---
 
