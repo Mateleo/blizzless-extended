@@ -176,10 +176,11 @@ internal static class ChallengeRiftChecks
                 ok &= Scenarios.Expect(p.Toon.Class == build.Class && worn.SequenceEqual(wanted) &&
                                        build.Skills.All(sk => p.SkillSet.HasSkillWithRune(sk.Skill, sk.Rune)) && build.Passives.All(p.SkillSet.HasPassive),
                     $"challenge {n}: {build.Class} {p.Toon.Name} joins with {worn.Length}/{wanted.Length} items, its skills and passives");
-                // Skills scale with physical weapon damage: an elemental roll leaves the hero too weak for the tier.
+                // What the tiers are set against: skills scale with physical weapon damage, so an elemental roll is too weak.
                 var weapon = p.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
-                ok &= Scenarios.Expect(weapon > 1000 && p.ParagonLevel == ChallengeRifts.HeroParagon,
-                    $"challenge {n}: the hero has {weapon:0} physical weapon damage and Paragon {p.ParagonLevel}");
+                var life = p.Attributes[GameAttributes.Hitpoints_Max_Total];
+                ok &= Scenarios.Expect(weapon > 1000 && life > 1000000 && p.ParagonLevel == ChallengeRifts.HeroParagon,
+                    $"challenge {n}: the hero has {weapon:0} physical weapon damage, {life:0} life and Paragon {p.ParagonLevel}");
                 var obelisk = p.World.GetActorsBySNO(ActorSno._p2_weeklychallenge_obelisk).First();
                 s.WaitUntil(() => obelisk.TryGetDynamicID(p, out _), Wait);
                 bot.Use(-1, obelisk);

@@ -146,7 +146,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				new[] { (Wizard.Signature.MagicMissile, 0), (Wizard.Offensive.ArcaneOrb, 1), (Wizard.Offensive.Meteor, 0),
 					(Wizard.Utility.FrostNova, 0), (Wizard.Utility.DiamondSkin, 0), (Wizard.Utility.Teleport, 0) },
 				new[] { Wizard.Passives.GlassCannon, Wizard.Passives.Evocation, Wizard.Passives.AstralPresence, Wizard.Passives.Blur },
-				Array.Empty<string>(), WorldSno.x1_lr_tileset_zoltruins, 15, 330000),
+				Array.Empty<string>(), WorldSno.x1_lr_tileset_zoltruins, 12, 330000),
 			new(ToonClass.Crusader, false, "Akkhan",
 				Gear("P67_Unique_Helm_Set_01", "P67_Unique_Shoulder_Set_01", "P67_Unique_Chest_Set_01", "P67_Unique_Gloves_Set_01",
 					"P67_Unique_Pants_Set_01", "P67_Unique_Boots_Set_01", "Unique_Flail_1H_101_x1", "Unique_Shield_012_x1"),
@@ -160,7 +160,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				new[] { (Monk.SpiritGenerator.FistsOfThunder, 0), (Monk.SpiritSpenders.WaveOfLight, 0), (Monk.SpiritSpenders.DashingStrike, 0),
 					(Monk.SpiritSpenders.BlindingFlash, 0), (Monk.SpiritSpenders.Serenity, 0), (Monk.Mantras.MantraOfConviction, 0) },
 				new[] { Monk.Passives.Resolve, Monk.Passives.SeizeTheInitiative, Monk.Passives.ExaltedSoul, Monk.Passives.FleetFooted },
-				Array.Empty<string>(), WorldSno.x1_lr_tileset_hexmaze, 12, 330000),
+				Array.Empty<string>(), WorldSno.x1_lr_tileset_hexmaze, 10, 330000),
 			new(ToonClass.DemonHunter, false, "Natalya",
 				Gear("P69_Unique_Helm_Set_06", "P69_Unique_Shoulder_Set_06", "P69_Unique_Chest_Set_06", "P69_Unique_Gloves_Set_06",
 					"P69_Unique_Pants_Set_06", "P69_Unique_Boots_Set_06", "Unique_HandXBow_001_x1", "Unique_Quiver_101_x1"),
@@ -168,7 +168,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					(DemonHunter.HatredSpenders.Chakram, 0), (DemonHunter.Discipline.Vault, 0), (DemonHunter.Discipline.Companion, 0),
 					(DemonHunter.Discipline.ShadowPower, 0) },
 				new[] { DemonHunter.Passives.SteadyAim, DemonHunter.Passives.Archery, DemonHunter.Passives.CullTheWeak, DemonHunter.Passives.Awareness },
-				Array.Empty<string>(), WorldSno.x1_lr_tileset_crypt, 14, 330000),
+				Array.Empty<string>(), WorldSno.x1_lr_tileset_crypt, 12, 330000),
 			new(ToonClass.Necromancer, true, "Rathma",
 				Gear("P69_Necro_Set_5_Helm", "P69_Necro_Set_5_Shoulders", "P69_Necro_Set_5_Chest", "P69_Necro_Set_5_Gloves",
 					"P69_Necro_Set_5_Pants", "P69_Necro_Set_5_Boots", "P61_Unique_Scythe2H_04", null),
@@ -272,9 +272,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// <summary>The challenge heroes' own Paragon level: every account plays the same hero, whatever its Paragon.</summary>
 		public const int HeroParagon = 2800;
 
+		/// <summary>
+		/// Life per Vitality at level 70 in the real game. Other heroes join with 10 here, which leaves a finished hero
+		/// about 150,000 life: one pack kills it in seconds, and nobody can swap the challenge hero's gear for more.
+		/// </summary>
+		public const float HeroLifePerVitality = 100;
+
 		// Paragon points spent, tab by tab: Core (main attribute, Vitality, movement speed, resource), then the 50 points
 		// each of the four Offense, Defense and Utility bonuses take.
-		private static readonly ushort[] HeroParagonPoints = { 1900, 200, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50 };
+		private static readonly ushort[] HeroParagonPoints = { 1400, 700, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50 };
 
 		/// <summary>
 		/// Gives the player's challenge hero the build's gear, cooked in a scope seeded from the week, so everyone plays
@@ -460,6 +466,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					}
 				});
 				player.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent) { Field0 = TimedEvent });
+				// Too late to beat the time: the run goes on, but the client would keep its countdown at 00 on screen.
+				var left = game.Challenge.Build.TargetMs / 1000f - (game.TickCounter - run.StartTick.Value) * game.UpdateFrequency / game.TickRate / 1000f;
+				if (left > 0)
+					player.AddTimedAction(left, _ =>
+					{
+						if (game.ChallengeRun == run && !run.Finished && player.World?.SNO == run.Floor)
+							player.InGameClient?.SendMessage(new SNODataMessage(Opcodes.TimedEventFinishedMessage) { Field0 = TimedEvent });
+					});
 			}
 			if (first) player.Conversations.StartConversation(ConversationStartBanter);
 			if (game.ActiveNephalemPortal && game.GetWorldIfLoaded(WorldSno.weekly_challenge_hub)?.Players.Values.Any(p => p != player) != true) ClosePortal(game);
