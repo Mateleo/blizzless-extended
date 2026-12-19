@@ -6,6 +6,8 @@ using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
@@ -14,6 +16,7 @@ using Crusader = DiIiS_NA.GameServer.GSSystem.SkillsSystem.Skills.Crusader;
 using DemonHunter = DiIiS_NA.GameServer.GSSystem.SkillsSystem.Skills.DemonHunter;
 using Monk = DiIiS_NA.GameServer.GSSystem.SkillsSystem.Skills.Monk;
 using Necromancer = DiIiS_NA.GameServer.GSSystem.SkillsSystem.Skills.Necromancer;
+using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 using WitchDoctor = DiIiS_NA.GameServer.GSSystem.SkillsSystem.Skills.WitchDoctor;
 using Wizard = DiIiS_NA.GameServer.GSSystem.SkillsSystem.Skills.Wizard;
 
@@ -85,6 +88,37 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public static bool Wears(Player player, SetDungeonInfo dungeon) =>
 			player.Inventory.GetEquippedItems().Count(i => i.ItemDefinition.SNOSet == dungeon.ItemSet) >= PiecesNeeded;
+
+		// The data places 24 totems. These and the tome stand in levels it lacks (the Shrouded Moors, the Larder, the Royal
+		// Quarters), in a cave that is not always there, or in a variant of an oasis scene no world uses. The oasis one
+		// gets its place there, the others wait outside New Tristram by the Crusader's (town and Adventure Mode's copy of it).
+		private static readonly (ActorSno Actor, float X, float Y)[] ByTheGraveyard =
+		{
+			(ActorSno._p6_setdung_totem_necro_blood, 470, 405), (ActorSno._p6_setdung_totem_necro_bone, 495, 392),
+			(ActorSno._p6_setdung_totem_necro_plague, 520, 385), (ActorSno._p4_setdung_clue_pedestal, 525, 412)
+		};
+
+		/// <summary>Adds the totems the level's own data leaves out.</summary>
+		internal static void PlaceMissingTotems(World world)
+		{
+			switch (world.SNO)
+			{
+				case WorldSno.x1_tristram_adventure_mode_hub:
+					foreach (var (actor, x, y) in ByTheGraveyard) Place(world, actor, x, y);
+					break;
+				case WorldSno.trout_town:
+					foreach (var (actor, x, y) in ByTheGraveyard) Place(world, actor, 2580 + x, 2520 + y);
+					break;
+				case WorldSno.caout_town:
+					Place(world, ActorSno._p4_setdung_totem_wd_spider, 2880 + 64, 2100 + 179);
+					break;
+			}
+		}
+
+		private static void Place(World world, ActorSno sno, float x, float y)
+		{
+			if (world.NearestWalkable(x, y, 0f, 20f) is { } at) ActorFactory.Create(world, sno, new TagMap())?.EnterWorld(at);
+		}
 
 		private static SetDungeonGoal Rage(int power, string text = null) => new KillsWhile((g, _) => g.Has(power));
 

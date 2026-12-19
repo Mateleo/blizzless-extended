@@ -500,6 +500,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				{
 					var actorsBefore = world.Actors.Count;
 					LoadLevelAreas(levelAreas, world);
+					GameSystem.SetDungeons.PlaceMissingTotems(world);
 					Logger.Debug("Finished loading {0} level area entries for {1}; {2} actors added",
 						levelAreas.Count, worldSNO, world.Actors.Count - actorsBefore);
 				}
