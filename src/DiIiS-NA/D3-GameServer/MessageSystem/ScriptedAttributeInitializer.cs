@@ -79,6 +79,8 @@ namespace DiIiS_NA.GameServer.MessageSystem
 
 							usesExplicitKey = true;
 						}
+						else
+							attr.ScriptUsesKey = true;
 
 						// add comparsion for int attributes that are directly used in an ?: expression.
 						string compare = "";
