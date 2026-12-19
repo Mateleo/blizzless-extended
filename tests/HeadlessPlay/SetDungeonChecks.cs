@@ -156,7 +156,9 @@ internal static class SetDungeonChecks
     static Actor Open(Session s, Bot bot, Actor totem)
     {
         lock (Lock(s.Game)) totem.OnPlayerApproaching(bot.Player);
-        var portal = totem.World.Actors.Values.OfType<SetDungeonPortal>().FirstOrDefault(p => PowerMath.Distance2D(p.Position, totem.Position) < 1f);
+        // The totems of one check all stand where the hero does: its own portal is the one of its dungeon.
+        var sno = SetDungeons.ByTotem(totem.SNO)?.Portal;
+        var portal = totem.World.Actors.Values.OfType<SetDungeonPortal>().FirstOrDefault(p => p.SNO == sno && PowerMath.Distance2D(p.Position, totem.Position) < 1f);
         return portal != null && s.WaitUntil(() => portal.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(2)) ? portal : null;
     }
 
