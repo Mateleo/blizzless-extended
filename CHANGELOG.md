@@ -21,6 +21,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 1.6.1
+
+- Your hero's elemental resistances include Intelligence and all-resistance as soon as you join a game, instead of only after the next gear change (#203).
+
+---
+
 # Patch 1.6.0
 
 *December 19, 2026*
