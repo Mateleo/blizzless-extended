@@ -91,6 +91,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// <summary>The party's rift invitation, kick vote and guide.</summary>
 		public PartyVotes Votes { get; }
 		public SetDungeonEntry SetDungeon { get; }
+		/// <summary>Adventure Mode's game reset (bounties, rift, world).</summary>
+		public OpenWorldModes Modes { get; }
 		public bool ActiveNephalemTimer = false;
 		public float ActiveNephalemProgress = 0f;
 		public bool ActiveNephalemKilledMobs = false;
@@ -473,6 +475,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			GameId = gameId;
 			Votes = new PartyVotes(this);
 			SetDungeon = new SetDungeonEntry(this);
+			Modes = new OpenWorldModes(this);
 			_lastObjectId = (uint)gameId * 100000;
 			Empty = true;
 			Players = new ConcurrentDictionary<GameClient, Player>();
@@ -829,10 +832,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			InitialMonsterLevel = InitialMonsterLevel, //InitialMonsterLevel
 			MonsterLevel = 0x6FEA8DF5, //MonsterLevel
 			RandomWeatherSeed = 0, //RandomWeatherSeed
-			OpenWorldMode = CurrentAct == 3000 ? -1 : 0, //OpenWorldMode
-			OpenWorldModeAct = -1, //OpenWorldModeAct
-			OpenWorldModeParam = -1, //OpenWorldModeParam
-			OpenWorldTransitionTime = 0, //OpenWorldTransitionTime
+			OpenWorldMode = CurrentAct == 3000 ? Modes.Mode : 0, //OpenWorldMode
+			OpenWorldModeAct = Modes.Act, //OpenWorldModeAct
+			OpenWorldModeParam = Modes.Param, //OpenWorldModeParam
+			OpenWorldTransitionTime = Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
 			OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 			OpenWorldBonusAct = -1, //OpenWorldBonusAct
 			SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
@@ -1074,94 +1077,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					if (CurrentAct == 3000 && !joinedPlayer.InGameClient.OpenWorldDefined)
 					{
 						joinedPlayer.InGameClient.OpenWorldDefined = true;
-						joinedPlayer.InGameClient.SendMessage(new ActTransitionMessage
-						{
-							Act = 3000,
-							OnJoin = true
-						});
-
-						foreach (var bounty in QuestManager.Bounties)
-						{
-							joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage()
-							{
-								snoQuest = bounty.BountySNOid,
-								snoLevelArea = bounty.LevelArea,
-								StepID = -1,
-								DisplayButton = true,
-								Failed = false
-							});
-						}
+						ShowOpenWorld(joinedPlayer);
 
 						CurrentQuest = 0x0004C46D;
 						QuestManager.Advance();
 
-						joinedPlayer.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
-						{
-							Field0 = 0x3E0FC64C
-						});
-
-						joinedPlayer.InGameClient.SendMessage(
-							new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
-							{
-								Field0 = 0
-							});
-
-						joinedPlayer.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
-						{
-							Field0 = 0
-						});
-
-						joinedPlayer.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent)
-						{
-							Field0 = 0
-						});
-
-						joinedPlayer.InGameClient.SendMessage(
-							new MessageSystem.Message.Definitions.Misc.SavePointInfoMessage()
-							{
-								snoLevelArea = joinedPlayer.CurrentScene.Specification.SNOLevelAreas[0], //102362,
-							});
-
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x0005727C,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x00057282,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x00057284,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x00057287,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
-						joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage
-						{
-							snoQuest = 0x00057289,
-							snoLevelArea = -1,
-							StepID = -1,
-							DisplayButton = true,
-							Failed = false
-						});
+						ShowOpenWorldHud(joinedPlayer);
 					}
 				}
 
@@ -1169,6 +1090,100 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				// it too, but a player who joins and stands still would stay "In Menus" for their friends (#169).
 				joinedPlayer.SendOwnTrickle();
 			}).ContinueWith(join => OnEnterFailed(joinedPlayer, join), TaskContinuationOptions.OnlyOnFaulted);
+		}
+
+		/// <summary>Tells a player Adventure Mode starts (over), with the game's bounties.</summary>
+		public void ShowOpenWorld(Player player)
+		{
+			player.InGameClient.SendMessage(new ActTransitionMessage
+			{
+				Act = 3000,
+				OnJoin = true
+			});
+
+			foreach (var bounty in QuestManager.Bounties)
+			{
+				player.InGameClient.SendMessage(new QuestUpdateMessage()
+				{
+					snoQuest = bounty.BountySNOid,
+					snoLevelArea = bounty.LevelArea,
+					StepID = -1,
+					DisplayButton = true,
+					Failed = false
+				});
+			}
+		}
+
+		/// <summary>The empty rift tracker, save point and act quests that go with Adventure Mode.</summary>
+		public void ShowOpenWorldHud(Player player)
+		{
+			player.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
+			{
+				Field0 = 0x3E0FC64C
+			});
+
+			player.InGameClient.SendMessage(
+				new IntDataMessage(Opcodes.DungeonFinderParticipatingPlayerCount)
+				{
+					Field0 = 0
+				});
+
+			player.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
+			{
+				Field0 = 0
+			});
+
+			player.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent)
+			{
+				Field0 = 0
+			});
+
+			player.InGameClient.SendMessage(
+				new MessageSystem.Message.Definitions.Misc.SavePointInfoMessage()
+				{
+					snoLevelArea = player.CurrentScene.Specification.SNOLevelAreas[0], //102362,
+				});
+
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x0005727C,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x00057282,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x00057284,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x00057287,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
+			player.InGameClient.SendMessage(new QuestUpdateMessage
+			{
+				snoQuest = 0x00057289,
+				snoLevelArea = -1,
+				StepID = -1,
+				DisplayButton = true,
+				Failed = false
+			});
 		}
 
 		/// <summary>

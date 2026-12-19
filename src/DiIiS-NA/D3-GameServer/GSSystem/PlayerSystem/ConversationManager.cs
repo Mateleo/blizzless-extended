@@ -507,34 +507,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					});
 				}
 
-
-				game.NephalemGreater = false;
-				game.NephalemGreaterLevel = -1;
-				Array.Clear(game.RiftHeroes);
-				foreach (var member in participants) member.SendRiftState();
-				player.InGameClient.Game.ActiveNephalemKilledMobs = false;
-				player.InGameClient.Game.ActiveNephalemPortal = false;
-				player.InGameClient.Game.ActiveNephalemTimer = false;
-				player.InGameClient.Game.ActiveNephalemProgress = 0;
-				//Enabled banner /advocaite
-				player.Attributes[GameAttributes.Banner_Usable] = true;
-				var HubWorld = player.InGameClient.Game.GetWorld(WorldSno.x1_tristram_adventure_mode_hub);
-				var NStone = HubWorld.GetActorBySNO(ActorSno._x1_openworld_lootrunobelisk_b);
-				bool Activated = true;
-				NStone.SetIdleAnimation((AnimationSno)NStone.AnimationSet.TagMapAnimDefault[AnimationSetKeys.IdleDefault]);
-				NStone.PlayActionAnimation((AnimationSno)NStone.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Closing]);
-				NStone.Attributes[GameAttributes.Team_Override] = (Activated ? -1 : 2);
-				NStone.Attributes[GameAttributes.Untargetable] = !Activated;
-				NStone.Attributes[GameAttributes.NPC_Is_Operatable] = Activated;
-				NStone.Attributes[GameAttributes.Operatable] = Activated;
-				NStone.Attributes[GameAttributes.Operatable_Story_Gizmo] = Activated;
-				NStone.Attributes[GameAttributes.Disabled] = !Activated;
-				NStone.Attributes[GameAttributes.Immunity] = !Activated;
-				NStone.Attributes.BroadcastChangedIfRevealed();
-
-				foreach (var p in HubWorld.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal,
-					         ActorSno._x1_openworld_tiered_rifts_portal))
-					p.Destroy();
+				GameSystem.Rifts.Reset(game, participants);
 			}
 
 		}

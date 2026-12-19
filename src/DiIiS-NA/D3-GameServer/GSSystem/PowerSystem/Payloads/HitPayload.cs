@@ -259,6 +259,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				ScaleDamage(1f - Target.Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee], "Melee reduction", kind: "Mitigation");
 			else
 				ScaleDamage(1f - Target.Attributes[GameAttributes.Damage_Percent_Reduction_From_Ranged], "Ranged reduction", kind: "Mitigation");
+			if (Target is Player && Context.User is Monster { Quality: > 0 })
+				ScaleDamage(1f - Target.Attributes[GameAttributes.Damage_Percent_Reduction_From_Elites], "Elite reduction", kind: "Mitigation");
 
 			DominantDamageType = ElementDamages.OrderByDescending(kv => kv.Value).FirstOrDefault().Key;
 			if (DominantDamageType == null) DominantDamageType = DamageType.Physical;
@@ -480,6 +482,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 							if (monster.Quality > 0) 
 								ScaleDamage(1 + plr.Attributes[GameAttributes.Damage_Percent_Bonus_Vs_Elites], "Elite damage", "Elite damage");
+							ScaleDamage(AltarOfRites.DamageFactor(plr, monster is Boss || monster.Attributes[GameAttributes.Is_Loot_Run_Boss]), "Altar of Rites");
 
 							if (attackPayload.Targets.Actors.Count == 1 && !(attackPayload.Context is Buff) && attackPayload.AutomaticHitEffects)
 							{
@@ -800,6 +803,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					player.AddHP(TotalDamage * Context.User.Attributes[GameAttributes.Steal_Health_Percent]);
 				if (!Context.IsItemProc && Context.User.Attributes[GameAttributes.Hitpoints_On_Hit] > 0)
 					player.AddHP(Context.User.Attributes[GameAttributes.Hitpoints_On_Hit]);
+				if (IsCriticalHit && AltarOfRites.ResourceOnCrit(player) is > 0 and var altarResource &&
+				    FastRandom.Instance.NextDouble() < Context.GetProcCoefficient())
+					player.GeneratePrimaryResource(altarResource);
 				if (IsCriticalHit)
 					if (player.Toon.Class == ToonClass.Wizard)
 						if (FastRandom.Instance.NextDouble() < Context.GetProcCoefficient())

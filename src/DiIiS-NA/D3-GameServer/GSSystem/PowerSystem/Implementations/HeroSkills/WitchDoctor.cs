@@ -1215,6 +1215,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 				User.Attributes[GameAttributes.Has_Look_Override] = false;
 				User.Attributes[GameAttributes.Walk_Passability_Power_SNO] = -1;
+				if (User is Player altarHero) AltarOfRites.RestorePassability(altarHero);
 				//User.Attributes[GameAttribute.Stealthed] = false;
 				//User.Attributes[GameAttribute.Untargetable] = false;
 				//User.Attributes[GameAttribute.UntargetableByPets] = false;

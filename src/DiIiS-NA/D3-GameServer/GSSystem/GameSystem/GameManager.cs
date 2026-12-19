@@ -77,6 +77,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                 {
                     game.Votes.PlayerLeft(gameClient.Player); // while the clients still know the name
                     game.SetDungeon.PlayerLeft(gameClient.Player);
+                    game.Modes.PlayerLeft(gameClient.Player);
                 }
                 foreach (var player in stillInGame ? game.Players.Keys : Enumerable.Empty<GameClient>())
                 {

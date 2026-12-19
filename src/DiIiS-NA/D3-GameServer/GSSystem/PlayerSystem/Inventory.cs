@@ -316,6 +316,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (originalItem.ItemDefinition.Name.StartsWith("PH_"))
 			{
 				var gambled = ItemGenerator.GetRandomItemOfType(_owner, GambleTypes(originalItem.ItemDefinition.Name));
+				// A second roll that only a legendary wins doubles the chance of one.
+				if (AltarOfRites.Has(_owner, AltarOfRites.KadalaLegendaries) && gambled?.Attributes[GameAttributes.Item_Quality_Level] < 9 &&
+				    ItemGenerator.GetRandomItemOfType(_owner, GambleTypes(originalItem.ItemDefinition.Name)) is { } second &&
+				    second.Attributes[GameAttributes.Item_Quality_Level] >= 9) gambled = second;
 				if (gambled == null)
 				{
 					Logger.Warn("No item to gamble for {0} at level {1}.", originalItem.ItemDefinition.Name, _owner.Level);
@@ -361,7 +365,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			if (Item.IsGem(target_item.ItemType)) return false; //can't equip gem
 
-			if (target_item.Attributes[GameAttributes.Requirement, 67] > (_owner.Level + 5)) return false; //can't equip too high level
+			if (target_item.Attributes[GameAttributes.Requirement, 67] > (_owner.Level + 5) && !AltarOfRites.Has(_owner, AltarOfRites.NoLevelRequirement)) return false; //can't equip too high level
 			if (destination_slot == 14 || destination_slot == 16 || destination_slot == 17)
 				return false; //can't equip in utility slots
 
@@ -1614,6 +1618,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				MaterialsCounts = new int[] { count_reward, 0, 0, 0 }
 			});
 		}
+
+		/// <summary>A pet with the Altar of Rites' seal salvages a common, magic or rare item where it lies.</summary>
+		public void SalvageOnGround(Item item)
+		{
+			if (SalvageItem(item) > 0) item.Destroy();
+		}
+
 		private int SalvageItem(Item salvageitem)
 		{
 			var item = salvageitem;
@@ -1664,7 +1675,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 			//reward.Owner = _owner;
 
-			if (item.DBInventory.FirstGem != -1)
+			if (item.DBInventory != null && item.DBInventory.FirstGem != -1)
 			{
 				_owner.InGameClient.SendMessage(new GemNotificationMessage());
 
@@ -1852,7 +1863,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 			//reward.Owner = _owner;
 
-			if (item.DBInventory.FirstGem != -1)
+			if (item.DBInventory != null && item.DBInventory.FirstGem != -1)
 			{
 				_owner.InGameClient.SendMessage(new GemNotificationMessage());
 

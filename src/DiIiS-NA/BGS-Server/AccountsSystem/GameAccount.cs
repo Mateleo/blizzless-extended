@@ -491,6 +491,25 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
+    /// <summary>The unlocked nodes of the Altar of Rites, a bit each.</summary>
+    public int AltarNodes
+    {
+        get => CurrentToon.IsHardcore ? GetField(x=>x.HardAltarNodes) : GetField(x=>x.AltarNodes);
+        set
+        {
+            lock (DBGameAccount)
+            {
+                SetField(update =>
+                {
+                    if (CurrentToon.IsHardcore)
+                        update.HardAltarNodes = value;
+                    else
+                        update.AltarNodes = value;
+                });
+            }
+        }
+    }
+
     public int CraftItem1
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem1) : GetField(x=>x.CraftItem1);
