@@ -14,6 +14,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 using DiIiS_NA.LoginServer.Toons;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
@@ -340,9 +341,16 @@ internal static class ChallengeRiftChecks
         var p = bot.Player;
         var back = p.World.GetActorsBySNO(ActorSno._p6_weekly_challenge_return_portal).OfType<Portal>().FirstOrDefault();
         if (!Scenarios.Expect(back != null && s.WaitUntil(() => back.TryGetDynamicID(p, out _), Wait), "a way back to the hub opened")) return false;
+        var mark = bot.Client.MarkInbox();
         bot.Use(-1, back);
-        return Scenarios.Expect(s.WaitUntil(() => bot.InWorld && p.World.SNO == WorldSno.weekly_challenge_hub, Wait) &&
-                                p.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] == -1, "the way back leads to the hub, out of the rift's tier");
+        var ok = Scenarios.Expect(s.WaitUntil(() => bot.InWorld && p.World.SNO == WorldSno.weekly_challenge_hub, Wait) &&
+                                  p.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] == -1, "the way back leads to the hub, out of the rift's tier");
+        Thread.Sleep(500);
+        // The hub has no rift tracker: what was left on the HUD would show as the weekly quest's bonus with an empty 0% bar (#206).
+        var back2 = bot.Client.MessagesAfter(mark);
+        return ok & Scenarios.Expect(!back2.Any(m => m.Id is (int)Opcodes.DungeonFinderProgressMessage or (int)Opcodes.DungeonFinderSetTimedEvent or (int)Opcodes.DungeonFinderParticipatingPlayerCount ||
+                                                    m is QuestUpdateMessage { snoQuest: ChallengeRifts.QuestSno }),
+            "back in the hub the HUD is told no rift progress, timer or weekly quest step: no empty 0% bar");
     }
 
     /// <summary>The floor's scenes and monsters, in order, positions rounded.</summary>
