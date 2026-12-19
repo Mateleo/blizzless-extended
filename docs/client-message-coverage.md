@@ -27,9 +27,9 @@ REST calls are covered elsewhere.
 
 | Status | Meaning | Count |
 | --- | --- | --- |
-| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 76 |
+| works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 77 |
 | handled | The routed consumer has a branch for it; not exercised in this survey | 45 |
-| missing | The client sends it (a send site exists) and nothing answers it | 10 |
+| missing | The client sends it (a send site exists) and nothing answers it | 9 |
 | ignored-by-design | Sent, but there is nothing for the server to do (acks, preferences, console/LAN, PVP) | 25 |
 | not-sent | No send site found, or no UI in 2.8.0 that reaches it; console, LAN or older-version messages | 47 |
 
@@ -212,7 +212,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 461 | ResetParagonPointsMessage | ResetParagonPointsMessage | Paragon: Reset (current tab) | Player.OnResetParagonPointsMessage | works | `uiactions` (fixed: reset all four tabs) |
 | 462 | ParagonPurchaseResetCategory | IntDataMessage | — | none | not-sent | no send site in the PC client |
 | 463 | RequestPromoteToPartyGuide | ANNDataMessage | Portrait menu: Promote to Party Guide (public game) | PartyVotes.PromoteGuide | works | `partyvotes`; real client (was unhandled) |
-| 467 | ChallengeAcceptMessage | SNODataMessage | Challenge rift: accept/cancel | none | missing | challenge rifts are not implemented |
+| 467 | ChallengeAcceptMessage | SNODataMessage | Challenge rift: accept/cancel | Player.OnChallengeAccept | works | `challengerift`; in the Challenge Hub it opens the week's rift, as the obelisk does, and is ignored anywhere else. Only the dialog's Ok sends it (Cancel sends nothing), and the 2.8.0 client never opens that dialog: its challenge list (SNO group) is empty. Real client through the obelisk |
 | 469 | SetDungeonAcceptMessage | SimpleMessage | Set dungeon: accept | none | missing | set dungeons are not implemented |
 | 472 | WarpDeadPlayerMessageg | — | — | none | not-sent | no send site in the PC client |
 | 473 | RequestSoftPauseStateChangeMessage | BoolDataMessage | Soft pause (menu open in solo) | Game.SoftPause | works | `npcsolo`; a lone player stops the game tick until it asks to resume, answered with SoftPauseStateMessage; in a party it answers off | |
@@ -255,7 +255,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
    (ItemReplicated in 2.8.0, not in DiIiS) should fix it once their encoding is confirmed.
 3. **Vanity pet summon (478)**, **soft pause (473)**.
 4. **NPC portrait talk (164)** and **vendor from the conversation menu (165)**: clicking the NPC itself works.
-5. **Set dungeons, challenge rifts, dungeon finder, open-world mode** (312–315, 467, 469, 486, 491): the modes
+5. **Set dungeons, dungeon finder, open-world mode** (312–315, 469, 486, 491): the modes
    are not implemented.
 6. Purpose not identified: 332, 556 (an inventory drag), 109, 118.
 
