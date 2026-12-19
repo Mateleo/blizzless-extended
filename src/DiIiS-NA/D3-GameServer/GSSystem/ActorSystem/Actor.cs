@@ -327,7 +327,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			// var quest = MPQStorage.Data.Assets[SNOGroup.Quest][74128];
 
-			if (World != null)
+			if (World != null && this is not Projectile) // nobody asks which one a projectile is, and counting looks at every actor
 			{
 				int count = World.GetActorsBySNO(SNO).Count;
 				if (count > 0)
