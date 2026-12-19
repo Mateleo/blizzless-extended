@@ -566,12 +566,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						.SetChallengeRiftRewardState(reward)
 						.Build().ToByteArray()
 				});
+				// "You finished with N minutes and N seconds remaining": what was left of the time to beat
+				var leftMs = week.Build.TargetMs - run.CompletionMs;
 				if (run.BeatTarget)
 					plr.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
 					{
 						Message = "Messages:TieredRift_Success",
-						Param1 = run.CompletionMs / 60000,
-						Param2 = run.CompletionMs / 1000 % 60
+						Param1 = leftMs / 60000,
+						Param2 = leftMs / 1000 % 60
 					});
 				plr.Conversations.StartConversation(run.BeatTarget ? ConversationEnd : ConversationEndFail);
 			}

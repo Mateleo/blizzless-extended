@@ -1273,6 +1273,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			switch (GameMode)
 			{
 				case Mode.ChallengeRift:
+					// The client creates the game with the hero's saved act (3000 for a hero last in Adventure Mode).
+					// A Challenge Rift has no act: entered as act 3000 the hero looked for an Adventure Mode start
+					// point the Challenge Hub lacks and was thrown out, and the bounties would have been set up.
+					SetAct(0);
 					QuestsOrder = new[] { -1 };
 					StartingWorldSno = WorldSno.weekly_challenge_hub;
 					QuestProgress = new QuestRegistry(this);

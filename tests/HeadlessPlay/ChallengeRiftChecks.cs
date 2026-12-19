@@ -14,6 +14,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 using DiIiS_NA.LoginServer.Toons;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 
@@ -43,15 +44,18 @@ internal static class ChallengeRiftChecks
         var realItems = Items(hero.PersistentID);
         var realName = hero.Name;
         var platinum = hero.GameAccount.Platinum;
-        using (var s = new Session(o, toons, mode: Game.Mode.ChallengeRift))
+        // The real client creates the mode's game with the hero's saved act: 3000 for a hero last in Adventure Mode.
+        using (var s = new Session(o, toons, act: 3000, mode: Game.Mode.ChallengeRift))
         {
             s.JoinAll(TimeSpan.FromSeconds(90));
             var game = s.Game;
             var bot = s.Bot0;
             var p = bot.Player;
             var gate = RiftPartyChecks.UpdateLock.GetValue(game)!;
-            ok &= Scenarios.Expect(game.IsChallengeRift && game.Challenge.Number == week.Number && p.World.SNO == WorldSno.weekly_challenge_hub,
-                $"a mode 6 game is Challenge Rift {game.Challenge?.Number} and starts in {p.World.SNO}");
+            ok &= Scenarios.Expect(game.IsChallengeRift && game.Challenge.Number == week.Number && p.World.SNO == WorldSno.weekly_challenge_hub &&
+                                   game.CurrentAct != 3000,
+                $"a mode 6 game created at act 3000 is Challenge Rift {game.Challenge?.Number} and starts in {p.World.SNO}, " +
+                $"without Adventure Mode (act {game.CurrentAct})");
             ok &= Scenarios.Expect(p.Toon.PersistentID != hero.PersistentID && p.Toon.DbToon.ChallengeHero && p.ChallengeEnteredAs == hero.PersistentID &&
                                    p.Toon.Class == build.Class && p.Level == 70 && p.Toon.Name == build.HeroName,
                 $"the player is the week's {build.Class} {p.Toon.Name}, level {p.Level}, entered as {realName}");
@@ -315,6 +319,11 @@ internal static class ChallengeRiftChecks
             (info.CompletionTimeMs <= week.Build.TargetMs) != slow && game.ChallengeRun.Finished,
             $"{label}: the victory screen shows challenge {info?.ChallengeRiftNumber}, {info?.CompletionTimeMs} ms against {info?.ChallengeRiftTimeToBeatMs}");
         end = info ?? RiftEndScreenInfo.DefaultInstance;
+        var banner = bot.Client.MessagesAfter(mark).OfType<DisplayGameTextMessage>().FirstOrDefault(m => m.Message == "Messages:TieredRift_Success");
+        var leftMs = week.Build.TargetMs - end.CompletionTimeMs;
+        ok &= Scenarios.Expect(slow ? banner == null : banner != null && banner.Param1 == leftMs / 60000 && banner.Param2 == leftMs / 1000 % 60,
+            $"{label}: the banner gives the time left of the time to beat ({(banner == null ? "none" : $"{banner.Param1}m {banner.Param2}s")}, " +
+            $"{(slow ? "none" : $"{leftMs / 60000}m {leftMs / 1000 % 60}s")} wanted)");
         Thread.Sleep(300);
         var bossDrops = p.GroundItems.Values.Count(i => i.ItemDefinition.ItemLevel == 70);
         ok &= Scenarios.Expect(bossDrops == 0, $"{label}: the guardian dropped no gear ({bossDrops})");
