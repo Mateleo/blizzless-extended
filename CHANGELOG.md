@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.6.0](#patch-160)**: Set Dungeons (all 28), Challenge Rifts, the Altar of Rites, every remaining 2.8.0 client game message answered (party votes, Mystic property choice, Identify All, dyes, stack split drop, NPC menu travel/pause/trade, Dungeon Finder & Open World reset), plus Reflects Damage, script-only doors, hexmaze layouts and movement-index thread safety.
 - **[Patch 1.5.2](#patch-152)**: Adventure Mode Gardens of Hope tiers and Greater Rift floor numbers fixed, Westmarch gates open, hardcore deaths and social notes saved, season rebirth clears gear, and friend presence stays accurate.
 - **[Patch 1.5.1](#patch-151)**: Greater Rift corpse revives stay available after repeated deaths, plus steadier automated checks.
 - **[Patch 1.5.0](#patch-150)**: the level-70 endgame (Greater Rifts, Urshi's odds, Paragon, every Torment level), the armory and appearance tabs, a fuller battle.net side, and no more pauses when a new level loads.
@@ -21,6 +22,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ---
 
 # Patch 1.6.0
+
+*December 19, 2026*
+
+All 34 previously unanswered 2.8.0 client game messages now have server handlers (#165), alongside Set Dungeons, Challenge Rifts, the Altar of Rites, and combat/world fixes.
 
 - Gates, bridges and shields that nothing could open are no longer shown shut where your hero could not click them: among others the crypt's Udder Chaos gates, Zoltun Kulle's sand bridges, the Fortress prison shields and a lowering door in rift crypts (#188).
 - Reflects Damage now deals back 60% of the elite's own minimum damage per hit, as in the game data, instead of a quarter of your hit capped at a tenth of your life; its shield takes 1 second to rise, lasts 4 seconds and comes back every 9 to 12 seconds (#168).
