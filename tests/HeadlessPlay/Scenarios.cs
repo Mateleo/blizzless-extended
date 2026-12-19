@@ -94,6 +94,8 @@ public static class Scenarios
         ["uiactions"] = UiActionChecks.Run,
         ["npcsolo"] = NpcSoloChecks.Run,
         ["armory"] = UiActionChecks.Armory,
+        ["altar"] = AltarChecks.Run,
+        ["openworld"] = OpenWorldModeChecks.Run,
         ["bgsheroes"] = BgsChecks.Heroes,
         ["bgssocial"] = BgsChecks.Social,
         ["bgsparty"] = BgsChecks.Party,
