@@ -21,6 +21,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 1.6.1
+
+- After enchanting an item at the Mystic, its tooltip shows the value you picked instead of a different roll, and only the enchanted property can be enchanted again, as on live (#202).
+
 # Patch 1.6.0
 
 *December 19, 2026*
