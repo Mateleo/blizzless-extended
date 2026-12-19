@@ -2216,24 +2216,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.Discipline.Sentry)]
 	public class Sentry : Skill
 	{
+		/// <summary>The player's sentries standing in their world.</summary>
+		public static IEnumerable<Actor> Of(Player owner) => owner.World.Actors.Values.Where(a => a is EffectActor && a.Attributes[GameAttributes.Known_By_Owner] == owner.PlayerIndex &&
+			a.SNO is ActorSno._dh_sentry or ActorSno._dh_sentry_tether or ActorSno._dh_sentry_addsduration or ActorSno._dh_sentry_addsmissiles or ActorSno._dh_sentry_addsheals or ActorSno._dh_sentry_addsshield);
+
 		public override IEnumerable<TickTimer> Main()
 		{
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 			//StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			User.Attributes[GameAttributes.Skill_Charges, 129217] -= 1;
-			var old_turret = User.World.GetActorsBySNO(RuneSelect(ActorSno._dh_sentry, ActorSno._dh_sentry_tether, ActorSno._dh_sentry_addsduration, ActorSno._dh_sentry_addsmissiles, ActorSno._dh_sentry_addsheals, ActorSno._dh_sentry_addsshield));
+			// Two at a time, three with Custom Engineering: the oldest makes room.
+			var owner = (Player)User;
+			var standing = Of(owner).OrderBy(a => a.GlobalID).ToList();
+			var most = owner.SkillSet.HasPassive(SkillsSystem.Skills.DemonHunter.Passives.CustomEngineering) ? 3 : 2;
+			foreach (var old in standing.Take(standing.Count - most + 1)) old.Destroy();
 
-			//if (old_turret.Count > 0)
-			int CountByHero = 0;
-
-			foreach (var ot in old_turret)
-				if (ot.Attributes[GameAttributes.Known_By_Owner] == (User as Player).PlayerIndex)
-				{
-					CountByHero++;
-					if (CountByHero > 1)
-						old_turret.First().Destroy();
-				}
-			
 			var Turret = new EffectActor(this, RuneSelect(ActorSno._dh_sentry, ActorSno._dh_sentry_tether, ActorSno._dh_sentry_addsduration, ActorSno._dh_sentry_addsmissiles, ActorSno._dh_sentry_addsheals, ActorSno._dh_sentry_addsshield), RandomDirection(User.Position, 3f, 8f));
 			Turret.Timeout = WaitSeconds(ScriptFormula(0));
 			Turret.Scale = 1f;

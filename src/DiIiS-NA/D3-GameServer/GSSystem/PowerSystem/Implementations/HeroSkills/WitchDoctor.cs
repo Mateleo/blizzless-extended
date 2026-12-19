@@ -220,7 +220,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					projectile.Timeout = timeout;
 					projectile.OnCollision = (hit) =>
 					{
-						if (!projectile.FirstTimeCollided)
+						if (projectile.CollidedActors.Count == 1) // a toad bursts on the first enemy it meets
 						{
 							projectile.PlayEffect(Effect.GorePoison);
 							WeaponDamage(hit, Rune_A > 0 ? ScriptFormula(17) : ScriptFormula(0), Rune_A > 0 ? DamageType.Fire : DamageType.Poison);
