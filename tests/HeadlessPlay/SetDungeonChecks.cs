@@ -260,7 +260,7 @@ internal static class SetDungeonChecks
         }
         ok &= Expect(s.WaitUntil(() => run.Over, Wait) && run.Mastered, $"every monster dead and both objectives met in time: mastered ({run.Kills}/{dungeon.TotalKills}, {run.Goals[1].Done}/{run.Goals[1].Needed})");
         ok &= Expect(Got(m => m is SetDungeonResultsMessage { QuestKillSuccess: true, QuestMasterySuccess: true, QuestBonus1Success: true, QuestBonus2Success: true, TargetTime: 300 } r &&
-            r.SNOQuestKill == dungeon.KillQuest && r.SNOQuestMastery == dungeon.MasteryQuest && r.QuestKillMonsterCounter == dungeon.TotalKills), "the results show it (527)");
+            r.SNOQuestKill == dungeon.KillQuest && r.SNOQuestMastery == dungeon.MasteryQuest && r.QuestKillMonsterCounter == dungeon.BasicKills), "the results show it (527)");
         ok &= Expect(Got(m => m is IntDataMessage { Id: (int)Opcodes.SetDungeonClosingMessage } c && c.Field0 == run.ClosingTick) && Got(Text("Sets_Generic_Player_Wins")), "the countdown to its closing runs (471)");
         // The game server reports what is earned; handled as BattleBackend does. One of the season journey's criteria earns
         // its objective, the conquest wants eight of its 28.

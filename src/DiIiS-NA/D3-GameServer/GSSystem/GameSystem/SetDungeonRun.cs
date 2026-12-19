@@ -569,7 +569,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private SetDungeonResultsMessage Results(int took) => new()
 		{
 			SNOQuestKill = Dungeon.KillQuest,
-			QuestKillMonsterCounter = Kills,
+			QuestKillMonsterCounter = Dungeon.BasicKills, // the client writes it in "complete one objective and kill N monsters"
 			SNOQuestBonus1 = Dungeon.BonusQuest(1),
 			QuestBonus1Success = Goals[0].Complete,
 			SNOQuestBonus2 = Dungeon.BonusQuest(2),
