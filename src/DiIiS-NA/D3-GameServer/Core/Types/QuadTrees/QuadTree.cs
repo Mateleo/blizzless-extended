@@ -1,14 +1,23 @@
 ﻿using DiIiS_NA.GameServer.Core.Types.Misc;
 using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Drawing;
 
 namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 {
+	/// <summary>
+	/// The position index of a world's scenes and actors.
+	/// </summary>
+	/// <remarks>
+	/// Players move on the network threads while powers, teleports and the game tick move and query on others, and
+	/// re-indexing an object splits and merges the nodes around it: every access holds <see cref="_sync"/> (#190).
+	/// It is a leaf lock: nothing is called under it that takes another one, except the object's own for its bounds.
+	/// </remarks>
 	public class QuadTree
 	{
+		private readonly object _sync = new();
+
 		/// <summary>
 		/// The smallest size a leaf will split into.
 		/// </summary>
@@ -25,10 +34,9 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		public QuadNode RootNode { get; private set; }
 
 		/// <summary>
-		/// Lookup dictionary mapping object's to nodes.
+		/// Lookup dictionary mapping objects to their entry, which knows its node.
 		/// </summary>
-		private readonly ConcurrentDictionary<WorldObject, QuadNode> _objectToNodeLookup =
-			new ConcurrentDictionary<WorldObject, QuadNode>();
+		private readonly Dictionary<WorldObject, QuadEntry> _entries = new();
 
 		/// <summary>
 		/// Creates a new QuadTree.
@@ -48,29 +56,48 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		/// <param name="object">The object to be inserted.</param>
 		public void Insert(WorldObject @object)
 		{
+			lock (_sync)
+			{
+				if (_entries.ContainsKey(@object)) return;
+				// Listen before reading the bounds, so a move that comes in meanwhile is not missed: it waits for the lock.
+				@object.PositionChanged += ObjectPositionChanged;
+				try
+				{
+					InsertEntry(new QuadEntry(@object, @object.Bounds));
+				}
+				catch
+				{
+					@object.PositionChanged -= ObjectPositionChanged;
+					throw;
+				}
+			}
+		}
+
+		private void InsertEntry(QuadEntry entry)
+		{
 			if (RootNode == null) // create a new root-node if it does not exist yet.
 			{
-				var rootSize = new Size((int)System.Math.Ceiling((double)(@object.Bounds.Width / MinimumLeafSize.Width)),
-										(int)System.Math.Ceiling((double)(@object.Bounds.Height / MinimumLeafSize.Height)));
+				var rootSize = new Size((int)System.Math.Ceiling((double)(entry.Bounds.Width / MinimumLeafSize.Width)),
+										(int)System.Math.Ceiling((double)(entry.Bounds.Height / MinimumLeafSize.Height)));
 
 				double multiplier = System.Math.Max(rootSize.Width, rootSize.Height);
 				rootSize = new Size((int)MinimumLeafSize.Width * (int)multiplier, (int)MinimumLeafSize.Height * (int)multiplier);
-				var center = new PointF(@object.Bounds.X + @object.Bounds.Width / 2,
-									   @object.Bounds.Y + @object.Bounds.Height / 2);
+				var center = new PointF(entry.Bounds.X + entry.Bounds.Width / 2,
+									   entry.Bounds.Y + entry.Bounds.Height / 2);
 				var rootOrigin = new PointF(center.X - rootSize.Width / 2, center.Y - rootSize.Height / 2);
 
 				RootNode = new QuadNode(new RectangleF(rootOrigin, rootSize));
 			}
 			int cycle = 0;
-			while (!RootNode.Bounds.Contains(@object.Bounds))
+			while (!RootNode.Bounds.Contains(entry.Bounds))
 			// if root-node's bounds does not contain object, expand the root.
 			{
-				ExpandRoot(@object.Bounds);
+				ExpandRoot(entry.Bounds);
 				cycle++;
 				if (cycle > 5) break;
 			}
 
-			InsertNodeObject(RootNode, @object); // insert the object to rootNode.
+			InsertNodeObject(RootNode, entry); // insert the object to rootNode.
 		}
 
 		/// <summary>
@@ -82,16 +109,22 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		public List<T> Query<T>(RectangleF bounds, bool includeHierarchy = false) where T : WorldObject
 		{
 			var results = new List<T>();
-			if (RootNode != null)
-				Query(bounds, RootNode, results, includeHierarchy);
+			lock (_sync)
+			{
+				if (RootNode != null)
+					Query(bounds, RootNode, results, includeHierarchy);
+			}
 			return results;
 		}
 
 		public List<T> Query<T>(Circle proximity, bool includeHierarchy = false) where T : WorldObject
 		{
 			var results = new List<T>();
-			if (RootNode != null)
-				Query(proximity, RootNode, results, includeHierarchy);
+			lock (_sync)
+			{
+				if (RootNode != null)
+					Query(proximity, RootNode, results, includeHierarchy);
+			}
 			return results;
 		}
 
@@ -108,14 +141,15 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 			if (!bounds.IntersectsWith(node.Bounds))
 				return; // if given bounds does not intersect with given node return.
 
-			foreach (var (_, @object) in node.ContainedObjects) // loop through objects contained in node.
+			foreach (var (_, entry) in node.ContainedObjects) // loop through objects contained in node.
 			{
+				var @object = entry.Object;
 				if (!includeHierarchy)
 					if (!(@object is T)) continue; // if object is not in given type, skip it.
 					else
 					if (!(@object is T) && !@object.GetType().IsSubclassOf(typeof(T))) continue; // if object is not in given type, skip it.
 
-				if (bounds.IntersectsWith(@object.Bounds))
+				if (bounds.IntersectsWith(entry.Bounds))
 					// if object's bounds intersects our given bounds, add it to results list.
 					results.Add(@object as T);
 			}
@@ -132,14 +166,15 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 			if (!proximity.Intersects(node.Bounds))
 				return; // if given proximity circle does not intersect with given node return.
 
-			foreach (var (_, @object) in node.ContainedObjects) // loop through objects contained in node.
+			foreach (var (_, entry) in node.ContainedObjects) // loop through objects contained in node.
 			{
+				var @object = entry.Object;
 				if (!includeHierarchy)
 					if (!(@object is T)) continue; // if object is not in given type, skip it.
 					else
 					if (!(@object is T) && !@object.GetType().IsSubclassOf(typeof(T))) continue; // if object is not in given type, skip it.
 
-				if (proximity.Intersects(@object.Bounds))
+				if (proximity.Intersects(entry.Bounds))
 					// if object's bounds intersects our given proximity circle, add it to results list.
 					results.Add(@object as T);
 			}
@@ -182,10 +217,10 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		/// Inserts object to given node or either one of it's childs.
 		/// </summary>
 		/// <param name="node">The node.</param>
-		/// <param name="object">The object to be inserted.</param>
-		private void InsertNodeObject(QuadNode node, WorldObject @object, int recursionLimit = 0)
+		/// <param name="entry">The entry to be inserted.</param>
+		private void InsertNodeObject(QuadNode node, QuadEntry entry, int recursionLimit = 0)
 		{
-			if (!node.Bounds.Contains(@object.Bounds))
+			if (!node.Bounds.Contains(entry.Bounds))
 				throw new Exception(
 					"QuadTree:InsertNodeObject(): This should not happen, child does not fit within node bounds");
 			recursionLimit++;
@@ -195,10 +230,10 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 			{
 				SetupChildNodes(node);
 
-				var childObjects = new List<WorldObject>(node.ContainedObjects.Values); // node's child objects.
-				var childrenToRelocate = new List<WorldObject>(); // child object to be relocated.
+				var childObjects = new List<QuadEntry>(node.ContainedObjects.Values); // node's child objects.
+				var childrenToRelocate = new List<QuadEntry>(); // child object to be relocated.
 
-				foreach (WorldObject childObject in childObjects)
+				foreach (QuadEntry childObject in childObjects)
 				{
 					foreach (QuadNode childNode in node.Nodes)
 					{
@@ -212,7 +247,7 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 					}
 				}
 
-				foreach (WorldObject childObject in childrenToRelocate) // relocate the child objects we marked.
+				foreach (QuadEntry childObject in childrenToRelocate) // relocate the child objects we marked.
 				{
 					RemoveObjectFromNode(childObject);
 					InsertNodeObject(node, childObject, recursionLimit);
@@ -225,68 +260,62 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 				if (childNode == null)
 					continue;
 
-				if (!childNode.Bounds.Contains(@object.Bounds))
+				if (!childNode.Bounds.Contains(entry.Bounds))
 					continue;
 
-				InsertNodeObject(childNode, @object, recursionLimit);
+				InsertNodeObject(childNode, entry, recursionLimit);
 				return;
 			}
 
-			AddObjectToNode(node, @object); // add the object to current node.
+			AddObjectToNode(node, entry); // add the object to current node.
 		}
 
 		/// <summary>
-		/// Clears objects in the node.
+		/// Removes a given entry from its node.
 		/// </summary>
-		/// <param name="node">The node.</param>
-		private void ClearObjectsFromNode(QuadNode node)
+		/// <param name="entry">The entry to remove.</param>
+		private void RemoveObjectFromNode(QuadEntry entry)
 		{
-			var objects = new List<WorldObject>(node.ContainedObjects.Values);
-
-			foreach (WorldObject quadObject in objects)
-			{
-				RemoveObjectFromNode(quadObject);
-			}
+			entry.Node.ContainedObjects.Remove(entry.Object.GlobalID);
+			_entries.Remove(entry.Object);
+			entry.Node = null;
 		}
 
 		/// <summary>
-		/// Removes a given object from it's node.
-		/// </summary>
-		/// <param name="object">The object to remove.</param>
-		private void RemoveObjectFromNode(WorldObject @object)
-		{
-			QuadNode node = _objectToNodeLookup[@object];
-			WorldObject removedObject;
-			node.ContainedObjects.TryRemove(@object.GlobalID, out removedObject);
-			QuadNode removed;
-			_objectToNodeLookup.TryRemove(@object, out removed);
-			@object.PositionChanged -= ObjectPositionChanged;
-		}
-
-		/// <summary>
-		/// Adds an object to a given node.
+		/// Adds an entry to a given node.
 		/// </summary>
 		/// <param name="node"></param>
-		/// <param name="object"></param>
-		private void AddObjectToNode(QuadNode node, WorldObject @object)
+		/// <param name="entry"></param>
+		private void AddObjectToNode(QuadNode node, QuadEntry entry)
 		{
-			node.ContainedObjects.TryAdd(@object.GlobalID, @object);
-			_objectToNodeLookup.TryAdd(@object, node);
-			@object.PositionChanged += ObjectPositionChanged;
+			node.ContainedObjects.TryAdd(entry.Object.GlobalID, entry);
+			_entries[entry.Object] = entry;
+			entry.Node = node;
 		}
 
 		private void ObjectPositionChanged(object sender, EventArgs e)
 		{
-			var @object = sender as WorldObject;
-			if (@object == null || !_objectToNodeLookup.ContainsKey(@object)) return;
+			if (sender is not WorldObject @object) return;
+			lock (_sync)
+			{
+				// Not in here any more: it was removed on another thread after its position was set.
+				if (!_entries.TryGetValue(@object, out var entry)) return;
 
-			QuadNode node = _objectToNodeLookup[@object];
-			if (node.Bounds.Contains(@object.Bounds) && !node.HasChildNodes()) return;
+				// The latest bounds, which may be newer than the move that raised this event.
+				var bounds = @object.Bounds;
+				var node = entry.Node;
+				if (node.Bounds.Contains(bounds) && !node.HasChildNodes())
+				{
+					entry.Bounds = bounds;
+					return;
+				}
 
-			RemoveObjectFromNode(@object);
-			Insert(@object);
-			if (node.Parent != null)
-				CheckChildNodes(node.Parent);
+				RemoveObjectFromNode(entry);
+				entry.Bounds = bounds;
+				InsertEntry(entry);
+				if (node.Parent != null)
+					CheckChildNodes(node.Parent);
+			}
 		}
 
 		/// <summary>
@@ -311,15 +340,18 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		/// <param name="object">The object to remove.</param>
 		public void Remove(WorldObject @object)
 		{
-			if (!_objectToNodeLookup.ContainsKey(@object))
-				throw new KeyNotFoundException("QuadTree:Remove() - Object not found in dictionary for removal.");
+			lock (_sync)
+			{
+				if (!_entries.TryGetValue(@object, out var entry))
+					throw new KeyNotFoundException("QuadTree:Remove() - Object not found in dictionary for removal.");
 
-			QuadNode containingNode = _objectToNodeLookup[@object]; // get the object.
-			RemoveObjectFromNode(@object); // remove it.
+				@object.PositionChanged -= ObjectPositionChanged;
+				QuadNode containingNode = entry.Node;
+				RemoveObjectFromNode(entry); // remove it.
 
-			if (containingNode.Parent != null)
-				CheckChildNodes(containingNode.Parent); // check all child nodes of parent.
-
+				if (containingNode.Parent != null)
+					CheckChildNodes(containingNode.Parent); // check all child nodes of parent.
+			}
 		}
 
 		/// <summary>
@@ -331,11 +363,11 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 			if (GetTotalObjectCount(node) > MaximumObjectsPerLeaf) return;
 
 			// Move child objects into this node, and delete sub nodes
-			List<WorldObject> subChildObjects = GetChildObjects(node);
+			List<QuadEntry> subChildObjects = GetChildObjects(node);
 
-			foreach (WorldObject childObject in subChildObjects)
+			foreach (QuadEntry childObject in subChildObjects)
 			{
-				if (node.ContainedObjects.Values.Contains(childObject)) continue;
+				if (childObject.Node == node) continue;
 
 				RemoveObjectFromNode(childObject);
 				AddObjectToNode(node, childObject);
@@ -401,9 +433,9 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		/// </summary>
 		/// <param name="node">The node.</param>
 		/// <returns>The contained object list.</returns>
-		private List<WorldObject> GetChildObjects(QuadNode node, int recursionLimit = 0)
+		private List<QuadEntry> GetChildObjects(QuadNode node, int recursionLimit = 0)
 		{
-			var results = new List<WorldObject>();
+			var results = new List<QuadEntry>();
 			results.AddRange(node.ContainedObjects.Values);
 
 			recursionLimit++;
@@ -423,11 +455,8 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		/// <returns>The count of objects.</returns>
 		public int GetTotalObjectCount()
 		{
-			if (RootNode == null)
-				return 0;
-
-			int count = GetTotalObjectCount(RootNode);
-			return count;
+			lock (_sync)
+				return RootNode == null ? 0 : GetTotalObjectCount(RootNode);
 		}
 
 		/// <summary>
@@ -456,11 +485,8 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		/// <returns>The count of nodes.</returns>
 		public int GetQuadNodeCount()
 		{
-			if (RootNode == null)
-				return 0;
-
-			int count = GetQuadNodeCount(RootNode, 1);
-			return count;
+			lock (_sync)
+				return RootNode == null ? 0 : GetQuadNodeCount(RootNode, 1);
 		}
 
 		/// <summary>
@@ -489,10 +515,13 @@ namespace DiIiS_NA.GameServer.Core.Types.QuadTrees
 		{
 			var results = new List<QuadNode>();
 
-			if (RootNode != null)
+			lock (_sync)
 			{
-				results.Add(RootNode);
-				GetChildNodes(RootNode, results);
+				if (RootNode != null)
+				{
+					results.Add(RootNode);
+					GetChildNodes(RootNode, results);
+				}
 			}
 
 			return results;
