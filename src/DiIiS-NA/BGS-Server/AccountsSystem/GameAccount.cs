@@ -908,6 +908,23 @@ public class GameAccount : PersistentRPCObject
         set => _criteria = value;
     }
 
+    // Records go into a new list: the profile snapshot and the game thread enumerate these lists without a lock while
+    // achievement tasks record on other threads (#207).
+
+    /// <summary>Records an earned achievement, replacing an earlier record of it.</summary>
+    public void Record(AchievementUpdateRecord record)
+    {
+        lock (_achievementsLoadLock)
+            Achievements = Achievements.Where(a => a.AchievementId != record.AchievementId).Append(record).ToList();
+    }
+
+    /// <summary>Records a criteria's progress, replacing its earlier record.</summary>
+    public void Record(CriteriaUpdateRecord record)
+    {
+        lock (_achievementsLoadLock)
+            AchievementCriteria = AchievementCriteria.Where(c => c.CriteriaId32AndFlags8 != record.CriteriaId32AndFlags8).Append(record).ToList();
+    }
+
     public byte[] SeenTutorials
     {
         get => GetField(x => x.SeenTutorials) ?? System.Array.Empty<byte>();
