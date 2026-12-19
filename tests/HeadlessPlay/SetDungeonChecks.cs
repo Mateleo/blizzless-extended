@@ -73,6 +73,8 @@ internal static class SetDungeonChecks
                     totems.All(t => floor == null || floor.Contains(CellOf(t.Position))),
                 $"a hero can walk to the totems of {string.Join(", ", keys)} in {sno} ({string.Join("; ", totems.Select(t => $"{t.SNO} {t.Position.X:0},{t.Position.Y:0}"))})");
         }
+        ok &= Expect(s.Game.GetWorldIfLoaded(WorldSno.trout_town)?.GetActorBySNO(ActorSno._trout_oldtristram_exit_gate, true) is Door { isOpened: true },
+            "the gate between the Old Ruins waypoint and its totems is open in Adventure Mode");
         ok &= Expect(SetDungeons.All.All(d => AchievementManager.GetAchievementById(d.Completed) != null && AchievementManager.GetAchievementById(d.Mastered) != null &&
                 AchievementManager.SameDeedCriteria(d.Completed, CompleteAny).Count == 1 && AchievementManager.SameDeedCriteria(d.Mastered, MasterAny, Conquest).Count == 2),
             "every dungeon has its two achievements, a place in the season journey and in the conquest");
