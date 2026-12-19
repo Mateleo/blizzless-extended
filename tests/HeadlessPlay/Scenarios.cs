@@ -56,6 +56,7 @@ public static class Scenarios
         ["inventory"] = InventoryTravel.Run,
         ["affixes"] = AffixChecks.Run,
         ["eliteaffixes"] = EliteAffixChecks.Run,
+        ["affixload"] = AffixLoadChecks.Run,
         ["minimap"] = MinimapChecks.Run,
         ["itemcmd"] = ItemCommandChecks.Run,
         ["monsterz"] = MonsterHeightChecks.Run,
