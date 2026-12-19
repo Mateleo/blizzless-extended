@@ -76,7 +76,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             const int seasonState = 1;
             const int leaderboardEra = 1;
             const int anniversaryEventStatus = 1;
-            const int challengeRiftNumber = 1;
+            var challengeRiftNumber = GameServer.GSSystem.GameSystem.ChallengeRiftWeek.Current.Number;
             const bool freeToPlay = true;
             const bool storeStatus = true; // false (true - disabled, false - enabled)
             const string catalogDigest = "C42DC6117A7008EDA2006542D6C07EAD096DAD90";
@@ -1341,7 +1341,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         {
             var request = DeleteFallenHero.ParseFrom(data);
             var toon = ToonManager.GetToonByLowId(request.HeroId);
-            if (toon == null || !toon.Archieved ||
+            if (toon == null || !toon.Archieved || toon.DbToon.ChallengeHero ||
                 toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
                 return false;
 
@@ -3555,113 +3555,103 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             return RebirthHeroResponse.CreateBuilder().SetHeroDigest(toon.Digest).Build().ToByteString();
         }
 
+        /// <summary>
+        /// Challenge Rifts lobby (ChallengeRiftFetchHeroData): the week's challenge hero (class, level, worn items,
+        /// skills, passives, cube powers), the cache it rewards, the time to beat and when the week ends (#186).
+        /// </summary>
         private ByteString GetChallengeRift(BattleClient client, ByteString data)
         {
-            var request = ChallengeRiftFetchHeroData.ParseFrom(data);
+            ChallengeRiftFetchHeroData.ParseFrom(data);
+            var week = GameServer.GSSystem.GameSystem.ChallengeRiftWeek.Current;
+            var build = week.Build;
+            var classGbid = build.Class switch
+            {
+                ToonClass.Barbarian => 0x4FB91EE2,
+                ToonClass.Crusader => unchecked((int)0xBE27DC19),
+                ToonClass.DemonHunter => unchecked((int)0xC88B9649),
+                ToonClass.Monk => 0x3DAC15,
+                ToonClass.WitchDoctor => 0x343C22A,
+                ToonClass.Wizard => 0x1D4681B1,
+                ToonClass.Necromancer => unchecked((int)0x8D4D94ED),
+                _ => 0
+            };
+            int Gbid(GameServer.GSSystem.PlayerSystem.EquipmentSlotId slot) => build.ItemGbid(slot);
 
-            var response = ChallengeRiftFetchHeroDataResponse.CreateBuilder();
+            // The digest's visual order: head, chest, feet, hands, main hand, off hand, shoulders, legs.
+            var visual = D3.Hero.VisualEquipment.CreateBuilder();
+            foreach (var slot in new[]
+                     {
+                         GameServer.GSSystem.PlayerSystem.EquipmentSlotId.Helm, GameServer.GSSystem.PlayerSystem.EquipmentSlotId.Chest,
+                         GameServer.GSSystem.PlayerSystem.EquipmentSlotId.Feet, GameServer.GSSystem.PlayerSystem.EquipmentSlotId.Hands,
+                         GameServer.GSSystem.PlayerSystem.EquipmentSlotId.Main_Hand, GameServer.GSSystem.PlayerSystem.EquipmentSlotId.Off_Hand,
+                         GameServer.GSSystem.PlayerSystem.EquipmentSlotId.Shoulders, GameServer.GSSystem.PlayerSystem.EquipmentSlotId.Legs
+                     })
+                visual.AddVisualItem(D3.Hero.VisualItem.CreateBuilder().SetGbid(Gbid(slot)).SetDyeType(0).SetEffectLevel(0));
+            for (var i = 0; i < 4; i++)
+                visual.AddCosmeticItem(D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(-1));
 
-            response.SetAltLevel(1)
-                .SetBattleTag("TestForChallenge#0000")
+            var heroId = 0x7FFF0000UL + (ulong)week.Number;
+            var response = ChallengeRiftFetchHeroDataResponse.CreateBuilder()
+                .SetAltLevel(1)
+                .SetBattleTag($"Challenge {week.Number}#0000")
                 .SetHeroDigest(D3.Hero.Digest.CreateBuilder()
                     .SetVersion(905)
-                    .SetHeroId(D3.OnlineService.EntityId.CreateBuilder().SetIdHigh(0).SetIdLow(68056897))
-                    .SetHeroName("TestForChallenge")
-                    .SetGbidClass(54772266)
+                    .SetHeroId(D3.OnlineService.EntityId.CreateBuilder().SetIdHigh(0).SetIdLow(heroId))
+                    .SetHeroName(build.HeroName)
+                    .SetGbidClass(classGbid)
                     .SetLevel(70)
-                    .SetPlayerFlags(8388624)
-                    .SetVisualEquipment(D3.Hero.VisualEquipment.CreateBuilder()
-                        .AddVisualItem(D3.Hero.VisualItem.CreateBuilder().SetGbid(1104405863))
-                        .AddVisualItem(D3.Hero.VisualItem.CreateBuilder().SetGbid(868571512))
-                        .AddVisualItem(D3.Hero.VisualItem.CreateBuilder().SetGbid(1493121096))
-                        .AddVisualItem(D3.Hero.VisualItem.CreateBuilder().SetGbid(-1385479119))
-                        .AddVisualItem(D3.Hero.VisualItem.CreateBuilder().SetGbid(-638474348))
-                        .AddVisualItem(D3.Hero.VisualItem.CreateBuilder().SetGbid(1003477242))
-                        .AddVisualItem(D3.Hero.VisualItem.CreateBuilder().SetGbid(-1499119737))
-                        .AddVisualItem(D3.Hero.VisualItem.CreateBuilder().SetGbid(-1221469977))
-                        .AddCosmeticItem(D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(567892925))
-                        .AddCosmeticItem(D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(-83682124))
-                        .AddCosmeticItem(D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(-1200439285))
-                        .AddCosmeticItem(D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(949147389))
-                    )
+                    .SetPlayerFlags((uint)(build.Female ? ToonFlags.Female : ToonFlags.Male))
+                    .SetVisualEquipment(visual)
                     .SetLastPlayedAct(0)
                     .SetHighestUnlockedAct(3000)
-                    .SetLastPlayedQuest(87700)
+                    .SetLastPlayedQuest(-1)
                     .SetLastPlayedQuestStep(-1)
-                    .SetTimePlayed(119301)
+                    .SetTimePlayed(0)
                     .SetPvpRank(1)
                     .SetSeasonCreated(0)
-                    .SetHighestSoloRiftCompleted(57)
-                )
-                .SetRewardGbid(456652071)
-                .SetTargetMillisecond(318566)
-                .SetChallengeEndTimeUnixSeconds((uint)DateTime.UtcNow.AddDays(7).ToUnixTime())
-                ;
+                    .SetHighestSoloRiftCompleted((uint)build.Tier))
+                .SetRewardGbid(GameServer.GSSystem.GameSystem.ChallengeRifts.RewardBagGbid)
+                .SetTargetMillisecond((uint)build.TargetMs)
+                .SetChallengeEndTimeUnixSeconds((uint)week.EndUtc.ToUnixTime());
 
+            var equipment = D3.Items.ItemList.CreateBuilder();
+            var itemId = 1UL;
+            foreach (var (slot, name) in build.Items)
+            {
+                var gbid = Core.Helpers.Hash.StringHashHelper.HashItemName(name);
+                equipment.AddItems(D3.Items.SavedItem.CreateBuilder()
+                    .SetId(ItemId.CreateBuilder().SetIdHigh(0).SetIdLow(itemId++))
+                    .SetOwnerEntityId(D3.OnlineService.EntityId.CreateBuilder().SetIdHigh(0).SetIdLow(heroId))
+                    .SetHirelingClass(0)
+                    .SetItemSlot(272 + (int)slot * 16)
+                    .SetSquareIndex(0)
+                    .SetUsedSocketCount(0)
+                    .SetGenerator(D3.Items.Generator.CreateBuilder()
+                        .SetSeed((uint)unchecked(week.Seed + gbid))
+                        .SetGbHandle(D3.GameBalance.Handle.CreateBuilder().SetGameBalanceType(2).SetGbid(gbid))
+                        .SetFlags(436491)
+                        .SetDurability(257)
+                        .SetStackSize(0)
+                        .SetItemQualityLevel(9)
+                        .SetItemBindingLevel(2)
+                        .SetMaxDurability(257)
+                        .SetLegendaryItemLevel(70)
+                        .SetSeasonCreated(0)));
+            }
+
+            var skills = SkillsWithRunes.CreateBuilder();
+            foreach (var (skill, rune) in build.Skills)
+                skills.AddRunes(SkillWithRune.CreateBuilder().SetSkill(skill).SetRuneType(rune));
+            var passives = PassiveSkills.CreateBuilder();
+            foreach (var passive in build.Passives) passives.AddSnoTraits(passive);
+            var powers = LegendaryPowers.CreateBuilder();
+            foreach (var power in build.CubePowers)
+                powers.AddGbidLegendaryPowers(Core.Helpers.Hash.StringHashHelper.HashItemName(power));
             response.SetHeroProfile(HeroProfile.CreateBuilder()
-                .SetEquipment(D3.Items.ItemList.CreateBuilder()
-                    .AddItems(D3.Items.SavedItem.CreateBuilder()
-                        .SetId(ItemId.CreateBuilder().SetIdHigh(0).SetIdLow(54043195984020046))
-                        .SetOwnerEntityId(D3.OnlineService.EntityId.CreateBuilder().SetIdHigh(0).SetIdLow(130817604))
-                        .SetHirelingClass(0)
-                        .SetItemSlot(288)
-                        .SetSquareIndex(0)
-                        .SetUsedSocketCount(1)
-                        .SetGenerator(D3.Items.Generator.CreateBuilder()
-                            .SetSeed(3437070505)
-                            .SetGbHandle(
-                                D3.GameBalance.Handle.CreateBuilder().SetGameBalanceType(2).SetGbid(1104405863))
-                            .AddBaseAffixes(-1392021261)
-                            .AddBaseAffixes(1342579558)
-                            .AddBaseAffixes(-889190757)
-                            .AddBaseAffixes(1151246290)
-                            .AddBaseAffixes(1274656075)
-                            .AddBaseAffixes(-260600975)
-                            .SetFlags(436491)
-                            .SetDurability(257)
-                            .SetStackSize(0)
-                            .SetItemQualityLevel(9)
-                            .SetItemBindingLevel(2)
-                            .SetMaxDurability(257)
-                            .AddContents(D3.Items.EmbeddedGenerator.CreateBuilder()
-                                .SetId(ItemId.CreateBuilder().SetIdHigh(0).SetIdLow(4323455643408519424))
-                                .SetGenerator(D3.Items.Generator.CreateBuilder()
-                                    .SetSeed(2696508178)
-                                    .SetGbHandle(D3.GameBalance.Handle.CreateBuilder().SetGameBalanceType(2)
-                                        .SetGbid(-1038303580))
-                                    .SetFlags(436491)
-                                    .SetDurability(0)
-                                    .SetStackSize(1)
-                                    .SetItemBindingLevel(2)
-                                    .SetSeasonCreated(20)
-                                )
-                            )
-                            .SetLegendaryItemLevel(70)
-                            .SetSeasonCreated(20)
-                            .SetLegendaryBaseItemGbid(620036249)
-                        )
-                    )
-                )
-                .SetSnoActiveSkills(SkillsWithRunes.CreateBuilder()
-                    .AddRunes(SkillWithRune.CreateBuilder().SetSkill(108506).SetRuneType(4))
-                    .AddRunes(SkillWithRune.CreateBuilder().SetSkill(69867).SetRuneType(1))
-                    .AddRunes(SkillWithRune.CreateBuilder().SetSkill(67668).SetRuneType(4))
-                    .AddRunes(SkillWithRune.CreateBuilder().SetSkill(106237).SetRuneType(0))
-                    .AddRunes(SkillWithRune.CreateBuilder().SetSkill(117402).SetRuneType(4))
-                    .AddRunes(SkillWithRune.CreateBuilder().SetSkill(67616).SetRuneType(1))
-                )
-                .SetSnoTraits(PassiveSkills.CreateBuilder()
-                    .AddSnoTraits(208628)
-                    .AddSnoTraits(208639)
-                    .AddSnoTraits(208594)
-                    .AddSnoTraits(218191)
-                )
-                .SetLegendaryPowers(LegendaryPowers.CreateBuilder()
-                    .AddGbidLegendaryPowers(1889450717)
-                    .AddGbidLegendaryPowers(-2073208480)
-                    .AddGbidLegendaryPowers(1160204002)
-                )
-            );
+                .SetEquipment(equipment)
+                .SetSnoActiveSkills(skills)
+                .SetSnoTraits(passives)
+                .SetLegendaryPowers(powers));
 
             #region Etalon
 

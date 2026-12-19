@@ -26,7 +26,9 @@ public sealed class Bot
     public OfflineBattleClient.RecordingBattleClient Bnet { get; private set; }
     public Bot(int index, Toon toon, Game game) { Index = index; Toon = toon; Game = game; }
 
-    public Player Player => Game.Players.Values.FirstOrDefault(p => p.Toon.PersistentID == Toon.PersistentID);
+    // In a Challenge Rift the player plays the account's challenge hero, entered as this bot's hero.
+    public Player Player => Game.Players.Values.FirstOrDefault(p => p.Toon.PersistentID == Toon.PersistentID ||
+                                                                    p.ChallengeEnteredAs == Toon.PersistentID);
     public string Name => Toon.Name;
     public bool InWorld => Player is { World: not null, BetweenWorlds: false, InGameClient.TickingEnabled: true } p &&
                            (p.Position.X != 0 || p.Position.Y != 0);
@@ -92,14 +94,15 @@ public sealed class Session : IDisposable
     public readonly List<Bot> Bots = new();
     public Bot Bot0 => Bots[0];
 
-    public Session(Options o, IReadOnlyList<Toon> toons, int? act = null, int? quest = null, int? step = null, int? level = null, int? difficulty = null, bool hardcore = false)
+    public Session(Options o, IReadOnlyList<Toon> toons, int? act = null, int? quest = null, int? step = null, int? level = null, int? difficulty = null, bool hardcore = false,
+        Game.Mode mode = Game.Mode.Campaign)
     {
         Options = o;
         var id = Interlocked.Increment(ref _nextGameId);
         // Same path as production: the battle server sends "diiiscg" and GsBackend builds the game.
         // Scenarios start at the act's opening unless they explicitly opt into a checkpoint.
         HostSetup.Backend.CreateGame(id, level ?? Math.Max(1, (int)toons[0].Level), act ?? o.Act, difficulty ?? o.Difficulty,
-            quest ?? -1, step ?? -1, hardcore);
+            quest ?? -1, step ?? -1, hardcore, (int)mode);
         var deadline = DateTime.UtcNow.AddSeconds(60);
         Game game;
         while ((game = GameManager.GetGameById(id)) == null || game.QuestProgress == null || game.CurrentAct == -1)

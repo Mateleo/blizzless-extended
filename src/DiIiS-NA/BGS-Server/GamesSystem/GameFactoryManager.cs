@@ -182,6 +182,8 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			if (paramsAttr == null)
 				return new List<GameDescriptor>();
 			D3.OnlineService.GameCreateParams Params = D3.OnlineService.GameCreateParams.ParseFrom(paramsAttr.Value.BlobValue);
+			// The client's Challenge Rifts mode creates and looks for games of type 6 (ChallengeRiftGameType).
+			if (Params.GameType == ChallengeRiftGameType) ChallengeRift = true;
 
 			foreach (var attribute in request.Options.MatchmakerFilter.AttributeList)
 			{
@@ -220,10 +222,10 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 
 						if (ChallengeRift)
 						{
-							if (game.GameCreateParams.GameType == 9)
+							if (game.GameCreateParams.GameType == ChallengeRiftGameType)
 								matches.Add(game);
 						}
-						else
+						else if (game.GameCreateParams.GameType != ChallengeRiftGameType)
 						{
 							if (Params.CampaignOrAdventureMode.HandicapLevel == game.GameCreateParams.CampaignOrAdventureMode.HandicapLevel)
 								if (Params.CampaignOrAdventureMode.Act == game.GameCreateParams.CampaignOrAdventureMode.Act)
@@ -248,6 +250,9 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			}
 			return matches;
 		}
+		/// <summary>The game_type of the client's Challenge Rifts mode (the game server's Game.Mode.ChallengeRift).</summary>
+		public const int ChallengeRiftGameType = 6;
+
 		public enum Mode
 		{
 			Campaign = 1,
@@ -331,7 +336,7 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 							break;
 
 						case Mode.Portals:
-							if (game.GameCreateParams?.GameType == 9)
+							if (game.GameCreateParams?.GameType == ChallengeRiftGameType)
 							{
 								games++;
 								players += (uint)game.PlayersCount;

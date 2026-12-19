@@ -109,8 +109,19 @@ namespace DiIiS_NA.GameServer.ClientSystem
 					return;
 				}
 
+				// Challenge Rifts: everyone plays the week's build, on the account's hidden challenge hero (#186).
+				var enteredAs = toon;
+				if (game.IsChallengeRift)
+					toon = GSSystem.GameSystem.ChallengeRifts.PrepareHero(toon, game.Challenge);
+
 				lock (game.StartingWorld)
 					client.Player = new Player(game.StartingWorld, client, toon);
+
+				if (game.IsChallengeRift)
+				{
+					client.Player.ChallengeEnteredAs = enteredAs.PersistentID;
+					GSSystem.GameSystem.ChallengeRifts.Outfit(client.Player, game.Challenge);
+				}
 
 				Logger.Debug("Player {0}[PlayerIndex: {1}, PlayerGroupIndex: {2}] connected.", client.Player.Toon.Name, client.Player.PlayerIndex, client.Player.PlayerGroupIndex);
 

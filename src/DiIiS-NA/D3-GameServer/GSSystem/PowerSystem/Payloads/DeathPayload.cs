@@ -444,7 +444,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 
 
-				if (LootAndExp)
+				// A Challenge Rift gives no experience.
+				if (LootAndExp && !rangedPlayer.World.Game.IsChallengeRift)
 				{
 					grantedExp = (int)(grantedExp * rangedPlayer.World.Game.XpModifier);
 
@@ -699,7 +700,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 					if (Target.World.Game.ActiveNephalemProgress <= 650) continue;
 					Target.World.Game.ActiveNephalemKilledMobs = true;
-					if (Target.World.Game.NephalemGreater)
+					if (game.IsChallengeRift)
+						GameSystem.ChallengeRifts.OnProgressFull(game, plr3);
+					else if (Target.World.Game.NephalemGreater)
 					{
 						plr3.InGameClient.SendMessage(new QuestCounterMessage()
 						{
@@ -756,9 +759,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				{
 					// once for the party, beside whoever finished it in this rift (was: at the leader's position, even
 					// from town, and never when the leader had left)
-					StartConversation(Target.World, 366542);
+					StartConversation(Target.World, game.IsChallengeRift ? GameSystem.ChallengeRifts.ConversationBossAlert : 366542);
 					var spot = master?.World == Target.World ? master.Position : Target.Position;
-					Player.SpawnNephalemBoss(Target.World, spot);
+					// A Challenge Rift's guardian is the same every attempt.
+					using (GameSystem.ChallengeRifts.GuardianSeed(game))
+						Player.SpawnNephalemBoss(Target.World, spot);
 				}
 
 				if (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance))
@@ -778,7 +783,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 
 			//Nephalem Rift Boss Killed
-			if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss])
+			if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss] && Target.World.Game.IsChallengeRift)
+				GameSystem.ChallengeRifts.OnGuardianKilled(Target);
+			else if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss])
 			{
 				Target.World.Game.ActiveNephalemKilledBoss = true;
 				// A Greater Rift's clock, Urshi and the way out belong to the rift, not to each player: with two players
@@ -971,8 +978,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								Target.World.SpawnPowerGlobe(Target, player, Target.Position);
 						}
 
-						//loot spawning
-						foreach (var lootSpawnPlayer in Target.GetPlayersInRange(100))
+						//loot spawning (none in a Challenge Rift)
+						foreach (var lootSpawnPlayer in Target.World.Game.IsChallengeRift
+							         ? Enumerable.Empty<Player>()
+							         : Target.GetPlayersInRange(100))
 						{
 							if (FastRandom.Instance.NextDouble() < 0.45)
 								Target.World.SpawnGold(Target, lootSpawnPlayer);

@@ -46,7 +46,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 								game.IsHardcore = args[6].Trim() == "True" ? true : false;
 								game.IsSeasoned = args[8].Trim() == "True" ? true : false;
 								game.SetDifficulty(int.Parse(args[3].Trim()));
-								if (game.GameMode != Game.Mode.Portals)
+								if (game.GameMode != Game.Mode.ChallengeRift)
 									game.SetQuestProgress(int.Parse(args[4].Trim()), int.Parse(args[5].Trim()));
 								if (args.Length > 9)
 									if (int.Parse(args[9].Trim()) > 0) game.EnablePerfTest(int.Parse(args[9].Trim()));

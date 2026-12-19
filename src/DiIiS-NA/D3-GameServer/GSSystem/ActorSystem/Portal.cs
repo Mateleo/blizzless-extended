@@ -1455,7 +1455,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			    GeneratorsSystem.SyntheticTilesets.Through(this, world) is { } wayBack)
 				world.PrevLocation = wayBack;
 
-			if (destination.DestLevelAreaSNO == 288482 && game.ActiveNephalemTimer == false && game.NephalemGreater == false)
+			if (destination.DestLevelAreaSNO == 288482 && game.IsChallengeRift)
+			{
+				// A Challenge Rift has no 15-minute limit: the clock runs against the week's time to beat.
+				if (game.ChallengeRun is { StartTick: < 0 })
+				{
+					GameSystem.ChallengeRifts.OnEnterFloor(game);
+					player.StartConversation(world, GameSystem.ChallengeRifts.ConversationStartBanter);
+				}
+			}
+			else if (destination.DestLevelAreaSNO == 288482 && game.ActiveNephalemTimer == false && game.NephalemGreater == false)
 			{
 				foreach (var plr in game.Players.Values)
 					plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Misc.TimedEventStartedMessage()

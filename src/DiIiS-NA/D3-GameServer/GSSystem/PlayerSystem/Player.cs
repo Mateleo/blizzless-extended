@@ -1681,6 +1681,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is SNODataMessage { Id: (int)Opcodes.ActTransitionRequestMessagge } actTravel) OnActTransitionRequest(actTravel.Field0);
         else if (message is SNODataMessage { Id: (int)Opcodes.GameEndRequestMessageg }) OnGameEndRequest();
         else if (message is SNODataMessage { Id: (int)Opcodes.SummonVanityPet } vanityPet) OnSummonVanityPet(vanityPet.Field0);
+        else if (message is SNODataMessage { Id: (int)Opcodes.ChallengeAcceptMessage } challengeAccept) OnChallengeAccept(challengeAccept.Field0);
         else if (message is BoolDataMessage { Id: (int)Opcodes.RequestSoftPauseStateChangeMessage } softPause) InGameClient.Game.SoftPause(this, softPause.Field0);
         else if (Armory.Consume(message)) { }
         else Logger.Warn("Player {0}: no handler for {1} (opcode {2}).", Toon?.Name, message.GetType().Name, message.Id);
@@ -2064,6 +2065,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     /// <summary>This player just paid their way into the party's Greater Rift and teleports to a member next.</summary>
     public bool RiftTeleportPaid { get; set; }
+
+    /// <summary>In a Challenge Rift game: the hero the player chose (and gets the cache mail), 0 elsewhere.</summary>
+    public ulong ChallengeEnteredAs { get; set; }
 
     private int _travel;
 
@@ -3387,6 +3391,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var pet = Followers.Keys.Select(World.GetActorByGlobalId).OfType<CosmeticPet>().FirstOrDefault();
         if (pet != null) DestroyFollowerById(pet.GlobalID);
         new CosmeticPet(World, this, petActor).EnterWorld(Position);
+    }
+
+    /// <summary>
+    /// The challenge dialog's Ok (opcode 467) names the challenge SNO the server offered with ChallengeStartMessage
+    /// (464); its Cancel only closes the dialog and sends nothing. The 2.8.0 client opens that dialog for no Challenge
+    /// Rift (its mode starts from Game Settings and the hub's obelisk, and the game data has no Challenge SNO), so an
+    /// accept is taken as the obelisk's click: in the Challenge Hub it starts the week's run (#186); anywhere else
+    /// there is nothing to accept.
+    /// </summary>
+    private void OnChallengeAccept(int sno)
+    {
+        var game = World?.Game;
+        if (game is { IsChallengeRift: true } && World.SNO == WorldSno.weekly_challenge_hub &&
+            World.GetActorsBySNO(ActorSno._p2_weeklychallenge_obelisk).FirstOrDefault() is { } obelisk)
+        {
+            Logger.Debug("ChallengeAccept: {0} starts Challenge Rift {1} (sno {2}).", Toon?.Name, game.Challenge.Number, sno);
+            ChallengeRifts.StartRun(this, obelisk);
+            return;
+        }
+        Logger.Debug("ChallengeAccept: {0} has no challenge to accept (sno {1}).", Toon?.Name, sno);
     }
 
     /// <summary>Dismiss a helper (opcode 109): a hireling is sent away, a summoned follower goes away; the cosmetic pet stays.</summary>
@@ -5958,7 +5982,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             OpenWorldBonusAct = -1, //OpenWorldBonusAct
                             SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
                             LootRunOpen =
-                                InGameClient.Game.GameMode == Game.Mode.Portals
+                                InGameClient.Game.GameMode == Game.Mode.ChallengeRift
                                     ? 0
                                     : -1, //LootRunOpen //0 - Великий Портал
                             OpenLootRunLevel = 1, //OpenLootRunLevel
