@@ -43,6 +43,7 @@ public static class Scenarios
         ["full"] = Full,
         ["reveal"] = Reveal,
         ["revealstress"] = RevealStress,
+        ["movestress"] = MoveStressChecks.Run,
         ["questresume"] = QuestResume,
         ["campaignreset"] = CampaignResetChecks.Run,
         ["lastmode"] = LastPlayedModeChecks.Run,
