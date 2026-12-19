@@ -54,6 +54,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public int Param => _change?.Param ?? -1;
 		public int? TransitionTick => _change?.Tick;
 
+		/// <summary>A reset is about to come or rebuilding the world: no rift or Set Dungeon starts meanwhile.</summary>
+		public bool Busy => _change != null || _rebuilding;
+
 		private static void Tell(Player player, string text) =>
 			player.InGameClient?.SendMessage(new BroadcastTextMessage { Field0 = text });
 
@@ -62,8 +65,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (_game.CurrentAct != 3000 || _game.IsChallengeRift || _game.PvP || mode is < Bounty or > GameReset)
 				return "The game can only be reset in Adventure Mode.";
 			if (_game.Players.Count > 1 && _game.Votes.Guide != player) return "Only the party guide can reset the game.";
-			if (_change != null || _rebuilding) return "The game is already being reset.";
+			if (Busy) return "The game is already being reset.";
 			if (_game.NephalemGreater) return "Finish or close the Greater Rift before resetting the game.";
+			if (_game.SetDungeon.InUse) return "Leave the Set Dungeon before resetting the game.";
 			if (_game.RiftOpening || _game.Votes.RiftVoteOpen || _game.CurrentEncounter.Activated)
 				return "The game cannot be reset while a rift or boss encounter is starting.";
 			return null;

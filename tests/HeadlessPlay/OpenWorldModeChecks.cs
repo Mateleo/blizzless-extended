@@ -153,6 +153,9 @@ internal static class OpenWorldModeChecks
         ok &= Scenarios.Expect(Asked(second, OpenWorldModes.GameReset) & Asked(third, OpenWorldModes.GameReset), "490: the others see who started it, and a countdown");
         second.Client.Send(new SimpleMessage(Opcodes.OpenWorldModeChangeAcceptMessage));
         Thread.Sleep(500);
+        guide.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = -1 });
+        Thread.Sleep(500);
+        ok &= Scenarios.Expect(!game.RiftOpening && !game.ActiveNephalemPortal, "490: no rift opens while a reset is pending");
         ok &= Scenarios.Expect(game.Modes.TransitionTick != null, "491: one of two accepts: still waiting for the other");
         third.Client.Send(new SimpleMessage(Opcodes.OpenWorldModeChangeAcceptMessage));
         ok &= Scenarios.Expect(s.Bots.All(Reset) && game.Modes.TransitionTick == null, "491: everyone accepted: the game resets at once");

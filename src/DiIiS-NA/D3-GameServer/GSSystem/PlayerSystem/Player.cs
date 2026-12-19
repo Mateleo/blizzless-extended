@@ -2112,7 +2112,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public void OpenNephalem(GameClient client, RiftStartAcceptedMessage message)
     {
         var game = World.Game;
-        if (game.ActiveNephalemPortal || game.RiftOpening || game.Votes.RiftVoteOpen || game.CurrentAct != 3000 ||
+        if (game.ActiveNephalemPortal || game.RiftOpening || game.Modes.Busy || game.Votes.RiftVoteOpen || game.CurrentAct != 3000 ||
             World.GetActorBySNO(ActorSno._x1_openworld_lootrunobelisk_b) == null) return;
 
         var party = game.Players.Values.ToArray();
