@@ -922,8 +922,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			// Greater Rift trash grants XP and progress, but only the guardian drops loot; a Challenge Rift drops none.
 			if (Context != null && !illusion && !Target.World.Game.InGreaterRift(Target.World))
 			{
-				if (Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
-				    Context.User.Attributes[GameAttributes.Level] == 70) //keys
+				// Keys: not from a monster that has no loot, such as a Set Dungeon's (#185).
+				if (LootAndExp && Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
+				    Context.User.Attributes[GameAttributes.Level] == 70)
 				{
 					switch (Target)
 					{
