@@ -192,7 +192,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 							.SetCompletion((int)DateTime.Now.ToUnixTime())
 							.Build();
 
-					client.Account.GameAccount.Achievements.Add(record);
+					client.Account.GameAccount.Record(record);
 
 					UpdateSnapshot(client, achievementId);
 
@@ -276,7 +276,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 								.SetQuantity32(1)
 								.Build();
 
-						client.Account.GameAccount.AchievementCriteria.Add(record);
+						client.Account.GameAccount.Record(record);
 
 						int critCount = UnserializeBytes(achievement.Criteria).Count;
 						int neededCritCount = _achievements.CriteriaList.Where(c => c.ParentAchievementId == definition.ParentAchievementId).ToList().Count;
@@ -318,7 +318,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 								.SetQuantity32(1)
 								.Build();
 
-							client.Account.GameAccount.AchievementCriteria.Add(record);
+							client.Account.GameAccount.Record(record);
 							DBSessions.SessionSave(achievement);
 						}
 						else
@@ -344,8 +344,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 							{
 								GrantCriteria(client, 74987246353740);
 							}
-							if (alreadycrits != null) client.Account.GameAccount.AchievementCriteria.Remove(alreadycrits);
-							client.Account.GameAccount.AchievementCriteria.Add(newrecord);
+							client.Account.GameAccount.Record(newrecord);
 						}
 					}
 				}
@@ -363,12 +362,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 					if (client.Account.GameAccount.Achievements.Any(a => a.AchievementId == achievementId && a.Completion != -1)) return;
 
 					ulong mainCriteriaId = criteriaId != 0 ? criteriaId : GetMainCriteria(achievementId);
-					var aa = client.Account.GameAccount.AchievementCriteria;
-					D3.Achievements.CriteriaUpdateRecord mainCriteria;
-					lock (client.Account.GameAccount.AchievementCriteria)
-					{
-						mainCriteria = client.Account.GameAccount.AchievementCriteria.FirstOrDefault(c => c.CriteriaId32AndFlags8 == (uint)mainCriteriaId);
-					}
+					var mainCriteria = client.Account.GameAccount.AchievementCriteria.FirstOrDefault(c => c.CriteriaId32AndFlags8 == (uint)mainCriteriaId);
 					if (mainCriteria == null)
 						mainCriteria = D3.Achievements.CriteriaUpdateRecord.CreateBuilder()
 								.SetCriteriaId32AndFlags8((uint)mainCriteriaId)
@@ -410,12 +404,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 						DBSessions.SessionUpdate(achievement);
 					}
 
-					if (client.Account.GameAccount.AchievementCriteria.Contains(mainCriteria))
-						client.Account.GameAccount.AchievementCriteria.Remove(mainCriteria);
-
-					client.Account.GameAccount.AchievementCriteria.Add(
-						mainCriteria.ToBuilder().SetQuantity32(newQuantity).Build()
-					);
+					client.Account.GameAccount.Record(mainCriteria.ToBuilder().SetQuantity32(newQuantity).Build());
 					var ach_data = _achievements.AchievementList.Single(a => a.Id == achievementId);
 					if (!ach_data.HasSupersedingAchievementId/* || client.Account.GameAccount.Achievements.Where(a => a.AchievementId == ach_data.SupersedingAchievementId && a.Completion > 0).Count() > 0*/)
 						UpdateSnapshot(client, 0, (ulong)mainCriteria.CriteriaId32AndFlags8, newQuantity);
