@@ -35,6 +35,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			((HearthPortal)World.Game.GetHearthPortal()).ReturnWorld = World.SNO;
 			((HearthPortal)World.Game.GetHearthPortal()).ReturnPosition = User.Position;
 
+			// Leaving a Set Dungeon is for good: the portal leads back to where its totem stands.
+			if (User is Player player && GameSystem.SetDungeonRun.In(World)?.HomeOf(player) is { } home)
+			{
+				((HearthPortal)World.Game.GetHearthPortal()).ReturnWorld = home.World;
+				((HearthPortal)World.Game.GetHearthPortal()).ReturnPosition = home.Position;
+				GameSystem.SetDungeonEntry.Tell(player, "Sets_Generic_TownPortal");
+			}
+
 			Vector3D exCheckpoint = User.CheckPointPosition;
 
 			((Player)User).InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(MessageSystem.Opcodes.LoadingWarping));

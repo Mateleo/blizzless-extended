@@ -1642,6 +1642,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is BoolDataMessage { Id: (int)Opcodes.RiftVoteContinueMessage } riftContinue) InGameClient.Game.Votes.ContinueRift(this, riftContinue.Field0);
         else if (message is SimpleMessage { Id: (int)Opcodes.RiftVoteCancelMessage }) InGameClient.Game.Votes.CancelRift(this);
         else if (message is BoolDataMessage { Id: (int)Opcodes.RiftPaymentAcceptedMessage } riftPayment) InGameClient.Game.Votes.PayRift(this, riftPayment.Field0);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonAcceptMessage }) InGameClient.Game.SetDungeon.Accept(this);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonJoinAcceptedMessage }) InGameClient.Game.SetDungeon.Answer(this, true);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonJoinDeclinedMessage }) InGameClient.Game.SetDungeon.Answer(this, false);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonVoteContinueMessage }) InGameClient.Game.SetDungeon.Continue(this, true);
+        else if (message is SimpleMessage { Id: (int)Opcodes.SetDungeonVoteCancelMessage }) InGameClient.Game.SetDungeon.Continue(this, false);
         else if (message is PlayerIndexMessage { Id: (int)Opcodes.TryVoteKick } tryKick) InGameClient.Game.Votes.TryKick(this, tryKick.PlayerIndex);
         else if (message is VoteKickMessage { Id: (int)Opcodes.StartVoteKick } startKick) InGameClient.Game.Votes.StartKick(this, startKick.PlayerIndexToKick, startKick.Message);
         else if (message is BoolDataMessage { Id: (int)Opcodes.ClientVoteKickVote } kickVote) InGameClient.Game.Votes.VoteKick(this, kickVote.Field0);
@@ -1730,6 +1735,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         // A Greater Rift belongs to those who paid for it. Paying turns the banner off, but still brings this player in.
         var game = World.Game;
         if (game.InGreaterRift(target.World) && game.Votes.AskRiftPayment(this, null, playerIndex)) return;
+        if (SetDungeonRun.In(target.World) is { } run && !run.Has(this)) return; // a Set Dungeon belongs to those who accepted
         if (!Attributes[GameAttributes.Banner_Usable] && !RiftTeleportPaid) return;
         RiftTeleportPaid = false;
 
@@ -6526,9 +6532,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                             TickTimer.WaitSeconds(World.Game, 10.0f)));
                         }
 
+                        var before = Attributes[GameAttributes.Hitpoints_Cur];
                         Attributes[GameAttributes.Hitpoints_Cur] = Math.Min(
                             Attributes[GameAttributes.Hitpoints_Cur] + quantity,
                             Attributes[GameAttributes.Hitpoints_Max_Total]);
+                        SetDungeonRun.OnLife(this, Attributes[GameAttributes.Hitpoints_Cur] - before);
 
                         Attributes.BroadcastChangedIfRevealed();
                         InGameClient.SendMessage(new FloatingNumberMessage
@@ -6542,6 +6550,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     break;
                 }
             default:
+                SetDungeonRun.OnLife(this, quantity);
                 Attributes[GameAttributes.Hitpoints_Cur] = Math.Max(
                     Attributes[GameAttributes.Hitpoints_Cur] + quantity,
                     0);
@@ -6650,6 +6659,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (SkillSet.HasPassive(205398) && Attributes[GameAttributes.Hitpoints_Cur] <
             Attributes[GameAttributes.Hitpoints_Max_Total] * 0.35f) //Relentless (Barbarian)
             amount *= 0.25f;
+        SetDungeonRun.OnSpend(this, amount);
         ModifyResourceAttribute(PrimaryResourceID, -amount);
     }
 

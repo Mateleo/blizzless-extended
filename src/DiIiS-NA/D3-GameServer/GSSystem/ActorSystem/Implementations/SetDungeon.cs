@@ -3,7 +3,9 @@ using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
@@ -37,6 +39,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
         ActorSno._p6_setdung_totem_necro_plague,
         ActorSno._p6_setdung_totem_necro_saint
     )]
+    /// <summary>The totem outside a Set Dungeon (#185).</summary>
     public sealed class SetDungeon : Gizmo
     {
         public bool PlrNear = false;
@@ -50,30 +53,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
         public override void OnTargeted(Player player, TargetMessage message)
         {
+            if (GameSystem.SetDungeons.ByTotem(SNO) is not { } dungeon) return;
             this.PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_portalopen);
-
-            foreach (var plr in World.Game.Players.Values)
-            {
-                plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Dungeon.SetDungeonJoinMessage()
-                {
-                    PlayerIndex = player.PlayerIndex,
-                    LabelDescription = 1,
-                    LabelTitle = 1
-                });
-                /*
-                plr.InGameClient.SendMessage(new DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter.RiftJoinMessage()
-                {
-                    PlayerIndex = player.PlayerIndex,
-                    RiftStartServerTime = this.World.Game.TickCounter,
-                    RiftTier = 1
-                });
-                //*/
-            }
+            World.Game.SetDungeon.Offer(player, dungeon);
         }
 
         protected override bool OnReveal(Player player)
         {
-            // TODO: check that player has set
             if (!base.OnReveal(player))
                 return false;
             
@@ -114,4 +100,43 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			catch { }
 		}
 	}
+
+    /// <summary>The Tome of Set Dungeons in the Royal Quarters: says where the dungeon of the reader's set is (#185).</summary>
+    [HandledSNO(ActorSno._p4_setdung_clue_pedestal)]
+    public sealed class SetDungeonTome : Gizmo
+    {
+        public SetDungeonTome(World world, ActorSno sno, TagMap tags) : base(world, sno, tags) { }
+
+        public override void OnTargeted(Player player, TargetMessage message) =>
+            GameSystem.SetDungeonEntry.Tell(player, GameSystem.SetDungeons.WornBy(player) is { } dungeon ? $"Sets_{dungeon.Key}_Clue_Delivered" : "Sets_Generic_NoSet");
+    }
+
+    /// <summary>The way out of a Set Dungeon that is over, back to where each player came from (#185).</summary>
+    [HandledSNO(ActorSno._p4_setdung_portal_dynamicreturn)]
+    public sealed class SetDungeonReturnPortal : Gizmo
+    {
+        public SetDungeonReturnPortal(World world, ActorSno sno, TagMap tags) : base(world, sno, tags)
+        {
+            Attributes[GameAttributes.MinimapActive] = true;
+        }
+
+        protected override bool OnReveal(Player player)
+        {
+            if (!base.OnReveal(player)) return false;
+            if (GameSystem.SetDungeonRun.In(World)?.HomeOf(player) is { } home)
+                player.InGameClient.SendMessage(new PortalSpecifierMessage
+                {
+                    ActorID = DynamicID(player),
+                    Destination = new ResolvedPortalDestination
+                    {
+                        WorldSNO = (int)home.World,
+                        DestLevelAreaSNO = World.Game.GetWorldIfLoaded(home.World)?.NavSceneAt(home.Position)?.Specification.SNOLevelAreas[0] ?? -1,
+                        StartingPointActorTag = -1
+                    }
+                });
+            return true;
+        }
+
+        public override void OnTargeted(Player player, TargetMessage message) => GameSystem.SetDungeonRun.In(World)?.SendHome(player);
+    }
 }

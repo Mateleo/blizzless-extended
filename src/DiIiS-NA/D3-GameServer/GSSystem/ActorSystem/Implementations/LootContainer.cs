@@ -92,7 +92,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					World.SpawnItem(this, plr, 725082635);
 			}
 
-			if (haveDrop)
+			if (!GameSystem.SetDungeonRun.OnChest(player) && haveDrop)
 			{
 				var dropRates = World.Game.IsHardcore ? LootManager.GetSeasonalDropRates((int)Quality, Program.MAX_LEVEL) : LootManager.GetDropRates((int)Quality, Program.MAX_LEVEL);
 				foreach (var rate in dropRates)

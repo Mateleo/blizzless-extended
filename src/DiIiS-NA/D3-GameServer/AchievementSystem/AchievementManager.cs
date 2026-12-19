@@ -143,6 +143,14 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 			return a;
 		}
 
+		/// <summary>The criteria of these achievements that ask for the same deed as another achievement (its first criterion).</summary>
+		public static List<ulong> SameDeedCriteria(ulong achievementId, params ulong[] parents)
+		{
+			if (GetCriterias(achievementId).FirstOrDefault() is not { } own) return new List<ulong>();
+			return _achievements.CriteriaList.Where(c => parents.Contains(c.ParentAchievementId) &&
+				c.AdvanceEvent.Id == own.AdvanceEvent.Id && c.AdvanceEvent.Comparand == own.AdvanceEvent.Comparand).Select(c => c.CriteriaId).ToList();
+		}
+
 		public static void GrantAchievement(BattleClient client, ulong achievementId)
 		{
 			Task.Run(() =>
@@ -272,6 +280,9 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 
 						int critCount = UnserializeBytes(achievement.Criteria).Count;
 						int neededCritCount = _achievements.CriteriaList.Where(c => c.ParentAchievementId == definition.ParentAchievementId).ToList().Count;
+						// "Any of these", "eight of these": fewer may do.
+						if (GetAchievementById(definition.ParentAchievementId) is { MinimumCriteria: > 0 } parent)
+							neededCritCount = Math.Min(neededCritCount, (int)parent.MinimumCriteria);
 
 						if (critCount >= neededCritCount)
 						{

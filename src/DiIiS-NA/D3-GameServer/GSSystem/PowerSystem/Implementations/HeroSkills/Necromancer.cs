@@ -1857,6 +1857,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     RevivedTemp.Brain.Activate();
                     RevivedTemp.PlayEffectGroup(RuneSelect(464739, 464900, 464872, 464954, 464859, 464746));
                     ((Player) User).Revived.Add(RevivedTemp);
+                    GameSystem.SetDungeonRun.OnRevive(User);
                     Resurrected = true;
                     RevivedTemp.Attributes[GameAttributes.Team_Override] = 1;
                     RevivedTemp.Attributes.BroadcastChangedIfRevealed();

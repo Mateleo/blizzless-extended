@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter
 {
-    [Message(new[] { Opcodes.EncounterInviteStateMessage, Opcodes.RiftInviteStateMessage })]
+    [Message(new[] { Opcodes.EncounterInviteStateMessage, Opcodes.RiftInviteStateMessage, Opcodes.SetDungegonEncounterInviteState })]
     public class EncounterInviteStateMessage : GameMessage
     {
         public byte AcceptedPlayers;

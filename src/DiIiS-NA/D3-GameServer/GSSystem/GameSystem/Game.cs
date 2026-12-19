@@ -90,6 +90,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public bool RiftOpening;
 		/// <summary>The party's rift invitation, kick vote and guide.</summary>
 		public PartyVotes Votes { get; }
+		public SetDungeonEntry SetDungeon { get; }
 		public bool ActiveNephalemTimer = false;
 		public float ActiveNephalemProgress = 0f;
 		public bool ActiveNephalemKilledMobs = false;
@@ -471,6 +472,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			GameId = gameId;
 			Votes = new PartyVotes(this);
+			SetDungeon = new SetDungeonEntry(this);
 			_lastObjectId = (uint)gameId * 100000;
 			Empty = true;
 			Players = new ConcurrentDictionary<GameClient, Player>();
@@ -637,6 +639,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						GlobalPvPTimer?.Update(_tickCounter);
 						LockdownTimer?.Update(_tickCounter);
 						QuestTimer?.Update(_tickCounter);
+						SetDungeon.Update();
 					}
 				}
 

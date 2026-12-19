@@ -163,13 +163,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			SyntheticTilesets.Layout synthetic = null;
 			if (SyntheticTilesets.IsTileset(worldSNO))
 				world.worldData.DynamicWorld = true;
-			// Adventure Mode's Gardens of Hope tiers have no layout data: built from their scenes' grid (#161).
-			var gardenTier = GardensOfHopeTiers.Scenes(worldSNO);
-			if (gardenTier != null)
-				world.worldData.SceneParams = gardenTier;
+			// Adventure Mode's Gardens of Hope tiers (#161) and the Set Dungeons (#185) have no layout data: built from
+			// their scenes' grid.
+			var fixedPlan = GardensOfHopeTiers.Scenes(worldSNO) ?? SetDungeonLayouts.Scenes(worldSNO);
+			if (fixedPlan != null)
+				world.worldData.SceneParams = fixedPlan;
 
 			//445736 - p4_forest_snow_icecave_01
-			if (world.worldData.DynamicWorld && !worldSNO.IsNotDynamicWorld() && gardenTier == null) //Gardens of Hope - 2 lvl is NOT random
+			if (world.worldData.DynamicWorld && !worldSNO.IsNotDynamicWorld() && fixedPlan == null) //Gardens of Hope - 2 lvl is NOT random
 			{
 				if (!GameServerConfig.Instance.DRLGemu)
 					Logger.Warn("DRLG-Emu is Disabled.");
@@ -495,7 +496,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			try
 			{
-				if (!world.IsPvP)
+				if (!world.IsPvP && GameSystem.SetDungeons.ByWorld(worldSNO) == null) // a Set Dungeon is filled by its run
 				{
 					var actorsBefore = world.Actors.Count;
 					LoadLevelAreas(levelAreas, world);
