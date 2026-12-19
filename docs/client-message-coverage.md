@@ -307,7 +307,9 @@ Read from the client's handlers. A totem opens its dungeon to a hero who wears t
 
 What the player reads inside are the dungeon's own quests (kills, two objectives, timer, mastery), whose counts come
 from the game data, and lines of the `MessagesSetDungeons` string list. The totems' positions, the sets and the
-achievements come from the game data too. Which monsters stand where, the objectives' rules beyond their count and text,
+achievements come from the game data too, except for three Necromancer totems and the Tome of Set Dungeons, whose
+levels are missing from it (they stand outside New Tristram, by the Crusader's), and Spirit of Arachyr's, which the server
+puts at its place in the Dahlgur Oasis. Which monsters stand where, the objectives' rules beyond their count and text,
 and the length of the time limit (5 minutes here) are not in it. The basic tier needs its kills and one
 objective; mastery every monster and both objectives within the time.
 

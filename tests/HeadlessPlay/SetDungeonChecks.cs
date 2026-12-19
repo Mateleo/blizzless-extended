@@ -57,10 +57,42 @@ internal static class SetDungeonChecks
                 $"{dungeon.Key}: {run.Monsters.Count}/{dungeon.TotalKills} monsters, {elites}/{dungeon.Elites} elites, basic {dungeon.BasicKills}, nearest {nearest:0}, {strangers} strangers; {goals} ({built}+{clock.ElapsedMilliseconds - built} ms)");
             s.Game.RemoveWorld(world);
         }
+        // The game data places most totems, the server those whose level is not in it. These worlds always have theirs.
+        var entrances = new[] { "Cru_Thorns", "Necro_Blood", "Necro_Bone", "Necro_Plague" };
+        foreach (var (sno, from, keys) in new[]
+                 {
+                     (WorldSno.x1_tristram_adventure_mode_hub, new Vector3D(390, 341, 0), entrances),
+                     (WorldSno.trout_town, new Vector3D(2970, 2861, 0), entrances.Concat(new[] { "Monk_Storms", "Wiz_Rasha" }).ToArray()),
+                     (WorldSno.caout_town, null, new[] { "Cru_Roland", "DH_Ess", "WD_Spider", "Wiz_Firebird" })
+                 })
+        {
+            var world = s.Game.PrepareWorldAsync(sno).GetAwaiter().GetResult();
+            var totems = world.Actors.Values.Where(a => a is SetDungeon or SetDungeonTome).ToArray();
+            var floor = from == null ? null : Walkable(world, from);
+            ok &= Expect(keys.All(k => totems.Count(t => SetDungeons.ByTotem(t.SNO)?.Key == k) == 1) && (from == null || totems.Any(t => t is SetDungeonTome)) &&
+                    totems.All(t => floor == null || floor.Contains(CellOf(t.Position))),
+                $"a hero can walk to the totems of {string.Join(", ", keys)} in {sno} ({string.Join("; ", totems.Select(t => $"{t.SNO} {t.Position.X:0},{t.Position.Y:0}"))})");
+        }
         ok &= Expect(SetDungeons.All.All(d => AchievementManager.GetAchievementById(d.Completed) != null && AchievementManager.GetAchievementById(d.Mastered) != null &&
                 AchievementManager.SameDeedCriteria(d.Completed, CompleteAny).Count == 1 && AchievementManager.SameDeedCriteria(d.Mastered, MasterAny, Conquest).Count == 2),
             "every dungeon has its two achievements, a place in the season journey and in the conquest");
         return ok;
+    }
+
+    static (int, int) CellOf(Vector3D at) => ((int)(at.X / 2.5f), (int)(at.Y / 2.5f));
+
+    /// <summary>The cells one can walk to from a place, up to 1500 away.</summary>
+    static HashSet<(int X, int Y)> Walkable(DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Vector3D from)
+    {
+        var seen = new HashSet<(int X, int Y)> { CellOf(from) };
+        var next = new Queue<(int X, int Y)>(seen);
+        while (next.TryDequeue(out var c))
+            foreach (var n in new[] { (X: c.X + 1, c.Y), (X: c.X - 1, c.Y), (c.X, Y: c.Y + 1), (c.X, Y: c.Y - 1) })
+            {
+                var at = new Vector3D((n.X + 0.5f) * 2.5f, (n.Y + 0.5f) * 2.5f, 0);
+                if (PowerMath.Distance2D(at, from) < 1500f && !float.IsNaN(world.GetZForLocation(at, float.NaN)) && seen.Add(n)) next.Enqueue(n);
+            }
+        return seen;
     }
 
     #endregion
