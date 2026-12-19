@@ -833,6 +833,28 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(join3 != null && party.Members.Count == 3,
             $"ChannelOwnerService.JoinChannel joins 3rd member (members={party.Members.Count})");
 
+        // Public game search (#205): the leader sets D3.Party.SearchForPublicGame.Params, then a remove_reason, then
+        // clears it with an empty value. Sent on as an empty message, a member's client took it for a new search by
+        // the leader, waited for it forever and refused its own Join Game later with 300005.
+        void SetSearch(VariantV1.Builder value) => chanSvc.UpdateChannelState(updateCtrl, UpdateChannelStateRequest.CreateBuilder()
+            .SetStateChange(bgs.protocol.channel.v1.ChannelState.CreateBuilder()
+                .AddAttribute(AttributeV1.CreateBuilder().SetName("D3.Party.SearchForPublicGame.Params").SetValue(value)))
+            .Build(), _ => { });
+        bgs.protocol.Attribute LastSearch() => guest.Notifications.Select(n => n.Message).OfType<UpdateChannelStateNotification>()
+            .LastOrDefault()?.StateChange.AttributeList.FirstOrDefault(a => a.Name == "D3.Party.SearchForPublicGame.Params");
+        guest.ClearNotifications();
+        SetSearch(VariantV1.CreateBuilder().SetMessageValue(D3.PartyMessage.SearchForPublicGameParams.CreateBuilder().SetStartTime(1).Build().ToByteString()));
+        ok &= Scenarios.Expect(LastSearch() is { Value.HasMessageValue: true } searching &&
+            D3.PartyMessage.SearchForPublicGameParams.ParseFrom(searching.Value.MessageValue).StartTime == 1, "the leader's public game search reaches the members");
+        SetSearch(VariantV1.CreateBuilder());
+        ok &= Scenarios.Expect(LastSearch() is { Value.HasMessageValue: false }, "clearing it reaches the members as an empty value, not an empty search");
+        guest.ClearNotifications();
+        chanSvc.UpdateChannelState(updateCtrl, UpdateChannelStateRequest.CreateBuilder()
+            .SetStateChange(bgs.protocol.channel.v1.ChannelState.CreateBuilder().AddAttribute(AttributeV1.CreateBuilder()
+                .SetName("D3.Party.JoinPermission").SetValue(VariantV1.CreateBuilder().SetIntValue(3))))
+            .Build(), _ => { });
+        ok &= Scenarios.Expect(LastSearch() is { Value.HasMessageValue: false }, "and stays empty in the party state sent with later changes");
+
         // Party chat SendMessage (normal + empty-attribute safety).
         guest.ClearNotifications();
         var msgCtrl = Ctrl(host);

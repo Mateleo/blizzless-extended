@@ -158,7 +158,7 @@ Calls marked `real` were made by real clients; the rest are known to the client'
 | report.ReportService SendReport / SubmitReport | Report player | `ReportService` (new; stored in `reports`) | works | bgssocial |
 | channel.ChannelOwner CreateChannel / JoinChannel / ListChannels / GetChannelInfo | party creation, join | `ChannelOwnerService` | works | real 27 CreateChannel; party; bgsparty |
 | ChannelOwner SubscribeChannel | chat channel | `ChannelOwnerService` | works | code |
-| channel.Channel UpdateChannelState | Game Settings in a party (mode, act, quest, difficulty, privacy) | `ChannelService` | works: Resume uses the hero's save; a chosen quest is kept | real 248 calls; bgsparty |
+| channel.Channel UpdateChannelState | Game Settings in a party (mode, act, quest, difficulty, privacy) | `ChannelService` | works: Resume uses the hero's save; a chosen quest is kept; the leader's cleared `D3.Party.SearchForPublicGame.Params` reaches members empty, else their Join Game fails with 300005 (#205) | real 248 calls; bgsparty |
 | Channel UpdateMemberState | party member state, Promote to leader | `ChannelService` | works | real 32 calls; bgsparty |
 | Channel RemoveMember | Leave party, Kick | `ChannelService` | works | real 13 calls; bgsparty; party |
 | Channel SendMessage | party chat | `ChannelService` / `Channel.SendMessage` | works | real 1; bgsparty |
