@@ -391,6 +391,7 @@ internal static class SetDungeonChecks
         ok &= Expect(Ask(), "a cancelled vote can be asked again");
         Send(yes, Opcodes.SetDungeonJoinAcceptedMessage);
         ok &= Expect(Declined(owner, Bit(no)) && GotId(owner, Opcodes.SetDungeonCanceledMessage) && Nobody(), "no answer is a decline, and no answer to \"continue?\" a no");
+        ok &= Expect(GotId(owner, Opcodes.RiftCanceledMessage) && GotId(yes, Opcodes.RiftCanceledMessage), "and it closes the \"continue?\" window, which 308 leaves up (325)");
         (SetDungeonEntry.AnswerTime, SetDungeonEntry.ContinueTime) = (answer, carryOn);
 
         ok &= Expect(Ask(), "and again");
