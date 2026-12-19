@@ -63,14 +63,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public static ChallengeRiftWeek At(DateTime utc) => new((int)Math.Floor((utc - Epoch).TotalDays / 7) + 1);
 		public static ChallengeRiftWeek ForNumber(int number) => new(number);
-		public static ChallengeRiftWeek Current => At(DateTime.UtcNow);
+		public static ChallengeRiftWeek Current => At(UtcNow());
+		/// <summary>The clock that picks the week (the checks move it to play every build).</summary>
+		public static Func<DateTime> UtcNow = () => DateTime.UtcNow;
 	}
 
 	/// <summary>One run of a Challenge Rift game: started at the obelisk, timed from the first step into the rift.</summary>
 	public sealed class ChallengeRun
 	{
 		public WorldSno Floor;
-		public int StartTick = -1;
+		/// <summary>The game tick of the first step into the rift, null before it.</summary>
+		public int? StartTick;
 		public bool Finished;
 		public int CompletionMs;
 		public bool BeatTarget;
@@ -376,7 +379,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// <summary>The first player stepped into the floor: the clock starts.</summary>
 		public static void OnEnterFloor(Game game)
 		{
-			if (game.ChallengeRun is not { StartTick: < 0 } run) return;
+			if (game.ChallengeRun is not { StartTick: null } run) return;
 			run.StartTick = game.TickCounter;
 			game.ActiveNephalemTimer = true;
 			foreach (var plr in game.Players.Values)
@@ -421,7 +424,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (game.ChallengeRun is not { Finished: false } run) return;
 			var week = game.Challenge;
 			run.Finished = true;
-			var ticks = run.StartTick < 0 ? 0 : game.TickCounter - run.StartTick;
+			var ticks = game.TickCounter - (run.StartTick ?? game.TickCounter);
 			// 60 game ticks a second (UpdateFrequency 50 ms, TickRate 3)
 			run.CompletionMs = (int)(ticks * game.UpdateFrequency / game.TickRate);
 			run.BeatTarget = run.CompletionMs <= week.Build.TargetMs;
@@ -446,6 +449,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					snoQuest = QuestSno, snoLevelArea = RiftLevelArea, StepID = 3, TaskIndex = 0, Checked = 1, Counter = 1
 				});
 				Quest(plr, 10);
+				plr.InGameClient.SendMessage(new SNODataMessage(Opcodes.TimedEventResetMessage) { Field0 = 0x0005D6EA });
 				plr.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.RiftEndScreenInfoBlobMessage)
 				{
 					Data = D3.GameMessage.RiftEndScreenInfo.CreateBuilder()

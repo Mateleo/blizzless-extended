@@ -71,9 +71,24 @@ internal static class ChallengeRiftChecks
             if (!Scenarios.Expect(s.WaitUntil(() => game.ActiveNephalemPortal && game.ChallengeRun != null &&
                     p.World.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal).Any(a => a.Visible), TimeSpan.FromSeconds(60)),
                     "the obelisk opens the challenge portal")) return false;
+            // A slow clear first: a victory screen, but no cache.
+            if (!Attempt(s, bot, gate, 0, out _, out _, out var slowEnd, slow: true)) return false;
+            ok &= Scenarios.Expect(slowEnd.ChallengeRiftRewardState == 0 && Mails(hero.PersistentID) == 0 &&
+                                   hero.GameAccount.DBGameAccount.ChallengeRewardEarned != week.Number &&
+                                   hero.GameAccount.DBGameAccount.ChallengeTried == week.Number,
+                $"a clear slower than the time to beat earns nothing (state {slowEnd.ChallengeRiftRewardState})");
+            if (!BackToHub(s, bot)) return false;
+            var slowRun = game.ChallengeRun;
+            bot.Use(-1, obelisk);
+            if (!Scenarios.Expect(s.WaitUntil(() => game.ChallengeRun != slowRun && game.ActiveNephalemPortal &&
+                    p.World.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal).Any(a => a.Visible), TimeSpan.FromSeconds(60)),
+                    "the obelisk starts another run")) return false;
             var first = Attempt(s, bot, gate, 1, out var firstLayout, out var firstGuardian, out var firstEnd);
             ok &= first;
             if (!first) return false;
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(string.Join("\n", firstLayout) + firstGuardian)))[..16];
+            Log.Info($"   challenge {week.Number} layout {hash} (the same in every process that week)");
             ok &= Scenarios.Expect(firstEnd.ChallengeRiftRewardState == 1, $"first clear under the time to beat earns the cache (state {firstEnd.ChallengeRiftRewardState})");
             var mails = Mails(hero.PersistentID);
             ok &= Scenarios.Expect(mails == 1 && hero.GameAccount.DBGameAccount.ChallengeRewardEarned == week.Number &&
@@ -82,10 +97,7 @@ internal static class ChallengeRiftChecks
             ok &= Scenarios.Expect(p.ExperienceNext == xp && p.Level == 70, "a Challenge Rift gives no experience");
 
             // Back to the hub and again, through the challenge dialog's accept (467) this time.
-            var back = p.World.GetActorsBySNO(ActorSno._p6_weekly_challenge_return_portal).OfType<Portal>().FirstOrDefault();
-            if (!Scenarios.Expect(back != null && s.WaitUntil(() => back.TryGetDynamicID(p, out _), Wait), "a way back to the hub opened")) return false;
-            bot.Use(-1, back);
-            if (!Scenarios.Expect(s.WaitUntil(() => bot.InWorld && p.World.SNO == WorldSno.weekly_challenge_hub, Wait), "the way back leads to the hub")) return false;
+            if (!BackToHub(s, bot)) return false;
             var run = game.ChallengeRun;
             bot.Client.Send(new SNODataMessage(Opcodes.ChallengeAcceptMessage) { Field0 = -1 });
             if (!Scenarios.Expect(s.WaitUntil(() => game.ChallengeRun != run && game.ActiveNephalemPortal &&
@@ -125,6 +137,8 @@ internal static class ChallengeRiftChecks
                                Items(hero.PersistentID).SequenceEqual(realItems),
             $"{realName} keeps level {after.Level}, class and items after the challenge");
 
+        ok &= OtherWeeks(o, toons, week);
+
         // Anywhere else the accept has nothing to start.
         using (var s = new Session(o, toons, act: 3000))
         {
@@ -134,6 +148,39 @@ internal static class ChallengeRiftChecks
             ok &= Scenarios.Expect(s.Bot0.Client.Connected && !s.Game.ActiveNephalemPortal && s.Game.ChallengeRun == null,
                 "outside a Challenge Rift the accept (467) is ignored");
         }
+        return ok;
+    }
+
+    /// <summary>Every other week's build can be played: the hero joins in its gear, and the obelisk opens its rift.</summary>
+    static bool OtherWeeks(Options o, List<Toon> toons, ChallengeRiftWeek week)
+    {
+        var ok = true;
+        try
+        {
+            for (var n = week.Number + 1; n < week.Number + ChallengeRifts.Builds.Length; n++)
+            {
+                var other = ChallengeRiftWeek.ForNumber(n);
+                ChallengeRiftWeek.UtcNow = () => other.StartUtc.AddHours(1);
+                using var s = new Session(o, toons, mode: Game.Mode.ChallengeRift);
+                s.JoinAll(TimeSpan.FromSeconds(90));
+                var bot = s.Bot0;
+                var p = bot.Player;
+                var build = other.Build;
+                var worn = p.Inventory.GetEquippedItems().Select(i => i.GBHandle.GBID).OrderBy(g => g).ToArray();
+                var wanted = build.Items.Select(i => StringHashHelper.HashItemName(i.Item)).OrderBy(g => g).ToArray();
+                ok &= Scenarios.Expect(p.Toon.Class == build.Class && worn.SequenceEqual(wanted) &&
+                                       build.Skills.All(sk => p.SkillSet.HasSkillWithRune(sk.Skill, sk.Rune)) && build.Passives.All(p.SkillSet.HasPassive),
+                    $"challenge {n}: {build.Class} {p.Toon.Name} joins with {worn.Length}/{wanted.Length} items, its skills and passives");
+                var obelisk = p.World.GetActorsBySNO(ActorSno._p2_weeklychallenge_obelisk).First();
+                s.WaitUntil(() => obelisk.TryGetDynamicID(p, out _), Wait);
+                bot.Use(-1, obelisk);
+                s.WaitUntil(() => s.Game.ActiveNephalemPortal && p.World.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal).Any(a => a.Visible),
+                    TimeSpan.FromSeconds(60));
+                ok &= RiftPartyChecks.Enter(s, bot, ActorSno._x1_openworld_challenge_rifts_portal, $"challenge {n}") &&
+                      Scenarios.Expect(p.World.SNO == build.Floor && p.World.Monsters.Any(), $"challenge {n}: {p.World.SNO} has {p.World.Monsters.Count()} monsters");
+            }
+        }
+        finally { ChallengeRiftWeek.UtcNow = () => DateTime.UtcNow; }
         return ok;
     }
 
@@ -206,26 +253,26 @@ internal static class ChallengeRiftChecks
     /// One run from the portal: the clock starts on entry, the floor is cleared, the guardian dies and the victory
     /// screen carries the challenge's number, cache and time to beat.
     /// </summary>
-    static bool Attempt(Session s, Bot bot, object gate, int n, out string[] layout, out ActorSno guardian, out RiftEndScreenInfo end)
+    static bool Attempt(Session s, Bot bot, object gate, int n, out string[] layout, out ActorSno guardian, out RiftEndScreenInfo end,
+        bool slow = false)
     {
-        var label = $"challenge attempt {n}";
+        var label = slow ? "slow challenge attempt" : $"challenge attempt {n}";
         var game = s.Game;
         var week = game.Challenge;
         layout = Array.Empty<string>();
         guardian = ActorSno.__NONE;
         end = null;
         var p = bot.Player;
-        var hub = p.World;
         var mark = bot.Client.MarkInbox();
         if (!RiftPartyChecks.Enter(s, bot, ActorSno._x1_openworld_challenge_rifts_portal, label)) return false;
         var rift = p.World;
         var ok = Scenarios.Expect(rift.SNO == week.Build.Floor, $"{label}: the floor is {rift.SNO}");
         layout = Layout(rift);
-        ok &= Scenarios.Expect(s.WaitUntil(() => game.ChallengeRun.StartTick >= 0 &&
+        ok &= Scenarios.Expect(s.WaitUntil(() => game.ChallengeRun.StartTick != null &&
                 bot.Client.MessagesAfter(mark).OfType<TimedEventStartedMessage>().Any(), Wait) && game.TiredRiftTimer == null,
             $"{label}: the clock starts on entry, with no 15-minute limit");
-        var dead = rift.Monsters.Count(m => m.Dead);
         game.ActiveNephalemProgress = 600;
+        if (slow) game.ChallengeRun.StartTick -= week.Build.TargetMs * 60 / 1000; // the time to beat has passed
         RiftPartyChecks.KillUntil(s, rift, () => game.ActiveNephalemKilledMobs, m => !m.Attributes[GameAttributes.Is_Loot_Run_Boss]);
         Monster boss = null;
         if (!Scenarios.Expect(s.WaitUntil(() => (boss = rift.Monsters.FirstOrDefault(m => !m.Dead && m.Attributes[GameAttributes.Is_Loot_Run_Boss])) != null, Wait),
@@ -239,15 +286,23 @@ internal static class ChallengeRiftChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => (info = bot.Client.MessagesAfter(mark).OfType<GenericBlobMessage>()
                 .Where(m => m.Id == (int)Opcodes.RiftEndScreenInfoBlobMessage).Select(m => RiftEndScreenInfo.ParseFrom(m.Data)).LastOrDefault()) != null, Wait) &&
             info.ChallengeRiftNumber == week.Number && info.ChallengeRiftRewardGbid == ChallengeRifts.RewardBagGbid &&
-            info.ChallengeRiftTimeToBeatMs == week.Build.TargetMs && info.Success && info.CompletionTimeMs > 0 &&
-            info.CompletionTimeMs < week.Build.TargetMs && game.ChallengeRun.Finished,
+            info.ChallengeRiftTimeToBeatMs == week.Build.TargetMs && info.Success != slow && info.CompletionTimeMs > 0 &&
+            (info.CompletionTimeMs <= week.Build.TargetMs) != slow && game.ChallengeRun.Finished,
             $"{label}: the victory screen shows challenge {info?.ChallengeRiftNumber}, {info?.CompletionTimeMs} ms against {info?.ChallengeRiftTimeToBeatMs}");
         end = info ?? RiftEndScreenInfo.DefaultInstance;
         Thread.Sleep(300);
         var bossDrops = p.GroundItems.Values.Count(i => i.ItemDefinition.ItemLevel == 70);
         ok &= Scenarios.Expect(bossDrops == 0, $"{label}: the guardian dropped no gear ({bossDrops})");
-        _ = hub;
         return ok;
+    }
+
+    static bool BackToHub(Session s, Bot bot)
+    {
+        var p = bot.Player;
+        var back = p.World.GetActorsBySNO(ActorSno._p6_weekly_challenge_return_portal).OfType<Portal>().FirstOrDefault();
+        if (!Scenarios.Expect(back != null && s.WaitUntil(() => back.TryGetDynamicID(p, out _), Wait), "a way back to the hub opened")) return false;
+        bot.Use(-1, back);
+        return Scenarios.Expect(s.WaitUntil(() => bot.InWorld && p.World.SNO == WorldSno.weekly_challenge_hub, Wait), "the way back leads to the hub");
     }
 
     /// <summary>The floor's scenes and monsters, in order, positions rounded.</summary>

@@ -497,7 +497,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 					if (rangedPlayer.Toon.Class == ToonClass.WitchDoctor)
 					{
-						if (Context.User.Attributes[GameAttributes.Team_Override] == 1)
+						if (Context?.User.Attributes[GameAttributes.Team_Override] == 1)
 							rangedPlayer.AddAchievementCounter(74987243307564, 1);
 					}
 
@@ -915,7 +915,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 			}
 
-			// Greater Rift trash grants XP and progress, but only the guardian drops loot.
+			// Greater Rift trash grants XP and progress, but only the guardian drops loot; a Challenge Rift drops none.
 			if (Context != null && !illusion && !Target.World.Game.InGreaterRift(Target.World))
 			{
 				if (Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
@@ -978,10 +978,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								Target.World.SpawnPowerGlobe(Target, player, Target.Position);
 						}
 
-						//loot spawning (none in a Challenge Rift)
-						foreach (var lootSpawnPlayer in Target.World.Game.IsChallengeRift
-							         ? Enumerable.Empty<Player>()
-							         : Target.GetPlayersInRange(100))
+						//loot spawning
+						foreach (var lootSpawnPlayer in Target.GetPlayersInRange(100))
 						{
 							if (FastRandom.Instance.NextDouble() < 0.45)
 								Target.World.SpawnGold(Target, lootSpawnPlayer);
