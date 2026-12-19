@@ -1078,8 +1078,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						joinedPlayer.InGameClient.OpenWorldDefined = true;
 						ShowOpenWorld(joinedPlayer);
 
+						// Only the first player starts the open-world quest. Advancing it for every joiner cycled it round
+						// (2 -> 1 -> -1 -> 2), so the third player re-ran its start: the crypt portals were drawn again
+						// and the bosses spawned twice (#205).
 						CurrentQuest = 0x0004C46D;
-						QuestManager.Advance();
+						if (CurrentStep == -1) QuestManager.Advance();
 
 						ShowOpenWorldHud(joinedPlayer);
 					}

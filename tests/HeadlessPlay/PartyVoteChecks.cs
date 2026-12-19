@@ -159,6 +159,16 @@ internal static class PartyVoteChecks
         void Start(Bot bot, int index, string why) => bot.Client.Send(new VoteKickMessage(Opcodes.StartVoteKick)
             { PlayerIndexToKick = index, PlayerIndexInitiating = bot.Player.PlayerIndex, Message = why });
 
+        // Adventure Mode with four players (#205): only the first one starts the open-world quest. Before, every join
+        // advanced it, the third one ran its start again and drew the crypt portals a second time.
+        ok &= Scenarios.Expect(game.CurrentQuest == 312429 && game.CurrentStep == 2 && !game.QuestManager.Quests[312429].Completed,
+            $"four players in, the open-world quest was started once and still runs (step {game.CurrentStep}, completed {game.QuestManager.Quests[312429].Completed})");
+        var crypt = game.GetWorld(WorldSno.trout_town).Portals
+            .Where(p => p.Destination?.DestLevelAreaSNO is 154588 or 145182).DistinctBy(p => p.Position).ToList();
+        int real = crypt.Count(p => p.Destination.DestLevelAreaSNO == 154588);
+        ok &= Scenarios.Expect(crypt.Count > 0 && real == Math.Max(0, crypt.Count - 3),
+            $"the crypt portals were drawn once: {real} of {crypt.Count} still lead to the crypt");
+
         // Party guide: the first player in, until they promote someone.
         long Hero(Bot bot) => (long)bot.Toon.PersistentID;
         bool GuideTold(Bot bot, Bot guide) => Got(bot, m => m is GameSyncedDataMessage g && g.SyncedData.PartyGuideHeroId == Hero(guide) && g.SyncedData.Act == 3000);
