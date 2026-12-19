@@ -84,6 +84,14 @@ public static class DataDump
             }
             return true;
         }
+        if (Environment.GetEnvironmentVariable("ITEMSETS") == "1")
+        {
+            // Every item set, with its pieces: what a set's SNO (ItemTable.SNOSet) stands for.
+            foreach (var set in DiIiS_NA.GameServer.GSSystem.ItemsSystem.ItemGenerator.Items.Values
+                         .Where(i => i.SNOSet != -1).GroupBy(i => i.SNOSet).OrderBy(g => g.Key))
+                Console.WriteLine($"ITEMSET {set.Key} pieces={set.Count()} {string.Join(" ", set.Select(i => i.Name))}");
+            return true;
+        }
         var group = Enum.Parse<SNOGroup>(Environment.GetEnvironmentVariable("ASSET_GROUP") ?? "Scene", true);
         var match = new Regex(Environment.GetEnvironmentVariable("ASSET_MATCH") ?? ".", RegexOptions.IgnoreCase);
         foreach (var (id, asset) in MPQStorage.Data.Assets[group].OrderBy(kv => kv.Value.Name))
@@ -108,6 +116,7 @@ public static class DataDump
                     extra += $"\n    mod sub={m.SNOSubTreasureClass} pct={m.Percentage} quality={m.GBIdQualityClass} cond={m.SNOCondition} item={m.ItemSpecifier?.ItemGBId} i0={m.I0} i1={m.I1} i2={m.I2} i3={m.I3} i5={m.I5} i6={m.I6}";
             }
             Console.WriteLine($"ASSET {id} {asset.Name}{extra}");
+            if (Environment.GetEnvironmentVariable("ASSET_FULL") == "1") { Dump("", asset.Data, 1); continue; }
             if (asset.Data is DiIiS_NA.Core.MPQ.FileFormats.Quest quest)
             {
                 Console.WriteLine($"  type {quest.QuestType} world {quest.WorldSNO} mode {quest.QuestMode}");
@@ -125,5 +134,30 @@ public static class DataDump
                     Console.WriteLine($"  tile type {t.TileType} {Scene(t.SNOScene)}");
         }
         return true;
+    }
+
+    /// <summary>ASSET_FULL=1: every field of the parsed file, defaults (0, -1, empty) left out.</summary>
+    static void Dump(string name, object? value, int depth)
+    {
+        var pad = new string(' ', depth * 2);
+        switch (value)
+        {
+            case null or "" or 0 or -1 or 0f or false: return;
+            case DiIiS_NA.GameServer.Core.Types.SNO.SNOHandle h:
+                if (h.Id > 0) Console.WriteLine($"{pad}{name}={h.Group}:{h.Id}:{(h.IsValid ? h.Name : "?")}");
+                return;
+            case string or ValueType:
+                Console.WriteLine($"{pad}{name}={value}");
+                return;
+            case System.Collections.IEnumerable list when depth < 12:
+                var i = 0;
+                foreach (var e in list) Dump($"{name}[{i++}]", e, depth);
+                return;
+        }
+        if (depth >= 12) return;
+        Console.WriteLine($"{pad}{name}:");
+        foreach (var p in value.GetType().GetProperties())
+            if (p.GetIndexParameters().Length == 0 && p.Name != "Header") try { Dump(p.Name, p.GetValue(value), depth + 1); } catch { }
+        foreach (var f in value.GetType().GetFields()) if (!f.IsStatic) Dump(f.Name, f.GetValue(value), depth + 1);
     }
 }

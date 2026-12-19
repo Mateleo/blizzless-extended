@@ -47,6 +47,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		/// </summary>
 		bool StartsOpen()
 		{
+			// Old Tristram's exit gate: only the campaign's quest opens it. In Adventure Mode it cut the Old Ruins waypoint
+			// off from two Set Dungeon totems (#185).
+			if (SNO == ActorSno._trout_oldtristram_exit_gate && World.Game.CurrentAct == 3000) return true;
 			if (Tags?.ContainsKey(MarkerKeys.OpenQuestRange) == true) return false;
 			if (SNO is ActorSno._x1_westm_door_gate or ActorSno._x1_westm_door_gate_soul
 			    or ActorSno._x1_fortress_crystal_prison_shield or ActorSno._p43_ad_westm_door_giant_lowering) return true;

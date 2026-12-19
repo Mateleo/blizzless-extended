@@ -148,6 +148,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			}
 
 			if (power is not ChanneledSkill) Implementations.MagicWeapon.OnCast(power);
+			GameSystem.SetDungeonRun.OnCast(user, power.PowerSNO);
 			_StartScript(power);
 			return true;
 		}

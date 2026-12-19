@@ -860,6 +860,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				Target.World.BuffManager.GetFirstBuff<SquirtsBuff>(Target)?.OnHealthDamage();
 			CombatMeter.Record(MeterHit, TotalDamage, oldHp, newHp);
 			Target.Attributes.BroadcastChangedIfRevealed();
+			GameSystem.SetDungeonRun.OnHit(this);
 
 			//thorns
 			//not working for some reason

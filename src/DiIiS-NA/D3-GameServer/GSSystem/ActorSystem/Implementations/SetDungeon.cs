@@ -3,7 +3,11 @@ using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
@@ -37,9 +41,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
         ActorSno._p6_setdung_totem_necro_plague,
         ActorSno._p6_setdung_totem_necro_saint
     )]
+    /// <summary>
+    /// The totem outside a Set Dungeon (#185): a ghost from afar, a statue up close, and it opens for a hero in the set.
+    /// The client gives it nothing to click; the portal inside it is what takes the hero in.
+    /// </summary>
     public sealed class SetDungeon : Gizmo
     {
-        public bool PlrNear = false;
+        private readonly HashSet<Player> _near = new();
+        private SetDungeonPortal _portal;
+        private bool _open;
+
         public SetDungeon(World world, ActorSno sno, TagMap tags)
             : base(world, sno, tags)
         {
@@ -48,70 +59,132 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
             Attributes.BroadcastChangedIfRevealed();
         }
 
+        protected override bool OnReveal(Player player)
+        {
+            if (!base.OnReveal(player))
+                return false;
+
+            this.PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_idle_shimmer);
+            return true;
+        }
+
+        // Runs for every player who moves nearby. The animations are the ones its actor tags name for each occasion.
+        public override void OnPlayerApproaching(Player player)
+        {
+            if (World == null || GameSystem.SetDungeons.ByTotem(SNO) is not { } dungeon) return;
+            _near.RemoveWhere(p => p.World != World);
+            var (wasNear, wasOpen) = (_near.Count > 0, _open);
+            var near = player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale;
+            if (near) _near.Add(player);
+            else _near.Remove(player);
+
+            if (near && GameSystem.SetDungeons.Wears(player, dungeon))
+            {
+                if (_portal?.World != World)
+                {
+                    _portal = new SetDungeonPortal(World, dungeon.Portal, new TagMap());
+                    _portal.EnterWorld(Position);
+                }
+                _portal.Reveal(player);
+            }
+            else _portal?.Unreveal(player);
+
+            _open = _near.Any(p => GameSystem.SetDungeons.Wears(p, dungeon));
+            if (_open && !wasOpen) PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_portalopen);
+            else if (_near.Count > 0 && (!wasNear || wasOpen && !_open)) PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_idle_shimmertoopaque);
+            else if (_near.Count == 0 && wasNear) PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_fadein);
+        }
+    }
+
+    /// <summary>The way into a Set Dungeon, open in its totem to those who wear the set (#185).</summary>
+    [HandledSNO(
+        ActorSno._p4_setdung_portal_barb_kings,
+        ActorSno._p4_setdung_portal_barb_might,
+        ActorSno._p4_setdung_portal_barb_raekor,
+        ActorSno._p4_setdung_portal_barb_wastes,
+        ActorSno._p4_setdung_portal_cru_akkhan,
+        ActorSno._p4_setdung_portal_cru_roland,
+        ActorSno._p4_setdung_portal_cru_seeker,
+        ActorSno._p4_setdung_portal_cru_thorns,
+        ActorSno._p4_setdung_portal_dh_ess,
+        ActorSno._p4_setdung_portal_dh_mar,
+        ActorSno._p4_setdung_portal_dh_nat,
+        ActorSno._p4_setdung_portal_dh_shadow,
+        ActorSno._p4_setdung_portal_monk_innas,
+        ActorSno._p4_setdung_portal_monk_storms,
+        ActorSno._p4_setdung_portal_monk_sunwuko,
+        ActorSno._p4_setdung_portal_monk_uliana,
+        ActorSno._p4_setdung_portal_wd_haunt,
+        ActorSno._p4_setdung_portal_wd_jade,
+        ActorSno._p4_setdung_portal_wd_spider,
+        ActorSno._p4_setdung_portal_wd_tooth,
+        ActorSno._p4_setdung_portal_wiz_firebird,
+        ActorSno._p4_setdung_portal_wiz_opus,
+        ActorSno._p4_setdung_portal_wiz_rasha,
+        ActorSno._p4_setdung_portal_wiz_vyr,
+        ActorSno._p6_setdung_portal_necro_blood,
+        ActorSno._p6_setdung_portal_necro_bone,
+        ActorSno._p6_setdung_portal_necro_plague,
+        ActorSno._p6_setdung_portal_necro_saint
+    )]
+    public sealed class SetDungeonPortal : Gizmo
+    {
+        public SetDungeonPortal(World world, ActorSno sno, TagMap tags) : base(world, sno, tags) { }
+
+        protected override bool OnReveal(Player player)
+        {
+            if (GameSystem.SetDungeons.ByPortal(SNO) is not { } dungeon || !GameSystem.SetDungeons.Wears(player, dungeon) || !base.OnReveal(player)) return false;
+            // Without a destination the client takes it for a closed portal.
+            player.InGameClient.SendMessage(new PortalSpecifierMessage
+            {
+                ActorID = DynamicID(player),
+                Destination = new ResolvedPortalDestination { WorldSNO = (int)dungeon.World, DestLevelAreaSNO = dungeon.LevelArea, StartingPointActorTag = -1 }
+            });
+            return true;
+        }
+
         public override void OnTargeted(Player player, TargetMessage message)
         {
-            this.PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_portalopen);
+            if (GameSystem.SetDungeons.ByPortal(SNO) is { } dungeon) World.Game.SetDungeon.Offer(player, dungeon);
+        }
+    }
 
-            foreach (var plr in World.Game.Players.Values)
-            {
-                plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Dungeon.SetDungeonJoinMessage()
-                {
-                    PlayerIndex = player.PlayerIndex,
-                    LabelDescription = 1,
-                    LabelTitle = 1
-                });
-                /*
-                plr.InGameClient.SendMessage(new DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter.RiftJoinMessage()
-                {
-                    PlayerIndex = player.PlayerIndex,
-                    RiftStartServerTime = this.World.Game.TickCounter,
-                    RiftTier = 1
-                });
-                //*/
-            }
+    /// <summary>The Tome of Set Dungeons in the Royal Quarters: says where the dungeon of the reader's set is (#185).</summary>
+    [HandledSNO(ActorSno._p4_setdung_clue_pedestal)]
+    public sealed class SetDungeonTome : Gizmo
+    {
+        public SetDungeonTome(World world, ActorSno sno, TagMap tags) : base(world, sno, tags) { }
+
+        public override void OnTargeted(Player player, TargetMessage message) =>
+            GameSystem.SetDungeonEntry.Tell(player, GameSystem.SetDungeons.WornBy(player) is { } dungeon ? $"Sets_{dungeon.Key}_Clue_Delivered" : "Sets_Generic_NoSet");
+    }
+
+    /// <summary>The way out of a Set Dungeon that is over, back to where each player came from (#185).</summary>
+    [HandledSNO(ActorSno._p4_setdung_portal_dynamicreturn)]
+    public sealed class SetDungeonReturnPortal : Gizmo
+    {
+        public SetDungeonReturnPortal(World world, ActorSno sno, TagMap tags) : base(world, sno, tags)
+        {
+            Attributes[GameAttributes.MinimapActive] = true;
         }
 
         protected override bool OnReveal(Player player)
         {
-            // TODO: check that player has set
-            if (!base.OnReveal(player))
-                return false;
-            
-            this.PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_idle_shimmer);
+            if (!base.OnReveal(player)) return false;
+            if (GameSystem.SetDungeonRun.In(World)?.HomeOf(player) is { } home)
+                player.InGameClient.SendMessage(new PortalSpecifierMessage
+                {
+                    ActorID = DynamicID(player),
+                    Destination = new ResolvedPortalDestination
+                    {
+                        WorldSNO = (int)home.World,
+                        DestLevelAreaSNO = World.Game.GetWorldIfLoaded(home.World)?.NavSceneAt(home.Position)?.Specification.SNOLevelAreas[0] ?? -1,
+                        StartingPointActorTag = -1
+                    }
+                });
             return true;
         }
-		/*
-					+		[0]	{EmoteIdle = 449254}	DiIiS_NA.GameServer.Core.Types.TagMap.TagMapEntry - Idle
-					+		[1]	{426720 = 449255}	DiIiS_NA.GameServer.Core.Types.TagMap.TagMapEntry - Near Player
-					+		[2]	{71200 = 447875}	DiIiS_NA.GameServer.Core.Types.TagMap.TagMapEntry - 
-					+		[3]	{411664 = 447873}	DiIiS_NA.GameServer.Core.Types.TagMap.TagMapEntry - - USE
-					+		[4]	{IdleDefault = 447876}	DiIiS_NA.GameServer.Core.Types.TagMap.TagMapEntry - Idle Near Player
-					+		[5]	{86016 = 447868}	DiIiS_NA.GameServer.Core.Types.TagMap.TagMapEntry - Away Player
-					+		[6]	{411669 = 449674}	DiIiS_NA.GameServer.Core.Types.TagMap.TagMapEntry - Use
 
-				 */
-		public override void OnPlayerApproaching(Player player)
-		{
-			try
-			{
-                if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale)// * this.Scale)
-                {
-                    if (!PlrNear)
-                    {
-                        PlrNear = true;
-                        this.PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_idle_shimmertoopaque);
-                    }
-                }
-                else
-                {
-                    if (PlrNear)
-                    {
-                        PlrNear = false;
-                        this.PlayAnimation(5, AnimationSno.p4_setdung_portal_neph_rc_fadein);
-                    }
-                }
-			}
-			catch { }
-		}
-	}
+        public override void OnTargeted(Player player, TargetMessage message) => GameSystem.SetDungeonRun.In(World)?.SendHome(player);
+    }
 }

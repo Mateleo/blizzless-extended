@@ -95,6 +95,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					playerTarget.World.BuffManager.AddBuff(playerTarget, playerTarget, new NearDeathExperienceCooldownBuff());
 					return;
 				}
+				if (GameSystem.SetDungeonRun.OnFatal(playerTarget)) return;
 			}
 			if (Target is Hireling hireling)
 			{
@@ -165,6 +166,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (Context?.User is Player plr) //Hitpoints_On_Kill
 				if (plr.Attributes[GameAttributes.Hitpoints_On_Kill] > 0)
 					plr.AddHP(plr.Attributes[GameAttributes.Hitpoints_On_Kill]);
+
+			GameSystem.SetDungeonRun.OnDeath(Target, Context);
 
 			// HACK: add to hackish list thats used to defer deleting actor and filter it from powers targetting
 			if (!(Target is Boss))
@@ -919,8 +922,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			// Greater Rift trash grants XP and progress, but only the guardian drops loot; a Challenge Rift drops none.
 			if (Context != null && !illusion && !Target.World.Game.InGreaterRift(Target.World))
 			{
-				if (Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
-				    Context.User.Attributes[GameAttributes.Level] == 70) //keys
+				// Keys: not from a monster that has no loot, such as a Set Dungeon's (#185).
+				if (LootAndExp && Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
+				    Context.User.Attributes[GameAttributes.Level] == 70)
 				{
 					switch (Target)
 					{

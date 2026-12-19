@@ -63,7 +63,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			buff.Init();
 
-			return _AddBuff(buff);
+			if (!_AddBuff(buff)) return false;
+			GameSystem.SetDungeonRun.OnEffect(user, target, buff.PowerSNO);
+			return true;
 		}
 		public void RemoveStackFromBuff(Actor target, PowerBuff buff)
 		{
