@@ -46,7 +46,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			//Logger.Debug("CryptPortals event started");
 			var portals = world.GetPortalsByLevelArea(154588);
 			if (portals.Count == 0) return;
-			foreach (var dest in PortalDests)
+			foreach (var dest in PortalDests.Take(portals.Count)) // some layouts have fewer than three
 			{
 				var randomPortal = portals.PickRandom();
 				randomPortal.Destination = dest;
