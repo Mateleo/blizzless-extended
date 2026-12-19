@@ -38,6 +38,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public string Asset => (Necro ? "p6_SetDung_" : "p4_SetDung_") + Key;
 		public WorldSno World => Enum.Parse<WorldSno>(Asset, true);
 		public ActorSno Totem => Enum.Parse<ActorSno>((Necro ? "_p6_setdung_totem_" : "_p4_setdung_totem_") + Key, true);
+		/// <summary>Opens in the totem for a hero in the set: it, not the totem, is what the client lets one click.</summary>
+		public ActorSno Portal => Enum.Parse<ActorSno>((Necro ? "_p6_setdung_portal_" : "_p4_setdung_portal_") + Key, true);
 		public int LevelArea => SetDungeons.FindAsset(SNOGroup.LevelArea, Asset);
 
 		/// <summary>The client finds a dungeon's title and description by the hash of its string label.</summary>
@@ -81,6 +83,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			((Quest)MPQStorage.Data.Assets[SNOGroup.Quest][quest].Data).QuestSteps.First(s => s.ID == step).StepObjectiveSets;
 
 		public static SetDungeonInfo ByWorld(WorldSno world) => Worlds.Value.GetValueOrDefault(world);
+		public static SetDungeonInfo ByPortal(ActorSno portal) => Portals.Value.GetValueOrDefault(portal);
 		public static SetDungeonInfo ByTotem(ActorSno totem) => Totems.Value.GetValueOrDefault(totem);
 
 		/// <summary>The dungeon of the set the player wears six pieces of, if any.</summary>
@@ -267,6 +270,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private static bool IsAncient(ActorSno sno) => sno is ActorSno._barbarian_calloftheancients_1 or ActorSno._barbarian_calloftheancients_2 or ActorSno._barbarian_calloftheancients_3;
 
 		private static readonly Lazy<Dictionary<WorldSno, SetDungeonInfo>> Worlds = new(() => All.ToDictionary(d => d.World));
+		private static readonly Lazy<Dictionary<ActorSno, SetDungeonInfo>> Portals = new(() => All.ToDictionary(d => d.Portal));
 		private static readonly Lazy<Dictionary<ActorSno, SetDungeonInfo>> Totems = new(() => All.ToDictionary(d => d.Totem));
 	}
 }

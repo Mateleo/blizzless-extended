@@ -18,6 +18,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
@@ -151,12 +152,22 @@ internal static class SetDungeonChecks
 
     static Func<GameMessage, bool> Text(string label) => m => m is DisplayGameTextMessage t && t.Message == "MessagesSetDungeons:" + label;
 
+    /// <summary>The portal a totem opens for a hero in its set who stands by it; the client can click that, not the totem.</summary>
+    static Actor Open(Session s, Bot bot, Actor totem)
+    {
+        lock (Lock(s.Game)) totem.OnPlayerApproaching(bot.Player);
+        var portal = totem.World.Actors.Values.OfType<SetDungeonPortal>().FirstOrDefault(p => PowerMath.Distance2D(p.Position, totem.Position) < 1f);
+        return portal != null && s.WaitUntil(() => portal.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(2)) ? portal : null;
+    }
+
     /// <summary>Through the totem and its window into the dungeon.</summary>
     static SetDungeonRun Enter(Session s, Bot bot, SetDungeonInfo dungeon, Actor totem)
     {
         s.WaitUntil(() => totem.TryGetDynamicID(bot.Player, out _), Wait);
+        var portal = Open(s, bot, totem);
+        if (portal == null) return null;
         var mark = bot.Client.MarkInbox();
-        bot.Use(-1, totem);
+        bot.Use(-1, portal);
         if (!s.WaitUntil(() => bot.Client.MessagesAfter(mark).Any(m => m.Id == (int)Opcodes.SetDungeonStartMessage), Wait)) return null;
         bot.Client.Send(new SimpleMessage(Opcodes.SetDungeonAcceptMessage));
         s.WaitUntil(() => bot.Player.World?.SNO == dungeon.World && bot.InWorld, TimeSpan.FromSeconds(20));
@@ -193,11 +204,10 @@ internal static class SetDungeonChecks
         bool Has(Func<GameMessage, bool> which) => bot.Client.MessagesAfter(mark).Any(which);
         bool Got(Func<GameMessage, bool> which) => s.WaitUntil(() => Has(which), Wait);
 
-        // Without the set: neither the tome nor the totem has anything to say.
+        // Without the set: the tome has nothing to say and the totem stays closed.
         Mark();
         bot.Use(-1, tome);
-        bot.Use(-1, totem);
-        var ok = Expect(Got(Text("Sets_Generic_NoSet")) && Got(Text("Sets_Generic_NoAdmit")) && !Has(m => m is SetDungeonJoinMessage), "without six pieces of the set, the tome and the totem turn the hero away");
+        var ok = Expect(Got(Text("Sets_Generic_NoSet")) && Open(s, bot, totem) == null, "without six pieces of the set, the tome turns the hero away and the totem opens no portal");
         bot.Client.Send(new SimpleMessage(Opcodes.SetDungeonAcceptMessage));
         Thread.Sleep(300);
         ok &= Expect(game.SetDungeon.Run == null && player.World == town, "Accept without an offer does nothing");
@@ -206,9 +216,11 @@ internal static class SetDungeonChecks
         Mark();
         bot.Use(-1, tome);
         ok &= Expect(Got(Text("Sets_Barb_Kings_Clue_Delivered")), "the tome tells where the set's dungeon is");
-        bot.Use(-1, totem);
+        var gate = Open(s, bot, totem);
+        if (!Expect(gate != null && Got(m => m is PortalSpecifierMessage p && p.Destination.WorldSNO == (int)dungeon.World), "the totem opens a portal to the dungeon for them")) return false;
+        bot.Use(-1, gate);
         ok &= Expect(Got(m => m is SetDungeonJoinMessage { Id: (int)Opcodes.SetDungeonStartMessage } d && d.LabelTitle == dungeon.Label && d.LabelDescription == dungeon.Label && d.PlayerIndex == player.PlayerIndex),
-            "the totem opens the dungeon's window (468)");
+            "the portal opens the dungeon's window (468)");
         ok &= Expect(player.World == town, "nothing starts before Accept");
         Mark();
         bot.Client.Send(new SimpleMessage(Opcodes.SetDungeonAcceptMessage));
@@ -352,7 +364,7 @@ internal static class SetDungeonChecks
         bool Ask()
         {
             Mark();
-            owner.Use(-1, totem);
+            owner.Use(-1, Open(s, owner, totem));
             if (!GotId(owner, Opcodes.SetDungeonStartMessage)) return false;
             Send(owner, Opcodes.SetDungeonAcceptMessage);
             return new[] { yes, no }.All(b => Got(b, m => m is SetDungeonJoinMessage { Id: (int)Opcodes.SetDungeonJoinMessage } j && j.PlayerIndex == owner.Player.PlayerIndex && j.LabelTitle == dungeon.Label));
