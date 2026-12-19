@@ -109,8 +109,10 @@ internal static class PartyVoteChecks
         leader.Client.Send(new BoolDataMessage(Opcodes.RiftVoteContinueMessage));
         ok &= Scenarios.Expect(s.WaitUntil(() => leader.Toon.GameAccount.BigPortalKey == 0 && yes.Toon.GameAccount.BigPortalKey == 0, TimeSpan.FromSeconds(15)) &&
             no.Toon.GameAccount.BigPortalKey == 1, "Continue opens the Greater Rift and charges the two who accepted");
-        ok &= Scenarios.Expect(yes.Player.EmpoweredRift && !leader.Player.EmpoweredRift && gold - yes.Player.Inventory.GetGoldAmount() == cost,
-            $"the member who ticked Empower paid for it ({gold - yes.Player.Inventory.GetGoldAmount()} of {cost} gold), the leader did not");
+        // Each keystone is spent before that hero's gold, in one tick action: under the game's lock that action is over (#207).
+        lock (RiftPartyChecks.UpdateLock.GetValue(game)!)
+            ok &= Scenarios.Expect(yes.Player.EmpoweredRift && !leader.Player.EmpoweredRift && gold - yes.Player.Inventory.GetGoldAmount() == cost,
+                $"the member who ticked Empower paid for it ({gold - yes.Player.Inventory.GetGoldAmount()} of {cost} gold), the leader did not");
         if (!RiftPartyChecks.Enter(s, yes, ActorSno._x1_openworld_tiered_rifts_portal, "party vote")) return false;
 
         // The one who declined changes their mind: the portal asks for a keystone, and lets them in once paid.

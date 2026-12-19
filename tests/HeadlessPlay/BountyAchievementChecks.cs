@@ -38,6 +38,9 @@ internal static class BountyAchievementChecks
         for (var done = 1; done <= 5; done++)
         {
             var reports = HostSetup.Backend.Received.Count;
+            // The profile snapshot and the game thread enumerate these lists while achievement tasks record on others (#207).
+            IEnumerator<D3.Achievements.AchievementUpdateRecord> achievements = account.Achievements.GetEnumerator();
+            IEnumerator<D3.Achievements.CriteriaUpdateRecord> criteria = account.AchievementCriteria.GetEnumerator();
             bounties[done - 1].Complete();
             var counted = $"uoacce|{account.PersistentID}/{BountyCounter}/1/-1/";
             var granted = $"gcrit|{account.PersistentID}/{BountyCriteria}";
@@ -55,6 +58,7 @@ internal static class BountyAchievementChecks
                                                            (Earned(account, a) || Quantity(account, counters[a].CriteriaId) == n)) &&
                                             Quantity(account, BountyCriteria) == n, TimeSpan.FromSeconds(10));
             ok &= Scenarios.Expect(settled, $"after {done} bounties: {Describe(account, counters)}; criteria {BountyCriteria} = {Quantity(account, BountyCriteria)}");
+            ok &= Scenarios.Expect(Enumerates(achievements) && Enumerates(criteria), $"bounty {done} was recorded without breaking a reader of the lists");
         }
 
         // The next login rebuilds the records from the database.
@@ -68,20 +72,25 @@ internal static class BountyAchievementChecks
         return ok;
     }
 
+    static bool Enumerates<T>(IEnumerator<T> reader)
+    {
+        try { while (reader.MoveNext()) { } return true; }
+        catch (InvalidOperationException) { return false; }
+    }
+
     static bool Earned(GameAccount account, ulong achievement)
     {
-        lock (account.Achievements) return account.Achievements.Any(a => a.AchievementId == achievement && a.Completion != -1);
+        return account.Achievements.Any(a => a.AchievementId == achievement && a.Completion != -1);
     }
 
     static long Quantity(GameAccount account, ulong criteria)
     {
-        lock (account.AchievementCriteria)
-            return account.AchievementCriteria.Where(c => c.CriteriaId32AndFlags8 == (uint)criteria).Select(c => (long)c.Quantity32).DefaultIfEmpty(-1).Max();
+        return account.AchievementCriteria.Where(c => c.CriteriaId32AndFlags8 == (uint)criteria).Select(c => (long)c.Quantity32).DefaultIfEmpty(-1).Max();
     }
 
     static int Records(GameAccount account, ulong criteria)
     {
-        lock (account.AchievementCriteria) return account.AchievementCriteria.Count(c => c.CriteriaId32AndFlags8 == (uint)criteria);
+        return account.AchievementCriteria.Count(c => c.CriteriaId32AndFlags8 == (uint)criteria);
     }
 
     static string Describe(GameAccount account, Dictionary<ulong, D3.AchievementsStaticData.StaticCriteriaDefinition> counters) =>
