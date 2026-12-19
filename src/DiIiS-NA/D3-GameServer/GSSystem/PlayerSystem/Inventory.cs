@@ -1268,15 +1268,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			var Item = GetItemByDynId(_owner, (uint)msg.Field0);
 			if (Item == null) return;
+			// The client is told the affix the item rolled in the enchanted slot (Item.ClientAffixGbids), so it names that
+			// one when the enchanted property is enchanted again (#202).
+			var toReroll = msg.GBIDAffixToReroll;
+			var enchantedGbid = Item.Attributes[GameAttributes.EnchantedAffixNew];
+			if (enchantedGbid != -1 && toReroll == Item.Attributes[GameAttributes.EnchantedAffixOld])
+				toReroll = enchantedGbid;
 			foreach (var aff in Item.AffixList)
-				if (aff.AffixGbid != msg.GBIDAffixToReroll)
+				if (aff.AffixGbid != toReroll)
 					ListWithoutNo.Add(aff);
 				else
 					ReloadAffix = aff;
 
 			if (ReloadAffix == null) return;
 			// As on live, once a property was enchanted only that one can be enchanted again (#202).
-			var enchantedGbid = Item.Attributes[GameAttributes.EnchantedAffixNew];
 			if (enchantedGbid != -1 && enchantedGbid != ReloadAffix.AffixGbid)
 			{
 				Logger.Warn("Mystic: {0} was enchanted on {1}, refusing to enchant {2}.", enchantedGbid, Item.ItemDefinition.Name, ReloadAffix.AffixGbid);
@@ -1556,7 +1561,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				{
 					ActorID = itemId,
 					Field1 = (item.Unidentified ? 0x00000002 : 0x00000001),
-					aAffixGBIDs = item.AffixList.Select(a => a.AffixGbid).ToArray(),
+					aAffixGBIDs = item.ClientAffixGbids(),
 				});
 				item.Attributes.BroadcastChangedIfRevealed();
 				// Inventory reloads from the database on every world change, so the reroll must be saved (#18).

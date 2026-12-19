@@ -147,6 +147,8 @@ internal static class CraftingChecks
         Affix Target(Item item) => item.AffixList.FirstOrDefault(a => a.Definition != null && !a.Definition.Name.ToLower().Contains("socket") && Keys(a.Definition).Any() &&
             (item.Attributes[GameAttributes.EnchantedAffixNew] == -1 || item.Attributes[GameAttributes.EnchantedAffixNew] == a.AffixGbid) &&
             Keys(a.Definition).All(k => item.AffixList.Where(o => o != a && o.Definition != null).All(o => !Keys(o.Definition).Contains(k)) && Value(item, k) != 0));
+        // the affix the client names: it is told the one the item rolled in the enchanted slot (#202)
+        int Named(Item item, Affix affix) => item.ClientAffixGbids()[item.AffixList.IndexOf(affix)];
         // what the client was told about the item's attributes since mark
         IEnumerable<NetAttributeKeyValue> Told(GameMessage mark, uint item) => bot.Client.MessagesAfter(mark).SelectMany(m => m switch
         {
@@ -186,7 +188,7 @@ internal static class CraftingChecks
             var slot = item.AffixList.IndexOf(target);
             var oldBefore = item.Attributes[GameAttributes.EnchantedAffixOld];
             var mark = bot.Client.MarkInbox();
-            bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)id, GBIDAffixToReroll = target.AffixGbid });
+            bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)id, GBIDAffixToReroll = Named(item, target) });
             // The Mystic offers the old property (-1) and new ones; the player picks one by its index (346, #183).
             var offer = Offer(bot, mark, id);
             var count = offer?.EnchantAffixChoicesCount ?? 0;
@@ -234,6 +236,12 @@ internal static class CraftingChecks
                 $"the client is told the enchant (old {item.Attributes[GameAttributes.EnchantedAffixOld]}, want {wantOld}; new {item.Attributes[GameAttributes.EnchantedAffixNew]}, want {offered[pick]}; " +
                 $"seed {item.Attributes[GameAttributes.EnchantedAffixSeed]}, want {seed}; told {told}: " +
                 string.Join(" ", Told(mark, id).Where(kv => kv.Attribute.Id is >= 423 and <= 426).Select(kv => $"{kv.Attribute.Id}={kv.Int}")) + $", {Told(mark, id).Count()} values in all)");
+            // The client is told the property the item rolled in the enchanted slot: it rolls it from the item's seed, then
+            // replaces it with the enchant (told the new one, the tooltip added both rolls up).
+            var affixMessage = bot.Client.WaitFor<AffixMessage>(m => m.ActorID == id && bot.Client.MessagesAfter(mark).Contains(m), TimeSpan.FromSeconds(3));
+            ok &= Scenarios.Expect(affixMessage != null && affixMessage.aAffixGBIDs.Length == item.AffixList.Count && affixMessage.aAffixGBIDs[slot] == wantOld
+                && affixMessage.aAffixGBIDs.Where((g, i) => i != slot).SequenceEqual(item.AffixList.Where((a, i) => i != slot).Select(a => a.AffixGbid)),
+                $"the client is told the affix list with the old property {wantOld} in slot {slot} ({(affixMessage == null ? "none" : string.Join(", ", affixMessage.aAffixGBIDs))})");
             // another property of an enchanted item can't be enchanted
             var other = item.AffixList.FirstOrDefault(a => a.Definition != null && a.AffixGbid != offered[pick]);
             if (other != null)
@@ -265,7 +273,7 @@ internal static class CraftingChecks
             var uses = kept.Attributes[GameAttributes.EnchantedAffixCount];
             var gold = inv.GetGoldAmount();
             var mark = bot.Client.MarkInbox();
-            bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)keptId, GBIDAffixToReroll = keptTarget.AffixGbid });
+            bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)keptId, GBIDAffixToReroll = Named(kept, keptTarget) });
             ok &= Scenarios.Expect(Offer(bot, mark, keptId) != null, "a second item gets an offer");
             bot.Client.Send(new IntDataMessage(Opcodes.ServerChooseEnchantAffix) { Field0 = 0 });
             ok &= Scenarios.Expect(bot.Client.WaitFor<ANNDataMessage>(m => m.Id == (int)Opcodes.ClientChooseEnchantAffix && m.ActorID == keptId && bot.Client.MessagesAfter(mark).Contains(m), TimeSpan.FromSeconds(5)) != null,

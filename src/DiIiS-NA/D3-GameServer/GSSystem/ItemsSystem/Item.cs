@@ -127,6 +127,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
         public List<int> AffixFamilies = new();
 
+        /// <summary>
+        /// The affixes as the client is told them. The client rolls the value of each from the item's seed, in order,
+        /// and replaces the Mystic's enchanted one (EnchantedAffixOld) with EnchantedAffixNew rolled from
+        /// EnchantedAffixSeed. So the enchanted slot keeps the affix the item rolled there: told the new one, the client
+        /// shows it rolled from the item's seed as well as from the enchant seed (#202).
+        /// </summary>
+        public int[] ClientAffixGbids()
+        {
+            var gbids = AffixList.Select(a => a.AffixGbid).ToArray();
+            int old = Attributes[GameAttributes.EnchantedAffixOld], enchanted = Attributes[GameAttributes.EnchantedAffixNew];
+            var slot = old != -1 && enchanted != -1 ? Array.IndexOf(gbids, enchanted) : -1;
+            if (slot >= 0) gbids[slot] = old;
+            return gbids;
+        }
+
         public Item(World world, ItemTable definition, IEnumerable<Affix> affixList, string serializedGameAttributeMap,
             int count = 1)
             : base(world, (ActorSno)definition.SNOActor)
@@ -371,7 +386,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     {
                         ActorID = DynamicID(player),
                         Field1 = 0x00000001,
-                        aAffixGBIDs = AffixList.Select(affix => affix.AffixGbid).ToArray()
+                        aAffixGBIDs = ClientAffixGbids()
                     });
                 Attributes.SendChangedMessage(player.InGameClient);
                 if (ItemDefinition.Name.Contains("Unique"))
@@ -1558,14 +1573,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
             if (AffixList.Count > 0)
             {
-                var affixGbis = new int[AffixList.Count];
-                for (var i = 0; i < AffixList.Count; i++) affixGbis[i] = AffixList[i].AffixGbid;
-
                 player.InGameClient.SendMessage(new AffixMessage()
                 {
                     ActorID = DynamicID(player),
                     Field1 = Unidentified ? 0x00000002 : 0x00000001,
-                    aAffixGBIDs = affixGbis
+                    aAffixGBIDs = ClientAffixGbids()
                 });
             }
 
