@@ -1275,9 +1275,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					ReloadAffix = aff;
 
 			if (ReloadAffix == null) return;
+			// As on live, once a property was enchanted only that one can be enchanted again (#202).
+			var enchantedGbid = Item.Attributes[GameAttributes.EnchantedAffixNew];
+			if (enchantedGbid != -1 && enchantedGbid != ReloadAffix.AffixGbid)
+			{
+				Logger.Warn("Mystic: {0} was enchanted on {1}, refusing to enchant {2}.", enchantedGbid, Item.ItemDefinition.Name, ReloadAffix.AffixGbid);
+				return;
+			}
 
 			// The item's enchant cost, scaled by how often it was already enchanted (#18).
-			var useCount = (int)Item.Attributes[GameAttributes.EnchantedAffixCount];
+			var useCount = Item.Attributes[GameAttributes.EnchantedAffixCount];
 			var costScale = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][346698].Data).EnchantItemAffixUseCountCostScalarsTables
 				.Where(t => t.UseCount <= useCount).OrderBy(t => t.UseCount).LastOrDefault()?.CostMultiplier ?? 1f;
 			var enchantGold = (int)(Item.ItemDefinition.EnchantAffixCostX1 * costScale);
@@ -1534,6 +1541,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				foreach (var kept in pending.Kept)
 					item.AffixList.Add(kept);
 				item.AffixList.Insert(slot < 0 ? item.AffixList.Count : Math.Min(slot, item.AffixList.Count), affix);
+				// The client rolls the values it shows from the item's seed, except for the enchanted property: it rolls
+				// that one from EnchantedAffixSeed, so the tooltip shows what was offered and applied (#202). Old stays the
+				// property the item rolled there through later enchants.
+				if (item.Attributes[GameAttributes.EnchantedAffixOld] == -1)
+					item.Attributes[GameAttributes.EnchantedAffixOld] = old.AffixGbid;
+				item.Attributes[GameAttributes.EnchantedAffixNew] = def.Hash;
+				item.Attributes[GameAttributes.EnchantedAffixSeed] = seed;
 
 				if (!pending.IsUnique && !item.ItemDefinition.Name.Contains("StaffOfCow"))
 					item.RareItemName = AffixGenerator.GenerateItemName();

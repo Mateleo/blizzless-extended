@@ -134,6 +134,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             GBHandle.GBID = definition.Hash;
             SetInitialValues(definition);
             Attributes.FillBySerialized(serializedGameAttributeMap);
+            // The enchant count was a float attribute: an item saved then holds its float bits (1 is 1065353216).
+            var enchants = Attributes[GameAttributes.EnchantedAffixCount];
+            if (enchants >= 1 << 23)
+                Attributes[GameAttributes.EnchantedAffixCount] = (int)BitConverter.Int32BitsToSingle(enchants);
             UpdateLegendaryGemAttributes();
             if (Attributes[GameAttributes.Seed] == 0)
             {
