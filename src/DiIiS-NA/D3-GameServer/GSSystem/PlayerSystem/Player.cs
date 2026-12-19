@@ -3419,7 +3419,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         var game = World?.Game;
         var act = CampaignActOf(sno);
-        if (game == null || act < 0 || game.PvP || game.CurrentAct is 3000 or -1 || act == game.CurrentAct)
+        if (act < 0)
+        {
+            // The 2.8.0 client sends the SNO of the conversation that ended (its table entry 0x663), not an act: the
+            // act cannot be read from it, so it stays at a log line for whoever captures it (#206).
+            Logger.Info("ActTransition: {0} asked to travel with SNO {1}, which names no act (now act {2}).", Toon?.Name, sno, game?.CurrentAct);
+            return;
+        }
+        if (game == null || game.PvP || game.CurrentAct is 3000 or -1 || act == game.CurrentAct)
         {
             Logger.Debug("ActTransition: {0} cannot travel to {1} (act {2}, now {3}).", Toon?.Name, sno, act, game?.CurrentAct);
             return;
