@@ -639,7 +639,7 @@ internal static class EliteAffixChecks
             m.Destroy();
     }
 
-    static bool OpenAround(DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Vector3D center, float radius)
+    internal static bool OpenAround(DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Vector3D center, float radius)
     {
         for (var r = 2f; r <= radius; r += 2f)
             for (var i = 0; i < 24; i++)

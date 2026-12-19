@@ -47,6 +47,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			return center;
 		}
 
+		/// <summary>
+		/// True when a hero is near enough to see what <paramref name="actor"/> does. An elite keeps its affix buffs for
+		/// life and they tick wherever it stands, unlike the elite itself: they make effects only while this holds (#204).
+		/// </summary>
+		public static bool HeroNear(Actor actor)
+		{
+			if (actor?.World == null) return false;
+			foreach (var (_, player) in actor.World.Players)
+				if (player.World == actor.World && PowerMath.Distance2D(player.Position, actor.Position) <= player.DefaultQueryProximityRadius)
+					return true;
+			return false;
+		}
+
 		/// <summary>Returns living packmates of <paramref name="actor"/> within <paramref name="radius"/>.</summary>
 		public static List<Monster> GetPackmates(Actor actor, float radius)
 		{
@@ -85,12 +98,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		/// <summary>Spawns a timed periodic ground hazard using the given <paramref name="ctx"/>.</summary>
 		public static EffectActor SpawnGroundDot(PowerContext ctx, ActorSno sno, Vector3D pos, float duration, float interval, float radius, float dmgMult, DamageType dmgType, Action<EffectActor, TargetList> onTick = null)
 		{
-			var groundSpot = ctx.SpawnProxy(pos);
+			var center = new Vector3D(pos);
 			var effect = ctx.SpawnEffect(sno, pos, 0, ctx.WaitSeconds(duration));
 			effect.UpdateDelay = interval;
 			effect.OnUpdate = () =>
 			{
-				var enemies = ctx.GetEnemiesInRadius(groundSpot.Position, radius);
+				var enemies = ctx.GetEnemiesInRadius(center, radius);
 				ctx.WeaponDamage(enemies, dmgMult, dmgType);
 				onTick?.Invoke(effect, enemies);
 			};
@@ -478,7 +491,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (_pulseTimer == null || _pulseTimer.TimedOut)
 				{
 					_pulseTimer = WaitSeconds(2.5f);
-					EmitBolts();
+					if (MonsterAffixHelpers.HeroNear(Target)) EmitBolts();
 				}
 				return false;
 			}
@@ -611,6 +624,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (_trailTimer == null || _trailTimer.TimedOut)
 				{
 					_trailTimer = WaitSeconds(0.8f);
+					if (!MonsterAffixHelpers.HeroNear(Target)) return false;
 					if (PowerMath.Distance2D(Target.Position, _lastTrailPos) >= 2.0f || _lastTrailPos == Target.Position)
 					{
 						_lastTrailPos = new Vector3D(Target.Position);
@@ -960,6 +974,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (Target?.World == null || Target.Dead) return false;
 				if (_chainTimer != null && !_chainTimer.TimedOut) return false;
 				_chainTimer = WaitSeconds(0.5f);
+				if (!MonsterAffixHelpers.HeroNear(Target)) return false;
 
 				var peers = MonsterAffixHelpers.GetPackmates(Target, 45f);
 				if (peers.Count == 0) return false;
@@ -1015,7 +1030,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (_bubbleTimer == null || _bubbleTimer.TimedOut)
 				{
 					_bubbleTimer = WaitSeconds(3f);
-					SpawnEffect(ActorSno._monsteraffix_missiledampening_dist, Target.Position, 0, WaitSeconds(3f));
+					if (MonsterAffixHelpers.HeroNear(Target))
+						SpawnEffect(ActorSno._monsteraffix_missiledampening_dist, Target.Position, 0, WaitSeconds(3f));
 				}
 				foreach (var proj in Target.GetActorsInRange<Projectile>(15f))
 				{

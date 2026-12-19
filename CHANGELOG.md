@@ -25,6 +25,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - Your hero's elemental resistances include Intelligence and all-resistance as soon as you join a game, instead of only after the next gear change (#203).
 - After enchanting an item at the Mystic, its tooltip shows the value you picked instead of a different roll, and only the enchanted property can be enchanted again, as on live (#202).
+- The game no longer slows down the longer you play in New Tristram's fields: Electrified, Molten and Missile Dampening elites far from any hero no longer leave thousands of bolts, fire trails and bubbles behind (#204).
 
 ---
 
