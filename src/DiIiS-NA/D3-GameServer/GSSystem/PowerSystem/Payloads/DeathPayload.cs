@@ -444,7 +444,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 
 
-				if (LootAndExp)
+				// A Challenge Rift gives no experience.
+				if (LootAndExp && !rangedPlayer.World.Game.IsChallengeRift)
 				{
 					grantedExp = (int)(grantedExp * rangedPlayer.World.Game.XpModifier);
 
@@ -496,7 +497,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 					if (rangedPlayer.Toon.Class == ToonClass.WitchDoctor)
 					{
-						if (Context.User.Attributes[GameAttributes.Team_Override] == 1)
+						if (Context?.User.Attributes[GameAttributes.Team_Override] == 1)
 							rangedPlayer.AddAchievementCounter(74987243307564, 1);
 					}
 
@@ -670,7 +671,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			    Target.World.Game.ActiveNephalemTimer && Target.World.Game.ActiveNephalemKilledMobs == false)
 			{
 				Target.World.Game.ActiveNephalemProgress +=
-					GameModsConfig.Instance.NephalemRift.ProgressMultiplier * (Target.Quality + 1);
+					GameModsConfig.Instance.NephalemRift.ProgressMultiplier * (Target.Quality + 1) *
+					(Target.World.Game.ChallengeRun?.ProgressScale ?? 1f);
 				// The killer, else whoever is in this rift: the leader (player index 0) may be waiting in town or gone.
 				var master = Context?.User as Player is { } killer && killer.World == Target.World
 					? killer
@@ -699,7 +701,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 					if (Target.World.Game.ActiveNephalemProgress <= 650) continue;
 					Target.World.Game.ActiveNephalemKilledMobs = true;
-					if (Target.World.Game.NephalemGreater)
+					if (game.IsChallengeRift)
+						GameSystem.ChallengeRifts.OnProgressFull(game, plr3);
+					else if (Target.World.Game.NephalemGreater)
 					{
 						plr3.InGameClient.SendMessage(new QuestCounterMessage()
 						{
@@ -756,9 +760,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				{
 					// once for the party, beside whoever finished it in this rift (was: at the leader's position, even
 					// from town, and never when the leader had left)
-					StartConversation(Target.World, 366542);
+					StartConversation(Target.World, game.IsChallengeRift ? GameSystem.ChallengeRifts.ConversationBossAlert : 366542);
 					var spot = master?.World == Target.World ? master.Position : Target.Position;
-					Player.SpawnNephalemBoss(Target.World, spot);
+					// A Challenge Rift's guardian is the same every attempt.
+					using (GameSystem.ChallengeRifts.GuardianSeed(game))
+						Player.SpawnNephalemBoss(Target.World, spot);
 				}
 
 				if (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance))
@@ -778,7 +784,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 
 			//Nephalem Rift Boss Killed
-			if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss])
+			if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss] && Target.World.Game.IsChallengeRift)
+				GameSystem.ChallengeRifts.OnGuardianKilled(Target);
+			else if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss])
 			{
 				Target.World.Game.ActiveNephalemKilledBoss = true;
 				// A Greater Rift's clock, Urshi and the way out belong to the rift, not to each player: with two players
@@ -908,7 +916,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 			}
 
-			// Greater Rift trash grants XP and progress, but only the guardian drops loot.
+			// Greater Rift trash grants XP and progress, but only the guardian drops loot; a Challenge Rift drops none.
 			if (Context != null && !illusion && !Target.World.Game.InGreaterRift(Target.World))
 			{
 				if (Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&

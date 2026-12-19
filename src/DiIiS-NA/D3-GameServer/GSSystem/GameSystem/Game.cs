@@ -147,8 +147,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			Campaign = 0,
 			Bounties = 1,
-			Portals = 6 //6?
+			/// <summary>The client's Challenge Rifts mode: its game create params carry game_type 6.</summary>
+			ChallengeRift = 6
 		}
+
+		/// <summary>The week's challenge a Challenge Rift game plays (null in any other game).</summary>
+		public ChallengeRiftWeek Challenge { get; private set; }
+		public bool IsChallengeRift => GameMode == Mode.ChallengeRift && Challenge != null;
+		/// <summary>The run started at the obelisk of a Challenge Rift game (null before the first).</summary>
+		public ChallengeRun ChallengeRun;
 
 		public struct BossEncounter
 		{
@@ -826,7 +833,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 			OpenWorldBonusAct = -1, //OpenWorldBonusAct
 			SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
-			LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
+			LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1, //LootRunOpen //0 - Великий Портал
 			OpenLootRunLevel = 0, //OpenLootRunLevel
 			LootRunBossDead = 0, //LootRunBossDead
 			HunterPlayerIdx = 0, //HunterPlayerIdx
@@ -959,7 +966,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					// The cosmetics the hero can wear: in a game the client lists Appearance from this, not from bnet.
 					joinedPlayer.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.CosmeticItemsBlobMessage)
 						{ Data = LoginServer.ServicesSystem.Services.GameUtilitiesService.CosmeticCollection().ToByteArray() });
-					joinedPlayer.ApplyCosmetics(); // portrait frame and pet
+					// Portrait frame and pet, on the game tick: it walks the hero's followers while the tick summons them
+					// (a Necromancer's skeletons), which threw the hero out of the game now and then.
+					EnqueueTickAction(joinedPlayer.ApplyCosmetics);
+					EnqueueTickAction(joinedPlayer.DeliverMailedItems); // a Challenge Rift cache earned by this hero
 
 					if (!ActiveNephalemPortal)
 					{
@@ -1263,10 +1273,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 			switch (GameMode)
 			{
-				case Mode.Portals:
+				case Mode.ChallengeRift:
+					// The client creates the game with the hero's saved act (3000 for a hero last in Adventure Mode).
+					// A Challenge Rift has no act: entered as act 3000 the hero looked for an Adventure Mode start
+					// point the Challenge Hub lacks and was thrown out, and the bounties would have been set up.
+					SetAct(0);
 					QuestsOrder = new[] { -1 };
 					StartingWorldSno = WorldSno.weekly_challenge_hub;
 					QuestProgress = new QuestRegistry(this);
+					Challenge = ChallengeRiftWeek.Current;
+					// the week's hero is level 70 whoever comes in
+					InitialMonsterLevel = MonsterLevel = 70;
 					break;
 			}
 		}
@@ -1386,7 +1403,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
 						OpenWorldBonusAct = -1, //OpenWorldBonusAct
 						SNODungeonFinderLevelArea = 0, //SNODungeonFinderLevelArea
-						LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.Portals ? 0 : -1, //LootRunOpen //0 - Великий Портал
+						LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1, //LootRunOpen //0 - Великий Портал
 						OpenLootRunLevel = 0, //OpenLootRunLevel
 						LootRunBossDead = 0, //LootRunBossDead
 						HunterPlayerIdx = 0, //HunterPlayerIdx
@@ -2189,7 +2206,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// share one task, and the world is only registered (visible to the game loop, portals and players) once it
 		/// is complete.
 		/// </summary>
-		public Task<World> PrepareWorldAsync(WorldSno worldSno)
+		public Task<World> PrepareWorldAsync(WorldSno worldSno) => PrepareWorldAsync(worldSno, null);
+
+		/// <summary>
+		/// As <see cref="PrepareWorldAsync(WorldSno)"/>; with a seed, a world that is not loaded yet is generated in a
+		/// <see cref="RandomHelper.Seeded"/> scope, so the same seed builds the same layout, monsters and elites.
+		/// </summary>
+		public Task<World> PrepareWorldAsync(WorldSno worldSno, int? seed)
 		{
 			if (worldSno == WorldSno.__NONE || !Working)
 				return Task.FromResult<World>(null);
@@ -2213,7 +2236,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				{
 					try
 					{
-						return GenerateWorld(worldSno);
+						using (seed is { } s ? DiIiS_NA.Core.Helpers.Math.RandomHelper.Seeded(s) : null)
+							return GenerateWorld(worldSno);
 					}
 					finally
 					{

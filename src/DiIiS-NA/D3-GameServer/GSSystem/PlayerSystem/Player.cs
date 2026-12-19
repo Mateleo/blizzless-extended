@@ -326,7 +326,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         GBHandle.Type = (int)ActorType.Player;
         GBHandle.GBID = Toon.ClassId;
         Level = dbToon.Level;
-        ParagonLevel = Toon.ParagonLevel;
+        ParagonLevel = dbToon.ChallengeHero ? ChallengeRifts.HeroParagon : Toon.ParagonLevel;
         ExperienceNext = Toon.ExperienceNext;
         ParagonBonuses = dbToon.ParagonBonuses;
         CurrentWingsPowerId = dbToon.WingsActive;
@@ -609,8 +609,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         // Until the Paragon 800 should be distributed on the 4 tabs,
         // after that only in the first Core tab.
-        var baseParagonPoints = Math.Min(Toon.ParagonLevel, 800);
-        var extraParagonPoints = Math.Max(0, Toon.ParagonLevel - 800);
+        var paragon = PlaysChallengeHero ? ChallengeRifts.HeroParagon : Toon.ParagonLevel;
+        var baseParagonPoints = Math.Min(paragon, 800);
+        var extraParagonPoints = Math.Max(0, paragon - 800);
         for (var i = 0; i < 4; i++)
         {
             Attributes[GameAttributes.Paragon_Bonus_Points_Available, i] = baseParagonPoints / 4;
@@ -1558,7 +1559,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = (int)1;
         Attributes[GameAttributes.Hitpoints_Factor_Level] = (int)Toon.HeroTable.HitpointsFactorLevel;
-        Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f; // + Math.Max(this.Level - 35, 0);
+        Attributes[GameAttributes.Hitpoints_Factor_Vitality] = PlaysChallengeHero ? ChallengeRifts.HeroLifePerVitality : 10f; // + Math.Max(this.Level - 35, 0);
         Attributes[GameAttributes.Hitpoints_Max] = (int)Toon.HeroTable.HitpointsMax;
 
         Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
@@ -1681,6 +1682,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is SNODataMessage { Id: (int)Opcodes.ActTransitionRequestMessagge } actTravel) OnActTransitionRequest(actTravel.Field0);
         else if (message is SNODataMessage { Id: (int)Opcodes.GameEndRequestMessageg }) OnGameEndRequest();
         else if (message is SNODataMessage { Id: (int)Opcodes.SummonVanityPet } vanityPet) OnSummonVanityPet(vanityPet.Field0);
+        else if (message is SNODataMessage { Id: (int)Opcodes.ChallengeAcceptMessage } challengeAccept) OnChallengeAccept(challengeAccept.Field0);
         else if (message is BoolDataMessage { Id: (int)Opcodes.RequestSoftPauseStateChangeMessage } softPause) InGameClient.Game.SoftPause(this, softPause.Field0);
         else if (Armory.Consume(message)) { }
         else Logger.Warn("Player {0}: no handler for {1} (opcode {2}).", Toon?.Name, message.GetType().Name, message.Id);
@@ -2064,6 +2066,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     /// <summary>This player just paid their way into the party's Greater Rift and teleports to a member next.</summary>
     public bool RiftTeleportPaid { get; set; }
+
+    /// <summary>In a Challenge Rift game: the hero the player chose (and gets the cache mail), 0 elsewhere.</summary>
+    public ulong ChallengeEnteredAs { get; set; }
 
     private int _travel;
 
@@ -2566,6 +2571,33 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         SetAttributesByParagon();
         Attributes.BroadcastChangedIfRevealed();
         UpdatePercentageHP(PercHPbeforeChange);
+    }
+
+    /// <summary>
+    /// Puts the items of the hero's unclaimed mail (the Challenge Rift cache) in its backpack, as claiming the mail
+    /// does. The 2.8.0 client closes on a MailDigestMessage, so the mail itself is never shown. What does not fit
+    /// stays in the mail for the next game.
+    /// </summary>
+    public void DeliverMailedItems()
+    {
+        if (World == null) return;
+        foreach (var mail in World.Game.GameDbSession.SessionQueryWhere<DBMail>(m =>
+                     m.DBToon.Id == Toon.PersistentID && !m.Claimed && m.ItemGBID != -1))
+        {
+            var definition = ItemGenerator.GetItemDefinition(mail.ItemGBID);
+            if (definition == null) continue;
+            var item = ItemGenerator.CookFromDefinition(World, definition, -1, true);
+            if (!Inventory.HasInventorySpace(item))
+            {
+                item.Destroy();
+                InGameClient.BnetClient?.SendServerWhisper($"{mail.Title}: your reward is waiting. Make room in your backpack and it is yours in your next game.");
+                break;
+            }
+            mail.Claimed = true;
+            World.Game.GameDbSession.SessionUpdate(mail);
+            Inventory.PickUp(item);
+            Logger.Info("{0} received {1} from mail \"{2}\"", Toon.Name, definition.Name, mail.Title);
+        }
     }
 
     private void OnMailRead(GameClient client, MailReadMessage message)
@@ -3387,6 +3419,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var pet = Followers.Keys.Select(World.GetActorByGlobalId).OfType<CosmeticPet>().FirstOrDefault();
         if (pet != null) DestroyFollowerById(pet.GlobalID);
         new CosmeticPet(World, this, petActor).EnterWorld(Position);
+    }
+
+    /// <summary>
+    /// The challenge dialog's Ok (opcode 467) names the challenge SNO the server offered with ChallengeStartMessage
+    /// (464); its Cancel only closes the dialog and sends nothing. The 2.8.0 client opens that dialog for no Challenge
+    /// Rift (its mode starts from Game Settings and the hub's obelisk, and the game data has no Challenge SNO), so an
+    /// accept is taken as the obelisk's click: in the Challenge Hub it starts the week's run (#186); anywhere else
+    /// there is nothing to accept.
+    /// </summary>
+    private void OnChallengeAccept(int sno)
+    {
+        var game = World?.Game;
+        if (game is { IsChallengeRift: true } && World.SNO == WorldSno.weekly_challenge_hub &&
+            World.GetActorsBySNO(ActorSno._p2_weeklychallenge_obelisk).FirstOrDefault() is { } obelisk)
+        {
+            Logger.Debug("ChallengeAccept: {0} starts Challenge Rift {1} (sno {2}).", Toon?.Name, game.Challenge.Number, sno);
+            ChallengeRifts.StartRun(this, obelisk);
+            return;
+        }
+        Logger.Debug("ChallengeAccept: {0} has no challenge to accept (sno {1}).", Toon?.Name, sno);
     }
 
     /// <summary>Dismiss a helper (opcode 109): a hireling is sent away, a summoned follower goes away; the cosmetic pet stays.</summary>
@@ -4371,6 +4423,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             DisableStoneOfRecall();
         else
             EnableStoneOfRecall();
+        if (world.Game.IsChallengeRift) ChallengeRifts.OnEnterWorld(this, world);
 
         Reveal(this);
 
@@ -5348,6 +5401,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         InGameClient.SendMessage(new GenericBlobMessage(Opcodes.TutorialStateMessage) { Data = state.ToByteArray() });
     }
 
+    /// <summary>Playing the Challenge Rift's preset hero: its gear, level and kills earn the account no achievements.</summary>
+    private bool PlaysChallengeHero => Toon.DbToon.ChallengeHero;
+
     private readonly List<ulong> _unlockedAchievements = new();
     private readonly List<ulong> _unlockCriteria = new();
 
@@ -5358,6 +5414,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void GrantAchievement(ulong id)
     {
+        if (PlaysChallengeHero) return;
         if (_unlockedAchievements.Contains(id)) return;
         if (InGameClient.BnetClient.Account.GameAccount.Achievements.Any(a => a.AchievementId == id && a.Completion != -1)) return;
         if (_unlockedAchievements.Contains(id)) return;
@@ -5391,6 +5448,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void AddAchievementCounter(ulong id, uint count)
     {
+        if (PlaysChallengeHero) return;
         lock (_achievementCounters)
         {
             if (!_achievementCounters.ContainsKey(id))
@@ -5416,6 +5474,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void GrantCriteria(ulong id)
     {
+        if (PlaysChallengeHero) return;
         if (_unlockCriteria.Contains(id)) return;
         _unlockCriteria.Add(id);
         try
@@ -5430,6 +5489,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UpdateQuantity(ulong id, uint counter)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UpdateQuantity(Toon.GameAccount.PersistentID, id, counter);
@@ -5442,6 +5502,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UpdateAchievementCounter(int type, uint addCounter, int comparand = -1, ulong achiId = 0)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UpdateAchievementCounter(Toon.GameAccount.PersistentID, type,
@@ -5455,6 +5516,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UpdateSingleAchievementCounter(ulong achievementId, uint addCounter)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UpdateSingleAchievementCounter(Toon.GameAccount.PersistentID,
@@ -5468,6 +5530,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckQuestCriteria(int questId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckQuestCriteria(Toon.GameAccount.PersistentID, questId,
@@ -5481,6 +5544,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckKillMonsterCriteria(ActorSno actorSno, int type)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             ClientSystem.GameServer.GSBackend.CheckKillMonsterCriteria(Toon.GameAccount.PersistentID, (int)actorSno,
@@ -5494,6 +5558,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckLevelCap()
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckLevelCap(Toon.GameAccount.PersistentID);
@@ -5506,6 +5571,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckSalvageItemCriteria(int itemId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckSalvageItemCriteria(Toon.GameAccount.PersistentID,
@@ -5519,6 +5585,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckConversationCriteria(int convId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckConversationCriteria(Toon.GameAccount.PersistentID,
@@ -5532,6 +5599,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void CheckLevelAreaCriteria(int laId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.CheckLevelAreaCriteria(Toon.GameAccount.PersistentID, laId);
@@ -5556,6 +5624,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void UniqueItemIdentified(ulong itemId)
     {
+        if (PlaysChallengeHero) return;
         try
         {
             GameServer.ClientSystem.GameServer.GSBackend.UniqueItemIdentified(Toon.GameAccount.PersistentID, itemId);
@@ -5958,7 +6027,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             OpenWorldBonusAct = -1, //OpenWorldBonusAct
                             SNODungeonFinderLevelArea = 0x00000001, //SNODungeonFinderLevelArea
                             LootRunOpen =
-                                InGameClient.Game.GameMode == Game.Mode.Portals
+                                InGameClient.Game.GameMode == Game.Mode.ChallengeRift
                                     ? 0
                                     : -1, //LootRunOpen //0 - Великий Портал
                             OpenLootRunLevel = 1, //OpenLootRunLevel

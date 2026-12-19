@@ -43,6 +43,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual byte[] EquipmentManager { get; set; }
 		public virtual bool Deleted { get; set; }
 		public virtual bool Archieved { get; set; }
+		/// <summary>The account's hidden Challenge Rift hero: the build of the week is played on it, never listed.</summary>
+		public virtual bool ChallengeHero { get; set; }
 		public virtual int WingsActive { get; set; }
 		public virtual int Cosmetic1 { get; set; }
 		public virtual int Cosmetic2 { get; set; }

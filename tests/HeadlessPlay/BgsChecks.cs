@@ -100,7 +100,7 @@ internal static class BgsChecks
     private static D3GameAccountHandle D3GaHandle(GameAccount ga) =>
         D3GameAccountHandle.CreateBuilder().SetId((uint)ga.PersistentID).SetProgram(17459).SetRegion(1).Build();
 
-    private static (ProcessTaskResponse Response, uint Status) CallV2(BattleClient client, int customMessageId, IMessage payload = null)
+    internal static (ProcessTaskResponse Response, uint Status) CallV2(BattleClient client, int customMessageId, IMessage payload = null)
     {
         var svc = (GameUtilitiesServiceV2)Service.GetByID(0x39);
         var ctrl = Ctrl(client);
@@ -117,7 +117,7 @@ internal static class BgsChecks
         return (resp, ctrl.Status);
     }
 
-    private static ByteString ResultBlob(ProcessTaskResponse resp, string name = "CustomMessage") =>
+    internal static ByteString ResultBlob(ProcessTaskResponse resp, string name = "CustomMessage") =>
         resp?.ResultList.FirstOrDefault(a => a.Name == name)?.Value.BlobValue ?? ByteString.Empty;
 
     private static D3EntityId CreateHeroViaRpc(BattleClient client, string name, ToonClass cls, bool hardcore = false, bool seasonal = false)

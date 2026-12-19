@@ -46,6 +46,8 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 				{
 					this.GameCreateParams = D3.OnlineService.GameCreateParams.ParseFrom(attribute.Value.BlobValue);
 					if (this.GameCreateParams.CreationFlags == 256 || this.GameCreateParams.CreationFlags == 262400) this.Public = true;
+					// A Challenge Rift (game_type 6) has no campaign params: the hero's saved act and quest stay as they are.
+					if (this.GameCreateParams.HasCampaignOrAdventureMode)
 					lock (owner.Account.GameAccount.CurrentToon.DbToon)
 					{
 						var toonByClient = owner.Account.GameAccount.CurrentToon.DbToon;

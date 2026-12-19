@@ -7,7 +7,37 @@ namespace DiIiS_NA.Core.Helpers.Math;
 public static class RandomHelper
 {
 	// Shared by game loops, world generation and network threads: System.Random is not thread-safe, Random.Shared is.
-	private static Random Random => Random.Shared;
+	private static Random Random => _seeded ?? Random.Shared;
+
+	[ThreadStatic] private static Random _seeded;
+
+	/// <summary>
+	/// Until disposed, this thread's RandomHelper and FastRandom.Instance draw from generators seeded with
+	/// <paramref name="seed"/>: the same code run in a seeded scope gives the same rolls (a Challenge Rift's floor
+	/// and the hero's gear). Scopes nest; other threads are not affected.
+	/// </summary>
+	public static IDisposable Seeded(int seed) => new SeedScope(seed);
+
+	private sealed class SeedScope : IDisposable
+	{
+		private readonly Random _outer = _seeded;
+		private readonly FastRandom _outerFast;
+		private bool _done;
+
+		public SeedScope(int seed)
+		{
+			_outerFast = FastRandom.SetScoped(new FastRandom(seed));
+			_seeded = new Random(seed);
+		}
+
+		public void Dispose()
+		{
+			if (_done) return;
+			_done = true;
+			_seeded = _outer;
+			FastRandom.SetScoped(_outerFast);
+		}
+	}
 
 	public static int Next()
 	{

@@ -24,6 +24,14 @@ public static class DataDump
             }
             return true;
         }
+        if (Environment.GetEnvironmentVariable("ITEMS") is { Length: > 0 } itemMatch)
+        {
+            var re = new Regex(itemMatch, RegexOptions.IgnoreCase);
+            foreach (var (gbid, def) in DiIiS_NA.GameServer.GSSystem.ItemsSystem.ItemGenerator.Items)
+                if (re.IsMatch(def.Name))
+                    Console.WriteLine($"ITEM {def.Name} gbid={gbid} type={def.ItemTypesGBID} quality={def.Quality} level={def.ItemLevel} set={def.SNOSet} actor={def.SNOActor}");
+            return true;
+        }
         if (Environment.GetEnvironmentVariable("COSMETICS") == "1")
         {
             static string ActorName(int sno) => sno > 0 && MPQStorage.Data.Assets[SNOGroup.Actor].TryGetValue(sno, out var a) ? $"{sno}:{a.Name}" : sno.ToString();
@@ -100,6 +108,14 @@ public static class DataDump
                     extra += $"\n    mod sub={m.SNOSubTreasureClass} pct={m.Percentage} quality={m.GBIdQualityClass} cond={m.SNOCondition} item={m.ItemSpecifier?.ItemGBId} i0={m.I0} i1={m.I1} i2={m.I2} i3={m.I3} i5={m.I5} i6={m.I6}";
             }
             Console.WriteLine($"ASSET {id} {asset.Name}{extra}");
+            if (asset.Data is DiIiS_NA.Core.MPQ.FileFormats.Quest quest)
+            {
+                Console.WriteLine($"  type {quest.QuestType} world {quest.WorldSNO} mode {quest.QuestMode}");
+                foreach (var step in quest.QuestSteps ?? new())
+                    foreach (var set in step.StepObjectiveSets ?? new())
+                        foreach (var obj in set.StepObjectives ?? new())
+                            Console.WriteLine($"  step {step.ID} -> {set.FollowUpStepID}: {obj.ObjectiveType} target {obj.CounterTarget} sno {obj.SNOName1?.Id} {obj.SNOName2?.Id} {obj.Group1Name}");
+            }
             if (asset.Data is not DiIiS_NA.Core.MPQ.FileFormats.World world) continue;
             static string Scene(int sno) => MPQStorage.Data.Assets[SNOGroup.Scene].TryGetValue(sno, out var a) ? a.Name : $"{sno} (missing)";
             foreach (var c in world.SceneParams?.SceneChunks ?? new())

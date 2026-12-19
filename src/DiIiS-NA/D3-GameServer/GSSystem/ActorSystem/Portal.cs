@@ -1455,7 +1455,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			    GeneratorsSystem.SyntheticTilesets.Through(this, world) is { } wayBack)
 				world.PrevLocation = wayBack;
 
-			if (destination.DestLevelAreaSNO == 288482 && game.ActiveNephalemTimer == false && game.NephalemGreater == false)
+			if (destination.DestLevelAreaSNO == 288482 && game.IsChallengeRift)
+			{
+				// No 15-minute limit: entering the floor starts the week's clock (ChallengeRifts.OnEnterWorld).
+			}
+			else if (destination.DestLevelAreaSNO == 288482 && game.ActiveNephalemTimer == false && game.NephalemGreater == false)
 			{
 				foreach (var plr in game.Players.Values)
 					plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Misc.TimedEventStartedMessage()

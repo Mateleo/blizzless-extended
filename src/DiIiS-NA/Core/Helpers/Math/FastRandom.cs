@@ -16,7 +16,17 @@ namespace DiIiS_NA.Core.Helpers.Math
 
 		[ThreadStatic]
 		private static FastRandom _threadInstance;
-		public static FastRandom Instance => _threadInstance ??= new FastRandom();
+		[ThreadStatic]
+		private static FastRandom _scoped;
+		public static FastRandom Instance => _scoped ?? (_threadInstance ??= new FastRandom());
+
+		/// <summary>Sets this thread's seeded instance (RandomHelper.Seeded), returning the previous one.</summary>
+		internal static FastRandom SetScoped(FastRandom scoped)
+		{
+			var outer = _scoped;
+			_scoped = scoped;
+			return outer;
+		}
 
 		#endregion
 

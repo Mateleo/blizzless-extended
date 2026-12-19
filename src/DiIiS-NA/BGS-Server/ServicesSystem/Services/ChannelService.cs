@@ -112,7 +112,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 						var paramsBuilder = D3.OnlineService.GameCreateParams.CreateBuilder(gameCreateParams);
 						var Mode = D3.OnlineService.CampaignOrAdventureModeCreateParams.CreateBuilder(gameCreateParams.CampaignOrAdventureMode);
 
-						var currentToon = (((HandlerController) controller).Client).Account.GameAccount.CurrentToon;
+						// Challenge Rifts (game_type 6) send no campaign/adventure params: the hero's campaign progress
+						// is not theirs to change (it was reset to Act I), and the params are kept as sent.
+						var currentToon = gameCreateParams.HasCampaignOrAdventureMode
+							? (((HandlerController) controller).Client).Account.GameAccount.CurrentToon
+							: null;
 						if (currentToon != null)
 						{
 							lock (currentToon.DbToon)
@@ -141,7 +145,8 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 								DBSessions.SessionUpdate(toonByClient);
 							}
 						}
-						paramsBuilder.SetCampaignOrAdventureMode(Mode);
+						if (gameCreateParams.HasCampaignOrAdventureMode)
+							paramsBuilder.SetCampaignOrAdventureMode(Mode);
 
 						
 						//paramsBuilder.SetGameType(16);

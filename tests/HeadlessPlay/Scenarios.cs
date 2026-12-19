@@ -63,6 +63,7 @@ public static class Scenarios
         ["northgate"] = NorthGateChecks.Run,
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,
+        ["challengerift"] = ChallengeRiftChecks.Run,
         ["riftfloors"] = RiftFloorChecks.Run,
         ["westmgate"] = WestmarchGateChecks.Run,
         ["scriptdoors"] = ScriptDoorChecks.Run,
