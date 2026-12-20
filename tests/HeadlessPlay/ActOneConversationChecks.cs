@@ -1,0 +1,260 @@
+using DiIiS_NA.Core.MPQ;
+using DiIiS_NA.Core.MPQ.FileFormats;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
+
+namespace HeadlessPlay;
+
+/// <summary>
+/// What the townsfolk of New Tristram say, as in retail (#216): each NPC has its own marker's conversations, calls out
+/// to each hero who comes near once, answers a click with a line or with a menu of titled topics, and wears an icon only
+/// for something a hero hasn't heard.
+/// </summary>
+internal static class ActOneConversationChecks
+{
+    static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+
+    const int Villager = 84536;
+    const int OutdoorList = 86756, InnList = 221184;
+    const int MayorBark = 136980, OutdoorGossip = 101029, FamiliesTopic = 160629, HistoryTopic = 160538, GuardBark = 151107;
+
+    public static bool Run(Options o) => Town(o) & Rumford(o) & Adventure(o);
+
+    static bool Town(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"acv{Guid.NewGuid():N}"), act: 0, quest: 87700, step: 42, level: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var ok = Scenarios.Expect(s.Game.CurrentQuest == 87700 && s.Game.CurrentStep == 42 && s.Bots.All(b => b.Player.World.SNO == WorldSno.trout_town),
+            $"two heroes in New Tristram at The Fallen Star, step 42 ({s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        if (!ok) return false;
+
+        ok &= OutdoorVillager(s);
+        ok &= Guard(s);
+        ok &= Menus(s, "New Tristram", 6);
+
+        var travel = ActOneFallen.Travel(s, WorldSno.trout_tristram_inn);
+        if (!Scenarios.Expect(travel == null, $"both heroes enter the inn{(travel == null ? "" : $": {travel}")}")) return false;
+        ok &= InnVillager(s);
+        ok &= Gossips(s, 84538, 131694, "a patron");
+        ok &= Gossips(s, 4799, 79549, "a patron");
+        ok &= Gossips(s, 109467, 113677, "the barkeep");
+        ok &= Menus(s, "the inn", 4);
+
+        var leah = s.Bot0.Player.World.GetActorBySNO(ActorSno._leah) as InteractiveNPC;
+        ok &= Scenarios.Expect(leah != null && s.Bots.All(b => Icon(leah, b) == 2), "Leah wears the quest icon for both heroes");
+        var failure = ActOneFallen.Talk(s, ActorSno._leah, 151123, 75);
+        return ok & Scenarios.Expect(failure == null, $"clicking Leah starts her quest conversation{(failure == null ? "" : $": {failure}")}");
+    }
+
+    static bool OutdoorVillager(Session s)
+    {
+        var npc = FindNpc(s.Bot0, Villager, OutdoorList);
+        if (!Scenarios.Expect(npc != null, $"the outdoor villager ({Villager}, list {OutdoorList})")) return false;
+        var ok = Scenarios.Expect(Has(npc, OutdoorGossip) && !Has(npc, FamiliesTopic), "she has her own marker's conversations, not the inn's");
+        ok &= Scenarios.Expect(s.Bots.All(b => Icon(npc, b) == 0 && Options(npc, b)), "she has no icon and can be clicked, for both heroes");
+
+        foreach (var bot in s.Bots)
+        {
+            var others = s.Bots.Where(b => b != bot).ToDictionary(b => b, b => b.Client.MarkInbox());
+            var mark = bot.Client.MarkInbox();
+            WalkUp(s, bot, npc);
+            var line = LineAfter(s, bot, mark, MayorBark);
+            ok &= Scenarios.Expect(line != null && line.ActorID == npc.DynamicID(bot.Player) && line.PlayLineParams.SNOSpeakerActor == Villager,
+                $"she calls out about the mayor when {bot.Name} comes near");
+            ok &= Scenarios.Expect(others.All(other => !Lines(other.Key, other.Value, MayorBark).Any()), $"only {bot.Name} hears it");
+        }
+
+        var first = s.Bot0;
+        s.WaitUntil(() => !first.Player.Conversations.IsOpen(MayorBark), TimeSpan.FromSeconds(20));
+        first.Player.Teleport(Beside(npc, 60f));
+        var again = first.Client.MarkInbox();
+        WalkUp(s, first, npc);
+        Thread.Sleep(1000);
+        ok &= Scenarios.Expect(!Lines(first, again, MayorBark).Any(), "she doesn't repeat it to a hero who comes back");
+
+        var (menu, gossip) = Click(s, first, npc);
+        ok &= Scenarios.Expect(menu == null, "clicking her opens no menu");
+        return ok & Scenarios.Expect(gossip?.PlayLineParams.SNOConversation == OutdoorGossip && gossip.ActorID == npc.DynamicID(first.Player),
+            $"clicking her makes her gossip ({gossip?.PlayLineParams.SNOConversation})");
+    }
+
+    // A guard with nothing but a bark: not clickable.
+    static bool Guard(Session s)
+    {
+        var npc = FindNpc(s.Bot0, 151756, 79540);
+        if (npc == null)
+        {
+            Log.Info("the villager by the gate (151756) isn't in this New Tristram");
+            return true;
+        }
+        var mark = s.Bot0.Client.MarkInbox();
+        WalkUp(s, s.Bot0, npc);
+        return Scenarios.Expect(LineAfter(s, s.Bot0, mark, GuardBark)?.ActorID == npc.DynamicID(s.Bot0.Player), "the villager by the gate talks about Rumford when a hero comes near") &
+            Scenarios.Expect(s.Bots.All(b => !Options(npc, b) && Icon(npc, b) == 0), "with nothing else to say, he can't be clicked and has no icon");
+    }
+
+    static bool InnVillager(Session s)
+    {
+        var bot = s.Bot0;
+        var npc = FindNpc(bot, Villager, InnList);
+        if (!Scenarios.Expect(npc != null, $"the villager in the inn ({Villager}, list {InnList})")) return false;
+        var ok = Scenarios.Expect(Has(npc, FamiliesTopic) && !Has(npc, OutdoorGossip) && !Has(npc, MayorBark), "she has her own marker's conversations, not the outdoor villager's");
+        ok &= Scenarios.Expect(s.Bots.All(b => Icon(npc, b) == 0 && Options(npc, b)), "she has no icon and can be clicked");
+
+        var mark = bot.Client.MarkInbox();
+        WalkUp(s, bot, npc);
+        Thread.Sleep(1000);
+        ok &= Scenarios.Expect(!Lines(bot, mark, MayorBark).Any(), "she doesn't call out about the mayor");
+
+        var (menu, _) = Click(s, bot, npc);
+        ok &= Scenarios.Expect(menu is { Type: NPCInteractOptionsType.Normal, tNPCInteraction.Length: 1 } &&
+                menu.tNPCInteraction[0] is { Type: NPCInteractionType.Conversation, ConversationSNO: FamiliesTopic, State: NPCInteractionState.New },
+            $"clicking her offers only \"Tristram's Families\", as new ({Describe(menu)})");
+        mark = bot.Client.MarkInbox();
+        bot.Client.Send(new NPCSelectConversationMessage { Id = (int)Opcodes.NPCSelectConversationMessage, ConversationSNO = FamiliesTopic });
+        ok &= Scenarios.Expect(LineAfter(s, bot, mark, FamiliesTopic) != null, "choosing it plays it");
+        (menu, _) = Click(s, bot, npc);
+        ok &= Scenarios.Expect(menu?.tNPCInteraction.Length == 1 && menu.tNPCInteraction[0].State == NPCInteractionState.Used, $"then it shows as heard ({Describe(menu)})");
+        var other = s.Bots[1];
+        WalkUp(s, other, npc);
+        (menu, _) = Click(s, other, npc);
+        return ok & Scenarios.Expect(menu?.tNPCInteraction.Length == 1 && menu.tNPCInteraction[0].State == NPCInteractionState.New,
+            $"but still as new to the other hero ({Describe(menu)})");
+    }
+
+    static bool Gossips(Session s, int sno, int list, string name)
+    {
+        var npc = FindNpc(s.Bot0, sno, list);
+        if (!Scenarios.Expect(npc != null, $"{name} in the inn ({sno}, list {list})")) return false;
+        var ok = Scenarios.Expect(Icon(npc, s.Bot0) == 0, $"{name} ({sno}) has no icon");
+        WalkUp(s, s.Bot0, npc);
+        var (menu, line) = Click(s, s.Bot0, npc);
+        return ok & Scenarios.Expect(menu == null && line != null && line.ActorID == npc.DynamicID(s.Bot0.Player) &&
+                TypeOf(line.PlayLineParams.SNOConversation) == ConversationTypes.AmbientGossip,
+            $"clicking {name} ({sno}) makes them gossip, without a menu ({line?.PlayLineParams.SNOConversation}, {Describe(menu)})");
+    }
+
+    /// <summary>Clicks everyone here who has no quest conversation, and checks the menus they open.</summary>
+    static bool Menus(Session s, string place, int atLeast)
+    {
+        var bot = s.Bot0;
+        var clicked = 0;
+        var bad = new List<string>();
+        foreach (var npc in bot.Player.World.Actors.Values.OfType<InteractiveNPC>()
+                     .Where(n => n.Visible && !n.Hidden && n is not Hireling { IsHireling: true } && n.ImportantConversationSNO <= 0).ToArray())
+        {
+            foreach (var conversation in npc.Conversations.Concat(npc.AmbientGossips).Concat(npc.AmbientFloats))
+                if (conversation.Conversation == null) bad.Add($"{npc.SNO}: {conversation.ConversationSNO} doesn't exist");
+            bot.Player.Teleport(Beside(npc, 4f));
+            if (!s.WaitUntil(() => npc.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(1))) continue;
+            var says = npc.Conversations.Count + npc.AmbientGossips.Count + npc.Interactions.Count(i => i.IsOffered(bot.Player)) > 0;
+            if (says && !Options(npc, bot)) bad.Add($"{npc.SNO} has something to say but can't be clicked");
+            var (menu, _) = Click(s, bot, npc, TimeSpan.FromMilliseconds(400));
+            clicked++;
+            if (menu == null) continue;
+            if (menu.tNPCInteraction.Length is 0 or > 20) bad.Add($"{npc.SNO}: {menu.tNPCInteraction.Length} menu entries");
+            foreach (var entry in menu.tNPCInteraction.Where(i => i.Type == NPCInteractionType.Conversation))
+                if (!ConversationMetadata.HasMenuLabel(entry.ConversationSNO) || !ConversationMetadata.IsMenuType(TypeOf(entry.ConversationSNO)))
+                    bad.Add($"{npc.SNO}: {entry.ConversationSNO} ({TypeOf(entry.ConversationSNO)}) in its menu");
+            if ((int)npc.SNO == 84542 && !menu.tNPCInteraction.Select(i => i.ConversationSNO).SequenceEqual(new[] { HistoryTopic }))
+                bad.Add($"{npc.SNO} offers {Describe(menu)}, not only {HistoryTopic}");
+        }
+        return Scenarios.Expect(clicked >= atLeast && bad.Count == 0, $"the {clicked} NPCs of {place} offer only titled topics ({string.Join("; ", bad)})");
+    }
+
+    // Rumford's quest conversation starts with a click and leads on to the next step, when the drunk comes to the inn.
+    static bool Rumford(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"acr{Guid.NewGuid():N}"), act: 0, quest: 87700, step: 50, level: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var ok = Scenarios.Expect(s.Game.CurrentQuest == 87700 && s.Game.CurrentStep == 50, $"a hero at The Fallen Star, step 50 ({s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        var rumford = s.Bot0.Player.World.GetActorsBySNO(ActorSno._captainrumfoord).OfType<InteractiveNPC>().FirstOrDefault(n => n.Visible && !n.Hidden);
+        if (!Scenarios.Expect(rumford != null && Icon(rumford, s.Bot0) == 2 && rumford.ImportantConversationSNO == 198503, $"Captain Rumford wears the quest icon for 198503 ({rumford?.ImportantConversationSNO})"))
+            return false;
+        s.Bot0.Player.Teleport(Beside(rumford, 5f));
+        var failure = ActOneFallen.Talk(s, ActorSno._captainrumfoord, 198503, 60);
+        ok &= Scenarios.Expect(failure == null, $"clicking him starts it and the quest goes on{(failure == null ? "" : $": {failure}")}");
+        ok &= Scenarios.Expect(s.WaitUntil(() => Icon(rumford, s.Bot0) != 2, Wait), $"his quest icon goes away ({Icon(rumford, s.Bot0)})");
+        var travel = ActOneFallen.Travel(s, WorldSno.trout_tristram_inn);
+        return Scenarios.Expect(travel == null, $"the hero enters the inn{(travel == null ? "" : $": {travel}")}") && Gossips(s, 181599, 134234, "the drunk") & ok;
+    }
+
+    // Adventure Mode: no one talks about the campaign.
+    static bool Adventure(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"aca{Guid.NewGuid():N}"), act: 3000);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var npcs = s.Bot0.Player.World.Actors.Values.OfType<InteractiveNPC>().ToArray();
+        var campaign = (from npc in npcs
+            from entry in ListOf(npc)
+            where entry.SpecialEventFlag != -1 && entry.SNOConversation != 181330 && Has(npc, entry.SNOConversation)
+            select $"{npc.SNO}: {entry.SNOConversation}").ToArray();
+        return Scenarios.Expect(npcs.Length > 5 && campaign.Length == 0, $"the {npcs.Length} NPCs of the Adventure Mode town have no campaign conversation ({string.Join("; ", campaign)})")
+            & Menus(s, "the Adventure Mode town", 6);
+    }
+
+    static InteractiveNPC FindNpc(Bot bot, int sno, int list) =>
+        bot.Player.World.GetActorsBySNO((ActorSno)sno).OfType<InteractiveNPC>().FirstOrDefault(n => n.Visible && !n.Hidden &&
+            n.Tags.ContainsKey(MarkerKeys.ConversationList) && n.Tags[MarkerKeys.ConversationList].Id == list);
+
+    static IEnumerable<ConversationListEntry> ListOf(InteractiveNPC npc) =>
+        npc.Tags.ContainsKey(MarkerKeys.ConversationList) &&
+        MPQStorage.Data.Assets[SNOGroup.ConversationList].TryGetValue(npc.Tags[MarkerKeys.ConversationList].Id, out var list)
+            ? ((ConversationList)list.Data).ConversationListEntries : Enumerable.Empty<ConversationListEntry>();
+
+    static bool Has(InteractiveNPC npc, int conversation) =>
+        npc.Conversations.Concat(npc.AmbientGossips).Concat(npc.AmbientFloats).Any(c => c.ConversationSNO == conversation);
+
+    static int Icon(InteractiveNPC npc, Bot bot) => npc.Attributes[GameAttributes.Conversation_Icon, bot.Player.PlayerIndex];
+    static bool Options(InteractiveNPC npc, Bot bot) => npc.Attributes[GameAttributes.NPC_Has_Interact_Options, bot.Player.PlayerIndex];
+    static ConversationTypes TypeOf(int conversation) => ConversationMetadata.Get(conversation).ConversationType;
+
+    static Vector3D Beside(Actor npc, float distance) => new(npc.Position.X + distance, npc.Position.Y, npc.Position.Z);
+
+    static string Describe(NPCInteractOptionsMessage menu) =>
+        menu == null ? "no menu" : $"menu {string.Join(", ", menu.tNPCInteraction.Select(i => $"{i.Type} {i.ConversationSNO} {i.State}"))}";
+
+    /// <summary>Brings the hero to the edge of the NPC's range and lets them walk the last steps.</summary>
+    static void WalkUp(Session s, Bot bot, Actor npc)
+    {
+        bot.Player.Teleport(Beside(npc, 14f));
+        s.WaitUntil(() => npc.TryGetDynamicID(bot.Player, out _), Wait);
+        for (var distance = 13f; distance >= 10f; distance -= 1f)
+        {
+            bot.MoveTo(Beside(npc, distance));
+            Thread.Sleep(150);
+        }
+    }
+
+    static IEnumerable<PlayConvLineMessage> Lines(Bot bot, GameMessage mark, int conversation) =>
+        bot.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>().Where(l => l.PlayLineParams.SNOConversation == conversation);
+
+    static PlayConvLineMessage LineAfter(Session s, Bot bot, GameMessage mark, int conversation)
+    {
+        s.WaitUntil(() => Lines(bot, mark, conversation).Any(), Wait);
+        return Lines(bot, mark, conversation).FirstOrDefault();
+    }
+
+    /// <summary>Clicks the NPC: the menu it opens or else the line it says.</summary>
+    static (NPCInteractOptionsMessage Menu, PlayConvLineMessage Line) Click(Session s, Bot bot, InteractiveNPC npc, TimeSpan? wait = null)
+    {
+        npc.TryGetDynamicID(bot.Player, out var id);
+        var mark = bot.Client.MarkInbox();
+        NPCInteractOptionsMessage Menu() => bot.Client.MessagesAfter(mark).OfType<NPCInteractOptionsMessage>().FirstOrDefault(m => m.ActorID == id);
+        PlayConvLineMessage Line() => bot.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>().FirstOrDefault(l => l.ActorID == id);
+        bot.Use(-1, npc);
+        s.WaitUntil(() => Menu() != null || Line() != null, wait ?? Wait);
+        Thread.Sleep(100); // a menu and a line for one click would both be here by now
+        return (Menu(), Line());
+    }
+}

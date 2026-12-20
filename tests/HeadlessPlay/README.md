@@ -48,6 +48,7 @@ first-chance exception thrown in server code, which finds exceptions swallowed b
 | `movestress` | 0 | The world's position index alone, with four threads moving the same objects while others spawn, remove and query: nothing throws, no query misses an object or returns it twice, and afterwards every object is indexed where it stands (#190; `revealstress` hits this race only once in dozens of runs) |
 | `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
 | `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
+| `act1conv` | 2 | What the people of New Tristram say (#216): each NPC has its own marker's conversations; they call out once to each hero who comes near; a click plays a line or opens a menu that holds only titled topics, new or heard for that hero; quest and other icons per hero; no campaign conversations in Adventure Mode |
 | `walkpull` | 1 | On the walk from Old Tristram's gate to Adria's cellar, champions cast Vortex at the hero four times; the bot plans its route again after each pull and still arrives (#159) |
 | `inventory` | 1 | A new hero's backpack and equipment are kept, and still known to the client, after a waypoint into another world (#36) |
 | `affixes` | 1 | Legendaries with a fixed weapon or elemental damage affix roll no further random damage affix (#23) |
