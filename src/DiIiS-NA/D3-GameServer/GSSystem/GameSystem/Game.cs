@@ -1251,6 +1251,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private readonly int[] _questsOrderOpenWorld = { 312429 };
 
+		/// <summary>The act (0, 100, 200, 300 or 400) a campaign main quest belongs to; null for any other quest.</summary>
+		public int? ActOfCampaignQuest(int questSno) =>
+			_questsOrderA1.Contains(questSno) ? 0 :
+			_questsOrderA2.Contains(questSno) ? 100 :
+			_questsOrderA3.Contains(questSno) ? 200 :
+			_questsOrderA4.Contains(questSno) ? 300 :
+			_questsOrderA5.Contains(questSno) ? 400 : null;
+
 
 		public void SetQuestProgress(int currQuest, int step)
 		{
