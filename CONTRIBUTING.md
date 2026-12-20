@@ -75,40 +75,19 @@ Follow [`.editorconfig`](.editorconfig):
 
 ## Testing
 
-### Offline checks (no game install or database needed)
+Run these commands from the server checkout on Linux with Bash, Python 3, ShellCheck, the .NET 10 SDK and the build prerequisites above.
 
-These run in GitHub Actions on every pull request:
+| Command | What it verifies |
+| --- | --- |
+| `tools/check.sh` | ShellCheck, Python syntax and campaign audit tests, Release builds with warnings treated as errors, logging, native CascLib layout, combat and Cube regressions |
+| `tools/check.sh ci` | Everything above plus the database initialization script, Cube migration and reload, and REST login over loopback. GitHub Actions runs this on pull requests and pushes to `dev` and `main`. |
+| `tools/check.sh play /path/to/DiabloIII` | All CI checks plus bot journeys over TCP using local game data. The game path defaults to `D3_GAME_DIR` or `../game`. |
 
-```sh
-dotnet run --project tests/LoggingRegression -c Release
-dotnet run --project tests/CascStructOffsets -c Release
-python3 -m unittest discover -s tools/client-harness
-```
+The first command needs no game files, Docker or database. The other two start and remove a private PostgreSQL 17 container with Docker. The test server uses temporary configuration and a fresh account database. Login runs on its own without loading game data. The gameplay scenarios use a stub battle backend.
 
-Build the remaining test projects to verify compilation:
+The gameplay run covers entering a world, party scaling, repeated rejoins, a full party, logout, combat, inventory across a round trip, crafting, vendors, hardcore death, quest resume and rifts. Run the relevant scenario directly when debugging. For example, with a configured local publish directory and PostgreSQL running, use `dotnet run --project tests/HeadlessPlay -c Release -- --publish publish --game /path/to/DiabloIII inventory`.
 
-```sh
-for t in HeadlessPlay CombatRegression CubeRegression; do
-  dotnet build "tests/$t" -c Release
-done
-```
-
-### Game-data and integration tests
-
-With PostgreSQL running and a local Diablo III 2.8.0.99920 install:
-
-```sh
-dotnet run --project tests/CombatRegression -c Release
-dotnet run --project tests/CubeRegression -c Release
-```
-
-Run `HeadlessPlay` scenarios against the real game server over TCP (never touches the live `diiis` or `worlds` databases):
-
-```sh
-cd publish
-dotnet run --project ../tests/HeadlessPlay -c Release -- \
-  --publish . --game /path/to/DiabloIII --fresh smoke party combat
-```
+For bug fixes, reproduce the failure first. Keep the expected outcome independent of the implementation. A passing run after a failure needs an explanation. Include the failing case, seed when applicable, and final commands in the PR.
 
 For campaign changes, run the campaign regression checks documented in [docs/campaign-audit.md](docs/campaign-audit.md) (`tests/HeadlessPlay/campaign-gate.sh` and `tests/HeadlessPlay/solo-act1.sh`). See [tests/HeadlessPlay/README.md](tests/HeadlessPlay/README.md) for the full list of scenarios and how to add a new one.
 

@@ -96,7 +96,9 @@ case "$CMD" in
   type) focus; xdotool type --delay 40 -- "$*" ;;
   login)
     # ENVFILE holds D3OFF_LOGIN / D3OFF_PASSWORD; never printed.
-    set +x; source "$1"
+    set +x
+    # shellcheck source=/dev/null
+    source "$1"
     focus
     "$0" "$N" click 640 396; sleep 0.3; xdotool key ctrl+a; xdotool type --delay 40 -- "$D3OFF_LOGIN"
     "$0" "$N" click 640 472; sleep 0.3; xdotool key ctrl+a; xdotool type --delay 40 -- "$D3OFF_PASSWORD"

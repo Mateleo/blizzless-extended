@@ -28,29 +28,37 @@ internal static class InventoryTravel
         var from = player.World.SNO;
         var index = infos.FindIndex(w => w.SNOWorld != -1 && (WorldSno)w.SNOWorld != from);
         if (!Scenarios.Expect(index >= 0, $"the act has a waypoint outside {from}")) return false;
-        var to = (WorldSno)infos[index].SNOWorld;
+        var home = infos.FindIndex(w => (WorldSno)w.SNOWorld == from);
+        if (!Scenarios.Expect(home >= 0, $"the hero has a return waypoint in {from}")) return false;
+        return ok && Travel(index) && Travel(home);
 
-        var idsBefore = items.ToDictionary(i => i, i => i.TryGetDynamicID(player, out var id) ? id : (uint?)null);
-        var mark = bot.Client.MarkInbox();
-        bot.Client.Send(new TryWaypointMessage { Id = (int)Opcodes.TryWaypointMessage, ActorDyID = 0, nWaypoint = index });
-        ok &= Scenarios.Expect(s.WaitUntil(() => player.World?.SNO == to && !player.BetweenWorlds, TimeSpan.FromSeconds(15)),
-            $"the hero travelled from {from} to {to}");
+        bool Travel(int index)
+        {
+            var to = (WorldSno)infos[index].SNOWorld;
+            var idsBefore = items.ToDictionary(i => i, i => i.TryGetDynamicID(player, out var id) ? id : (uint?)null);
+            var mark = bot.Client.MarkInbox();
+            bot.Client.Send(new TryWaypointMessage { Id = (int)Opcodes.TryWaypointMessage, ActorDyID = 0, nWaypoint = index });
+            if (!Scenarios.Expect(s.WaitUntil(() => player.World?.SNO == to && !player.BetweenWorlds &&
+                bot.Client.MessagesAfter(mark).OfType<PortedToWaypointMessage>().Any(m => m.LevelAreaSNO == infos[index].SNOLevelArea),
+                TimeSpan.FromSeconds(30)),
+                $"the hero travelled to {to}, area {infos[index].SNOLevelArea}")) return false;
 
-        var kept = player.Inventory.GetBackPackItems().Concat(player.Inventory.GetEquippedItems()).Select(i => i.GlobalID).ToHashSet();
-        var lost = items.Where(i => !kept.Contains(i.GlobalID)).ToList();
-        ok &= Scenarios.Expect(lost.Count == 0, $"the server kept all {items.Count} items ({lost.Count} lost)");
+            var after = player.Inventory.GetBackPackItems().Concat(player.Inventory.GetEquippedItems()).Select(i => i.GlobalID).Order();
+            var expected = items.Select(i => i.GlobalID).Order();
+            var kept = Scenarios.Expect(after.SequenceEqual(expected),
+                $"inventory in {to}: expected [{string.Join(", ", expected)}], got [{string.Join(", ", after)}]");
 
-        bool Destroyed(Item i) => idsBefore[i] is { } before &&
-            bot.Client.MessagesAfter(mark).OfType<ACDDestroyActorMessage>().Any(m => m.ActorId == before);
-        bool Announced(Item i) => i.TryGetDynamicID(player, out var id) &&
-            bot.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>().Any(m => m.ActorID == id);
-        bool Known(Item i) => idsBefore[i] != null && (!Destroyed(i) || Announced(i));
-        s.WaitUntil(() => items.All(Known), TimeSpan.FromSeconds(5));
-        foreach (var i in items)
-            Log.Info($"   {i.ItemDefinition.Name}: id {idsBefore[i]?.ToString() ?? "none"} before, destroyed on the client {Destroyed(i)}, announced again {Announced(i)}");
-        var missing = items.Where(i => !Known(i)).Select(i => i.ItemDefinition.Name).ToList();
-        ok &= Scenarios.Expect(missing.Count == 0,
-            $"the client still knows all {items.Count} items in {to} (missing: {string.Join(", ", missing.DefaultIfEmpty("none"))})");
-        return ok;
+            bool Destroyed(Item i) => idsBefore[i] is { } before &&
+                bot.Client.MessagesAfter(mark).OfType<ACDDestroyActorMessage>().Any(m => m.ActorId == before);
+            bool Announced(Item i) => i.TryGetDynamicID(player, out var id) &&
+                bot.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>().Any(m => m.ActorID == id);
+            bool Known(Item i) => idsBefore[i] != null && (!Destroyed(i) || Announced(i));
+            s.WaitUntil(() => items.All(Known), TimeSpan.FromSeconds(5));
+            foreach (var i in items)
+                Log.Info($"   {i.ItemDefinition.Name}: id {idsBefore[i]?.ToString() ?? "none"} before, destroyed on the client {Destroyed(i)}, announced again {Announced(i)}");
+            var missing = items.Where(i => !Known(i)).Select(i => i.ItemDefinition.Name).ToList();
+            return Scenarios.Expect(missing.Count == 0,
+                $"the client still knows all {items.Count} items in {to} (missing: {string.Join(", ", missing.DefaultIfEmpty("none"))})") && kept;
+        }
     }
 }

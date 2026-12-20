@@ -16,6 +16,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Connection;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using DiIiS_NA.LoginServer.Battle;
@@ -124,14 +125,12 @@ public static class Scenarios
             "the resumed bot receives the Rescue Cain checkpoint") && ResumeActV(o) && ResumeHighlands(o);
     }
 
-    // #81: a save resumed after the Spider Queen, before the cave exit, starts in town with the Highlands waypoint.
     static bool ResumeHighlands(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 0, quest: 72546, step: 26, level: 1);
         s.JoinAll(JoinTimeout);
         var ok = Expect(s.Game.OpenedWaypoints.Contains(11),
             $"72546/26 resumes with the Southern Highlands waypoint open ({string.Join(",", s.Game.OpenedWaypoints)})");
-        // #70: the step reached through the waypoint is saved by the background writer.
         var id = s.Bot0.Player.Toon.PersistentID;
         s.Bot0.Client.Send(new DWordDataMessage { Id = (int)Opcodes.TeleportToWaypoint, Field0 = 11 });
         return ok & Expect(s.WaitUntil(() => DBSessions.SessionGet<DBToon>(id)?.CurrentQuestStepId == 47 &&
@@ -140,7 +139,6 @@ public static class Scenarios
             $"the Highlands waypoint advances 72546 to step 47 and saves it (game {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
     }
 
-    // #73: a Fall of Westmarch save at Tyrael Arrives resumes in the Survivors' Enclave, without the intro cinematic.
     static bool ResumeActV(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 400, quest: 251355, step: 7, level: 1);
@@ -151,7 +149,6 @@ public static class Scenarios
             Expect(!s.Bot0.Client.Received.ContainsKey("PlayCutsceneMessage"), "no intro cinematic on resume");
     }
 
-    /// <summary>Join over the wire, enter the world, receive ticks and the hero's own actor.</summary>
     static bool Smoke(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1));
@@ -168,10 +165,6 @@ public static class Scenarios
         return ok;
     }
 
-    /// <summary>
-    /// Opens and closes connections that never join (what a port probe or a client that gave up does):
-    /// the server must drop them quietly, with nothing at Error level in its log (#3).
-    /// </summary>
     static bool Probe(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1));
@@ -180,9 +173,8 @@ public static class Scenarios
         {
             using var probe = new System.Net.Sockets.TcpClient();
             probe.Connect(System.Net.IPAddress.Loopback, o.Port);
-            Thread.Sleep(200); // let the server accept it, as a probe that checks the port does
+            Thread.Sleep(200);
         }
-        // The disconnects are handled on the server's own threads, so give them time to run.
         s.WaitUntil(() => BotLogTarget.ErrorCount > before, TimeSpan.FromSeconds(3));
         var errors = BotLogTarget.ErrorsSince(before);
         foreach (var error in errors) Log.Info($"   server error: {error}");
@@ -191,17 +183,12 @@ public static class Scenarios
         return ok;
     }
 
-    /// <summary>
-    /// Uses every waypoint of the act through TryWaypointMessage (the waypoint window) and checks the
-    /// hero lands in the waypoint's world and level area, as listed in the act's WayPointInfo.
-    /// </summary>
     static bool Waypoints(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1));
         s.JoinAll(JoinTimeout);
         var bot = s.Bot0;
         var act = (Act)MPQStorage.Data.Assets[SNOGroup.Act][s.Game.CurrentActSnoId].Data;
-        // Same filter as Game.GetWayPointWorldById; the table is padded with SNOWorld = -1 entries.
         var infos = act.WayPointInfo.Where(w => w.Flags == 3 || w.Flags == 1).ToList();
         var used = infos.Count(w => w.SNOWorld != -1);
         Log.Info($"act {s.Game.CurrentAct} (SNO {s.Game.CurrentActSnoId}) has {used} waypoints");
@@ -231,7 +218,6 @@ public static class Scenarios
                 Log.Info($"      {expectWorld} waypoint actor id {wp.WaypointId} LA {wp.SNOLevelArea} at {Fmt(wp.Position)}");
         }
         Log.Info($"waypoints: {used - failures}/{used} landed where the act data says");
-        // Select New Tristram from the map after visiting the other areas, not while already there.
         var first = infos.FirstOrDefault();
         if (first != null && first.SNOWorld != -1)
         {
@@ -246,12 +232,6 @@ public static class Scenarios
         return idsOk && failures == 0;
     }
 
-    /// <summary>
-    /// Several bots join one game: each one is told about the others, monster health scales with the
-    /// party size, and when one leaves the others stay and the scaling (and injuries) follow. The game is
-    /// created above the heroes' level, so the health row changes with the party: the game's starting level
-    /// solo, the first player's level in a party. The monster's roll in that row must survive both changes.
-    /// </summary>
     static bool Party(Options o)
     {
         var n = Math.Max(2, o.Bots);
@@ -267,7 +247,7 @@ public static class Scenarios
             roll = HealthRoll(monster, s.Game.InitialMonsterLevel, 1);
             ok &= Expect(roll is >= -0.001f and <= 1.001f,
                 $"solo, the health row is the game's starting level {s.Game.InitialMonsterLevel} (roll {roll:0.###} in that row; heroes are level {toons.Max(t => t.Level)})");
-            monster.Attributes[HpCur] = soloMax / 2f; // an injured monster
+            monster.Attributes[HpCur] = soloMax / 2f;
             monster.Attributes.BroadcastChangedIfRevealed();
             Log.Info($"tracking {monster.SNO} at {Fmt(monster.Position)}: {soloMax:0.#} max HP with 1 player, injured to 50%");
         }
@@ -286,7 +266,6 @@ public static class Scenarios
 
         if (monster != null)
         {
-            // In a party the row is the first connected player's level; the roll in it must not change.
             var partyLevel = s.Game.ConnectedPlayers[0].Level;
             var want = SoloHitpoints(monster, partyLevel, roll) * PartyHealth(s.Game, n);
             var scaled = s.WaitUntil(() => Math.Abs(monster.Attributes[GameAttributes.Hitpoints_Max] - want) < want * 0.01f, TimeSpan.FromSeconds(10));
@@ -314,17 +293,14 @@ public static class Scenarios
     static DiIiS_NA.Core.MPQ.FileFormats.GameBalance MonsterLevels =>
         (DiIiS_NA.Core.MPQ.FileFormats.GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data;
 
-    /// <summary>Monster.PartyHealthMultiplier: 1 + (0.75 + 0.1 * difficulty) * (players - 1)</summary>
     static float PartyHealth(Game g, int players) => 1f + (0.75f + 0.1f * g.Difficulty) * (players - 1);
 
-    /// <summary>A monster's solo maximum hit points at a roll (0-1) between HPMin and HPMin + HPDelta of a health row.</summary>
     static float SoloHitpoints(Monster m, int level, float roll)
     {
         var row = MonsterLevels.MonsterLevel[level];
         return (row.HPMin + roll * row.HPDelta) * m.HpMultiplier * m.World.Game.HpModifier;
     }
 
-    /// <summary>Where a monster's maximum hit points sit in a health row (0-1 when they were rolled from it).</summary>
     static float HealthRoll(Monster m, int level, int players)
     {
         var row = MonsterLevels.MonsterLevel[level];
@@ -332,7 +308,6 @@ public static class Scenarios
         return row.HPDelta > 0f ? (solo - row.HPMin) / row.HPDelta : solo == row.HPMin ? 0f : float.NaN;
     }
 
-    /// <summary>A player leaves a two-player game and joins it again (upstream #140).</summary>
     static bool Rejoin(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 2));
@@ -343,27 +318,26 @@ public static class Scenarios
         {
             b.Leave();
             ok &= Expect(s.WaitUntil(() => s.Game.Players.Count == 1, TimeSpan.FromSeconds(10)), $"round {round}: {b.Name} left");
+            var mark = s.Bot0.Client.MarkInbox();
             try { s.Join(b, JoinTimeout); ok &= Expect(true, $"round {round}: {b.Name} rejoined and entered the world"); }
             catch (Exception ex) { ok &= Expect(false, $"round {round}: rejoin failed: {ex.Message}"); break; }
             ok &= Expect(s.Game.Players.Count == 2, $"round {round}: both players in the game ({s.Game.Players.Count})");
             var host = s.Bot0;
             var idx = b.Player.PlayerIndex;
-            // Four slots, three bits on the wire: anything above 3 wraps onto another player's index.
             ok &= Expect(idx is >= 0 and < Game.PlayerSlots, $"round {round}: the returning player's index {idx} is a client slot (0-{Game.PlayerSlots - 1})");
             ok &= Expect(s.Game.Players.Values.Select(p => p.PlayerIndex).OrderBy(i => i).SequenceEqual(new[] { 0, 1 }),
                 $"round {round}: the two players hold slots 0-1 ([{string.Join(",", s.Game.Players.Values.Select(p => p.PlayerIndex).OrderBy(i => i))}])");
-            ok &= Expect(s.WaitUntil(() => host.Client.Inbox.Any(m => m.GetType().Name == "NewPlayerMessage" && (int)m.GetType().GetField("PlayerIndex").GetValue(m) == idx), TimeSpan.FromSeconds(10)),
+            ok &= Expect(s.WaitUntil(() => host.Client.MessagesAfter(mark).OfType<NewPlayerMessage>()
+                .Any(m => m.PlayerIndex == idx && m.ToonName == b.Name), TimeSpan.FromSeconds(10)),
                 $"round {round}: the host sees the returning player (index {idx})");
         }
         return ok;
     }
 
-    /// <summary>
-    /// The 2.8 client's own Leave Game flow, twice on the same connection: LogoutContextMessage starts
-    /// the countdown and LogoutComplete finishes it and must be answered with QuitGameMessage every
-    /// time. The retry arrives after the player and the whole game session are gone, and used to be
-    /// dropped, leaving the client to wait for its own Timeout_LeaveGame (#115).
-    /// </summary>
+    // The 2.8 client's own Leave Game flow, twice on the same connection: LogoutContextMessage starts
+    // the countdown and LogoutComplete finishes it and must be answered with QuitGameMessage every
+    // time. The retry arrives after the player and the whole game session are gone, and used to be
+    // dropped, leaving the client to wait for its own Timeout_LeaveGame (#115).
     static bool Logout(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1));
@@ -388,11 +362,6 @@ public static class Scenarios
         return ok;
     }
 
-    /// <summary>
-    /// A game has four player slots: the four who join take slots 0-3, and a fifth connection is
-    /// refused instead of sharing someone else's index (#1). Battle.net matchmaking does not offer the
-    /// full game, and a fifth player who reaches the game server anyway is told the game is full (#6).
-    /// </summary>
     static bool Full(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, Game.PlayerSlots + 1));
@@ -402,8 +371,6 @@ public static class Scenarios
         ok &= Expect(slots.SequenceEqual(Enumerable.Range(0, Game.PlayerSlots)), $"the players take slots 0-{Game.PlayerSlots - 1} ([{string.Join(",", slots)}])");
         var extra = s.Bots[Game.PlayerSlots];
         extra.Join(o.Port);
-        // The client shows a bare "Network Disconnect" if the game socket drops before the battle.net
-        // session hears "game full", so the result has to arrive while the socket is still open (#6).
         bool told = false, openWhenTold = false;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         while (watch.Elapsed < TimeSpan.FromSeconds(30))
@@ -422,7 +389,6 @@ public static class Scenarios
         ok &= Expect(s.WaitUntil(() => extra.Bnet.MatchmakingResults.Contains(GameFactoryManager.ErrorGameFull), TimeSpan.FromSeconds(5)),
             $"the fifth player's battle.net session is told the game is full (matchmaking results [{string.Join(",", extra.Bnet.MatchmakingResults)}], want {GameFactoryManager.ErrorGameFull})");
 
-        // Battle.net's view of the game, with the player count the game server reported (gpj/gpl).
         const string tag = "headless-full";
         var descriptor = Matchmade(s, s.Bot0.Bnet, tag);
         try
@@ -446,11 +412,10 @@ public static class Scenarios
 
     const BindingFlags PrivateStatic = BindingFlags.NonPublic | BindingFlags.Static;
 
-    /// <summary>Registers the session's game with battle.net matchmaking, as GameFactoryManager.CreateGame does after a lobby creates it.</summary>
     static GameDescriptor Matchmade(Session s, BattleClient owner, string tag)
     {
         var d = (GameDescriptor)RuntimeHelpers.GetUninitializedObject(typeof(GameDescriptor));
-        d.DynamicId = (ulong)s.Game.GameId; // StartGame creates the game server's game with this id
+        d.DynamicId = (ulong)s.Game.GameId;
         d.Public = true;
         d.PlayersCount = s.Game.Players.Count;
         typeof(GameDescriptor).GetProperty(nameof(GameDescriptor.GameCreateParams))!.SetValue(d, CreateParams(s.Game));
@@ -464,10 +429,9 @@ public static class Scenarios
     static GameCreateParams CreateParams(Game g) => GameCreateParams.CreateBuilder()
         .SetCampaignOrAdventureMode(CampaignOrAdventureModeCreateParams.CreateBuilder()
             .SetAct(g.CurrentAct).SetHandicapLevel(g.Difficulty).SetSnoQuest(g.CurrentQuest).SetQuestStepId(g.DestinationEnterQuestStep).BuildPartial())
-        .SetGameType(1).SetCreationFlags(256) // campaign, public
+        .SetGameType(1).SetCreationFlags(256)
         .BuildPartial();
 
-    /// <summary>The games matchmaking would put a "find" request for the same act, quest and difficulty into.</summary>
     static List<GameDescriptor> OfferedGames(Game g)
     {
         var parameters = bgs.protocol.v2.Attribute.CreateBuilder().SetName("GameCreateParams")
@@ -482,17 +446,11 @@ public static class Scenarios
     static GameDescriptor TagGame(string tag) =>
         (GameDescriptor)typeof(GameFactoryManager).GetMethod("FindTagGame", PrivateStatic)!.Invoke(null, new object[] { tag });
 
-    /// <summary>
-    /// Revealing and unrevealing an actor race on the player's RevealedObjects, so an actor can be
-    /// missing from it while its reveal runs. DynamicID must name the actor and carry on instead of
-    /// throwing KeyNotFoundException and losing the join (#4).
-    /// </summary>
     static bool Reveal(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1));
         s.JoinAll(JoinTimeout);
         var player = s.Bot0.Player;
-        // The world reveals its actors over the first seconds after the join.
         Actor actor = null;
         s.WaitUntil(() => (actor = player.World.Actors.Values.OfType<Actor>()
             .FirstOrDefault(a => a != player && player.RevealedObjects.ContainsKey(a.GlobalID))) != null, TimeSpan.FromSeconds(60));
@@ -508,23 +466,15 @@ public static class Scenarios
         ok &= Expect(fallback == actor.GlobalID, $"it falls back to the global id ({fallback}, global {actor.GlobalID})");
         var warnings = BotLogTarget.WarningsSince(warningsBefore);
         ok &= Expect(warnings.Any(w => w.Contains(actor.GlobalID.ToString())), $"the server says which actor it was ({string.Join("; ", warnings)})");
-        lock (player.RevealSync) player.RevealedObjects[actor.GlobalID] = dynamicId; // leave the world as it was
+        lock (player.RevealSync) player.RevealedObjects[actor.GlobalID] = dynamicId;
         return ok;
     }
 
-    /// <summary>
-    /// Four bots teleport around the town (one thread each, as server-side teleports run) and walk in
-    /// short client moves (handled on the server's network threads) while the game tick moves monsters,
-    /// so actors are revealed to and unrevealed from each player on several threads at once. No actor may
-    /// be used while missing from a player's RevealedObjects, nothing in the game logic may throw, and
-    /// no two actors may share a dynamic id (#7).
-    /// </summary>
     static bool RevealStress(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, Game.PlayerSlots));
         s.JoinAll(JoinTimeout);
         var world = s.Bot0.Player.World;
-        // Spots far enough apart that every jump reveals and unreveals scenes and actors.
         var spots = new List<Vector3D>();
         foreach (var a in world.Actors.Values.OfType<Actor>().Where(a => a is not DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player && a.Position != null).OrderBy(a => a.GlobalID))
             if (spots.Count < 6 && spots.All(p => Dist(p, a.Position) > 120f)) spots.Add(new Vector3D(a.Position.X, a.Position.Y, a.Position.Z));
@@ -534,9 +484,9 @@ public static class Scenarios
         var exceptions = new System.Collections.Concurrent.ConcurrentQueue<string>();
         EventHandler<System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs> onException = (_, e) =>
         {
-            if (Thread.CurrentThread.Name == "bot-reader") return; // the bot's own decoding, not the server
+            if (Thread.CurrentThread.Name == "bot-reader") return;
             var st = new System.Diagnostics.StackTrace(1, false).ToString();
-            if (st.Contains("Npgsql")) return; // the database driver retrying ::1 before 127.0.0.1
+            if (st.Contains("Npgsql")) return;
             if (st.Contains("GameServer.GSSystem")) exceptions.Enqueue($"{e.Exception.GetType().Name}: {e.Exception.Message}\n{string.Join("\n", st.Split('\n').Take(6))}");
         };
         var warningsBefore = BotLogTarget.WarningCount;
@@ -573,8 +523,6 @@ public static class Scenarios
                     }
                 }) { IsBackground = true, Name = $"stress-move-{bot.Name}" },
             }).ToList();
-            // What the game tick does for every monster that moves or changes: broadcast it to the players
-            // it is revealed to, addressing it by each player's dynamic id.
             var actors = world.Actors.Values.OfType<Actor>().Where(a => a is not DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player && a.Position != null &&
                 spots.Any(p => Dist(p, a.Position) < 100f)).ToArray();
             for (var b = 0; b < 2; b++)
@@ -599,7 +547,7 @@ public static class Scenarios
             Log.Info($"broadcasting {actors.Length} actors near the spots");
             threads.ForEach(t => t.Start());
             threads.ForEach(t => t.Join());
-            Thread.Sleep(500); // let the network threads finish the last moves
+            Thread.Sleep(500);
         }
         finally { AppDomain.CurrentDomain.FirstChanceException -= onException; }
 
@@ -614,7 +562,6 @@ public static class Scenarios
             var player = bot.Player;
             KeyValuePair<uint, uint>[] revealed;
             lock (player.RevealSync) revealed = player.RevealedObjects.ToArray();
-            // Scenes and worlds map to their own global id; actors get a dynamic id the client addresses them by.
             var shared = revealed.Where(kv => kv.Key != kv.Value).GroupBy(kv => kv.Value).Where(g => g.Count() > 1).ToArray();
             ok &= Expect(shared.Length == 0, $"{bot.Name}: no two of its {revealed.Length} revealed actors share a dynamic id" +
                 (shared.Length == 0 ? "" : $" ({string.Join("; ", shared.Take(3).Select(g => $"{g.Key}: {string.Join(",", g.Select(kv => kv.Key))}"))})"));
@@ -625,7 +572,6 @@ public static class Scenarios
 
     static readonly TimeSpan StressTime = TimeSpan.FromSeconds(20);
 
-    /// <summary>Walks a bot to a monster: it must take damage from it (eaee302) and be able to hurt it.</summary>
     static bool Combat(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1));
@@ -634,7 +580,6 @@ public static class Scenarios
         var player = bot.Player;
         if (!Expect(!player.Attributes[GameAttributes.Loading] && !player.Attributes[GameAttributes.Disabled],
                 "the hero finished loading and can attack and be targeted")) return false;
-        // New Tristram is safe; the first hostile area is outside its gate. Find the nearest live monster.
         var monster = NearestMonster(player, 2000f);
         if (monster == null)
         {
@@ -646,7 +591,6 @@ public static class Scenarios
         }
         if (!Expect(monster != null, "a monster exists in the starting world")) return false;
         Log.Info($"target {monster.SNO} lvl {monster.Attributes[GameAttributes.Level]} HP {monster.Attributes[HpCur]:0.#}/{monster.Attributes[HpMax]:0.#} at {Fmt(monster.Position)}, {Dist(player.Position, monster.Position):0} away");
-        // Harness shortcut: place the hero next to it server-side (walking there is not what's under test).
         player.Teleport(new Vector3D(monster.Position.X + 4f, monster.Position.Y, monster.Position.Z));
         if (!Expect(s.WaitUntil(() => Dist(player.Position, monster.Position) < 10f && monster.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)),
                 "the target is nearby and visible to the bot")) return false;

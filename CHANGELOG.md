@@ -33,6 +33,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - Standardized all remaining code, `#region` labels, log messages, and filenames to English.
 - Resolved all C# compiler and NuGet package warnings (replacing unused Entity Framework Core SQLite with `Microsoft.Data.Sqlite`), added `.editorconfig`, and added [CONTRIBUTING.md](CONTRIBUTING.md).
 
+### Testing
+
+- Pull requests and pushes to `dev` and `main` now run [the same checks as local builds](CONTRIBUTING.md#testing), including linting, combat and Cube regressions, PostgreSQL migration and REST login.
+- Added repeatable packet fragmentation tests. HeadlessPlay now checks for a fresh party notification after every rejoin and verifies inventory on both legs of a waypoint trip.
+
 ---
 
 # Patch 1.8.0

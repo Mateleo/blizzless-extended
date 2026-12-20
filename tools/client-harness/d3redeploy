@@ -12,7 +12,7 @@ if [ "$1" != "--no-build" ]; then ./d3off build >/dev/null 2>&1 || { echo "build
 t0=$(date +%s)
 for _ in $(seq 120); do
   L=$(ls -td server/publish/logs/*/ 2>/dev/null | head -1)
-  [ -n "$L" ] && [ $(stat -c %Y "$L") -ge $((t0 - 30)) ] && grep -q "Game Server Started" "$L"packet.log 2>/dev/null && break; sleep 1
+  [ -n "$L" ] && [ "$(stat -c %Y "$L")" -ge $((t0 - 30)) ] && grep -q "Game Server Started" "$L"packet.log 2>/dev/null && break; sleep 1
 done
 sleep 3
 # Network Disconnect / Lost Connection (1016) dialogs -> OK; an in-game client shows two, one after the other

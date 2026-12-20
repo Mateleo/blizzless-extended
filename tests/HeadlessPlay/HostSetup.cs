@@ -11,23 +11,16 @@ using Npgsql;
 
 namespace HeadlessPlay;
 
-/// <summary>Boots the parts of Program.StartAsync a game needs: account DB, CASC data, game server listener.</summary>
 public static class HostSetup
 {
     public static FakeBattleBackend Backend;
 
-    /// <summary>
-    /// Copies the published server's config next to this executable (Blizzless reads config.ini and
-    /// database.*.config from its own assembly directory), pointing the account DB at a throwaway
-    /// database and the game server at a separate port so the live server keeps running.
-    /// </summary>
     public static void WriteRuntimeConfig(Options o)
     {
         var dest = AppContext.BaseDirectory;
         var ini = File.ReadAllText(Path.Combine(o.PublishDir, "config.ini"));
         ini = SetIni(ini, "Game-Server", "Port", o.Port.ToString());
         ini = SetIni(ini, "Storage", "GameDataPath", o.GameDataPath);
-        // The bot does its own logging; keep the server's console/packet loggers off.
         foreach (var section in new[] { "AnsiLog", "ConsoleLog", "PacketLog" })
             ini = SetIni(ini, section, "Enabled", "false");
         File.WriteAllText(Path.Combine(dest, "config.ini"), ini);
@@ -39,8 +32,6 @@ public static class HostSetup
         foreach (var extra in new[] { "config.mods.json" })
             if (File.Exists(Path.Combine(o.PublishDir, extra)))
                 File.Copy(Path.Combine(o.PublishDir, extra), Path.Combine(dest, extra), true);
-        // The depot files: the achievement table (without it GrantAchievement throws) and the files the
-        // REST listener serves for content handles (#104).
         var depot = Path.Combine(o.PublishDir, "depot");
         if (Directory.Exists(depot))
         {
@@ -65,7 +56,6 @@ public static class HostSetup
         return ini[..bodyStart] + body + (next < 0 ? "" : ini[next..]);
     }
 
-    /// <summary>Creates (or recreates with --fresh) the throwaway account database.</summary>
     public static void EnsureDatabase(Options o)
     {
         var config = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "database.Account.config"));
@@ -101,10 +91,11 @@ public static class HostSetup
 
         EnsureDatabase(o);
         var stdout = Console.Out;
-        Console.SetOut(TextWriter.Null); // SchemaUpdate echoes its DDL
+        Console.SetOut(TextWriter.Null);
         try { DiIiS_NA.Core.Storage.AccountDataBase.SessionProvider.RebuildSchema(); }
         finally { Console.SetOut(stdout); }
         AccountManager.PreLoadAccounts();
+        if (o.LoginOnly) return;
         GameAccountManager.PreLoadGameAccounts();
         ToonManager.PreLoadToons();
         DiIiS_NA.Program.Watchdog ??= new DiIiS_NA.LoginServer.Watchdog();
@@ -114,8 +105,6 @@ public static class HostSetup
         if (!MPQStorage.Initialized) throw new InvalidOperationException("CASC game data did not load; check --game.");
         Log.Info($"game data loaded in {watch.Elapsed.TotalSeconds:0.0}s ({ItemGenerator.TotalItems} items)");
 
-        // Program.StartGameServer minus GsBackend: that would register this game server with the
-        // live battle server's backend, which could then send the real client here.
         if (Environment.GetEnvironmentVariable("HEADLESS_FIRST_CHANCE") == "1")
             AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
             {
@@ -130,15 +119,12 @@ public static class HostSetup
         Backend = new FakeBattleBackend(o.Port + 1);
         for (var attempt = 0; ; attempt++)
         {
-            // The Watson server starts accepting on a background task.
             try { DiIiS_NA.GameServer.ClientSystem.GameServer.GSBackend = new DiIiS_NA.GameServer.GSSystem.GameSystem.GsBackend("127.0.0.1", o.Port + 1); break; }
             catch (System.Net.Sockets.SocketException) when (attempt < 50) { Thread.Sleep(100); }
         }
-        // GsBackend registers about 3 s after connecting.
         var registered = DateTime.UtcNow.AddSeconds(15);
         while (Backend.GameServerIpPort == null && DateTime.UtcNow < registered) Thread.Sleep(100);
         if (Backend.GameServerIpPort == null) throw new InvalidOperationException("game server never registered with the stub backend");
-        // GameServer.Run binds on its own thread; wait until the port accepts.
         var deadline = DateTime.UtcNow.AddSeconds(15);
         while (DateTime.UtcNow < deadline)
         {
@@ -148,8 +134,6 @@ public static class HostSetup
         throw new InvalidOperationException($"game server did not listen on {o.Port}");
     }
 
-    /// <summary>Returns bot N's toon, creating account botN@ and a level-1 hero on first use.
-    /// Each bot has its own account, like separate players.</summary>
     public static Toon EnsureToon(Options o, int index, string cls = null, string accountPrefix = "bot", bool hardcore = false)
     {
         var email = $"{accountPrefix}{index}@";

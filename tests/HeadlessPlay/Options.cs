@@ -7,6 +7,7 @@ public sealed class Options
     public string Database = "diiis_headless";
     public int Port = 21345;
     public bool Fresh;
+    public bool LoginOnly => Scenarios is ["login"];
     public string ToonClass = "Barbarian";
     public int Act;
     public int Difficulty;
@@ -73,21 +74,22 @@ public sealed class Options
                     break;
             }
         }
-        if (o.PublishDir == "" || o.GameDataPath == "") { Usage(); return null; }
+        if (o.PublishDir == "" || (!o.LoginOnly && o.GameDataPath == "")) { Usage(); return null; }
         if (!ActOne.SupportsCheckpoint(o.ActOneQuest, o.ActOneStep))
         {
             Console.Error.WriteLine($"Unsupported Act I checkpoint {o.ActOneQuest}/{o.ActOneStep}");
             return null;
         }
         o.PublishDir = Path.GetFullPath(o.PublishDir);
-        o.GameDataPath = Path.GetFullPath(o.GameDataPath);
+        if (o.GameDataPath != "") o.GameDataPath = Path.GetFullPath(o.GameDataPath);
         if (o.Scenarios.Count == 0) o.Scenarios.Add("smoke");
         if (o.LogFile == "") o.LogFile = Path.Combine(o.PublishDir, "logs", "headless.log");
         return o;
     }
 
     static void Usage() => Console.Error.WriteLine(
-        "usage: HeadlessPlay --publish <server/publish> --game <game dir> [--db diiis_headless] [--port 21345]\n" +
+        "usage: HeadlessPlay --publish <server/publish> login (no game data needed)\n" +
+        "       HeadlessPlay --publish <server/publish> --game <game dir> [--db diiis_headless] [--port 21345]\n" +
         "                    [--fresh] [--class Barbarian] [--act 0|100|200|300|400] [--difficulty 0] [--bots 2] [--campaign-trace <file.jsonl>] [-v]\n" +
         "                    [--act1-quest <SNO>] [--act1-step <ID>] [--act1-report <file>] [--act1-fresh-heroes]\n" +
         "                    [--autoplay-bots 1] [--autoplay-until <quest SNO>] [--autoplay-report <file>] [--autoplay-stall 150]\n" +

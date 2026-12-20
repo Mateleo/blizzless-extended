@@ -48,6 +48,31 @@ Check("fragmented headers and payloads survive across receives", () =>
         client.Expect(1, 2, 3);
     }
 });
+Check("packet boundaries do not change ping replies", () =>
+{
+    for (var seed = 0; seed < 32; seed++)
+    {
+        var random = new Random(seed);
+        var counters = new[] { int.MinValue, -1, 0, int.MaxValue }
+            .Concat(Enumerable.Range(0, random.Next(1, 48)).Select(_ => random.Next())).ToArray();
+        var stream = counters.SelectMany(Packet).ToArray();
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        var client = new RecordingClient(new Connection(socket));
+        var chunks = new List<int>();
+        for (int offset = 0; offset < stream.Length;)
+        {
+            int length = Math.Min(stream.Length - offset, random.Next(1, 36));
+            chunks.Add(length);
+            client.Receive(stream.AsSpan(offset, length).ToArray());
+            offset += length;
+        }
+        try { client.Expect(counters); }
+        catch (Exception ex)
+        {
+            throw new Exception($"seed {seed}, chunk lengths [{string.Join(", ", chunks)}]", ex);
+        }
+    }
+});
 Check("receive buffer is owned before the socket reuses it", () =>
 {
     using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
@@ -111,7 +136,7 @@ Check("messages cannot consume bytes from the next packet", () =>
     var client = new RecordingClient(connection);
     var malformed = Packet(1);
     var header = new GameBitBuffer(4);
-    header.WriteInt(32, 6); // Not enough payload for the ping, even though more bytes follow.
+    header.WriteInt(32, 6);
     Array.Copy(header.Data, malformed, 4);
     client.Receive(malformed.Concat(Packet(2)).ToArray());
     if (!SpinWait.SpinUntil(() => !connection.IsOpen(), TimeSpan.FromSeconds(3)))
@@ -142,12 +167,10 @@ Check("character sheet Damage/Toughness/Recovery match the 2.8.0 client's sheet"
     Near("Neris toughness", neris, 475f, 0.5f);
     Near("Neris recovery", DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Recovery(418, neris, 23, 0, 0, 1.1f, 0, 0, 0), 26f, 0.5f);
     Near("Neris damage", DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Damage(3, 1.1f, 0, 0, 46, 0, 0, 0, 1f, 0), 4.82f, 0.005f);
-    // Taren after equipping new pants: sheet 19.31 / 772 / 37 (dex 72, armor 101, regen 27, life on hit 2, on kill 3)
     float taren = DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Toughness(652, 101, 14, 2.4f, 0, 0, 0, 0, 0);
     Near("Taren toughness", taren, 772f, 0.5f);
     Near("Taren recovery", DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Recovery(652, taren, 27, 2, 3, 3f / 1.725f, 0, 0, 0), 37f, 0.5f);
     Near("Taren damage (dual wield)", DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Damage(7.75f, 3f, 2.5f, 1.725f, 72, 0, 0, 0, 1f, 0), 19.31f, 0.01f);
-    // every reduction lowers the damage taken, so toughness only grows
     if (DiIiS_NA.GameServer.GSSystem.PlayerSystem.CharacterSheet.Toughness(418, 40, 13, 4.6f, 0, 0.2f, 0.3f, 0, 0) <= neris)
         throw new Exception("dodge / melee reduction did not raise toughness");
 });
@@ -215,7 +238,7 @@ sealed class RecordingClient : GameClient
         WaitForCount(counters.Length);
         var actual = _received.ToArray();
         if (!actual.SequenceEqual(counters))
-            throw new Exception($"Reply order/content differs: {string.Join(", ", actual.Take(12))}");
+            throw new Exception($"Expected replies [{string.Join(", ", counters)}], got [{string.Join(", ", actual)}]");
     }
 }
 

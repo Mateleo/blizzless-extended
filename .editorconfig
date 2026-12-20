@@ -29,5 +29,13 @@ indent_size = 2
 [*.md]
 trim_trailing_whitespace = false
 
+[{src/DiIiS-NA,src/Shared,tests}/**/*.cs]
+# Preserve exception stacks and consume ValueTasks only once.
+dotnet_diagnostic.CA2200.severity = error
+dotnet_diagnostic.CA2012.severity = error
+
+[tests/**/*.cs]
+dotnet_diagnostic.CA2008.severity = error
+
 [src/DiIiSNet/**/*.cs]
 generated_code = true

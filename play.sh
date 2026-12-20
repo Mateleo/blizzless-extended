@@ -28,7 +28,7 @@ set_redirect() {
 }
 
 # The server writes a DER certificate; system stores want PEM. Wine reads the system store.
-trust() {
+install_ca() {
   local pem; pem="$(mktemp)"
   openssl x509 -inform DER -in "$1" -out "$pem" 2>/dev/null || cp "$1" "$pem"
   if command -v update-ca-certificates >/dev/null; then   # Debian, Ubuntu, openSUSE
@@ -76,7 +76,7 @@ for f in /usr/local/share/ca-certificates /etc/ca-certificates/trust-source/anch
 done
 if [ -z "$installed" ] || [ "$(fingerprint "$ca")" != "$(openssl x509 -in "$installed" -noout -fingerprint -sha256)" ]; then
   echo "Trusting this server's certificate (one time, needs sudo)."
-  trust "$ca"
+  install_ca "$ca"
 fi
 
 set_redirect on

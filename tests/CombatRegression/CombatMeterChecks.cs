@@ -54,7 +54,7 @@ static class CombatMeterChecks
         {
             writer.Write('?');
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-            return JsonSerializer.Deserialize<MeterFrame>(reader.ReadLineAsync(timeout.Token).GetAwaiter().GetResult()!)!;
+            return JsonSerializer.Deserialize<MeterFrame>(reader.ReadLineAsync(timeout.Token).AsTask().GetAwaiter().GetResult()!)!;
         }
 
         check("Meter groups Galvanizing Ward controller and shield and distinguishes recharge", () =>

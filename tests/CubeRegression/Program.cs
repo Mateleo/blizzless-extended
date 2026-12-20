@@ -17,10 +17,12 @@ using static DiIiS_NA.Core.MPQ.FileFormats.GameBalance;
 
 var cube = typeof(Player).Assembly.GetType("DiIiS_NA.GameServer.GSSystem.PlayerSystem.KanaiCube")!;
 var failures = 0;
+var selected = 0;
 var filter = args.FirstOrDefault(a => a.StartsWith("--only="))?[7..];
 void Check(string name, Action test)
 {
     if (filter != null && !name.Contains(filter)) return;
+    selected++;
     try { test(); Console.WriteLine("PASS " + name); }
     catch (Exception e) { failures++; Console.WriteLine("FAIL " + name + ": " + (e.InnerException ?? e)); }
 }
@@ -53,7 +55,6 @@ Check("power assignment packets route to the player", () =>
 });
 Check("cube best roll evaluates the complete expression", () =>
 {
-    // RandomIntMinMax(100,150) / 100: 1.5 in the cube; reversed-roll items use 1.0.
     int F(float value) => BitConverter.SingleToInt32Bits(value);
     var script = new[] { 6, F(100), 6, F(150), 1, 4, 6, F(100), 14, 0 };
     Assert(FormulaScript.Evaluate(script, null, out var max, out _, out _, true), "Formula did not evaluate");
@@ -93,9 +94,9 @@ Check("cube power replaces equipped roll and clears back to equipment", () =>
     Assert(new DBActiveSkills().LegendaryPower0 == -1, "New hero had an assigned power");
 });
 
+var databaseConfig = args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..];
 if (args.Contains("--assets"))
 {
-    // Optional installed-client checks: no account database is opened and no character is altered.
     var tables = MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.GameBalance].Values
         .Select(a => a.Data).OfType<DiIiS_NA.Core.MPQ.FileFormats.GameBalance>().ToArray();
     var recipe = tables.Where(g => g.TransmuteRecipesTables != null).SelectMany(g => g.TransmuteRecipesTables)
@@ -145,11 +146,13 @@ if (args.Contains("--assets"))
         var source = Power("P61_Unique_Orb_003");
         Assert((bool)Call("CanAssign", source, ToonClass.Wizard, 0) && !(bool)Call("CanAssign", source, ToonClass.Barbarian, 0), "Class restriction failed");
     });
-    var databaseConfig = args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..];
     if (databaseConfig != null)
         Check("isolated database migration and atomic extraction", () => DatabaseChecks.Run(databaseConfig, cube, recipe));
 }
-Environment.ExitCode = failures == 0 ? 0 : 1;
+else if (databaseConfig != null)
+    Check("isolated database migration and slot persistence", () => DatabaseChecks.Run(databaseConfig, cube, null));
+if (selected == 0) Console.Error.WriteLine($"No Cube checks matched --only={filter}");
+Environment.ExitCode = selected > 0 && failures == 0 ? 0 : 1;
 
 static T Empty<T>() => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
 static void Set(object target, string field, object value)
