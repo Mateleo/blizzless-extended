@@ -30,6 +30,18 @@ internal static class ActOneRescue
         return ExpectStep(s, 28);
     }
 
+    /// <summary>From the waypoint, through the gate Leah opened meanwhile.</summary>
+    public static string ReachGate(Session s)
+    {
+        foreach (var bot in s.Bots)
+        {
+            var gate = bot.Player.World.GetActorBySNO(ActorSno._trout_oldtristram_exit_gate, true);
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, gate.Position, 10f, out var pathFailure))
+                return $"{bot.Name} could not walk to the Old Tristram gate: {pathFailure}";
+        }
+        return ExpectStep(s, 49);
+    }
+
     public static string OpenGate(Session s)
     {
         if (s.Options.ActOneQuest == Quest && s.Options.ActOneStep == 28)
@@ -40,7 +52,7 @@ internal static class ActOneRescue
             if (!CampaignNavigation.ApproachWithRecovery(s, bot, gate.Position, 10f, out var pathFailure))
                 return $"{bot.Name} could not walk to the Old Tristram gate: {pathFailure}";
         }
-        return ExpectStep(s, 49);
+        return ExpectStep(s, 49) ?? ActOneStory.LeahOpenedTheGate(s, TimeSpan.Zero);
     }
 
     public static string FindCellar(Session s)
@@ -58,10 +70,15 @@ internal static class ActOneRescue
         return ExpectStep(s, 39);
     }
 
-    public static string InspectHouse(Session s) => ExpectStep(s, 41);
+    public static string InspectHouse(Session s) => ExpectStep(s, 41) ?? ActOneStory.LeahCameAlong(s);
 
-    public static string EnterCellar(Session s) =>
-        ActOneFallen.Travel(s, WorldSno.trout_adriascellar) ?? ExpectStep(s, 51);
+    static TimeSpan _enteredCellar;
+
+    public static string EnterCellar(Session s)
+    {
+        _enteredCellar = BotClient.Now;
+        return ActOneFallen.Travel(s, WorldSno.trout_adriascellar) ?? ExpectStep(s, 51) ?? ActOneStory.LeahIsInTheCellar(s);
+    }
 
     public static string InspectCauldron(Session s)
     {
@@ -75,11 +92,11 @@ internal static class ActOneRescue
         if (!s.WaitUntil(() => cauldron.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
             return "Adria's cauldron was not revealed";
         bot.Use(-1, cauldron);
-        return ExpectStep(s, 43);
+        return ExpectStep(s, 43) ?? ActOneStory.DaltynAndTheRisenAttack(s);
     }
 
     public static string TalkToLeah(Session s) =>
-        ExpectStep(s, 45) ?? LeahRevealed(s) ?? ActOneFallen.Talk(s, ActorSno._leah_adriacellar, 198588, 47, Quest, approachRadius: 8f);
+        ExpectStep(s, 45) ?? LeahRevealed(s) ?? ActOneStory.LeahFoughtAndWentToTheBook(s, _enteredCellar) ?? ActOneFallen.Talk(s, ActorSno._leah_adriacellar, 198588, 47, Quest, approachRadius: 8f);
 
     // Leah steps out when Daltyn dies; a player who stands still must see her as well (#58).
     static string LeahRevealed(Session s)

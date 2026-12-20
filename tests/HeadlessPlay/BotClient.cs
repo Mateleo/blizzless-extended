@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.Net.Sockets;
 using DiIiS_NA.GameServer.MessageSystem;
@@ -20,6 +21,7 @@ public sealed class BotClient : IDisposable
 
     public readonly ConcurrentDictionary<string, int> Received = new();
     public readonly ConcurrentQueue<GameMessage> Inbox = new();
+    readonly ConcurrentQueue<(TimeSpan At, GameMessage Message)> _timeline = new();
     public int Packets, UndecodedPackets, BytesIn, DroppedMessages;
     public string CloseReason;
     public bool Connected => !_closed;
@@ -74,6 +76,13 @@ public sealed class BotClient : IDisposable
         return snapshot.Skip(index + 1);
     }
 
+    /// <summary>The time shown by the clock every bot's messages are dated with.</summary>
+    public static TimeSpan Now => Stopwatch.GetElapsedTime(0);
+
+    /// <summary>The messages received since then, with their time of arrival.</summary>
+    public List<(TimeSpan At, GameMessage Message)> Since(TimeSpan start) =>
+        _timeline.ToArray().Where(entry => entry.At >= start).ToList();
+
     void ReadLoop()
     {
         var pending = new List<byte>();
@@ -127,6 +136,8 @@ public sealed class BotClient : IDisposable
                 {
                     Inbox.Enqueue(message);
                     while (Inbox.Count > 20000 && Inbox.TryDequeue(out _)) Interlocked.Increment(ref DroppedMessages);
+                    _timeline.Enqueue((Now, message));
+                    while (_timeline.Count > 20000 && _timeline.TryDequeue(out _)) { }
                 }
             }
         }

@@ -49,6 +49,7 @@ public static class Scenarios
         ["lastmode"] = LastPlayedModeChecks.Run,
         ["hardcore"] = HardcoreChecks.Run,
         ["act1"] = ActOne.Run,
+        ["act1cain"] = ActOneCainParty.Run,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,
