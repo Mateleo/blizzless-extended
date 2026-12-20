@@ -28,6 +28,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.StateMachines;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.GeneratorsSystem;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
@@ -88,6 +89,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public float ActiveNephalemProgress = 0f;
 		public bool ActiveNephalemKilledMobs = false;
 		public bool ActiveNephalemKilledBoss = false;
+		internal readonly RiftLifecycleStateMachine RiftState = new();
+		internal readonly PlayerSlotStateMachine PlayerSlotState = new();
 		public SecondsTickTimer TiredRiftTimer;
 		public int LastTieredRiftTimeout = 0;
 
@@ -177,31 +180,31 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public int TakeFreePlayerIndex()
 		{
 			lock (_playerIndexLock)
-			{
-				var used = new HashSet<int>(Players.Values.Where(p => p != null).Select(p => p.PlayerIndex));
-				used.UnionWith(_joiningPlayerIndices);
-				for (var index = 0; index < PlayerSlots; index++)
-					if (!used.Contains(index))
-					{
-						_joiningPlayerIndices.Add(index);
-						return index;
-					}
-				return -1;
-			}
+				return PlayerSlotState.ReserveSlot(Players.Values.Where(p => p != null).Select(p => p.PlayerIndex));
 		}
-
-		private readonly HashSet<int> _joiningPlayerIndices = new HashSet<int>();
 
 		public bool HasFreePlayerSlot()
 		{
 			lock (_playerIndexLock)
-				return Players.Count + _joiningPlayerIndices.Count < PlayerSlots;
+				return PlayerSlotState.HasFreeSlot;
 		}
 
 		private void ReleaseJoiningPlayerIndex(int index)
 		{
 			lock (_playerIndexLock)
-				_joiningPlayerIndices.Remove(index);
+				PlayerSlotState.CancelJoin(index);
+		}
+
+		internal void CompletePlayerJoin(int index)
+		{
+			lock (_playerIndexLock)
+				PlayerSlotState.CompleteJoin(index);
+		}
+
+		internal void ReleaseActivePlayerIndex(int index)
+		{
+			lock (_playerIndexLock)
+				PlayerSlotState.Leave(index);
 		}
 
 		public int PlayerGroupIndexCounter = 0;
@@ -743,7 +746,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				{
 					Players.TryAdd(joinedPlayer.InGameClient, joinedPlayer);
 					Votes.PlayerJoined(joinedPlayer);
-					ReleaseJoiningPlayerIndex(joinedPlayer.PlayerIndex);
+					CompletePlayerJoin(joinedPlayer.PlayerIndex);
 					UpdatePartyScaling();
 
 					foreach (var pair in Players)

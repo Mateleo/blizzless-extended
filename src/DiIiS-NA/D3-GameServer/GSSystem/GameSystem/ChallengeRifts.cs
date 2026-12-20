@@ -296,6 +296,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			var oldFloor = game.GetWorldIfLoaded(week.Build.Floor);
 			if (oldFloor != null && oldFloor.Players.Any()) return;
 			game.RiftOpening = true;
+			game.RiftState.BeginOpen(true, true);
 			if (oldFloor != null) game.RemoveWorld(oldFloor);
 			ClosePortal(game);
 
@@ -320,6 +321,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					Logger.Warn("Challenge Rift {0}: floor {1} could not be generated", week.Number, week.Build.Floor);
 					game.NephalemGreater = false;
 					game.NephalemGreaterLevel = -1;
+					game.RiftState.Reset();
 					return;
 				}
 				OpenPortal(game, hub, floor, obelisk);
@@ -350,6 +352,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			tags.Add(new TagKeySNO(526853), new TagMapEntry(526853, RiftLevelArea, 0));
 			tags.Add(new TagKeySNO(526851), new TagMapEntry(526851, Player.RiftEntryPoint(floor), 0));
 			game.ActiveNephalemPortal = true;
+			game.RiftState.FinishOpen(0);
 			SetObeliskUsable(hub, false);
 			new Portal(hub, ActorSno._x1_openworld_challenge_rifts_portal, tags).EnterWorld(obelisk.Position);
 			Logger.Info("Challenge Rift {0}: {1} tier {2} open (seed {3})", week.Number, floor.SNO, week.Build.Tier, week.Seed);
@@ -364,6 +367,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			if (game.GetWorldIfLoaded(WorldSno.weekly_challenge_hub) is not { } hub) return;
 			game.ActiveNephalemPortal = false;
+			game.RiftState.Reset();
 			foreach (var portal in hub.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal)) portal.Destroy();
 			SetObeliskUsable(hub, true);
 		}
@@ -450,6 +454,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			var world = guardian.World;
 			var game = world.Game;
 			game.ActiveNephalemKilledBoss = true;
+			game.RiftState.KillGuardian();
 			if (game.ChallengeRun is not { Finished: false } run) return;
 			var week = game.Challenge;
 			run.Finished = true;

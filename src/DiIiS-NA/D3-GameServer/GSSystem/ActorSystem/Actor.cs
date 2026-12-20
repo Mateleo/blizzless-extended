@@ -673,15 +673,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public void UpdateQuestRangeVisibility()
 		{
 			bool wasVisible = Visible;
-			if (World == null || Hidden)
-				Visible = false;
-			else if (_scriptVisibility is { } scripted)
-				Visible = scripted;
-			else if (_questRange != null)
-				Visible = World.Game.QuestManager.IsInQuestRange(_questRange) || World.Game.CurrentAct == 3000 && !(this is Monster) &&
-					_questRange.Enitys.Any(e => e != null && (e.End.SNOQuest == -1 || e.End.StepID < 0));
-			else
-				Visible = true;
+			bool hasQuestRange = _questRange != null;
+			bool inRange = hasQuestRange && World != null && World.Game.QuestManager.IsInQuestRange(_questRange);
+			bool advPersistent = hasQuestRange && World != null && World.Game.CurrentAct == 3000 && !(this is Monster) &&
+				_questRange.Enitys.Any(e => e != null && (e.End.SNOQuest == -1 || e.End.StepID < 0));
+			Visible = GameServer.GSSystem.StateMachines.QuestVisibilityEvaluator.IsVisible(
+				World != null, Hidden, _scriptVisibility, hasQuestRange, inRange, advPersistent);
 
 			if (Visible != wasVisible || Hidden) RefreshRevealState();
 		}

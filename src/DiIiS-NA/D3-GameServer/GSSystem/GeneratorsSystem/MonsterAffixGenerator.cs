@@ -18,6 +18,41 @@ using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 
 namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 {
+	internal static class MonsterAffixRules
+	{
+		public static int AffixCountForLevel(int level) => level < 30 ? 1 : level < 50 ? 2 : level < 60 ? 3 : 4;
+
+		public static List<T> Select<T>(
+			IEnumerable<T> pool,
+			int targetCount,
+			Func<T, int> weight,
+			Func<T, bool> isDefensive,
+			Func<T, bool> isCrowdControl,
+			Func<T, int> hash,
+			Func<int, int> nextInt,
+			ICollection<T> seed = null)
+		{
+			var selected = seed != null ? new List<T>(seed) : new List<T>();
+			var selectedHashes = new HashSet<int>(selected.Select(hash));
+			var remaining = pool.Where(a => !selectedHashes.Contains(hash(a)) && weight(a) > 0).ToList();
+
+			while (selected.Count < targetCount)
+			{
+				bool hasDef = selected.Any(isDefensive);
+				bool hasCc = selected.Any(isCrowdControl);
+				remaining.RemoveAll(a => (isDefensive(a) && hasDef) || (isCrowdControl(a) && hasCc));
+				int total = remaining.Sum(weight);
+				if (total <= 0) break;
+				int roll = nextInt(total);
+				var pick = remaining.First(a => (roll -= weight(a)) < 0);
+				selected.Add(pick);
+				remaining.Remove(pick);
+			}
+
+			return selected;
+		}
+	}
+
 	static class MonsterAffixGenerator
 	{
 		public static readonly Logger Logger = LogManager.CreateLogger();
@@ -81,7 +116,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 		public static IReadOnlyList<MonsterAffixesTable> AllRandomAffixes => AffixList;
 
-		public static int AffixCountForLevel(int level) => level < 30 ? 1 : level < 50 ? 2 : level < 60 ? 3 : 4;
+		public static int AffixCountForLevel(int level) => MonsterAffixRules.AffixCountForLevel(level);
 
 		public static int AffixCount(Actor monster) => AffixCountForLevel(monster?.Attributes[GameAttributes.Level] ?? 1);
 
@@ -134,22 +169,19 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		{
 			if (monster == null) return new List<Affix>();
 
-			var selectedGroups = new List<MonsterAffixesTable>();
+			var seed = new List<MonsterAffixesTable>();
 			if (!string.IsNullOrEmpty(requiredAffixName) && DefsByName.TryGetValue(requiredAffixName, out var required))
-				selectedGroups.Add(required);
+				seed.Add(required);
 
-			var pool = AffixList.Where(a => !selectedGroups.Contains(a) && IsEligibleForActor(a, monster)).ToList();
-			while (selectedGroups.Count < affixesCount)
-			{
-				pool.RemoveAll(a => IsDefensive(a) && selectedGroups.Any(IsDefensive) ||
-				                    IsCrowdControl(a) && selectedGroups.Any(IsCrowdControl));
-				var total = pool.Sum(a => a.I2);
-				if (total <= 0) break;
-				var roll = FastRandom.Instance.Next(total);
-				var pick = pool.First(a => (roll -= a.I2) < 0);
-				selectedGroups.Add(pick);
-				pool.Remove(pick);
-			}
+			var selectedGroups = MonsterAffixRules.Select(
+				AffixList.Where(a => IsEligibleForActor(a, monster)),
+				affixesCount,
+				a => a.I2,
+				IsDefensive,
+				IsCrowdControl,
+				a => a.Hash,
+				total => FastRandom.Instance.Next(total),
+				seed);
 
 			var markerName = MarkerNameForActor(monster);
 			if (markerName != null && DefsByName.TryGetValue(markerName, out var markerDef))

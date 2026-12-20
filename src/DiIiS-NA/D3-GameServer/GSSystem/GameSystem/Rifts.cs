@@ -31,6 +31,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			var game = floor.Game;
 			if (game.ActiveNephalemKilledMobs) return;
 			game.ActiveNephalemKilledMobs = true;
+			game.RiftState.SummonGuardian();
 			foreach (var player in game.Players.Values)
 			{
 				if (game.IsChallengeRift) ChallengeRifts.OnProgressFull(game, player);
@@ -74,9 +75,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 
 		public static bool CanClose(Player player) =>
-			player.World?.Game is { } game && game.NephalemGreater && game.ActiveNephalemPortal && !game.RiftOpening &&
+			player.World?.Game is { } game &&
+			game.NephalemGreater && game.ActiveNephalemPortal && !game.RiftOpening &&
 			!game.ActiveNephalemKilledBoss && !game.IsChallengeRift && game.Players.Count == 1 &&
-			player.World.SNO == WorldSno.x1_tristram_adventure_mode_hub;
+			player.World.SNO == WorldSno.x1_tristram_adventure_mode_hub &&
+			(game.RiftState.Phase == StateMachines.RiftPhase.Idle || game.RiftState.CanClose(game.Players.Count, true));
 
 		public static void CloseGreaterRift(Player player)
 		{
@@ -92,6 +95,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public static void Abandon(Game game)
 		{
 			if (!game.ActiveNephalemPortal) return;
+			game.RiftState.Abandon();
 			game.TiredRiftTimer?.Stop();
 			game.TiredRiftTimer = null;
 			game.ActiveNephalemKilledBoss = false;
@@ -110,6 +114,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public static void Reset(Game game, IEnumerable<Player> participants)
 		{
+			game.RiftState.Reset();
 			game.NephalemGreater = false;
 			game.NephalemGreaterLevel = -1;
 			Array.Clear(game.RiftHeroes);

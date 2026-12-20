@@ -282,6 +282,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			Logger.Trace(" (OnTargeted) the npc has dynID {0} and Actor snoId {1}", DynamicID(player), SNO);
+			if (World != null && World.EncounterLocks.IsLocked((int)SNO))
+				return;
 
 			player.SelectedNPC = this;
 			if (OverridedConv)

@@ -19,6 +19,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		private List<ChanneledSkill> _channeledSkills = new List<ChanneledSkill>();
 		private readonly Dictionary<(Actor, int), int> _channelResume = new();
+		private readonly Dictionary<Actor, StateMachines.ChanneledSkillStateMachine> _channelStates = new();
+
+		private StateMachines.ChanneledSkillStateMachine ChannelStateFor(Actor user)
+		{
+			if (!_channelStates.TryGetValue(user, out var state))
+				_channelStates[user] = state = new StateMachines.ChanneledSkillStateMachine();
+			return state;
+		}
 
 		private class ExecutingScript
 		{
@@ -36,7 +44,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public void Update()
 		{
 			_UpdateDeletingActors();
+			_UpdateChanneledSkills();
 			_UpdateExecutingScripts();
+		}
+
+		private void _UpdateChanneledSkills()
+		{
+			for (int i = _channeledSkills.Count - 1; i >= 0; i--)
+			{
+				var skill = _channeledSkills[i];
+				if (skill.IsChannelOpen && !skill.IsChannelActive)
+				{
+					if (skill.NextEffectTick > 0) _channelResume[(skill.User, skill.PowerSNO)] = skill.NextEffectTick;
+					ChannelStateFor(skill.User).Interrupt();
+					skill.CloseChannel();
+					_channeledSkills.RemoveAt(i);
+				}
+			}
 		}
 
 		private void CheckItemProcs(Player user)
@@ -96,10 +120,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				var existingChannel = _FindChannelingSkill(user, power.PowerSNO);
 				if (existingChannel != null)
 				{
+					ChannelStateFor(user).Update();
 					power = existingChannel;
 				}
 				else
 				{
+					var otherChannel = _channeledSkills.FirstOrDefault(impl => impl.User == user && impl.IsChannelOpen && impl.PowerSNO != power.PowerSNO);
+					if (otherChannel != null)
+					{
+						if (otherChannel.NextEffectTick > 0) _channelResume[(user, otherChannel.PowerSNO)] = otherChannel.NextEffectTick;
+						otherChannel.CloseChannel();
+						_channeledSkills.Remove(otherChannel);
+						ChannelStateFor(user).SwitchSkill(power.PowerSNO);
+					}
+					else
+					{
+						ChannelStateFor(user).Open(power.PowerSNO);
+					}
 					_channeledSkills.Add((ChanneledSkill)power);
 					if (_channelResume.TryGetValue((user, power.PowerSNO), out var due))
 					{
@@ -206,6 +243,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			if (channeledSkill != null)
 			{
 				if (channeledSkill.NextEffectTick > 0) _channelResume[(user, powerSNO)] = channeledSkill.NextEffectTick;
+				ChannelStateFor(user).Cancel();
 				channeledSkill.CloseChannel();
 				_channeledSkills.Remove(channeledSkill);
 			}

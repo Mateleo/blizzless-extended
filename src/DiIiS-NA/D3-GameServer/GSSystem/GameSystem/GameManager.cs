@@ -110,6 +110,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                                 gameId);
                             return;
                         }
+                        if (p != null)
+                            game.ReleaseActivePlayerIndex(p.PlayerIndex);
 
                         gameClient.BnetClient?.Account?.GameAccount?.LeaveGameSession((ulong)gameId);
 

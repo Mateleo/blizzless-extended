@@ -25,7 +25,9 @@ cleanup() {
 trap cleanup EXIT
 build() { dotnet build "$@" -c Release -warnaserror --nologo -v quiet; }
 build tests/Blizzless-Tests.sln
-for suite in LoggingRegression CascStructOffsets CombatRegression CubeRegression; do
+echo "Running TlaCs self-test"
+dotnet run --project tests/TlaCs -c Release --no-build -- self-test
+for suite in LoggingRegression CascStructOffsets CombatRegression CubeRegression FormalProofs; do
   echo "Running $suite"
   dotnet run --project "tests/$suite" -c Release --no-build
 done

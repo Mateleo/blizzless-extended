@@ -45,6 +45,8 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 		public Guild Guild { get; set; }
 
+		private readonly ChannelMembershipStateMachine<BattleClient> _membership;
+
 		public Channel(BattleClient client, bool isGameChannel = false, ulong remoteObjectId = 0, bool isChatChannel = false)
 		{
 			this.BnetEntityId = bgs.protocol.EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.ChannelId).SetLow(0x0000000100000000L + this.DynamicId).Build();
@@ -58,6 +60,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			this.IsChatChannel = isChatChannel;
 			this.IsGuildChannel = false;
 			this.IsGuildChatChannel = false;
+			this._membership = new ChannelMembershipStateMachine<BattleClient>(isChatChannel, (int)this.MaxMembers);
 
 			if ((client != null) && (remoteObjectId != 0))
 				client.MapLocalObjectId(this.DynamicId, remoteObjectId);
@@ -68,7 +71,10 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 					if (this == null || this._dissolved) throw new Exception("Channel is null");
 					foreach (var member in this.Members.Keys.ToArray())
 						if (member.Account == null || !member.Account.IsOnline)
+						{
 							Members.TryRemove(member, out _);
+							_membership.RemoveUnchecked(member);
+						}
 				}));
 
 		}
@@ -94,6 +100,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 		public void Dissolve()
 		{
 			_dissolved = true;
+			_membership.Dissolve();
 			ChannelManager.DissolveChannel(this.DynamicId);
 		}
 
@@ -106,15 +113,15 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			if (client == this.Owner)
 				return;
 			this.Owner = client;
+			_membership.SetOwner(client);
 		}
 
 		public void RemoveOwner()
 		{
 			if (this.Owner == null) return;
 
-			this.NotifyRoles();
-
-			var owner = this.Members.Keys.FirstOrDefault(c => c != this.Owner && c.Transport?.Active == true);
+			var owner = _membership.SelectNextOwner(c => c.Transport?.Active == true)
+				?? this.Members.Keys.FirstOrDefault(c => c != this.Owner && c.Transport?.Active == true);
 
 			if (owner != null)
 			{
@@ -122,7 +129,10 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				this.NotifyRoles();
 			}
 			else
+			{
 				this.Owner = null;
+				this.NotifyRoles();
+			}
 		}
 
 		public void NotifyRole(BattleClient client)
@@ -207,6 +217,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			addedMember.AddRole((isOwner) ? Member.Role.ChannelCreator : Member.Role.ChannelMember);
 
 			this.Members.TryAdd(client, addedMember);
+			_membership.TryAddMember(client);
 
 			var members = this.Members.Select(member => member.Value.BnetMember).ToList();
 
@@ -256,7 +267,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			foreach (var member in this.Members.Keys.ToList())
 			{
 				RemoveMember(member, RemoveReason.Dissolved);
-				System.Threading.Tasks.Task.Delay(100).Wait();
 			}
 		}
 
@@ -325,6 +335,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 						client.UnmapLocalObjectId(this.DynamicId); }));
 
 				this.Members.TryRemove(client, out _);
+				_membership.RemoveUnchecked(client);
 
 				if (!this.IsChatChannel) client.CurrentChannel = null;
 				if (this.IsGameChannel)

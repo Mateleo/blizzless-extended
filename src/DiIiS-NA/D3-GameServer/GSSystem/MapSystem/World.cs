@@ -17,6 +17,7 @@ using DiIiS_NA.GameServer.Core.Types.QuadTrees;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.StateMachines;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
@@ -44,6 +45,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		static readonly Logger Logger = LogManager.CreateLogger();
 		public readonly Dictionary<World, List<Item>> DbItems = new();
 		public readonly Dictionary<ulong, Item> CachedItems = new();
+		public readonly EncounterNpcLock EncounterLocks = new();
 
 		public int LastCEId = 3000;
 

@@ -44,6 +44,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 
 		private readonly Game _game;
+		private readonly StateMachines.PartyVoteStateMachine _state = new();
 		private RiftVote _rift;
 		private KickVote _kick;
 		private readonly Dictionary<Player, Portal> _riftPayments = new();
@@ -80,6 +81,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				vote.Accepted.Add(leader);
 				if (empowered) vote.Empowering.Add(leader);
 				foreach (var player in _game.Players.Values.Where(p => p != leader)) vote.Pending.Add(player);
+				var outcome = _state.StartRiftVote(leader.PlayerIndex, vote.Pending.Select(p => p.PlayerIndex));
 				Send(vote.Pending, () => new RiftJoinMessage
 				{
 					PlayerIndex = leader.PlayerIndex,
@@ -87,12 +89,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					RiftStartServerTime = _game.TickCounter
 				});
 				SendRiftState(vote);
+				if (outcome == StateMachines.RiftVoteOutcome.Start)
+				{
+					StartRift(vote);
+					return;
+				}
 				After(RiftAnswerTime, () =>
 				{
 					if (_rift != vote || vote.Pending.Count == 0) return;
 					vote.Declined.UnionWith(vote.Pending);
 					vote.Pending.Clear();
-					ResolveRift(vote);
+					ApplyRiftOutcome(vote, _state.TimeoutRift());
 				});
 			}
 		}
@@ -104,7 +111,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				if (_rift is not { } vote || !vote.Pending.Remove(player)) return;
 				vote.Accepted.Add(player);
 				SetEmpowered(vote, player, empowered);
-				ResolveRift(vote);
+				ApplyRiftOutcome(vote, _state.AcceptRift(player.PlayerIndex));
 			}
 		}
 
@@ -114,14 +121,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				if (_rift is not { } vote || !vote.Pending.Remove(player)) return;
 				vote.Declined.Add(player);
-				ResolveRift(vote);
+				ApplyRiftOutcome(vote, _state.DeclineRift(player.PlayerIndex));
 			}
 		}
 
 		public void CloseRiftWindow(Player player)
 		{
 			lock (_game.UpdateLock)
-				if (_rift is { } vote && vote.Leader == player) CancelRift(vote);
+				if (_rift is { } vote && vote.Leader == player && _state.CancelRiftWindow(player.PlayerIndex) == StateMachines.RiftVoteOutcome.Cancel)
+					CancelRift(vote);
 		}
 
 		public void ContinueRift(Player player, bool empowered)
@@ -130,14 +138,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				if (_rift is not { AskedToContinue: true } vote || !vote.Accepted.Contains(player)) return;
 				SetEmpowered(vote, player, empowered);
-				StartRift(vote);
+				if (_state.ContinueRift(player.PlayerIndex) == StateMachines.RiftVoteOutcome.Start)
+					StartRift(vote);
 			}
 		}
 
 		public void CancelRift(Player player)
 		{
 			lock (_game.UpdateLock)
-				if (_rift is { AskedToContinue: true } vote && vote.Accepted.Contains(player)) CancelRift(vote);
+				if (_rift is { AskedToContinue: true } vote && vote.Accepted.Contains(player) &&
+					_state.CancelRiftContinue(player.PlayerIndex) == StateMachines.RiftVoteOutcome.Cancel)
+					CancelRift(vote);
 		}
 
 		private static void SetEmpowered(RiftVote vote, Player player, bool empowered)
@@ -154,33 +165,41 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				DeclinedPlayers = (byte)Mask(vote.Declined)
 			});
 
-		private void ResolveRift(RiftVote vote)
+		private void ApplyRiftOutcome(RiftVote vote, StateMachines.RiftVoteOutcome outcome)
 		{
 			SendRiftState(vote);
-			if (vote.Pending.Count > 0 || vote.AskedToContinue) return;
-			if (vote.Declined.Count == 0 && !vote.SomeoneLeft)
+			if (outcome == StateMachines.RiftVoteOutcome.Start)
 			{
 				StartRift(vote);
 				return;
 			}
+			if (outcome == StateMachines.RiftVoteOutcome.Cancel)
+			{
+				CancelRift(vote);
+				return;
+			}
+			if (outcome != StateMachines.RiftVoteOutcome.AskContinue) return;
 			vote.AskedToContinue = true;
 			var declined = Mask(vote.Declined);
 			Send(vote.Accepted, () => new IntDataMessage(Opcodes.RiftOneDeclinedMessage) { Field0 = declined });
 			After(RiftContinueTime, () =>
 			{
-				if (_rift == vote) CancelRift(vote);
+				if (_rift == vote && _state.TimeoutRift() == StateMachines.RiftVoteOutcome.Cancel)
+					CancelRift(vote);
 			});
 		}
 
 		private void StartRift(RiftVote vote)
 		{
 			_rift = null;
+			_state.ClearRift();
 			vote.Leader.OpenGreaterRift(vote.Town, vote.Tier, vote.Accepted.ToArray(), vote.Empowering, vote.Everyone.ToArray());
 		}
 
 		private void CancelRift(RiftVote vote)
 		{
 			_rift = null;
+			_state.ClearRift();
 			Send(vote.Everyone, () => new SimpleMessage(Opcodes.RiftCanceledMessage));
 		}
 
@@ -269,6 +288,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				var vote = _kick = new KickVote { Target = target, Starter = starter };
 				vote.Yes.Add(starter);
 				foreach (var player in _game.Players.Values.Where(p => p != starter && p != target)) vote.Pending.Add(player);
+				var kickOutcome = _state.StartKickVote(starter.PlayerIndex, target.PlayerIndex, _game.Players.Values.Select(p => p.PlayerIndex), _game.Players.Count);
 				_lastKickVote[starter] = _game.TickCounter;
 				SendKickTimer(starter, 0);
 				Logger.Info("{0} starts a vote to kick {1}.", starter.Toon?.Name, target.Toon?.Name);
@@ -280,9 +300,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				});
 				After(KickAnswerTime, () =>
 				{
-					if (_kick == vote) EndKick(vote, false);
+					if (_kick == vote && _state.TimeoutKick() == StateMachines.KickVoteOutcome.Failed)
+						EndKick(vote, false);
 				});
-				ResolveKick(vote);
+				ApplyKickOutcome(vote, kickOutcome);
 			}
 		}
 
@@ -292,20 +313,20 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				if (_kick is not { } vote || !vote.Pending.Remove(player)) return;
 				(yes ? vote.Yes : vote.No).Add(player);
-				ResolveKick(vote);
+				ApplyKickOutcome(vote, _state.CastKickVote(player.PlayerIndex, yes));
 			}
 		}
 
-		private void ResolveKick(KickVote vote)
+		private void ApplyKickOutcome(KickVote vote, StateMachines.KickVoteOutcome outcome)
 		{
-			var voters = vote.Voters.Count();
-			if (vote.Yes.Count * 2 > voters) EndKick(vote, true);
-			else if ((vote.Yes.Count + vote.Pending.Count) * 2 <= voters) EndKick(vote, false);
+			if (outcome == StateMachines.KickVoteOutcome.Passed) EndKick(vote, true);
+			else if (outcome == StateMachines.KickVoteOutcome.Failed) EndKick(vote, false);
 		}
 
 		private void EndKick(KickVote vote, bool passed)
 		{
 			_kick = null;
+			_state.ClearKick();
 			if (passed)
 			{
 				SendKickTimer(vote.Starter, _game.TickCounter);
@@ -380,6 +401,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				_riftPayments.Remove(player);
 				_lastKickVote.Remove(player);
+				var (riftOutcome, kickOutcome) = _state.PlayerLeft(player.PlayerIndex);
 				if (_rift is { } rift)
 				{
 					if (rift.Leader == player)
@@ -390,13 +412,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					else if (rift.Pending.Remove(player) | rift.Accepted.Remove(player) | rift.Declined.Remove(player))
 					{
 						rift.SomeoneLeft = true;
-						ResolveRift(rift);
+						ApplyRiftOutcome(rift, riftOutcome);
 					}
 				}
 				if (_kick is { } kick)
 				{
 					if (kick.Target == player) EndKick(kick, false);
-					else if (kick.Pending.Remove(player) | kick.Yes.Remove(player) | kick.No.Remove(player)) ResolveKick(kick);
+					else if (kick.Pending.Remove(player) | kick.Yes.Remove(player) | kick.No.Remove(player)) ApplyKickOutcome(kick, kickOutcome);
 				}
 				if (Guide == player)
 				{

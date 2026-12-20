@@ -687,6 +687,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			else if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss])
 			{
 				Target.World.Game.ActiveNephalemKilledBoss = true;
+				Target.World.Game.RiftState.KillGuardian();
 				var game = Target.World.Game;
 				if (game.NephalemGreater && game.TiredRiftTimer != null)
 				{

@@ -7,6 +7,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
+using DiIiS_NA.GameServer.GSSystem.StateMachines;
 using Item = DiIiS_NA.GameServer.GSSystem.ItemsSystem.Item;
 
 namespace DiIiS_NA.GameServer.Core
@@ -16,10 +17,10 @@ namespace DiIiS_NA.GameServer.Core
 		static readonly Logger Logger = LogManager.CreateLogger(nameof(InventoryGrid));
 
 		public int EquipmentSlot { get; private set; }
-		public int Rows => _backpack.GetLength(0);
-		public int Columns => _backpack.GetLength(1);
+		public int Rows => _grid.Rows;
+		public int Columns => _grid.Columns;
 		public Dictionary<uint, Item> Items { get; private set; }
-		private uint[,] _backpack;
+		private readonly InventoryGridModel _grid;
 
 		private readonly Actor _owner;
 
@@ -37,25 +38,18 @@ namespace DiIiS_NA.GameServer.Core
 
 		public InventoryGrid(Actor owner, int rows, int columns, int slot = 0)
 		{
-			_backpack = new uint[rows, columns];
+			_grid = new InventoryGridModel(rows, columns);
 			_owner = owner;
 			Items = new Dictionary<uint, Item>();
 			EquipmentSlot = slot;
 		}
 
-		public void ResizeGrid(int rows, int columns)
-		{
-			var newBackpack = new uint[rows, columns];
-			Array.Copy(_backpack, newBackpack, _backpack.Length);
-			_backpack = newBackpack;
-		}
+		public void ResizeGrid(int rows, int columns) => _grid.Resize(rows, columns);
 
 		public void Clear()
 		{
 			Items.Clear();
-			int r = Rows;
-			int c = Columns;
-			_backpack = new uint[r, c];
+			_grid.Clear();
 		}
 
 		public InventorySize GetItemInventorySize(Item item)
@@ -77,46 +71,20 @@ namespace DiIiS_NA.GameServer.Core
 
 		public bool FreeSpace(Item item, int row, int column)
 		{
-			bool result = true;
 			InventorySize size = GetItemInventorySize(item);
-
-			for (int r = row; r < Math.Min(row + size.Height, Rows); r++)
-				for (int c = column; c < Math.Min(column + size.Width, Columns); c++)
-					if ((_backpack[r, c] != 0) && (_backpack[r, c] != item.GlobalID))
-						result = false;
-			return result;
+			return _grid.FreeSpace(item.GlobalID, row, column, size.Width, size.Height);
 		}
 
 		private int CollectOverlappingItems(Item item, int row, int column)
 		{
 			InventorySize dropSize = GetItemInventorySize(item);
-			var overlapping = new List<uint>();
-
-			for (int r = row; r < _backpack.GetLength(0) && r < row + dropSize.Height; r++)
-				for (int c = column; c < _backpack.GetLength(1) && c < column + dropSize.Width; c++)
-
-					if (_backpack[r, c] != 0 && _backpack[r, c] != item.GlobalID)
-
-						if (!overlapping.Contains(_backpack[r, c]))
-							overlapping.Add(_backpack[r, c]);
-
-			return overlapping.Count;
+			return _grid.CountOverlapping(item.GlobalID, row, column, dropSize.Width, dropSize.Height);
 		}
 
 		public void RemoveItem(Item item)
 		{
-			if (Items.ContainsKey(item.GlobalID)) Items.Remove(item.GlobalID);
-
-			for (int r = 0; r < Rows; r++)
-			{
-				for (int c = 0; c < Columns; c++)
-				{
-					if (_backpack[r, c] == item.GlobalID)
-					{
-						_backpack[r, c] = 0;
-					}
-				}
-			}
+			Items.Remove(item.GlobalID);
+			_grid.Remove(item.GlobalID);
 			if (_owner is Player ownerPlayer)
 			{
 				ownerPlayer.Inventory.RemoveItemFromDB(item);
@@ -125,18 +93,8 @@ namespace DiIiS_NA.GameServer.Core
 
 		public void DeleteItem(Item item)
 		{
-			if (Items.ContainsKey(item.GlobalID)) Items.Remove(item.GlobalID);
-
-			for (int r = 0; r < Rows; r++)
-			{
-				for (int c = 0; c < Columns; c++)
-				{
-					if (_backpack[r, c] == item.GlobalID)
-					{
-						_backpack[r, c] = 0;
-					}
-				}
-			}
+			Items.Remove(item.GlobalID);
+			_grid.Remove(item.GlobalID);
 
 			foreach (var plr in _owner.World.Players.Values)
 				item.Unreveal(plr);
@@ -189,34 +147,17 @@ namespace DiIiS_NA.GameServer.Core
 
 		public void UnplaceItem(Item item)
 		{
-			if (Items.ContainsKey(item.GlobalID))
-				Items.Remove(item.GlobalID);
-
-			for (int r = 0; r < Rows; r++)
-			{
-				for (int c = 0; c < Columns; c++)
-				{
-					if (_backpack[r, c] == item.GlobalID)
-					{
-						_backpack[r, c] = 0;
-					}
-				}
-			}
+			Items.Remove(item.GlobalID);
+			_grid.Remove(item.GlobalID);
 		}
 
 		public void PlaceItem(Item item, int row, int column)
 		{
 			InventorySize size = GetItemInventorySize(item);
 
-			if (row + size.Width > Rows || column + size.Width > Columns) return;
+			if (!_grid.TryPlace(item.GlobalID, row, column, size.Width, size.Height)) return;
 
 			if (!Items.ContainsKey(item.GlobalID)) Items.Add(item.GlobalID, item);
-
-			for (int r = row; r < Math.Min(row + size.Height, Rows); r++)
-				for (int c = column; c < Math.Min(column + size.Width, Columns); c++)
-				{
-					_backpack[r, c] = item.GlobalID;
-				}
 
 			item.Owner = _owner;
 			item.SetInventoryLocation(EquipmentSlot, column, row);
@@ -226,7 +167,7 @@ namespace DiIiS_NA.GameServer.Core
 		{
 			InventorySize size = GetItemInventorySize(item);
 
-			if (row + size.Width > Rows || column + size.Width > Columns) return;
+			if (!_grid.InBounds(row, column, size.Width, size.Height)) return;
 
 			if (item.IsStackable() && _owner is Player)
 			{
@@ -240,13 +181,9 @@ namespace DiIiS_NA.GameServer.Core
 				}
 			}
 
-			if (!Items.ContainsKey(item.GlobalID)) Items.Add(item.GlobalID, item);
+			if (!_grid.TryPlace(item.GlobalID, row, column, size.Width, size.Height)) return;
 
-			for (int r = row; r < Math.Min(row + size.Height, Rows); r++)
-				for (int c = column; c < Math.Min(column + size.Width, Columns); c++)
-				{
-					_backpack[r, c] = item.GlobalID;
-				}
+			if (!Items.ContainsKey(item.GlobalID)) Items.Add(item.GlobalID, item);
 
 			item.Owner = _owner;
 			if (_owner is Player ownerPlayer)
@@ -307,23 +244,16 @@ namespace DiIiS_NA.GameServer.Core
 
 		public Boolean HasFreeSpace(Item item, int row, int column)
 		{
-			if (GetItemInventorySize(item).Height > 1)
+			InventorySize size = GetItemInventorySize(item);
+			if (EquipmentSlot == 0 && size.Height > 1 && row > Rows - size.Height) return false;
+			if (!_grid.FreeSpace(item.GlobalID, row, column, size.Width, size.Height)) return false;
+			if (size.Height > 1 && row + 2 < Rows)
 			{
-				if (EquipmentSlot == 0 && row > 4) return false;
-				bool a = (_backpack[row, column] == 0 || _backpack[row, column] == item.GlobalID);
-				bool b = (_backpack[row + 1, column] == 0 || _backpack[row + 1, column] == item.GlobalID);
-				if (!((_backpack[row, column] == 0 || _backpack[row, column] == item.GlobalID) && (_backpack[row + 1, column] == 0 || _backpack[row + 1, column] == item.GlobalID)))
-				 	return false;
-				if (row + 2 < 6)
-				{
-					Item TryCheckItem2 = GetItem(row + 2, column);
-					if (TryCheckItem2 != null)
-						if (TryCheckItem2.InventoryLocation.X == column && TryCheckItem2.InventoryLocation.Y == row + 1) return false;
-				}
-				return ((_backpack[row, column] == 0 || _backpack[row, column] == item.GlobalID) && (_backpack[row + 1, column] == 0 || _backpack[row + 1, column] == item.GlobalID));
+				Item TryCheckItem2 = GetItem(row + 2, column);
+				if (TryCheckItem2 != null && TryCheckItem2.InventoryLocation.X == column && TryCheckItem2.InventoryLocation.Y == row + 1)
+					return false;
 			}
-			else
-				return (_backpack[row, column] == 0 || _backpack[row, column] == item.GlobalID);
+			return true;
 		}
 
 		public bool Contains(uint itemId) => Items.ContainsKey(itemId);
@@ -333,18 +263,13 @@ namespace DiIiS_NA.GameServer.Core
 		public InventorySlot? FindSlotForItem(int minRow, int maxRow, Item item)
 		{
 			InventorySize size = GetItemInventorySize(item);
-			int nStartRow = minRow == -1 ? 0 : Math.Min(minRow, Rows);
-			int nEndRow = minRow == -1 ? Rows : Math.Min(maxRow, Rows);
-			for (int r = nStartRow; r <= nEndRow - size.Height; r++)
-				for (int c = 0; c <= Columns - size.Width; c++)
-					if (CollectOverlappingItems(item, r, c) == 0)
-						return new InventorySlot() { Row = r, Column = c };
-			return null;
+			var found = _grid.FindSlot(item.GlobalID, minRow, maxRow, size.Width, size.Height);
+			return found is { } slot ? new InventorySlot { Row = slot.Row, Column = slot.Col } : null;
 		}
 
 		public Item GetItem(int row, int column)
 		{
-			return GetItem(_backpack[row, column]);
+			return GetItem(_grid.GetCell(row, column));
 		}
 
 		public bool Reveal(Player player)

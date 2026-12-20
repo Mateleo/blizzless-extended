@@ -2057,6 +2057,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
 
         game.RiftOpening = true;
+        game.RiftState.BeginOpen(riftTier != -1, false);
         switch (riftTier)
         {
             #region Nephalem Rift
@@ -2089,6 +2090,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     {
                         Logger.Warn("Rift floors {0}/{1} could not be generated", game.WorldOfPortalNephalem, game.WorldOfPortalNephalemSec);
                         game.RiftOpening = false;
+                        game.RiftState.Reset();
                         return;
                     }
                     newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0));
@@ -2205,6 +2207,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             });
 
                             plr.InGameClient.Game.ActiveNephalemPortal = true;
+                            plr.InGameClient.Game.RiftState.FinishOpen(0);
                             plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
 
                             plr.SendRiftState();
@@ -2224,6 +2227,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 void Refuse(string reason)
                 {
                     game.RiftOpening = false;
+                    game.RiftState.Reset();
                     InGameClient?.SendMessage(new BroadcastTextMessage { Field0 = reason });
                     foreach (var plr in asked) plr.InGameClient?.SendMessage(new SimpleMessage(Opcodes.RiftCanceledMessage));
                 }
@@ -2243,6 +2247,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 game.ActiveNephalemPortal = true;
                 game.NephalemGreater = true;
+                game.RiftState.FinishOpen(0);
                 map = maps.PickRandom();
                 newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0));
                 newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0));
@@ -2259,6 +2264,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     {
                         game.ActiveNephalemPortal = game.NephalemGreater = false;
                         game.NephalemGreaterLevel = -1;
+                        game.RiftState.Reset();
                         Refuse(buildRefusal);
                         return;
                     }

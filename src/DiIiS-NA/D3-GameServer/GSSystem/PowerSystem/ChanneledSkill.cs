@@ -87,10 +87,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public void CloseChannel()
 		{
-			OnChannelClose();
+			if (!IsChannelOpen) return;
 			IsChannelOpen = false;
 			_effectTimeout = null;
 			LastEffectTick = -1;
+			OnChannelClose();
 		}
 	}
 }

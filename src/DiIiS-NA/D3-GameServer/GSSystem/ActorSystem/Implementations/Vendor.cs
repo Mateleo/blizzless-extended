@@ -143,6 +143,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public virtual void OnRequestBuyItem(Player player, uint itemId)
 		{
+			if (World != null && World.EncounterLocks.IsLocked((int)SNO))
+				return;
 			bool buyback = false;
 			long currentGold = player.Inventory.GetGoldAmount();
 			Item item = _vendorGrid.GetItemByDynId(player, itemId);
@@ -274,6 +276,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public virtual void OnRequestSellItem(Player player, int itemId)
 		{
+			if (World != null && World.EncounterLocks.IsLocked((int)SNO))
+				return;
 			player.Inventory.SellItem(this, itemId);
 		}
 
