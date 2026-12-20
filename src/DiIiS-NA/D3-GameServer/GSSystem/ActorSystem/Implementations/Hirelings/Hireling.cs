@@ -37,6 +37,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 		public int PetType { get { return IsProxy ? 22 : 0; } }
 		private Dictionary<Player, Dictionary<int, Item>> _equipment = new Dictionary<Player, Dictionary<int, Item>>();
 
+		protected override bool? AlwaysInteractive => !IsProxy;
+
 		public Hireling(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
@@ -268,7 +270,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			hireling.GBHandle.GBID = hirelingGBID;
 			hireling.Attributes[GameAttributes.Is_NPC] = false;
 			hireling.Attributes[GameAttributes.NPC_Is_Operatable] = false;
-			hireling.Attributes[GameAttributes.NPC_Has_Interact_Options, 0] = false;
 			hireling.Attributes[GameAttributes.Buff_Visual_Effect, 0x00FFFFF] = false;
 
 			hireling.Attributes[GameAttributes.Pet_Creator] = player.PlayerIndex + 1;

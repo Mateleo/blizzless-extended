@@ -400,7 +400,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				}
 			});
 
-			// Phase 3 (sequential in exact scene order): deduplicate and populate PreCachedMarkers & DefaultConversationLists.
+			// Phase 3 (sequential in exact scene order): deduplicate and populate PreCachedMarkers.
 			int duplicates = 0;
 			var seen = new HashSet<MarkerDedupKey>();
 			var seenSets = new HashSet<int>();
@@ -431,11 +431,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 						// Same-spot markers with different tags (e.g. one portal per possible destination) are distinct.
 						if (!seen.Add(new MarkerDedupKey(marker))) { duplicates++; continue; }
 						sceneMarkers.Add(marker);
-						if (marker.TagMap.ContainsKey(MarkerKeys.ConversationList))
-						{
-							if (!WorldGenerator.DefaultConversationLists.ContainsKey(marker.SNOHandle.Id))
-								WorldGenerator.DefaultConversationLists.Add(marker.SNOHandle.Id, marker.TagMap[MarkerKeys.ConversationList].Id);
-						}
 					}
 				}
 				if (sceneMarkers.Capacity != sceneMarkers.Count)

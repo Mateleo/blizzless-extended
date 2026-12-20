@@ -84,15 +84,15 @@ internal static class ActOne
             if (!Check("72095/39 → 41", count, () => ActOneRescue.InspectHouse(s), "Approaching the house exposed the cellar objective")) return;
             if (!Check("72095/41 → 51", count, () => ActOneRescue.EnterCellar(s), "The party entered Adria's cellar")) return;
             if (!Check("72095/51 → 43", count, () => ActOneRescue.InspectCauldron(s), "Inspected the cauldron")) return;
-            if (!Check("72095/43 → 45", count, () => Fight(s, 45, null, ActorSno._unique_captaindaltyn), "Defeated Captain Daltyn")) return;
+            if (!Check("72095/43 → 45", count, () => Fight(s, 45, null, ActorSno._unique_captaindaltyn, ActorSno._zombieskinny_a), "Defeated Captain Daltyn and the Risen")) return;
             if (!Check("72095/45 → 47", count, () => ActOneRescue.TalkToLeah(s), "Leah advanced the quest after Daltyn")) return;
             if (!Check("72095/47 → 23", count, () => ActOneRescue.ReachCathedral(s), "Exited the cellar and reached the Cathedral exterior")) return;
             if (!Check("72095/23 → 11", count, () => ActOneRescue.EnterCathedral(s), "Entered the first Cathedral level")) return;
-            if (!Check("72095/11 → 15", count, () => ActOneCain.EnterEncounter(s), "Accepted Cain's encounter and entered his world")) return;
-            if (!Check("72095/15 intro", count, () => ActOneCainRescue.WatchIntro(s), "Decoded the encounter camera start and stop for every bot")) return;
+            if (!Check("72095/11 encounter", count, () => ActOneCain.EnterEncounter(s), "Accepted Cain's encounter and entered his world, still looking for Cain")) return;
+            if (!Check("72095/11 → 15", count, () => ActOneCainRescue.WatchIntro(s), "Watched Cain's escape, the collapse and Leoric's ghost to the end")) return;
             if (!Check("72095/15 → 17", count, () => ActOneCainRescue.DefeatSkeleton(s), "Defeated the skeleton threatening Cain")) return;
             if (!Check("72095/17 → 19", count, () => ActOneCainRescue.TalkToCain(s), "Spoke with Cain after the fight")) return;
-            if (!Check("72095/19 → 32", count, () => ActOneCainRescue.FollowCain(s), "Followed Cain through the bookshelf exit to the Cathedral garden")) return;
+            if (!Check("72095/19 → 32", count, () => ActOneCainRescue.FollowCain(s), "Followed Cain through the bookshelf to the Cathedral garden, and took the waypoint to New Tristram")) return;
             FinishRescue(s, count);
         }
 

@@ -15,9 +15,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 			var Tyrael = world.ShowOnlyNumNPC(ActorSno._x1_tyrael_hurt, 0) as ActorSystem.InteractiveNPC;
 			var Lorath = world.ShowOnlyNumNPC(ActorSno._x1_npc_lorathnahr, 0) as ActorSystem.InteractiveNPC;
 
-			Tyrael.Conversations.Clear();
-			Tyrael.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-			Tyrael.Attributes.BroadcastChangedIfRevealed();
+			Tyrael.WithdrawConversations();
 
 			world.Game.QuestManager.Advance();
 	

@@ -286,5 +286,8 @@ namespace DiIiS_NA.Core.MPQ
         }
 
         private IAssetFile GetFile(string fileName) => _casc.GetFile(@"Base\" + fileName);
+
+        /// <summary>The contents of a file of the installed game by its full name, e.g. enUS\StringList\X.stl; null when it has none.</summary>
+        public byte[] ReadFile(string name) => _casc.TryGetFileSize(name, out _) ? _casc.ReadAllBytes(name) : null;
     }
 }

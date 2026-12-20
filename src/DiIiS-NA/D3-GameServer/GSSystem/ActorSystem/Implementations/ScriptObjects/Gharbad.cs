@@ -10,6 +10,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	[HandledSNO(ActorSno._gharbad_the_weak_ghost)]
 	public class Gharbad : InteractiveNPC
 	{
+		protected override bool? AlwaysInteractive => true;
+		protected override int ConversationIconFor(Player player, int icon) => 3; // "?"
+
 		public Gharbad(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
@@ -20,8 +23,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		protected override bool OnReveal(Player player)
 		{
-			NotifyConversation(2);
-
 			if (!base.OnReveal(player))
 				return false;
 

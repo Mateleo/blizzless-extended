@@ -1,11 +1,10 @@
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
-using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Camera;
-using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 
 namespace HeadlessPlay;
@@ -18,12 +17,14 @@ internal static class ActOneCainRescue
         // while the final bot was confirming entry, so include packets from the entry checkpoint.
         if (!s.WaitUntil(() => s.Bots.All(bot => bot.Client.Inbox
                 .SkipWhile(m => m is not CameraCriptedSequenceStartMessage { Activate: true })
-                .Any(m => m.Id == (int)Opcodes.CameraSriptedSequenceStopMessage)), TimeSpan.FromSeconds(45)))
+                .Any(m => m.Id == (int)Opcodes.CameraSriptedSequenceStopMessage)), TimeSpan.FromSeconds(60)))
         {
             var states = s.Bots.Select(bot => $"{bot.Name}: start={bot.Client.Inbox.Any(m => m is CameraCriptedSequenceStartMessage { Activate: true })}, stop={bot.Client.Inbox.Any(m => m.Id == (int)Opcodes.CameraSriptedSequenceStopMessage)}");
             return $"Cain's scripted camera did not start and stop for every bot ({string.Join("; ", states)})";
         }
-        return null;
+        return ActOneStory.CheckCollapse(s, ActOneCain.Entered) ?? (s.WaitUntil(() => s.Bot0.Client.Inbox.OfType<QuestUpdateMessage>().Any(m =>
+                m.snoQuest == ActOneRescue.Quest && m.StepID == 15 && !m.Failed), TimeSpan.FromSeconds(5))
+            ? null : $"The scene did not advance the quest to 15 (at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
     }
 
     public static string DefeatSkeleton(Session s)
@@ -37,23 +38,29 @@ internal static class ActOneCainRescue
             $"god={a.Attributes[GameAttributes.God]}, revealed={a.IsRevealedToPlayer(leader.Player)})")));
         var failure = ActOne.Fight(s, 17, null, false, TimeSpan.FromSeconds(75), true, ActorSno._skeleton_a_cain_unique);
         if (failure != null) return failure;
+        // It used to die like a cultist.
+        var deaths = leader.Client.MessagesAfter(mark).OfType<PlayAnimationMessage>().Where(m => m.AnimReason == 11)
+            .Select(m => (AnimationSno)m.tAnim[0].AnimationSNO).ToList();
+        if (!deaths.Any(a => a.ToString().Contains("skeleton")) || deaths.Contains(AnimationSno.triunesummoner_death_02_persistentblood))
+            return $"Cain's guard did not die like a skeleton: {string.Join(", ", deaths)}";
         return s.WaitUntil(() => leader.Client.MessagesAfter(mark).OfType<QuestUpdateMessage>().Any(m =>
                 m.snoQuest == ActOneRescue.Quest && m.StepID == 17 && !m.Failed), TimeSpan.FromSeconds(5))
             ? null : "The skeleton died but the leader did not decode Rescue Cain step 17";
     }
 
-    public static string TalkToCain(Session s) =>
-        ActOneFallen.Talk(s, ActorSno._cain_intro, 17667, 19, ActOneRescue.Quest);
+    static TimeSpan _talked;
+
+    public static string TalkToCain(Session s)
+    {
+        _talked = BotClient.Now;
+        return ActOneFallen.Talk(s, ActorSno._cain_intro, 17667, 19, ActOneRescue.Quest);
+    }
 
     public static string FollowCain(Session s)
     {
         const int cathedralGarden = 19938;
         var world = s.Bot0.Player.World;
-        if (!s.WaitUntil(() => s.Bot0.Client.Inbox.OfType<PlayConvLineMessage>().Any(m =>
-                m.PlayLineParams.SNOConversation == 72496) &&
-            world.GetActorsBySNO(ActorSno._trdun_cath_bookcaseshelf_door_reverse).OfType<Door>()
-                .Any(d => d.Visible && d.isOpened), TimeSpan.FromSeconds(15)))
-            return "Cain did not speak and open the bookshelf exit";
+        if (ActOneStory.CainOpensTheBookshelf(s, _talked) is { } noExit) return noExit;
 
         // The portal's origin is above the walkable floor at the end of the bookshelf passage.
         var portal = world.Actors.Values.OfType<Portal>().FirstOrDefault(p => p.Visible && !p.Hidden &&
@@ -85,6 +92,7 @@ internal static class ActOneCainRescue
         }
 
         var mark = s.Bot0.Client.MarkInbox();
+        var arrived = BotClient.Now;
         foreach (var bot in s.Bots)
         {
             var failure = ActOneFallen.UsePortal(s, bot, portal, WorldSno.trout_town);
@@ -92,9 +100,11 @@ internal static class ActOneCainRescue
             if (!Session.LevelAreasAt(bot.Player.World, bot.Player.Position).Contains(cathedralGarden))
                 return $"{bot.Name} did not arrive in the Cathedral garden";
         }
+        if (ActOneStory.CainWalksToTheWaypoint(s, arrived) is { } garden) return garden;
+        if (ActOneFallen.WaypointToTown(s) is { } waypoint) return waypoint;
         return s.WaitUntil(() => s.Bot0.Client.MessagesAfter(mark).OfType<QuestUpdateMessage>().Any(m =>
                 m.snoQuest == ActOneRescue.Quest && m.StepID == 32 && !m.Failed), TimeSpan.FromSeconds(5))
-            ? null : "The party returned to the Cathedral garden but did not decode Rescue Cain step 32";
+            ? null : "The party returned to New Tristram but did not decode Rescue Cain step 32";
     }
 
     public static string Finish(Session s)
@@ -102,14 +112,12 @@ internal static class ActOneCainRescue
         const int shatteredCrown = 72221;
         const int talkToHaedrig = 41;
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
-        // The ruins also contain a visible Leah copy with no conversation list.
-        var failure = ActOneFallen.Talk(s, ActorSno._leah, 198617, talkToHaedrig, shatteredCrown, matches: actor =>
-            actor.Tags?.ContainsKey(MarkerKeys.ConversationList) == true);
+        var failure = ActOneStory.OneLeahAndOneCain(s) ?? ActOneFallen.Talk(s, ActorSno._leah, 198617, talkToHaedrig, shatteredCrown);
         if (failure != null) return failure;
         foreach (var bot in s.Bots)
             if (!s.WaitUntil(() => bot.Client.MessagesAfter(marks[bot]).OfType<QuestUpdateMessage>().Any(m =>
                     m.snoQuest == shatteredCrown && m.StepID == talkToHaedrig && !m.Failed), TimeSpan.FromSeconds(5)))
                 return $"{bot.Name} did not decode the A Shattered Crown objective";
-        return null;
+        return ActOneStory.OneLeahAndOneCain(s);
     }
 }

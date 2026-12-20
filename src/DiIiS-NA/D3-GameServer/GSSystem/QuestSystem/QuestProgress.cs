@@ -4,6 +4,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
@@ -15,6 +16,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 {
 	public class QuestRegistry
 	{
+		static readonly Logger Logger = LogManager.CreateLogger();
+
 		public Game Game { get; private set; }
 
 		protected QuestEvent script = null;
@@ -275,7 +278,26 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		public bool HasFollower(ActorSno sno)
 		{
-			return Game.Players.Values.First().Followers.Any(x => x.Value == sno);
+			return Game.Players.Values.Any(player => player.HaveFollower(sno));
+		}
+
+		/// <summary>The party's follower, whichever hero it follows; null when there is none.</summary>
+		protected Minion Follower(ActorSno sno) => Game.Players.Values
+			.SelectMany(player => player.Followers.Where(f => f.Value == sno).Select(f => player.World?.GetActorByGlobalId(f.Key)))
+			.OfType<Minion>().FirstOrDefault();
+
+		/// <summary>
+		/// Has a story character follow the party, unless they do already. A world can hold the same character several
+		/// times, one for each part of the story; the quest range says which of them leaves their place to come along.
+		/// </summary>
+		/// <param name="leader">The hero to follow; the first one in the world when null.</param>
+		protected void EnsureFollower(World world, ActorSno sno, int questRange, Player leader = null)
+		{
+			leader ??= world.Players.Values.FirstOrDefault() ?? Game.Players.Values.FirstOrDefault();
+			if (leader == null || HasFollower(sno)) return;
+			var source = world.GetActorsBySNO(sno).FirstOrDefault(actor => actor is not Minion && actor._questRange?.Header.SNOId == questRange);
+			if (source == null) Logger.Warn($"No {sno} with quest range {questRange} in {world.SNO} to follow the party");
+			else leader.AddFollower(source);
 		}
 
 		public void AddUniqueFollower(World world, ActorSno sno)
@@ -287,13 +309,28 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		public void AddFollower(World world, ActorSno sno)
 		{
 			if (Game.Players.Count > 0)
-				Game.Players.Values.First().AddFollower(world.GetActorBySNO(sno));
+				Game.Players.Values.First().AddFollower(FollowerSource(world, sno));
+		}
+
+		private readonly Dictionary<(WorldSno, ActorSno), Actor> _followerSources = new();
+
+		/// <summary>
+		/// The character a follower is made from, and who leaves their place for it. Once chosen it stays the same one:
+		/// taking another at every quest step would empty the world of them.
+		/// </summary>
+		private Actor FollowerSource(World world, ActorSno sno)
+		{
+			if (_followerSources.TryGetValue((world.SNO, sno), out var known) && known.World == world) return known;
+			var source = world.GetActorsBySNO(sno).Where(actor => actor is not Minion)
+				.OrderBy(actor => actor.Visible && !actor.Hidden ? 0 : actor.Hidden ? 1 : 2).FirstOrDefault();
+			if (source != null) _followerSources[(world.SNO, sno)] = source;
+			return source;
 		}
 
 		public void DestroyFollower(ActorSno sno)
 		{
-			if (Game.Players.Count > 0)
-				Game.Players.Values.First().DestroyFollower(sno);
+			foreach (var player in Game.Players.Values)
+				player.DestroyFollower(sno);
 		}
 
 		protected void PlayCutscene(Int32 cutsceneId)
@@ -368,11 +405,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var NPC = actor as InteractiveNPC;
 			if (NPC != null)
 			{
-				NPC.Conversations.Clear();
-				NPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(conversation));
-				NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-				NPC.Attributes.BroadcastChangedIfRevealed();
-				NPC.ForceConversationSNO = conversation;
+				NPC.OfferConversation(conversation, force: true);
 			}
 			else if (actor != null)
 			{
@@ -380,11 +413,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (N is InteractiveNPC)
 					{
 						NPC = N as InteractiveNPC;
-						NPC.Conversations.Clear();
-						NPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(conversation));
-						NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-						NPC.Attributes.BroadcastChangedIfRevealed();
-						NPC.ForceConversationSNO = conversation;
+						NPC.OfferConversation(conversation, force: true);
 					}
 			}
 		}
@@ -396,9 +425,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var NPC = actor as InteractiveNPC;
 			if (NPC != null)
 			{
-				NPC.Conversations.Clear();
-				NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-				NPC.Attributes.BroadcastChangedIfRevealed();
+				NPC.WithdrawConversations();
 			}
 		}
 	}

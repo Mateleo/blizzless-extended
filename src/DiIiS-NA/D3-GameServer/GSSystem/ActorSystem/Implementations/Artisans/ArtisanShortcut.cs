@@ -46,11 +46,13 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
         [442282] kanai_Cube_Wash
         [138979] NephalemCube
         //*/
+        protected override bool? AlwaysInteractive => true;
+        protected override int ConversationIconFor(Player player, int icon) => 0;
+
         public ArtisanShortcut(World world, ActorSno sno, TagMap tags)
             : base(world, sno, tags)
         {
             Attributes[GameAttributes.MinimapActive] = false;
-            Attributes[GameAttributes.Conversation_Icon, 0] = 0;
         }
 
         public override void OnTargeted(Player player, TargetMessage message)

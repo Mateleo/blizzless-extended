@@ -34,10 +34,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					UnlockTeleport(0); //{[World] SNOId: 182944 GlobalId: 117440513 Name: a4dun_heaven_1000_monsters_fight_entrance}
 					var Tyrael = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight_entrance).GetActorBySNO(ActorSno._tyrael) as InteractiveNPC;
-					Tyrael.Conversations.Clear();
+					Tyrael.WithdrawConversations();
 					Tyrael.OverridedConv = true;
-					Tyrael.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-					Tyrael.Attributes.BroadcastChangedIfRevealed();
 					Tyrael.SetUsable(false);
 					ListenProximity(ActorSno._tyrael, new LaunchConversation(195607));
 					ListenConversation(195607, new Advance());
@@ -56,12 +54,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (Game.CurrentQuest == 112498 && Game.CurrentStep == 2)
 						{
 							var Tyrael = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight_entrance).GetActorBySNO(ActorSno._tyrael) as InteractiveNPC;
-							Tyrael.Conversations.Clear();
-							Tyrael.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(112449));
+							Tyrael.OfferConversation(112449);
 							Tyrael.OverridedConv = true;
 							Tyrael.SetUsable(true);
-							Tyrael.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-							Tyrael.Attributes.BroadcastChangedIfRevealed();
 							//StartConversation(this.Game.GetWorld(182944), 112449);
 						}
 					});
@@ -152,12 +147,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => { //talk with Iterael
 
 					var Ityrael = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight).GetActorBySNO(ActorSno._fate) as InteractiveNPC;
-					Ityrael.Conversations.Clear();
-					Ityrael.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(112763));
+					Ityrael.OfferConversation(112763);
 					Ityrael.OverridedConv = true;
 					Ityrael.SetUsable(true);
-					Ityrael.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-					Ityrael.Attributes.BroadcastChangedIfRevealed();
 
 					ListenConversation(112763, new Advance());
 				})
@@ -172,9 +164,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (!Game.Empty) UnlockTeleport(2); 
 					if (Game.Empty) UnlockTeleport(3);
 					var Ityrael = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight).GetActorBySNO(ActorSno._fate) as InteractiveNPC;
-					Ityrael.Conversations.Clear();
-					Ityrael.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-					Ityrael.Attributes.BroadcastChangedIfRevealed();
+					Ityrael.WithdrawConversations();
 
 					ListenTeleport(109514, new Advance());
 					//ListenProximity(161276, new Advance());
@@ -259,11 +249,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     Fate.PlayAnimation(11, AnimationSno.omninpc_male_fate_spawn_01, 1);
 
 					Hope.Attributes[GameAttributes.MinimapActive] = true;
-                    (Hope as InteractiveNPC).Conversations.Clear();
-                    (Hope as InteractiveNPC).Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(114124));
-                    Hope.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
+                    (Hope as InteractiveNPC).OfferConversation(114124);
 					(Hope as InteractiveNPC).OverridedConv = true;
-					Hope.Attributes.BroadcastChangedIfRevealed();
 
 					//ListenProximity(114074, new LaunchConversation(114124));
 					ListenConversation(114124, new Advance());
@@ -279,10 +266,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					PlayCutscene(1);
 					var Library = Game.GetWorld(WorldSno.a4dun_libraryoffate);
 					var Hope = Library.GetActorBySNO(ActorSno._hope, true);
-					(Hope as InteractiveNPC).Conversations.Clear();
-					Hope.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
+					(Hope as InteractiveNPC).WithdrawConversations();
 					(Hope as InteractiveNPC).OverridedConv = true;
-					Hope.Attributes.BroadcastChangedIfRevealed();
 					var ExitPortal = Library.GetActorBySNO(ActorSno._g_portal_heaventeal);
 					ExitPortal.Hidden = false;
 					ExitPortal.SetVisible(true);
@@ -396,11 +381,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					var Garden = Game.GetWorld(WorldSno.a4dun_garden_of_hope_random);
 					var Tyrael = Garden.GetActorBySNO(ActorSno._tyrael_heaven_spire);
 					Tyrael.Attributes[GameAttributes.MinimapActive] = true;
-					(Tyrael as InteractiveNPC).Conversations.Clear();
-					(Tyrael as InteractiveNPC).Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(114131));
-					Tyrael.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
+					(Tyrael as InteractiveNPC).OfferConversation(114131);
 					(Tyrael as InteractiveNPC).OverridedConv = true;
-					Tyrael.Attributes.BroadcastChangedIfRevealed();
 					ListenConversation(114131, new Advance());
 				})
 			});

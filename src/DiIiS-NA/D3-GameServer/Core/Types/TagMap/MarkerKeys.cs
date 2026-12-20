@@ -52,7 +52,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 
 		public static TagKeySNO TriggeredConversation = new TagKeySNO(528128);
 		public static TagKeySNO TriggeredConversation1 = new TagKeySNO(528129);
-		public static TagKeyInt TriggerDistance = new TagKeyInt(528384); // raven_pecking
+		public static TagKeyFloat TriggerDistance = new TagKeyFloat(528384); // raven_pecking
 		public static TagKeySNO TriggeredActor = new TagKeySNO(526592);
 		public static TagKeyInt StartsOperated = new TagKeyInt(527360); // gizmo starts used, e.g. a gate starts open
 		public static TagKeySNO OpenQuestRange = new TagKeySNO(527376); // gate opened by that quest range

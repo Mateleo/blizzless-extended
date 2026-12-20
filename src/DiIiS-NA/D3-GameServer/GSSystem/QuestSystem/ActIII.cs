@@ -240,9 +240,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 1,
 				OnAdvance = new Action(() => {
 					var Tyrael = Game.GetWorld(WorldSno.a3dun_hub_keep).GetActorBySNO(ActorSno._tyrael_act3);
-					(Tyrael as InteractiveNPC).Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(183792));
-					Tyrael.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-					Tyrael.Attributes.BroadcastChangedIfRevealed();
+					(Tyrael as InteractiveNPC).OfferConversation(183792);
 					ListenConversation(183792, new Advance());
 				})
 			});
@@ -254,9 +252,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 4,
 				OnAdvance = new Action(() => { //go to Armory
 					var Tyrael = Game.GetWorld(WorldSno.a3dun_hub_keep).GetActorBySNO(ActorSno._tyrael_act3);
-					(Tyrael as InteractiveNPC).Conversations.Clear();     
-					Tyrael.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-					Tyrael.Attributes.BroadcastChangedIfRevealed();
+					(Tyrael as InteractiveNPC).WithdrawConversations();
 					ListenTeleport(185228, new Advance());
 				})
 			});
@@ -369,8 +365,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 9,
 				OnAdvance = new Action(() => { //talk with sergeant Pale
 					var Serge = Game.GetWorld(WorldSno.a3_battlefields_02).GetActorBySNO(ActorSno._a3_battlefield_guard_sargeant);
-					(Serge as InteractiveNPC).Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(170486));
-					Serge.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
+					(Serge as InteractiveNPC).OfferConversation(170486);
 					//this.Game.GetWorld(95804).SpawnMonster(202730, new Vector3D(4394.2188f, 396.80215f, -2.293509f));
 					//ListenConversation(170486, new LaunchConversation(202735));
 					ListenConversation(170486, new Advance());
@@ -435,7 +430,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (Game.CurrentQuest == 101756 && Game.CurrentStep == 21)
 						{
 							var Tyrael = Game.GetWorld(WorldSno.a3_battlefields_02).GetActorBySNO(ActorSno._tyrael_act3);
-							(Tyrael as InteractiveNPC).Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(209125));
+							(Tyrael as InteractiveNPC).OfferConversation(209125);
 							//StartConversation(this.Game.GetWorld(95804), 209125);
 						}
 					});
