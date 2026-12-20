@@ -766,66 +766,56 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			if (range.Header.SNOId == 312431) return (Game.CurrentAct == 3000);
 			if (range.Header.SNOId == 214766) return true; 
 
-			bool started = false;
-			bool ended = false;
-
-
 			foreach (var rangeEntry in range.Enitys)
-			{
-				if (rangeEntry != null)
-				{
-					if (rangeEntry.Start.SNOQuest == -1)
-						started = true;
-					else if (rangeEntry.Start.StepID == -1)
-					{
-						// -1 starts at the named quest's opening. A later quest's
-						// variant must not appear alongside the current one. Keep
-						// unlisted ranges (other acts and side events) unchanged.
-						var order = Game.QuestsOrder;
-						var current = order == null ? -1 : Array.IndexOf(order, Game.CurrentQuest);
-						started = current < 0 || Array.IndexOf(order, rangeEntry.Start.SNOQuest) <= current;
-					}
-					else
-					{
-						if (Quests.ContainsKey(rangeEntry.Start.SNOQuest) && Quests[rangeEntry.Start.SNOQuest].Steps.ContainsKey(rangeEntry.Start.StepID))
-						{
-							if (Quests[rangeEntry.Start.SNOQuest].Completed ||
-							Quests[rangeEntry.Start.SNOQuest].Steps[rangeEntry.Start.StepID].Completed ||
-							(Game.CurrentQuest == rangeEntry.Start.SNOQuest && Game.CurrentStep == rangeEntry.Start.StepID)) // rumford conversation needs current step
-								started = true;
-						}
-						//else logger.Warn("QuestRange {0} references unknown quest {1}", range.Header.SNOId, range.Start.SNOQuest);
-					}
+				if (rangeEntry != null && RangeStarted(rangeEntry.Start.SNOQuest, rangeEntry.Start.StepID) &&
+				    !RangeEnded(rangeEntry.End.SNOQuest, rangeEntry.End.StepID))
+					return true;
 
-					//Logger.Debug("IsInQuestRange {0} and started? {1} ", range.Header.SNOId, started);
-
-					if (rangeEntry.End.SNOQuest == -1 || rangeEntry.End.StepID < 0)
-						ended = false;
-					else
-					{
-						if (Quests.ContainsKey(rangeEntry.End.SNOQuest) && Quests[rangeEntry.End.SNOQuest].Steps.ContainsKey(rangeEntry.End.StepID))
-						{
-							if (Quests[rangeEntry.End.SNOQuest].Completed ||
-								Quests[rangeEntry.End.SNOQuest].Steps[rangeEntry.End.StepID].Completed)
-								ended = true;
-						}
-						//else logger.Warn("QuestRange {0} references unknown quest {1}", range.Header.SNOId, range.End.SNOQuest);
-					}
-
-					if (started && !ended)
-						return true;
-					else
-					{
-						started = false;
-						ended = false;
-					}
-				}
-			}
-
-			//Logger.Debug("IsInQuestRange {0} and ended? {1} ", range.Header.SNOId, ended);
-			//Logger.Debug("IsInQuestRange [{0}-{1}] -> [{2}-{3}]: {4}", range.Start.SNOQuest, range.Start.StepID, range.End.SNOQuest, range.End.StepID, (bool)(started && !ended));
 			return false;
 		}
+
+		/// <summary>
+		/// Whether the start of a quest range is behind us. No quest means always. Step -1 is the quest's unassigned
+		/// step, so it means the quest has started, not that the range always has.
+		/// </summary>
+		private bool RangeStarted(int questSno, int step)
+		{
+			if (questSno == -1) return true;
+			if (Quests.TryGetValue(questSno, out var quest))
+				return step == -1
+					? quest.Completed || Game.CurrentQuest == questSno || quest.Steps.Values.Any(s => s.Completed)
+					: HasCompletedStep(quest, step) || IsCurrentStep(questSno, step);
+
+			// Quests holds the current act only: the quests of an earlier act are done, those of a later one unknown.
+			// Adventure Mode (act 3000) has the whole campaign behind it.
+			return step == -1 && (Game.ActOfCampaignQuest(questSno) is not { } act || act < Game.CurrentAct);
+		}
+
+		/// <summary>
+		/// Whether the end of a quest range is behind us. No quest means never. Step -3 is the quest's completion and
+		/// step -1 its unassigned step, which ends when the quest gives its first objective.
+		/// </summary>
+		private bool RangeEnded(int questSno, int step)
+		{
+			if (questSno == -1) return false;
+			if (Quests.TryGetValue(questSno, out var quest))
+				return step switch
+				{
+					// The last quest of an act completes while the hero still stands in that act: its hub stays open.
+					-3 => quest.Completed && quest.NextQuest != -1,
+					-1 => quest.Completed || quest.Steps.TryGetValue(-1, out var unassigned) && unassigned.Completed,
+					_ => HasCompletedStep(quest, step),
+				};
+
+			return step is -3 or -1 && Game.CurrentAct != 3000 && Game.ActOfCampaignQuest(questSno) is { } act && act < Game.CurrentAct;
+		}
+
+		private static bool HasCompletedStep(QuestRegistry.Quest quest, int step) =>
+			quest.Steps.TryGetValue(step, out var questStep) && (quest.Completed || questStep.Completed);
+
+		// Rumford's conversation needs the current step, not only the finished ones.
+		private bool IsCurrentStep(int questSno, int step) => Game.CurrentQuest == questSno && Game.CurrentStep == step &&
+			Quests[questSno].Steps.ContainsKey(step);
 
 		public void RevealQuestProgress()
 		{

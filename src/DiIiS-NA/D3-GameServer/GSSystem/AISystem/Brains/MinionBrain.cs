@@ -63,6 +63,9 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 			if (Body.World.Game.Paused) return;
 
+			// A follower nobody can see neither fights nor walks.
+			if (!Body.Visible || Body.Hidden) return;
+
 			// check if in disabled state, if so cancel any action then do nothing
 			if (Body.Attributes[GameAttributes.Frozen] ||
 				Body.Attributes[GameAttributes.Stunned] ||
@@ -102,13 +105,14 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			else
 				Feared = false;
 
+			var leash = (Body as Minion).QuestFollower ? 50f : 80f;
 			// A long move to the owner's old position can outlast an entire
 			// encounter. Reconsider the follow destination as the owner moves.
 			if (Body is Minion { QuestFollower: true } escort && escort.Master.World == Body.World)
 			{
 				var goal = escort.Master.Position;
 				var distance = MovementHelpers.GetDistance(Body.Position, goal);
-				if (distance > 35f && CurrentAction is PowerAction or MoveToTargetWithPathfindAction)
+				if (distance > leash && CurrentAction is PowerAction or MoveToTargetWithPathfindAction)
 				{
 					CurrentAction.Cancel(tickCounter);
 					CurrentAction = null;
@@ -145,7 +149,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					if (Body.World.IsPvP)
 						targets = (Body as Minion).Master.GetObjectsInRange<Player>(30f).Where(p => p.GlobalID != (Body as Minion).Master.GlobalID).Cast<Actor>().ToList();
 
-					if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) < 80f)
+					if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) < leash)
 					{
 						var elite = targets.FirstOrDefault(target => target is Champion or Rare or RareMinion);
 						_target = elite ?? targets.First();

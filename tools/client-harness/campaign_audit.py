@@ -17,8 +17,9 @@ from urllib.request import urlopen
 # Don't require every member of a wave to survive until the same sample.
 EXPECTED = {
     (72095, 28): {"_leah": 1},
-    (72095, 43): {"_leah": 1, "_unique_captaindaltyn": 1, "_zombieskinny_a": 4},
-    (72095, 15): {"_skeletonking_ghost": 1, "_cain_intro": 1, "_skeleton_cain": 2},
+    (72095, 43): {"_leah_adriacellar": 1, "_unique_captaindaltyn": 1, "_zombieskinny_a": 4},
+    (72095, 15): {"_skeleton_a_cain_unique": 1, "_cain_intro": 1},
+    (72095, 11): {"_skeletonking_ghost": 1, "_cain_intro": 1, "_skeleton_cain": 3},
     (80322, -1): {"_leahrefugeecamp": 1},
     (80322, 102): {"_enchantressnpc": 1},
     (93595, -1): {"_tyrael_act3": 1},
@@ -30,10 +31,11 @@ EXPECTED = {
 }
 ESCORTS = {
     (72095, 28): "_leah",
-    (72095, 43): "_leah",
+    (72095, 43): "_leah_adriacellar",
     (80322, 102): "_enchantressnpc",
     (284683, 32): "_pt_mystic_novendor_nonglobalfollower",
 }
+VARIANTS = {"_leah_adriacellar": "_leah", "_caindungeon": "_cain", "_cain_intro": "_cain"}
 STORY = {"_caindungeon", "_leah", "_cain", "_cain_intro", "_leah_adriacellar", "_tyrael_act3",
          "_enchantressnpc", "_x1_npc_lorathnahr", "_skeletonking_ghost"}
 
@@ -53,6 +55,7 @@ class Observer:
         self.nearby = set()
         self.first_tick = frame["tick"]
         self.garden = None
+        self.exited_passage = False
         self.at_gate = False
         self.goals = defaultdict(set)
         self.previous = {}
@@ -66,6 +69,8 @@ class Observer:
         self.at_gate |= frame["atGate"]
         previous = self.last
         self.last = frame
+        if previous["world"] == "trdun_cain_intro" and frame["world"] == "trout_town":
+            self.exited_passage = True
         if previous["world"] != frame["world"] or frame["time"] - previous["time"] > 1250:
             self.since.clear()
             self.previous.clear()
@@ -93,14 +98,17 @@ class Observer:
             self.seen[name].add(key)
             if a["escort"] and distance(a, frame) <= 35:
                 self.nearby.add(name)
-            if a.get("goal") and name in STORY and math.dist(a["goal"], [a[k] for k in "xyz"]) > 2:
+            # Scripted legs update the server position to the destination immediately.
+            if a.get("goal") and name in STORY and (
+                    a.get("scripted") or math.dist(a["goal"], [a[k] for k in "xyz"]) > 2):
                 self.goals[name].add(tuple(a["goal"]))
             if a["escort"] and a["attack"] is not None and a["attack"] >= self.first_tick:
                 self.attacks.add(name)
             if a["escort"] and a["owner"] == frame["player"] and distance(a, frame) > 45:
                 sustained(f"escort left behind {name} #{key}", 4000)
             if a["npc"] or a["escort"] or name in STORY or name == "_skeleton_cain":
-                groups[name].append(a)
+                # Story variants have different SNOs but portray the same person.
+                groups[VARIANTS.get(name, name)].append(a)
                 current[key] = a
                 if key in self.previous and 0 < frame["time"] - previous["time"] <= 500:
                     # A waypoint relocates the hero and their escort together.
@@ -118,33 +126,42 @@ class Observer:
                     sustained(f"overlap or duplicate {name} {ids} ranges {ranges}")
         # Returning to town may be the final sampled step. Leaving the garden
         # is enough to close this observation even if no quest update follows.
-        if (frame["quest"], frame["step"]) == (72095, 32) and self.garden and distance(frame, self.garden) > 90:
+        if (frame["quest"], frame["step"]) == (72095, 19) and self.garden and distance(frame, self.garden) > 90:
             self.check_garden()
         self.previous = current
         self.since = active
 
     def check_garden(self):
-        if self.garden and not self.goals["_caindungeon"]:
+        if (self.garden or self.exited_passage) and not self.goals["_caindungeon"]:
             self.flag("no visible Cain walk to the garden platform")
 
-    def complete(self):
+    def complete(self, following):
         step = self.last["quest"], self.last["step"]
         # A party member in town also receives the global step change.
         if step == (72095, 28) and not self.at_gate:
             return False
+        # A skip or an abandoned passage advances to the guard without showing
+        # the remaining cast. Neither counts as coverage of the full cinematic.
+        if step == (72095, 11):
+            skip = following.get("skipped")
+            if (skip is not None and skip >= self.first_tick) or following["world"] != "trdun_cain_intro":
+                return False
         for name, count in EXPECTED.get(step, {}).items():
             actual = len(self.seen[name])
             if actual < count:
                 self.flag(f"observed {actual}/{count} {name}")
-        if step == (72095, 32):
+        if step == (72095, 19):
             self.check_garden()
-        if step == (72095, 19) and not self.goals["_cain_intro"]:
-            self.flag("no Cain movement destination observed on exit")
+            if not self.goals["_cain_intro"]:
+                self.flag("no Cain movement destination observed on exit")
+            # A global turn-in by a teammate cannot certify both walks.
+            if not self.exited_passage:
+                return False
         if step in ESCORTS:
             name = ESCORTS[step]
             if name not in self.nearby:
                 self.flag(f"no nearby escort {name}")
-        if step == (72095, 43) and "_leah" not in self.attacks:
+        if step == (72095, 43) and "_leah_adriacellar" not in self.attacks:
             self.flag("no Leah combat action observed")
         return True
 
@@ -157,7 +174,7 @@ def audit(frames, report, completed=None):
         stage = f["quest"], f["step"]
         obs = observers.get(key)
         if obs and stage != (obs.last["quest"], obs.last["step"]):
-            checked = obs.complete()
+            checked = obs.complete(f)
             if checked and completed is not None:
                 completed.add((obs.last["quest"], obs.last["step"]))
             obs = None

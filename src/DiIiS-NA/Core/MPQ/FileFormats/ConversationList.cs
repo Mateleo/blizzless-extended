@@ -12,12 +12,10 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
     {
         [PersistentProperty("ConversationList")]
         public List<ConversationListEntry> ConversationListEntries { get; set; }
-        public List<ConversationListEntry> AmbientConversationListEntries { get; set; }
 
         public ConversationList() 
         {
             if (ConversationListEntries == null) ConversationListEntries = new List<ConversationListEntry>();
-            if (AmbientConversationListEntries == null) AmbientConversationListEntries = new List<ConversationListEntry>();
         }
     }
 

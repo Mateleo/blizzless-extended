@@ -14,6 +14,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
     //[HandledSNO(431095)] //Wardrobe
     public class ZoltunNPC : Artisan
     {
+        // A hero who has the cube gets its window, not the conversation.
+        protected override int ConversationIconFor(Player player, int icon) => player?.KanaiUnlocked == true ? 0 : icon;
+
         public ZoltunNPC(World world, ActorSno sno, TagMap tags)
             : base(world, sno, tags)
         {
@@ -23,8 +26,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
                 Conversations.Add(new ConversationInteraction(430146));
                 //[430335] [Worlds] a3dun_ruins_frost_city_a_02
                 //[428493] [Worlds] a3dun_ruins_frost_city_a_01
-                //this.Attributes[GameAttribute.Conversation_Icon, 0] = 1;
-
             }
         }
 

@@ -22,7 +22,7 @@ class CampaignAudit(unittest.TestCase):
     def test_completed_step_without_cast(self):
         for quest, step in EXPECTED:
             with self.subTest(quest=quest, step=step):
-                self.assertIn("observed 0/", findings(frame(0, quest=quest, step=step), frame(250, step=99)))
+                self.assertIn("observed 0/", findings(frame(0, quest=quest, step=step), frame(250, step=99, world="trdun_cain_intro")))
 
     def test_reveals_are_per_observer(self):
         leah = actor("_leah", escort=True, owner=8)
@@ -37,7 +37,7 @@ class CampaignAudit(unittest.TestCase):
         self.assertIn("0/4 _zombieskinny_a", result)
         self.assertIn("no Leah combat", result)
         wave = [actor("_zombieskinny_a", i, npc=False) for i in range(3, 7)]
-        leah = actor("_leah", 2, escort=True, owner=8, attack=0)
+        leah = actor("_leah_adriacellar", 2, escort=True, owner=8, attack=0)
         self.assertEqual("[]", findings(frame(0, captain, leah, *wave, step=43), frame(250, step=45)))
 
     def test_stale_reveal_and_overlap_require_persistence(self):
@@ -63,12 +63,12 @@ class CampaignAudit(unittest.TestCase):
 
     def test_idle_combat_action_is_not_an_attack(self):
         for attack in (None, 42):
-            leah = actor("_leah", escort=True, action="PowerAction", attack=attack)
+            leah = actor("_leah_adriacellar", escort=True, action="PowerAction", attack=attack)
             self.assertIn("no Leah combat", findings(frame(100, leah, step=43), frame(350, step=45)))
 
     def test_garden_only_when_player_passes_cain(self):
         cain = actor("_caindungeon", goal=[0, 0, 0])
-        self.assertIn("garden platform", findings(frame(0, cain, step=32), frame(250, step=21)))
+        self.assertIn("garden platform", findings(frame(0, cain, step=19), frame(250, step=21)))
         self.assertEqual("[]", findings(frame(0, step=32), frame(250, step=21)))
 
     def test_remote_party_member_cannot_prove_gate_coverage(self):
@@ -88,6 +88,43 @@ class CampaignAudit(unittest.TestCase):
 
     def test_leaving_garden_closes_observation_before_turn_in(self):
         cain = actor("_caindungeon", known=False)
-        self.assertIn("garden platform", findings(frame(0, cain, step=32), frame(250, step=32, x=100)))
+        self.assertIn("garden platform", findings(frame(0, cain, step=19), frame(250, step=19, x=100)))
         visible = dict(cain, known=True, goal=[22, 0, 0])
-        self.assertEqual("[]", findings(frame(0, visible, step=32), frame(250, step=32, x=100)))
+        self.assertEqual("[]", findings(frame(0, visible, step=19), frame(250, step=19, x=100)))
+
+    def test_passage_skip_and_departure_do_not_certify_the_scene(self):
+        passage = "trdun_cain_intro"
+        start = frame(0, step=11, world=passage)
+        for end in (frame(250, step=15, world=passage, skipped=200), frame(250, step=15)):
+            completed = set()
+            audit([start, end], self.fail, completed)
+            self.assertNotIn((72095, 11), completed)
+        self.assertIn("_skeletonking_ghost", findings(start, frame(250, step=15, world=passage)))
+
+    def test_scripted_walk_reports_its_destination_as_current_position(self):
+        cain = actor("_cain_intro", goal=[0, 0, 0], scripted=True)
+        garden = actor("_caindungeon", goal=[0, 0, 0], scripted=True)
+        self.assertEqual("[]", findings(frame(0, cain, step=19, world="trdun_cain_intro"),
+                                       frame(250, garden, step=19, world="trout_town"), frame(500, step=32)))
+
+    def test_missing_garden_cain_after_the_passage(self):
+        cain = actor("_cain_intro", goal=[0, 0, 0], scripted=True)
+        start = frame(0, cain, step=19, world="trdun_cain_intro")
+        end = frame(500, step=32, world="trout_town")
+        self.assertIn("garden platform", findings(start, frame(250, step=19, world="trout_town"), end))
+        completed = set()
+        audit([start, end], self.fail, completed)
+        self.assertNotIn((72095, 19), completed)
+
+    def test_story_variants_still_count_as_duplicates(self):
+        for base, alternate in (("_leah", "_leah_adriacellar"), ("_cain", "_caindungeon")):
+            pair = [actor(base), actor(alternate, 2, x=3)]
+            self.assertIn("duplicate", findings(frame(0, *pair), frame(1000, *pair)))
+
+    def test_three_skeletons_chase_cain_before_the_guard(self):
+        cast = [actor("_skeletonking_ghost"), actor("_cain_intro", 2),
+                actor("_skeleton_cain", 3), actor("_skeleton_cain", 4)]
+        end = frame(250, step=15, world="trdun_cain_intro")
+        self.assertIn("2/3 _skeleton_cain", findings(frame(0, *cast, step=11), end))
+        cast.append(actor("_skeleton_cain", 5))
+        self.assertEqual("[]", findings(frame(0, *cast, step=11), end))

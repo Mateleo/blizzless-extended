@@ -11,6 +11,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 {
 	public class Artisan : InteractiveNPC
 	{
+		protected override bool? AlwaysInteractive => true;
+
 		public Artisan(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{

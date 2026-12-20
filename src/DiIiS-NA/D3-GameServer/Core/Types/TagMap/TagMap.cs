@@ -154,6 +154,14 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 			_entries = next;
 		}
 
+		/// <summary>A copy of this map without one key; the original is untouched.</summary>
+		public TagMap Without(TagKey key)
+		{
+			var copy = new TagMap { _entries = (RawEntry[])_entries.Clone() };
+			copy.Remove(key);
+			return copy;
+		}
+
 		public void Replace(TagKey key, TagMapEntry entry) // erekose
 		{
 			int idx = FindIndex(key.ID);

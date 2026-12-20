@@ -36,11 +36,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var NPC = actor as InteractiveNPC;
 			if (NPC != null)
 			{
-				NPC.Conversations.Clear();
-				NPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(conversation));
-				NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-				NPC.Attributes.BroadcastChangedIfRevealed();
-				NPC.ForceConversationSNO = conversation;
+				NPC.OfferConversation(conversation, force: true);
 			}
 			else if (actor != null)
 			{
@@ -48,11 +44,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (N is InteractiveNPC)
 					{
 						NPC = N as InteractiveNPC;
-						NPC.Conversations.Clear();
-						NPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(conversation));
-						NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-						NPC.Attributes.BroadcastChangedIfRevealed();
-						NPC.ForceConversationSNO = conversation;
+						NPC.OfferConversation(conversation, force: true);
 					}
 			}
 			else
@@ -62,9 +54,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			if (actor is InteractiveNPC npc)
 			{
-				npc.Conversations.Clear();
-				npc.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-				npc.Attributes.BroadcastChangedIfRevealed();
+				npc.WithdrawConversations();
 			}
 		}
 
@@ -117,9 +107,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     if (npc != null)
 					{
 						var introGuy = npc as InteractiveNPC;
-						introGuy.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(308393));
-						introGuy.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-						introGuy.Attributes.BroadcastChangedIfRevealed();
+						introGuy.OfferConversation(308393);
 					}
                     ListenConversation(308393, new EnterToWest());
 					//ListenInteract(309222, 1, new Advance());
@@ -139,9 +127,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (npc != null)
 					{
 						var introGuy = npc as InteractiveNPC;
-						introGuy.Conversations.Clear();
-						introGuy.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-						introGuy.Attributes.BroadcastChangedIfRevealed();
+						introGuy.WithdrawConversations();
 
 					}
 					ListenInteract(ActorSno._x1_westm_door_giant_iron, 1, new Advance());
@@ -212,9 +198,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					//enter the church
 					var world = Game.GetWorld(WorldSno.x1_westm_intro);
 					var Tyrael = world.ShowOnlyNumNPC(ActorSno._x1_tyrael_hurt, 0) as InteractiveNPC;
-					Tyrael.Conversations.Clear();
-					Tyrael.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-					Tyrael.Attributes.BroadcastChangedIfRevealed();
+					Tyrael.WithdrawConversations();
 
 					Game.AddOnLoadWorldAction(WorldSno.x1_westm_intro, () =>
 					{
@@ -263,9 +247,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					var Tyrael = Game.GetWorld(WorldSno.x1_westmarch_hub).ShowOnlyNumNPC(ActorSno._x1_tyrael_hurt, 0) as InteractiveNPC;
 					if (Tyrael != null)
 					{
-						Tyrael.Conversations.Clear();
-						Tyrael.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-						Tyrael.Attributes.BroadcastChangedIfRevealed();
+						Tyrael.WithdrawConversations();
 					}
 					ListenTeleport(270011, new Advance());
 				})
@@ -440,11 +422,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 								Myst.PlayActionAnimation(AnimationSno.mystic_crawl_01);
 								AddQuestConversation(Myst, 305750);
-								(Myst as InteractiveNPC).Conversations.Clear();
-								(Myst as InteractiveNPC).Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(305750));
-								(Myst as InteractiveNPC).Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-								(Myst as InteractiveNPC).Attributes.BroadcastChangedIfRevealed();
-								(Myst as InteractiveNPC).ForceConversationSNO = 305750;
 							}
 						}
 					});
@@ -989,9 +966,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					//talk to Tyrael
 					foreach (var lorath in Game.GetWorld(WorldSno.x1_adria_boss_arena_02).GetActorsBySNO(ActorSno._x1_npc_lorathnahr).OfType<InteractiveNPC>())
 					{
-						lorath.Conversations.Clear();
-						lorath.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-						lorath.Attributes.BroadcastChangedIfRevealed();
+						lorath.WithdrawConversations();
 					}
 					ListenInteract(ActorSno._x1_tyrael_hurt, 1, new LaunchConversation(274440));
 					ListenConversation(274440, new Advance());

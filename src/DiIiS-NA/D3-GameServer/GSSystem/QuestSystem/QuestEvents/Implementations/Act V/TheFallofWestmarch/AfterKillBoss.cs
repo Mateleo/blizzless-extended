@@ -16,9 +16,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 
 			foreach (var Tyr in world.GetActorsBySNO(ActorSno._x1_tyrael_hurt))
 			{
-				(Tyr as ActorSystem.InteractiveNPC).Conversations.Clear();
-				Tyr.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-				Tyr.Attributes.BroadcastChangedIfRevealed();
+				(Tyr as ActorSystem.InteractiveNPC).WithdrawConversations();
 				AddQuestConversation(Tyr, 252100);
 			}
 

@@ -32,15 +32,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			WalkSpeed = 0.3f * monsterData.AttributeModifiers[129];
 		}
 
-		protected override void ReadTags()
-		{
-			if (!Tags.ContainsKey(MarkerKeys.ConversationList) && World.Game.CurrentQuest == 87700)
-			{
-				Tags.Add(MarkerKeys.ConversationList, new TagMapEntry(MarkerKeys.ConversationList.ID, 108832, 2));
-			}
-
-			base.ReadTags();
-		}
+		protected override int UntaggedConversationList => World.Game.CurrentQuest == 87700 ? 151709 : -1;
 
 		public void Update(int tickCounter)
 		{

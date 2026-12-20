@@ -40,6 +40,7 @@ public static class CampaignSnapshot
                 visible = a.Visible && !a.Hidden, dead = a.Dead,
                 npc = a is NPC, escort, owner = (a as Minion)?.Master?.GlobalID,
                 attack = (a as Minion)?.LastAttackTick,
+                scripted = a.IsWalkingScripted,
                 action = (a as Living)?.Brain?.CurrentAction?.GetType().Name,
                 goal = goal == null ? null : new[] { goal.X, goal.Y, goal.Z },
                 x = pos.X, y = pos.Y, z = pos.Z
@@ -49,7 +50,7 @@ public static class CampaignSnapshot
             return null;
         return JsonSerializer.Serialize(new {
             time = System.Environment.TickCount64, tick, game = game.GameId, act = game.CurrentAct,
-            quest, step, atGate, world = world.SNO.ToString(),
+            quest, step, atGate, skipped = game.LastCinematicSkipTick, world = world.SNO.ToString(),
             hero = player.Toon.Name, player = player.GlobalID, x = origin.X, y = origin.Y, z = origin.Z, actors
         });
     }

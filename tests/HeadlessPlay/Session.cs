@@ -95,7 +95,12 @@ public sealed class Session : IDisposable
     public Bot Bot0 => Bots[0];
 
     readonly CancellationTokenSource stopTrace = new();
-    readonly Task trace;
+    Task trace;
+
+    internal void StartCampaignTrace()
+    {
+        if (Runner.CampaignTrace != null) trace ??= SampleCampaign();
+    }
 
     async Task SampleCampaign()
     {
@@ -111,7 +116,7 @@ public sealed class Session : IDisposable
     }
 
     public Session(Options o, IReadOnlyList<Toon> toons, int? act = null, int? quest = null, int? step = null, int? level = null, int? difficulty = null, bool hardcore = false,
-        Game.Mode mode = Game.Mode.Campaign)
+        Game.Mode mode = Game.Mode.Campaign, bool deferCampaignTrace = false)
     {
         Options = o;
         var id = Interlocked.Increment(ref _nextGameId);
@@ -129,7 +134,7 @@ public sealed class Session : IDisposable
         lock (game.Players) { } // the diiiscg handler configures the game under this lock
         Game = game;
         for (var i = 0; i < toons.Count; i++) Bots.Add(new Bot(i, toons[i], game));
-        if (Runner.CampaignTrace != null) trace = SampleCampaign();
+        if (!deferCampaignTrace) StartCampaignTrace();
     }
 
     /// <summary>Joins every bot that is not connected yet, one after another, and waits until each is in the world.</summary>

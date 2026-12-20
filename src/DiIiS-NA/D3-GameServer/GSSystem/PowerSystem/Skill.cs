@@ -108,6 +108,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 							animationSNO = AnimationSno.x1_skeletonarcher_westmarch_attack_01;
 							speed = 2f;
 							break;
+						case ActorSno._leah: // her bow has no animation under the power's own tag
+						case ActorSno._leah_adriacellar:
+							if (PowerSNO == 30599)
+								animationSNO = AnimationSno.leah_bow_attack_01;
+							break;
 				}
 			#endregion
 			

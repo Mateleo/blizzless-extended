@@ -9,6 +9,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
     [HandledSNO(ActorSno._wardrobetest)] //Wardrobe
     class Wardrobe : InteractiveNPC
     {
+        protected override bool? AlwaysInteractive => true;
+
         public Wardrobe(MapSystem.World world, ActorSno sno, TagMap tags)
             : base(world, sno, tags)
         {

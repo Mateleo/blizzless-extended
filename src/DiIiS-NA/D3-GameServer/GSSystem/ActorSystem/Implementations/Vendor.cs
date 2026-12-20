@@ -77,6 +77,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		protected int level = 1;
 		private bool _collapsed = false;
+		protected override bool? AlwaysInteractive => true;
+
 		public Vendor(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{

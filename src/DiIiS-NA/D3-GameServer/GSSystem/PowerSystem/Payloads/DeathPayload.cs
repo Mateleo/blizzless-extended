@@ -239,8 +239,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			// special death animation
 			switch (Target.SNO)
 			{
-				//Boss-A1 Q2
-				case ActorSno._skeleton_a_cain_unique:
 				//Йондар
 				case ActorSno._adventurer_d_templarintrounique:
 				//Темные жрецы
@@ -838,13 +836,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					//StartConversation(this.Target.World, 340878);
 					var hubWorld = this.Target.World.Game.GetWorld(WorldSno.x1_tristram_adventure_mode_hub);
 					var orek = hubWorld.GetActorBySNO(ActorSno._x1_lr_nephalem) as InteractiveNPC;
-					orek.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(340878));
-					orek.ForceConversationSNO = 340878;
-					orek.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-					orek.Attributes[GameAttributes.Conversation_Icon, 1] = 2;
-					orek.Attributes[GameAttributes.Conversation_Icon, 2] = 2;
-					orek.Attributes[GameAttributes.Conversation_Icon, 3] = 2;
-					orek.Attributes.BroadcastChangedIfRevealed();
+					orek.OfferConversation(340878, force: true);
 					// Unique spawn
 					var shards = game.NephalemGreater ? (int)Math.Round(20 * (1 + game.GreaterRiftRow.ShardMod)) : RandomHelper.Next(10, 30);
 					Target.World.SpawnBloodShards(Target, plr3, shards);
@@ -1290,7 +1282,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
             //	Logger.Debug("animation: {0}", anim.ToString());
 
             // load default ani if all else fails
-            return GetSNOFromTag(AnimationSetKeys.DeathDefault);
+            sno = GetSNOFromTag(AnimationSetKeys.DeathDefault);
+            if (sno != AnimationSno._NONE)
+                return sno;
+
+            // some sets only list what differs from their parent, and die like it
+            return Target.AnimationSet != null && Target.AnimationSet.Animations.TryGetValue(AnimationSetKeys.DeathDefault.ID, out var inherited)
+                ? inherited : AnimationSno._NONE;
         }
 
 		private AnimationSno GetSNOFromTag(TagKeyInt tag)

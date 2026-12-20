@@ -1,0 +1,369 @@
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Camera;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
+
+namespace HeadlessPlay;
+
+/// <summary>
+/// #220: what Leah and Cain visibly do during Rescue Cain, as the messages of each bot tell it. Every check returns what
+/// is wrong, or null.
+/// </summary>
+internal static class ActOneStory
+{
+    const int OldRuinsWaypoint = 1;
+    const int GateLine = 166678, CainRunning = 80920, LeoricTaunt = 17692, PassageLine = 72496, FollowLine = 72498;
+    static readonly Vector3D CellarLadder = new(149.85f, 60.33f, 0f), BookLocation = new(71.57f, 67.17f, 0f);
+    static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f), CainRunTo = new(120.68f, 164.23f, 0.24f);
+    static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
+    static readonly Vector3D Bookshelf = new(85.64f, 158.13f, 0.26f);
+    static readonly Vector3D[] SkeletonSpots = { new(113.58f, 140.07f, 0f), new(115.74f, 133.24f, 0f), new(122.66f, 135.55f, 0f) };
+
+    static float Distance(Vector3D a, Vector3D b) => PowerMath.Distance2D(a, b);
+
+    /// <summary>When and where an actor of this kind appeared to the bot, and the ID its client knows it by.</summary>
+    static List<(TimeSpan At, uint Id, Vector3D Position)> Appeared(Bot bot, TimeSpan since, ActorSno sno) =>
+        bot.Client.Since(since).Where(e => e.Message is ACDEnterKnownMessage known && known.ActorSNOId == (int)sno)
+            .Select(e => (e.At, ((ACDEnterKnownMessage)e.Message).ActorID, ((ACDEnterKnownMessage)e.Message).WorldLocation.Transform.Vector3D)).ToList();
+
+    static List<(TimeSpan At, ACDTranslateNormalMessage Move)> Walks(Bot bot, TimeSpan since, uint id) =>
+        bot.Client.Since(since).Where(e => e.Message is ACDTranslateNormalMessage move && move.ActorId == id && move.Position != null)
+            .Select(e => (e.At, (ACDTranslateNormalMessage)e.Message)).ToList();
+
+    static TimeSpan? When(Bot bot, TimeSpan since, Func<GameMessage, bool> match) =>
+        bot.Client.Since(since).Where(e => match(e.Message)).Select(e => (TimeSpan?)e.At).FirstOrDefault();
+
+    static TimeSpan? Animated(Bot bot, TimeSpan since, uint id, AnimationSno animation) => When(bot, since, m =>
+        m is PlayAnimationMessage play && play.ActorID == id && play.tAnim.Any(a => a.AnimationSNO == (int)animation));
+
+    static TimeSpan? Spoken(Bot bot, TimeSpan since, int conversation, uint? speaker = null) => When(bot, since, m =>
+        m is PlayConvLineMessage line && line.PlayLineParams.SNOConversation == conversation && (speaker == null || line.ActorID == speaker));
+
+    static TimeSpan? Vanished(Bot bot, TimeSpan since, uint id) => When(bot, since, m => m is ACDDestroyActorMessage gone && gone.ActorId == id);
+
+    static bool IsSmooth(ACDTranslateNormalMessage move) =>
+        move.MovementSpeed > 0f && (move.MoveFlags ?? 0) == 0 && move.MoveType is null or 0;
+
+    /// <summary>The 2.8.0 client warps a remote actor straight to dest when a leg is >= 15 units and hits collision.</summary>
+    static string MaxWalkStep(List<(TimeSpan At, ACDTranslateNormalMessage Move)> walks, Vector3D start, string who, float maxStep = 14.5f)
+    {
+        var prev = start;
+        foreach (var (_, move) in walks)
+        {
+            var step = Distance(prev, move.Position);
+            if (step > maxStep) return $"{who} had a {step:0.0}-unit walk leg ({prev} -> {move.Position}, max {maxStep})";
+            prev = move.Position;
+        }
+        return null;
+    }
+
+    /// <summary>The message that makes a client's actor jump, if the bot got one for it.</summary>
+    static string Jump(Bot bot, TimeSpan since, TimeSpan until, uint id) => bot.Client.Since(since).Where(e => e.At <= until)
+        .Select(e => e.Message).FirstOrDefault(m => m is ACDTranslateSnappedMessage snapped && snapped.ActorId == (int)id ||
+            m is ACDTranslateSyncMessage sync && sync.ActorId == id || m is ACDWorldPositionMessage placed && placed.ActorID == id)?.GetType().Name;
+
+    static List<Actor> Revealed(Bot bot, params ActorSno[] snos) =>
+        bot.Player.World.GetActorsBySNO(snos).Where(a => a.IsRevealedToPlayer(bot.Player)).ToList();
+
+    static Minion Follower(World world, ActorSno sno) => world.GetActorsBySNO(sno).OfType<Minion>().FirstOrDefault();
+
+    static string ForEachBot(Session s, Func<Bot, string> check)
+    {
+        foreach (var bot in s.Bots)
+            if (check(bot) is { } failure) return $"{bot.Name}: {failure}";
+        return null;
+    }
+
+    #region The Old Tristram gate
+
+    public static string TakeWaypointToRuins(Session s)
+    {
+        var town = s.Bot0.Player.World;
+        s.Bot0.MoveTo(s.Bot0.Player.Position); // a world's quest scripts start with the first step taken in it
+        if (!s.WaitUntil(() => Follower(town, ActorSno._leah)?.IsRevealedToPlayer(s.Bot0.Player) == true, TimeSpan.FromSeconds(5)))
+            return "Leah does not follow the party out of New Tristram";
+        var since = BotClient.Now;
+        var waypoint = town.GetActorBySNO(ActorSno._waypoint_oldtristram, true);
+        var gate = town.GetActorBySNO(ActorSno._trout_oldtristram_exit_gate, true) as Door;
+        if (waypoint == null || gate == null) return "The Old Ruins have no waypoint or no gate";
+        foreach (var bot in s.Bots)
+        {
+            bot.Client.Send(new TryWaypointMessage { Id = (int)Opcodes.TryWaypointMessage, nWaypoint = OldRuinsWaypoint });
+            if (!s.WaitUntil(() => bot.InWorld && Distance(bot.Player.Position, waypoint.Position) < 10f, TimeSpan.FromSeconds(10)))
+                return $"{bot.Name} did not arrive at the Old Ruins waypoint (at {bot.Player.Position})";
+        }
+        if (!s.WaitUntil(() => gate.isOpened, TimeSpan.FromSeconds(12))) return "Nobody opened the gate for the party waiting at the waypoint";
+        if (s.Game.CurrentStep != 28) return $"The quest went on to step {s.Game.CurrentStep} although nobody is at the gate";
+        Thread.Sleep(200);
+        return ForEachBot(s, bot => Appeared(bot, since, ActorSno._leah).All(a => Distance(a.Position, waypoint.Position) > 15f)
+            ? "Leah did not appear beside the waypoint" : LeahOpenedTheGate(bot, since, gate));
+    }
+
+    public static string LeahOpenedTheGate(Session s, TimeSpan since)
+    {
+        var gate = s.Bot0.Player.World.GetActorBySNO(ActorSno._trout_oldtristram_exit_gate, true) as Door;
+        if (!s.WaitUntil(() => gate?.isOpened == true, TimeSpan.FromSeconds(10))) return "The Old Tristram gate did not open";
+        Thread.Sleep(200);
+        return LeahOpenedTheGate(s.Bot0, since, gate);
+    }
+
+    static string LeahOpenedTheGate(Bot bot, TimeSpan since, Door gate)
+    {
+        var leah = Follower(gate.World, ActorSno._leah);
+        if (leah == null || !leah.TryGetDynamicID(bot.Player, out var id)) return "Leah is not in sight when the gate opens";
+        var walk = Walks(bot, since, id).FirstOrDefault(w => Distance(w.Move.Position, gate.Position) <= 5f);
+        if (walk.Move == null) return "Leah never walked up to the gate";
+        if (!IsSmooth(walk.Move)) return $"Leah jumped to the gate (speed {walk.Move.MovementSpeed}, flags {walk.Move.MoveFlags:X})";
+        if (Spoken(bot, since, GateLine, id) is not { } line) return "Leah did not say that she opens the gate";
+        if (line < walk.At) return "Leah spoke before she walked to the gate";
+        if (!gate.TryGetDynamicID(bot.Player, out var gateId)) return "The gate is not revealed";
+        if (Animated(bot, since, gateId, AnimationSno.trout_oldtristram_exit_gate_opening) is not { } opening) return "The gate did not swing open";
+        return opening > line ? null : "The gate opened before Leah was there to open it";
+    }
+
+    public static string LeahCameAlong(Session s)
+    {
+        var leah = Follower(s.Bot0.Player.World, ActorSno._leah);
+        if (leah == null) return "Leah did not come along to Adria's hut";
+        return s.WaitUntil(() => leah.IsRevealedToPlayer(s.Bot0.Player) && Distance(leah.Position, s.Bot0.Player.Position) < 40f,
+            TimeSpan.FromSeconds(10)) ? null : $"Leah stayed behind at {leah.Position}, {Distance(leah.Position, s.Bot0.Player.Position):0} units away";
+    }
+
+    #endregion
+
+    #region Adria's cellar
+
+    public static string LeahIsInTheCellar(Session s)
+    {
+        var cellar = s.Bot0.Player.World;
+        if (!s.WaitUntil(() => Follower(cellar, ActorSno._leah_adriacellar) != null, TimeSpan.FromSeconds(5)))
+            return "Leah did not come down into the cellar";
+        return ForEachBot(s, bot =>
+        {
+            s.WaitUntil(() => Revealed(bot, ActorSno._leah, ActorSno._leah_adriacellar).Count == 1, TimeSpan.FromSeconds(3));
+            var leahs = Revealed(bot, ActorSno._leah, ActorSno._leah_adriacellar);
+            return leahs.Count == 1 && leahs[0] is Minion ? null
+                : $"sees {leahs.Count} Leahs in the cellar: {string.Join(", ", leahs.Select(l => $"{l.GetType().Name} at {l.Position}"))}";
+        });
+    }
+
+    public static string DaltynAndTheRisenAttack(Session s)
+    {
+        var middle = new Vector3D(58f, 110f, 0f);
+        var cellar = s.Bot0.Player.World;
+        return ForEachBot(s, bot =>
+        {
+            int Risen() => Revealed(bot, ActorSno._zombieskinny_a).Count(a => Distance(a.Position, middle) <= 30f);
+            if (s.WaitUntil(() => Risen() >= 3 && Revealed(bot, ActorSno._unique_captaindaltyn).Count == 1, TimeSpan.FromSeconds(3))) return null;
+            return $"sees {Revealed(bot, ActorSno._unique_captaindaltyn).Count} Daltyn and {Risen()} Risen around {middle}; Risen at " +
+                string.Join("; ", cellar.GetActorsBySNO(ActorSno._zombieskinny_a, ActorSno._unique_captaindaltyn).Select(a =>
+                    $"{a.Position} visible={a.Visible}, dead={a.Dead}, revealed={a.IsRevealedToPlayer(bot.Player)}")) +
+                $"; the bot is at {bot.Player.Position}, dead={bot.Player.Dead}, knows {bot.Player.RevealedObjects.Count} objects";
+        });
+    }
+
+    /// <summary>After the fight: Leah took part in it, then walked over to the book.</summary>
+    public static string LeahFoughtAndWentToTheBook(Session s, TimeSpan since)
+    {
+        var cellar = s.Bot0.Player.World;
+        if (cellar.GetActorsBySNO(ActorSno._zombieskinny_a, ActorSno._unique_captaindaltyn).Any(a => !a.Dead)) return "The quest went on before all of them were dead";
+        var leah = cellar.GetActorsBySNO(ActorSno._leah_adriacellar).FirstOrDefault(a => a is not Minion);
+        if (leah == null || Follower(cellar, ActorSno._leah_adriacellar) != null) return "The fighting Leah did not make way for the one at the book";
+        if (!s.WaitUntil(() => !leah.IsWalkingScripted && Distance(leah.Position, BookLocation) < 0.5f, TimeSpan.FromSeconds(15)))
+            return $"Leah did not reach the book; she is at {leah.Position}";
+        Thread.Sleep(200);
+        return ForEachBot(s, bot =>
+        {
+            if (!leah.TryGetDynamicID(bot.Player, out var id)) return "does not see Leah at the book";
+            // The one at the book comes after the one who fought, and may get the same ID on the client.
+            var leahs = Appeared(bot, since, ActorSno._leah_adriacellar);
+            var setOut = leahs.LastOrDefault(a => a.Id == id);
+            var fighter = leahs.Where(a => a.At < setOut.At).Select(a => a.Id).ToHashSet();
+            var fight = fighter.SelectMany(f => Walks(bot, since, f)).Where(w => w.At < setOut.At).ToList();
+            if (!fight.Any(w => w.Move.MovementSpeed > 0f && Distance(w.Move.Position, CellarLadder) > 20f))
+                return $"Leah stayed at the ladder during the fight ({fighter.Count} Leahs, {fight.Count} moves)";
+            if (!bot.Client.Since(since).Any(e => e.At < setOut.At && e.Message is PlayAnimationMessage play && fighter.Contains(play.ActorID)))
+                return "Leah did not attack";
+
+            // She sets out from where she stood in the fight, not from the ladder.
+            var walks = Walks(bot, setOut.At, id);
+            if (walks.Count == 0 && Distance(setOut.Position, BookLocation) < 0.5f) return "Leah popped up at the book";
+            if (walks.Count == 0 || Distance(walks[^1].Move.Position, BookLocation) > 0.5f) return "Leah did not walk to the book";
+            if (walks.Any(w => !IsSmooth(w.Move))) return "Leah jumped on her way to the book";
+            if (MaxWalkStep(walks, setOut.Position, "Leah") is { } longLeg) return longLeg;
+            return Jump(bot, setOut.At, BotClient.Now, id) is { } jump ? $"Leah was moved by {jump}" : null;
+        });
+    }
+
+    #endregion
+
+    #region The ledge in Leoric's Passage
+
+    public static string CheckCollapse(Session s, TimeSpan since)
+    {
+        foreach (var bot in s.Bots)
+        {
+            if (CollapseFailure(bot, since) is { } failure) return $"{bot.Name}: {failure}";
+            if (OneCain(s, bot) is { } cains) return $"{bot.Name}: {cains}";
+        }
+        return null;
+    }
+
+    static string CollapseFailure(Bot bot, TimeSpan since)
+    {
+        if (When(bot, since, m => m is CameraCriptedSequenceStartMessage { Activate: true }) is not { } start) return "The scripted camera did not start";
+        if (When(bot, start, m => m.Id == (int)Opcodes.CameraSriptedSequenceStopMessage) is not { } stop) return "The scripted camera did not stop";
+
+        var runner = Appeared(bot, since, ActorSno._cain_intro).LastOrDefault(a => a.Position.Y < 140f && a.At <= start + TimeSpan.FromSeconds(1));
+        if (runner.Position == null) return "The running Cain did not appear";
+        var cainWalks = Walks(bot, start, runner.Id);
+        if (cainWalks.Count == 0 || cainWalks.Any(w => !IsSmooth(w.Move))) return $"Cain did not run smoothly ({cainWalks.Count} moves)";
+        if (MaxWalkStep(cainWalks, runner.Position, "Cain") is { } cainLongLeg) return cainLongLeg;
+        if (Animated(bot, start, runner.Id, AnimationSno.cain_emote_lookup) is not { } lookUp) return "Cain did not look up at the ledge";
+        var beforeLookUp = cainWalks.Where(w => w.At < lookUp).ToList();
+        var afterLookUp = cainWalks.Where(w => w.At >= lookUp).ToList();
+        if (beforeLookUp.Count == 0 || Distance(beforeLookUp[^1].Move.Position, BridgeEdge) > 1f)
+            return $"Cain first ran to {(beforeLookUp.Count == 0 ? "nowhere" : beforeLookUp[^1].Move.Position)}, not to the edge of the bridge";
+        if (afterLookUp.Count == 0 || Distance(afterLookUp[^1].Move.Position, CainRunTo) > 0.5f)
+            return $"Cain ended at {(afterLookUp.Count == 0 ? "nowhere" : afterLookUp[^1].Move.Position)}, not at {CainRunTo}";
+        var arrival = beforeLookUp[0].At;
+        var prev = runner.Position;
+        foreach (var (_, move) in beforeLookUp)
+        {
+            arrival += TimeSpan.FromSeconds(Distance(prev, move.Position) / move.MovementSpeed.Value / 60f);
+            prev = move.Position;
+        }
+        if (lookUp < arrival - TimeSpan.FromSeconds(0.25)) return $"Cain looked up {(arrival - lookUp).TotalSeconds:0.00} s before he arrived at the bridge";
+        if (afterLookUp[0].At < lookUp + TimeSpan.FromSeconds(2.5)) return "Cain ran on before he had looked up";
+        if (Jump(bot, start, stop, runner.Id) is { } cainJump) return $"Cain was moved by {cainJump}";
+
+        var bridge = Appeared(bot, since, ActorSno._test_cainintro_greybox_bridge_trout_tempworking).LastOrDefault();
+        if (Animated(bot, start, bridge.Id, AnimationSno.trdun_cath_cain_intro_bridge_falling) is not { } collapse) return "The bridge did not collapse";
+
+        var skeletons = Appeared(bot, since, ActorSno._skeleton_cain).GroupBy(a => a.Id).Select(a => a.Last()).ToList();
+        if (skeletons.Count != 3) return $"{skeletons.Count} skeletons chased Cain";
+        var ends = new List<Vector3D>();
+        foreach (var skeleton in skeletons)
+        {
+            var walks = Walks(bot, start, skeleton.Id);
+            if (walks.Count == 0 || walks.Any(w => !IsSmooth(w.Move))) return $"A skeleton did not walk smoothly ({walks.Count} moves)";
+            if (walks.Any(w => w.Move.AnimationTag == 70768)) return "A skeleton used Cain's run animation tag (70768)";
+            if (MaxWalkStep(walks, skeleton.Position, "A skeleton") is { } skelLongLeg) return skelLongLeg;
+            ends.Add(walks[^1].Move.Position);
+            if (walks[0].At < cainWalks[0].At) return "A skeleton set out before Cain";
+            if (Jump(bot, start, stop, skeleton.Id) is { } jump) return $"A skeleton was moved by {jump}";
+            if (Vanished(bot, start, skeleton.Id) is not { } gone) return "A skeleton survived the collapse";
+            if (gone < collapse + TimeSpan.FromSeconds(1.5) || gone > collapse + TimeSpan.FromSeconds(3.1))
+                return $"A skeleton vanished {(gone - collapse).TotalSeconds:0.00} s after the bridge began to fall";
+        }
+        if (SkeletonSpots.Any(spot => ends.Count(end => Distance(end, spot) <= 1f) != 1)) return $"The skeletons stopped at {string.Join("; ", ends)}";
+
+        var ghost = Appeared(bot, start, ActorSno._skeletonking_ghost);
+        if (ghost.Count != 1) return $"King Leoric's ghost appeared {ghost.Count} times: {string.Join("; ", ghost.Select(g => g.Position))}";
+        if (Distance(ghost[0].Position, KingGhost) > 2f) return $"King Leoric's ghost appeared at {ghost[0].Position}";
+        var order = new (string What, TimeSpan? At)[]
+        {
+            ("Cain speaks", Spoken(bot, start, CainRunning, runner.Id)), ("the bridge falls", collapse), ("the ghost appears", ghost[0].At),
+            ("it rises", Animated(bot, ghost[0].At, ghost[0].Id, AnimationSno.skeletonking_ghost_spawn)),
+            ("they talk", Spoken(bot, start, LeoricTaunt)),
+            ("the king speaks", Spoken(bot, start, LeoricTaunt, ghost[0].Id)),
+            ("it summons", Animated(bot, start, ghost[0].Id, AnimationSno.skeletonking_ghost_summon_short_01)),
+            ("it leaves", Animated(bot, start, ghost[0].Id, AnimationSno.skeletonking_ghost_despawn)), ("it is gone", Vanished(bot, ghost[0].At, ghost[0].Id)),
+            ("the view fades", When(bot, start, m => m.Id == (int)Opcodes.CameraTriggerFadeToBlackMessage)),
+            ("Cain is gone", Vanished(bot, start, runner.Id)), ("the camera stops", stop),
+        };
+        for (var i = 0; i < order.Length; i++)
+        {
+            if (order[i].At == null) return $"Missing from the scene: {order[i].What}";
+            if (i > 0 && order[i].At < order[i - 1].At) return $"In the scene, \"{order[i].What}\" comes before \"{order[i - 1].What}\"";
+        }
+        Log.Info($"{bot.Name}, seconds into the ledge scene: " + string.Join(", ", order.Select(o => $"{o.What} {(o.At.Value - start).TotalSeconds:0.0}")));
+        return null;
+    }
+
+    public static string OneCain(Session s, Bot bot)
+    {
+        s.WaitUntil(() => Revealed(bot, ActorSno._cain_intro).Count == 1, TimeSpan.FromSeconds(2));
+        var cains = Revealed(bot, ActorSno._cain_intro);
+        return cains.Count == 1 && Distance(cains[0].Position, CainRunTo) < 0.5f ? null
+            : $"sees {cains.Count} Cains after the scene: {string.Join("; ", cains.Select(c => c.Position))}";
+    }
+
+    #endregion
+
+    #region The way to New Tristram
+
+    /// <summary>After the talk with Cain: he opens the bookshelf, and goes through it.</summary>
+    public static string CainOpensTheBookshelf(Session s, TimeSpan since)
+    {
+        var passage = s.Bot0.Player.World;
+        if (!s.WaitUntil(() => passage.GetActorsBySNO(ActorSno._cain_intro).All(c => c.Hidden || !c.Visible), TimeSpan.FromSeconds(20)))
+            return "Cain did not leave through the bookshelf";
+        Thread.Sleep(200);
+        return ForEachBot(s, bot =>
+        {
+            if (bot.Player.World != passage) return null;
+            if (Revealed(bot, ActorSno._cain_intro).Count > 0) return "still sees Cain after he left";
+            var moves = bot.Client.Since(since).Select(e => (e.At, Move: e.Message as ACDTranslateNormalMessage))
+                .Where(e => e.Move?.Position != null && Distance(e.Move.Position, Bookshelf) <= 1f).ToList();
+            var walk = moves.FirstOrDefault(e => IsSmooth(e.Move) && Vanished(bot, e.At, e.Move.ActorId) != null);
+            if (walk.Move == null) return "Cain did not walk to the bookshelf";
+            var opening = When(bot, walk.At, m => m is PlayAnimationMessage play && passage.GetAllDoors(ActorSno._trdun_cath_bookcaseshelf_door_reverse)
+                .Any(d => d.TryGetDynamicID(bot.Player, out var id) && id == play.ActorID));
+            if (opening == null) return "The bookshelf did not swing open";
+            if (MaxWalkStep(Walks(bot, since, walk.Move.ActorId), CainRunTo, "Passage Cain") is { } passageLongLeg) return passageLongLeg;
+            if (Spoken(bot, since, PassageLine, walk.Move.ActorId) == null) return "Cain did not speak about the secret passage";
+            return Vanished(bot, walk.At, walk.Move.ActorId) > opening ? null : "Cain was gone before the bookshelf opened";
+        });
+    }
+
+    /// <summary>In the Cathedral garden, at step 19: the party listens to Cain, and watches him walk to the waypoint.</summary>
+    public static string CainWalksToTheWaypoint(Session s, TimeSpan since)
+    {
+        var town = s.Bot0.Player.World;
+        var cain = town.GetActorBySNO(ActorSno._caindungeon);
+        var waypoint = town.GetActorsBySNO(ActorSno._waypoint).Where(w => w.Visible).OrderBy(w => Distance(w.Position, cain.Position)).First();
+        if (s.Game.CurrentStep != 19) return $"The garden ended the step at once (now {s.Game.CurrentStep})";
+        if (!s.WaitUntil(() => cain.Hidden, TimeSpan.FromSeconds(40))) return $"Cain is still in the garden, at {cain.Position}";
+        Thread.Sleep(200);
+        return ForEachBot(s, bot =>
+        {
+            var seen = Appeared(bot, since, ActorSno._caindungeon);
+            if (seen.Count == 0) return "did not see Cain in the garden";
+            var id = seen[^1].Id;
+            var line = Spoken(bot, since, FollowLine, id);
+            if (line == null) return $"did not hear Cain say \"{FollowLine}\" in the garden";
+            var lines = bot.Client.Since(since).Count(e => e.Message is PlayConvLineMessage msg && msg.PlayLineParams.SNOConversation == FollowLine);
+            if (lines != 1) return $"heard \"Follow me to Tristram\" {lines} times";
+            var walks = Walks(bot, since, id);
+            if (walks.Count == 0 || walks.Any(w => !IsSmooth(w.Move)) || Distance(walks[^1].Move.Position, waypoint.Position) > 3f) return "Cain did not walk to the waypoint";
+            if (MaxWalkStep(walks, seen[^1].Position, "Garden Cain") is { } gardenLongLeg) return gardenLongLeg;
+            if (walks[0].At > line + TimeSpan.FromSeconds(2)) return $"Cain waited {(walks[0].At - line.Value).TotalSeconds:0.0} s before walking to the waypoint";
+            return Vanished(bot, walks[^1].At, id) is { } gone && gone > walks[^1].At + TimeSpan.FromSeconds(1) ? null : "Cain did not leave at the waypoint";
+        });
+    }
+
+    /// <summary>New Tristram holds one Leah and one Cain, for every hero.</summary>
+    public static string OneLeahAndOneCain(Session s)
+    {
+        return ForEachBot(s, bot =>
+        {
+            List<Actor> Leahs() => Revealed(bot, ActorSno._leah, ActorSno._leah_adriacellar);
+            List<Actor> Cains() => Revealed(bot, ActorSno._cain, ActorSno._cain_intro, ActorSno._caindungeon);
+            if (bot.Player.World.SNO != WorldSno.trout_town) return $"is in {bot.Player.World.SNO}";
+            if (s.WaitUntil(() => Leahs().Count == 1 && Cains().Count == 1, TimeSpan.FromSeconds(3)) && Leahs()[0].SNO == ActorSno._leah) return null;
+            return $"sees {Leahs().Count} Leahs and {Cains().Count} Cains: " +
+                string.Join("; ", Leahs().Concat(Cains()).Select(a => $"{a.SNO} at {a.Position}"));
+        });
+    }
+
+    #endregion
+}
