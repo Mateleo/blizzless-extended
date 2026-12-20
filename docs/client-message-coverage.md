@@ -176,7 +176,7 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 401 | HirelingHireMessage | HirelingHireMessage | Hire a follower | InteractiveNPC | handled |  |
 | 402 | HirelingInventoryMessage | HirelingInventoryMessage | Follower inventory | InteractiveNPC | handled |  |
 | 403 | GameEndRequestMessageg | SNODataMessage | NPC menu: end the game ("PromptToEndGame") | Player.OnGameEndRequest | works | `npcsolo`; sends this hero QuitGameMessage (left the game) | |
-| 404 | ActTransitionRequestMessagge | SNODataMessage | NPC menu: travel to another act ("ActSwitchConfirm") | Player.OnActTransitionRequest | works | `npcsolo`; campaign only: the party guide (or a lone hero) restarts at that act's first quest; the SNO is read as an act id, its number or its hub world | |
+| 404 | ActTransitionRequestMessagge | SNODataMessage | NPC menu: travel to another act ("ActSwitchConfirm") | Player.OnActTransitionRequest | works | `npcsolo`; campaign only: the party guide (or a lone hero) restarts at that act's first quest; the SNO is read as an act id, its number or its hub world. In the 2.8.0 client the confirmation (`0x140353620`, "Gizmos:ActSwitchConfirm") opens when EndConversation (223) names the conversation in its SNO table entry 0x663, and 404 echoes that conversation's SNO, so a real client's value names no act and is only logged (#206); this server offers no menu entry that does it | |
 | 405 | ActTransitionRequestOpenWorldMessage | IntDataMessage | — | none | not-sent | no send site in the PC client |
 | 407 | StartVoteKick | VoteKickMessage | Vote Kick: reason entered; also Kick from Party | PartyVotes.StartKick | works | `partyvotes`; real client for the vote (was unhandled) |
 | 408 | TryVoteKick | PlayerIndexMessage | Portrait menu: Vote Kick | PartyVotes.TryKick | works | `partyvotes`; real client (had no message class) |
@@ -250,9 +250,11 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 
 ## Still missing, by player impact
 
-1. **Mystic tooltip after an enchant**: the server applies the roll the player picked (346), but the client shows
-   the new property with the value the item's own seed gives that slot. Replicating `EnchantedAffixNew`/`Seed`
-   (ItemReplicated in 2.8.0, not in DiIiS) should fix it once their encoding is confirmed.
+Nothing known. The last entry, the Mystic tooltip after an enchant, is fixed (#202): 2.8.0 replicates
+`EnchantedAffixOld`/`New`/`Seed`/`Count` (423-426) as raw 32-bit integers. The client rolls each affix of the list
+from the item's seed and swaps `EnchantedAffixOld` for `EnchantedAffixNew` rolled from `EnchantedAffixSeed`, so the
+affix list keeps the property the item rolled in the enchanted slot (`Item.ClientAffixGbids`), and the client names
+that one when the property is enchanted again.
 
 Every one of the 34 messages #165 found unanswered is now answered.
 
@@ -316,8 +318,12 @@ empty reason and no 408; only `partyvotes` covers that.
 
 **Party guide.** A public game has a guide instead of the party leader's crown: `GameSyncedData.PartyGuideHeroId`, a hero
 id. 463 carries the promoted player's actor id, and the new guide goes out in 201 (GameSyncedData). The client offers the promotion only if
-it takes the game for a public one, which it reads from its battle.net game object. A party member who followed the leader
-into a public game did not get the entry after being promoted; that part is battle.net state, not answered here.
+it takes the game for a public one: its `OnlineService::GameSession` flag at +0x50 (menu builder 0x1402b2240, item 32;
+guide test 0x1406ee300). The client sets that flag itself only in `PartyCreateGame`/`PartyFindGame::Begin`, so a member
+who followed the leader in (`BnetParty::EnterGame` builds a new session) kept a private one. The server now sends 388
+(OpenedGameToPublicMessage {char[16] game name, bool party-leader update}) to every player joining a game whose battle.net
+game is public, and to everyone when 387 makes the game public; the client's handler (0x1404a0300, "GameSession
+promoted to public.") sets the flag (#205).
 
 ## Set Dungeons
 

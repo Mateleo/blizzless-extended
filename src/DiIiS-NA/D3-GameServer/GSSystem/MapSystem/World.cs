@@ -306,30 +306,22 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				player.InGameClient.SendTick(); // if there's available messages to send, will handle ticking and flush the outgoing buffer.
 			}
 
-			var actorsToUpdate = new List<IUpdateable>(); // list of actor to update.
+			var actorsToUpdate = new HashSet<IUpdateable>(); // actors to update, once each.
 
 			foreach (var player in Players.Values) // get players in the world.
 			{
 				if (player == null || player.World != this) continue;
 				foreach (var actor in player.GetActorsInRange().OfType<IUpdateable>()) // get IUpdateable actors in range.
-				{
-					if (actorsToUpdate.Contains(actor)) // don't let a single actor in range of more than players to get updated more thance per tick /raist.
-						continue;
-
 					actorsToUpdate.Add(actor);
-				}
 			}
-			foreach (var minion in Actors.Values.OfType<Minion>())
-			{
-				if (actorsToUpdate.Contains(minion))
-					continue;
+			foreach (var minion in Actors.LiveValues().OfType<Minion>())
 				actorsToUpdate.Add(minion);
-			}
 			foreach (var actor in actorsToUpdate) // trigger the updates.
 			{
 				if (actor is WorldObject wo && wo.World != this) continue;
 				actor.Update(tickCounter);
 			}
+			ExpireEffectsOutOfRange(tickCounter, actorsToUpdate);
 
 			BuffManager.Update();
 			PowerManager.Update();
@@ -337,6 +329,34 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			if (tickCounter % 6 == 0 && _flippyTimers.Any())
 			{
 				UpdateFlippy(tickCounter);
+			}
+		}
+
+		/// <summary>
+		/// The effects and projectiles in this world. Only those near a player are updated every tick.
+		/// </summary>
+		private readonly ConcurrentDictionary<uint, Actor> _effects = new();
+
+		/// <summary>
+		/// Ends the effects and projectiles whose time is up with no player near: nothing else would, and they
+		/// piled up by the thousand (#204).
+		/// </summary>
+		private void ExpireEffectsOutOfRange(int tickCounter, HashSet<IUpdateable> updated)
+		{
+			foreach (var effect in _effects.LiveValues())
+			{
+				var timeout = effect is Projectile projectile ? projectile.Timeout : ((EffectActor)effect).Timeout;
+				if (timeout is not { TimedOut: true } || effect.World != this || updated.Contains((IUpdateable)effect)) continue;
+				try
+				{
+					((IUpdateable)effect).Update(tickCounter);
+				}
+				catch (Exception e)
+				{
+					// Whoever made it may be gone by now. It must not come back here every tick.
+					Logger.WarnException(e, $"effect {effect.SNO} failed to time out: ");
+					effect.Destroy();
+				}
 			}
 		}
 
@@ -541,13 +561,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 
 			//Убираем балки с проходов
-			if (SNO == WorldSno.trout_town)
-			{
-				foreach (var boarded in GetActorsBySNO(ActorSno._trout_oldtristram_cellardoor_boarded))
-					boarded.Destroy();
-				foreach (var boarded in GetActorsBySNO(ActorSno._trout_oldtristram_cellardoor_rubble))
-					boarded.Destroy();
-			}
+			if (SNO == WorldSno.trout_town &&
+			    actor.SNO is ActorSno._trout_oldtristram_cellardoor_boarded or ActorSno._trout_oldtristram_cellardoor_rubble)
+				actor.Destroy();
 		}
 
 		/// <summary>
@@ -1221,6 +1237,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 			Actors.TryAdd(actor.GlobalID, actor); // add to actors collection.
 			QuadTree.Insert(actor); // add it to quad-tree too.
+			if (actor is EffectActor or Projectile)
+				_effects.TryAdd(actor.GlobalID, actor);
 
 			if (actor.ActorType == ActorType.Player) // if actor is a player, add it to players collection too.
 				AddPlayer((Player)actor);
@@ -1236,6 +1254,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				throw new Exception($"Actor has an invalid ID or was not present (ID = {actor.GlobalID})");
 
 			Actors.TryRemove(actor.GlobalID, out _); // remove it from actors collection.
+			_effects.TryRemove(actor.GlobalID, out _);
 			QuadTree.Remove(actor); // remove from quad-tree too.
 
 			if (actor.ActorType == ActorType.Player) // if actors is a player, remove it from players collection too.

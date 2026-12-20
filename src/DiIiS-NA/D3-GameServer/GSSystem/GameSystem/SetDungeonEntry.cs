@@ -182,6 +182,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			_vote = null;
 			Send(vote.Everyone, () => new SimpleMessage(Opcodes.SetDungeonCanceledMessage));
+			// The client's 308 handler only clears the invitation marks: "Continue without ...?" is the generic confirm
+			// window, which stays up (and its OK then goes nowhere) when the vote times out or the owner leaves. The
+			// rift cancel (325) handler closes that window whatever it shows, and nothing else of the rift's (#206).
+			if (vote.AskedToContinue) Send(vote.Accepted, () => new SimpleMessage(Opcodes.RiftCanceledMessage));
 		}
 
 		/// <summary>Builds and fills the dungeon's world off the game tick, then takes everyone who accepted in.</summary>
