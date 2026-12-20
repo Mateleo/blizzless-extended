@@ -3,6 +3,7 @@ using DiIiS_NA.GameServer.Core.Types.Misc;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 {
@@ -64,6 +65,37 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		/// </summary>
 		public static Vector3D OnGround(MapSystem.World world, Vector3D position) =>
 			new(position.X, position.Y, world.GetZForLocation(position, position.Z));
+
+		/// <summary>Whether someone can walk straight from one point to the other, as far as the ground goes.</summary>
+		public static bool IsWalkableLine(MapSystem.World world, Vector3D from, Vector3D to)
+		{
+			var distance = PowerMath.Distance2D(from, to);
+			for (var walked = 1f; walked < distance; walked += 1f)
+				if (!IsWalkable(world, PowerMath.TranslateDirection2D(from, to, from, walked))) return false;
+			return IsWalkable(world, to);
+		}
+
+		private static bool IsWalkable(MapSystem.World world, Vector3D point) =>
+			world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) &&
+			!world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.NoNavMeshIntersected);
+
+		/// <summary>
+		/// The points a scripted walk passes inside one room: the destination, after the shortest way around an obstacle
+		/// when there is one. Goes straight when a single turn isn't enough.
+		/// </summary>
+		public static Vector3D[] WalkablePath(MapSystem.World world, Vector3D from, Vector3D to)
+		{
+			if (IsWalkableLine(world, from, to)) return new[] { to };
+			const float margin = 30f, spacing = 4f;
+			var turns = new List<Vector3D>();
+			for (var x = System.Math.Min(from.X, to.X) - margin; x <= System.Math.Max(from.X, to.X) + margin; x += spacing)
+				for (var y = System.Math.Min(from.Y, to.Y) - margin; y <= System.Math.Max(from.Y, to.Y) + margin; y += spacing)
+					turns.Add(new Vector3D(x, y, from.Z));
+			var turn = turns.Where(point => IsWalkable(world, point))
+				.OrderBy(point => PowerMath.Distance2D(from, point) + PowerMath.Distance2D(point, to))
+				.FirstOrDefault(point => IsWalkableLine(world, from, point) && IsWalkableLine(world, point, to));
+			return turn == null ? new[] { to } : new[] { OnGround(world, turn), to };
+		}
 
 		public static List<Actor> GetUnitsOnPath(MapSystem.World world, Vector3D startPoint, Vector3D direction, float length, float thickness = 0f)
 		{

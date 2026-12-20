@@ -65,6 +65,29 @@ internal static class ActOneFallen
         return Talk(s, ActorSno._captainrumfoord, 198521, 7, 72095);
     }
 
+    /// <summary>Every bot walks to the nearest waypoint, and takes it to New Tristram.</summary>
+    internal static string WaypointToTown(Session s)
+    {
+        foreach (var bot in s.Bots)
+        {
+            var player = bot.Player;
+            var waypoint = player.World.GetAllWaypoints().Where(w => w.Visible)
+                .OrderBy(w => MovementHelpers.GetDistance(player.Position, w.Position)).FirstOrDefault();
+            if (waypoint == null) return $"No waypoint in {player.World.SNO}";
+            if (!CampaignNavigation.ApproachWithRecovery(s, bot, waypoint.Position, 5f, out var pathFailure))
+                return $"{bot.Name} could not walk to the waypoint: {pathFailure}";
+            if (!s.WaitUntil(() => waypoint.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)) ||
+                !waypoint.TryGetDynamicID(player, out var waypointId)) return $"The waypoint was not revealed to {bot.Name}";
+            var before = bot.Client.MarkInbox();
+            bot.Use(-1, waypoint);
+            bot.Client.Send(new TryWaypointMessage { ActorDyID = unchecked((int)waypointId), nWaypoint = 0 });
+            if (!s.WaitUntil(() => bot.Client.MessagesAfter(before).OfType<PortedToWaypointMessage>().Any(m => m.LevelAreaSNO == 19947) &&
+                    Session.LevelAreasAt(player.World, player.Position).Contains(19947), TimeSpan.FromSeconds(10)))
+                return $"{bot.Name} did not arrive at the New Tristram waypoint";
+        }
+        return null;
+    }
+
     internal static string Travel(Session s, WorldSno destination, float approachRadius = 5f, bool recover = false)
     {
         foreach (var bot in s.Bots)
@@ -107,12 +130,12 @@ internal static class ActOneFallen
     }
 
     internal static string Talk(Session s, ActorSno actorSno, int conversation, int nextStep, int nextQuest = 87700,
-        float approachRadius = 5f, Func<Actor, bool> matches = null)
+        float approachRadius = 5f)
     {
         var bot = s.Bot0;
         var player = bot.Player;
         var candidates = player.World.GetActorsBySNO(actorSno).ToArray();
-        var npc = candidates.Where(a => a.Visible && !a.Hidden && !a.Dead && (matches?.Invoke(a) ?? true))
+        var npc = candidates.Where(a => a.Visible && !a.Hidden && !a.Dead)
             .OrderBy(a => MovementHelpers.GetDistance(player.Position, a.Position)).FirstOrDefault();
         if (npc == null) return $"No visible {actorSno} in {player.World.SNO} ({candidates.Length} matching actors)";
         if (!CampaignNavigation.Approach(s, bot, npc.Position, approachRadius, out var pathFailure))

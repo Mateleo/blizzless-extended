@@ -155,6 +155,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		/// The QuestRange specifies the visibility of an actor, depending on quest progress
 		/// </summary>
 		public DiIiS_NA.Core.MPQ.FileFormats.QuestRange _questRange;
+		private AnimationSno _idleAnimation = AnimationSno._NONE;
 
 		protected DiIiS_NA.Core.MPQ.FileFormats.ConversationList ConversationList;
 		public Vector3D CheckPointPosition { get; set; }
@@ -489,7 +490,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (World.GetActorByGlobalId(fol.Key) is Minion minion)
 					{
 						minion.Brain.DeActivate();
-						World.GetActorByGlobalId(fol.Key).Position = position;
+						if (minion.QuestFollower)
+						{
+							// The clients that know the follower are never told about the jump: let them forget it, then show
+							// it at its new place, as a change of world does.
+							foreach (var other in World.Players.Values) minion.Unreveal(other);
+							minion.Position = position;
+							minion.RefreshRevealState();
+						}
+						else
+							minion.Position = position;
 						minion.Brain.Activate();
 					}
 				}
@@ -659,6 +669,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public void SetIdleAnimation(AnimationSno animationSNO)
 		{
 			if (this.World == null || animationSNO == AnimationSno._NONE) return;
+			_idleAnimation = animationSNO;
 
 			World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
 			{
@@ -770,26 +781,53 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region reveal & unreveal handling
 
+		/// <summary>What a script decided about this actor's visibility; null leaves it to the quest range.</summary>
+		private bool? _scriptVisibility;
+
+		/// <summary>
+		/// Shows or hides the actor for a script, whatever its quest range says, until the script hands it back with null.
+		/// <see cref="Hidden"/> still wins.
+		/// </summary>
+		public void SetScriptVisibility(bool? visibility)
+		{
+			_scriptVisibility = visibility;
+			UpdateQuestRangeVisibility();
+		}
+
 		public void UpdateQuestRangeVisibility()
 		{
-			if (World != null)
-				if (!Hidden)
-				{
-					if (_questRange != null)
-						// Adventure Mode shows the world as the campaign leaves it: what a campaign step ends stays gone
-						Visible = World.Game.QuestManager.IsInQuestRange(_questRange) || World.Game.CurrentAct == 3000 && !(this is Monster) &&
-							_questRange.Enitys.Any(e => e != null && (e.End.SNOQuest == -1 || e.End.StepID < 0));
-					else
-						Visible = true;
-				}
-				else
-				{
-					Visible = false;
-					foreach (var plr in GetPlayersInRange(100f))
-						Unreveal(plr);
-				}
-			else
+			bool wasVisible = Visible;
+			if (World == null || Hidden)
 				Visible = false;
+			else if (_scriptVisibility is { } scripted)
+				Visible = scripted;
+			else if (_questRange != null)
+				// Adventure Mode shows the world as the campaign leaves it: what a campaign step ends stays gone
+				Visible = World.Game.QuestManager.IsInQuestRange(_questRange) || World.Game.CurrentAct == 3000 && !(this is Monster) &&
+					_questRange.Enitys.Any(e => e != null && (e.End.SNOQuest == -1 || e.End.StepID < 0));
+			else
+				Visible = true;
+
+			if (Visible != wasVisible || Hidden) RefreshRevealState();
+		}
+
+		/// <summary>
+		/// Brings every client in the world in line with <see cref="Visible"/> and <see cref="Hidden"/>: an actor that
+		/// just disappeared is destroyed for everyone who knows it, one that just appeared is sent to everyone near
+		/// enough. Without this a standing player keeps seeing a hidden actor, and misses a new one until they move.
+		/// </summary>
+		public void RefreshRevealState()
+		{
+			// Not in the world yet (constructors decide visibility too), or already gone: entering it does the reveal.
+			if (World == null || Position == null || World.GetActorByGlobalId(GlobalID) != this) return;
+
+			bool shown = Visible && !Hidden;
+			foreach (var player in World.Players.Values)
+			{
+				if (player == this) continue;
+				if (!shown) Unreveal(player);
+				else if (!IsRevealedToPlayer(player) && player.IsInRevealRange(this)) Reveal(player);
+			}
 		}
 
 		public void SetUsable(bool activated)
@@ -807,6 +845,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public void SetVisible(bool visibility)
 		{
 			Visible = visibility;
+			RefreshRevealState();
 		}
 
 		/// <summary>
@@ -1076,6 +1115,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				//Logger.Trace("Reveal actor [{2}]{0} as {1}", this.GlobalID, objId, this.ActorSNO.Name);
 
 
+
+				if (_idleAnimation != AnimationSno._NONE)
+					player.InGameClient.SendMessage(new SetIdleAnimationMessage
+					{
+						ActorID = DynamicID(player),
+						AnimationSNO = (int)_idleAnimation
+					});
 
 				return true;
 			}
@@ -1368,6 +1414,58 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				AnimationTag = aniTag
 			}, this);
 		}
+
+		/// <summary>
+		/// Walks the actor in a straight line for a script and returns how many ticks the walk takes. The server places
+		/// the actor at the end at once, so that whatever looks at it later (a reveal, the next leg, a conversation)
+		/// starts from where the client's walk ends. An animation played meanwhile stops the walk on the client.
+		/// </summary>
+		/// <param name="speed">Units per tick; 0 or less uses the walk speed.</param>
+		/// <param name="animationTag">The gait; -1 picks the actor's walk or run animation by the speed.</param>
+		/// <param name="maxTicksToWalk">When set, the client speeds up to arrive within this many ticks.</param>
+		public int MoveScripted(Vector3D dest, float facingAngle, float speed, int animationTag = -1, int maxTicksToWalk = 0)
+		{
+			if (speed <= 0f) speed = WalkSpeed;
+			float distance = Movement.MovementHelpers.GetDistance(Position, dest);
+			if (World == null || distance < 0.1f || speed <= 0f) return 0;
+
+			if (animationTag == -1 && AnimationSet != null)
+				foreach (var gait in speed >= 0.2f
+					? new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk }
+					: new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run })
+					if (AnimationSet.TagExists(gait))
+					{
+						animationTag = AnimationSet.GetAnimationTag(gait);
+						break;
+					}
+
+			SetFacingRotation(facingAngle);
+			World.BroadcastIfRevealed(plr => new ACDTranslateNormalMessage
+			{
+				ActorId = DynamicID(plr),
+				Position = dest,
+				Angle = facingAngle,
+				SnapFacing = false,
+				MovementSpeed = speed,
+				MoveFlags = 0,
+				AnimationTag = animationTag,
+				MaxTicksToWalk = maxTicksToWalk > 0 ? maxTicksToWalk : null
+			}, this);
+			CurrentDestination = dest;
+			Position = dest;
+			var ticks = (int)Math.Ceiling(distance / speed);
+			_scriptedWalkEnd = World.Game.TickCounter + ticks;
+			return ticks;
+		}
+
+		private int _scriptedWalkEnd;
+
+		/// <summary>Whether a <see cref="MoveScripted(Vector3D, float, float, int, int)"/> walk is still under way on the clients.</summary>
+		public bool IsWalkingScripted => World != null && World.Game.TickCounter < _scriptedWalkEnd;
+
+		/// <summary>As above, facing the destination.</summary>
+		public int MoveScripted(Vector3D dest, float speed, int animationTag = -1, int maxTicksToWalk = 0) =>
+			MoveScripted(dest, Movement.MovementHelpers.GetFacingAngle(Position, dest), speed, animationTag, maxTicksToWalk);
 
 		public void MoveSnapped(Vector3D point, float facingAngle)
 		{

@@ -15,7 +15,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 {
-	public class ActI : QuestRegistry
+	public partial class ActI : QuestRegistry
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
@@ -55,14 +55,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
-                    {
-                        if (Game.CurrentQuest == 87700 & Game.CurrentStep == -1)
-                        {
-                            var leah = world.GetActorBySNO(ActorSno._leah, true);
-                            if (leah != null) leah.Hidden = true;
-                        }
-                    });
                     SetActorOperable(world, ActorSno._trout_newtristram_gate_town, false);
                     ListenConversation(151087, new Advance());
                 }
@@ -78,8 +70,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var world = Game.GetWorld(WorldSno.trout_town);
                     var waves = new SurviveTheWaves();
                     script = waves;
-                    var Leah = world.GetActorBySNO(ActorSno._leah, true);
-                    if (Leah != null) Leah.Hidden = true;
                     ListenKill(ActorSno._zombieskinny_a, 6, new SecondWave());
                     ListenKill(ActorSno._zombiecrawler_a, 7, new Advance());
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
@@ -251,27 +241,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 { //use Tristram Portal
                     UnlockTeleport(1);
                     ListenTeleport(101351, new Advance());
-                    //AddFollower(this.Game.GetWorld(71150), 4580);
-                    Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
-                    {
-                        if (Game.CurrentQuest == 72095 && Game.CurrentStep is -1 or 7)
-                        {
-                            // var world = Game.GetWorld(WorldSno.trout_town);
-                            // Logger.QuestStep("Adding leah follower");
-                            // // teleport leah
-                            // var actor = world.GetActorBySNO(ActorSno._leah);
-                            // if (actor != null)
-                            // {
-                            //     actor.Teleport(Game.FirstPlayer().Position.Around(2f));
-                            // }
-                            AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
-                        }
-                        else
-                        {
-                            Logger.QuestStep($"Can't add leah follower: {Game.CurrentQuest} / {Game.CurrentStep}");
-                        }
-
-                    });
+                    BringLeahAlong();
                 }
             });
 
@@ -284,14 +254,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 { //go to gates
                     var world = Game.GetWorld(WorldSno.trout_town);
                     ListenProximity(ActorSno._trout_oldtristram_exit_gate, new Advance());
-                    void StartLeah()
-                    {
-                        if (Game.CurrentQuest != 72095 || Game.CurrentStep != 28 || Game.Players.IsEmpty) return;
-                        AddUniqueFollower(world, ActorSno._leah);
-                        StartConversation(world, 166678);
-                    }
-                    if (Game.Players.IsEmpty) Game.AddOnLoadWorldAction(WorldSno.trout_town, StartLeah);
-                    else StartLeah();
+                    BringLeahAlong();
+                    Game.AddOnLoadWorldAction(WorldSno.trout_town, LeahOpensTheGate);
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
                     {
                         if (Game.CurrentQuest == 72095)
@@ -310,7 +274,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 { //go to Adria house
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    if (world.GetActorsBySNO(ActorSno._trout_oldtristram_exit_gate).Where(d => d.Visible).FirstOrDefault() != null)
+                    BringLeahAlong();
+                    // Leah opens the gate; on a quest resumed from here it is open already.
+                    if (_gateScene is not { Finished: false } &&
+                        world.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).Any(d => d.Visible && !d.isOpened))
                         Open(world, ActorSno._trout_oldtristram_exit_gate);
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
                     {
@@ -329,6 +296,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 41,
                 OnAdvance = () =>
                 { //inspect house
+                    BringLeahAlong();
                     ListenProximity(ActorSno._g_portal_square_blue_cellar, new Advance());
 
                 }
@@ -341,19 +309,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 51,
                 OnAdvance = () =>
                 { //go to cave
-                    //DestroyFollower(4580);
+                    BringLeahAlong();
                     ListenTeleport(62968, new Advance());
+                    PrepareCellar();
                     Game.AddOnLoadWorldAction(WorldSno.trout_adriascellar, () =>
                     {
-                        var world = Game.GetWorld(WorldSno.trout_adriascellar);
-                        foreach (var lh in world.GetActorsBySNO(ActorSno._leah_adriacellar))
-                        {
-                            lh.SetVisible(false);
-                            lh.Hidden = true;
-                        }
-
                         if (Game.CurrentQuest == 72095)
-                            ActiveArrow(world, ActorSno._trout_oldtristram_adriacellar_cauldron);
+                            ActiveArrow(Game.GetWorld(WorldSno.trout_adriascellar), ActorSno._trout_oldtristram_adriacellar_cauldron);
                     });
                 }
             });
@@ -365,7 +327,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 43,
                 OnAdvance = () =>
                 { //inspect cave
-
+                    PrepareCellar();
                     ListenInteract(ActorSno._trout_oldtristram_adriacellar_cauldron, 1, new Advance());
                 }
             });
@@ -377,29 +339,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 45,
                 OnAdvance = () =>
                 { //kill Daltin (156801)
-                    ActorSystem.Actor CapitanDaltyn = null;
-                    Vector3D[] Zombies = new Vector3D[4];
-                    Zombies[0] = new Vector3D(50.00065f, 125.4087f, 0.1000305f);
-                    Zombies[1] = new Vector3D(54.88688f, 62.24541f, 0.1000305f);
-                    Zombies[2] = new Vector3D(86.45869f, 77.09571f, 0.1000305f);
-                    Zombies[3] = new Vector3D(102.117f, 97.59058f, 0.1000305f);
-
-
-
-                    Game.AddOnLoadWorldAction(WorldSno.trout_adriascellar, () =>
-                    {
-                        var world = Game.GetWorld(WorldSno.trout_adriascellar);
-                        CapitanDaltyn = world.SpawnMonster(ActorSno._unique_captaindaltyn, new Vector3D { X = 52.587f, Y = 103.368f, Z = 0.1f });
-                        CapitanDaltyn.Attributes[GameAttributes.Quest_Monster] = true;
-                        CapitanDaltyn.PlayAnimation(5, AnimationSno.zombie_male_skinny_spawn);
-                        foreach (Vector3D point in Zombies)
-                        {
-                            var Zombie = world.SpawnMonster(ActorSno._zombieskinny_a, point);
-                            Zombie.Attributes[GameAttributes.Quest_Monster] = true;
-                            Zombie.PlayAnimation(5, AnimationSno.zombie_male_skinny_spawn);
-                        }
-                    });
-                    ListenKill(ActorSno._unique_captaindaltyn, 1, new Advance());
+                    // At once when the party is in the cellar, as it is unless the quest is resumed from here.
+                    Game.AddOnLoadWorldAction(WorldSno.trout_adriascellar, SpawnDaltyn);
                 }
             });
 
@@ -410,21 +351,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 47,
                 OnAdvance = () =>
                 { //talk to Leah in cave
-                    var world = Game.GetWorld(WorldSno.trout_adriascellar);
-                    foreach (var host in world.GetActorsBySNO(ActorSno._leah))
-                    {
-                        foreach (var lh in world.GetActorsBySNO(ActorSno._leah_adriacellar))
-                        {
-                            lh.SetVisible(true);
-                            lh.Hidden = false;
-                            lh.Teleport(host.Position);
-                            lh.Position = host.Position;
-                            // Without a move, a player standing next to her would never see her (#58).
-                            foreach (var plr in world.Players.Values) lh.Reveal(plr);
-                        }
-                        //this.Game.GetWorld(62751).SpawnMonster(203030, lh.Position);
-                    }
-                    DestroyFollower(ActorSno._leah);
+                    LeahGoesToTheBook();
                     ListenConversation(198588, new Advance());
                 }
             });
@@ -439,12 +366,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     //go to church				
                     var world = Game.GetWorld(WorldSno.trout_town);
                     ListenProximity(ActorSno._trdun_cath_cathedraldoorexterior, new Advance());
-                    var leah = world.GetActorBySNO(ActorSno._leah);
-                    if (leah != null)
-                    {
-                        leah.Hidden = false;
-                        leah.SetVisible(true);
-                    }
                     SetActorVisible(world, ActorSno._tristram_mayor, false);
                     var cart = world.GetActorBySNO(ActorSno._trout_newtristram_blocking_cart, true);
                     if (cart != null)
@@ -471,7 +392,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 15,
                 OnAdvance = () =>
                 { //find Cain in 1st floor
-                    ListenTeleport(60714, new Advance());
+                    PrepareCainsPassage();
+                    ListenTeleport(60714, new RunScript(() => CainIntroCinematic.Play(Game.GetWorld(WorldSno.trdun_cain_intro))));
                 }
             });
 
@@ -484,7 +406,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 { //kill skeletons //115403 elite
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cain_intro, () =>
                     {
-                        SetActorOperable(Game.GetWorld(WorldSno.trdun_cain_intro), ActorSno._trdun_skeletonking_intro_sealed_door, false);
+                        var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
+                        SetActorOperable(passage, ActorSno._trdun_skeletonking_intro_sealed_door, false);
+                        RescuedCain(passage)?.SetScriptVisibility(null);
+                        SpawnCainsGuard();
                     });
                     ListenKill(ActorSno._skeleton_a_cain_unique, 1, new Advance());
                 }
@@ -511,9 +436,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 { //go with Cain
                     Game.CurrentEncounter.Activated = false;
-                    
-                    StartConversation(Game.GetWorld(WorldSno.trdun_cain_intro), 72496);
-                    ListenTeleport(19938, new Advance());
+                    CainOpensThePassage();
+                    ListenTeleport(19938, new RunScript(CainLeadsToTristram));
+                    ListenTeleport(19947, new Advance());
                 }
             });
 
@@ -524,31 +449,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 21,
                 OnAdvance = () =>
                 { //talk to Leah in New Tristram
-                    var tristramWorld = Game.GetWorld(WorldSno.trout_town);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cain_intro, () =>
                     {
-                        Open(Game.GetWorld(WorldSno.trdun_cain_intro), ActorSno._trdun_cath_bookcaseshelf_door_reverse);
+                        var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
+                        if (passage.GetAllDoors(ActorSno._trdun_cath_bookcaseshelf_door_reverse).Any(d => !d.isOpened))
+                            Open(passage, ActorSno._trdun_cath_bookcaseshelf_door_reverse);
                     });
-                    Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
-                    {
-                        // Resuming a later quest replays this step: Cain's "follow me to Tristram" then played
-                        // on every resume in New Tristram, voiced by a stand-in Cain (#130).
-                        if (Game.CurrentQuest == 72095 && Game.CurrentStep == 32)
-                            StartConversation(tristramWorld, 72498);
-                    });
-                    //StartConversation(this.Game.GetWorld(71150), 72496);
+                    _gardenScene?.Finish();
                     DestroyFollower(ActorSno._leah);
-
-                    var leah = tristramWorld.GetActorsBySNO(ActorSno._leah);
-                    if (!leah.Any())
-                    {
-                        Logger.Warn("Leah not found in world.");
-                    }
-                    foreach (var l in leah)
-                    {
-                        l.Hidden = false;
-                        l.SetVisible(true);
-                    }
                     ListenConversation(198617, new Advance());
                 }
             });
@@ -2009,10 +1917,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 { //kill cultists
                     if (!Game.Empty) StartConversation(Game.GetWorld(WorldSno.a1dun_leor_manor), 134968);
                     ListenConversation(134968, new LaunchConversation(134565));
-                    var world = Game.GetWorld(WorldSno.trout_town);
-                    var leah = world.GetActorBySNO(ActorSno._leah);
-                    leah.Hidden = false;
-                    leah.SetVisible(true);
                     ListenKill(ActorSno._triunecultist_a, 7, new Advance());
                 }
             });

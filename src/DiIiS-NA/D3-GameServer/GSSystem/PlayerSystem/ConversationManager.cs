@@ -135,6 +135,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				return SearchFunc(ActorSno._templarnpc_imprisoned);
 			}
+			else if (sno == ActorSno._caindungeon && SearchFunc(ActorSno._cain_intro) is { } cainIntro)
+			{
+				return cainIntro;
+			}
 			else
 			{
 				result = SearchFunc(sno);
@@ -228,7 +232,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					// rotate the primary speaker to face the secondary speaker
 					if (currentLineNode != null)
 						if (currentLineNode.LineSpeaker != Speaker.Player &&
-						    currentLineNode.SpeakerTarget != Speaker.None)
+						    currentLineNode.SpeakerTarget != Speaker.None &&
+						    GetSpeaker(currentLineNode.LineSpeaker) is not { IsWalkingScripted: true })
 						{
 							var speaker1 = GetSpeaker(currentLineNode.LineSpeaker);
 							var speaker2 = GetSpeaker(currentLineNode.SpeakerTarget);
@@ -672,6 +677,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				pair.Value.Stop();
 		}
 
+		/// <summary>Stops one conversation, if it is being played.</summary>
+		public void Stop(int snoConversation)
+		{
+			if (openConversations.TryGetValue(snoConversation, out var conversation)) conversation.Stop();
+		}
+
 		/// <summary>
 		/// Starts and plays a conversation
 		/// </summary>
@@ -727,32 +738,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				switch (conversation.SNOId)
 				{
 					#region Events after Dialogs
-
-					#region A1-Q2
-
-					case 17667:
-						//var BlacksmithQuest = player.InGameClient.Game.GetWorld(71150).GetActorBySNO(65036,true);
-						var world = player.InGameClient.Game.GetWorld(WorldSno.trdun_cain_intro);
-						var cainBrains = world.GetActorBySNO(ActorSno._cain_intro, true);
-						Vector3D cainPath = new Vector3D(76.99389f, 155.145f, 0.0997252f);
-						var facingAngle = ActorSystem.Movement.MovementHelpers.GetFacingAngle(cainBrains, cainPath);
-						cainBrains.Move(cainPath, facingAngle);
-						var a1Q2Wait1 = Task.Delay(7000).ContinueWith(delegate
-						{
-							var actor = world.GetActorsBySNO(ActorSno._trdun_cath_bookcaseshelf_door_reverse)
-								.Where(d => d.Visible).FirstOrDefault();
-							(actor as Door).Open();
-
-							var a1Q2Wait2 = Task.Delay(2000).ContinueWith(delegate
-							{
-								cainBrains.Hidden = true;
-								cainBrains.Unreveal(player);
-							});
-						});
-
-						break;
-
-					#endregion
 
 					#region A1-Q3
 

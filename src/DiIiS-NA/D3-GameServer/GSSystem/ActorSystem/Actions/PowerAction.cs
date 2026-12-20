@@ -1,4 +1,5 @@
 ﻿using DiIiS_NA.GameServer.Core.Types.TagMap;
+using System;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
@@ -77,8 +78,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 			{
 				float targetDistance = PowerMath.Distance2D(_target.Position, Owner.Position);
 
+				// A minion's brain already chose a target within the power's reach, which a bow has more of.
+				float maxRange = Owner is Minion ? Math.Max(MaxTargetRange, _baseAttackRadius + _target.ActorData.Cylinder.Ax2) : MaxTargetRange;
+
 				// if target has moved out of range, deselect it as the target
-				if (targetDistance > MaxTargetRange)
+				if (targetDistance > maxRange)
 				{
 					_target = null;
 				}
@@ -120,6 +124,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 					Done = true;
 				}
 			}
+
+			// Nobody left to attack: waiting here for the next monster would freeze the minion where it stands.
+			if (_target == null && Owner is Minion)
+				Done = true;
 		}
 
 		public override void Cancel(int tickCounter)

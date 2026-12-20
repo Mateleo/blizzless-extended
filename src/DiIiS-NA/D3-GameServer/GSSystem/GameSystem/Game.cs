@@ -642,6 +642,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						GlobalPvPTimer?.Update(_tickCounter);
 						LockdownTimer?.Update(_tickCounter);
 						QuestTimer?.Update(_tickCounter);
+						UpdateScenes();
 						SetDungeon.Update();
 					}
 				}
@@ -688,6 +689,31 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				// An absolute deadline prevents small sleep overruns from accumulating into clock drift.
 				Thread.Sleep(schedule.Delay(gameWatch.ElapsedMilliseconds));
 			}
+		}
+
+		private readonly List<SceneScript> _scenes = new();
+
+		/// <summary>Plays a story scene on the game clock, from the next update on.</summary>
+		public SceneScript Play(SceneScript scene)
+		{
+			scene.Start(TickCounter);
+			_scenes.Add(scene);
+			return scene;
+		}
+
+		/// <summary>Ends the cinematic playing in this world, for everyone who watches it; false when there is none.</summary>
+		public bool SkipCinematic(World world)
+		{
+			var cinematic = _scenes.Find(scene => scene.IsCinematic && !scene.Finished && scene.World == world);
+			cinematic?.Finish();
+			return cinematic != null;
+		}
+
+		private void UpdateScenes()
+		{
+			foreach (var scene in _scenes.ToArray()) // a scene can start another one
+				scene.Update(_tickCounter);
+			_scenes.RemoveAll(scene => scene.Finished);
 		}
 
 		private const int UpdateStatsSeconds = 30;
@@ -1250,6 +1276,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private readonly int[] _questsOrderA5 = { 251355, 284683, 285098, 257120, 263851, 273790, 269552, 273408 };
 
 		private readonly int[] _questsOrderOpenWorld = { 312429 };
+
+		/// <summary>The act (0, 100, 200, 300 or 400) a campaign main quest belongs to; null for any other quest.</summary>
+		public int? ActOfCampaignQuest(int questSno) =>
+			_questsOrderA1.Contains(questSno) ? 0 :
+			_questsOrderA2.Contains(questSno) ? 100 :
+			_questsOrderA3.Contains(questSno) ? 200 :
+			_questsOrderA4.Contains(questSno) ? 300 :
+			_questsOrderA5.Contains(questSno) ? 400 : null;
 
 
 		public void SetQuestProgress(int currQuest, int step)
@@ -1891,168 +1925,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (GameMode == Mode.Campaign)
 				switch (snoId)
 				{
-					case 168925: //CainIntro
-						//if (this.CurrentAct == 0)
-						Task.Delay(1000).ContinueWith(delegate
-						{
-							foreach (var plr in Players.Values)
-								plr.InGameClient.SendMessage(
-									new MessageSystem.Message.Definitions.Camera.CameraCriptedSequenceStartMessage()
-										{ Activate = true });
-
-							Task.Delay(1000).ContinueWith(delegate
-							{
-								foreach (var plr in Players.Values)
-									plr.InGameClient.SendMessage(
-										new MessageSystem.Message.Definitions.Camera.CameraFocusMessage()
-										{
-											ActorID = (int)encWorld
-												.GetActorBySNO(
-													ActorSno._test_cainintro_greybox_bridge_trout_tempworking)
-												.DynamicID(plr),
-											Duration = 1f, Snap = false
-										});
-
-								Actor cainRun = null;
-								Actor cainQuest = null;
-								//Убираем лишнего каина.
-								foreach (var cain in encWorld.GetActorsBySNO(ActorSno._cain_intro))
-									if (cain.Position.Y > 140)
-									{
-										cain.SetVisible(false);
-										foreach (var plr in Players.Values) cain.Unreveal(plr);
-										cainQuest = cain;
-									}
-									else
-									{
-										cain.SetVisible(true);
-										foreach (var plr in Players.Values) cain.Reveal(plr);
-										cainRun = cain;
-									}
-
-
-								//Скелеты
-								var skeletons = encWorld.GetActorsBySNO(ActorSno._skeleton_cain);
-								//Камни
-								//var Rocks = encWorld.GetActorsBySNO(176);
-								//Берем позицию для леорика, а самого на мороз
-								Vector3D fakeLeoricPosition = new Vector3D(0f, 0f, 0f);
-								foreach (var fake in encWorld.GetActorsBySNO(ActorSno._skeletonking_ghost))
-								{
-									fakeLeoricPosition = fake.Position;
-									fake.Destroy();
-								}
-
-								//Берем каина
-								var firstPoint = new Vector3D(120.92718f, 121.26151f, 0.099973306f);
-								var secondPoint = new Vector3D(120.73298f, 160.61829f, 0.31863004f);
-								var sketonPosition = new Vector3D(120.11514f, 140.77332f, 0.31863004f);
-
-								var firstfacingAngle =
-									ActorSystem.Movement.MovementHelpers.GetFacingAngle(cainRun, firstPoint);
-								var secondfacingAngle =
-									ActorSystem.Movement.MovementHelpers.GetFacingAngle(firstPoint, secondPoint);
-								var thirdfacingAngle =
-									ActorSystem.Movement.MovementHelpers.GetFacingAngle(secondPoint,
-										fakeLeoricPosition);
-								//Подготовления завершены - НАЧИНАЕМ ТЕАТР=)
-								Task.Delay(3000).ContinueWith(delegate
-								{
-									cainRun.Move(firstPoint, firstfacingAngle);
-									foreach (var plr in Players.Values)
-										plr.Conversations
-											.StartConversation(
-												80920); //Запуск диалога - 80920 //Фраза Каина, бежит первым до начала мостика, оглядывается. //"Cain_Run_CainIntro", 81080 - Анимация 
-									Task.Delay(5000).ContinueWith(delegate
-									{
-										foreach (var skeleton in skeletons)
-										{
-											skeleton.Move(sketonPosition,
-												ActorSystem.Movement.MovementHelpers.GetFacingAngle(skeleton,
-													sketonPosition));
-										}
-
-										cainRun.Move(secondPoint, secondfacingAngle);
-
-										Task.Delay(7000).ContinueWith(delegate
-										{
-											//foreach (var rock in Rocks)
-											//{
-											//{[1013103213, {[Actor] [Type: Gizmo] SNOId:78439 GlobalId: 1013103213 Position: x:119.54008 y:140.65799 z:-4.535186 Name: Test_CainIntro_greybox_bridge_trOut_TempWorking}]}
-											//Обрушиваем мостик //EffectGroup "CainIntro_shake", 81546
-											var bridge = encWorld.GetActorBySNO(ActorSno
-												._test_cainintro_greybox_bridge_trout_tempworking);
-											bridge.PlayAnimation(5,
-												(AnimationSno)bridge.AnimationSet.TagMapAnimDefault[
-													AnimationSetKeys.DeathDefault]);
-											//}
-											foreach (var skeleton in skeletons)
-											{
-												//Убиваем скелетов
-												skeleton.Destroy();
-											}
-										});
-										Task.Delay(5000).ContinueWith(delegate
-										{
-											cainRun.Move(secondPoint, thirdfacingAngle);
-
-											//(Должен быть диалог Король скилет.)
-											var leoric = encWorld.SpawnMonster(ActorSno._skeletonking_ghost,
-												fakeLeoricPosition);
-											leoric.PlayActionAnimation(AnimationSno.skeletonking_ghost_spawn);
-											Task.Delay(1000).ContinueWith(delegate
-											{
-												foreach (var plr in Players.Values)
-													plr.Conversations.StartConversation(17692); //Фраза Леорика
-												Task.Delay(14000).ContinueWith(delegate
-												{
-													//Leoric.PlayActionAnimation(9854); //Леорик призывает скелетов
-
-													leoric.PlayActionAnimation(AnimationSno
-														.skeletonking_ghost_despawn); //Себаса
-													Task.Delay(1000).ContinueWith(delegate
-													{
-														// This asset does not always supply the monster that step 15 listens for.
-														if (CurrentQuest == 72095 && CurrentStep == 15 &&
-														    Players.Values.Any(player => player.World == encWorld) &&
-														    !encWorld.GetActorsBySNO(ActorSno._skeleton_a_cain_unique).Any(actor => !actor.Dead))
-														{
-															var skeleton = encWorld.SpawnMonster(ActorSno._skeleton_a_cain_unique,
-																new Vector3D(99.131f, 211.501f, 0.1f));
-															if (skeleton != null)
-																skeleton.Attributes[GameAttributes.Quest_Monster] = true;
-														}
-
-														foreach (var plr in Players.Values)
-														{
-															plr.InGameClient.SendMessage(
-																new BoolDataMessage(Opcodes
-																		.CameraTriggerFadeToBlackMessage)
-																	{ Field0 = true });
-															plr.InGameClient.SendMessage(
-																new SimpleMessage(Opcodes
-																	.CameraSriptedSequenceStopMessage) { });
-														}
-
-														cainQuest.SetVisible(true);
-														cainRun.SetVisible(false);
-
-														foreach (var fake in encWorld.GetActorsBySNO(
-															         ActorSno._skeletonking_ghost))
-														{
-															fakeLeoricPosition = fake.Position;
-															fake.Destroy();
-														}
-													});
-												});
-											});
-										});
-									});
-								});
-							});
-						});
-
-						break;
 					case 159592: //Leoric
 
 						break;

@@ -239,8 +239,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			// special death animation
 			switch (Target.SNO)
 			{
-				//Boss-A1 Q2
-				case ActorSno._skeleton_a_cain_unique:
 				//Йондар
 				case ActorSno._adventurer_d_templarintrounique:
 				//Темные жрецы
@@ -1284,7 +1282,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
             //	Logger.Debug("animation: {0}", anim.ToString());
 
             // load default ani if all else fails
-            return GetSNOFromTag(AnimationSetKeys.DeathDefault);
+            sno = GetSNOFromTag(AnimationSetKeys.DeathDefault);
+            if (sno != AnimationSno._NONE)
+                return sno;
+
+            // some sets only list what differs from their parent, and die like it
+            return Target.AnimationSet != null && Target.AnimationSet.Animations.TryGetValue(AnimationSetKeys.DeathDefault.ID, out var inherited)
+                ? inherited : AnimationSno._NONE;
         }
 
 		private AnimationSno GetSNOFromTag(TagKeyInt tag)

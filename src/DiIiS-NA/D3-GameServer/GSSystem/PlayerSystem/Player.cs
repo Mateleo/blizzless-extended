@@ -2016,6 +2016,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void DeactivateCamera(GameClient client, DeActivateCameraCutsceneMode message)
     {
+        // A skipped story cinematic still has to leave the world as it would have ended, and gives every camera back.
+        if (World != null && World.Game.SkipCinematic(World)) return;
+
         InGameClient.SendMessage(new BoolDataMessage(Opcodes.CameraTriggerFadeToBlackMessage) { Field0 = true });
         InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage) { });
         //this.InGameClient.SendMessage(new ActivateCameraCutsceneMode() { Activate = true });
@@ -4286,25 +4289,34 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
+    /// <summary>Worlds small enough to show whole, whatever the distance.</summary>
+    private static readonly WorldSno[] WholeWorldReveals =
+    {
+        WorldSno.x1_pand_batteringram,
+        WorldSno.gluttony_boss,
+        WorldSno.a3dun_hub_adria_tower,
+        WorldSno.x1_malthael_boss_arena,
+        WorldSno.a1trdun_level05_templar
+    };
+
+    /// <summary>How far from the player actors are shown; an encounter's arena is shown from further away.</summary>
+    private float RevealRange => InGameClient.Game.CurrentEncounter.Activated ? 360f : 200f;
+
+    /// <summary>Whether <see cref="RevealActorsToPlayer"/> would show this player an actor where it stands.</summary>
+    public bool IsInRevealRange(Actor actor) =>
+        actor is not Player && actor.ActorType != ActorType.ClientEffect && actor.ActorType != ActorType.AxeSymbol &&
+        actor.ActorType != ActorType.CustomBrain && !IsHubPortalToItself(actor) && World == actor.World && World != null &&
+        Position != null && (WholeWorldReveals.Contains(World.SNO) || PowerMath.Distance2D(Position, actor.Position) <= RevealRange);
+
+    private bool IsHubPortalToItself(Actor actor) => World?.SNO == WorldSno.x1_tristram_adventure_mode_hub &&
+        actor is Portal { Destination.WorldSNO: (int)WorldSno.x1_tristram_adventure_mode_hub };
+
     /// <summary>
     /// Reveals actors in player's proximity.
     /// </summary>
     public void RevealActorsToPlayer()
     {
-        var range = 200f;
-        if (InGameClient.Game.CurrentEncounter.Activated)
-            range = 360f;
-
-        var specialWorlds = new WorldSno[]
-        {
-            WorldSno.x1_pand_batteringram,
-            WorldSno.gluttony_boss,
-            WorldSno.a3dun_hub_adria_tower,
-            WorldSno.x1_malthael_boss_arena,
-            WorldSno.a1trdun_level05_templar
-        };
-
-        var actorsAround = specialWorlds.Contains(World.SNO) ? World.Actors.LiveValues().ToList() : GetActorsInRange(range);
+        var actorsAround = WholeWorldReveals.Contains(World.SNO) ? World.Actors.LiveValues().ToList() : GetActorsInRange(RevealRange);
         var aroundIds = new HashSet<uint>(actorsAround.Count);
         foreach (var actor in actorsAround)
             aroundIds.Add(actor.GlobalID);
@@ -4314,9 +4326,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             if (actor is Player) // if the actors is already revealed, skip it.
                 continue;
 
-            if (World.SNO == WorldSno.x1_tristram_adventure_mode_hub && actor is Portal portal)
-                if (portal.Destination.WorldSNO == (int)WorldSno.x1_tristram_adventure_mode_hub)
-                    continue;
+            if (IsHubPortalToItself(actor)) continue;
             if (World.SNO == WorldSno.trout_town && actor is Portal portal1)
                 if (portal1.Destination.WorldSNO == (int)WorldSno.trout_town &&
                     portal1.Destination.DestLevelAreaSNO == 19947)
@@ -6829,7 +6839,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         //Rangged Power - 30599
         if (source == null) return;
 
-        var minion = new Minion(World, source.SNO, this, source.Tags, true);
+        // The follower goes where the hero goes: the quest range of the marker it was made from would hide it
+        // again at the next quest step.
+        var minion = new Minion(World, source.SNO, this, source.Tags?.Without(MarkerKeys.QuestRange), true);
         minion.SetBrain(new MinionBrain(minion));
         minion.Brain.DeActivate();
         minion.WalkSpeed *= 4;
@@ -6852,10 +6864,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         source.Hidden = true;
         source.SetVisible(false);
 
-        minion.SetVisible(true);
         minion.Hidden = false;
+        minion.SetVisible(true);
 
-        if (minion.SNO == ActorSno._leah) // (4580) Act I Leah
+        if (minion.SNO is ActorSno._leah or ActorSno._leah_adriacellar) // Act I Leah, in town and in Adria's cellar
         {
             (minion.Brain as MinionBrain).PresetPowers.Clear();
             (minion.Brain as MinionBrain).AddPresetPower(30599);

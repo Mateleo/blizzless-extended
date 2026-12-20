@@ -54,7 +54,7 @@ internal static class ActOneConversationChecks
         ok &= Gossips(s, 109467, 113677, "the barkeep");
         ok &= Menus(s, "the inn", 4);
 
-        var leah = s.Bot0.Player.World.GetActorBySNO(ActorSno._leah) as InteractiveNPC;
+        var leah = s.Bot0.Player.World.GetActorBySNO(ActorSno._leah, true) as InteractiveNPC;
         ok &= Scenarios.Expect(leah != null && s.Bots.All(b => Icon(leah, b) == 2), "Leah wears the quest icon for both heroes");
         s.Bot0.Player.Teleport(entrance);
         var failure = ActOneFallen.Talk(s, ActorSno._leah, 151123, 75);
