@@ -46,6 +46,9 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int ChallengeTried { get; set; }
 		public virtual int AltarNodes { get; set; }
 		public virtual int HardAltarNodes { get; set; }
+		/// <summary>Altar of Rites: Primordial Ashes earned by salvaging Primal Ancient items (CurrencyType 21).</summary>
+		public virtual int PrimordialAshes { get; set; }
+		public virtual int HardPrimordialAshes { get; set; }
 		public virtual ulong PvPTotalKilled { get; set; }
 		public virtual ulong HardPvPTotalKilled { get; set; }
 		public virtual ulong PvPTotalWins { get; set; }

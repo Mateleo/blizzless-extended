@@ -12,7 +12,10 @@ public class GameCommand : CommandGroup
     [Command("reload-mods", "Reload all game mods file.", Account.UserLevels.Admin, inGameOnly: false)]
     public void ReloadMods(string[] @params, BattleClient invokerClient)
     {
-        GameModsConfig.ReloadSettings();
-        invokerClient?.SendServerWhisper("Game mods updated successfully!");
+        var ok = GameModsConfig.ReloadSettings();
+        var cfg = GameModsConfig.Instance;
+        invokerClient?.SendServerWhisper(ok
+            ? $"Game mods reloaded! (Exp={cfg.Rate.Experience}, Gold={cfg.Rate.Gold}, Drop={cfg.Rate.Drop})"
+            : "Failed to reload config.mods.json; keeping previous settings. Check server logs.");
     }
 }

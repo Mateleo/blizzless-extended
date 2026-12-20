@@ -541,14 +541,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					if (Game.CurrentActEnum == ActEnum.OpenWorld)
 					{
 						var townDoor = world.GetActorBySNO(ActorSno._trout_newtristram_gate_town);
-						townDoor.Attributes[GameAttributes.Team_Override] = 2;
-						townDoor.Attributes[GameAttributes.Untargetable] = true;
-						townDoor.Attributes[GameAttributes.NPC_Is_Operatable] = false;
-						townDoor.Attributes[GameAttributes.Operatable] = false;
-						townDoor.Attributes[GameAttributes.Operatable_Story_Gizmo] = false;
-						townDoor.Attributes[GameAttributes.Disabled] = true;
-						townDoor.Attributes[GameAttributes.Immunity] = true;
-						townDoor.Attributes.BroadcastChangedIfRevealed();
+						if (townDoor != null)
+						{
+							(townDoor as ActorSystem.Implementations.Door)?.Open();
+							townDoor.Attributes[GameAttributes.Untargetable] = false;
+							townDoor.Attributes[GameAttributes.NPC_Is_Operatable] = true;
+							townDoor.Attributes[GameAttributes.Operatable] = true;
+							townDoor.Attributes[GameAttributes.Disabled] = false;
+							townDoor.Attributes.BroadcastChangedIfRevealed();
+						}
 					}
 					break;
 				case WorldSno.a1trdun_level04:
@@ -634,15 +635,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					world.ShowOnlyNumNPC(ActorSno._a1_uniquevendor_miner_intown_01, 0);
 					world.ShowOnlyNumNPC(ActorSno._pt_mystic, 1);
 					var Door = world.GetActorBySNO(ActorSno._trout_newtristram_gate_town);
-					Door.Attributes[GameAttributes.Team_Override] = 2;
-					Door.Attributes[GameAttributes.Untargetable] = true;
-					Door.Attributes[GameAttributes.NPC_Is_Operatable] = false;
-					Door.Attributes[GameAttributes.Operatable] = false;
-					Door.Attributes[GameAttributes.Operatable_Story_Gizmo] = false;
-					Door.Attributes[GameAttributes.Disabled] = true;
-					Door.Attributes[GameAttributes.Immunity] = true;
-					Door.Attributes.BroadcastChangedIfRevealed();
-					PlayerSystem.AltarOfRites.Place(world);
+					if (Door != null)
+					{
+						(Door as ActorSystem.Implementations.Door)?.Open();
+						Door.Attributes[GameAttributes.Untargetable] = false;
+						Door.Attributes[GameAttributes.NPC_Is_Operatable] = true;
+						Door.Attributes[GameAttributes.Operatable] = true;
+						Door.Attributes[GameAttributes.Disabled] = false;
+						Door.Attributes.BroadcastChangedIfRevealed();
+					}
+					if (!D3_GameServer.GameModsConfig.Instance.Seasons.Active || GameSystem.SeasonThemes.Current.DarkAlchemy)
+						PlayerSystem.AltarOfRites.Place(world);
 					break;
 				case WorldSno.p43_ad_cathedral_level_01:
 				case WorldSno.p43_ad_cathedral_level_02:

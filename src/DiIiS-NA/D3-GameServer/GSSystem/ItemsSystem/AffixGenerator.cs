@@ -28,7 +28,25 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		[ThreadStatic] internal static int? ForcedAncientRank;
 
-		private const double AncientChance = 0.1;
+		[ThreadStatic] internal static double? AncientChanceOverride;
+
+		[ThreadStatic] internal static bool PrimalsUnlocked;
+
+		private const double AncientChance = 0.10;
+
+		private const double PrimalChance = 0.0025;
+
+		// Live world drops: no ancients below Torment, a ramp across Torment I-V, then the full 10% from Torment VI.
+		internal static double WorldAncientChance(int difficulty) => difficulty switch
+		{
+			< 4 => 0.0,
+			4 => 0.01,
+			5 => 0.02,
+			6 => 0.03,
+			7 => 0.05,
+			8 => 0.07,
+			_ => AncientChance
+		};
 
 		private static readonly Dictionary<int, AffixTable> AffixesByHash = new();
 
@@ -37,6 +55,58 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			for (int i = 0; i < times && AffixesByHash.TryGetValue(affix.LegendaryUprankAffix, out var higher); i++)
 				affix = higher;
 			return affix;
+		}
+
+		/// <summary>
+		/// Upgrades an existing legendary/set item's rolled affixes to Primal Ancient quality (tier +2 from base, perfect max rolls).
+		/// Uses each affix's recorded snapshot so base weapon/armor stats are never disturbed.
+		/// </summary>
+		internal static void UpgradeToPrimal(Item item)
+		{
+			if (item == null) return;
+			int oldRank = item.Attributes[GameAttributes.Ancient_Rank];
+			int extraUpranks = oldRank >= 1 ? 0 : 1; // Normal legendaries are already +1; ancient/primal are +2.
+			item.Attributes[GameAttributes.Ancient_Rank] = 2;
+
+			foreach (var affix in item.AffixList.ToList())
+			{
+				var origDef = affix.Definition;
+				if (origDef == null || !affix.RemoveFrom(item))
+					continue;
+
+				var def = extraUpranks > 0 ? Upranked(origDef, extraUpranks) : origDef;
+				var before = Affix.Snapshot(item, def);
+				foreach (var effect in def.AttributeSpecifier)
+				{
+					if (effect.AttributeId <= 0 || effect.AttributeId == 369) continue;
+					if (!FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out _, out _, out var maxValue, maximize: true))
+						continue;
+
+					float value = maxValue;
+					if (effect.AttributeId == 380) // Sockets
+					{
+						value = Math.Max(value, 1f);
+						if (def.Name.Contains("Chest")) value = 3f;
+						else if (def.Name.Contains("Bracer")) value = 2f;
+					}
+
+					if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF attrF)
+					{
+						if (effect.SNOParam != -1) item.Attributes[attrF, effect.SNOParam] += value;
+						else item.Attributes[attrF] += value;
+					}
+					else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeI attrI)
+					{
+						int Capped(int v) => attrI.EncodingType == GameAttributeEncoding.IntMinMax
+							? Math.Clamp(v, attrI.MinAttributeValue.Value, attrI.MaxAttributeValue.Value) : v;
+						if (effect.SNOParam != -1) item.Attributes[attrI, effect.SNOParam] = Capped(item.Attributes[attrI, effect.SNOParam] + (int)value);
+						else item.Attributes[attrI] = Capped(item.Attributes[attrI] + (int)value);
+					}
+				}
+				affix.AffixGbid = def.Hash;
+				affix.Score = 1f;
+				affix.Record(item, before);
+			}
 		}
 
 		private static readonly (ToonClass Toon, ItemFlags Flag, Class Class)[] Classes =
@@ -192,22 +262,80 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			bool isEthereal = item.ItemDefinition.Name.ToLower().Contains("p71_ethereal");
 
 			int primaryCount = 0, secondaryCount = 0;
-			if (isUnique && !isCrafting && !isEthereal)
+			if (isUnique && !isCrafting)
 			{
 				primaryCount = item.ItemDefinition.BonusMajorAffixes;
 				secondaryCount = item.ItemDefinition.BonusMinorAffixes;
 				affixesCount = item.ItemDefinition.BonusAffixes;
 			}
 
+			// Ethereals always roll as Ancient (upranks = 2) at level 70+, Account Bound, with their fixed
+			// GameBalance affixes plus 1 random class weapon legendary power and 1 random class passive.
 			if (isEthereal)
 			{
-				affixesCount = 8;
 				isUnique = true;
+				item.Attributes[GameAttributes.Item_Binding_Level_Override] = 2;
+				item.Attributes[GameAttributes.Item_Indestructible] = true;
+				if (item.ItemLevel >= 70)
+				{
+					item.Attributes[GameAttributes.Ancient_Rank] = 1;
+					var ethClassForStat = OwnerClass ?? Classes
+						.Where(c => item.ItemType.Usable.HasFlag(c.Flag))
+						.Select(c => (ToonClass?)c.Toon)
+						.FirstOrDefault() ?? ToonClass.DemonHunter;
+					float bonusDmg = RandomHelper.Next(327, 401);
+					item.Attributes[GameAttributes.Damage_Weapon_Bonus_Min, 0] += bonusDmg;
+					item.Attributes[GameAttributes.Damage_Weapon_Bonus_Delta, 0] += Math.Max(0f, 400f - bonusDmg);
+					item.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus, 0] += RandomHelper.Next(75, 101) / 100f;
+					float mainStat = RandomHelper.Next(825, 1001);
+					switch (ethClassForStat)
+					{
+						case ToonClass.Barbarian:
+						case ToonClass.Crusader:
+							item.Attributes[GameAttributes.Strength_Item] += mainStat; break;
+						case ToonClass.DemonHunter:
+						case ToonClass.Monk:
+							item.Attributes[GameAttributes.Dexterity_Item] += mainStat; break;
+						default:
+							item.Attributes[GameAttributes.Intelligence_Item] += mainStat; break;
+					}
+				}
+				if (primaryCount == 0 && secondaryCount == 0 && affixesCount == 0)
+				{
+					primaryCount = 4;
+					secondaryCount = 1;
+				}
+				var ethClass = OwnerClass ?? Classes
+					.Where(c => item.ItemType.Usable.HasFlag(c.Flag))
+					.Select(c => (ToonClass?)c.Toon)
+					.FirstOrDefault() ?? ToonClass.DemonHunter;
+				var weaponPower = PlayerSystem.KanaiCube.PickRandomWeaponPower(ethClass);
+				if (weaponPower != null)
+					item.Attributes[GameAttributes.Item_Power_Passive, weaponPower.PowerSno] = weaponPower.Value;
+				var passives = SkillsSystem.Skills.GetPassiveSkills(ethClass);
+				if (passives != null && passives.Count > 0)
+					item.Attributes[GameAttributes.Item_Power_Passive, passives[RandomHelper.Next(passives.Count)]] = 1f;
+				Logger.Debug("Ethereal {0} ({1}): power={2}, passive={3}",
+					item.ItemDefinition.Name, ethClass, weaponPower?.PowerSno ?? -1, passives?.Count ?? 0);
 			}
 
 			if (isUnique && !isEthereal && item.ItemLevel >= 70)
-				item.Attributes[GameAttributes.Ancient_Rank] =
-					ForcedAncientRank ?? (RandomHelper.NextDouble() < AncientChance ? 1 : 0);
+			{
+				if (ForcedAncientRank is { } forced)
+				{
+					item.Attributes[GameAttributes.Ancient_Rank] = Math.Clamp(forced, 0, 2);
+				}
+				else if (PrimalsUnlocked && RandomHelper.NextDouble() < PrimalChance)
+				{
+					item.Attributes[GameAttributes.Ancient_Rank] = 2;
+				}
+				else
+				{
+					var chance = AncientChanceOverride ?? AncientChance;
+					item.Attributes[GameAttributes.Ancient_Rank] = RandomHelper.NextDouble() < chance ? 1 : 0;
+				}
+			}
+			bool isPrimal = item.Attributes[GameAttributes.Ancient_Rank] >= 2;
 			int upranks = !isUnique ? 0 : item.Attributes[GameAttributes.Ancient_Rank] > 0 ? 2 : 1;
 
 			if (item.GBHandle.GBID == -4139386) affixesCount = 6;
@@ -302,9 +430,25 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					);
 
 			var pool = filteredList.ToList();
+			// For Magic/Rare items, split total affixes into primary and secondary using live RoS caps
+			// (max 4 primary, max 2 secondary): 1->1P/0S, 2->1P/1S, 3->2P/1S, 4->3P/1S, 5->3P/2S, 6->4P/2S.
+			int remainingCount = affixesCount;
+			if (!isUnique && primaryCount == 0 && secondaryCount == 0 && affixesCount > 0)
+			{
+				secondaryCount = affixesCount switch
+				{
+					<= 1 => 0,
+					<= 4 => 1,
+					_ => 2
+				};
+				primaryCount = Math.Min(4, affixesCount - secondaryCount);
+				remainingCount = Math.Max(0, affixesCount - primaryCount - secondaryCount);
+			}
 			List<AffixTable> selectedGroups = Roll(pool.Where(a => a.AffixGroup != SecondaryAffixGroup), primaryCount, taken);
 			selectedGroups.AddRange(Roll(pool.Where(a => a.AffixGroup == SecondaryAffixGroup), secondaryCount, taken));
-			selectedGroups.AddRange(Roll(pool, affixesCount, taken));
+			int shortfall = (primaryCount + secondaryCount + remainingCount) - selectedGroups.Count;
+			if (shortfall > 0)
+				selectedGroups.AddRange(Roll(pool, shortfall, taken));
 
 			int n = 0;
 			foreach (var def in selectedGroups.Select(rolled => rolled == null ? null : Upranked(rolled, upranks)))
@@ -323,13 +467,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue))
 							{
 								if (effect.AttributeId == 369) continue;
+								if (isPrimal && effect.AttributeId != 380)
+									result = maxValue;
 								if (effect.AttributeId == 380)
 								{
 									result = Math.Max(result, 1f);
 									if (def.Name.Contains("Chest"))
-										result = (float)FastRandom.Instance.Next(1, 4);
+										result = isPrimal ? 3f : (float)FastRandom.Instance.Next(1, 4);
 									if (def.Name.Contains("Bracer"))
-										result = (float)FastRandom.Instance.Next(1, 3);
+										result = isPrimal ? 2f : (float)FastRandom.Instance.Next(1, 3);
 								}
 								float score = (minValue == maxValue ? 0.5f : ((result - minValue) / (maxValue - minValue)));
 								Scores.Add(score);

@@ -27,7 +27,7 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 			ToonClass = toonClass;
 			Player = player;
 			var dbActiveSkills = player.Toon.DbActiveSkills;
-			LegendaryPowers = new[] { dbActiveSkills.LegendaryPower0, dbActiveSkills.LegendaryPower1, dbActiveSkills.LegendaryPower2, -1 };
+			LegendaryPowers = new[] { dbActiveSkills.LegendaryPower0, dbActiveSkills.LegendaryPower1, dbActiveSkills.LegendaryPower2, dbActiveSkills.LegendaryPower3 };
 			ActiveSkills = new ActiveSkillSavedData[6]
 			{
 				new()

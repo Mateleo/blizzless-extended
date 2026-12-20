@@ -231,8 +231,18 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public float HpModifier { get; set; } = 1f;
 		public float DmgModifier { get; set; } = 1f;
-		public float XpModifier { get; set; } = 1f;
-		public float GoldModifier { get; set; } = 1f;
+		private float _baseXpModifier = 1f;
+		private float _baseGoldModifier = 1f;
+		public float XpModifier
+		{
+			get => _baseXpModifier * GameModsConfig.Instance.Rate.Experience;
+			set => _baseXpModifier = value;
+		}
+		public float GoldModifier
+		{
+			get => _baseGoldModifier * GameModsConfig.Instance.Rate.Gold;
+			set => _baseGoldModifier = value;
+		}
 
 		public bool IsHardcore = false;
 
@@ -1325,8 +1335,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				* mods.Rate.HealthByDifficulty[Difficulty] * mods.Monster.HealthMultiplier;
 			DmgModifier = (Difficulty == 0 && row.DmgMod == 0 ? 1f : row.DmgMod)
 				* mods.Rate.GetDamageByDifficulty(Difficulty) * mods.Monster.DamageMultiplier;
-			XpModifier = (1f + row.XPMod) * mods.Rate.Experience;
-			GoldModifier = (1f + row.GoldMod) * mods.Rate.Gold;
+			_baseXpModifier = 1f + row.XPMod;
+			_baseGoldModifier = 1f + row.GoldMod;
 			Logger.Info($"$[italic]$Updated Game #$[underline]${GameId}$[/]$ difficulty to {Difficulty}.$[/]$");
 
 			RefreshMonsterStats();

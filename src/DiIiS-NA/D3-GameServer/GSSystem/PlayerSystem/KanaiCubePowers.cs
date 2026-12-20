@@ -73,6 +73,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		internal static LegendaryPower GetPower(int itemGbid) => Powers.Value.GetValueOrDefault(itemGbid);
 
+		internal static LegendaryPower PickRandomWeaponPower(ToonClass toonClass)
+		{
+			var flag = toonClass switch
+			{
+				ToonClass.Barbarian => ItemFlags.Barbarian,
+				ToonClass.Crusader => ItemFlags.Crusader,
+				ToonClass.DemonHunter => ItemFlags.DemonHunter,
+				ToonClass.Monk => ItemFlags.Monk,
+				ToonClass.Necromancer => ItemFlags.Necromancer,
+				ToonClass.WitchDoctor => ItemFlags.WitchDoctor,
+				ToonClass.Wizard => ItemFlags.Wizard,
+				_ => (ItemFlags)0
+			};
+			var classHash = StringHashHelper.HashItemName(toonClass.ToString());
+			var candidates = Powers.Value.Values
+				.Where(p => p.Slot == 0 && (flag == 0 || (p.Classes & flag) != 0) &&
+				            (p.ClassRestriction == -1 || p.ClassRestriction == classHash))
+				.DistinctBy(p => p.PowerSno)
+				.ToList();
+			return candidates.Count == 0 ? null : candidates[DiIiS_NA.Core.Helpers.Math.RandomHelper.Next(candidates.Count)];
+		}
+
 		private static int Season(Player player) => player.Toon.IsSeasoned ? player.Toon.SeasonCreated : 0;
 
 		private static DBCraft Collection(Player player) => DBSessions.SessionQueryWhere<DBCraft>(c =>
@@ -182,14 +204,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				ToonClass.Wizard => ItemFlags.Wizard,
 				_ => (ItemFlags)0
 			};
-			return power != null && power.Slot == slot && (power.Classes & flag) != 0 &&
+			// Slot 3 is the Season 22/33 wildcard 4th Kanai's Cube slot (accepts Weapon, Armor, or Jewelry).
+			bool slotMatches = slot == 3 ? GameSystem.SeasonThemes.Current.FourthKanaisCubeSlot : power?.Slot == slot;
+			return power != null && slotMatches && (power.Classes & flag) != 0 &&
 				(power.ClassRestriction == -1 || power.ClassRestriction == StringHashHelper.HashItemName(toonClass.ToString()));
 		}
 
 		public static void ApplyPowers(Player player)
 		{
 			player.CubedPowerValues.Clear();
-			for (var slot = 0; slot < 3; slot++)
+			int maxSlots = GameSystem.SeasonThemes.Current.FourthKanaisCubeSlot ? 4 : 3;
+			for (var slot = 0; slot < maxSlots && slot < player.SkillSet.LegendaryPowers.Length; slot++)
 			{
 				if (player.SkillSet.LegendaryPowers[slot] == -1) continue;
 				var power = GetPower(player.SkillSet.LegendaryPowers[slot]);
@@ -200,8 +225,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		public static void AssignPower(Player player, AssignLegendaryPowerMessage message)
 		{
 			var slot = message.Field1;
-			if (slot < 0 || slot >= 3) return;
-			var gbid = message.SNOSkill;
+			int maxSlots = GameSystem.SeasonThemes.Current.FourthKanaisCubeSlot ? 4 : 3;
+			if (slot < 0 || slot >= maxSlots) return;
+			var gbid = message.SNOSkill; // The wire field is an item GBID, despite the old field name.
 			if (gbid != -1)
 			{
 				var power = GetPower(gbid);
@@ -216,6 +242,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					case 0: skills.LegendaryPower0 = gbid; break;
 					case 1: skills.LegendaryPower1 = gbid; break;
 					case 2: skills.LegendaryPower2 = gbid; break;
+					case 3: skills.LegendaryPower3 = gbid; break;
 				}
 			});
 			player.SkillSet.LegendaryPowers[slot] = gbid;

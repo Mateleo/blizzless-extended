@@ -63,7 +63,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			[14] = Inventory.CraftingCurrencies["DemonOrgan_Ghom_x1"],
 			[15] = Inventory.CraftingCurrencies["DemonOrgan_SiegeBreaker_x1"],
 			[16] = Inventory.CraftingCurrencies["DemonOrgan_SkeletonKing_x1"],
-			[Keystones] = (a => a.BigPortalKey, (a, v) => a.BigPortalKey = v)
+			[Keystones] = (a => a.BigPortalKey, (a, v) => a.BigPortalKey = v),
+			[PrimordialAshes] = (a => a.PrimordialAshes, (a, v) => a.PrimordialAshes = v)
 		};
 
 		private sealed record Offering((int Currency, int Count)[] Currencies, Func<Player, Item, bool>[] Items);
@@ -150,8 +151,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		public static bool Has(Player player, int node) =>
 			(player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes] >> node & 1) != 0;
 
-		public static void Load(Player player) =>
+		public static void Load(Player player)
+		{
 			player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes] = player.PlaysChallengeHero ? 0 : player.Toon.GameAccount.AltarNodes;
+			GameSystem.SeasonThemes.ApplyPlayerAttributes(player);
+		}
 
 		private static bool CanUnlock(int unlocked, int node)
 		{
@@ -296,10 +300,25 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		{
 			var scene = hub.Scenes.Values.FirstOrDefault(s => s.SceneSNO.Name.Equals("trOut_Tristram_E09_S15", StringComparison.OrdinalIgnoreCase));
 			if (scene == null || hub.GetActorBySNO(ActorSno._p75_darkalchemy_gizmo_altar) != null) return;
+			var position = scene.Position + new Vector3D(103.333f, 184.356f, 23.7259f);
+			// Keep the Altar spot clean: hide any non-player actors overlapping the Altar's footprint and log them.
+			foreach (var existing in hub.Actors.Values.ToList())
+			{
+				if (existing is Player || existing is DarkAlchemyAltar || existing.Hidden) continue;
+				var dist = Vector3D.Distance(existing.Position, position);
+				if (dist < 18f)
+				{
+					Logger.Info("Altar of Rites: hiding nearby actor {0} ({1}) at {2:F1} yd.", existing.SNO, existing.GetType().Name, dist);
+					existing.Hidden = true;
+					existing.SetVisible(false);
+					foreach (var plr in hub.Players.Values)
+						existing.Unreveal(plr);
+				}
+			}
 			var altar = ActorFactory.Create(hub, ActorSno._p75_darkalchemy_gizmo_altar, new Core.Types.TagMap.TagMap());
 			altar.Scale = 1.0145f;
 			altar.SetFacingRotation(2f * MathF.Atan2(-0.593647f, 0.8047256f));
-			altar.EnterWorld(scene.Position + new Vector3D(103.333f, 184.356f, 23.7259f));
+			altar.EnterWorld(position);
 		}
 	}
 }

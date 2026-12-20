@@ -238,6 +238,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private int _lastResourceUpdateTick;
     private float _CurrentHPValue = -1f;
     private float _CurrentResourceValue = -1f;
+    private float _CurrentSecondaryResourceValue = -1f;
     public int GoldCollectedTempCount = 0;
     public int BloodShardsCollectedTempCount = 0;
     float _armorFromItems;
@@ -1848,7 +1849,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         int advance = game.LastTieredRiftTimeout > 600 ? 3 : game.LastTieredRiftTimeout > 300 ? 2 : 1;
         int unlocked = Math.Min(Game.GreaterRiftLevels.Count, tier + advance);
         var hero = Toon.DbToon;
-        bool best = game.RiftHeroes.Count(id => id != 0) == 1 && tier > hero.HighestSoloRift;
+        int prevSoloBest = hero.HighestSoloRift;
+        bool best = game.RiftHeroes.Count(id => id != 0) == 1 && tier > prevSoloBest;
+        bool unlockedPrimalsNow = best && prevSoloBest < 70 && tier >= 70;
         lock (hero)
         {
             if (best)
@@ -1861,6 +1864,23 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             hero.HighestUnlockedRift = Math.Max(Attributes[GameAttributes.Highest_Unlocked_Rift_Level], unlocked);
             Attributes[GameAttributes.Highest_Unlocked_Rift_Level] = hero.HighestUnlockedRift;
             DBSessions.SessionUpdate(hero);
+        }
+        if (unlockedPrimalsNow && !Attributes[GameAttributes.ReceivedPrimalWhenUnlocking])
+        {
+            Attributes[GameAttributes.ReceivedPrimalWhenUnlocking] = true;
+            var prevForced = AffixGenerator.ForcedAncientRank;
+            var prevPrimals = AffixGenerator.PrimalsUnlocked;
+            AffixGenerator.ForcedAncientRank = 2;
+            AffixGenerator.PrimalsUnlocked = true;
+            try
+            {
+                World.SpawnRandomEquip(this, this, forceQuality: 9, forceLevel: 70);
+            }
+            finally
+            {
+                AffixGenerator.ForcedAncientRank = prevForced;
+                AffixGenerator.PrimalsUnlocked = prevPrimals;
+            }
         }
         return best;
     }
@@ -2096,9 +2116,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0));
 
                     var exitSetted = false;
+                    var entranceSetted = false;
 
                     int PrepareSecondFloor(int wantedTag)
                     {
+                        var s2EntranceSetted = false;
                         foreach (var atr in nephalemPWorldS2.Actors.Values)
                             if (atr is Portal portal1)
                             {
@@ -2106,11 +2128,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                 {
                                     portal1.Destroy();
                                 }
-                                else
+                                else if (!s2EntranceSetted)
                                 {
                                     portal1.Destination.DestLevelAreaSNO = 332339;
                                     portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
                                     portal1.Destination.StartingPointActorTag = 172;
+                                    s2EntranceSetted = true;
+                                }
+                                else
+                                {
+                                    portal1.Destroy();
                                 }
                             }
                             else if (atr is Waypoint)
@@ -2141,11 +2168,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                     actor1.Destroy();
                                 }
                             }
-                            else
+                            else if (!entranceSetted)
                             {
                                 actor1.Destination.DestLevelAreaSNO = 332339;
                                 actor1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
                                 actor1.Destination.StartingPointActorTag = 24;
+                                entranceSetted = true;
+                            }
+                            else
+                            {
+                                actor1.Destroy();
                             }
                         }
                         else if (actor is Waypoint)
@@ -4124,7 +4156,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
 
         _CurrentHPValue = Attributes[GameAttributes.Hitpoints_Cur];
-        _CurrentResourceValue = Attributes[GameAttributes.Resource_Cur, (int)Toon.HeroTable.PrimaryResource + 1];
+        _CurrentResourceValue = Attributes[GameAttributes.Resource_Cur, PrimaryResourceID];
+        _CurrentSecondaryResourceValue = SecondaryResourceID >= 0
+            ? Attributes[GameAttributes.Resource_Cur, SecondaryResourceID]
+            : -1f;
     }
 
     public override void AfterChangeWorld()
@@ -4139,9 +4174,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (Math.Abs(_CurrentHPValue - -1) > Globals.FLOAT_TOLERANCE)
         {
             Attributes[GameAttributes.Hitpoints_Cur] = _CurrentHPValue;
-            Attributes[GameAttributes.Resource_Cur, (int)Toon.HeroTable.PrimaryResource + 1] = _CurrentResourceValue;
+            if (_CurrentResourceValue >= 0f)
+                Attributes[GameAttributes.Resource_Cur, PrimaryResourceID] = _CurrentResourceValue;
+            if (SecondaryResourceID >= 0 && _CurrentSecondaryResourceValue >= 0f)
+                Attributes[GameAttributes.Resource_Cur, SecondaryResourceID] = _CurrentSecondaryResourceValue;
             Attributes.BroadcastChangedIfRevealed();
             _CurrentHPValue = -1;
+            _CurrentResourceValue = -1f;
+            _CurrentSecondaryResourceValue = -1f;
         }
 
         World.Game.QuestManager.SetBountyMarker(this);

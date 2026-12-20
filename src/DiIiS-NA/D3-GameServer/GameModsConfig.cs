@@ -2,11 +2,13 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using DiIiS_NA;
 using DiIiS_NA.Core.Config;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer;
+using DiIiS_NA.GameServer.GSSystem.GameSystem;
 
 namespace DiIiS_NA.D3_GameServer;
 
@@ -117,59 +119,160 @@ public class GameModsConfig
     public ItemsConfig Items { get; set; } = new();
     public MinimapConfig Minimap { get; set; } = new();
     public NephalemRiftConfig NephalemRift { get; set; } = new();
+    public SeasonConfig Seasons { get; set; } = new();
 
     private static readonly Logger Logger = LogManager.CreateLogger();
+
+    private const string ConfigFileName = "config.mods.json";
+    private const int ReloadDebounceMs = 250;
+    private static string ConfigPath => Path.Combine(ConfigurationManager.ConfigDirectory, ConfigFileName);
+    private static readonly object InstanceCreationLock = new();
+    private static FileSystemWatcher _watcher;
+    private static Timer _debounceTimer;
+    private static Timer _pollTimer;
+    private static DateTime _lastWriteTimeUtc;
+    private static volatile GameModsConfig _instance;
+
+    public static GameModsConfig Instance => _instance;
 
     public GameModsConfig() {}
 
     static GameModsConfig()
     {
-        CreateInstance();
+        LoadInternal(isInitialLoad: true);
+        StartWatcher();
     }
 
-    public static void ReloadSettings()
+    public static bool ReloadSettings()
     {
-        CreateInstance();
+        return LoadInternal(isInitialLoad: false);
     }
 
-    private static readonly object InstanceCreationLock = new();
-    public static GameModsConfig Instance { get; private set; }
-
-    private static string ConfigPath => Path.Combine(ConfigurationManager.ConfigDirectory, "config.mods.json");
-
-    private static void CreateInstance()
+    private static bool LoadInternal(bool isInitialLoad)
     {
         lock (InstanceCreationLock)
         {
-            var path = ConfigPath;
-            if (!File.Exists(path))
+            if (!File.Exists(ConfigPath))
             {
-                Instance = CreateDefaultFile(path);
-            }
-            else
-            {
-                var content = File.ReadAllText(path);
-                if (content.TryFromJson(out GameModsConfig config, out Exception ex))
+                if (isInitialLoad)
                 {
-                    Logger.Success("Game mods loaded successfully!");
-                    Instance = config;
-                    return;
+                    _instance = CreateDefaultFile();
+                    return true;
                 }
 
-                Logger.Fatal("An error occurred whilst loading $[white on red]$config.mods.json$[/]$ file. Please verify if the file is correct. Delete the file and try again.");
-                Program.Shutdown(ex);
+                Logger.Warn($"{ConfigFileName} not found during reload; keeping active settings.");
+                return false;
             }
+
+            try
+            {
+                string content;
+                using (var stream = new FileStream(ConfigPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var reader = new StreamReader(stream))
+                {
+                    content = reader.ReadToEnd();
+                }
+
+                if (string.IsNullOrWhiteSpace(content))
+                {
+                    throw new JsonException($"{ConfigFileName} is empty.");
+                }
+
+                if (content.TryFromJson(out GameModsConfig config, out Exception ex) && config != null)
+                {
+                    _instance = config;
+                    _lastWriteTimeUtc = File.GetLastWriteTimeUtc(ConfigPath);
+                    Logger.Success(isInitialLoad
+                        ? "Game mods loaded successfully!"
+                        : $"Game mods hot-reloaded! (Exp={config.Rate.Experience}, Gold={config.Rate.Gold}, Drop={config.Rate.Drop})");
+                    return true;
+                }
+
+                if (isInitialLoad)
+                {
+                    Logger.Fatal("An error occurred whilst loading $[white on red]$config.mods.json$[/]$ file. Please verify if the file is correct. Delete the file and try again.");
+                    Program.Shutdown(ex);
+                }
+                else
+                {
+                    Logger.Error($"Failed to reload {ConfigFileName}: {ex?.Message ?? "deserialized to null"}. Keeping previous settings.");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (isInitialLoad)
+                {
+                    Logger.Fatal("An error occurred whilst loading $[white on red]$config.mods.json$[/]$ file. Please verify if the file is correct. Delete the file and try again.");
+                    Program.Shutdown(ex);
+                }
+                else
+                {
+                    Logger.Error($"Failed to read {ConfigFileName} during reload: {ex.Message}. Keeping previous settings.");
+                }
+            }
+
+            return false;
         }
     }
 
-    private static GameModsConfig CreateDefaultFile(string path)
+    private static void StartWatcher()
     {
-        var dir = Path.GetDirectoryName(path);
+        try
+        {
+            var dir = Path.GetDirectoryName(ConfigPath);
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+                return;
+
+            _debounceTimer = new Timer(_ => ReloadSettings(), null, Timeout.Infinite, Timeout.Infinite);
+            _watcher = new FileSystemWatcher(dir, ConfigFileName)
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+                IncludeSubdirectories = false,
+                EnableRaisingEvents = true
+            };
+
+            FileSystemEventHandler onChange = (_, _) =>
+            {
+                _debounceTimer?.Change(ReloadDebounceMs, Timeout.Infinite);
+            };
+            RenamedEventHandler onRename = (_, _) =>
+            {
+                _debounceTimer?.Change(ReloadDebounceMs, Timeout.Infinite);
+            };
+
+            _watcher.Changed += onChange;
+            _watcher.Created += onChange;
+            _watcher.Renamed += onRename;
+
+            // Polling fallback for Docker Desktop / network mounts where inotify events don't fire.
+            _pollTimer = new Timer(_ =>
+            {
+                try
+                {
+                    if (!File.Exists(ConfigPath)) return;
+                    var writeTime = File.GetLastWriteTimeUtc(ConfigPath);
+                    if (writeTime != _lastWriteTimeUtc)
+                        ReloadSettings();
+                }
+                catch { }
+            }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+            Logger.Info($"Watching {ConfigFileName} for live changes.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Could not start file watcher for {ConfigFileName}: {ex.Message}. Use !game reload-mods instead.");
+        }
+    }
+
+    private static GameModsConfig CreateDefaultFile()
+    {
+        var dir = Path.GetDirectoryName(ConfigPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        var config = new GameModsConfig();
-        File.WriteAllText(path, config.ToJson());
+        var defaults = new GameModsConfig();
+        File.WriteAllText(ConfigPath, defaults.ToJson());
         Logger.Success("Game mods file created successfully!");
-        return config;
+        return defaults;
     }
 }
 

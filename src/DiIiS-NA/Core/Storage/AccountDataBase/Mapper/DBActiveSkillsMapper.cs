@@ -32,6 +32,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.LegendaryPower0).Not.Nullable().Default("-1");
 			Map(e => e.LegendaryPower1).Not.Nullable().Default("-1");
 			Map(e => e.LegendaryPower2).Not.Nullable().Default("-1");
+			Map(e => e.LegendaryPower3).Not.Nullable().Default("-1");
 		}
 	}
 }

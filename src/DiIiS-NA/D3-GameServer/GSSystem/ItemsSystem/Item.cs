@@ -230,18 +230,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
             if (ItemDefinition.Name.ToLower().Contains("norm_season")) Attributes[GameAttributes.Item_Quality_Level] = 9;
 
+            // Ethereals use their real PC 2.8.0 base weapon stats via ApplyWeaponSpecificOptions instead of hardcoded overrides.
             if (ItemDefinition.Name.ToLower().StartsWith("p71_ethereal"))
-            {
                 Attributes[GameAttributes.Item_Quality_Level] = 9;
-                Attributes[GameAttributes.Attacks_Per_Second_Item] += 1.1f;
-
-                Attributes[GameAttributes.Damage_Weapon_Min, 0] = 15 + World.Game.InitialMonsterLevel * 1.7f;
-                if (World.Game.InitialMonsterLevel > 70)
-                    Attributes[GameAttributes.Damage_Weapon_Min, 0] *= 20f;
-                else if (World.Game.InitialMonsterLevel > 60)
-                    Attributes[GameAttributes.Damage_Weapon_Min, 0] *= 14f;
-                Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 15;
-            }
 
             Attributes[GameAttributes.ItemStackQuantityLo] = 1;
             if (seed == -1)
@@ -351,7 +342,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         {
             if (definition.WeaponDamageMin > 0)
             {
-                Attributes[GameAttributes.Attacks_Per_Second_Item] += definition.AttacksPerSecond;
+                float aps = definition.AttacksPerSecond;
+                if (aps <= 0f && ItemGenerator.Items.TryGetValue(definition.SNOBaseItem, out var baseW) && baseW.AttacksPerSecond > 0f)
+                    aps = baseW.AttacksPerSecond;
+                if (aps <= 0f)
+                    aps = IsHandXbow(ItemType) ? 1.6f : IsBow(ItemType) ? (Is2H(ItemType) ? 1.4f : 1.6f) : (Is2H(ItemType) ? 1.15f : 1.4f);
+
+                Attributes[GameAttributes.Attacks_Per_Second_Item] += aps;
                 Attributes[GameAttributes.Attacks_Per_Second_Item_Percent] = 0;
                 Attributes[GameAttributes.Attacks_Per_Second_Item_Bonus] = 0;
                 Attributes[GameAttributes.Damage_Weapon_Min, 0] += definition.WeaponDamageMin;
@@ -362,9 +359,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             if (definition.Name.Contains("_104"))
                 hash = ItemGenerator.GetItemHash(definition.Name.Substring(0, definition.Name.Length - 4));
 
-            if (UniqueItems.UniqueItemStats.ContainsKey(hash))
+            if (definition.WeaponDamageMin <= 0 && UniqueItems.UniqueItemStats.ContainsKey(hash))
             {
-                Attributes[GameAttributes.Attacks_Per_Second_Item] += UniqueItems.GetDPS(hash);
+                float aps = UniqueItems.GetDPS(hash);
+                if (aps <= 0f && ItemGenerator.Items.TryGetValue(definition.SNOBaseItem, out var baseW) && baseW.AttacksPerSecond > 0f)
+                    aps = baseW.AttacksPerSecond;
+                if (aps <= 0f)
+                    aps = IsHandXbow(ItemType) ? 1.6f : IsBow(ItemType) ? (Is2H(ItemType) ? 1.4f : 1.6f) : (Is2H(ItemType) ? 1.15f : 1.4f);
+                Attributes[GameAttributes.Attacks_Per_Second_Item] += aps;
                 Attributes[GameAttributes.Damage_Weapon_Min, 0] += UniqueItems.GetWeaponDamageMin(hash);
                 Attributes[GameAttributes.Damage_Weapon_Delta, 0] += UniqueItems.GetWeaponDamageDelta(hash);
 
@@ -475,6 +477,32 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                         Math.Abs(scaleCapMin * ratio - Attributes[GameAttributes.Damage_Weapon_Min, 0]);
                     Attributes[GameAttributes.Damage_Weapon_Delta, 0] +=
                         Math.Abs(scaleCapDelta * ratio - Attributes[GameAttributes.Damage_Weapon_Delta, 0]);
+                }
+            }
+
+            // Ethereal weapons ship with tiny level-1 base damage in GameBalance; scale BOTH branches to RoS level-70 baselines.
+            if (definition.Name.Contains("p71_ethereal", StringComparison.OrdinalIgnoreCase) && ItemLevel >= 70 &&
+                Attributes[GameAttributes.Damage_Weapon_Min, 0] < 100f)
+            {
+                if (IsHandXbow(ItemType))
+                {
+                    Attributes[GameAttributes.Damage_Weapon_Min, 0] = 652f;
+                    Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 1176f;
+                }
+                else if (IsBow(ItemType) && Is2H(ItemType))
+                {
+                    Attributes[GameAttributes.Damage_Weapon_Min, 0] = 740f;
+                    Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 1320f;
+                }
+                else if (Is2H(ItemType))
+                {
+                    Attributes[GameAttributes.Damage_Weapon_Min, 0] = 1480f;
+                    Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 1150f;
+                }
+                else
+                {
+                    Attributes[GameAttributes.Damage_Weapon_Min, 0] = 720f;
+                    Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 980f;
                 }
             }
         }
@@ -883,6 +911,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         public void Drop(Player owner, Vector3D position)
         {
             Owner = owner;
+            if (Attributes[GameAttributes.Item_Quality_Level] >= 9 || Attributes[GameAttributes.Ancient_Rank] > 0)
+                Attributes[GameAttributes.MinimapActive] = true;
             EnterWorld(position);
         }
 
@@ -1075,6 +1105,57 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     Attributes.SendChangedMessage(player.InGameClient);
                 }
 
+                return;
+            }
+
+            if (ItemDefinition.Name.Contains("hellforge", StringComparison.OrdinalIgnoreCase))
+            {
+                if (target == null || !target.ItemDefinition.Name.Contains("p72_soulshard", StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                int rank = target.Attributes[GameAttributes.Jewel_Rank];
+                if (rank >= 3)
+                    return;
+
+                target.Attributes[GameAttributes.Jewel_Rank] = rank + 1;
+                // Grant an additional Soul Shard affix roll for the newly unlocked rank (1..3).
+                var prevOwner = AffixGenerator.OwnerClass;
+                AffixGenerator.OwnerClass = player.Toon.Class;
+                try { AffixGenerator.Generate(target, 1); }
+                finally { AffixGenerator.OwnerClass = prevOwner; }
+                target.Attributes.BroadcastChangedIfRevealed();
+                player.Attributes[GameAttributes.Soul_shards_unlocked] = true;
+                player.Attributes.BroadcastChangedIfRevealed();
+
+                if (Attributes[GameAttributes.ItemStackQuantityLo] <= 1)
+                    player.Inventory.DestroyInventoryItem(this);
+                else
+                {
+                    UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]);
+                    Attributes.SendChangedMessage(player.InGameClient);
+                }
+                return;
+            }
+
+            if (SNO == ActorSno._p74_consumable_sanctify_legendary_item)
+            {
+                if (target == null || target.Attributes[GameAttributes.Item_Quality_Level] < 9 || target.Attributes[GameAttributes.Item_was_sanctified])
+                    return;
+
+                // Sanctify upgrades a legendary/set item to Primal quality (rerolling affixes to perfect max) and marks Item_was_sanctified.
+                AffixGenerator.UpgradeToPrimal(target);
+                target.Attributes[GameAttributes.Item_was_sanctified] = true;
+                target.Attributes.BroadcastChangedIfRevealed();
+                player.Attributes[GameAttributes.Sanctified_items_unlocked] = true;
+                player.Attributes.BroadcastChangedIfRevealed();
+
+                if (Attributes[GameAttributes.ItemStackQuantityLo] <= 1)
+                    player.Inventory.DestroyInventoryItem(this);
+                else
+                {
+                    UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]);
+                    Attributes.SendChangedMessage(player.InGameClient);
+                }
                 return;
             }
 

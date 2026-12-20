@@ -946,11 +946,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					Item itemOffHand = _equipment.GetEquipment(EquipmentSlotId.Off_Hand);
 					if (itemOffHand != null)
 					{
-						if (Item.IsQuiver(itemOffHand.ItemType) && (item.Attributes[GameAttributes.Bow] > 0 || _owner.Attributes[GameAttributes.Crossbow] > 0))
+						if (Item.IsQuiver(itemOffHand.ItemType) && (Item.IsBow(type) || Item.IsHandXbow(type)))
 							return true;
 
 						if (Item.IsShield(itemOffHand.ItemType) && _owner.Attributes[GameAttributes.Allow_2H_And_Shield])
-							if (!Item.IsBow(type) && (_owner.Attributes[GameAttributes.Crossbow] <= 0))
+							if (!Item.IsBow(type))
 								return true;
 
 						_equipment.UnequipItem(itemOffHand);
@@ -986,7 +986,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				}
 				else if (Item.IsQuiver(type))
 				{
-					return (_owner.Attributes[GameAttributes.Bow] > 0 || _owner.Attributes[GameAttributes.Crossbow] > 0);
+					if (itemMainHand == null || Item.IsBow(itemMainHand.ItemType) || Item.IsHandXbow(itemMainHand.ItemType))
+						return true;
+					_equipment.UnequipItem(itemMainHand);
+					RemoveItemFromDB(itemMainHand);
+					if (!_inventoryGrid.AddItem(itemMainHand))
+					{
+						_equipment.EquipItem(itemMainHand, (int)EquipmentSlotId.Main_Hand);
+						return false;
+					}
+					AcceptMoveRequest(itemMainHand);
+					return true;
 				}
 				else if (Item.IsShield(type) && _owner.Attributes[GameAttributes.Allow_2H_And_Shield])
 				{
@@ -1548,7 +1558,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				brimstone = ItemGenerator.Cook(_owner, rewardName);
 				if (brimstone != null)
 				{
-					_owner.Toon.GameAccount.CraftItem5++;
+					int ancientRank = item.Attributes[GameAttributes.Ancient_Rank];
+					_owner.Toon.GameAccount.CraftItem5 += ancientRank >= 2 ? 15 : ancientRank == 1 ? 3 : 1;
+					if (ancientRank >= 2)
+						_owner.Toon.GameAccount.PrimordialAshes += 55;
 					haveBrimstone = true;
 				}
 			}
@@ -2383,7 +2396,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				D3.Items.CurrencyData.CreateBuilder().SetId(13).SetCount(hc ? db.HardHeartofFright : db.HeartofFright).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(14).SetCount(hc ? db.HardVialofPutridness : db.VialofPutridness).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(15).SetCount(hc ? db.HardIdolofTerror : db.IdolofTerror).Build(),
-				D3.Items.CurrencyData.CreateBuilder().SetId(16).SetCount(hc ? db.HardLeorikKey : db.LeorikKey).Build()
+				D3.Items.CurrencyData.CreateBuilder().SetId(16).SetCount(hc ? db.HardLeorikKey : db.LeorikKey).Build(),
+				D3.Items.CurrencyData.CreateBuilder().SetId(21).SetCount(hc ? db.HardPrimordialAshes : db.PrimordialAshes).Build()
 			};
 
 			foreach (var consumable in consumables)

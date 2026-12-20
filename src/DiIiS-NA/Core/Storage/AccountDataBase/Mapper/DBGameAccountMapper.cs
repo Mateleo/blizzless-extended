@@ -51,6 +51,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.ChallengeTried).Not.Nullable().Default("0");
 			Map(e => e.AltarNodes).Not.Nullable().Default("0");
 			Map(e => e.HardAltarNodes).Not.Nullable().Default("0");
+			Map(e => e.PrimordialAshes).Not.Nullable().Default("0");
+			Map(e => e.HardPrimordialAshes).Not.Nullable().Default("0");
 			Map(e => e.PvPTotalKilled).CustomType<PostgresUserType>();
 			Map(e => e.HardPvPTotalKilled).CustomType<PostgresUserType>();
 			Map(e => e.PvPTotalWins).CustomType<PostgresUserType>();

@@ -211,6 +211,26 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					}
 					if (older == null)
 					{
+						// Ethereal weapons (and any other weapon without an older entry) use their own or base item's 2.8.0 damage fields.
+						var src = definition.WeaponDamageMin > 0
+							? definition
+							: (Items.TryGetValue(definition.SNOBaseItem, out var baseWeapon) && baseWeapon.WeaponDamageMin > 0 ? baseWeapon : null);
+						if (src != null)
+						{
+							float minDmg = src.WeaponDamageMin;
+							float maxDmg = src.WeaponDamageMin + src.WeaponDamageDelta;
+							float aps = src.AttacksPerSecond > 0 ? src.AttacksPerSecond : 1.0f;
+							UniqueItems.UniqueItemStats[definition.Hash] = new UniqueItems.UniqueItemLayout
+							{
+								Armor = new List<float> { 0f },
+								WeaponDamageMin = new List<float> { minDmg },
+								WeaponDamageMax = new List<float> { maxDmg },
+								// UniqueItemLayout.DPS stores AttacksPerSecond in DiIiS (Item.ApplyWeaponSpecificOptions adds it to Attacks_Per_Second_Item).
+								DPS = new List<float> { aps }
+							};
+							weapons++;
+							continue;
+						}
 						noStats.Add(definition.Name);
 						continue;
 					}
@@ -647,7 +667,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		public static Item GenerateRandomEquip(ActorSystem.Actor owner, int level, int minQuality = 1,
 			int maxQuality = -1, ItemTypeTable type = null, ToonClass ownerClass = ToonClass.Unknown,
-			bool crafted = false, bool canBeUnidentified = true, bool torment = true)
+			bool crafted = false, bool canBeUnidentified = true, bool torment = true, double? ancientChance = null)
 		{
 			if (level < 0) level = owner.Attributes[GameAttributes.Level];
 			int quality = minQuality;
@@ -656,10 +676,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 			if (quality > 8)
 				return CreateLegendary(owner, PickByDropWeight(LegendaryPool(level, type, ownerClass, (owner as Player)?.Toon.IsHardcore ?? false, torment: torment)),
-					level, ownerClass, quality, crafted, canBeUnidentified, torment);
+					level, ownerClass, quality, crafted, canBeUnidentified, torment, ancientChance);
 
 			var minLevel = level >= 70 ? 70 : Math.Max(Math.Min(level - 3, 60), 1);
-			var maxLevel = Math.Min(level + 3, 73);
+			var maxLevel = level >= 70 ? 73 : Math.Clamp(level, 1, 70);
 			var pool = EquipPool(minLevel, maxLevel, type, quality, ownerClass);
 			while (pool.Count == 0 && maxLevel < 73)
 			{
@@ -701,7 +721,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		}
 
 		private static Item CreateLegendary(ActorSystem.Actor owner, ItemTable legaDefinition, int level, ToonClass ownerClass,
-			int quality, bool crafted = false, bool canBeUnidentified = true, bool torment = true)
+			int quality, bool crafted = false, bool canBeUnidentified = true, bool torment = true, double? ancientChance = null)
 		{
 			if (legaDefinition == null)
 				return null;
@@ -712,10 +732,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			for (int i = 0; i < 6; i++)
 				legaDefinition.MaxAffixLevel[i] = level;
 			var oldRank = AffixGenerator.ForcedAncientRank;
-			if (!torment) AffixGenerator.ForcedAncientRank = 0;
+			if (!torment && oldRank == null) AffixGenerator.ForcedAncientRank = 0;
 			try
 			{
-				return CreateItemForClass(owner, legaDefinition, ownerClass, quality, crafted, canBeUnidentified);
+				return CreateItemForClass(owner, legaDefinition, ownerClass, quality, crafted, canBeUnidentified, ancientChance);
 			}
 			finally
 			{
@@ -734,7 +754,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					&& DropsFor(def, ownerClass)
 					&& (torment || (def.Flags & TormentOnlyItemFlag) == 0)
 					&& (hardcore || (def.Flags & HardcoreOnlyItemFlag) == 0)
-					&& (def.Flags & SeasonThemeItemFlag) == 0
+					&& ((def.Flags & SeasonThemeItemFlag) == 0 || GameSystem.SeasonThemes.AllowsSeasonThemeItem(def.Name))
 				).ToList();
 
 		private static readonly ToonClass[] PlayableClasses =
@@ -786,16 +806,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		};
 
 		public static Item CreateItemForClass(ActorSystem.Actor owner, ItemTable definition, ToonClass ownerClass,
-			int forceQuality = -1, bool crafted = false, bool canBeUnidentified = true)
+			int forceQuality = -1, bool crafted = false, bool canBeUnidentified = true, double? ancientChance = null)
 		{
+			var prevOwner = AffixGenerator.OwnerClass;
+			var prevPrimals = AffixGenerator.PrimalsUnlocked;
+			var prevAncientChance = AffixGenerator.AncientChanceOverride;
 			AffixGenerator.OwnerClass = ownerClass == ToonClass.Unknown ? null : ownerClass;
+			AffixGenerator.PrimalsUnlocked = owner is Player p && p.Toon.DbToon.HighestSoloRift >= 70;
+			AffixGenerator.AncientChanceOverride = ancientChance;
 			try
 			{
 				return CreateItem(owner, definition, forceQuality, crafted, canBeUnidentified: canBeUnidentified);
 			}
 			finally
 			{
-				AffixGenerator.OwnerClass = null;
+				AffixGenerator.OwnerClass = prevOwner;
+				AffixGenerator.PrimalsUnlocked = prevPrimals;
+				AffixGenerator.AncientChanceOverride = prevAncientChance;
 			}
 		}
 
@@ -1025,8 +1052,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 			if (item == null)
 			{
+				// Live Kadala distribution: ~10% legendary, ~70% rare (qualities 6–8), ~20% magic (qualities 3–5).
 				var type = RandomHelper.RandomItem(usable);
-				item = GenerateRandomEquip(player, level, RandomHelper.Next(3, 9), type: type, ownerClass: ClassFor(toonClass, type));
+				int quality = RandomHelper.NextDouble() < (7.0 / 9.0)
+					? RandomHelper.Next(6, 9) // rare
+					: RandomHelper.Next(3, 6); // magic
+				item = GenerateRandomEquip(player, level, quality, type: type, ownerClass: ClassFor(toonClass, type));
 			}
 			if (item != null && canBeUnidentified)
 				RandomSetUnidentified(item);
