@@ -38,12 +38,16 @@ internal static class ActOneConversationChecks
             $"two heroes in New Tristram at The Fallen Star, step 42 ({s.Game.CurrentQuest}/{s.Game.CurrentStep})");
         if (!ok) return false;
 
+        // The checks put heroes beside NPCs, perhaps where no one can walk: they walk on from where they came in.
+        var arrival = s.Bots.ToDictionary(b => b, b => new Vector3D(b.Player.Position));
         ok &= OutdoorVillager(s);
         ok &= Guard(s);
         ok &= Menus(s, "New Tristram", 6);
 
+        foreach (var (bot, position) in arrival) bot.Player.Teleport(position);
         var travel = ActOneFallen.Travel(s, WorldSno.trout_tristram_inn);
         if (!Scenarios.Expect(travel == null, $"both heroes enter the inn{(travel == null ? "" : $": {travel}")}")) return false;
+        var entrance = new Vector3D(s.Bot0.Player.Position);
         ok &= InnVillager(s);
         ok &= Gossips(s, 84538, 131694, "a patron");
         ok &= Gossips(s, 4799, 79549, "a patron");
@@ -52,6 +56,7 @@ internal static class ActOneConversationChecks
 
         var leah = s.Bot0.Player.World.GetActorBySNO(ActorSno._leah) as InteractiveNPC;
         ok &= Scenarios.Expect(leah != null && s.Bots.All(b => Icon(leah, b) == 2), "Leah wears the quest icon for both heroes");
+        s.Bot0.Player.Teleport(entrance);
         var failure = ActOneFallen.Talk(s, ActorSno._leah, 151123, 75);
         return ok & Scenarios.Expect(failure == null, $"clicking Leah starts her quest conversation{(failure == null ? "" : $": {failure}")}");
     }
@@ -181,7 +186,6 @@ internal static class ActOneConversationChecks
         var rumford = s.Bot0.Player.World.GetActorsBySNO(ActorSno._captainrumfoord).OfType<InteractiveNPC>().FirstOrDefault(n => n.Visible && !n.Hidden);
         if (!Scenarios.Expect(rumford != null && Icon(rumford, s.Bot0) == 2 && rumford.ImportantConversationSNO == 198503, $"Captain Rumford wears the quest icon for 198503 ({rumford?.ImportantConversationSNO})"))
             return false;
-        s.Bot0.Player.Teleport(Beside(rumford, 5f));
         var failure = ActOneFallen.Talk(s, ActorSno._captainrumfoord, 198503, 60);
         ok &= Scenarios.Expect(failure == null, $"clicking him starts it and the quest goes on{(failure == null ? "" : $": {failure}")}");
         ok &= Scenarios.Expect(s.WaitUntil(() => Icon(rumford, s.Bot0) != 2, Wait), $"his quest icon goes away ({Icon(rumford, s.Bot0)})");
