@@ -27,13 +27,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			//	this.SetVisible(false);
 		}
 
-		protected override void ReadTags()
-		{
-			if (!Tags.ContainsKey(MarkerKeys.ConversationList))
-				Tags.Add(MarkerKeys.ConversationList, new TagMapEntry(MarkerKeys.ConversationList.ID, 108832, 2));
-
-			base.ReadTags();
-		}
 		public override void OnPlayerApproaching(Player player)
 		{
 			try

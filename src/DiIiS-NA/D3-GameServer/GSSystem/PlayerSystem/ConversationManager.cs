@@ -56,6 +56,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private int LineIndex = 0; // index within the RootTreeNodes, conversation progress
 		private Player player;
 		private ConversationManager manager;
+		private readonly ActorSystem.Actor speakerOverride;
 		private int currentUniqueLineID; // id used to identify the current line clientside
 		private int startTick = 0; // start tick of the current line. used to determine, when to start the next line
 		private ConversationTreeNode currentLineNode = null;
@@ -79,7 +80,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		}
 
 		// This returns the dynamicID of other conversation partners. The client uses its position to identify where you can hear the conversation.
-		// This implementation relies on there beeing exactly one actor with a given sno in the world!!
+		// Started from an NPC, that NPC speaks; otherwise the nearest actor with the speaker's sno does.
 		// TODO add actor identification for Followers
 		private ActorSystem.Actor GetSpeaker(Speaker speaker)
 		{
@@ -96,6 +97,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				case Speaker.Player:
 					return player;
 				case Speaker.PrimaryNPC:
+					if (speakerOverride != null && speakerOverride.World == player.World && speakerOverride.SNO == (ActorSno)asset.SNOPrimaryNpc)
+						return speakerOverride;
 					return GetActorBySNO((ActorSno)asset.SNOPrimaryNpc);
 				case Speaker.EnchantressFollower:
 				case Speaker.ScoundrelFollower:
@@ -107,12 +110,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return null;
 		}
 
+		/// <summary>The nearest actor with that sno the player can see, or null.</summary>
+		private ActorSystem.Actor SearchFunc(ActorSno sno) => player.World.Actors.Values
+			.Where(actor => actor.SNO == sno && actor.IsRevealedToPlayer(player))
+			.OrderBy((actor) => PowerMath.Distance2D(actor.Position, player.Position)).FirstOrDefault();
+
+		/// <summary>The id of another NPC in the conversation, or 0xFFFFFFFF when it isn't around.</summary>
+		private uint AltNpcId(int sno) =>
+			sno > 0 && SearchFunc((ActorSno)sno) is { } npc ? npc.DynamicID(player) : 0xFFFFFFFF;
+
 		private ActorSystem.Actor GetActorBySNO(ActorSno sno)
 		{
-			ActorSystem.Actor SearchFunc(ActorSno a) => player.World.Actors.Values
-				.Where(actor => actor.SNO == a && actor.IsRevealedToPlayer(player))
-				.OrderBy((actor) => PowerMath.Distance2D(actor.Position, player.Position)).FirstOrDefault();
-
 			//if (sno == 121208)
 			//	sno = 4580; //hack
 			var result = SearchFunc(sno);
@@ -158,8 +166,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		/// <param name="snoConversation">sno of the asset to wrap</param>
 		/// <param name="player">player that receives messages</param>
 		/// <param name="manager">the quest manager that provides ids</param>
-		public Conversation(int snoConversation, Player player, ConversationManager manager)
+		/// <param name="speakerOverride">the NPC the player talks to: it speaks the primary NPC's lines</param>
+		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null)
 		{
+			this.speakerOverride = speakerOverride;
 			SNOId = snoConversation;
 			this.player = player;
 			this.manager = manager;
@@ -228,7 +238,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							var speaker1 = GetSpeaker(currentLineNode.LineSpeaker);
 							var speaker2 = GetSpeaker(currentLineNode.SpeakerTarget);
 
-							if (!(speaker1 is Player) && speaker2.Position != speaker1.Position) //prevent spinning bug
+							if (speaker1 != null && speaker2 != null && !(speaker1 is Player) && speaker2.Position != speaker1.Position) //prevent spinning bug
 							{
 								Vector3D translation = speaker2.Position - speaker1.Position;
 								Vector2F flatTranslation = new Vector2F(translation.X, translation.Y);
@@ -549,8 +559,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			currentUniqueLineID = manager.GetNextUniqueLineID();
 
-			if (!GetSpeaker(currentLineNode.LineSpeaker).IsRevealedToPlayer(player))
-				GetSpeaker(currentLineNode.LineSpeaker).Reveal(player);
+			var speaker = GetSpeaker(currentLineNode.LineSpeaker);
+			if (speaker == null)
+			{
+				// Nobody to say it (a follower who isn't here): on to the next line with the next update.
+				Logger.Debug("Conversation {0}: no {1} to say line {2}.", SNOId, currentLineNode.LineSpeaker, currentLineNode.LineID);
+				currentLineNode = null;
+				endTick = Math.Max(1, player.World.Game.TickCounter);
+				return;
+			}
+			if (!speaker.IsRevealedToPlayer(player))
+				speaker.Reveal(player);
 
 			var duration = GetDuration();
 			startTick = player.World.Game.TickCounter;
@@ -559,15 +578,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			// TODO Actor id should be CurrentSpeaker.DynamicID not PrimaryNPC.ActorID. This is a workaround because no audio for the player is playing otherwise
 			player.InGameClient.SendMessage(new PlayConvLineMessage()
 			{
-				ActorID = GetSpeaker(currentLineNode.LineSpeaker)
-					.DynamicID(player), // GetActorBySNO(asset.SNOPrimaryNpc).DynamicID,
+				ActorID = speaker.DynamicID(player), // GetActorBySNO(asset.SNOPrimaryNpc).DynamicID,
 				Field1 = new[]
 				{
 					player.DynamicID(player),
 					asset.SNOPrimaryNpc != -1
-						? GetActorBySNO((ActorSno)asset.SNOPrimaryNpc).DynamicID(player)
+						? GetSpeaker(Speaker.PrimaryNPC)?.DynamicID(player) ?? 0xFFFFFFFF
 						: 0xFFFFFFFF,
-					0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF
+					AltNpcId(asset.SNOAltNpc1), AltNpcId(asset.SNOAltNpc2), AltNpcId(asset.SNOAltNpc3), AltNpcId(asset.SNOAltNpc4),
+					0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF
 				},
 
 				PlayLineParams = new PlayLineParams()
@@ -575,7 +594,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					SNOConversation = asset.Header.SNOId,
 					SpeakingPlayerIndex = player.PlayerIndex, // the hero whose portrait and voice play the line (Field1[0])
 					Zoom = false,
-					FirstLine = true,
+					FirstLine = lineIndex == 0,
 					Hostiile = false,
 					PlayerInitiated = true,
 					LineID = currentLineNode.LineID,
@@ -586,7 +605,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					TextClass = currentLineNode.LineSpeaker == Speaker.Player
 						? (GameBalance.Class)player.Toon.VoiceClassId
 						: GameBalance.Class.None,
-					SNOSpeakerActor = (int)GetSpeaker(currentLineNode.LineSpeaker).SNO,
+					SNOSpeakerActor = (int)speaker.SNO,
 					LineFlags = 0x00000000,
 					AnimationTag = currentLineNode.AnimationTag,
 					Duration = duration,
@@ -646,6 +665,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			this.player = player;
 		}
 
+		/// <summary>Whether the player is in this conversation.</summary>
+		public bool IsOpen(int snoConversation) => openConversations.ContainsKey(snoConversation);
+
 		/// <summary>
 		/// Stops all conversations
 		/// </summary>
@@ -661,13 +683,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (openConversations.TryGetValue(snoConversation, out var conversation)) conversation.Stop();
 		}
 
-		public bool IsPlaying(int snoConversation) => openConversations.ContainsKey(snoConversation);
-
 		/// <summary>
 		/// Starts and plays a conversation
 		/// </summary>
 		/// <param name="snoConversation">SnoID of the conversation</param>
-		public void StartConversation(int snoConversation)
+		/// <param name="speakerOverride">the NPC the player talks to, when there can be several with its sno</param>
+		public void StartConversation(int snoConversation, ActorSystem.Actor speakerOverride = null)
 		{
 			if (!MPQStorage.Data.Assets[SNOGroup.Conversation].ContainsKey(snoConversation))
 			{
@@ -681,7 +702,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 #if DEBUG
 					Logger.Warn("Conversation started: {0}", snoConversation);
 #endif
-					Conversation newConversation = new Conversation(snoConversation, player, this);
+					Conversation newConversation = new Conversation(snoConversation, player, this, speakerOverride);
 					newConversation.Start();
 					newConversation.ConversationEnded += new EventHandler(ConversationEnded);
 
@@ -845,9 +866,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						var npc =
 							player.World.GetActorBySNO(ActorSno._x1_npc_westmarch_introguy) as
 								ActorSystem.InteractiveNPC;
-						npc.Conversations.Clear();
-						npc.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-						npc.Attributes.BroadcastChangedIfRevealed();
+						npc?.WithdrawConversations();
 						break;
 
 					#endregion

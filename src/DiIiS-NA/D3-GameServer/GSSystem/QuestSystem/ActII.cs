@@ -123,8 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					// Step 61 hid her when she became a follower; with the follower gone nobody could talk to her.
 					EnchNPC.Hidden = false;
 					EnchNPC.SetVisible(true);
-					EnchNPC.Conversations.Clear();
-					EnchNPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(85832));
+					EnchNPC.OfferConversation(85832);
 					ListenConversation(85832, new Advance());
 				})
 			});
@@ -154,8 +153,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					AddFollower(world, ActorSno._enchantressnpc);
 					//ListenProximity(164195, new LaunchConversation(164197));
 					var Leader = (world.GetActorBySNO(ActorSno._caldeumguard_cleaver_a_jarulf) as InteractiveNPC);
-					Leader.Conversations.Clear();
-					Leader.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(164197));
+					Leader.OfferConversation(164197);
 					ListenConversation(164197, new Advance());
 				})
 			});
@@ -171,7 +169,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					DestroyFollower(ActorSno._enchantressnpc);
 					AddFollower(world, ActorSno._enchantressnpc);
 					var Leader = (world.GetActorBySNO(ActorSno._caldeumguard_cleaver_a_jarulf) as InteractiveNPC);
-					Leader.Conversations.Clear();
+					Leader.WithdrawConversations();
 					ListenProximity(ActorSno._caldeumtortured_poor_male_a_ritualvictim, new CompleteObjective(0));
 					ListenProximity(ActorSno._caldeumtortured_poor_male_a, new CompleteObjective(1));
 				})
@@ -1493,10 +1491,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var NPC = actor as InteractiveNPC;
 			if (NPC != null)
 			{ 
-				NPC.Conversations.Clear();
-				NPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(conversation));
-				NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-				NPC.Attributes.BroadcastChangedIfRevealed(); 
+				NPC.OfferConversation(conversation);
 
 			}
 			else if (actor != null)
@@ -1505,10 +1500,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (N is InteractiveNPC)
 					{
 						NPC = N as InteractiveNPC;
-						NPC.Conversations.Clear();
-						NPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(conversation));
-						NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-						NPC.Attributes.BroadcastChangedIfRevealed();
+						NPC.OfferConversation(conversation);
 					} 
 			}
 			else
@@ -1519,9 +1511,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			if (actor is InteractiveNPC npc)
 			{
-				npc.Conversations.Clear();
-				npc.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-				npc.Attributes.BroadcastChangedIfRevealed();
+				npc.WithdrawConversations();
 			}
 		}
 

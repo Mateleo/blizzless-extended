@@ -3,6 +3,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -20,20 +21,34 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 
 	public class ConversationInteraction : IInteraction
 	{
-		private static readonly Logger Logger = new Logger("ConversationInteraction");
+		public readonly int ConversationSNO;
 
-		public int ConversationSNO;
-		public bool Read;
+		private readonly ConcurrentDictionary<ulong, int> _plays = new();
 
-		public ConversationInteraction(int conversationSNO, bool forceactive = true)
+		public ConversationInteraction(int conversationSNO)
 		{
 			ConversationSNO = conversationSNO;
-			Read = false; // Should read from players saved data /fasbat
-			var Data = (DiIiS_NA.Core.MPQ.FileFormats.Conversation)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[Core.Types.SNO.SNOGroup.Conversation][conversationSNO].Data;
-
-			if (Data.ConversationType == DiIiS_NA.Core.MPQ.FileFormats.ConversationTypes.GlobalFloat && forceactive)
-				Read = true;
+			Conversation = ConversationMetadata.Get(conversationSNO);
 		}
+
+		/// <summary>The conversation's asset, null when the game has none with that id.</summary>
+		public DiIiS_NA.Core.MPQ.FileFormats.Conversation Conversation { get; }
+
+		/// <summary>The NPC's conversation list offers it; otherwise a quest script put it there.</summary>
+		internal bool FromList { get; init; }
+
+		/// <summary>The current quest step has waited for this conversation.</summary>
+		internal bool WasQuestTrigger { get; set; }
+
+		/// <summary>Whether any hero has heard it from this NPC.</summary>
+		public bool Read => !_plays.IsEmpty;
+
+		/// <summary>How many times the hero has heard it from this NPC.</summary>
+		public int PlaysFor(Player player) => player != null && _plays.TryGetValue(player.HeroKey, out var plays) ? plays : 0;
+
+		public bool IsReadBy(Player player) => PlaysFor(player) > 0;
+
+		public void MarkAsRead(Player player) => _plays.AddOrUpdate(player.HeroKey, 1, (_, plays) => plays + 1);
 
 		public NPCInteraction AsNPCInteraction(InteractiveNPC npc, Player player)
 		{
@@ -42,14 +57,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 				Type = NPCInteractionType.Conversation,
 				ConversationSNO = ConversationSNO,
 				Field2 = -1,
-				State = (Read ? NPCInteractionState.Used : NPCInteractionState.New),
+				State = IsReadBy(player) ? NPCInteractionState.Used : NPCInteractionState.New,
 			};
-		}
-
-		public void MarkAsRead() // Just a hack to show functionality /fasbat
-		{
-			//Logger.Debug(" (Mark as Read) ConversationSNO {0} is marked as Read ", ConversationSNO);
-			Read = true;
 		}
 	}
 

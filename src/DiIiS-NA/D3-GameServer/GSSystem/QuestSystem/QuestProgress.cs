@@ -405,11 +405,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var NPC = actor as InteractiveNPC;
 			if (NPC != null)
 			{
-				NPC.Conversations.Clear();
-				NPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(conversation));
-				NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-				NPC.Attributes.BroadcastChangedIfRevealed();
-				NPC.ForceConversationSNO = conversation;
+				NPC.OfferConversation(conversation, force: true);
 			}
 			else if (actor != null)
 			{
@@ -417,11 +413,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (N is InteractiveNPC)
 					{
 						NPC = N as InteractiveNPC;
-						NPC.Conversations.Clear();
-						NPC.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(conversation));
-						NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-						NPC.Attributes.BroadcastChangedIfRevealed();
-						NPC.ForceConversationSNO = conversation;
+						NPC.OfferConversation(conversation, force: true);
 					}
 			}
 		}
@@ -433,9 +425,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var NPC = actor as InteractiveNPC;
 			if (NPC != null)
 			{
-				NPC.Conversations.Clear();
-				NPC.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-				NPC.Attributes.BroadcastChangedIfRevealed();
+				NPC.WithdrawConversations();
 			}
 		}
 	}

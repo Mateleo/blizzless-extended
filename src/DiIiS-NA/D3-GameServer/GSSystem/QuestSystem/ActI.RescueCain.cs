@@ -248,7 +248,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				return;
 			}
 
-			bool Said(int conversation) => Game.Players.Values.All(player => !player.Conversations.IsPlaying(conversation));
+			bool Said(int conversation) => Game.Players.Values.All(player => !player.Conversations.IsOpen(conversation));
 
 			_gardenScene = Game.Play(new SceneScript(town, () => IsRescuing(19), () =>
 				{

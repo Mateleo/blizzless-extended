@@ -515,9 +515,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var world = Game.GetWorld(WorldSno.trout_town);
                     ActiveArrow(world, ActorSno._pt_blacksmith_nonvendor);
                     var Cain = world.GetActorBySNO(ActorSno._cain, true) as ActorSystem.InteractiveNPC;
-                    Cain.Conversations.Clear();
-                    Cain.Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-                    Cain.Attributes.BroadcastChangedIfRevealed();
+                    Cain.WithdrawConversations();
 
                     ListenConversation(198292, new Advance());
                     
@@ -1744,10 +1742,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var LeahAfterEvent = tristramWorld.SpawnMonster(ActorSno._leah_afterevent31_exit, Leah.Position);
                     
                     //ListenProximity(4580, new LaunchConversation(93337)); //cork
-                    (LeahAfterEvent as ActorSystem.InteractiveNPC).Conversations.Clear();
-                    (LeahAfterEvent as ActorSystem.InteractiveNPC).Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(93337));
-                    (LeahAfterEvent as ActorSystem.InteractiveNPC).Attributes[GameAttributes.Conversation_Icon, 0] = 2;
-                    (LeahAfterEvent as ActorSystem.InteractiveNPC).Attributes.BroadcastChangedIfRevealed();
+                    (LeahAfterEvent as ActorSystem.InteractiveNPC).OfferConversation(93337);
                     ListenConversation(93337, new Advance());
                     Game.CurrentEncounter.Activated = false;
                 }
@@ -1761,8 +1756,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 { //go to Aranea Cave
                     var LeahAfterEvent = Game.GetWorld(WorldSno.trout_town).GetActorBySNO(ActorSno._leah_afterevent31_exit);
-                    (LeahAfterEvent as ActorSystem.InteractiveNPC).Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-                    (LeahAfterEvent as ActorSystem.InteractiveNPC).Attributes.BroadcastChangedIfRevealed();
+                    (LeahAfterEvent as ActorSystem.InteractiveNPC).UpdateConversationIcons();
                     ListenTeleport(78572, new Advance());
                 }
             });
