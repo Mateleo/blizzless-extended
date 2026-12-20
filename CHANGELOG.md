@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.6.2](#patch-162)**: Leah and Deckard Cain follow Act I's story as on live, from the road to the Old Ruins to Cain's rescue and his walk into New Tristram.
 - **[Patch 1.6.1](#patch-161)**: Mystic enchant tooltips show the chosen value, full elemental resistances apply on game join, far Electrified/Molten elites no longer slow down the game, public-game party edge cases and Challenge Hub / Set Dungeon UI polish are fixed, and achievement updates stay thread-safe.
 - **[Patch 1.6.0](#patch-160)**: Set Dungeons (all 28), Challenge Rifts, the Altar of Rites, every remaining 2.8.0 client game message answered (party votes, Mystic property choice, Identify All, dyes, stack split drop, NPC menu travel/pause/trade, Dungeon Finder & Open World reset), plus Reflects Damage, script-only doors, hexmaze layouts and movement-index thread safety.
 - **[Patch 1.5.2](#patch-152)**: Adventure Mode Gardens of Hope tiers and Greater Rift floor numbers fixed, Westmarch gates open, hardcore deaths and social notes saved, season rebirth clears gear, and friend presence stays accurate.
@@ -21,6 +22,10 @@ For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) a
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
 
 ---
+
+# Patch 1.6.2
+
+- Act I's rescue of Deckard Cain plays as on live: one Leah walks and fights at your side to the Old Ruins gate and through your waypoint trips, Captain Daltyn and his Risen attack in Adria's cellar while she goes to her mother's book, the ledge scene with Cain, the collapsing bridge and Leoric's ghost plays in order and can be skipped, and Cain opens the bookshelf passage, walks to the waypoint and takes his place in town. Story characters no longer linger, double up or stay invisible when the quest moves on (#220).
 
 # Patch 1.6.1
 
