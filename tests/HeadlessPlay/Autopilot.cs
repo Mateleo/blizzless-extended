@@ -101,6 +101,7 @@ internal static class Autopilot
 
         public bool Play()
         {
+            s.FastTravelSteps = o.AutoplayFast;
             foreach (var bot in s.Bots)
             {
                 if (o.AutoplayGear) AutoplayGear.Equip(s, bot, o.AutoplayLevel);
@@ -109,7 +110,7 @@ internal static class Autopilot
                 if (bot != s.Bot0) StartFollower(bot);
             }
             Write($"# Autoplay {DateTime.Now:yyyy-MM-dd HH:mm} act {game.CurrentAct}, {s.Bots.Count} bot(s), " +
-                $"assist={(o.AutoplayAssist ? "god" : "none")}, class {s.Bot0.Toon.Class}");
+                $"fast={o.AutoplayFast}, assist={(o.AutoplayAssist ? "god" : "none")}, class {s.Bot0.Toon.Class}");
             var leader = s.Bot0;
             var clock = Stopwatch.StartNew();
             var stepClock = Stopwatch.StartNew();
@@ -186,6 +187,14 @@ internal static class Autopilot
                     lastAction = "watch cutscene";
                     Thread.Sleep(500);
                     continue;
+                }
+                // Let a scripted escort finish before taking the next waypoint.
+                // Some scenes wait for player input, so bound the pause.
+                if (objectives.Any(x => x.Type == ObjectiveType.EnterLevelArea) &&
+                    game.HasActiveScene(leader.Player.World))
+                {
+                    s.WaitUntil(() => !game.HasActiveScene(leader.Player.World), TimeSpan.FromSeconds(12));
+                    if (StepEnded(leader)) continue;
                 }
                 // A player unlocks the waypoints they walk past. One the bot never stepped on can leave it no way back
                 // to that part of a world later (Desolate Sands for the Vault of the Assassin, Caldeum for the sewers).
@@ -319,9 +328,8 @@ internal static class Autopilot
                 try
                 {
                     return game.QuestProgress.QuestTriggers
-                        // A step with several objectives keeps the trigger of one already done (CompleteObjective
-                        // marks itself outplayed): pursuing it again would never move the step.
-                        .Where(t => t.Value.QuestEvent?.GetType().GetField("outplayed")?.GetValue(t.Value.QuestEvent) is not true)
+                        // Re-entering a one-shot scene cannot advance the remaining objective.
+                        .Where(t => t.Value.QuestEvent?.IsConsumed != true)
                         .Select(t => new Objective(t.Value.TriggerType, t.Key, t.Value.Counter, t.Value.Count))
                         .ToList();
                 }

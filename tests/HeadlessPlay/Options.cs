@@ -21,6 +21,7 @@ public sealed class Options
     public bool ActOneFreshHeroes;
     public int AutoplayBots = 1;
     public bool AutoplayAssist = true;
+    public bool AutoplayFast;
     public bool AutoplayGear;
     public string AutoplayReport;
     public int AutoplayUntil;
@@ -55,6 +56,7 @@ public sealed class Options
                 case "--act1-fresh-heroes": o.ActOneFreshHeroes = true; break;
                 case "--autoplay-bots": o.AutoplayBots = int.Parse(Next()); break;
                 case "--autoplay-no-assist": o.AutoplayAssist = false; break;
+                case "--autoplay-fast": o.AutoplayFast = true; break;
                 case "--autoplay-gear": o.AutoplayGear = true; break;
                 case "--autoplay-report": o.AutoplayReport = Path.GetFullPath(Next()); break;
                 case "--autoplay-until": o.AutoplayUntil = int.Parse(Next()); break;
@@ -89,5 +91,5 @@ public sealed class Options
         "                    [--fresh] [--class Barbarian] [--act 0|100|200|300|400] [--difficulty 0] [--bots 2] [--campaign-trace <file.jsonl>] [-v]\n" +
         "                    [--act1-quest <SNO>] [--act1-step <ID>] [--act1-report <file>] [--act1-fresh-heroes]\n" +
         "                    [--autoplay-bots 1] [--autoplay-until <quest SNO>] [--autoplay-report <file>] [--autoplay-stall 150]\n" +
-        "                    [--autoplay-minutes 120] [--autoplay-quest <SNO> --autoplay-step <ID>] [--autoplay-no-assist] [--autoplay-gear] [scenario ...]   scenarios: " + string.Join(", ", HeadlessPlay.Scenarios.Names));
+        "                    [--autoplay-minutes 120] [--autoplay-quest <SNO> --autoplay-step <ID>] [--autoplay-no-assist] [--autoplay-gear] [--autoplay-fast] [scenario ...]   scenarios: " + string.Join(", ", HeadlessPlay.Scenarios.Names));
 }

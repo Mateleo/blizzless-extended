@@ -92,6 +92,7 @@ public sealed class Session : IDisposable
     public readonly Options Options;
     public readonly Game Game;
     public readonly List<Bot> Bots = new();
+    internal bool FastTravelSteps { get; set; }
     public Bot Bot0 => Bots[0];
 
     readonly CancellationTokenSource stopTrace = new();

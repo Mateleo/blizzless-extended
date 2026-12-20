@@ -398,6 +398,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			ConversationSNOId = conversationSNOId;
 		}
 
+		// One-shot triggers can remain registered until a later objective advances the step.
+		public virtual bool IsConsumed => false;
+
 		public abstract void Execute(World world);
 
 		public static void AddQuestConversation(Actor actor, int conversation)

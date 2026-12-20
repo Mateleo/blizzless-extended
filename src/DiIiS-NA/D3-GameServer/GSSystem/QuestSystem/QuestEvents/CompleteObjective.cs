@@ -9,7 +9,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 	class CompleteObjective : QuestEvent
 	{
 		private int objectiveId = 0;
-		public bool outplayed = false;
+		private bool outplayed;
+		public override bool IsConsumed => outplayed;
 
 		public CompleteObjective(int objId)
 			: base(0)

@@ -701,6 +701,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return scene;
 		}
 
+		public bool HasActiveScene(World world)
+		{
+			lock (UpdateLock) return _scenes.Exists(scene => !scene.Finished && scene.World == world);
+		}
+
 		public int? LastCinematicSkipTick { get; private set; }
 
 		/// <summary>Ends the cinematic playing in this world, for everyone who watches it; false when there is none.</summary>

@@ -85,8 +85,21 @@ internal static class CampaignNavigation
             failure = $"no walkable route after checking {visited} cells (closest: {closest:0.0} units)";
             return false;
         }
-        foreach (var point in path)
+        for (var i = 0; i < path.Count; i++)
         {
+            // Combine up to four validated cells on a straight stretch. Keep turns,
+            // approaches, changes of elevation and follower pacing at normal resolution.
+            if (session.FastTravelSteps && player.Followers.Count == 0 && i > 0)
+            {
+                var end = Math.Min(i + 3, path.Count - 4);
+                var from = path[i - 1];
+                var dx = path[i].X - from.X;
+                var dy = path[i].Y - from.Y;
+                while (i < end && path[i + 1].X - path[i].X == dx && path[i + 1].Y - path[i].Y == dy &&
+                       Math.Abs(path[i + 1].Z - from.Z) < 0.5f && Math.Abs(path[i].Z - from.Z) < 0.5f)
+                    i++;
+            }
+            var point = path[i];
             if (!bot.Client.Connected || bot.Player.World != world || bot.Player.Dead)
             {
                 failure = $"bot left the world or died during the walk (connected={bot.Client.Connected}, " +

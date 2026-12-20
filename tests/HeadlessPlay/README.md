@@ -129,6 +129,28 @@ This does not reset the harness database or affect the other scenarios.
 
 ## Autoplay
 
+### Solo Act I with compact output
+
+From the repository root, use a new results directory, an unused game port and
+a dedicated test database. The database is retained after the run.
+
+```sh
+tests/HeadlessPlay/solo-act1.sh /tmp/solo-01 --publish publish --game ../game --db diiis_solo01 --port 21925
+```
+
+This starts a single assisted hero at The Fallen Star and plays through the Act II
+handoff (80322). Assistance grants invulnerability and boosted damage. The runner
+keeps detailed logs and a per-hero trace on disk. Follow `report.md` for one line
+per transition. Check `audit.log` for missing story coverage or suspicious NPC
+behavior. A stalled run, missing handoff or audit failure returns a nonzero exit.
+
+The optional `--autoplay-fast` switch used by this runner combines up to four
+straight walkable cells into one movement request. Turns, approaches, steep terrain
+and travel with followers keep the smaller steps. Use ordinary autoplay for
+movement timing comparisons and for reproducing proximity-trigger failures.
+
+### General autoplay
+
 `autoplay` plays the campaign without a script. Each step it reads the current quest triggers and does
 what they wait for: kill, use, approach, talk or enter an area. It travels over portals, waypoints and
 the Wortham ferryman, explores worlds it has not seen, and, when no walk reaches a target, tries the
