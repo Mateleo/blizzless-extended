@@ -1,5 +1,4 @@
-﻿using DiIiS_NA.Core.Discord.Modules;
-using DiIiS_NA.Core.Logging;
+﻿using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
@@ -16,10 +15,6 @@ using DiIiS_NA.LoginServer.GuildSystem;
 using DiIiS_NA.LoginServer.Toons;
 using DiIiS_NA.REST;
 using DiIiS_NA.REST.Manager;
-using DotNetty.Handlers.Logging;
-using DotNetty.Transport.Bootstrapping;
-using DotNetty.Transport.Channels;
-using DotNetty.Transport.Channels.Sockets;
 using Npgsql;
 using System;
 using System.Data.Common;
@@ -228,10 +223,8 @@ namespace DiIiS_NA
                 $"$[darkgreen]$REST$[/]$ server started - {RestConfig.Instance.IP}:{RestConfig.Instance.Port}");
 
             var loginConfig = LoginServerConfig.Instance;
-            ServerBootstrap serverBootstrap = new ServerBootstrap();
-            IEventLoopGroup boss = new MultithreadEventLoopGroup(1),
-                worker = new MultithreadEventLoopGroup();
-            serverBootstrap.LocalAddress(loginConfig.BindIP, loginConfig.Port);
+            await using var bnetServer = new BNetServer(loginConfig.BindIP, loginConfig.Port);
+            bnetServer.Start();
             Logger.Success(
                 $"Blizzless server $[underline]$started$[/]$ - $[lightseagreen]${loginConfig.BindIP}:{loginConfig.Port}$[/]$");
             BattleBackend = new BattleBackend();
@@ -242,13 +235,6 @@ namespace DiIiS_NA
 
             try
             {
-                serverBootstrap.Group(boss, worker)
-                    .Channel<TcpServerSocketChannel>()
-                    .Handler(new LoggingHandler(LogLevel.DEBUG))
-                    .ChildHandler(new ConnectHandler());
-
-                IChannel boundChannel = await serverBootstrap.BindAsync(loginConfig.Port);
-
                 DiIiS_NA.GameServer.GSSystem.PowerSystem.CombatMeter.Start();
 
                 Logger.Info("$[bold deeppink4]$Gracefully$[/]$ shutdown with $[red3_1]$CTRL+C$[/]$ or $[deeppink4]$!q[uit]$[/]$.");
@@ -311,9 +297,6 @@ namespace DiIiS_NA
             finally
             {
                 Logger.Trace("Shutdown in progress !");
-                await Task.WhenAll(
-                    boss.ShutdownGracefullyAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1)),
-                    worker.ShutdownGracefullyAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1)));
             }
         }
 
@@ -427,16 +410,6 @@ namespace DiIiS_NA
             GameServer = new DiIiS_NA.GameServer.ClientSystem.GameServer();
             GameServerThread = new Thread(GameServer.Run) { Name = "GameServerThread", IsBackground = true };
             GameServerThread.Start();
-            if (Core.Discord.Config.Instance.Enabled)
-            {
-                Logger.Info("Starting Discord bot handler..");
-                GameServer.DiscordBot = new Core.Discord.Bot();
-                GameServer.DiscordBot.MainAsync().GetAwaiter().GetResult();
-            }
-            else
-            {
-                Logger.Trace("Discord bot Disabled..");
-            }
             DiIiS_NA.GameServer.GSSystem.GeneratorsSystem.SpawnGenerator.RegenerateDensity();
             var gsBackend = new GsBackend(BattleBackend);
             DiIiS_NA.GameServer.ClientSystem.GameServer.GSBackend = gsBackend;

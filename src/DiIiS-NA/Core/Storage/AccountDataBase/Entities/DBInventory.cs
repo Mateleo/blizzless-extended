@@ -1,10 +1,9 @@
-﻿using FluentNHibernate.Data;
-
+﻿
 namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 {
-	public class DBInventory : Entity
+	public class DBInventory
 	{
-		public new virtual ulong Id { get; set; }
+		public virtual ulong Id { get; set; }
 		public virtual DBGameAccount DBGameAccount { get; set; }
 		public virtual DBToon DBToon { get; set; }
 		public virtual bool ForSale { get; set; }

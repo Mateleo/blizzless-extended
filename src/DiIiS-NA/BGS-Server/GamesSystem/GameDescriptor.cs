@@ -20,7 +20,7 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 
 		public D3.OnlineService.GameCreateParams GameCreateParams { get; private set; }
 
-		public string Version = "2.7.4";
+		public string Version = "2.8.0";
 		public ulong FactoryID { get; private set; }
 		public KeyValuePair<string, BattleBackend.ServerDescriptor> GServer { get; private set; }
 		public ulong RequestId { get; private set; }
@@ -161,10 +161,6 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 					.SetStateChange(channelStatePrivacyLevel)
 					.Build();
 
-				var altPrivacyLevel = bgs.protocol.channel.v1.JoinNotification.CreateBuilder()
-					.SetChannelState(channelStatePrivacyLevel)
-					.Build();
-
 				client.MakeTargetedRpc(client.CurrentChannel, (lid) =>
 				   bgs.protocol.channel.v1.ChannelListener.CreateStub(client).OnUpdateChannelState(new HandlerController() { ListenerId = lid }, notificationPrivacyLevel, callback => { }));
 
@@ -177,10 +173,6 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 				var notificationPartyLock = bgs.protocol.channel.v1.UpdateChannelStateNotification.CreateBuilder()
 					.SetAgentId(client.Account.GameAccount.BnetEntityId)
 					.SetStateChange(channelStatePartyLock)
-					.Build();
-
-				var altPartyLock = bgs.protocol.channel.v1.JoinNotification.CreateBuilder()
-					.SetChannelState(channelStatePartyLock)
 					.Build();
 
 				client.MakeTargetedRpc(client.CurrentChannel, (lid) =>

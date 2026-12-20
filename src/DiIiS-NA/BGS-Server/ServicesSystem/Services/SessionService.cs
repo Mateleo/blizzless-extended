@@ -44,8 +44,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 DisconnectClient(handlerController);
                 if (handlerController.Client.Account != null)
                     handlerController.Client.Account.GameAccount.IsLoggedIn = false;
-                (handlerController.Client).Connect.CloseAsync();
-                handlerController.Client.SocketConnection.CloseAsync();
+                handlerController.Client.Transport?.CloseAsync();
             }
 
             done(NoData.CreateBuilder().Build());

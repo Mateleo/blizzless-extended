@@ -114,7 +114,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 			this.NotifyRoles();
 
-			var owner = this.Members.Keys.FirstOrDefault(c => c != this.Owner && c.SocketConnection != null && c.SocketConnection.Active);
+			var owner = this.Members.Keys.FirstOrDefault(c => c != this.Owner && c.Transport?.Active == true);
 
 			if (owner != null)
 			{
@@ -195,7 +195,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 		{
 			if (HasUser(client))
 			{
-				Logger.Warn("Attempted to add client {0} to channel when it was already a member of the channel", client.SocketConnection?.RemoteAddress?.ToString() ?? client.ToString());
+				Logger.Warn("Attempted to add client {0} to channel when it was already a member of the channel", client.Transport?.RemoteAddress?.ToString() ?? client.ToString());
 				return;
 			}
 
@@ -271,17 +271,17 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			if (client == null || client.Account == null || client.Account.GameAccount == null)
 			{
 				if (client != null)
-					Logger.Warn("Could not remove client {0} from channel {1}.", client.SocketConnection?.RemoteAddress?.ToString() ?? client.ToString(), this.ToString());
+					Logger.Warn("Could not remove client {0} from channel {1}.", client.Transport?.RemoteAddress?.ToString() ?? client.ToString(), this.ToString());
 				return;
 			}
 			else if (!HasUser(client))
 			{
-				Logger.Warn("Attempted to remove non-member client {0} from channel {1}.", client.SocketConnection?.RemoteAddress?.ToString() ?? client.ToString(), this.ToString());
+				Logger.Warn("Attempted to remove non-member client {0} from channel {1}.", client.Transport?.RemoteAddress?.ToString() ?? client.ToString(), this.ToString());
 				return;
 			}
 			else if (!client.Channels.ContainsValue(this) && !client.ChatChannels.Contains(this))
 			{
-				Logger.Warn("Client {0} being removed from a channel ({1}) he's not associated with.", client.SocketConnection?.RemoteAddress?.ToString() ?? client.ToString(), this.ToString());
+				Logger.Warn("Client {0} being removed from a channel ({1}) he's not associated with.", client.Transport?.RemoteAddress?.ToString() ?? client.ToString(), this.ToString());
 			}
 
 			lock (this.Members)

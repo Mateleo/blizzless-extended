@@ -29,7 +29,7 @@ namespace DiIiS_NA.LoginServer.Objects
 			this.Subscribers.TryAdd(client, 0);
 			client.MapLocalObjectId(this.DynamicId, remoteObjectId);
 
-			if (client.SocketConnection.Active)
+			if (client.Transport?.Active == true)
 			{
 				var operations = GetSubscriptionNotifications();
 				if (operations.Count > 0)
@@ -65,7 +65,7 @@ namespace DiIiS_NA.LoginServer.Objects
 		{
 			foreach (var subscriber in this.Subscribers)
 			{
-				if (!subscriber.Key.SocketConnection.Active)
+				if (subscriber.Key.Transport?.Active != true)
 				{
 					Logger.Trace("Removing disconnected subscriber {0}", subscriber.Key);
 					this.Subscribers.TryRemove(subscriber.Key, out _);
@@ -99,7 +99,7 @@ namespace DiIiS_NA.LoginServer.Objects
 
 		protected void MakeRPC(BattleClient client, List<bgs.protocol.presence.v1.FieldOperation> operations)
 		{
-			if (!client.SocketConnection.Active) return;
+			if (client.Transport?.Active != true) return;
 			var state = bgs.protocol.presence.v1.ChannelState.CreateBuilder().SetEntityId(this.BnetEntityId).AddRangeFieldOperation(operations).Build();
 			var channelState = bgs.protocol.channel.v1.ChannelState.CreateBuilder().SetExtension(bgs.protocol.presence.v1.ChannelState.Presence, state);
 			var builder = bgs.protocol.channel.v1.JoinNotification.CreateBuilder().SetChannelState(channelState);

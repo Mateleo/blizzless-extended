@@ -1,10 +1,9 @@
-﻿using FluentNHibernate.Data;
-
+﻿
 namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 {
-	public class DBBonusSets : Entity
+	public class DBBonusSets
 	{
-		public new virtual ulong Id { get; protected set; }
+		public virtual ulong Id { get; protected set; }
 		public virtual int SetId { get; set; }
 		public virtual DBAccount DBAccount { get; set; }
 		public virtual bool Claimed { get; set; }

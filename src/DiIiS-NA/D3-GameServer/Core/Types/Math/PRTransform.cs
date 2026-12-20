@@ -1,6 +1,5 @@
-﻿using System.Text;
+using System.Text;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.GameServer.MessageSystem;
 

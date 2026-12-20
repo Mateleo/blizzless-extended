@@ -1,12 +1,11 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
-using CrystalMpq;
 using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {

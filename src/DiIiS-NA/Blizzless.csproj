@@ -33,34 +33,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="CrystalMpq">
-      <HintPath>libs\CrystalMpq.dll</HintPath>
-    </Reference>
-    <Reference Include="Gibbed.IO">
-      <HintPath>libs\Gibbed.IO.dll</HintPath>
-    </Reference>
     <Reference Include="Google.ProtocolBuffers">
       <HintPath>libs\Google.ProtocolBuffers.dll</HintPath>
-    </Reference>
-    <Reference Include="ICSharpCode.SharpZipLib">
-      <HintPath>libs\ICSharpCode.SharpZipLib.dll</HintPath>
-    </Reference>
-    <Reference Include="PowerCollections">
-      <HintPath>libs\PowerCollections.dll</HintPath>
     </Reference>
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Discord.Net" />
-    <PackageReference Include="DotNetty.Buffers" />
-    <PackageReference Include="DotNetty.Codecs" />
-    <PackageReference Include="DotNetty.Codecs.Http" />
-    <PackageReference Include="DotNetty.Common" />
-    <PackageReference Include="DotNetty.Handlers" />
-    <PackageReference Include="DotNetty.Transport" />
     <PackageReference Include="FluentNHibernate" />
     <PackageReference Include="NHibernate" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" />
     <PackageReference Include="Npgsql" />

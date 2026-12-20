@@ -1,10 +1,9 @@
-﻿using FluentNHibernate.Data;
-
+﻿
 namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 {
-	public class DBHireling : Entity
+	public class DBHireling
 	{
-		public new virtual ulong Id { get; protected set; }
+		public virtual ulong Id { get; protected set; }
 		public virtual DBToon DBToon { get; set; }
 		public virtual int Class { get; set; }
 		public virtual int Skill1SNOId { get; set; }

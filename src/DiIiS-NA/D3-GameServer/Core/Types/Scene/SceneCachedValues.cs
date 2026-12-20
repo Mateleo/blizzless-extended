@@ -1,10 +1,9 @@
-﻿using System.Text;
+using System.Text;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.GameServer.Core.Types.Collision;
 using DiIiS_NA.GameServer.MessageSystem;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 
 namespace DiIiS_NA.GameServer.Core.Types.Scene
 {

@@ -7,8 +7,6 @@ using DiIiS_NA.LoginServer.Base;
 using DiIiS_NA.LoginServer.ChannelSystem;
 using DiIiS_NA.LoginServer.Objects;
 using DiIiS_NA.LoginServer.ServicesSystem;
-using DotNetty.Transport.Channels;
-using DotNetty.Transport.Channels.Sockets;
 using Google.ProtocolBuffers;
 using Google.ProtocolBuffers.DescriptorProtos;
 using Google.ProtocolBuffers.Descriptors;
@@ -24,13 +22,12 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 
 namespace DiIiS_NA.LoginServer.Battle
 {
-    public class BattleClient : SimpleChannelInboundHandler<BNetPacket>, IRpcChannel
+	public class BattleClient : IRpcChannel
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger(nameof(BattleClient));
 
 		public Dictionary<uint, uint> Services { get; private set; }
-		public ISocketChannel SocketConnection { get; private set; }
-		public IChannelHandlerContext Connect { get; private set; }
+		public IBNetTransport Transport { get; private set; }
 		public bool AuthenticationStatus = false;
 		public ClientLocale ClientLanguage = ClientLocale.EN_US;
 		public IRpcController ListenerController;
@@ -127,22 +124,21 @@ namespace DiIiS_NA.LoginServer.Battle
 
 		#endregion
 
-		public BattleClient(ISocketChannel socketChannel, DotNetty.Handlers.Tls.TlsHandler tls)
+		public BattleClient(IBNetTransport transport)
 		{
-			SocketConnection = socketChannel;
+			Transport = transport;
 			Services = new Dictionary<uint, uint>();
 			MappedObjects = new ConcurrentDictionary<ulong, ulong>();
-			if (SocketConnection.Active)
-				Logger.Trace("Client - $[green]$ {0} $[/]$ - successfully encrypted the connection", socketChannel.RemoteAddress);
+			if (Transport?.Active == true)
+				Logger.Trace("Client - $[green]$ {0} $[/]$ - successfully encrypted the connection", Transport.RemoteAddress);
 		}
 
-		protected override void ChannelRead0(IChannelHandlerContext ctx, BNetPacket msg)
+		public void HandlePacket(BNetPacket msg)
 		{
-			Connect = ctx;
 			Header header = msg.GetHeader();
 			byte[] payload = (byte[])msg.GetPayload();
 
-			if (msg.GetHeader().ServiceId == _responseServiceId)
+			if (header.ServiceId == _responseServiceId)
 			{
 				if (_pendingResponses.Count == 0) return;
 				if (_pendingResponses.TryGetValue((int)header.Token, out var done) && done != null)
@@ -172,10 +168,6 @@ namespace DiIiS_NA.LoginServer.Battle
 				if (header.ServiceHash != 2119327385)
 					if (service != null)
 					{
-						#region All service hashes
-
-						#endregion
-
 						MethodDescriptor method =
 							service.DescriptorForType.Methods.FirstOrDefault(m => GetMethodId(m) == header.MethodId);
 						if (method == null)
@@ -201,7 +193,7 @@ namespace DiIiS_NA.LoginServer.Battle
 									Logger.Debug("RPC call {0}.{1} from {2}", service.GetType().Name, method.Name, Account?.GameAccount?.CurrentToon?.Name ?? Account?.Email);
 
 								service.CallMethod(method, controller, message,
-									(IMessage m) => { SendResponse(ctx, (int)header.Token, m, controller.Status); });
+									(IMessage m) => { SendResponse(Transport, (int)header.Token, m, controller.Status); });
 							}
 						}
 						catch (NotImplementedException)
@@ -272,7 +264,7 @@ namespace DiIiS_NA.LoginServer.Battle
 		{
 			EnqueueRpc(() =>
 			{
-				if (SocketConnection == null || !SocketConnection.Active) return;
+				if (Transport == null || !Transport.Active) return;
 				var listenerId = GetRemoteObjectId(targetObject.DynamicId);
 				Logger.Debug("[$[underline yellow]$RPC: {0}$[/]$] Method: $[underline white]${1}$[/]$ Target: $[underline white]${2}$[/]$ " +
 				             "[localId: $[underline white]${3}$[/]$, remoteId: $[underline white]${4}$[/]$].", GetType().Name, rpc.Method.Name,
@@ -285,7 +277,7 @@ namespace DiIiS_NA.LoginServer.Battle
 		{
 			EnqueueRpc(() =>
 			{
-				if (SocketConnection == null || !SocketConnection.Active) return;
+				if (Transport == null || !Transport.Active) return;
 				Logger.Debug("[$[underline yellow]$RPC: {0}$[/]$] Method: $[underline yellow]${1}$[/]$ Target: $[underline red]$N/A$[/]$", GetType().Name, rpc.Method.Name);
 				rpc(0);
 			});
@@ -317,9 +309,9 @@ namespace DiIiS_NA.LoginServer.Battle
 
 			var serviceId = Services[serviceHash];
 			var token = _tokenCounter++;
-			SendRequest(Connect, serviceHash, GetMethodId(method), token, request, (uint)_listenerId, status);
+			SendRequest(Transport, serviceHash, GetMethodId(method), token, request, (uint)_listenerId, status);
 		}
-		public static void SendRequest(IChannelHandlerContext ctx, uint serviceHash, uint methodId, uint token, IMessage request, uint listenerId, uint status)
+		public static void SendRequest(IBNetTransport transport, uint serviceHash, uint methodId, uint token, IMessage request, uint listenerId, uint status)
 		{
 			Header.Builder builder = Header.CreateBuilder();
 			builder.SetServiceId((uint)_requestServiceId);
@@ -331,7 +323,7 @@ namespace DiIiS_NA.LoginServer.Battle
 			builder.SetSize((uint)request.SerializedSize);
 			builder.SetStatus(status);
 
-			ctx.Channel.WriteAndFlushAsync(new BNetPacket(builder.Build(), request));
+			transport?.SendPacket(new BNetPacket(builder.Build(), request));
 		}
 		public void MapLocalObjectId(ulong localObjectId, ulong remoteObjectId)
 		{
@@ -371,7 +363,7 @@ namespace DiIiS_NA.LoginServer.Battle
 				return (uint)(method.Index) + 1;
 			}
 		}
-		public static void SendResponse(IChannelHandlerContext ctx, int token, IMessage response, uint status)
+		public static void SendResponse(IBNetTransport transport, int token, IMessage response, uint status)
 		{
 			Header.Builder builder = Header.CreateBuilder();
 			builder.SetServiceId((uint)_responseServiceId);
@@ -380,7 +372,7 @@ namespace DiIiS_NA.LoginServer.Battle
 			if (response != null)
 				builder.SetSize((uint)response.SerializedSize);
 
-			ctx.Channel.WriteAndFlushAsync(new BNetPacket(builder.Build(), response));
+			transport?.SendPacket(new BNetPacket(builder.Build(), response));
 		}
 		public void SendMotd()
 		{
@@ -421,13 +413,7 @@ namespace DiIiS_NA.LoginServer.Battle
 			}
 		}
 
-        public override void ChannelInactive(IChannelHandlerContext context)
-        {
-			DisconnectClient();
-			base.ChannelInactive(context);
-        }
-
-		private void DisconnectClient()
+		public void DisconnectClient()
 		{
 			if (Account != null && Account.GameAccount != null) Account.GameAccount.LoggedInClient = null;
 			// A dropped connection leaves its party. Otherwise the party kept a dead member, as its leader if it led,

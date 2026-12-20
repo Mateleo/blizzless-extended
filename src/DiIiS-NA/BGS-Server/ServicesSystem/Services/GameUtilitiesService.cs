@@ -3612,38 +3612,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             return ByteString.Empty;
         }
 
-        private static BNetPacket GetPacketFromHexByteArray(byte[] bytemessage)
-        {
-            DotNetty.Buffers.IByteBuffer BB = DotNetty.Buffers.Unpooled.WrappedBuffer(bytemessage);
-            DotNetty.Codecs.Http.WebSockets.BinaryWebSocketFrame msg =
-                new DotNetty.Codecs.Http.WebSockets.BinaryWebSocketFrame(BB);
-            if (msg.Content.ReadableBytes < 2)
-            {
-                return null;
-            }
-
-            int headerSize = msg.Content.ReadUnsignedShort();
-            if (msg.Content.ReadableBytes < headerSize)
-            {
-                return null;
-            }
-
-            byte[] headerBuf = new byte[headerSize];
-            msg.Content.ReadBytes(headerBuf);
-            Header header = Header.ParseFrom(headerBuf);
-
-            int payloadSize = header.HasSize ? (int)header.Size : msg.Content.ReadableBytes;
-            if (msg.Content.ReadableBytes < payloadSize)
-            {
-                return null;
-            }
-
-            byte[] payload = new byte[payloadSize];
-            msg.Content.ReadBytes(payload);
-
-            return new BNetPacket(header, payload);
-        }
-
         private ByteString OnGetAccountPrefs(BattleClient client, ByteString data)
         {
             var prefs = client.Account.GameAccount.DBGameAccount.UIPrefs;

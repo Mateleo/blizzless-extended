@@ -25,12 +25,12 @@ public class AnsiTarget : LogTarget
         _table = new Table().Expand().ShowFooters().ShowHeaders().Border(TableBorder.Rounded);
 
         if (IncludeTimeStamps)
-            _table.AddColumn("Time").Centered();
+            _table.AddColumn(new TableColumn("Time").Centered());
         _table
-            .AddColumn("Level").RightAligned()
-            .AddColumn("Message").Centered()
-            .AddColumn("Logger").LeftAligned()
-            .AddColumn("Error").RightAligned();
+            .AddColumn(new TableColumn("Level").RightAligned())
+            .AddColumn(new TableColumn("Message").Centered())
+            .AddColumn(new TableColumn("Logger").LeftAligned())
+            .AddColumn(new TableColumn("Error").RightAligned());
 
         AnsiConsole.Live(_table).StartAsync(async ctx =>
         {
@@ -86,7 +86,6 @@ public class AnsiTarget : LogTarget
         const string diablo = "red3_1";
         const string d3 = "red";
         const string sql = "underline dodgerblue1";
-        const string discord = "underline blue";
         const string notNull = "green";
         const string @null = "underline red";
         const string unkNull = "underline yellow";
@@ -96,7 +95,6 @@ public class AnsiTarget : LogTarget
             .Replace(@"D3\.", $"[{diablo}]D[/][{d3}]3[/]", StringComparison.CurrentCultureIgnoreCase)
 
             .Replace("SQL", $"[{sql}]SQL[/]")
-            .Replace("Discord", $"[{discord}]Discord[/]", StringComparison.CurrentCultureIgnoreCase)
 
             .Replace("null", $"[{unkNull}]null[/]", StringComparison.CurrentCultureIgnoreCase)
             .Replace($"not [{unkNull}]null[/]", $"[{notNull}]is not null[/]", StringComparison.CurrentCultureIgnoreCase)
@@ -147,7 +145,7 @@ public class AnsiTarget : LogTarget
         }
     }
 
-    internal static Spectre.Console.Rendering.IRenderable RenderMessage(string message, Style style = null)
+    internal static Spectre.Console.Rendering.IRenderable RenderMessage(string message, Style? style = null)
     {
         try
         {

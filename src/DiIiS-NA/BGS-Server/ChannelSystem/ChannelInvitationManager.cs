@@ -47,7 +47,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			// A client that quit without logging out stays subscribed until the next CheckSubscribers(): skip those
 			// stale connections, or the invitation goes to the dead one and the logged-in client never sees it.
 			CheckSubscribers();
-			var invitee = Subscribers.FirstOrDefault(subscriber => subscriber.Key.SocketConnection?.Active == true &&
+			var invitee = Subscribers.FirstOrDefault(subscriber => subscriber.Key.Transport?.Active == true &&
 				subscriber.Key.Account.GameAccount.BnetEntityId.Low == invitation.InviteeIdentity.GameAccountId.Low).Key;
 			if (invitee == null) return;
 

@@ -1,6 +1,5 @@
-﻿using CrystalMpq;
 using System.IO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;

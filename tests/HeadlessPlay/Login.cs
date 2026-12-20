@@ -103,32 +103,39 @@ internal static class Login
     static bool RpcDispatch(DiIiS_NA.LoginServer.AccountsSystem.Account account)
     {
         var ok = true;
-        var client = new OfflineBattleClient.RecordingBattleClient(
-            System.Reflection.DispatchProxy.Create<DotNetty.Transport.Channels.Sockets.ISocketChannel, OfflineBattleClient.NullChannel>());
-        var read = typeof(DiIiS_NA.LoginServer.Battle.BattleClient).GetMethod("ChannelRead0",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var client = new OfflineBattleClient.RecordingBattleClient(new OfflineBattleClient.NullTransport());
         var service = DiIiS_NA.LoginServer.ServicesSystem.Service.GetByID(0x1);
         var verify = service.DescriptorForType.Methods.First(m => m.Name == "VerifyWebCredentials");
-        Exception Call(uint methodId, Google.ProtocolBuffers.IMessage request, DotNetty.Transport.Channels.IChannelHandlerContext ctx)
+        Exception Call(uint methodId, Google.ProtocolBuffers.IMessage request, DiIiS_NA.LoginServer.Base.IBNetTransport transport)
         {
             var header = bgs.protocol.Header.CreateBuilder().SetServiceId(0).SetServiceHash(233634817).SetMethodId(methodId)
                 .SetToken(1).SetSize((uint)request.SerializedSize).Build();
-            try { read.Invoke(client, new object[] { ctx, new DiIiS_NA.LoginServer.Base.BNetPacket(header, request.ToByteArray()) }); }
-            catch (System.Reflection.TargetInvocationException e) { return e.InnerException; }
+            var target = ReferenceEquals(transport, client.Transport)
+                ? client
+                : new OfflineBattleClient.RecordingBattleClient(transport);
+            try { target.HandlePacket(new DiIiS_NA.LoginServer.Base.BNetPacket(header, request.ToByteArray())); }
+            catch (Exception e) { return e; }
             return null;
         }
         var stale = bgs.protocol.authentication.v1.VerifyWebCredentialsRequest.CreateBuilder()
             .SetWebCredentials(Google.ProtocolBuffers.ByteString.CopyFromUtf8("stale asa nobody@headless")).Build();
-        var context = System.Reflection.DispatchProxy.Create<DotNetty.Transport.Channels.IChannelHandlerContext, OfflineBattleClient.NullContext>();
 
-        var e1 = Call(999, stale, context);
+        var e1 = Call(999, stale, client.Transport);
         ok &= Scenarios.Expect(e1 == null, $"an unknown method id is dropped ({e1?.GetType().Name})");
-        var e2 = Call(DiIiS_NA.LoginServer.Battle.BattleClient.GetMethodId(verify), stale, context);
+        var e2 = Call(DiIiS_NA.LoginServer.Battle.BattleClient.GetMethodId(verify), stale, client.Transport);
         ok &= Scenarios.Expect(e2 == null && client.Account == null && client.LogonResults.Contains(2u),
             $"a logon with a stale ticket is refused with error 2 (results [{string.Join(",", client.LogonResults)}], {e2?.GetType().Name})");
-        var e3 = Call(DiIiS_NA.LoginServer.Battle.BattleClient.GetMethodId(verify), stale, null);
+        var e3 = Call(DiIiS_NA.LoginServer.Battle.BattleClient.GetMethodId(verify), stale, new ThrowingTransport());
         ok &= Scenarios.Expect(e3 == null, $"a handler that throws is caught by the dispatcher ({e3?.GetType().Name})");
         return ok;
+    }
+
+    sealed class ThrowingTransport : DiIiS_NA.LoginServer.Base.IBNetTransport
+    {
+        public bool Active => true;
+        public System.Net.EndPoint RemoteAddress => null;
+        public void SendPacket(DiIiS_NA.LoginServer.Base.BNetPacket packet) => throw new InvalidOperationException("Simulated transport fault");
+        public Task CloseAsync() => Task.CompletedTask;
     }
 
     static bool LogsIn(int port, string accountName)

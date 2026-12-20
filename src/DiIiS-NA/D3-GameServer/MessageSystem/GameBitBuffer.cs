@@ -1,5 +1,4 @@
-﻿using DotNetty.Buffers;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -18,19 +17,15 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public int Length;
         public int Position;
 
-        private IByteBuffer buffer;
-
         public GameBitBuffer(byte[] data, int position, int length)
         {
             Data = data;
-            buffer = Unpooled.WrappedBuffer(data);
             Position = position;
             Length = length;
         }
 
         public GameBitBuffer(byte[] data)
         {
-            buffer = Unpooled.WrappedBuffer(data);
             Data = data;
             Position = 0;
             Length = data.Length * 8;
@@ -39,7 +34,6 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public GameBitBuffer(int byteCapacity)
         {
             Data = new byte[byteCapacity];
-            buffer = Unpooled.WrappedBuffer(Data);
             Position = 0;
             Length = 0;
         }
@@ -53,11 +47,6 @@ namespace DiIiS_NA.GameServer.MessageSystem
         {
             WriteInt(10, msg.Id);
             msg.Encode(this);
-        }
-
-        public void WriterRaw(byte[] bytes)
-        {
-            WriterRaw(bytes);
         }
 
         public byte[] GetPacketAndReset()

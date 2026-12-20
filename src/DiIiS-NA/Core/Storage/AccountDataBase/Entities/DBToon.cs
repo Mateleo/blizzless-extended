@@ -1,12 +1,11 @@
 ﻿using DiIiS_NA.LoginServer.Toons;
-using FluentNHibernate.Data;
 using static DiIiS_NA.LoginServer.Toons.Toon;
 
 namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 {
-	public class DBToon : Entity
+	public class DBToon
 	{
-		public new virtual ulong Id { get; protected set; }
+		public virtual ulong Id { get; protected set; }
 		public virtual string Name { get; set; }
 		public virtual ToonClass Class { get; set; }
 		public virtual ToonFlags Flags { get; set; }

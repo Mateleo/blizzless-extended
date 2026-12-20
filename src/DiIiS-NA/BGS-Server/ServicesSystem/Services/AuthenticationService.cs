@@ -146,8 +146,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             {
                 var complete = LogonResult.CreateBuilder().SetErrorCode(2);
                 ((HandlerController)controller).Client.MakeRpc((lid) => AuthenticationListener.CreateStub(((HandlerController)controller).Client).OnLogonComplete(controller, complete.Build(), callback => { }));
-                ((HandlerController)controller).Client.SocketConnection.CloseAsync();
-                ((HandlerController)controller).Client.Connect.CloseAsync();
+                ((HandlerController)controller).Client.Transport?.CloseAsync();
             }
             else
             {

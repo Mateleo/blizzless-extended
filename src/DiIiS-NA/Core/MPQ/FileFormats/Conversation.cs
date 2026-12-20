@@ -1,11 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using CrystalMpq;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
-using Newtonsoft.Json;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {

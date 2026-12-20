@@ -48,7 +48,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             ((HandlerController) controller).Client.Services.Add(2119327385, 0x26);
 
             done(builder.Build());
-            Logger.Info("Connect with Blizzless established. Client - {0}", ((HandlerController) controller).Client.SocketConnection.RemoteAddress);
+            Logger.Info("Connect with Blizzless established. Client - {0}", ((HandlerController) controller).Client.Transport?.RemoteAddress);
         }
 
         public override void Echo(IRpcController controller, EchoRequest request, Action<EchoResponse> done)
@@ -75,12 +75,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void RequestDisconnect(IRpcController controller, DisconnectRequest request, Action<NO_RESPONSE> done)
         {
-            Logger.Info("Client - {0} , disconnected", ((HandlerController) controller).Client.SocketConnection.RemoteAddress);
+            Logger.Info("Client - {0} , disconnected", ((HandlerController) controller).Client.Transport?.RemoteAddress);
             DisconnectClient((HandlerController) controller);
             if (((HandlerController) controller).Client.Account != null)
                 ((HandlerController) controller).Client.Account.GameAccount.IsLoggedIn = false;
-            (((HandlerController) controller).Client).Connect.CloseAsync();
-            ((HandlerController) controller).Client.SocketConnection.CloseAsync();
+            ((HandlerController) controller).Client.Transport?.CloseAsync();
 
         }
         private void DisconnectClient(HandlerController controller)

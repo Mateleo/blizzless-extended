@@ -1,13 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Dynamic;
 using System.IO;
+using System.Text.Json;
 using System.Threading.Tasks;
 using DiIiS_NA;
 using DiIiS_NA.Core.Config;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer;
-using Newtonsoft.Json;
 
 namespace DiIiS_NA.D3_GameServer;
 
@@ -80,7 +79,7 @@ public class PlayerMultiplierConfig
 }
 public class PlayerConfig
 {
-    public PlayerMultiplierConfig Multipliers = new();
+    public PlayerMultiplierConfig Multipliers { get; set; } = new();
 }
 
 public class ItemsConfig
@@ -178,9 +177,25 @@ public static class JsonExtensions
 {
     private const bool Indented = true;
 
-    public static string ToJson(this object obj, Formatting? formatting = null)
+    private static readonly JsonSerializerOptions IndentedOptions = new()
     {
-        return JsonConvert.SerializeObject(obj, formatting ?? (Indented ? Formatting.Indented : Formatting.None));
+        WriteIndented = true,
+        IncludeFields = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    private static readonly JsonSerializerOptions CompactOptions = new()
+    {
+        WriteIndented = false,
+        IncludeFields = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    public static string ToJson(this object obj, bool indented = Indented)
+    {
+        return JsonSerializer.Serialize(obj, indented ? IndentedOptions : CompactOptions);
     }
 
     public static bool TryFromJson<T>(this string obj, out T value)
@@ -218,11 +233,6 @@ public static class JsonExtensions
     public static T FromJson<T>(this string obj)
         where T: class, new()
     {
-        return JsonConvert.DeserializeObject<T>(obj);
-    }
-
-    public static dynamic FromJsonDynamic(this string obj)
-    {
-        return obj.FromJson<ExpandoObject>();
+        return JsonSerializer.Deserialize<T>(obj, IndentedOptions) ?? new T();
     }
 }

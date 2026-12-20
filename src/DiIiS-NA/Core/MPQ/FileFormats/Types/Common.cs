@@ -1,9 +1,8 @@
-﻿using CrystalMpq;
 using System.IO;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.GameServer.Core.Types.Misc;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using System.Text;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats.Types

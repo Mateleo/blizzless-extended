@@ -1,6 +1,5 @@
-﻿using System.Collections.Generic;
-using CrystalMpq;
-using Gibbed.IO;
+using System.Collections.Generic;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.Core.Storage;

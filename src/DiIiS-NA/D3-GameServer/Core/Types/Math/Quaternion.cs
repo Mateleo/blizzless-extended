@@ -1,8 +1,7 @@
-﻿using System.Text;
+using System.Text;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.GameServer.MessageSystem;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.Storage;
 
 namespace DiIiS_NA.GameServer.Core.Types.Math

@@ -1,10 +1,9 @@
-﻿using FluentNHibernate.Data;
-
+﻿
 namespace DiIiS_NA.Core.Storage.WorldSceneBase.Entities
 {
-    public class DRLG_Tile : Entity
+    public class DRLG_Tile
     {
-        public new virtual ulong Id { get; protected set; }
+        public virtual ulong Id { get; protected set; }
         public virtual int Head_Container { get; set; }
         public virtual int Type { get; set; }
         public virtual int SNOHandle_Id { get; set; }

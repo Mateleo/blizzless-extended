@@ -1,11 +1,11 @@
 using System.Collections.Concurrent;
-using System.Reflection;
+using System.Net;
 using bgs.protocol.matchmaking.v1;
 using DiIiS_NA.LoginServer.AccountsSystem;
+using DiIiS_NA.LoginServer.Base;
 using DiIiS_NA.LoginServer.Battle;
 using DiIiS_NA.LoginServer.Objects;
 using DiIiS_NA.LoginServer.Toons;
-using DotNetty.Transport.Channels.Sockets;
 using Google.ProtocolBuffers;
 using Google.ProtocolBuffers.Descriptors;
 
@@ -22,9 +22,7 @@ public static class OfflineBattleClient
 
     public static RecordingBattleClient LogInAccount(Account account, bool active = false)
     {
-        var channel = DispatchProxy.Create<ISocketChannel, NullChannel>();
-        ((NullChannel)(object)channel).Active = active;
-        var client = new RecordingBattleClient(channel) { Account = account };
+        var client = new RecordingBattleClient(new NullTransport(active)) { Account = account };
         account.GameAccount.LoggedInClient = client;
         return client;
     }
@@ -32,11 +30,10 @@ public static class OfflineBattleClient
     public sealed class RecordingBattleClient : BattleClient, IRpcChannel
     {
         public readonly ConcurrentQueue<uint> MatchmakingResults = new();
-
         public readonly ConcurrentQueue<(string Method, IMessage Message)> Notifications = new();
         public readonly ConcurrentQueue<uint> LogonResults = new();
 
-        public RecordingBattleClient(ISocketChannel channel) : base(channel, null) { }
+        public RecordingBattleClient(IBNetTransport transport) : base(transport) { }
 
         public override void MakeRpc(Action<ulong> rpc)
         {
@@ -68,32 +65,12 @@ public static class OfflineBattleClient
         }
     }
 
-    public class NullChannel : DispatchProxy
+    public sealed class NullTransport : IBNetTransport
     {
-        public bool Active;
-
-        protected override object Invoke(MethodInfo targetMethod, object[] args)
-        {
-            if (targetMethod.Name is "get_Active" or "get_Open") return Active;
-            var t = targetMethod.ReturnType;
-            if (t == typeof(void)) return null;
-            if (t == typeof(Task)) return Task.CompletedTask;
-            return t.IsValueType ? Activator.CreateInstance(t) : null;
-        }
-    }
-
-    public class NullContext : DispatchProxy
-    {
-        static readonly DotNetty.Transport.Channels.IChannel Channel =
-            DispatchProxy.Create<DotNetty.Transport.Channels.IChannel, NullChannel>();
-
-        protected override object Invoke(MethodInfo targetMethod, object[] args)
-        {
-            var t = targetMethod.ReturnType;
-            if (t == typeof(DotNetty.Transport.Channels.IChannel)) return Channel;
-            if (t == typeof(void)) return null;
-            if (t == typeof(Task)) return Task.CompletedTask;
-            return t.IsValueType ? Activator.CreateInstance(t) : null;
-        }
+        public bool Active { get; set; }
+        public EndPoint RemoteAddress => null;
+        public NullTransport(bool active = false) => Active = active;
+        public void SendPacket(BNetPacket packet) { }
+        public Task CloseAsync() { Active = false; return Task.CompletedTask; }
     }
 }

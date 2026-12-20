@@ -734,25 +734,203 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return at < parts.Length ? parts[at] : "";
 		}
 
+		private const int MaxDrlgPickAttempts = 256;
+
+		private readonly record struct DrlgDirection(char Dir, char Opposite, int Dx, int Dy);
+
+		private static readonly DrlgDirection[] DrlgDirections =
+		{
+			new('S', 'N', 1, 0),
+			new('N', 'S', -1, 0),
+			new('E', 'W', 0, 1),
+			new('W', 'E', 0, -1),
+		};
+
+		private static bool TryGetDirection(char dir, out DrlgDirection descriptor)
+		{
+			foreach (var candidate in DrlgDirections)
+			{
+				if (candidate.Dir == dir)
+				{
+					descriptor = candidate;
+					return true;
+				}
+			}
+			descriptor = default;
+			return false;
+		}
+
+		private static Vector3D StepOffset(Vector3D origin, DrlgDirection dir, int range) =>
+			new(origin.X + dir.Dx * range, origin.Y + dir.Dy * range, origin.Z);
+
+		private static SceneChunk CreateSceneChunk(World world, bool rift, DRLGEmuScene scene, Vector3D position)
+		{
+			int primaryArea = rift
+				? (world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482)
+				: scene.LevelArea;
+			int secondaryArea = rift ? scene.LevelArea : -1;
+
+			return new SceneChunk
+			{
+				SNOHandle = new SNOHandle(SNOGroup.Scene, scene.SnoID),
+				PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), position),
+				SceneSpecification = new SceneSpecification(
+					0, new Vector2D(0, 0), new int[4] { primaryArea, secondaryArea, -1, -1 },
+					-1, -1, -1, -1, -1, -1, scene.Music, -1, -1, -1, scene.Weather, -1, -1, -1, -1, -1,
+					new SceneCachedValues(-1, -1, -1,
+						new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
+						new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
+						new int[4] { 0, 0, 0, 0 }, 0))
+			};
+		}
+
+		private static DRLGEmuScene PickTileWithExit(
+			List<DRLGEmuScene> pool,
+			char requiredExit,
+			int positionOfNav,
+			int minExits = 1,
+			int maxExits = int.MaxValue)
+		{
+			if (pool == null || pool.Count == 0)
+				return null;
+
+			for (int attempt = 0; attempt < MaxDrlgPickAttempts; attempt++)
+			{
+				var candidate = pool.PickRandom();
+				if (candidate.Asset == null)
+					continue;
+				var exits = ExitsOf(candidate.Asset.Name, positionOfNav);
+				if (exits.Contains(requiredExit) && exits.Length >= minExits && exits.Length <= maxExits)
+					return candidate;
+			}
+
+			List<DRLGEmuScene> matches = null;
+			foreach (var candidate in pool)
+			{
+				if (candidate.Asset == null)
+					continue;
+				var exits = ExitsOf(candidate.Asset.Name, positionOfNav);
+				if (exits.Contains(requiredExit) && exits.Length >= minExits && exits.Length <= maxExits)
+				{
+					matches ??= new List<DRLGEmuScene>();
+					matches.Add(candidate);
+				}
+			}
+
+			return matches != null ? matches.PickRandom() : null;
+		}
+
+		private static (int X, int Y) GridKey(Vector3D p) => ((int)MathF.Round(p.X), (int)MathF.Round(p.Y));
+
+		private static bool HasFreeOutgoingExits(
+			Vector3D origin,
+			string exits,
+			char skipExit,
+			int range,
+			HashSet<(int X, int Y)> occupied)
+		{
+			foreach (var point in exits)
+			{
+				if (point == skipExit || !TryGetDirection(point, out var dir))
+					continue;
+				if (occupied.Contains(GridKey(StepOffset(origin, dir, range))))
+					return false;
+			}
+			return true;
+		}
+
+		private static DRLGEmuScene PickNonCollidingWayTile(
+			List<DRLGEmuScene> pool,
+			char requiredExit,
+			int positionOfNav,
+			Vector3D origin,
+			int range,
+			HashSet<(int X, int Y)> occupied)
+		{
+			if (pool == null || pool.Count == 0)
+				return null;
+
+			for (int attempt = 0; attempt < MaxDrlgPickAttempts; attempt++)
+			{
+				var candidate = pool.PickRandom();
+				if (candidate.Asset == null)
+					continue;
+				var exits = ExitsOf(candidate.Asset.Name, positionOfNav);
+				if (exits.Contains(requiredExit) && exits.Length >= 2 &&
+					HasFreeOutgoingExits(origin, exits, requiredExit, range, occupied))
+					return candidate;
+			}
+
+			List<DRLGEmuScene> matches = null;
+			foreach (var candidate in pool)
+			{
+				if (candidate.Asset == null)
+					continue;
+				var exits = ExitsOf(candidate.Asset.Name, positionOfNav);
+				if (exits.Contains(requiredExit) && exits.Length >= 2 &&
+					HasFreeOutgoingExits(origin, exits, requiredExit, range, occupied))
+				{
+					matches ??= new List<DRLGEmuScene>();
+					matches.Add(candidate);
+				}
+			}
+
+			return matches != null ? matches.PickRandom() : null;
+		}
+
+		private static void EnqueueNeighbors(
+			List<(char Dir, Vector3D Pos)> target,
+			Vector3D origin,
+			string exits,
+			char skipExit,
+			int range,
+			HashSet<(int X, int Y)> occupied)
+		{
+			foreach (var point in exits)
+			{
+				if (point == skipExit || !TryGetDirection(point, out var dir))
+					continue;
+				var nextPos = StepOffset(origin, dir, range);
+				if (occupied.Add(GridKey(nextPos)))
+					target.Add((point, nextPos));
+			}
+		}
+
+		private static DRLGEmuScene PickCapTile(
+			List<List<DRLGEmuScene>> containers,
+			char requiredExit,
+			int positionOfNav,
+			ref bool hasExit,
+			bool allowMultiExit)
+		{
+			if (!hasExit)
+			{
+				var exitTile = PickTileWithExit(containers[1], requiredExit, positionOfNav, minExits: 1, maxExits: 1)
+					?? (allowMultiExit ? PickTileWithExit(containers[1], requiredExit, positionOfNav) : null);
+				if (exitTile != null)
+				{
+					hasExit = true;
+					return exitTile;
+				}
+			}
+			return PickTileWithExit(containers[3], requiredExit, positionOfNav, minExits: 1, maxExits: 1);
+		}
+
 		public static void DRLGGenerateProcess(World world, List<List<DRLGEmuScene>> container, List<DRLGEmuScene> fillers, long range)
 		{
 			if (world.worldData.SceneParams == null)
 				world.worldData.CreateNewSceneParams();
 
 			world.worldData.SceneParams.SceneChunks.Clear();
-			List<Vector3D> busyChunks = new List<Vector3D> { };
-			List<Vector3D> reservedChunks = new List<Vector3D> { };
-			Dictionary<char[], Vector3D> waitChunks = new Dictionary<char[], Vector3D> { };
-			Dictionary<char[], Vector3D> nextWaitChunks = new Dictionary<char[], Vector3D> { };
+			HashSet<(int X, int Y)> placed = new();
+			HashSet<(int X, int Y)> occupied = new();
+			List<(char Dir, Vector3D Pos)> waitChunks = new();
+			List<(char Dir, Vector3D Pos)> nextWaitChunks = new();
 
 			bool hasExit = false;
 
 			List<List<DRLGEmuScene>> DRLGContainers = container;
 			List<DRLGEmuScene> FillerChuncks = fillers;
-
-			char currentNav = '.';
-
-			DRLGEmuScene currentScene = null;
 
 			foreach (var Container in DRLGContainers)
 				foreach (var Scene in Container)
@@ -764,868 +942,139 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					{
 						Logger.Error("Scene {0}, not added on DRLG", Scene.SnoID);
 					}
+
 			bool rift = world.SNO.IsGenerated();
-			var loadedScene = new SceneChunk();
-			currentScene = DRLGContainers[0].PickRandom();
-			loadedScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-			loadedScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), new Vector3D(0, 0, 0));
-			loadedScene.SceneSpecification = new SceneSpecification(
-				   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-				   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-				   new int[4] { 0, 0, 0, 0 }, 0));
+			var entranceScene = DRLGContainers[0].PickRandom();
+			var loadedScene = CreateSceneChunk(world, rift, entranceScene, new Vector3D(0, 0, 0));
 
 			world.worldData.SceneParams.SceneChunks.Add(loadedScene);
-			busyChunks.Add(loadedScene.PRTransform.Vector3D);
+			var entranceKey = GridKey(loadedScene.PRTransform.Vector3D);
+			placed.Add(entranceKey);
+			occupied.Add(entranceKey);
 
-			SceneChunk prestScene = loadedScene;
-			Vector3D placeToNewScene = new Vector3D();
-
-			var nextScene = new SceneChunk();
-			char[] toWaitChunks;
-			var splits = prestScene.SNOHandle.Name.Split('_');
+			var entranceName = loadedScene.SNOHandle.Name;
+			var splits = entranceName.Split('_');
 			int positionOfNav = 2;
-			if (splits[0].ToLower().StartsWith("p43") ||
-				splits[2].ToLower().Contains("random") ||
-				splits[2].ToLower().Contains("corrupt"))
+			if (splits[0].StartsWith("p43", StringComparison.OrdinalIgnoreCase) ||
+				(splits.Length > 2 && (splits[2].Contains("random", StringComparison.OrdinalIgnoreCase) ||
+				                       splits[2].Contains("corrupt", StringComparison.OrdinalIgnoreCase))))
 				positionOfNav = 3;
-			else if (prestScene.SNOHandle.Name.StartsWith("x1_Pand"))
+			else if (entranceName.StartsWith("x1_Pand"))
 				positionOfNav = 4;
 
 			int RangetoNext = (int)range;
-
-			switch (prestScene.SNOHandle.Name.Split('_')[positionOfNav])
+			string entranceNav = positionOfNav < splits.Length ? splits[positionOfNav] : "";
+			char[] initialDirs = entranceNav switch
 			{
+				"S" => new[] { 'S' },
+				"N" => new[] { 'N' },
+				"E" => new[] { 'E' },
+				"W" => new[] { 'W' },
+				"EW" => new[] { 'W', 'E' },
+				_ => Array.Empty<char>(),
+			};
 
-				case "S":
-					currentNav = 'N';
-					while (true)
-					{
-						if (prestScene.SNOHandle.Name.StartsWith("x1_Pand"))
-							positionOfNav = 3;
-						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-							break;
-					}
-					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X + RangetoNext, prestScene.PRTransform.Vector3D.Y, prestScene.PRTransform.Vector3D.Z);
-					toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-					foreach (var Point in toWaitChunks)
-						if (Point != currentNav)
-							switch (Point)
-							{
-								case 'S': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'N': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'E': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								case 'W': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-							}
-					nextScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-					nextScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-					nextScene.SceneSpecification = new SceneSpecification(
-				   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-				   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-				   new int[4] { 0, 0, 0, 0 }, 0));
+			if (initialDirs.Length > 0 && entranceName.StartsWith("x1_Pand"))
+				positionOfNav = 3;
 
-					world.worldData.SceneParams.SceneChunks.Add(nextScene);
-					busyChunks.Add(nextScene.PRTransform.Vector3D);
-					prestScene = nextScene;
-					break;
-				case "N":
-					currentNav = 'S';
-					while (true)
-					{
-						if (prestScene.SNOHandle.Name.StartsWith("x1_Pand"))
-							positionOfNav = 3;
-
-						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-							break;
-					}
-					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X - RangetoNext, prestScene.PRTransform.Vector3D.Y, prestScene.PRTransform.Vector3D.Z);
-					toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-					foreach (var point in toWaitChunks)
-						if (point != currentNav)
-							switch (point)
-							{
-								case 'S': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'N': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'E': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								case 'W': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-							}
-					nextScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-					nextScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-					nextScene.SceneSpecification = new SceneSpecification(
-							   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-							   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-							   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-							   new int[4] { 0, 0, 0, 0 }, 0));
-
-					world.worldData.SceneParams.SceneChunks.Add(nextScene);
-					busyChunks.Add(nextScene.PRTransform.Vector3D);
-					prestScene = nextScene;
-					break;
-				case "E":
-					currentNav = 'W';
-					while (true)
-					{
-						if (prestScene.SNOHandle.Name.StartsWith("x1_Pand"))
-							positionOfNav = 3;
-
-						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-							break;
-					}
-					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X, prestScene.PRTransform.Vector3D.Y + RangetoNext, prestScene.PRTransform.Vector3D.Z);
-					toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-					foreach (var Point in toWaitChunks)
-						if (Point != currentNav)
-							switch (Point)
-							{
-								case 'S': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'N': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'E': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								case 'W': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-							}
-					nextScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-					nextScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-					nextScene.SceneSpecification = new SceneSpecification(
-							   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-							   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-							   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-							   new int[4] { 0, 0, 0, 0 }, 0));
-
-					world.worldData.SceneParams.SceneChunks.Add(nextScene);
-					busyChunks.Add(nextScene.PRTransform.Vector3D);
-					prestScene = nextScene;
-					break;
-				case "W":
-
-					currentNav = 'E';
-					while (true)
-					{
-						if (prestScene.SNOHandle.Name.StartsWith("x1_Pand"))
-							positionOfNav = 3;
-
-						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-							break;
-					}
-					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X, prestScene.PRTransform.Vector3D.Y - RangetoNext, prestScene.PRTransform.Vector3D.Z);
-					toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-					foreach (var point in toWaitChunks)
-						if (point != currentNav)
-							switch (point)
-							{
-								case 'S': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'N': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'E': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								case 'W': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-							}
-					nextScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-					nextScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-					nextScene.SceneSpecification = new SceneSpecification(
-							   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-							   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-							   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-							   new int[4] { 0, 0, 0, 0 }, 0));
-
-					world.worldData.SceneParams.SceneChunks.Add(nextScene);
-					busyChunks.Add(nextScene.PRTransform.Vector3D);
-					prestScene = nextScene;
-					break;
-
-				case "EW":
-
-					var nextscene1 = new SceneChunk();
-
-					currentNav = 'E';
-					while (true)
-					{
-						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-							break;
-					}
-					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X, prestScene.PRTransform.Vector3D.Y - RangetoNext, prestScene.PRTransform.Vector3D.Z);
-					toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-					foreach (var point in toWaitChunks)
-						if (point != currentNav)
-							switch (point)
-							{
-								case 'S': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'N': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'E': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								case 'W': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-							}
-					nextscene1.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-					nextscene1.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-					nextscene1.SceneSpecification = new SceneSpecification(
-								0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-								-1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-								new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-								new int[4] { 0, 0, 0, 0 }, 0));
-
-					world.worldData.SceneParams.SceneChunks.Add(nextscene1);
-					busyChunks.Add(nextscene1.PRTransform.Vector3D);
-
-					currentNav = 'W';
-					while (true)
-					{
-						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-							break;
-					}
-					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X, prestScene.PRTransform.Vector3D.Y + RangetoNext, prestScene.PRTransform.Vector3D.Z);
-					toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-					foreach (var point in toWaitChunks)
-						if (point != currentNav)
-							switch (point)
-							{
-								case 'S': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'N': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								case 'E': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								case 'W': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-							}
-					nextScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-					nextScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-					nextScene.SceneSpecification = new SceneSpecification(
-								0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-								-1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-								new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-								new int[4] { 0, 0, 0, 0 }, 0));
-
-					world.worldData.SceneParams.SceneChunks.Add(nextScene);
-					busyChunks.Add(nextScene.PRTransform.Vector3D);
-					prestScene = nextScene;
-
-					break;
+			foreach (char dirChar in initialDirs)
+			{
+				if (TryGetDirection(dirChar, out var initDir))
+					occupied.Add(GridKey(StepOffset(loadedScene.PRTransform.Vector3D, initDir, RangetoNext)));
 			}
-			int DRLGDeep = 5;
-			if (rift)
-				DRLGDeep = 20;
 
-			for (int i = 0; i <= DRLGDeep; i++)
+			foreach (char dirChar in initialDirs)
+			{
+				if (!TryGetDirection(dirChar, out var dir))
+					continue;
+
+				char currentNav = dir.Opposite;
+				var placeToNewScene = StepOffset(loadedScene.PRTransform.Vector3D, dir, RangetoNext);
+				var currentScene = PickNonCollidingWayTile(DRLGContainers[2], currentNav, positionOfNav, placeToNewScene, RangetoNext, occupied)
+					?? PickCapTile(DRLGContainers, currentNav, positionOfNav, ref hasExit, allowMultiExit: false);
+				if (currentScene == null)
+				{
+					Logger.Debug("DRLG: no initial way tile with exit '{0}' for world {1}", currentNav, world.SNO);
+					continue;
+				}
+
+				EnqueueNeighbors(waitChunks, placeToNewScene, ExitsOf(currentScene.Asset.Name, positionOfNav), currentNav, RangetoNext, occupied);
+
+				var nextScene = CreateSceneChunk(world, rift, currentScene, placeToNewScene);
+				world.worldData.SceneParams.SceneChunks.Add(nextScene);
+				var nextKey = GridKey(nextScene.PRTransform.Vector3D);
+				placed.Add(nextKey);
+				occupied.Add(nextKey);
+			}
+
+			int DRLGDeep = rift ? 20 : 5;
+			int maxChunks = rift ? 40 : 16;
+
+			for (int i = 0; i <= DRLGDeep && waitChunks.Count > 0; i++)
 			{
 				foreach (var waitedScene in waitChunks)
 				{
-					var newScene = new SceneChunk();
-					switch (waitedScene.Key[0])
+					var slotKey = GridKey(waitedScene.Pos);
+					if (placed.Contains(slotKey) || !TryGetDirection(waitedScene.Dir, out var dir))
+						continue;
+
+					char currentNav = dir.Opposite;
+					bool mustCap = i >= DRLGDeep || world.worldData.SceneParams.SceneChunks.Count + waitChunks.Count + nextWaitChunks.Count >= maxChunks;
+					DRLGEmuScene currentScene;
+
+					if (mustCap)
 					{
-						case 'S':
-							currentNav = 'N';
-							while (true)
-							{
-								if (i > DRLGDeep - 1)
-								{
-									if (hasExit)
-									{
-										currentScene = DRLGContainers[3].PickRandom();
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-										{
-											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-											break;
-										}
-									}
-									else
-									{
-										currentScene = DRLGContainers[1].PickRandom();
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav))
-										{
-											hasExit = true;
-											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-											break;
-										}
-									}
-								}
-								else
-								{
-									currentScene = DRLGContainers[2].PickRandom();
-									#region Future validation
-									toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-									bool ForceStop = false;
-									foreach (var point in toWaitChunks)
-										if (point != waitedScene.Key[0])
-											switch (point)
-											{
-												case 'S':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-
-												case 'N':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-
-												case 'E':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-
-												case 'W':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)) ||
-														 (reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-											}
-									#endregion
-									if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-									{
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-										break;
-									}
-									else if (ForceStop)
-									{
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-										break;
-									}
-								}
-							}
-							placeToNewScene = waitedScene.Value;
-							toWaitChunks = ExitsOf(currentScene.Asset.Name, positionOfNav).ToCharArray();
-
-							foreach (var point in toWaitChunks)
-								if (point != currentNav)
-									switch (point)
-									{
-										case 'S': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										case 'N': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										case 'E': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-										case 'W': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-									}
-							newScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-							newScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-							newScene.SceneSpecification = new SceneSpecification(
-								   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-								   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-								   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-								   new int[4] { 0, 0, 0, 0 }, 0));
-
-							world.worldData.SceneParams.SceneChunks.Add(newScene);
-							busyChunks.Add(newScene.PRTransform.Vector3D);
-							prestScene = newScene;
-							break;
-						case 'N':
-							currentNav = 'S';
-							while (true)
-							{
-								if (i > DRLGDeep - 1)
-								{
-									if (hasExit)
-									{
-										currentScene = DRLGContainers[3].PickRandom();
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-										{
-											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-											break;
-										}
-									}
-									else
-									{
-										currentScene = DRLGContainers[1].PickRandom();
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav))
-										{
-											hasExit = true;
-											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-											break;
-										}
-									}
-								}
-								else
-								{
-									currentScene = DRLGContainers[2].PickRandom();
-									#region Future validation
-									toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-									bool forceStop = false;
-									foreach (var point in toWaitChunks)
-										if (point != waitedScene.Key[0])
-											switch (point)
-											{
-												case 'S':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																forceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-												case 'N':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																forceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-												case 'E':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																forceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-												case 'W':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)) ||
-														 (reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																forceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-											}
-									#endregion
-									if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-									{
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-										break;
-									}
-									else if (forceStop)
-									{
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-										break;
-									}
-								}
-							}
-							placeToNewScene = waitedScene.Value;
-							toWaitChunks = ExitsOf(currentScene.Asset.Name, positionOfNav).ToCharArray();
-
-							foreach (var Point in toWaitChunks)
-								if (Point != currentNav)
-									switch (Point)
-									{
-
-										case 'S': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										case 'N': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										case 'E': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-										case 'W': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-									}
-							newScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-							newScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-							newScene.SceneSpecification = new SceneSpecification(
-				   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-				   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-				   new int[4] { 0, 0, 0, 0 }, 0));
-							world.worldData.SceneParams.SceneChunks.Add(newScene);
-							busyChunks.Add(newScene.PRTransform.Vector3D);
-							prestScene = newScene;
-							break;
-						case 'E':
-							currentNav = 'W';
-							while (true)
-							{
-								if (i > DRLGDeep - 1)
-								{
-									if (hasExit)
-									{
-										currentScene = DRLGContainers[3].PickRandom();
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-										{
-											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-											break;
-										}
-									}
-									else
-									{
-										currentScene = DRLGContainers[1].PickRandom();
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav))
-										{
-											hasExit = true;
-											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-											break;
-										}
-									}
-								}
-								else
-								{
-									currentScene = DRLGContainers[2].PickRandom();
-									#region Future validation
-									toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-									bool ForceStop = false;
-									foreach (var Point in toWaitChunks)
-										if (Point != waitedScene.Key[0])
-											switch (Point)
-											{
-
-												case 'S':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-												case 'N':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-												case 'E':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-												case 'W':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)) ||
-														 (reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-											}
-									#endregion
-									if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-									{
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-										break;
-									}
-									else if (ForceStop)
-									{
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-										break;
-									}
-								}
-							}
-							placeToNewScene = waitedScene.Value;
-							toWaitChunks = ExitsOf(currentScene.Asset.Name, positionOfNav).ToCharArray();
-
-							foreach (var Point in toWaitChunks)
-								if (Point != currentNav)
-									switch (Point)
-									{
-
-										case 'S': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										case 'N': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										case 'E': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-										case 'W': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-									}
-							newScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-							newScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-							newScene.SceneSpecification = new SceneSpecification(
-				   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-				   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-				   new int[4] { 0, 0, 0, 0 }, 0));
-							world.worldData.SceneParams.SceneChunks.Add(newScene);
-							busyChunks.Add(newScene.PRTransform.Vector3D);
-							prestScene = newScene;
-							break;
-						case 'W':
-							currentNav = 'E';
-							while (true)
-							{
-								if (i > DRLGDeep - 1)
-								{
-									if (hasExit)
-									{
-										currentScene = DRLGContainers[3].PickRandom();
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-										{
-											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-											break;
-										}
-									}
-									else
-									{
-										currentScene = DRLGContainers[1].PickRandom();
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav))
-										{
-											hasExit = true;
-											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-											break;
-										}
-									}
-								}
-								else
-								{
-									currentScene = DRLGContainers[2].PickRandom();
-									#region Future validation
-									toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
-									bool ForceStop = false;
-									foreach (var Point in toWaitChunks)
-										if (Point != waitedScene.Key[0])
-											switch (Point)
-											{
-
-												case 'S':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-												case 'N':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-												case 'E':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)) ||
-														(reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-												case 'W':
-													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)) ||
-														 (reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))))
-														while (true)
-														{
-															currentScene = DRLGContainers[3].PickRandom();
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
-															{
-																ForceStop = true;
-																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-																break;
-															}
-														}
-													break;
-											}
-									#endregion
-									if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
-									{
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-										break;
-									}
-									else if (ForceStop)
-									{
-										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-										break;
-									}
-								}
-							}
-							placeToNewScene = waitedScene.Value;
-							toWaitChunks = ExitsOf(currentScene.Asset.Name, positionOfNav).ToCharArray();
-
-							foreach (var Point in toWaitChunks)
-								if (Point != currentNav)
-									switch (Point)
-									{
-
-										case 'S': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										case 'N': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										case 'E': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-										case 'W': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
-									}
-							newScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-							newScene.PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), placeToNewScene);
-							newScene.SceneSpecification = new SceneSpecification(
-				   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-				   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-				   new int[4] { 0, 0, 0, 0 }, 0));
-							world.worldData.SceneParams.SceneChunks.Add(newScene);
-							busyChunks.Add(newScene.PRTransform.Vector3D);
-							prestScene = newScene;
-							break;
+						currentScene = PickCapTile(DRLGContainers, currentNav, positionOfNav, ref hasExit, allowMultiExit: true);
 					}
+					else
+					{
+						currentScene = PickNonCollidingWayTile(DRLGContainers[2], currentNav, positionOfNav, waitedScene.Pos, RangetoNext, occupied)
+							?? PickCapTile(DRLGContainers, currentNav, positionOfNav, ref hasExit, allowMultiExit: false);
+					}
+
+					if (currentScene == null)
+					{
+						Logger.Debug("DRLG: no matching tile for exit '{0}' at {1} in world {2}; skipping slot", currentNav, waitedScene.Pos, world.SNO);
+						continue;
+					}
+
+					var placeToNewScene = waitedScene.Pos;
+					if (!mustCap && i < DRLGDeep)
+						EnqueueNeighbors(nextWaitChunks, placeToNewScene, ExitsOf(currentScene.Asset.Name, positionOfNav), currentNav, RangetoNext, occupied);
+
+					var newScene = CreateSceneChunk(world, rift, currentScene, placeToNewScene);
+					world.worldData.SceneParams.SceneChunks.Add(newScene);
+					placed.Add(slotKey);
+					occupied.Add(slotKey);
 				}
+
 				waitChunks.Clear();
-
-				foreach (var nextChunk in nextWaitChunks)
-				{
-					bool unique = true;
-					foreach (var busyChunk in busyChunks)
-						if (nextChunk.Value == busyChunk)
-							unique = false;
-					foreach (var reservedChunk in reservedChunks)
-						if (nextChunk.Value == reservedChunk)
-							unique = false;
-					if (unique)
-					{
-						reservedChunks.Add(nextChunk.Value);
-						waitChunks.Add(nextChunk.Key, nextChunk.Value);
-					}
-				}
+				waitChunks.AddRange(nextWaitChunks);
 				nextWaitChunks.Clear();
-				reservedChunks.Clear();
 			}
 
 			if (!hasExit)
 			{
-				bool first = false;
-				bool finish = false;
-				var newSceneChunk = new SceneChunk();
-				foreach (var chunk in world.worldData.SceneParams.SceneChunks)
+				for (int idx = 1; idx < world.worldData.SceneParams.SceneChunks.Count; idx++)
 				{
-					if (!hasExit)
-					{
-						if (!first) { first = true; continue; }
-						if (ExitsOf(chunk.SNOHandle.Name, positionOfNav).Length == 1)
-						{
-							char Nav = ExitsOf(chunk.SNOHandle.Name, positionOfNav)[0];
-							while (true)
-							{
-								currentScene = DRLGContainers[1].PickRandom();
+					var chunk = world.worldData.SceneParams.SceneChunks[idx];
+					var chunkExits = ExitsOf(chunk.SNOHandle.Name, positionOfNav);
+					if (chunkExits.Length != 1)
+						continue;
 
-								if (ExitsOf(currentScene.Asset.Name, positionOfNav).Contains(Nav))
-								{
-									hasExit = true;
-									break;
-								}
-							}
-
-							newSceneChunk.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
-							newSceneChunk.PRTransform = chunk.PRTransform;
-							newSceneChunk.SceneSpecification = new SceneSpecification(
-								   0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-								   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
-								   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
-								   new int[4] { 0, 0, 0, 0 }, 0));
-							finish = true;
-						}
-					}
-					if (finish)
+					char nav = chunkExits[0];
+					var exitScene = PickTileWithExit(DRLGContainers[1], nav, positionOfNav);
+					if (exitScene == null)
 					{
-						world.worldData.SceneParams.SceneChunks.Add(newSceneChunk);
-						world.worldData.SceneParams.SceneChunks.Remove(chunk);
-						break;
+						Logger.Debug("DRLG: no fallback exit tile with exit '{0}' for world {1}", nav, world.SNO);
+						continue;
 					}
+
+					hasExit = true;
+					var newSceneChunk = CreateSceneChunk(world, rift, exitScene, chunk.PRTransform.Vector3D);
+					world.worldData.SceneParams.SceneChunks.RemoveAt(idx);
+					world.worldData.SceneParams.SceneChunks.Add(newSceneChunk);
+					break;
 				}
 			}
 
@@ -1665,16 +1114,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 						if (!busy)
 						{
-							currentScene = DRLGContainers[4].PickRandom();
-
-							var newscene = new SceneChunk
-							{
-								SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID),
-								PRTransform = new PRTransform(new Quaternion(new Vector3D(0f, 0f, 0f), 1), new Vector3D(x, y, 0)),
-								SceneSpecification = new SceneSpecification(0, new Vector2D(0, 0), new int[4] { rift ? world.SNO != world.Game.WorldOfPortalNephalem ? 288684 : 288482 : currentScene.LevelArea, rift ? currentScene.LevelArea : -1, -1, -1 },
-									-1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1, new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new int[4] { 0, 0, 0, 0 }, 0))
-							};
-							FillerChunks.Add(newscene);
+							var fillerScene = DRLGContainers[4].PickRandom();
+							FillerChunks.Add(CreateSceneChunk(world, rift, fillerScene, new Vector3D(x, y, 0)));
 						}
 						busy = false;
 						y += RangetoNext;

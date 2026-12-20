@@ -1,10 +1,9 @@
-using FluentNHibernate.Data;
 
 namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 {
-	public class DBRecentPlayer : Entity
+	public class DBRecentPlayer
 	{
-		public new virtual ulong Id { get; protected set; }
+		public virtual ulong Id { get; protected set; }
 		public virtual long OwnerId { get; set; }
 		public virtual long TargetId { get; set; }
 		public virtual long Position { get; set; }

@@ -20,7 +20,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.LoginServer.AccountsSystem;
-using Discord;
 using System;
 using System.Collections.Generic;
 using System.Linq;

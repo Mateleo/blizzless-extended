@@ -1,7 +1,6 @@
-﻿using CrystalMpq;
 using System.IO;
 using DiIiS_NA.Core.Logging;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using System;
 using System.Collections.Generic;
 using System.Linq;

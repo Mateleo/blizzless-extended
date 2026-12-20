@@ -1,4 +1,3 @@
-﻿using CrystalMpq;
 using System.IO;
 using DiIiS_NA.GameServer.MessageSystem;
 using System;

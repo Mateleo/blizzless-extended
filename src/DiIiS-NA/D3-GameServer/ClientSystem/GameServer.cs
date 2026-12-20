@@ -1,5 +1,4 @@
-﻿using DiIiS_NA.Core.Discord;
-using DiIiS_NA.Core.Logging;
+﻿using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer.ClientSystem.Base;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using System;
@@ -17,7 +16,6 @@ namespace DiIiS_NA.GameServer.ClientSystem
 		public static GsBackend GSBackend { get; set; }
 
 		public static int MaintenanceTime = -1;
-		public Bot DiscordBot { get; set; }
 		public GameServer()
 		{
 			OnConnect += ClientManager.Instance.OnConnect;
