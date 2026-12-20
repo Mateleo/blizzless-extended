@@ -6826,7 +6826,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         //Rangged Power - 30599
         if (source == null) return;
 
-        var minion = new Minion(World, source.SNO, this, source.Tags, true);
+        // The map marker's quest range belongs to the stationary NPC. An escort
+        // lives until the script dismisses it, including across world changes.
+        var minion = new Minion(World, source.SNO, this, new TagMap(), true);
         minion.SetBrain(new MinionBrain(minion));
         minion.Brain.DeActivate();
         minion.WalkSpeed *= 4;
@@ -6846,8 +6848,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         minion.EnterWorld(minion.Position);
         (minion as Minion).Brain.Activate();
 
-        source.Hidden = true;
-        source.SetVisible(false);
+        source.HideFromPlayers();
 
         minion.SetVisible(true);
         minion.Hidden = false;

@@ -20,6 +20,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		{
 			var distance = MovementHelpers.GetDistance(Owner.Position, Heading);
 			var facingAngle = MovementHelpers.GetFacingAngle(Owner, Heading);
+			if (Owner is Minion { QuestFollower: true } && Owner.WalkSpeed > 0)
+			{
+				// Keep the simulated position on the same segment as the client.
+				// The legacy action advances twelve ticks on a six-tick timer.
+				var from = Owner.Position;
+				var speed = Owner.WalkSpeed * (distance > 20f ? 2f : 1f);
+				var duration = System.Math.Max(1, (int)System.Math.Ceiling(distance / speed));
+				Owner.Move(Heading, facingAngle, speed);
+				Timer = new SteppedRelativeTickTimer(Owner.World.Game, 6, duration, tick =>
+				{
+					var fraction = System.Math.Clamp((tick - tickCounter) / (float)duration, 0f, 1f);
+					Owner.Position = new Vector3D(from.X + (Heading.X - from.X) * fraction,
+						from.Y + (Heading.Y - from.Y) * fraction, from.Z + (Heading.Z - from.Z) * fraction);
+				}, _ => { Owner.Position = Heading; Done = true; });
+				Started = true;
+				return;
+			}
 			Owner.Move(Heading, facingAngle);
 
 			//Logger.Trace("Heading: " + this.Heading);

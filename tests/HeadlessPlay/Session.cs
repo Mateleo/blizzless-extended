@@ -94,6 +94,22 @@ public sealed class Session : IDisposable
     public readonly List<Bot> Bots = new();
     public Bot Bot0 => Bots[0];
 
+    readonly CancellationTokenSource stopTrace = new();
+    readonly Task trace;
+
+    async Task SampleCampaign()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stopTrace.Token))
+                foreach (var bot in Bots)
+                    if (bot.Player is { } player && DiIiS_NA.REST.CampaignSnapshot.Capture(player) is { } frame)
+                        Runner.CampaignTrace.WriteLine(frame);
+        }
+        catch (OperationCanceledException) when (stopTrace.IsCancellationRequested) { }
+    }
+
     public Session(Options o, IReadOnlyList<Toon> toons, int? act = null, int? quest = null, int? step = null, int? level = null, int? difficulty = null, bool hardcore = false,
         Game.Mode mode = Game.Mode.Campaign)
     {
@@ -113,6 +129,7 @@ public sealed class Session : IDisposable
         lock (game.Players) { } // the diiiscg handler configures the game under this lock
         Game = game;
         for (var i = 0; i < toons.Count; i++) Bots.Add(new Bot(i, toons[i], game));
+        if (Runner.CampaignTrace != null) trace = SampleCampaign();
     }
 
     /// <summary>Joins every bot that is not connected yet, one after another, and waits until each is in the world.</summary>
@@ -154,7 +171,10 @@ public sealed class Session : IDisposable
 
     public void Dispose()
     {
+        stopTrace.Cancel();
         foreach (var b in Bots) b.Leave();
+        trace?.GetAwaiter().GetResult();
+        stopTrace.Dispose();
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (!Game.Players.IsEmpty && DateTime.UtcNow < deadline) Thread.Sleep(50);
     }

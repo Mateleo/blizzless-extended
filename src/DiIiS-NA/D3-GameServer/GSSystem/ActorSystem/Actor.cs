@@ -776,9 +776,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				if (!Hidden)
 				{
 					if (_questRange != null)
+					{
+						var wasVisible = Visible;
 						// Adventure Mode shows the world as the campaign leaves it: what a campaign step ends stays gone
 						Visible = World.Game.QuestManager.IsInQuestRange(_questRange) || World.Game.CurrentAct == 3000 && !(this is Monster) &&
 							_questRange.Enitys.Any(e => e != null && (e.End.SNOQuest == -1 || e.End.StepID < 0));
+						if (wasVisible && !Visible) RetireReveals();
+					}
 					else
 						Visible = true;
 				}
@@ -804,9 +808,26 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes.BroadcastChangedIfRevealed();
 		}
 
+		// Story actors may already be known to several stationary clients.
+		// Suppress future reveals first, then retire each existing dynamic ID.
+		public void HideFromPlayers()
+		{
+			Hidden = true;
+			Visible = false;
+			RetireReveals();
+		}
+
+		private void RetireReveals()
+		{
+			if (World is { } world)
+				foreach (var player in world.Players.Values)
+					if (IsRevealedToPlayer(player)) Unreveal(player);
+		}
+
 		public void SetVisible(bool visibility)
 		{
 			Visible = visibility;
+			if (!visibility && this is NPC) RetireReveals();
 		}
 
 		/// <summary>
@@ -1340,7 +1361,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region movement
 
-		public void Move(Vector3D point, float facingAngle)
+		public void Move(Vector3D point, float facingAngle, float? speed = null)
 		{
 			CurrentDestination = point;
 			if (point == Position) return;
@@ -1362,7 +1383,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Position = point,
 				Angle = facingAngle,
 				SnapFacing = false,
-				MovementSpeed = WalkSpeed,
+				MovementSpeed = speed ?? WalkSpeed,
 				MoveFlags = 0,
 				AnimationTag = aniTag
 			}, this);

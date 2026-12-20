@@ -774,8 +774,17 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			{
 				if (rangeEntry != null)
 				{
-					if (rangeEntry.Start.SNOQuest == -1 || rangeEntry.Start.StepID == -1)
+					if (rangeEntry.Start.SNOQuest == -1)
 						started = true;
+					else if (rangeEntry.Start.StepID == -1)
+					{
+						// -1 starts at the named quest's opening. A later quest's
+						// variant must not appear alongside the current one. Keep
+						// unlisted ranges (other acts and side events) unchanged.
+						var order = Game.QuestsOrder;
+						var current = order == null ? -1 : Array.IndexOf(order, Game.CurrentQuest);
+						started = current < 0 || Array.IndexOf(order, rangeEntry.Start.SNOQuest) <= current;
+					}
 					else
 					{
 						if (Quests.ContainsKey(rangeEntry.Start.SNOQuest) && Quests[rangeEntry.Start.SNOQuest].Steps.ContainsKey(rangeEntry.Start.StepID))

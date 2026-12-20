@@ -102,13 +102,19 @@ internal static class CampaignNavigation
             // is never applied counts as rejected.
             // A hero pushed elsewhere (knockback, a crowd) is reported at once, so the route can be planned again.
             bool Applied() => bot.Player.World == world && MovementHelpers.GetDistance(bot.Player.Position, point) < 0.5f;
-            bool Pushed() => MovementHelpers.GetDistance(before, player.Position) > Cell;
+            // A short shove can displace the hero less than one cell (e.g. at the
+            // Cathedral entrance). Allow the pending move to settle before replanning.
+            bool Pushed()
+            {
+                var delta = MovementHelpers.GetDistance(before, player.Position);
+                return delta > Cell || (delta > 0.5f && DateTime.UtcNow - sent > TimeSpan.FromMilliseconds(500));
+            }
             session.WaitUntil(() => Applied() || Pushed() || bot.Player.World != world || player.Dead || !bot.Client.Connected,
                 TimeSpan.FromSeconds(10));
             if (!Applied())
             {
                 displaced = bot.Client.Connected && !player.Dead && player.World == world && !player.BetweenWorlds &&
-                    MovementHelpers.GetDistance(before, player.Position) > Cell;
+                    Pushed();
                 failure = $"movement from {before} to {point} was not applied (connected={bot.Client.Connected}, dead={player.Dead}, " +
                     $"world={player.World?.SNO}, betweenWorlds={player.BetweenWorlds}, at={player.Position})";
                 if (displaced) Log.Info($"{bot.Name} was displaced during a walk at {session.Game.CurrentQuest}/{session.Game.CurrentStep}: {failure}{ElitesNear(player)}");

@@ -102,6 +102,29 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			else
 				Feared = false;
 
+			// A long move to the owner's old position can outlast an entire
+			// encounter. Reconsider the follow destination as the owner moves.
+			if (Body is Minion { QuestFollower: true } escort && escort.Master.World == Body.World)
+			{
+				var goal = escort.Master.Position;
+				var distance = MovementHelpers.GetDistance(Body.Position, goal);
+				if (distance > 35f && CurrentAction is PowerAction or MoveToTargetWithPathfindAction)
+				{
+					CurrentAction.Cancel(tickCounter);
+					CurrentAction = null;
+				}
+				if (CurrentAction is MoveToPointAction move && MovementHelpers.GetDistance(move.Heading, goal) > 16f)
+				{
+					move.Cancel(tickCounter);
+					CurrentAction = null;
+				}
+				if (CurrentAction == null && distance > 20f)
+				{
+					CurrentAction = new MoveToPointAction(Body, new Vector3D(goal.X, goal.Y, goal.Z));
+					return;
+				}
+			}
+
 			// select and start executing a power if no active action
 			if (CurrentAction == null)
 			{

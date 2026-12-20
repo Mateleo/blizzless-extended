@@ -17,3 +17,7 @@ mimas checkout: `game/` + `prefix/` for client 1 and `party-client/` for client 
 `auto` handles one quest trigger at a time (talk, interact, kill, enter area, enter trigger). It still needs
 a hand for: dungeons whose world isn't generated yet (it can't see their targets), modal dialogs it can't
 detect, and objects another hero stands on. See `docs/native-ui-audit.md` for what was played with it.
+
+[Campaign audit](../../docs/campaign-audit.md) records per-player actor state alongside manual
+play or d3pilot, optionally taking d3c screenshots on transitions. The same checker reads
+HeadlessPlay traces and reports actor problems even when the quest advances.

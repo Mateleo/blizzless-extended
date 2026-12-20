@@ -2,6 +2,8 @@ namespace HeadlessPlay;
 
 public static class Runner
 {
+    internal static TextWriter CampaignTrace { get; private set; }
+
     public static int Run(Options o)
     {
         foreach (var name in o.Scenarios)
@@ -9,6 +11,10 @@ public static class Runner
 
         Log.Info($"booting server stack (db {o.Database}, game port {o.Port}, data {o.GameDataPath})");
         HostSetup.Boot(o);
+        // Some scenarios keep several games alive at once. Use one file offset
+        // and serialize whole frames across sessions.
+        if (o.CampaignTrace != null)
+            CampaignTrace = TextWriter.Synchronized(new StreamWriter(o.CampaignTrace) { AutoFlush = true });
         var failed = new List<string>();
         foreach (var name in o.Scenarios)
         {
@@ -20,6 +26,7 @@ public static class Runner
         }
         Log.Info(failed.Count == 0 ? $"ALL PASSED ({o.Scenarios.Count} scenarios). Server log: {o.LogFile}"
                                    : $"FAILED: {string.Join(", ", failed)}. Server log: {o.LogFile}");
+        CampaignTrace?.Dispose();
         // Background game loops and sockets would keep the process alive.
         Environment.Exit(failed.Count == 0 ? 0 : 1);
         return 0;

@@ -46,6 +46,7 @@ namespace DiIiS_NA.REST
 				foreach (var p in g.Players.Values.ToArray())
 					if (string.Equals(p.Toon?.Name, name, StringComparison.OrdinalIgnoreCase)) { player = p; game = g; }
 			if (player == null || player.World == null) return "{\"error\":\"no such hero in game\"}";
+			if (query.ContainsKey("campaign")) return CampaignSnapshot.Capture(player) ?? "{\"loading\":true}";
 
 			var world = player.World;
 			var pos = player.Position;

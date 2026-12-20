@@ -12,6 +12,7 @@ public sealed class Options
     public int Difficulty;
     public List<string> Scenarios = new();
     public string LogFile = "";
+    public string CampaignTrace;
     public bool Verbose;
     public int Bots = 2;
     public string ActOneReport;
@@ -46,6 +47,7 @@ public sealed class Options
                 case "--act": o.Act = int.Parse(Next()); break;
                 case "--difficulty": o.Difficulty = int.Parse(Next()); break;
                 case "--log": o.LogFile = Next(); break;
+                case "--campaign-trace": o.CampaignTrace = Path.GetFullPath(Next()); break;
                 case "--bots": o.Bots = int.Parse(Next()); break;
                 case "--act1-report": o.ActOneReport = Path.GetFullPath(Next()); break;
                 case "--act1-quest": o.ActOneQuest = int.Parse(Next()); break;
@@ -84,7 +86,7 @@ public sealed class Options
 
     static void Usage() => Console.Error.WriteLine(
         "usage: HeadlessPlay --publish <server/publish> --game <game dir> [--db diiis_headless] [--port 21345]\n" +
-        "                    [--fresh] [--class Barbarian] [--act 0|100|200|300|400] [--difficulty 0] [--bots 2] [-v]\n" +
+        "                    [--fresh] [--class Barbarian] [--act 0|100|200|300|400] [--difficulty 0] [--bots 2] [--campaign-trace <file.jsonl>] [-v]\n" +
         "                    [--act1-quest <SNO>] [--act1-step <ID>] [--act1-report <file>] [--act1-fresh-heroes]\n" +
         "                    [--autoplay-bots 1] [--autoplay-until <quest SNO>] [--autoplay-report <file>] [--autoplay-stall 150]\n" +
         "                    [--autoplay-minutes 120] [--autoplay-quest <SNO> --autoplay-step <ID>] [--autoplay-no-assist] [--autoplay-gear] [scenario ...]   scenarios: " + string.Join(", ", HeadlessPlay.Scenarios.Names));

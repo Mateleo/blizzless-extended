@@ -30,6 +30,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public float CooldownReduction = 1f;
 
 		public bool QuestFollower = false;
+		public int? LastAttackTick { get; internal set; }
 		// Resource generation timing
 		private int _lastResourceUpdateTick;
 
