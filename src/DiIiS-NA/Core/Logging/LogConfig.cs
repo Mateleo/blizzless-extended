@@ -38,7 +38,7 @@
 		public string Target
 		{
 			get => GetString(nameof(Target), "Console");
-			set => GetString(nameof(Target), value);
+			set => Set(nameof(Target), value);
 		}
 
 		public bool IncludeTimeStamps

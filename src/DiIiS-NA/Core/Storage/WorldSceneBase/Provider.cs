@@ -1,13 +1,12 @@
-﻿using System.IO;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Reflection;
+using DiIiS_NA.Core.Storage.AccountDataBase;
+using DiIiS_NA.Core.Storage.WorldSceneBase.Mapper;
 using FluentNHibernate;
 using FluentNHibernate.Cfg;
 using NHibernate;
 using NHibernate.Cfg;
 using NHibernate.Tool.hbm2ddl;
-using DiIiS_NA.Core.Helpers.IO;
-using DiIiS_NA.Core.Storage.AccountDataBase.Mapper;
 
 namespace DiIiS_NA.Core.Storage.WorldSceneBase
 {
@@ -15,18 +14,16 @@ namespace DiIiS_NA.Core.Storage.WorldSceneBase
 	{
 		private static ISessionFactory _sessionFactory;
 		private static Configuration _config;
-		private static readonly object Lockobj = new object();
+		private static readonly object Lockobj = new();
+
 		public static ISessionFactory SessionFactory
 		{
 			get
 			{
 				lock (Lockobj)
-				{
-					return _sessionFactory ?? (_sessionFactory = CreateSessionFactory());
-				}
+					return _sessionFactory ??= CreateSessionFactory();
 			}
 		}
-
 
 		public static Configuration Config
 		{
@@ -35,46 +32,31 @@ namespace DiIiS_NA.Core.Storage.WorldSceneBase
 				if (_config == null)
 				{
 					_config = new Configuration();
-#if DEBUG
-					_config = _config.Configure(File.Exists(Path.Combine(FileHelpers.AssemblyRoot, "database.Worlds.Debug.config")) ? Path.Combine(FileHelpers.AssemblyRoot, "database.Worlds.Debug.config") : Path.Combine(FileHelpers.AssemblyRoot, "database.Worlds.config"));
-#else
-					_config = _config.Configure(Path.Combine(FileHelpers.AssemblyRoot, "database.Worlds.config"));
-#endif
+					var configPath = SessionProvider.ResolveConfigPath("database.Worlds.config", "database.Worlds.Debug.config");
+					_config = _config.Configure(configPath);
 
 					var replacedProperties = new Dictionary<string, string>();
 					foreach (var prop in _config.Properties)
 					{
-						var newvalue = prop.Value;
-						newvalue = newvalue.Replace("{$ASSETBASE}", DBManager.AssetDirectory);
-						newvalue = DBManager.FromEnvironment(prop.Key, newvalue);
+						var newvalue = prop.Value.Replace("{$ASSETBASE}", DBManager.AssetDirectory);
+						newvalue = DBManager.FromEnvironment(prop.Key, newvalue, isWorldsDb: true);
 						replacedProperties.Add(prop.Key, newvalue);
 					}
 
-
 					_config = _config.SetProperties(replacedProperties);
-					_config = _config.AddMappingsFromAssembly(Assembly.GetAssembly(typeof(DBAccountMapper)));
-					if (_config.Properties.ContainsKey("dialect"))
-						if (_config.GetProperty("dialect").ToLower().Contains("sqlite"))
-							_config = _config.SetProperty("connection.release_mode", "on_close");
+					// Both Worlds and Account mappings live in the Blizzless assembly.
+					_config = _config.AddMappingsFromAssembly(Assembly.GetAssembly(typeof(DRLG_ContainerMapper)));
 				}
 
 				return _config;
 			}
 		}
 
-		private static ISessionFactory CreateSessionFactory()
-		{
-			return Fluently.Configure(Config).ExposeConfiguration(
-				cfg =>
-					new SchemaUpdate(cfg).Execute(true, true)
-				).
-				BuildSessionFactory();
-		}
+		private static ISessionFactory CreateSessionFactory() =>
+			Fluently.Configure(Config)
+				.ExposeConfiguration(cfg => new SchemaUpdate(cfg).Execute(true, true))
+				.BuildSessionFactory();
 
-		public static void RebuildSchema()
-		{
-			var schema = new SchemaUpdate(Config);
-			schema.Execute(true, true);
-		}
+		public static void RebuildSchema() => new SchemaUpdate(Config).Execute(true, true);
 	}
 }

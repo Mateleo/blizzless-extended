@@ -2,45 +2,31 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>DiIiS_NA</RootNamespace>
     <Company>DiIiS Team</Company>
     <Copyright>iEvE</Copyright>
-    <AssemblyVersion>3.0.0.0</AssemblyVersion>
-    <FileVersion>3.0.0.0</FileVersion>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
     <StartupObject>DiIiS_NA.Program</StartupObject>
     <DebugType>full</DebugType>
-    <Configurations>Debug;Release;github</Configurations>
+    <Configurations>Debug;Release</Configurations>
     <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
-  </PropertyGroup>
-  
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <DebugSymbols>true</DebugSymbols>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-	<DebugSymbols>false</DebugSymbols>
-	
-	<!-- Native AOT settings -->
-	<RootAllApplicationAssemblies>true</RootAllApplicationAssemblies>
-	<IlcGenerateCompleteTypeMetadata>true</IlcGenerateCompleteTypeMetadata>
-	<IlcGenerateStackTraceData>true</IlcGenerateStackTraceData>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='github|AnyCPU'">
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HeadlessPlay" />
+    <InternalsVisibleTo Include="FormalProofs" />
+  </ItemGroup>
 
-	<ItemGroup>
-		<InternalsVisibleTo Include="HeadlessPlay" />
-        <TrimmerRootAssembly Include="mscorlib" />
-        <TrimmerRootAssembly Include="System.Runtime" />
-        <TrimmerRootAssembly Include="System.Diagnostics.FileVersionInfo" />
-        <TrimmerRootAssembly Include="System.Threading.Thread" />
-    </ItemGroup>
-	
   <ItemGroup>
     <ProjectReference Include="..\DiIiSNet\BZNET.csproj" />
     <Compile Include="..\Shared\CombatMeterProtocol.cs" Link="Diagnostics\CombatMeterProtocol.cs" />
@@ -59,78 +45,69 @@
     <Reference Include="ICSharpCode.SharpZipLib">
       <HintPath>libs\ICSharpCode.SharpZipLib.dll</HintPath>
     </Reference>
-    <Reference Include="Nini">
-      <HintPath>libs\Nini.dll</HintPath>
-    </Reference>
     <Reference Include="PowerCollections">
       <HintPath>libs\PowerCollections.dll</HintPath>
-    </Reference>
-    <Reference Include="WatsonTcp">
-      <HintPath>libs\WatsonTcp.dll</HintPath>
     </Reference>
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Discord.Net" Version="3.9.0" />
-    <PackageReference Include="DotNetty.Buffers" Version="0.7.6" />
-    <PackageReference Include="DotNetty.Codecs" Version="0.7.6" />
-    <PackageReference Include="DotNetty.Codecs.Http" Version="0.7.6" />
-    <PackageReference Include="DotNetty.Common" Version="0.7.6" />
-    <PackageReference Include="DotNetty.Handlers" Version="0.7.6" />
-    <PackageReference Include="DotNetty.Transport" Version="0.7.6" />
-    <PackageReference Include="FluentNHibernate" Version="3.1.0" />
-    <!-- 5.5.2+ is needed on .NET 9 and later (proxy validation, nhibernate-core#3536) -->
-    <PackageReference Include="NHibernate" Version="5.5.4" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.4.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
-    <PackageReference Include="Npgsql" Version="7.0.10" />
+    <PackageReference Include="Discord.Net" />
+    <PackageReference Include="DotNetty.Buffers" />
+    <PackageReference Include="DotNetty.Codecs" />
+    <PackageReference Include="DotNetty.Codecs.Http" />
+    <PackageReference Include="DotNetty.Common" />
+    <PackageReference Include="DotNetty.Handlers" />
+    <PackageReference Include="DotNetty.Transport" />
+    <PackageReference Include="FluentNHibernate" />
+    <PackageReference Include="NHibernate" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Spectre.Console" />
   </ItemGroup>
 
-	<ItemGroup>
-		<!-- Depot files (achievements table, rich presence, profanity filter), served to the client by REST/Depot.cs -->
-		<None Update="depot\**">
-		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-		<None Include="libs\CascLib.dll" Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">
-			<Link>CascLib.dll</Link>
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-		<None Include="libs\libCascLib.so" Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And !$([MSBuild]::IsOSPlatform('Windows')))">
-			<Link>libCascLib.so</Link>
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-		<None Update="config.ini">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-		<None Update="database.Account.config">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="database.Worlds.config">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="DataBase\mpqdata.db">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="config.mods.json">
-		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-	</ItemGroup>
+  <ItemGroup>
+    <None Update="depot\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="libs\CascLib.dll" Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">
+      <Link>CascLib.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="libs\libCascLib.so" Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And !$([MSBuild]::IsOSPlatform('Windows')))">
+      <Link>libCascLib.so</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="config.ini">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="database.Account.config">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="database.Worlds.config">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="DataBase\mpqdata.db">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="config.mods.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
 
-	<ItemGroup>
-	  <Compile Update="D3-GameServer\MessageSystem\GameAttribute.List.cs">
-	    <DependentUpon>GameAttribute.cs</DependentUpon>
-	  </Compile>
-	  <Compile Update="D3-GameServer\CommandManager\InvalidParametersException.cs">
-	    <DependentUpon>CommandException.cs</DependentUpon>
-	  </Compile>
-	</ItemGroup>
+  <ItemGroup>
+    <Compile Update="D3-GameServer\MessageSystem\GameAttribute.List.cs">
+      <DependentUpon>GameAttribute.cs</DependentUpon>
+    </Compile>
+    <Compile Update="D3-GameServer\CommandManager\InvalidParametersException.cs">
+      <DependentUpon>CommandException.cs</DependentUpon>
+    </Compile>
+  </ItemGroup>
 
-	<!-- Linux: build libCascLib.so from the external/CascLib submodule on the first build, so that
-	     "dotnet publish" is the only step. Needs cmake and a C++ compiler. -->
-	<Target Name="BuildCascLibLinux" BeforeTargets="BeforeBuild"
-	        Condition="!Exists('$(MSBuildThisFileDirectory)libs/libCascLib.so') And ('$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux'))))">
-		<Exec Command="bash &quot;$(MSBuildThisFileDirectory)../../tools/build-casclib.sh&quot;" />
-	</Target>
+  <Target Name="BuildCascLibLinux" BeforeTargets="BeforeBuild"
+          Condition="!Exists('$(MSBuildThisFileDirectory)libs/libCascLib.so') And ('$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux'))))">
+    <Exec Command="bash &quot;$(MSBuildThisFileDirectory)../../tools/build-casclib.sh&quot;" />
+  </Target>
 
 </Project>

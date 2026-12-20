@@ -24,11 +24,9 @@ cleanup() {
 }
 trap cleanup EXIT
 build() { dotnet build "$@" -c Release -warnaserror --nologo -v quiet; }
-build src/Blizzless-D3.sln
-build tests/HeadlessPlay
+build tests/Blizzless-Tests.sln
 for suite in LoggingRegression CascStructOffsets CombatRegression CubeRegression; do
   echo "Running $suite"
-  build "tests/$suite"
   dotnet run --project "tests/$suite" -c Release --no-build
 done
 if [[ "$mode" == fast ]]; then exit 0; fi

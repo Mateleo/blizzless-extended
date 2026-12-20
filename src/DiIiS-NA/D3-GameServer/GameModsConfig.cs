@@ -4,6 +4,7 @@ using System.Dynamic;
 using System.IO;
 using System.Threading.Tasks;
 using DiIiS_NA;
+using DiIiS_NA.Core.Config;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer;
 using Newtonsoft.Json;
@@ -135,22 +136,23 @@ public class GameModsConfig
     private static readonly object InstanceCreationLock = new();
     public static GameModsConfig Instance { get; private set; }
 
+    private static string ConfigPath => Path.Combine(ConfigurationManager.ConfigDirectory, "config.mods.json");
+
     private static void CreateInstance()
     {
         lock (InstanceCreationLock)
         {
-            if (!File.Exists("config.mods.json"))
+            var path = ConfigPath;
+            if (!File.Exists(path))
             {
-                Instance = CreateDefaultFile();
+                Instance = CreateDefaultFile(path);
             }
             else
             {
-                var content = File.ReadAllText("config.mods.json");
+                var content = File.ReadAllText(path);
                 if (content.TryFromJson(out GameModsConfig config, out Exception ex))
                 {
                     Logger.Success("Game mods loaded successfully!");
-                    var @new = config.ToJson(Formatting.Indented);
-                    File.WriteAllText(@"config.mods.json", @new);
                     Instance = config;
                     return;
                 }
@@ -161,12 +163,14 @@ public class GameModsConfig
         }
     }
 
-    private static GameModsConfig CreateDefaultFile()
+    private static GameModsConfig CreateDefaultFile(string path)
     {
-        var migration = GameServerConfig.Instance;
-        File.WriteAllText("config.mods.json", new GameModsConfig().ToJson());
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var config = new GameModsConfig();
+        File.WriteAllText(path, config.ToJson());
         Logger.Success("Game mods file created successfully!");
-        return new GameModsConfig();
+        return config;
     }
 }
 

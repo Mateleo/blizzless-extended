@@ -17,7 +17,10 @@ public static class HostSetup
 
     public static void WriteRuntimeConfig(Options o)
     {
-        var dest = AppContext.BaseDirectory;
+        var dest = o.ConfigDir;
+        Directory.CreateDirectory(dest);
+        Environment.SetEnvironmentVariable("DIIIS_CONFIG_DIR", dest);
+
         var ini = File.ReadAllText(Path.Combine(o.PublishDir, "config.ini"));
         ini = SetIni(ini, "Game-Server", "Port", o.Port.ToString());
         ini = SetIni(ini, "Storage", "GameDataPath", o.GameDataPath);
@@ -32,15 +35,21 @@ public static class HostSetup
         foreach (var extra in new[] { "config.mods.json" })
             if (File.Exists(Path.Combine(o.PublishDir, extra)))
                 File.Copy(Path.Combine(o.PublishDir, extra), Path.Combine(dest, extra), true);
-        var depot = Path.Combine(o.PublishDir, "depot");
-        if (Directory.Exists(depot))
-        {
-            Directory.CreateDirectory(Path.Combine(dest, "depot"));
-            foreach (var file in Directory.GetFiles(depot))
-                File.Copy(file, Path.Combine(dest, "depot", Path.GetFileName(file)), true);
-        }
-        var casc = Path.Combine(o.PublishDir, "libCascLib.so");
-        if (File.Exists(casc)) File.Copy(casc, Path.Combine(dest, "libCascLib.so"), true);
+        var depotSrc = Path.Combine(o.PublishDir, "depot");
+        var depotDst = Path.Combine(dest, "depot");
+        if (Directory.Exists(depotSrc) && !Directory.Exists(depotDst))
+            Directory.CreateSymbolicLink(depotDst, depotSrc);
+        var cascSrc = Path.Combine(o.PublishDir, "libCascLib.so");
+        var cascDst = Path.Combine(AppContext.BaseDirectory, "libCascLib.so");
+        if (File.Exists(cascSrc) && !File.Exists(cascDst))
+            File.Copy(cascSrc, cascDst, true);
+    }
+
+    public static void CleanupRuntimeConfig(Options o)
+    {
+        if (!o.OwnsConfigDir || string.IsNullOrEmpty(o.ConfigDir)) return;
+        try { if (Directory.Exists(o.ConfigDir)) Directory.Delete(o.ConfigDir, true); }
+        catch { }
     }
 
     static string SetIni(string ini, string section, string key, string value)
@@ -58,7 +67,7 @@ public static class HostSetup
 
     public static void EnsureDatabase(Options o)
     {
-        var config = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "database.Account.config"));
+        var config = File.ReadAllText(Path.Combine(o.ConfigDir, "database.Account.config"));
         var cs = Regex.Match(config, @"Server=[^<]+").Value.Trim();
         if (o.Database is "diiis" or "worlds") throw new InvalidOperationException("Refusing to use the live database.");
         var admin = Regex.Replace(cs, @"Database=[^;]+", "Database=postgres");
@@ -116,14 +125,10 @@ public static class HostSetup
         DiIiS_NA.Program.GameServerThread = new Thread(DiIiS_NA.Program.GameServer.Run) { Name = "GameServerThread", IsBackground = true };
         DiIiS_NA.Program.GameServerThread.Start();
         DiIiS_NA.GameServer.GSSystem.GeneratorsSystem.SpawnGenerator.RegenerateDensity();
-        Backend = new FakeBattleBackend(o.Port + 1);
-        for (var attempt = 0; ; attempt++)
-        {
-            try { DiIiS_NA.GameServer.ClientSystem.GameServer.GSBackend = new DiIiS_NA.GameServer.GSSystem.GameSystem.GsBackend("127.0.0.1", o.Port + 1); break; }
-            catch (System.Net.Sockets.SocketException) when (attempt < 50) { Thread.Sleep(100); }
-        }
-        var registered = DateTime.UtcNow.AddSeconds(15);
-        while (Backend.GameServerIpPort == null && DateTime.UtcNow < registered) Thread.Sleep(100);
+        Backend = new FakeBattleBackend();
+        var gsBackend = new DiIiS_NA.GameServer.GSSystem.GameSystem.GsBackend(Backend);
+        Backend.GameServerBackend = gsBackend;
+        DiIiS_NA.GameServer.ClientSystem.GameServer.GSBackend = gsBackend;
         if (Backend.GameServerIpPort == null) throw new InvalidOperationException("game server never registered with the stub backend");
         var deadline = DateTime.UtcNow.AddSeconds(15);
         while (DateTime.UtcNow < deadline)

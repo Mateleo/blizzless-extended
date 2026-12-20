@@ -80,19 +80,14 @@ namespace DiIiS_NA
 
         public void MergeCancellationWith(params CancellationToken[] tokens) =>
             CancellationTokenSource.CreateLinkedTokenSource(tokens);
-        static void WriteBanner()
-        {
-            void RightTextRule(string text, string ruleStyle) => AnsiConsole.Write(new Rule(text).RuleStyle(ruleStyle));
-            string Url(string url) => $"[link={url}]{url}[/]";
-            RightTextRule("[dodgerblue1]Blizz[/][deepskyblue2]less[/]", "steelblue1");
-            RightTextRule($"[dodgerblue3]Build [/][deepskyblue3]{BUILD}[/]", "steelblue1_1");
-            RightTextRule($"[dodgerblue3]Stage [/][deepskyblue3]{STAGE}[/]", "steelblue1_1");
-            RightTextRule($"[deepskyblue3]{TypeBuild}[/]", "steelblue1_1");
-            RightTextRule($"Diablo III [red]RoS 2.7.4.84161[/] - {Url("https://github.com/blizzless/blizzless-diiis")}",
-                "red");
-            AnsiConsole.MarkupLine("");
-            AnsiConsole.MarkupLine("");
-        }
+		private static void WriteBanner()
+		{
+			void RightTextRule(string text, string ruleStyle) => AnsiConsole.Write(new Rule(text).RuleStyle(ruleStyle));
+			string Url(string url) => $"[link={url}]{url}[/]";
+			RightTextRule("[dodgerblue1]Blizzless[/] [deepskyblue2]Extended[/] [white]2.0[/]", "steelblue1");
+			RightTextRule($"Diablo III [red]RoS 2.8.0.99920[/] - {Url("https://github.com/Mateleo/blizzless-extended")}", "red");
+			AnsiConsole.MarkupLine("");
+		}
 
         static async Task StartAsync(string[] args)
         {
@@ -239,7 +234,7 @@ namespace DiIiS_NA
             serverBootstrap.LocalAddress(loginConfig.BindIP, loginConfig.Port);
             Logger.Success(
                 $"Blizzless server $[underline]$started$[/]$ - $[lightseagreen]${loginConfig.BindIP}:{loginConfig.Port}$[/]$");
-            BattleBackend = new BattleBackend(loginConfig.BindIP, loginConfig.WebPort);
+            BattleBackend = new BattleBackend();
 
             if (_diabloCoreEnabled)
                 StartGameServer();
@@ -336,27 +331,9 @@ namespace DiIiS_NA
             AnsiTarget.StopIfRunning(IsTargetEnabled("ansi"));
             if (exception != null)
             {
-                AnsiConsole.WriteLine(
-                    "An unhandled exception occured at initialization. Please report this to the developers.");
+                AnsiConsole.WriteLine("An unhandled exception occurred at initialization. Please report this to the developers.");
                 AnsiConsole.WriteException(exception);
             }
-
-            AnsiConsole.Progress().Start(ctx =>
-            {
-                var task = ctx.AddTask("[darkred_1]Shutting down[/] [white]in[/] [red underline]10 seconds[/]");
-                for (int i = 1; i < 11; i++)
-                {
-                    task.Description = $"[darkred_1]Shutting down[/] [white]in[/] [red underline]{11 - i} seconds[/]";
-                    for (int j = 0; j < 10; j++)
-                    {
-                        task.Increment(1);
-                        Thread.Sleep(100);
-                    }
-                }
-
-                task.Description = $"[darkred_1]Shutting down now.[/]";
-                task.StopTask();
-            });
 
             Environment.Exit(exception is null ? 0 : -1);
         }
@@ -461,8 +438,9 @@ namespace DiIiS_NA
                 Logger.Trace("Discord bot Disabled..");
             }
             DiIiS_NA.GameServer.GSSystem.GeneratorsSystem.SpawnGenerator.RegenerateDensity();
-            Logger.Trace("We are here first");
-            DiIiS_NA.GameServer.ClientSystem.GameServer.GSBackend = new GsBackend(LoginServerConfig.Instance.BindIP, LoginServerConfig.Instance.WebPort);
+            var gsBackend = new GsBackend(BattleBackend);
+            DiIiS_NA.GameServer.ClientSystem.GameServer.GSBackend = gsBackend;
+            BattleBackend.GameServerBackend = gsBackend;
         }
 
         static bool SetTitle(string text)

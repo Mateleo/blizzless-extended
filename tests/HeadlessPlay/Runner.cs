@@ -25,6 +25,7 @@ public static class Runner
         Log.Info(failed.Count == 0 ? $"ALL PASSED ({o.Scenarios.Count} scenarios). Server log: {o.LogFile}"
                                    : $"FAILED: {string.Join(", ", failed)}. Server log: {o.LogFile}");
         CampaignTrace?.Dispose();
+        HostSetup.CleanupRuntimeConfig(o);
         Environment.Exit(failed.Count == 0 ? 0 : 1);
         return 0;
     }

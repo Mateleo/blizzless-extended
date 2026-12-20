@@ -1,13 +1,14 @@
-﻿using System.IO;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
+using DiIiS_NA.Core.Config;
+using DiIiS_NA.Core.Helpers.IO;
+using DiIiS_NA.Core.Storage.AccountDataBase.Mapper;
 using FluentNHibernate;
 using FluentNHibernate.Cfg;
 using NHibernate;
 using NHibernate.Cfg;
 using NHibernate.Tool.hbm2ddl;
-using DiIiS_NA.Core.Helpers.IO;
-using DiIiS_NA.Core.Storage.WorldSceneBase.Mapper;
 
 namespace DiIiS_NA.Core.Storage.AccountDataBase
 {
@@ -15,15 +16,14 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 	{
 		private static ISessionFactory _sessionFactory;
 		private static Configuration _config;
-		private static readonly object Lockobj = new object();
+		private static readonly object Lockobj = new();
+
 		public static ISessionFactory SessionFactory
 		{
 			get
 			{
 				lock (Lockobj)
-				{
-					return _sessionFactory ?? (_sessionFactory = CreateSessionFactory());
-				}
+					return _sessionFactory ??= CreateSessionFactory();
 			}
 		}
 
@@ -34,47 +34,47 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 				if (_config == null)
 				{
 					_config = new Configuration();
-#if DEBUG
-                    _config = _config.Configure(File.Exists(Path.Combine(FileHelpers.AssemblyRoot, "database.Account.Debug.config")) ? Path.Combine(FileHelpers.AssemblyRoot, "database.Account.Debug.config") : Path.Combine(FileHelpers.AssemblyRoot, "database.Account.config"));
-#else
-                    _config = _config.Configure(Path.Combine(FileHelpers.AssemblyRoot, "database.Account.config"));
-#endif
+					var configPath = ResolveConfigPath("database.Account.config", "database.Account.Debug.config");
+					_config = _config.Configure(configPath);
 
-                    var replacedProperties = new Dictionary<string, string>();
+					var replacedProperties = new Dictionary<string, string>();
 					foreach (var prop in _config.Properties)
 					{
-						var newvalue = prop.Value;
-						newvalue = newvalue.Replace("{$ASSETBASE}", DBManager.AssetDirectory);
-						newvalue = DBManager.FromEnvironment(prop.Key, newvalue);
+						var newvalue = prop.Value.Replace("{$ASSETBASE}", DBManager.AssetDirectory);
+						newvalue = DBManager.FromEnvironment(prop.Key, newvalue, isWorldsDb: false);
 						replacedProperties.Add(prop.Key, newvalue);
 					}
-					var dic = new Dictionary<string, string>();
-					dic.Add("dialect", "DiIiS_NA.Core.Storage.PostgresDialect");
 
 					_config = _config.SetProperties(replacedProperties);
-					_config = _config.AddMappingsFromAssembly(Assembly.GetAssembly(typeof(DRLG_ContainerMapper)));
-					if (_config.Properties.ContainsKey("dialect"))
-						if (_config.GetProperty("dialect").ToLower().Contains("sqlite"))
-							_config = _config.SetProperty("connection.release_mode", "on_close");
+					// Both Account and Worlds mappings live in the Blizzless assembly.
+					_config = _config.AddMappingsFromAssembly(Assembly.GetAssembly(typeof(DBAccountMapper)));
 				}
 
 				return _config;
 			}
 		}
 
-		private static ISessionFactory CreateSessionFactory()
+		internal static string ResolveConfigPath(string fileName, string debugFileName)
 		{
-			return Fluently.Configure(Config).ExposeConfiguration(
-				cfg =>
-					new SchemaUpdate(cfg).Execute(true, true)
-				).
-				BuildSessionFactory();
+			var dir = ConfigurationManager.ConfigDirectory;
+#if DEBUG
+			var debugPath = Path.Combine(dir, debugFileName);
+			if (File.Exists(debugPath)) return debugPath;
+#endif
+			var path = Path.Combine(dir, fileName);
+			if (File.Exists(path)) return path;
+#if DEBUG
+			var fallbackDebug = Path.Combine(FileHelpers.AssemblyRoot, debugFileName);
+			if (File.Exists(fallbackDebug)) return fallbackDebug;
+#endif
+			return Path.Combine(FileHelpers.AssemblyRoot, fileName);
 		}
 
-		public static void RebuildSchema()
-		{
-			var schema = new SchemaUpdate(Config);
-			schema.Execute(true, true);
-		}
+		private static ISessionFactory CreateSessionFactory() =>
+			Fluently.Configure(Config)
+				.ExposeConfiguration(cfg => new SchemaUpdate(cfg).Execute(true, true))
+				.BuildSessionFactory();
+
+		public static void RebuildSchema() => new SchemaUpdate(Config).Execute(true, true);
 	}
 }
