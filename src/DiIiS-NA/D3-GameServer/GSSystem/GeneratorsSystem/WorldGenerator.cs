@@ -66,8 +66,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			_ = MonsterAffixGenerator.AllRandomAffixes;
 		}
 
-		public static Dictionary<int, int> DefaultConversationLists = new();
-
 		private static readonly ConcurrentDictionary<int, List<DRLG_Container>> _drlgContainersCache = new();
 		private static readonly ConcurrentDictionary<ulong, List<DRLG_Tile>> _drlgTilesCache = new();
 
