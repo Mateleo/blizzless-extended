@@ -7,11 +7,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// #220: a party of two plays Rescue Cain from New Tristram's waypoint to the talk with Leah, and watches what Leah and
-/// Cain do on the way (act1 walks to the ruins instead). Then the scene on the ledge is skipped, and left early,
-/// and the quest is resumed at the steps Leah plays a part in.
-/// </summary>
 internal static class ActOneCainParty
 {
     public static bool Run(Options o)
@@ -49,7 +44,6 @@ internal static class ActOneCainParty
                 break;
             }
         }
-        // A different moment each time: while Cain looks up, and while the king speaks.
         passed &= Interrupt(o, "skipped at the ledge", 8, SkipAsSecondHero);
         passed &= Interrupt(o, "skipped during Leoric's speech", 21, SkipAsSecondHero);
         passed &= Interrupt(o, "left by the whole party", 10, Leave);
@@ -66,7 +60,7 @@ internal static class ActOneCainParty
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 0, quest: ActOneRescue.Quest, step: step, level: 1);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        s.Bot0.MoveTo(s.Bot0.Player.Position); // a world's quest scripts start with the first step taken in it
+        s.Bot0.MoveTo(s.Bot0.Player.Position);
         s.WaitUntil(() => !s.Game.OnLoadWorldActions.TryGetValue(WorldSno.trout_town, out var actions) || actions.Count == 0, TimeSpan.FromSeconds(3));
         var failure = check(s);
         return Scenarios.Expect(failure == null, $"resumed at 72095/{step}: {what} ({failure ?? "yes"})");
@@ -119,7 +113,6 @@ internal static class ActOneCainParty
                 e.Message is CameraCriptedSequenceStartMessage { Activate: true })), TimeSpan.FromSeconds(10)), $"{how}: the scene starts")) return false;
         Thread.Sleep(seconds * 1000);
         var failure = s.Game.CurrentStep != 11 ? $"the quest is at step {s.Game.CurrentStep} during the scene" : interrupt(s, passage);
-        // Whatever was still to come must not come any more.
         var ended = BotClient.Now;
         Thread.Sleep(4000);
         failure ??= s.Game.CurrentQuest != ActOneRescue.Quest || s.Game.CurrentStep != 15 ? $"the quest is at {s.Game.CurrentQuest}/{s.Game.CurrentStep}" : null;

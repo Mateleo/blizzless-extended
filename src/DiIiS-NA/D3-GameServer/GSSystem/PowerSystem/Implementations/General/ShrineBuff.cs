@@ -9,7 +9,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public ShrineBlessedBuff(TickTimer timeout)
 		{
-			//-25% incoming damage
 			Timeout = timeout;
 		}
 	}
@@ -20,7 +19,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public ShrineEnlightenedBuff(TickTimer timeout)
 		{
-			//+25% exp
 			Timeout = timeout;
 		}
 
@@ -47,7 +45,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public ShrineFortuneBuff(TickTimer timeout)
 		{
-			//+25% magic & gold find
 			Timeout = timeout;
 		}
 	}

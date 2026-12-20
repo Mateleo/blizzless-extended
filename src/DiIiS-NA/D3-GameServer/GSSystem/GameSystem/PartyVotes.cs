@@ -16,24 +16,14 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>
-	/// What a party decides together: the Greater Rift invitation, the vote to kick a player and who is the party guide.
-	/// The message flow was read from the 2.8.0.99920 client (docs/client-message-coverage.md, "Party votes").
-	/// Everything runs under the game's update lock.
-	/// </summary>
 	public sealed class PartyVotes
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>The client declines the rift invitation itself after 30 seconds; this only covers one that went quiet.</summary>
 		public static TimeSpan RiftAnswerTime = TimeSpan.FromSeconds(35);
-		/// <summary>"Continue without ...?" has no countdown on the client: without an answer the rift is cancelled.</summary>
 		public static TimeSpan RiftContinueTime = TimeSpan.FromSeconds(60);
-		/// <summary>The kick question has no countdown on the client: whoever has not answered by then voted no.</summary>
 		public static TimeSpan KickAnswerTime = TimeSpan.FromSeconds(30);
-		/// <summary>Minutes between two kick votes of one player, as the client greys out the button (Globals, 2 min).</summary>
 		private const int KickCooldownTicks = 2 * 60 * 60;
-		/// <summary>The client offers the vote from three players up.</summary>
 		private const int KickVoteMinPlayers = 3;
 
 		private sealed class RiftVote
@@ -82,7 +72,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public bool RiftVoteOpen => _rift != null;
 
-		/// <summary>The leader pressed Accept at the obelisk: everyone else gets the invitation and may empower their own run.</summary>
 		public void AskRift(Player leader, World town, int tier, bool empowered)
 		{
 			lock (_game.UpdateLock)
@@ -129,11 +118,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>
-		/// The rift window closed without Accept. Nothing has been asked yet, so there is nothing to undo - unless it is
-		/// the player whose invitations are out: they take them back. The invitation itself closes this window on the
-		/// other players' clients, so from them it is not an answer.
-		/// </summary>
 		public void CloseRiftWindow(Player player)
 		{
 			lock (_game.UpdateLock)
@@ -162,7 +146,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			else vote.Empowering.Remove(player);
 		}
 
-		// The marks beside the party portraits.
 		private static void SendRiftState(RiftVote vote) =>
 			Send(vote.Everyone, () => new EncounterInviteStateMessage(Opcodes.RiftInviteStateMessage)
 			{
@@ -180,7 +163,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				StartRift(vote);
 				return;
 			}
-			// "{s1} has declined the Greater Rift. Do you wish to continue?"; mask 0 reads "A player has disconnected".
 			vote.AskedToContinue = true;
 			var declined = Mask(vote.Declined);
 			Send(vote.Accepted, () => new IntDataMessage(Opcodes.RiftOneDeclinedMessage) { Field0 = declined });
@@ -202,11 +184,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Send(vote.Everyone, () => new SimpleMessage(Opcodes.RiftCanceledMessage));
 		}
 
-		/// <summary>
-		/// A player outside the running Greater Rift (they declined, or joined the game since) wants in, through the
-		/// portal or, without one, by teleporting to a player: the client asks for the keystone first. False when they
-		/// are in the rift already.
-		/// </summary>
 		public bool AskRiftPayment(Player player, Portal portal, int teleportTo = -1)
 		{
 			lock (_game.UpdateLock)
@@ -231,7 +208,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return player.Toon.GameAccount.BigPortalKey <= 0 ? "You need a Greater Rift Keystone." : null;
 		}
 
-		/// <summary>The player paid: true through the portal, false to teleport (the client sends that request next).</summary>
 		public void PayRift(Player player, bool throughPortal)
 		{
 			lock (_game.UpdateLock)
@@ -254,7 +230,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#region Vote kick
 
-		/// <summary>The menu's Vote Kick: the client opens the reason box once told that it can.</summary>
 		public void TryKick(Player starter, int targetIndex)
 		{
 			lock (_game.UpdateLock)
@@ -275,10 +250,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				: null;
 		}
 
-		/// <summary>
-		/// Starts the vote, the starter voting yes: it passes once more than half of the players other than the target
-		/// agree. The party leader's "Kick from Party" in a private game sends the same message and needs no vote.
-		/// </summary>
 		public void StartKick(Player starter, int targetIndex, string reason)
 		{
 			lock (_game.UpdateLock)
@@ -354,7 +325,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			Logger.Info("{0} is kicked from the game.", target.Toon?.Name);
 			Send(tell, () => new PlayerIndexMessage(Opcodes.VoteKickPassed) { PlayerIndex = target.PlayerIndex });
-			// As for an AFK player: the client shows "removed from the game" and closes its connection, which removes the hero.
 			if (target.InGameClient is not { } client) return;
 			client.SendMessage(new QuitGameMessage { Reason = QuitGameMessage.RemovedFromGame });
 			After(TimeSpan.FromSeconds(5), () =>
@@ -374,16 +344,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#region Party guide
 
-		/// <summary>The player who leads a public game (a private one shows the party leader instead).</summary>
 		public Player Guide => _guide;
 		private Player _guide;
 
 		public long GuideHeroId => (long)(Guide?.Toon.D3EntityId.IdLow ?? 0);
 
-		/// <summary>The first player in guides the game until they leave or promote someone else.</summary>
 		public void PlayerJoined(Player player) => System.Threading.Interlocked.CompareExchange(ref _guide, player, null);
 
-		/// <summary>Promote to Party Guide, from the guide's menu on another player, named by their hero's actor.</summary>
 		public void PromoteGuide(Player player, uint actorId)
 		{
 			lock (_game.UpdateLock)
@@ -407,7 +374,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#endregion
 
-		/// <summary>A player leaves: their open votes go on without them, or end if they were about them.</summary>
 		public void PlayerLeft(Player player)
 		{
 			lock (_game.UpdateLock)

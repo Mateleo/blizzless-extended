@@ -8,7 +8,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 {
-	[HandledSNO(ActorSno._pt_jeweler /* PT_Jewler.acr */)]
+	[HandledSNO(ActorSno._pt_jeweler )]
 	public class Jeweler : Artisan
 	{
 		public Jeweler(World world, ActorSno sno, TagMap tags)
@@ -18,9 +18,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 
 		public void OnAddSocket(Player player, Item item)
 		{
-			// TODO: Animate Jeweler? Who knows. /fasbat
 			item.Attributes[GameAttributes.Sockets] += 1;
-			// Why this not work? :/
 			item.Attributes.SendChangedMessage(player.InGameClient);
 		}
 

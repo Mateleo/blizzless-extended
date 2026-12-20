@@ -19,10 +19,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		private ResolvedPortalDestination Destination { get; set; }
 
-		/// <summary>Set by <see cref="LeadTo"/>: the stone keeps this destination instead of the dungeon default (town).</summary>
 		private bool _fixedDestination;
 
-		/// <summary>Sends players who use the stone to <paramref name="destination"/>, e.g. a rift's next floor.</summary>
 		public void LeadTo(ResolvedPortalDestination destination)
 		{
 			Destination = destination;
@@ -33,9 +31,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			: base(world, sno, tags)
 		{
 
-			//this.Field2 = 0x9;//16;
 			Attributes[GameAttributes.MinimapActive] = true;
-			//this.Attributes[GameAttribute.MinimapIconOverride] = 218394;
 			if (World.SNO.IsDungeon())
 			{
 				Destination = new ResolvedPortalDestination()
@@ -108,7 +104,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			var destWorldSno = (WorldSno)Destination.WorldSNO;
 			var destStartTag = Destination.StartingPointActorTag;
 
-			// Pre-generate the destination off the tick while the player confirms and channels.
 			game.PrepareWorldAsync(destWorldSno);
 
 			player.ShowConfirmation(DynamicID(player), (() => {

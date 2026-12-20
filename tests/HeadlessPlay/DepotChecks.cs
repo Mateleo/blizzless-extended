@@ -12,31 +12,26 @@ using DiIiS_NA.REST.Manager;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Depot files behind content handles (#104). The client builds a handle's download URL only from its
-/// proto_url, so every handle the server gives out must carry one, and the REST listener must answer
-/// that URL with the file whose sha256 is the handle's hash. Expands the URL the way the 2.8.0 client
-/// does (bgs-sdk 6.5.1 in Diablo III64.exe) and fetches it from a REST listener on a private port.
-/// The rich presence streams must also hold what the client looks up in them to draw a friend's status line (#107).
-/// </summary>
+// Depot files behind content handles (#104). The client builds a handle's download URL only from its
+// proto_url, so every handle the server gives out must carry one, and the REST listener must answer
+// that URL with the file whose sha256 is the handle's hash. Expands the URL the way the 2.8.0 client
+// does (bgs-sdk 6.5.1 in Diablo III64.exe) and fetches it from a REST listener on a private port.
+// The rich presence streams must also hold what the client looks up in them to draw a friend's status line (#107).
 internal static class DepotChecks
 {
-    const uint RichPresence = 0x72707273;  // rprs
-    const uint Difficulty = 0x686C766C;    // hlvl
-    const uint Acts = 0x61637473;          // acts
-    const uint Quests = 0x71756573;        // ques
-    const uint RiftLevels = 0x726C766C;    // rlvl
-    const uint ProfanityFilter = 0x61706674; // apft
+    const uint RichPresence = 0x72707273;
+    const uint Difficulty = 0x686C766C;
+    const uint Acts = 0x61637473;
+    const uint Quests = 0x71756573;
+    const uint RiftLevels = 0x726C766C;
+    const uint ProfanityFilter = 0x61706674;
 
     public static bool Run(Options o)
     {
         var port = o.Port + 3;
         var rest = new SocketManager<RestSession>();
-        // Like Login.Run: the listener stays open until the harness exits.
         if (!Scenarios.Expect(rest.StartNetwork("127.0.0.1", port), $"the REST listener starts on port {port}")) return false;
 
-        // The achievements handle is a D3 one: strings, which the client turns into a bgs handle by
-        // hex-decoding the hash and packing usage and region into fourccs.
         var ach = AchievementManager.ContentHandle();
         var ok = Fetches(port, "achievements", ach.ProtoUrl, Convert.FromHexString(ach.Hash), FourCC(ach.Usage), FourCC(ach.Region));
         ok &= Scenarios.Expect(AchievementManager.TotalAchievements > 0,
@@ -66,10 +61,8 @@ internal static class DepotChecks
         return ok;
     }
 
-    /// <summary>
-    /// Draws status lines the way the client does: the line from rprs, each $0x7000N replaced by the value of
-    /// that field looked up in its stream. The values are the ones a 2.8.0 client sent (#107).
-    /// </summary>
+    // Draws status lines the way the client does: the line from rprs, each $0x7000N replaced by the value of
+    // that field looked up in its stream. The values are the ones a 2.8.0 client sent (#107).
     static bool PresenceLines(Dictionary<uint, Dictionary<long, string>> t)
     {
         if (!Scenarios.Expect(new[] { RichPresence, Difficulty, Acts, Quests, RiftLevels }.All(t.ContainsKey),
@@ -85,10 +78,8 @@ internal static class DepotChecks
         foreach (var (expected, actual) in new[]
                  {
                      ("In Menus", Line(0)),
-                     // A quest arrives as (short)sno: 87700 is 22164, and 273408 is 11264.
                      ("Torment I - Act I - The Fallen Star", Line(1, (Difficulty, "$0x70005", 4), (Acts, "$0x70001", 0), (Quests, "$0x70002", 22164))),
                      ("Torment XVI - Act V - Angel of Death", Line(1, (Difficulty, "$0x70005", 19), (Acts, "$0x70001", 400), (Quests, "$0x70002", 11264))),
-                     // 117779 is negative as a short (the field carries it as 4294954003); the stream id is the signed value.
                      ("Normal - Act I - Sword of the Stranger", Line(1, (Difficulty, "$0x70005", 0), (Acts, "$0x70001", 0), (Quests, "$0x70002", -13293))),
                      ("Master - In Town", Line(101, (Difficulty, "$0x70005", 3))),
                      ("Expert - Adventure Mode", Line(100, (Difficulty, "$0x70005", 2))),
@@ -102,7 +93,6 @@ internal static class DepotChecks
         return ok;
     }
 
-    // A ZpmC container: magic, u32 0, u64 uncompressed size, zlib stream of a <Locale><e id="N">text</e> table.
     static Dictionary<long, string> Strings(byte[] file)
     {
         try
@@ -120,7 +110,6 @@ internal static class DepotChecks
     static bool Fetches(int port, string name, string protoUrl, byte[] hash, uint usage, uint region, out byte[] file)
     {
         file = null;
-        // ${hash} is the hash in hex, and only for a 32-byte hash: any other length leaves it empty.
         var url = protoUrl
             .Replace("${hash}", hash.Length == 32 ? Convert.ToHexString(hash).ToLowerInvariant() : "")
             .Replace("${usage}", FourCCText(usage))
@@ -135,7 +124,6 @@ internal static class DepotChecks
         return Scenarios.Expect(matches, $"{name}: GET {uri.AbsolutePath} answers {status} with {body.Length} bytes whose sha256 is the handle's hash");
     }
 
-    // A string's fourcc keeps its last four characters (".achu" is "achu"); as text, leading zero bytes are dropped.
     static uint FourCC(string s) => Encoding.ASCII.GetBytes(s).Aggregate(0u, (v, c) => v << 8 | c);
 
     static string FourCCText(uint v) =>

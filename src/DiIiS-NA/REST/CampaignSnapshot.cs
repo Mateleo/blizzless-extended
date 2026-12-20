@@ -7,8 +7,6 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 
 namespace DiIiS_NA.REST;
 
-// Shared by the opt-in pilot endpoint and HeadlessPlay. Keep each observer's
-// reveal state separate. A server visibility flag alone doesn't describe it.
 public static class CampaignSnapshot
 {
     public static string Capture(Player player)

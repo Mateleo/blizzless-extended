@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class ActiveEvent
     {
-        public int /* sno */ snoTimedEvent;
+        public int  snoTimedEvent;
         public int StartTime;
         public int ExpirationTime;
         public int ArtificiallyElapsedTime;
@@ -46,7 +46,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

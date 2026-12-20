@@ -5,7 +5,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-	[HandledSNO(ActorSno._pt_mystic_novendor)] //PT_Mystic_NoVendor
+	[HandledSNO(ActorSno._pt_mystic_novendor)]
 	public class MysticNoVendor : InteractiveNPC
 	{
 		public MysticNoVendor(World world, ActorSno sno, TagMap tags)

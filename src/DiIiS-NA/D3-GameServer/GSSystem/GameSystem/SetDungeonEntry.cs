@@ -13,18 +13,11 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>
-	/// The way into a Set Dungeon (#185): its totem offers it to a player in the matching set, the rest of the party is
-	/// asked, and those who accept go in together. One dungeon is open at a time in a game. The message flow was read
-	/// from the 2.8.0.99920 client (docs/client-message-coverage.md, "Set Dungeons"). Runs under the game's update lock.
-	/// </summary>
 	public sealed class SetDungeonEntry
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>The client declines the invitation itself after 30 seconds; this only covers one that went quiet.</summary>
 		public static TimeSpan AnswerTime = TimeSpan.FromSeconds(35);
-		/// <summary>"Continue without ...?" has no countdown on the client: without an answer nobody goes.</summary>
 		public static TimeSpan ContinueTime = TimeSpan.FromSeconds(60);
 
 		private sealed class Vote
@@ -41,12 +34,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private Vote _vote;
 		private bool _opening;
 
-		/// <summary>The open dungeon, until everyone has left it.</summary>
 		public SetDungeonRun Run { get; private set; }
 
 		public SetDungeonEntry(Game game) => _game = game;
 
-		/// <summary>A dungeon is open, opening or voted on.</summary>
 		public bool InUse => Run != null || _vote != null || _opening;
 
 		private bool Busy => InUse || _game.Modes.Busy;
@@ -56,7 +47,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			foreach (var player in players.ToArray()) player.InGameClient?.SendMessage(message());
 		}
 
-		/// <summary>One of the client's own Set Dungeon lines, in its language.</summary>
 		internal static void Tell(Player player, string label, int? value = null) =>
 			player.InGameClient?.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage) { Message = "MessagesSetDungeons:" + label, Param1 = value });
 
@@ -66,7 +56,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				lock (_game.UpdateLock) action();
 			}));
 
-		/// <summary>A player used a dungeon's totem: the client shows what awaits them, with an Accept button.</summary>
 		public void Offer(Player player, SetDungeonInfo dungeon)
 		{
 			lock (_game.UpdateLock)
@@ -90,7 +79,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private static SetDungeonJoinMessage Dialog(Opcodes opcode, Player owner, SetDungeonInfo dungeon) =>
 			new(opcode) { PlayerIndex = owner.PlayerIndex, LabelDescription = dungeon.Label, LabelTitle = dungeon.Label };
 
-		/// <summary>The player at the totem accepts (469): alone they go in, in a party the others are invited.</summary>
 		public void Accept(Player player)
 		{
 			lock (_game.UpdateLock)
@@ -126,7 +114,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>A party member accepts (313) or declines (312) the invitation.</summary>
 		public void Answer(Player player, bool accept)
 		{
 			lock (_game.UpdateLock)
@@ -137,7 +124,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>"Continue without ...?": yes (314) or no (315), from anyone who accepted.</summary>
 		public void Continue(Player player, bool goOn)
 		{
 			lock (_game.UpdateLock)
@@ -150,7 +136,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private static int Mask(IEnumerable<Player> players) => players.Aggregate(0, (mask, p) => mask | 1 << p.PlayerIndex);
 
-		// The marks beside the party portraits.
 		private static void SendState(Vote vote) =>
 			Send(vote.Everyone, () => new EncounterInviteStateMessage(Opcodes.SetDungegonEncounterInviteState)
 			{
@@ -168,7 +153,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				Start(vote);
 				return;
 			}
-			// "{s1} has declined the Set Dungeon. Do you wish to continue?"; mask 0 reads "A player has disconnected".
 			vote.AskedToContinue = true;
 			var declined = Mask(vote.Declined);
 			Send(vote.Accepted, () => new IntDataMessage(Opcodes.SetDungeonOneDeclinedMessage) { Field0 = declined });
@@ -188,7 +172,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (vote.AskedToContinue) Send(vote.Accepted, () => new SimpleMessage(Opcodes.RiftCanceledMessage));
 		}
 
-		/// <summary>Builds and fills the dungeon's world off the game tick, then takes everyone who accepted in.</summary>
 		private void Start(Vote vote)
 		{
 			_vote = null;
@@ -226,7 +209,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}, TaskScheduler.Default);
 		}
 
-		/// <summary>Every tick of the game.</summary>
 		public void Update()
 		{
 			if (Run is not { } run) return;
@@ -236,7 +218,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (_game.GetWorldIfLoaded(run.Dungeon.World) == run.World) _game.RemoveWorld(run.World);
 		}
 
-		/// <summary>A player leaves the game: an open vote goes on without them, or ends if it was theirs.</summary>
 		public void PlayerLeft(Player player)
 		{
 			lock (_game.UpdateLock)

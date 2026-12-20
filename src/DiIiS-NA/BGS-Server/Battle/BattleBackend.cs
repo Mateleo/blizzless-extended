@@ -58,7 +58,7 @@ namespace DiIiS_NA.LoginServer.Battle
 		{
 			Send(ipPort, $"diiiscg|{gameId}/{level}/{act}/{difficulty}/{questId}/{questStepId}/{isHardcore}/{gameMode}/{isSeasoned}");
 		}
-		
+
 		private void Send(string ipPort, string data)
 			=> GameServerSocket.Send(ipPort, Encoding.UTF8.GetBytes(data));
 
@@ -128,7 +128,7 @@ namespace DiIiS_NA.LoginServer.Battle
 								AchievementManager.UpdateAllCounters(uacInvokerClient, uacTypeId, uacAddCounter, uacComparand);
 					});
 					break;
-				case "upsnaccr": //UpdateSingleAchievementCounter
+				case "upsnaccr":
 					ulong usacAccId = ulong.Parse(args[0].Trim());
 					ulong usacAchId = ulong.Parse(args[1].Trim());
 					uint usacAddCounter = uint.Parse(args[2].Trim());
@@ -137,7 +137,7 @@ namespace DiIiS_NA.LoginServer.Battle
 							AchievementManager.UpdateQuantity(usacInvokerClient, usacAchId, usacAddCounter);
 					});
 					break;
-				case "cqc": //CheckQuestCriteria
+				case "cqc":
 					ulong cqcAccId = ulong.Parse(args[0].Trim());
 					int cqcQId = int.Parse(args[1].Trim());
 					bool cqcIsCoop = (args[2].Trim() == "True" ? true : false);
@@ -146,7 +146,7 @@ namespace DiIiS_NA.LoginServer.Battle
 							AchievementManager.CheckQuestCriteria(cqcInvokerClient, cqcQId, cqcIsCoop);
 					});
 					break;
-				case "ckmc": //CheckKillMonsterCriteria
+				case "ckmc":
 					ulong ckmcAccId = ulong.Parse(args[0].Trim());
 					int ckmcActorId = int.Parse(args[1].Trim());
 					int ckmcType = int.Parse(args[2].Trim());
@@ -156,14 +156,14 @@ namespace DiIiS_NA.LoginServer.Battle
 							AchievementManager.CheckKillMonsterCriteria(ckmcInvokerClient, ckmcActorId, ckmcType, ckmcIsHardcore);
 					});
 					break;
-				case "clc": //CheckLevelCap
+				case "clc":
 					ulong clcAccId = ulong.Parse(args[0].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
 						foreach (var clcInvokerClient in PlayerManager.OnlinePlayers.Where(c => c.Account.GameAccount.PersistentID == clcAccId))
 							AchievementManager.CheckLevelCap(clcInvokerClient);
 					});
 					break;
-				case "csic": //CheckSalvageItemCriteria
+				case "csic":
 					ulong csicAccId = ulong.Parse(args[0].Trim());
 					int csicItemId = int.Parse(args[1].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
@@ -171,7 +171,7 @@ namespace DiIiS_NA.LoginServer.Battle
 							AchievementManager.CheckSalvageItemCriteria(csicInvokerClient, csicItemId);
 					});
 					break;
-				case "clac": //CheckLevelAreaCriteria
+				case "clac":
 					ulong clacAccId = ulong.Parse(args[0].Trim());
 					int clacLaId = int.Parse(args[1].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
@@ -179,16 +179,16 @@ namespace DiIiS_NA.LoginServer.Battle
 							AchievementManager.CheckLevelAreaCriteria(clacInvokerClient, clacLaId);
 					});
 					break;
-				case "ccc": //CheckConversationCriteria
+				case "ccc":
 					ulong cccAccId = ulong.Parse(args[0].Trim());
 					int cccCId = int.Parse(args[1].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
 						foreach (var cccInvokerClient in PlayerManager.OnlinePlayers.Where(c => c.Account.GameAccount.PersistentID == cccAccId))
 							AchievementManager.CheckConversationCriteria(cccInvokerClient, cccCId);
 					});
-					
+
 					break;
-				case "plu": //ParagonLevelUp
+				case "plu":
 					ulong pluAccId = ulong.Parse(args[0].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
 						var plrClient = PlayerManager.OnlinePlayers.FirstOrDefault(c => c.Account.GameAccount.PersistentID == pluAccId);
@@ -196,7 +196,7 @@ namespace DiIiS_NA.LoginServer.Battle
 							plrClient.Account.GameAccount.Clan.ParagonRatings[plrClient.Account.GameAccount] = plrClient.Account.GameAccount.DBGameAccount.ParagonLevel;
 					});
 					break;
-				case "uii": //UniqueItemIdentified
+				case "uii":
 					ulong uiiAccId = ulong.Parse(args[0].Trim());
 					ulong uiiItemId = ulong.Parse(args[1].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
@@ -211,7 +211,7 @@ namespace DiIiS_NA.LoginServer.Battle
 									.SetStackSize(1)
 									.SetDyeType((uint)dbItem.DyeType)
 									.SetItemQualityLevel(dbItem.Quality)
-									.SetFlags((uint)((dbItem.Binding > 0) ? 0 : ((dbItem.Version == 1) ? 2147483647 : 10633))) //0x1 - explored
+									.SetFlags((uint)((dbItem.Binding > 0) ? 0 : ((dbItem.Version == 1) ? 2147483647 : 10633)))
 									.SetSeed((uint)ItemGenerator.GetSeed(dbItem.Attributes))
 									.SetDurability(509);
 
@@ -228,7 +228,7 @@ namespace DiIiS_NA.LoginServer.Battle
 						}
 					});
 					break;
-				case "uc": //UpdateClient
+				case "uc":
 					ulong ucAccId = ulong.Parse(args[0].Trim());
 					int ucLevel = int.Parse(args[1].Trim());
 					int ucScreen = int.Parse(args[2].Trim());
@@ -247,7 +247,7 @@ namespace DiIiS_NA.LoginServer.Battle
 						catch { }
 					});
 					break;
-				case "gpj": //PlayerJoined
+				case "gpj":
 					int gpjGameId = int.Parse(args[0].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
 						try
@@ -257,19 +257,19 @@ namespace DiIiS_NA.LoginServer.Battle
 						catch { }
 					});
 					break;
-				case "gpl": //PlayerLeft
+				case "gpl":
 					int gplGameId = int.Parse(args[0].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
 						try
 						{
 							if (GameFactoryManager.FindGameByDynamicId((ulong)gplGameId) != null)
 								GameFactoryManager.FindGameByDynamicId((ulong)gplGameId).PlayersCount--;
-							
+
 						}
 						catch { }
 					});
 					break;
-				case "gsp": //SetGamePublic
+				case "gsp":
 					int gspGameId = int.Parse(args[0].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
 						try
@@ -279,7 +279,7 @@ namespace DiIiS_NA.LoginServer.Battle
 						catch { }
 					});
 					break;
-				case "tsc": //ToonStateChanged
+				case "tsc":
 					int tscToonId = int.Parse(args[0].Trim());
 					System.Threading.Tasks.Task.Delay(1).ContinueWith((a) => {
 						try
@@ -289,7 +289,7 @@ namespace DiIiS_NA.LoginServer.Battle
 						catch { }
 					});
 					break;
-				case "pvpsp":   //PvPSaveProgress
+				case "pvpsp":
 					ulong pvpspGAccId = ulong.Parse(args[0].Trim());
 					int pvpspKills = int.Parse(args[1].Trim());
 					int pvpspWins = int.Parse(args[2].Trim());

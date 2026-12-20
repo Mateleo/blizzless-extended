@@ -18,7 +18,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public virtual void OnChannelClose() { }
 		public virtual void OnChannelUpdated() { }
 		public abstract IEnumerable<TickTimer> Main();
-		// Opt in for channels whose client formulas specify an attack-speed-dependent tick period.
 		protected virtual int GetChannelTickFrames() => 0;
 		internal int LastEffectTick { get; private set; } = -1;
 		internal Core.Types.Math.Vector3D AimPosition { get; private set; }
@@ -35,9 +34,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public sealed override IEnumerable<TickTimer> Run()
 		{
-			// Channel scripts may extend the beam or randomize its impact point. Item casts use the cursor.
 			AimPosition = TargetPosition == null ? null : new Core.Types.Math.Vector3D(TargetPosition);
-			// process channeled skill events
 			if (IsChannelOpen)
 			{
 				if (WaitForSpawn)
@@ -51,7 +48,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				else
 					OnChannelUpdated();
 			}
-			else  // first call to this skill's Run(), set channel as open
+			else
 			{
 				ChannelStartTick = World.Game.TickCounter;
 				OnChannelOpen();
@@ -61,14 +58,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			Implementations.EtchedSigilBuff.Activate(this);
 			Implementations.MantleOfChannelingBuff.Activate(this);
 
-			// run main script if ready
 			if (_effectTimeout == null || _effectTimeout.TimedOut)
 			{
 				int frames = GetChannelTickFrames();
 				if (frames > 0)
 				{
-					// Retain the channel's frame phase when an input/world update arrives late.
-					// Execute at most one tick; do not replay missed damage or resource charges.
 					int now = World.Game.TickCounter;
 					int due = _effectTimeout?.TimeoutTick ?? now;
 					LastEffectTick = due + (now - due) / frames * frames;
@@ -83,13 +77,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			}
 		}
 
-		/// <summary>The tick the next effect is due, or -1 when none is scheduled.</summary>
 		public int NextEffectTick => _effectTimeout?.TimeoutTick ?? -1;
 
-		/// <summary>
-		/// A channel re-opened right after a cancel must not fire before the closed one would have:
-		/// otherwise each click (the client cancels the channel on every press) gets a fresh, immediate effect.
-		/// </summary>
 		public void HoldFirstEffectUntil(int tick)
 		{
 			if (tick > World.Game.TickCounter)

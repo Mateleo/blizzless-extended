@@ -28,7 +28,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             I0 = stream.ReadValueS32();
             EffectItems = stream.ReadSerializedData<EffectItem>();
             EffectItemsCount = stream.ReadValueS32();
-            stream.Position += 12; // pad 1
+            stream.Position += 12;
             I2 = stream.ReadValueS32();
             I3 = stream.ReadValueS32();
             I4 = stream.ReadValueS32();
@@ -37,14 +37,13 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             I5 = new int[16];
             for (int i = 0; i < I5.Length; i++)
                 I5[i] = stream.ReadValueS32();
-            //SnoPower = I5[1];
             stream.Close();
         }
     }
     public class EffectItem : ISerializableData
     {
         public int Weight { get; private set; }
-        public string Hash { get; private set; } // 64
+        public string Hash { get; private set; }
         public MsgTriggeredEvent TriggeredEvent = new MsgTriggeredEvent();
 
         public void Read(Stream stream)

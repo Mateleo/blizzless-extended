@@ -9,15 +9,10 @@ using System.Threading.Tasks;
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
 	[HandledSNO(
-		 //act 1
 		 ActorSno._trout_barkeep,
-		 //act 2
 		 ActorSno._a2_uniquevendor_innkeeper,
-		 //act 3
 		 ActorSno._a3_uniquevendor_innkeeper,
-		 //act 4
 		 ActorSno._a4_uniquevendor_innkeeper,
-		 //act 5
 		 ActorSno._x1_a5_uniquevendor_innkeeper
 	)]
 	public class Innkeeper : Vendor
@@ -31,7 +26,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			var list = new List<ItemsSystem.Item>
 			{
-                ItemsSystem.ItemGenerator.CookFromDefinition(World, ItemsSystem.ItemGenerator.GetItemDefinition(DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("HealthPotionBottomless")), 1, false) //HealthPotionConsole
+                ItemsSystem.ItemGenerator.CookFromDefinition(World, ItemsSystem.ItemGenerator.GetItemDefinition(DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("HealthPotionBottomless")), 1, false)
 			};
 
 			return list;

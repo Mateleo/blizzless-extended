@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
     public class CraftingResultsMessage : GameMessage
     {
         public uint annItem;
-        public int /* gbid */ GBIDItem;
+        public int  GBIDItem;
         public int IQL;
 
         public override void Parse(GameBitBuffer buffer)
@@ -39,7 +39,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

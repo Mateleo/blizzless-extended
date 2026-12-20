@@ -12,8 +12,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 
 		public override void Execute(MapSystem.World world)
 		{
-			//Logger.Debug("SpawnBelialDefenders event started");
-			//StartConversation(world, 17923);
 			var guard = world.GetActorBySNO(ActorSno._caldeumguard_spear_b_nowander);
 			while (guard != null)
 			{

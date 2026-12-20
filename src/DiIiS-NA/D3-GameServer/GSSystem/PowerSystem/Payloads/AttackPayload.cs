@@ -14,11 +14,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		// list of targets to try and hit with this payload, must be set before calling Apply()
 		public TargetList Targets;
 		public float ChcBonus = 0f;
 
-		// list of each amount and type of damage the attack will contain
 		public class DamageEntry
 		{
 			public DamageType DamageType;
@@ -34,8 +32,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 		public Action<HitPayload> OnHit = null;
 		public Action<DeathPayload> OnDeath = null;
 
-		// some power's use custom hit effects, but they're not specified correctly in the tagmaps it seems
-		// so this can be set to false to force off all hit effect generation from the payload
 		public bool AutomaticHitEffects = true;
 
 		private List<Func<Buff>> _hitBuffs = new List<Func<Buff>>();
@@ -84,7 +80,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			{
 				if (!Target.World.Game.Working) return;
 				Target.World.BuffManager.SendTargetPayload(Target, this);
-				
+
 				if (Context.User != null) Target.World.BuffManager.SendTargetPayload(Context.User, this);
 			}
 			if (new System.Diagnostics.StackTrace().FrameCount > 35)
@@ -140,24 +136,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (target?.World == null || user == null) return false;
 			if (target.Attributes[GameAttributes.Ignores_Critical_Hits]) return false;
 
-			//Monk -> Exploding Palm
 			if (Context.PowerSNO == 97328 && Context.Rune_E <= 0) return false;
 
 			float additionalCritChance = chcBonus;
 
-			if (user is Player && (user as Player).SkillSet.HasPassive(338859)) //Single Out
+			if (user is Player && (user as Player).SkillSet.HasPassive(338859))
 				if (target.GetMonstersInRange(20f).All(m => m == target))
 					additionalCritChance += 0.25f;
 
-			//Wizard -> Spectral Blade -> Ice Blades
 			if (target.World.BuffManager.HasBuff<Implementations.WizardSpectralBlade.BladesChcDebuff>(target))
 				additionalCritChance += target.World.BuffManager.GetFirstBuff<Implementations.WizardSpectralBlade.BladesChcDebuff>(target).Percentage;
 
-			//Crusader -> Judgment -> Resolved
 			if (target.World.BuffManager.HasBuff<Implementations.CrusaderJudgment.JudgedDebuffRooted>(target))
 				additionalCritChance += target.World.BuffManager.GetFirstBuff<Implementations.CrusaderJudgment.JudgedDebuffRooted>(target).bonusChC;
 
-			//Crusader -> Punish -> Fury
 			if (target.World.BuffManager.HasBuff<Implementations.CrusaderPunish.FuryChCBuff>(target))
 			{
 				additionalCritChance += target.World.BuffManager.GetFirstBuff<Implementations.CrusaderPunish.FuryChCBuff>(target).Percentage;

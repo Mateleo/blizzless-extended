@@ -15,7 +15,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		public float AttackRadius { get; private set; }
 
 		private int _lastDelay = 0;
-		//private int _totalDelay = 0;
 
 		private TickTimer Timer;
 		private WalkStep _step;
@@ -38,7 +37,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			}
 
 			Started = true;
-			
+
 			if (!Done)
 				Move();
 		}
@@ -94,7 +93,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 				_lastDelay,
 				(tick) =>
 				{
-					// The client stops at the destination; the delay is rounded up, so don't walk on past it.
 					_step?.Finish();
 
 					if (Owner == null ||
@@ -105,7 +103,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 					)
 					{
 						Done = true;
-						//ТЕСТ
 						Owner.World.BroadcastIfRevealed(plr => new MessageSystem.Message.Definitions.ACD.ACDTranslateSyncMessage()
 						{ ActorId = Owner.DynamicID(plr), Position = Owner.Position, Snap = false }, Owner);
 

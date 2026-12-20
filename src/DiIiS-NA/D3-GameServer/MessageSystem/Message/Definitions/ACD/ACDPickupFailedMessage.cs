@@ -11,15 +11,14 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     {
         public enum Reasons : int
         {
-            InventoryFull = 0,                  //and 1, 2, 5, 6, 7  <-- ?
+            InventoryFull = 0,
             ItemBelongingToSomeoneElse = 3,
             OnlyOneItemAllowed = 4
         }
 
         public bool IsCurrency;
         public Reasons Reason;
-        //public Reasons Reason;
-        public uint ItemID; // Item's DynamicID
+        public uint ItemID;
 
         public ACDPickupFailedMessage() : base(Opcodes.ACDPickupFailedMessage) { }
 
@@ -48,7 +47,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

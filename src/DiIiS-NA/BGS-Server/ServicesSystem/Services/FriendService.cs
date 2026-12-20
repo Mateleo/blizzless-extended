@@ -23,7 +23,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		{
 			Logger.Trace("Subscribe() {0}", (((HandlerController) controller).Client));
 
-
 			FriendManager.Instance.AddSubscriber((((HandlerController) controller).Client), request.ObjectId);
 
 			var builder = SubscribeResponse.CreateBuilder()
@@ -35,7 +34,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 			var client = ((HandlerController) controller).Client;
 			var friendsIDs = client.Account.FriendsIds;
-			foreach (var dbidFriend in friendsIDs) // send friends list.
+			foreach (var dbidFriend in friendsIDs)
 			{
 				var resp = Friend.CreateBuilder()
 					.SetAccountId(EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.AccountId).SetLow(dbidFriend))
@@ -156,7 +155,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				unknownFields.AddField(103, UnknownField.CreateBuilder().AddLengthDelimited(extensionPayload).Build());
 
 			var invitation = ReceivedInvitation.CreateBuilder()
-				.SetId(FriendManager.InvitationIdCounter++) // we may actually need to store invitation ids in database with the actual invitation there. /raist.				
+				.SetId(FriendManager.InvitationIdCounter++)
 				.SetInviterIdentity(Identity.CreateBuilder().SetAccountId((((HandlerController) controller).Client).Account.BnetEntityId))
 				.SetInviteeIdentity(Identity.CreateBuilder().SetAccountId(invitee.BnetEntityId))
 				.SetInviterName((((HandlerController) controller).Client).Account.BattleTagName)
@@ -166,7 +165,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 			done(response.Build());
 
-			// notify the invitee on invitation.
 			FriendManager.HandleInvitation((((HandlerController) controller).Client), invitation.Build());
 			FriendManager.Instance.NotifyUpdate();
 			((HandlerController) controller).Client.Account.NotifyUpdate();
@@ -199,7 +197,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		public override void IgnoreInvitation(IRpcController controller, IgnoreInvitationRequest request, Action<NoData> done)
 		{
 
-			//throw new NotImplementedException();
 			var response = NoData.CreateBuilder();
 			done(response.Build());
 
@@ -209,7 +206,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 		public override void RemoveFriend(IRpcController controller, RemoveFriendRequest request, Action<NoData> done)
 		{
 			Logger.Trace("{0} removed friend with id {1}.", (((HandlerController) controller).Client).Account, request.TargetId);
-
 
 			done(NoData.DefaultInstance);
 
@@ -227,7 +223,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			var targetAccount = AccountManager.GetAccountByPersistentID(request.TargetId.Low);
 			if (targetAccount != null)
 			{
-				foreach (var dbidFriend in targetAccount.FriendsIds) // send friends list.
+				foreach (var dbidFriend in targetAccount.FriendsIds)
 				{
 					var friend = AccountManager.GetAccountByPersistentID(dbidFriend);
 					if (friend == null) continue;

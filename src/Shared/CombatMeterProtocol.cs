@@ -15,8 +15,6 @@ public static class MeterProtocol
     public const string Independent = "Independent";
     public const string Unverified = "Unclassified";
 
-    // Only compare the captured, classified factors. This is not a complete retail prediction:
-    // weapon totals, pet rules, snapshots and unimplemented powers require separate evidence.
     public static double ReferenceProduct(IEnumerable<DamageFactor> factors) => factors
         .Where(f => f.ReferenceBucket != Unverified && f.Kind == "Multiplier")
         .GroupBy(f => f.ReferenceBucket == Independent ? "Independent:" + f.Name : f.ReferenceBucket)

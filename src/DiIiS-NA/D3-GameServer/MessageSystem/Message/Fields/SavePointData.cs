@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class SavePointData
     {
-        public int /* sno */ snoWorld;
+        public int  snoWorld;
         public int SavepointId;
 
         public void Parse(GameBitBuffer buffer)
@@ -36,7 +36,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

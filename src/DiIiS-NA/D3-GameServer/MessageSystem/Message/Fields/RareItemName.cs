@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
     public class RareItemName
     {
         public bool Field0;
-        public int /* sno */ snoAffixStringList;
+        public int  snoAffixStringList;
         public int AffixStringListIndex;
         public int ItemStringListIndex;
 
@@ -46,7 +46,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

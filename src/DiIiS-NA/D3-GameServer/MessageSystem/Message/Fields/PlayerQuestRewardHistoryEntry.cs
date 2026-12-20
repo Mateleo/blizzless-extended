@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class PlayerQuestRewardHistoryEntry
     {
-        public int /* sno */ snoQuest;
+        public int  snoQuest;
         public int Field1;
 
         public enum Difficulty
@@ -50,7 +50,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

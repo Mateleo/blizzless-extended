@@ -18,7 +18,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 
 		public override void Execute(MapSystem.World world)
 		{
-			//do nothing
 		}
 	}
 }

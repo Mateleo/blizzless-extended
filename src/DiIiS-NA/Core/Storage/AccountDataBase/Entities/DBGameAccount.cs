@@ -43,10 +43,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int TotalBountiesHardcore { get; set; }
 		public virtual int TotalRifts { get; set; }
 		public virtual int TotalRiftsHardcore { get; set; }
-		/// <summary>Challenge Rift: the last challenge number whose cache was earned, and the last one tried.</summary>
 		public virtual int ChallengeRewardEarned { get; set; }
 		public virtual int ChallengeTried { get; set; }
-		/// <summary>Altar of Rites: the unlocked nodes, a bit each.</summary>
 		public virtual int AltarNodes { get; set; }
 		public virtual int HardAltarNodes { get; set; }
 		public virtual ulong PvPTotalKilled { get; set; }

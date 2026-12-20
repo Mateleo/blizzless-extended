@@ -6,7 +6,6 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
-//using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using System;
@@ -18,7 +17,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
-		// "EventPortal" actors
 		private static readonly ActorSno[] eventPortals = new ActorSno[]
 		{
 			ActorSno._x1_westmhub_scoundreleventportal,
@@ -38,7 +36,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public BossPortal(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			Field2 = 0x9;//16;
+			Field2 = 0x9;
 
 			Attributes[GameAttributes.MinimapActive] = true;
 			Attributes[GameAttributes.Untargetable] = false;
@@ -89,76 +87,71 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				case 295225:
 					DestArea = 295228; break;
 
-
 			}
             DestPoint = bossEncounter.I11;
-			//get EncounterSNO
 			switch (SNO)
 			{
-				case ActorSno._boss_portal_cainintro: //CainIntro
+				case ActorSno._boss_portal_cainintro:
 					Encounter = 168925;
 					break;
-				case ActorSno._boss_portal_skeletonking: //Leoric
+				case ActorSno._boss_portal_skeletonking:
 					Encounter = 159592;
 					break;
-				case ActorSno._boss_portal_spiderqueen: //SpiderQueen
+				case ActorSno._boss_portal_spiderqueen:
 					Encounter = 181436;
 					break;
-				case ActorSno._boss_portal_butcher: //Butcher
+				case ActorSno._boss_portal_butcher:
 					Encounter = 158915;
 					break;
-				case ActorSno._boss_portal_maghda: //Maghda
+				case ActorSno._boss_portal_maghda:
 					Encounter = 195226;
 					break;
-				case ActorSno._boss_portal_binkleshulkout: //Cain Death
+				case ActorSno._boss_portal_binkleshulkout:
 					Encounter = 159591;
 					break;
-				//case 159578: //Belial Audience
-				//this.Encounter = 162231;
-				//break;
-				case ActorSno._boss_portal_adriasewer: //Adria Rescue
+				case ActorSno._boss_portal_adriasewer:
 					Encounter = 159584;
 					break;
-				case ActorSno._boss_portal_blacksoulstone: //Zoltun Kulle
+				case ActorSno._boss_portal_blacksoulstone:
 					Encounter = 159586;
 					break;
-				case ActorSno._boss_portal_belial: //Belial
+				case ActorSno._boss_portal_belial:
 					Encounter = 159585;
 					break;
-				case ActorSno._boss_portal_siegebreaker: //SiegeBreaker
+				case ActorSno._boss_portal_siegebreaker:
 					Encounter = 226716;
 					break;
-				case ActorSno._boss_portal_mistressofpain: //Cydaea
+				case ActorSno._boss_portal_mistressofpain:
 					Encounter = 161246;
 					break;
-				case ActorSno._boss_portal_azmodan: //Azmodan
+				case ActorSno._boss_portal_azmodan:
 					Encounter = 159582;
 					break;
-				case ActorSno._boss_portal_adriabetrayal: //Adria_Betrayal
+				case ActorSno._boss_portal_adriabetrayal:
 					Encounter = 159583;
 					break;
-				case ActorSno._boss_portal_1000monsterfight: //Iskatu
+				case ActorSno._boss_portal_1000monsterfight:
 					Encounter = 182960;
 				    break;
-				case ActorSno._boss_portal_despair: //Rakanoth
+				case ActorSno._boss_portal_despair:
 					Encounter = 161247;
 					break;
-				case ActorSno._bossportal_imperius_spirebase: //Imperius_Spire
+				case ActorSno._bossportal_imperius_spirebase:
 					Encounter = 220541;
 					break;
-				case ActorSno._boss_portal_diablo: //Diablo
+				case ActorSno._boss_portal_diablo:
 					Encounter = 161280;
 					break;
-				case ActorSno._x1_urzael_bossportal: //Urzael
+				case ActorSno._x1_urzael_bossportal:
 					Encounter = 298128;
 					break;
-				case ActorSno._x1_boss_portal_adria: //Adria
+				case ActorSno._x1_boss_portal_adria:
 					Encounter = 293007;
 					break;
-				case ActorSno._x1_boss_portal_batteringram: //BatteringRam
+				case ActorSno._x1_boss_portal_batteringram:
 					Encounter = 296315;
 					break;
-				case ActorSno._x1_fortress_malthael_boss_portal: //Malthael
+				case ActorSno._x1_fortress_malthael_boss_portal:
 					Encounter = 278965;
 					break;
 				case ActorSno._boss_portal_greed:
@@ -198,18 +191,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (eventPortals.Contains(SNO)) return false;
 			if (!base.OnReveal(player))
 				return false;
-			/*
-			player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Portal.PortalSpecifierMessage()
-			{
-				ActorID = this.DynamicID(player),
-				Destination = new ResolvedPortalDestination()
-				{
-					WorldSNO = DestWorld,
-					StartingPointActorTag = DestArea,
-					DestLevelAreaSNO = DestPoint
-				}
-			});
-			//*/
 			player.InGameClient.SendMessage(new PortalSpecifierMessage()
 			{
 				ActorID = DynamicID(player),
@@ -220,14 +201,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public override void OnPlayerApproaching(Player player)
 		{
-			
+
 		}
 
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			Logger.Trace("(OnTargeted) BossPortal has been activated, Id: {0}", SNO);
 			if (Encounter == 0) return;
-			//if (this.World.Game.CurrentEncounter.activated) return;
 
 			World.Game.OfferBossEncounter(Encounter, player);
 		}

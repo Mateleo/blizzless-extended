@@ -7,12 +7,6 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The world's position index (QuadTree) under concurrent moves (#190). A hero is moved by client moves on the
-/// server's network threads while a teleport, a power or the game tick moves it or its neighbours on others, and
-/// everyone queries the same tree. <c>revealstress</c> only hits that overlap about once in dozens of runs; here
-/// nothing but the index runs, so a race shows within the first second.
-/// </summary>
 internal static class MoveStressChecks
 {
     const float Side = 2400f;
@@ -35,8 +29,8 @@ internal static class MoveStressChecks
 
     internal static bool Run(Options o)
     {
-        var tree = new QuadTree(new Size(60, 60), 0); // as World creates it
-        tree.Insert(new Probe(5000, new Vector3D(0f, 0f, 0f), (int)Side + 1)); // the world's scenes come first, and size the tree
+        var tree = new QuadTree(new Size(60, 60), 0);
+        tree.Insert(new Probe(5000, new Vector3D(0f, 0f, 0f), (int)Side + 1));
         var setup = new Random(190);
         var still = Enumerable.Range(1, 12).Select(i => new Probe((uint)i, Spot(setup))).ToArray();
         var moving = Enumerable.Range(101, 12).Select(i => new Probe((uint)i, Spot(setup))).ToArray();
@@ -54,7 +48,6 @@ internal static class MoveStressChecks
         }) { IsBackground = true, Name = $"movestress-{name}" };
 
         var threads = new List<Thread>();
-        // Four writers on the same few objects: short walks and jumps across the map.
         for (var i = 0; i < 4; i++)
             threads.Add(Loop("move", i, rnd =>
             {
@@ -64,7 +57,6 @@ internal static class MoveStressChecks
                     : new Vector3D(Math.Clamp(at.X + rnd.Next(-15, 16), 0f, Side), Math.Clamp(at.Y + rnd.Next(-15, 16), 0f, Side), 0f);
                 Interlocked.Increment(ref moves);
             }));
-        // Actors entering and leaving the world, which splits and merges the nodes the others are in.
         threads.Add(Loop("spawn", 10, rnd =>
         {
             var probe = new Probe(1000, Spot(rnd));
@@ -92,7 +84,6 @@ internal static class MoveStressChecks
         ok &= Scenarios.Expect(lost == 0, $"a query never misses an object while others move ({lost} did)");
         ok &= Scenarios.Expect(doubled == 0, $"a query never returns an object twice ({doubled} did)");
         ok &= Scenarios.Expect(ghosts == 0, $"a removed object is not found any more ({ghosts} were)");
-        // Two writers racing on one object must leave position, bounds and index agreeing on the same spot.
         var stale = still.Concat(moving).Where(p => p.Bounds.X != p.Position.X || p.Bounds.Y != p.Position.Y ||
             tree.Query<Probe>(Around(p.Position)).Count(q => q == p) != 1).ToArray();
         ok &= Scenarios.Expect(stale.Length == 0, $"every object is indexed where it stands afterwards ({stale.Length} of {still.Length + moving.Length} are not)");

@@ -48,21 +48,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
 
         public override void AsText(StringBuilder b, int pad)
         {
-            //b.Append(' ', pad);
-            //b.AppendLine("ACDTranslateDetPathPieWedgeMessage:");
-            //b.Append(' ', pad++);
-            //b.AppendLine("{");
-            //b.Append(' ', pad); b.AppendLine("ann: 0x" + ann.ToString("X8"));
-            //StartPos.AsText(b, pad);
-            //FirstTagetPos.AsText(b, pad);
-            //b.Append(' ', pad); b.AppendLine("MoveFlags: 0x" + MoveFlags.ToString("X8") + " (" + MoveFlags + ")");
-            //b.Append(' ', pad); b.AppendLine("AnimTag: 0x" + AnimTag.ToString("X8") + " (" + AnimTag + ")");
-            //PieData.AsText(b, pad);
-            //b.Append(' ', pad); b.AppendLine("Field6: 0x" + Field6.ToString("X8") + " (" + Field6 + ")");
-            //b.Append(' ', --pad);
-            //b.AppendLine("}");
         }
-
 
     }
 }

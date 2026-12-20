@@ -12,7 +12,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
     {
         public WorldPlace Field0;
         public int Field1;
-        public int /* gbid */ Field2;
+        public int  Field2;
 
         public override void Parse(GameBitBuffer buffer)
         {
@@ -41,7 +41,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

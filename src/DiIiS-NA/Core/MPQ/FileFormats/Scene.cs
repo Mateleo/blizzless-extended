@@ -40,16 +40,12 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         private static readonly List<NavGridSquare> EmptyNavGridSquareList = new();
         private static readonly List<NavCellBorderData> EmptyNavCellBorderDataList = new();
 
-        /// <summary>
-        /// Reads only Header.SNOId and MarkerSets from a scene file without deserializing its NavMesh or NavZone.
-        /// Used by Scene.PreCacheMarkers() so unvisited scenes stay lazy-loaded.
-        /// </summary>
         public static List<int> ReadMarkerSets(IAssetFile file, out int snoId)
         {
             using var stream = file.Open();
-            stream.Position = 16; // Header.SNOId
+            stream.Position = 16;
             snoId = stream.ReadValueS32();
-            stream.Position = 248; // MarkerSets offset/size (232 + 16 file header)
+            stream.Position = 248;
             return stream.ReadSerializedInts();
         }
 
@@ -57,29 +53,27 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         {
             using var stream = file.Open();
             Header = new Header(stream);
-            ///+16
-            Int0 = stream.ReadValueS32(); //12 - 28
-            AABBBounds = new AABB(stream); //16 - 32
-            AABBMarketSetBounds = new AABB(stream); //40 - 56
-            NavMesh = new NavMeshDef(stream); //64 - 80
-            stream.Position += 8; // Exclusions (unread)
+            Int0 = stream.ReadValueS32();
+            AABBBounds = new AABB(stream);
+            AABBMarketSetBounds = new AABB(stream);
+            NavMesh = new NavMeshDef(stream);
+            stream.Position += 8;
             Exclusions = EmptyIntList;
             stream.Position += (14 * 4);
-            stream.Position += 8; // Inclusions (unread)
+            stream.Position += 8;
             Inclusions = EmptyIntList;
             stream.Position += (14 * 4);
-            MarkerSets = stream.ReadSerializedInts(); //232 - 248
+            MarkerSets = stream.ReadSerializedInts();
             stream.Position += (14 * 4);
-            LookLink = stream.ReadFixedAsciiString(64); //296 - 312
-            //stream.Position += (14 * 4;
-            stream.Position += 8; // MsgTriggeredEvent (unread)
+            LookLink = stream.ReadFixedAsciiString(64);
+            stream.Position += 8;
             MsgTriggeredEvent = EmptyMsgTriggeredEventList;
-            Int1 = stream.ReadValueS32(); //368 - 384
+            Int1 = stream.ReadValueS32();
             stream.Position += (3 * 4);
-            NavZone = new NavZoneDef(stream); //384 - 400
-            SNOAppearance = stream.ReadValueS32(); //520 - 536
+            NavZone = new NavZoneDef(stream);
+            SNOAppearance = stream.ReadValueS32();
             stream.Position += 4;
-            SNOPhysMesh = stream.ReadValueS32(); //528 - 544
+            SNOPhysMesh = stream.ReadValueS32();
 
             NoSpawn = false;
             int NoSpawnSquares = 0;
@@ -105,8 +99,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public float Float0 { get; private set; }
             public List<NavMeshSquare> Squares = new List<NavMeshSquare>();
 
-            //public string Filename { get; private set; }
-
             public NavMeshDef(Stream stream)
             {
                 SquaresCountX = stream.ReadValueS32();
@@ -116,7 +108,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 Float0 = stream.ReadValueF32();
                 Squares = ReadNavMeshSquares(stream);
                 stream.Position += (3 * 4);
-                //this.Filename = stream.ReadString(256, true);
             }
 
             private static List<NavMeshSquare> ReadNavMeshSquares(Stream stream)
@@ -169,11 +160,11 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             {
                 NavCellCount = stream.ReadValueS32();
                 stream.Position += (3 * 4);
-                stream.Position += 8; // NavCells (unread; ~82 MB of NavCell + Vector3D across scenes)
+                stream.Position += 8;
 
                 NeighbourCount = stream.ReadValueS32();
                 stream.Position += (3 * 4);
-                stream.Position += 8; // NavCellNeighbours (unread)
+                stream.Position += 8;
 
                 Float0 = stream.ReadValueF32();
                 Float1 = stream.ReadValueF32();
@@ -181,15 +172,15 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 V0 = new Vector2D(stream);
 
                 stream.Position += (3 * 4);
-                stream.Position += 8; // GridSquares (unread)
+                stream.Position += 8;
 
                 Int3 = stream.ReadValueS32();
                 stream.Position += (3 * 4);
-                stream.Position += 8; // CellLookups (unread)
+                stream.Position += 8;
 
                 BorderDataCount = stream.ReadValueS32();
                 stream.Position += (3 * 4);
-                stream.Position += 8; // BorderData (unread)
+                stream.Position += 8;
             }
         }
 
@@ -227,9 +218,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             }
         }
 
-        /// <summary>
-        /// Flags for NavCell.
-        /// </summary>
         [Flags]
         public enum NavCellFlags : int
         {

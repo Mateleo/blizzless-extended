@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill
     [Message(Opcodes.SpendParagonPointsMessage, Consumers.Player)]
     public class SpendParagonPointsMessage : GameMessage
     {
-        public int /* gbid */ BonusGBID;
+        public int  BonusGBID;
         public int Amount;
         public SpendParagonPointsMessage() : base(Opcodes.SpendParagonPointsMessage) { }
 
@@ -65,7 +65,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

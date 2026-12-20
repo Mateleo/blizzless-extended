@@ -8,11 +8,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 {
 	class CellarZombies : QuestEvent
 	{
-		//ActorID: 0x7A3100DD  
-		//ZombieSkinny_A_LeahInn.acr (2050031837)
-		//ActorSNOId: 0x00031971:ZombieSkinny_A_LeahInn.acr
-
-		//private static readonly Logger Logger = LogManager.CreateLogger();
 
 		private static readonly ActorSno[] spawners = new ActorSno[]
 		{

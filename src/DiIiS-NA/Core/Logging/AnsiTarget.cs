@@ -13,7 +13,7 @@ public class AnsiTarget : LogTarget
     private readonly Table _table;
     private static CancellationTokenSource CancellationTokenSource { get; } = new CancellationTokenSource();
     private static bool _shutdown = true;
-    
+
     public AnsiTarget(Logger.Level minLevel, Logger.Level maxLevel, bool includeTimeStamps, string timeStampFormat)
     {
         _shutdown = false;
@@ -65,7 +65,7 @@ public class AnsiTarget : LogTarget
             _shutdown = true;
         });
     }
-    
+
     public static void StopIfRunning(bool clear = false)
     {
         CancellationTokenSource.Cancel();
@@ -78,14 +78,7 @@ public class AnsiTarget : LogTarget
             AnsiConsole.Cursor.SetPosition(0, 0);
         }
     }
-    
-    /// <summary>
-    /// Logging keywords to beautify the output.
-    /// It's ugly, I know.
-    /// Changes are welcome - @iamdroppy
-    /// </summary>
-    /// <param name="text">Text to "beautify"</param>
-    /// <returns>Replaced with color changes</returns>
+
     public static string Beautify(string text)
     {
         const string blizz = "dodgerblue1";
@@ -100,18 +93,17 @@ public class AnsiTarget : LogTarget
         return text
             .Replace("Blizzless", $"[{blizz}]Blizz[/][{less}]less[/]", StringComparison.CurrentCultureIgnoreCase)
             .Replace("Diablo III", $"[{diablo}]Diablo[/] [{d3}]III[/]", StringComparison.CurrentCultureIgnoreCase)
-            .Replace(@"D3\.", $"[{diablo}]D[/][{d3}]3[/]", StringComparison.CurrentCultureIgnoreCase) //D3.*
-            
+            .Replace(@"D3\.", $"[{diablo}]D[/][{d3}]3[/]", StringComparison.CurrentCultureIgnoreCase)
+
             .Replace("SQL", $"[{sql}]SQL[/]")
             .Replace("Discord", $"[{discord}]Discord[/]", StringComparison.CurrentCultureIgnoreCase)
-            
+
             .Replace("null", $"[{unkNull}]null[/]", StringComparison.CurrentCultureIgnoreCase)
             .Replace($"not [{unkNull}]null[/]", $"[{notNull}]is not null[/]", StringComparison.CurrentCultureIgnoreCase)
             .Replace($"is [{unkNull}]null[/]", $"[{@null}]is null[/]", StringComparison.CurrentCultureIgnoreCase);
     }
 
-    
-    private static Dictionary<string, string> _replacements = new () 
+    private static Dictionary<string, string> _replacements = new ()
     {
         ["["] = "[[",
         ["]"] = "]]",
@@ -119,18 +111,7 @@ public class AnsiTarget : LogTarget
         ["$[["] = "[",
         ["]]$"] = "]"
     };
-    
-    /// <summary>
-    /// Performs a cleanup on the target.
-    /// All [ becomes [[, and ] becomes ]] (for ignoring ANSI codes)
-    /// To use a style, use $[..]$abc$[/]$.
-    /// Example:
-    /// Logger.Warn("This is a $[red]$red$[/]$ message");
-    /// instead of
-    /// Logger.Warn("This is a [red]red[/] message");
-    /// </summary>
-    /// <param name="x"></param>
-    /// <returns></returns>
+
     public static string Cleanup(string input)
     {
         if (string.IsNullOrEmpty(input)) return "";
@@ -161,7 +142,6 @@ public class AnsiTarget : LogTarget
         {
             if (IncludeTimeStamps) _table.AddRow(colTimestamp, colLevel, colMessage, colLogger, colError);
             else _table.AddRow(colLevel, colMessage, colLogger, colError);
-            // The live view redraws every row, so limit how many rows it retains.
             while (_table.Rows.Count > MaxRows)
                 _table.Rows.RemoveAt(0);
         }
@@ -185,19 +165,19 @@ public class AnsiTarget : LogTarget
     {
         return level switch
         {
-            Logger.Level.RenameAccountLog => new Style(Color.Gold1),//
-            Logger.Level.ChatMessage => new Style(Color.Plum2),//
-            Logger.Level.Debug => new Style(Color.Grey62),//
-            Logger.Level.MethodTrace => new Style(Color.Grey74, decoration: Decoration.Dim | Decoration.Italic),//
-            Logger.Level.Trace => new Style(Color.Grey82),//
+            Logger.Level.RenameAccountLog => new Style(Color.Gold1),
+            Logger.Level.ChatMessage => new Style(Color.Plum2),
+            Logger.Level.Debug => new Style(Color.Grey62),
+            Logger.Level.MethodTrace => new Style(Color.Grey74, decoration: Decoration.Dim | Decoration.Italic),
+            Logger.Level.Trace => new Style(Color.Grey82),
             Logger.Level.Info => new Style(Color.SteelBlue),
             Logger.Level.Success => new Style(Color.DarkOliveGreen3_2),
-            Logger.Level.Warn => new Style(Color.DarkOrange),//
-            Logger.Level.Error => new Style(Color.IndianRed1),//
-            Logger.Level.Fatal => new Style(Color.Red3_1),//
+            Logger.Level.Warn => new Style(Color.DarkOrange),
+            Logger.Level.Error => new Style(Color.IndianRed1),
+            Logger.Level.Fatal => new Style(Color.Red3_1),
             Logger.Level.QuestInfo => new Style(Color.Plum2),
             Logger.Level.QuestStep => new Style(Color.Plum3, decoration: Decoration.Dim),
-            Logger.Level.PacketDump => new Style(Color.Maroon),//
+            Logger.Level.PacketDump => new Style(Color.Maroon),
             _ => new Style(Color.White)
         };
     }

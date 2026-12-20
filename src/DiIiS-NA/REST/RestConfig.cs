@@ -28,9 +28,8 @@ namespace DiIiS_NA.REST
         {
             get => GetInt("PORT", 8081);
             set => Set("PORT", value);
-        } //8081
+        }
 
-        /// <summary>Serves /debug/pilot (PilotDebug) for test harnesses. Off by default.</summary>
         public bool PilotDebug
         {
             get => GetBoolean("PilotDebug", false);

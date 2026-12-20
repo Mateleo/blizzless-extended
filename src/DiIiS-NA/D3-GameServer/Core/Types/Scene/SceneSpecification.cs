@@ -15,20 +15,20 @@ namespace DiIiS_NA.GameServer.Core.Types.Scene
 	public class SceneSpecification
 	{
 		[PersistentProperty("CellZ")]
-		public int CellZ { get; set; } // Position.Z rounded down
+		public int CellZ { get; set; }
 		[PersistentProperty("Cell")]
 		public Vector2D Cell { get; set; }
 		[PersistentProperty("SNOLevelAreas", 4)]
-		public int[] SNOLevelAreas { get; set; } // Area names - MaxLength = 4
+		public int[] SNOLevelAreas { get; set; }
 		[PersistentProperty("SNOPrevWorld")]
 		public int SNOPrevWorld { get; set; }
-		[PersistentProperty("Unknown1")] //PrevStartPointTag
+		[PersistentProperty("Unknown1")]
 		public int PrevEntranceGUID { get; set; }
 		[PersistentProperty("SNOPrevLevelArea")]
 		public int SNOPrevLevelArea { get; set; }
 		[PersistentProperty("SNONextWorld")]
 		public int SNONextWorld { get; set; }
-		[PersistentProperty("Unknown2")] //PrevNextPointTag
+		[PersistentProperty("Unknown2")]
 		public int NextEntranceGUID { get; set; }
 		[PersistentProperty("SNONextLevelArea")]
 		public int SNONextLevelArea { get; set; }
@@ -81,10 +81,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Scene
 			SceneCachedValues = SCV;
 		}
 
-		/// <summary>
-		/// Reads SceneSpecification from given MPQFileStream.
-		/// </summary>
-		/// <param name="stream">The MPQFileStream to read from.</param>
 		public SceneSpecification(Stream stream)
 		{
 			CellZ = stream.ReadValueS32();
@@ -116,16 +112,12 @@ namespace DiIiS_NA.GameServer.Core.Types.Scene
 			SceneCachedValues = new SceneCachedValues(stream);
 		}
 
-		/// <summary>
-		/// Parses SceneSpecification from given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to parse from.</param>
 		public void Parse(GameBitBuffer buffer)
 		{
 			CellZ = buffer.ReadInt(32);
 			Cell = new Vector2D();
 			Cell.Parse(buffer);
-			SNOLevelAreas = new int /* sno */[4];
+			SNOLevelAreas = new int [4];
 			for (int i = 0; i < SNOLevelAreas.Length; i++) SNOLevelAreas[i] = buffer.ReadInt(32);
 			SNOPrevWorld = buffer.ReadInt(32);
 			PrevEntranceGUID = buffer.ReadInt(32);
@@ -146,10 +138,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Scene
 			SceneCachedValues.Parse(buffer);
 		}
 
-		/// <summary>
-		/// Encodes SceneSpecification to given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to write.</param>
 		public void Encode(GameBitBuffer buffer)
 		{
 			buffer.WriteInt(32, CellZ);

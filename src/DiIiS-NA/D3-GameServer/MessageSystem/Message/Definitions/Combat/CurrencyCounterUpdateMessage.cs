@@ -35,8 +35,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
             b.AppendLine("{");
             b.Append(' ', pad); b.AppendLine("AmountCollected: 0x" + AmountCollected.ToString("X8") + " (" + AmountCollected + ")");
             b.Append(' ', pad); b.AppendLine("CurrencyType: 0x" + CurrencyType.ToString("X8") + " (" + CurrencyType + ")");
-            //b.Append(' ', pad); b.AppendLine("Field2: 0x" + " (" + Field2 + ")");
-            //b.Append(' ', pad); b.AppendLine("Field3:");
             b.Append(' ', --pad);
             b.AppendLine("}");
         }

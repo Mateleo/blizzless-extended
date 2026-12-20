@@ -5,8 +5,6 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	// P610_Unique_Orb_002 / P610_ItemPassive_Unique_Ring_002 in the installed 2.8.0 data.
-	// This server-side buff follows the channel; its damage bonus is checked on each twister hit.
 	public sealed class EtchedSigilBuff : Buff
 	{
 		public const int ItemPowerSNO = 484596;
@@ -22,7 +20,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (Removed || !_channel.IsChannelActive || _channel.User is not Player player)
 					return 0f;
 
-				// Read the effective equipped/Cube power on each hit; do not snapshot equipment.
 				return player.GetLegendaryPowerValue(ItemPowerSNO);
 			}
 		}
@@ -55,8 +52,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (DamageBonus <= 0f || _channel.LastEffectTick < _nextCastTick)
 				return null;
 
-			// The 59-frame ICD must have elapsed at a channel tick (strictly more than 59 frames).
-			// e.g. 12-frame ticks proc every 60 frames; 13-frame ticks proc every 65 frames.
 			_nextCastTick = _channel.LastEffectTick + 60;
 			return new EnergyTwister
 			{
@@ -73,7 +68,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (DamageBonus <= 0f)
 				return true;
 
-			// Bypass Skill.Run and Main: no cast animation, channel interruption, or Arcane Power cost.
 			TryCreateTwister()?.SpawnTwister();
 			return false;
 		}

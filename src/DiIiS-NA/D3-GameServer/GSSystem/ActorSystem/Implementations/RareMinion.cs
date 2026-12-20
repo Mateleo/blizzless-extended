@@ -18,7 +18,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.Hitpoints_Max] *= 3.0f;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max];
 
-			//MonsterAffixGenerator.Generate(this, this.World.Game.Difficulty + 1);
 		}
 
 		internal override RareMonsterNamesMessage CreateRareNamesMessage(Player player) => new RareMonsterNamesMessage()
@@ -36,7 +35,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}
 			set
 			{
-				// TODO MonsterQuality setter not implemented. Throwing a NotImplementedError is catched as message not beeing implemented and nothing works anymore...
 			}
 		}
 	}

@@ -25,17 +25,10 @@ using ObjectiveType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Plays the campaign without a script: every loop reads the trigger the current quest step waits for
-/// (Game.QuestProgress.QuestTriggers) and performs the matching action. A watchdog stops the run when
-/// the quest has not advanced for a while and writes a stall report with a stable signature.
-/// No LLM, no per-quest code: new acts only need new generic behaviour, never new scripts.
-/// </summary>
 internal static class Autopilot
 {
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
 
-    /// <summary>One thing the current step waits for, as registered by the quest script.</summary>
     sealed record Objective(ObjectiveType Type, int Key, int Counter, int Count)
     {
         public string Describe() => $"{Type switch
@@ -72,12 +65,11 @@ internal static class Autopilot
         readonly List<Thread> threads = new();
         volatile bool stopping;
         readonly ConcurrentDictionary<Bot, Marker> markers = new();
-        /// <summary>When a scripted camera sequence started; the client has no control until it stops.</summary>
         readonly ConcurrentDictionary<Bot, DateTime> cutscenes = new();
         readonly ConcurrentDictionary<Bot, ConcurrentDictionary<int, DateTime>> conversations = new();
         readonly Dictionary<string, int> failures = new();
         readonly Dictionary<string, string> lastFailure = new();
-        string lastNoRoute = ""; // this step's last walk that found no route, for the stall report
+        string lastNoRoute = "";
         readonly HashSet<uint> exploredScenes = new();
         readonly HashSet<WorldSno> visitedWorlds = new();
         readonly List<string> steps = new();
@@ -96,8 +88,6 @@ internal static class Autopilot
                 report = new StreamWriter(o.AutoplayReport, append: false) { AutoFlush = true };
             }
         }
-
-        // ------------------------------------------------------------------ main loop
 
         public bool Play()
         {
@@ -125,13 +115,10 @@ internal static class Autopilot
                 var destinations = PortalDestinations();
                 if (now != current)
                 {
-                    // Worlds the new step prepared on-load actions for: that is where it happens.
-                    // A hint stays until a bot has been in that world: later steps often happen there too.
                     stepLoadWorlds = loadActions.Where(kv => kv.Value > lastLoadActions.GetValueOrDefault(kv.Key))
                         .Select(kv => kv.Key).ToHashSet();
                     hintWorlds.UnionWith(stepLoadWorlds);
                     hintWorlds.ExceptWith(visitedWorlds);
-                    // Portals the new step rewired (a random crypt entrance becomes the story one).
                     hintExits = destinations.Where(kv => lastDestinations.TryGetValue(kv.Key, out var before) && before != kv.Value)
                         .Select(kv => kv.Key).ToHashSet();
                     if (hintExits.Count > 0) Log.Info($"autoplay {now.CurrentQuest}/{now.CurrentStep} rewired portals: {hintExits.Count}");
@@ -147,7 +134,6 @@ internal static class Autopilot
                     failures.Clear();
                     lastFailure.Clear();
                     lastNoRoute = "";
-                    // An exit no walk reached is only walled off from where that walk started.
                     failedExits.Clear(); exitFailures.Clear();
                     unreachable.Clear(); pendingVisits.Clear(); bounced.Clear(); lastWaypointHop = null; detoursTried.Clear(); markerSpotsTried.Clear(); markersReached.Clear(); usedTargets.Clear(); dataHints.Clear(); dataHintsFor = null; enterVia = null; enterViaTarget = null; enterViaDone = false;
                 }
@@ -188,16 +174,12 @@ internal static class Autopilot
                     Thread.Sleep(500);
                     continue;
                 }
-                // Let a scripted escort finish before taking the next waypoint.
-                // Some scenes wait for player input, so bound the pause.
                 if (objectives.Any(x => x.Type == ObjectiveType.EnterLevelArea) &&
                     game.HasActiveScene(leader.Player.World))
                 {
                     s.WaitUntil(() => !game.HasActiveScene(leader.Player.World), TimeSpan.FromSeconds(12));
                     if (StepEnded(leader)) continue;
                 }
-                // A player unlocks the waypoints they walk past. One the bot never stepped on can leave it no way back
-                // to that part of a world later (Desolate Sands for the Vault of the Assassin, Caldeum for the sewers).
                 if (PickUpWaypoint(leader)) continue;
                 // This step's on-load actions run when a player moves in their world. One the bot only passed through
                 // (in by a portal, straight out by the next) never ran them, and they often create the objective
@@ -228,18 +210,12 @@ internal static class Autopilot
                 if (objectives.Count == 0)
                 {
                     lastAction = "wait (no trigger)";
-                    // Timed or scripted steps: stay alive and clear what attacks.
                     if (FightNearby(leader, 30f, TimeSpan.FromSeconds(2))) continue;
-                    // A boss fight the boss's own script advances (Diablo's first phase): go and fight it.
                     var boss = FindActors(leader, a => a.World == leader.Player.World && a is Monster && !a.Dead &&
                         (a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Boss || a.Attributes[GameAttributes.Quest_Monster]) &&
                         !a.Attributes[GameAttributes.God] && !a.Attributes[GameAttributes.Untargetable]).FirstOrDefault();
                     if (boss == null)
                     {
-                        // A step the server advances when a world loads (121792/34 waits for Caldeum after
-                        // Kulle's chamber): go back there, even if a bot was there before.
-                        // The server runs those actions on player movement: one who arrived by waypoint and stands
-                        // still never triggers them, so take a step.
                         if (stepLoadWorlds.Contains(leader.Player.World.SNO) &&
                             LoadActionCounts().GetValueOrDefault(leader.Player.World.SNO) > 0)
                         {
@@ -251,8 +227,6 @@ internal static class Autopilot
                             continue;
                         }
                         var back = stepLoadWorlds.FirstOrDefault(w => w != leader.Player.World.SNO && !failedHints.Contains(w));
-                        // The server often ends such a step by itself a moment later (57331/7 -> 78264/9 after 0.14 s):
-                        // leaving at once took the bot out of the sewers the next step happens in.
                         if (back != default && stepClock.Elapsed > TimeSpan.FromSeconds(3))
                         {
                             lastAction = $"enter {back} (no trigger)";
@@ -269,12 +243,10 @@ internal static class Autopilot
                         Attack(leader, boss, TimeSpan.FromSeconds(10));
                     continue;
                 }
-                // A trigger stays registered after its count is reached (the next wave or event follows): skip it.
                 var open = objectives.Where(x => x.Counter < x.Count).ToList();
                 if (open.Count == 0) open = objectives;
                 var here = leader.Player.World;
                 var objective = open
-                    // One that keeps failing yields to the others, even when it is the one here.
                     .OrderBy(x => failures.GetValueOrDefault(Key(x)) >= 3 ? 1 : 0)
                     .ThenBy(x => IsHere(x, here) ? 0 : 1)
                     .ThenBy(x => failures.GetValueOrDefault(Key(x)))
@@ -303,8 +275,6 @@ internal static class Autopilot
         {
             var quests = game.QuestManager.Quests;
             if (!quests.TryGetValue(game.CurrentQuest, out var q) || !q.Completed || q.NextQuest != -1) return false;
-            // Acts I to III end the same way: their last step advances the quest, then changes act (ChangeAct).
-            // Act IV's end does not change act (the game ends there, as in the real one; Act V is a new game).
             if (game.CurrentAct == 400) return true;
             var act = game.CurrentAct;
             return !s.WaitUntil(() => game.CurrentAct != act, TimeSpan.FromSeconds(15));
@@ -328,7 +298,6 @@ internal static class Autopilot
                 try
                 {
                     return game.QuestProgress.QuestTriggers
-                        // Re-entering a one-shot scene cannot advance the remaining objective.
                         .Where(t => t.Value.QuestEvent?.IsConsumed != true)
                         .Select(t => new Objective(t.Value.TriggerType, t.Key, t.Value.Counter, t.Value.Count))
                         .ToList();
@@ -348,17 +317,12 @@ internal static class Autopilot
             _ => $"no behaviour for {x.Type}",
         };
 
-        // ------------------------------------------------------------------ objectives
-
-        /// <summary>What a kill objective counts: monsters, and breakables such as the Fortress's soul grinder.</summary>
         static bool Killable(Actor a) => a is Monster or DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.DesctructibleLootContainer;
 
         string Kill(Bot bot, ActorSno sno)
         {
             var targets = FindActors(bot, a => a.SNO == sno && Killable(a) && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
             var target = targets.FirstOrDefault(a => a.Attributes[GameAttributes.Quest_Monster]) ?? targets.FirstOrDefault();
-            // One left here that no walk reaches: fight it from the edge before travelling to another world for one
-            // (the bot left Belial's palace, which has no way back, for the last snake-man guard).
             var stuck = bot.Player.World.Actors.Values.FirstOrDefault(a => a.SNO == sno && Killable(a) && !a.Dead &&
                 a.Visible && !a.Hidden && !a.Attributes[GameAttributes.God] && unreachable.Contains(a.GlobalID) &&
                 !edgeTried.Contains(a.GlobalID));
@@ -371,14 +335,11 @@ internal static class Autopilot
                 return $"no reach to {sno} at {stuck.Position}: {edge}";
             }
             if (target == null) return Missing(bot, sno, $"no living {sno} in the loaded worlds");
-            // The last kill here may not have counted yet (death takes a moment): give it time before leaving the
-            // world for another one (the bot left Belial's palace for a snake-man in town just before the step moved).
             if (target.World != bot.Player.World)
             {
                 var before = (game.CurrentQuest, game.CurrentStep, Counter());
                 if (s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep, Counter()) != before, TimeSpan.FromSeconds(4))) return null;
             }
-            // Big monsters (the Act III demon hearts) stand on ground nobody can walk: fight from the nearest edge.
             string travel = null;
             var near = bot.Player.World == target.World && MovementHelpers.GetDistance(bot.Player.Position, target.Position) < BigReach;
             foreach (var r in near ? Array.Empty<float>() : new[] { 5f, 15f, 30f })
@@ -392,21 +353,18 @@ internal static class Autopilot
 
         string Interact(Bot bot, ActorSno sno)
         {
-            // Counted objectives need a different actor each time: skip the ones already operated or used.
             var target = FindActors(bot, a => a.SNO == sno && !a.Dead && !usedTargets.Contains(a.GlobalID) &&
                 !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated]).FirstOrDefault();
             if (target == null && usedTargets.Count > 0 && FindActors(bot, a => a.SNO == sno && !a.Dead &&
                     !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated]).Any())
             {
-                usedTargets.Clear(); // every candidate was tried once: retry them
+                usedTargets.Clear();
                 return $"retrying the {sno} already used";
             }
             if (target == null)
             {
                 return Missing(bot, sno, $"no visible {sno} in the loaded worlds");
             }
-            // Big gizmos stand on their own unwalkable footprint (the Storm Halls centerpiece is 16 units from the
-            // nearest walkable cell): use them from the edge, as a player clicking one would.
             string travel = null;
             foreach (var r in new[] { 6f, 15f, 25f })
             {
@@ -422,10 +380,6 @@ internal static class Autopilot
                 ? null : $"used {sno} at {target.Position} without effect";
         }
 
-        /// <summary>A target that hasn't spawned yet: walk to the spot where a loaded scene's marker set places it.
-        /// Null when no loaded scene has such a marker.</summary>
-        /// <summary>A target in none of the loaded worlds: its marker in a loaded scene, its tileset, then the
-        /// worlds whose scenes place it, then a general search.</summary>
         string Missing(Bot bot, ActorSno sno, string why)
         {
             var toward = TowardsMarker(bot, sno) ?? TowardsTileset(bot, sno);
@@ -451,13 +405,11 @@ internal static class Autopilot
             return go == null ? $"walked to where a marker places {sno}" : $"walking to the marker for {sno}: {go}";
         }
 
-        /// <summary>Actor names carry their tileset (_a3dunrmpt_signal_fire lives in a3dun_rmpt_level01): take an
-        /// unvisited exit of a loaded world into a world of that tileset. Null when there is none.</summary>
         string TowardsTileset(Bot bot, ActorSno sno)
         {
             static string Flat(string name) => name.Replace("_", "").ToLowerInvariant();
             var tileset = sno.ToString().TrimStart('_').Split('_')[0].ToLowerInvariant();
-            if (tileset.Length < 6) return null; // too generic ("a3dun", "x1") to point anywhere
+            if (tileset.Length < 6) return null;
             var exit = WorldsByDistance(bot).SelectMany(Exits)
                 .Where(e => !visitedWorlds.Contains(e.To) && !failedExits.Contains(e.Actor.GlobalID) &&
                     Flat(e.To.ToString()).StartsWith(tileset) && SeenBy(e, bot.Player))
@@ -474,8 +426,6 @@ internal static class Autopilot
         (int Counter, DateTime At) progress;
         readonly HashSet<uint> usedTargets = new();
 
-        /// <summary>Worlds with a scene whose marker set places the actor: the world's fixed scene list, its DRLG
-        /// tile set (the templates use it), or the DRLG-Emu tiles of a generated world.</summary>
         static IReadOnlyList<WorldSno> WorldsPlacing(ActorSno sno) => worldsPlacing.GetOrAdd(sno, _ =>
         {
             var scenes = Scene.PreCachedMarkers
@@ -494,7 +444,6 @@ internal static class Autopilot
                 .Where(t => scenes.Contains(t.SNOHandle_Id)).Select(t => t.Head_Container).ToList().ToHashSet();
             foreach (var c in session.Query<DiIiS_NA.Core.Storage.WorldSceneBase.Entities.DRLG_Container>().ToList())
                 if (containers.Contains((int)c.Id)) worlds.Add((WorldSno)c.WorldSNO);
-            // A tile set only says the scene may be picked, and many caves share one: try those last.
             var ordered = worlds.Concat(tileSets.Where(w => !worlds.Contains(w))).ToList();
             Log.Info($"autoplay {sno} is placed by scenes {string.Join(",", scenes)} in worlds {string.Join(", ", ordered)}");
             return ordered;
@@ -502,7 +451,6 @@ internal static class Autopilot
 
         static readonly ConcurrentDictionary<ActorSno, IReadOnlyList<WorldSno>> worldsPlacing = new();
 
-        /// <summary>Worlds whose fixed scene list or DRLG tiles belong to the level area.</summary>
         static IReadOnlyList<WorldSno> WorldsWithArea(int area) => worldsWithArea.GetOrAdd(area, _ =>
         {
             var worlds = new HashSet<WorldSno>();
@@ -523,8 +471,6 @@ internal static class Autopilot
 
         string Approach(Bot bot, ActorSno sno)
         {
-            // The Gardens of Hope open a floor's rift to Hell when a corruption there dies (the hellrift one always,
-            // the others at random; DeathPayload). Exploring only met them by chance: the second floor took ~10 min.
             if (sno == ActorSno._a4_heaven_gardens_hellportal && !bot.Player.World.Actors.Values.Any(a => a.SNO == sno))
                 foreach (var corruption in new[] { ActorSno._a4dun_garden_corruption_hellrift_monster, ActorSno._a4dun_garden_corruption_monster })
                     if (bot.Player.World.Actors.Values.Any(a => a.SNO == corruption && Killable(a) && !a.Dead && !unreachable.Contains(a.GlobalID)))
@@ -532,18 +478,14 @@ internal static class Autopilot
                         var hunt = Kill(bot, corruption);
                         return hunt == null ? null : $"opening the rift: {hunt}";
                     }
-            // Proximity targets are often invisible markers or not-yet-revealed NPCs.
-            // A copy already stood at without effect is the wrong one (the first hell rift when the step wants the second).
             var target = FindActors(bot, a => a.SNO == sno && !usedTargets.Contains(a.GlobalID)).FirstOrDefault() ??
                 WorldsByDistance(bot).SelectMany(w => w.Actors.Values.Where(a => a.SNO == sno && !usedTargets.Contains(a.GlobalID) && !unreachable.Contains(a.GlobalID))).FirstOrDefault();
             if (target == null) return Missing(bot, sno, $"no {sno} in the loaded worlds");
-            // The server fires proximity triggers within 20 units: decoration on unwalkable ground counts from nearby.
             var travel = GoTo(bot, target.World, target.Position, 2f);
             if (travel != null && travel.Contains("no walkable route")) travel = GoTo(bot, target.World, target.Position, 15f);
             if (travel != null) return Unreachable(target, travel);
             var before = (game.CurrentQuest, game.CurrentStep);
             if (s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))) return null;
-            // The proximity check runs on movement: step off and back on.
             var p = bot.Player.Position;
             CampaignNavigation.Approach(s, bot, new Vector3D(p.X + 4f, p.Y, p.Z), 2f, out _);
             CampaignNavigation.Approach(s, bot, target.Position, 1.5f, out _);
@@ -554,8 +496,6 @@ internal static class Autopilot
 
         string Talk(Bot bot, int conversation)
         {
-            // A conversation the server started on its own is being answered by the daemon: wait for it.
-            // Only early in the step: a conversation the server keeps relaunching must not hold the bot forever.
             if (conversations[bot].TryGetValue(conversation, out var heard) && DateTime.UtcNow - heard < TimeSpan.FromSeconds(20) &&
                 DateTime.UtcNow - stepStarted < TimeSpan.FromSeconds(60))
             {
@@ -567,9 +507,6 @@ internal static class Autopilot
                 .FirstOrDefault();
             if (npc == null)
             {
-                // The conversation's speakers, from the game data.
-                // No NPC offers it: the scene likely plays in a world this step prepared (Adria's tower), go there first.
-                // Once there, look around it: such scenes start when the player walks in (the tower's, below Y 140).
                 if (hintWorlds.Any(w => w != bot.Player.World.SNO && !visitedWorlds.Contains(w) && !failedHints.Contains(w)) ||
                     hintWorlds.Contains(bot.Player.World.SNO) && bot.Player.World.Scenes.Values
                         .Any(sc => sc.Specification != null && !exploredScenes.Contains(sc.GlobalID)))
@@ -579,7 +516,6 @@ internal static class Autopilot
             }
             if (npc == null)
             {
-                // Often started by the step itself after a moment, or by walking near someone.
                 Thread.Sleep(1000);
                 return conversations[bot].ContainsKey(conversation)
                     ? $"conversation {conversation} was heard without moving the step"
@@ -590,9 +526,7 @@ internal static class Autopilot
             var asked = DateTime.UtcNow;
             var use = UseActor(bot, npc, conversation);
             if (use != null) return use;
-            // Heard after asking: an earlier hearing of the same conversation does not count.
             if (s.WaitUntil(() => conversations[bot].TryGetValue(conversation, out var at) && at >= asked, TimeSpan.FromSeconds(5))) return null;
-            // A speaker elsewhere (Adria in the keep, not in her tower's event) is the wrong copy: try others, then search.
             usedTargets.Add(npc.GlobalID);
             return $"{npc.SNO} did not start conversation {conversation}";
         }
@@ -612,7 +546,6 @@ internal static class Autopilot
             var player = bot.Player;
             if (Session.LevelAreasAt(player.World, player.Position).Contains(area))
             {
-                // Already inside: the trigger fires on entry, so step out of the scene and back in.
                 var other = player.World.Scenes.Values.Where(sc => sc.Specification != null &&
                         !sc.Specification.SNOLevelAreas.Contains(area))
                     .OrderBy(sc => MovementHelpers.GetDistance(Center(sc), player.Position)).FirstOrDefault();
@@ -624,14 +557,11 @@ internal static class Autopilot
                 return f;
             }
 
-            // 1. An unlocked waypoint in that area.
             var waypoint = Waypoints().FirstOrDefault(w => w.Area == area && game.OpenedWaypoints.Contains(w.Index));
             if (waypoint != default) return TeleportToWaypoint(bot, waypoint.Index);
 
-            // 2. A portal that leads into the area.
             var portal = WorldsByDistance(bot).SelectMany(Exits).FirstOrDefault(e => e.Area == area && !failedExits.Contains(e.Actor.GlobalID) && SeenBy(e, bot.Player));
             if (portal != null) return TakePortal(bot, portal);
-            // A portal shown only after the quest moved on is revealed again when the hero comes close: step up to it.
             var unseen = Exits(bot.Player.World).Where(e => e.Area == area && !SeenBy(e, bot.Player) && !failedExits.Contains(e.Actor.GlobalID))
                 .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, bot.Player.Position)).FirstOrDefault();
             if (unseen != null)
@@ -644,7 +574,6 @@ internal static class Autopilot
                 return $"portal {unseen.Actor.SNO} into {area} stayed hidden from the hero: {near ?? "standing next to it"}";
             }
 
-            // 2b. A portal into the area that a closed door keeps hidden: open the door, then take it.
             var hidden = WorldsByDistance(bot).SelectMany(w => w.Actors.Values.OfType<Portal>())
                 .FirstOrDefault(p => p.Destination?.DestLevelAreaSNO == area && p.Destination.WorldSNO > 0 &&
                     (!p.Visible || p.Hidden) && !failedExits.Contains(p.GlobalID));
@@ -661,9 +590,6 @@ internal static class Autopilot
                 return TakePortal(bot, new Exit(hidden, (WorldSno)hidden.Destination.WorldSNO, area));
             }
 
-            // 2c. A way into the area right here that no walk reaches yet: the step may still be opening it (the
-            // Ancient Waterway's second lever drains the channel over ~20 s). Wait, then retry it once, before leaving
-            // by another world (a party run had loaded the Oasis early and left for town by waypoint, #80).
             var walled = Exits(player.World).Where(e => e.Area == area && failedExits.Contains(e.Actor.GlobalID)).ToList();
             if (walled.Count > 0 && openingWaited.Add((game.CurrentQuest, game.CurrentStep, area)))
             {
@@ -674,7 +600,6 @@ internal static class Autopilot
                 return null;
             }
 
-            // 3. A loaded world that contains the area (unless already on the way in through another world).
             if (enterVia is { } through && enterViaTarget is { } onto && !enterViaDone)
             {
                 if (player.World.SNO != through)
@@ -684,7 +609,6 @@ internal static class Autopilot
                 }
                 else
                 {
-                    // Inside: leave by its exit onto the area's world, exploring until that exit shows.
                     var exit = Exits(player.World).Where(e => e.To == onto && !failedExits.Contains(e.Actor.GlobalID))
                         .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, player.Position)).FirstOrDefault();
                     if (exit != null)
@@ -693,7 +617,6 @@ internal static class Autopilot
                         var go = TakePortal(bot, exit);
                         return go == null ? null : $"out of {through} onto {onto}: {go}";
                     }
-                    // Filler tiles with nothing walkable are skipped here, not counted as failures.
                     for (var tries = 0; tries < 60; tries++)
                     {
                         var look = player.World.Scenes.Values.Where(sc => sc.Specification != null && !exploredScenes.Contains(sc.GlobalID))
@@ -717,22 +640,19 @@ internal static class Autopilot
                 {
                     var hop = Travel(bot, world.SNO);
                     if (hop != null) return hop;
-                    if (bot.Player.World != world) return null; // one hop at a time
+                    if (bot.Player.World != world) return null;
                 }
                 var walk = WalkToScene(bot, scene);
                 if (walk == null || !walk.Contains("no walkable route")) return walk;
-                // The area's scene is behind an entrance (a town tile of a dungeon): take the portal beside it.
                 var center = Center(scene);
                 var entrance = Exits(world)
                     .Where(e => e.To != world.SNO && MovementHelpers.GetDistance(e.Actor.Position, center) < 80f)
                     .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, center)).FirstOrDefault();
                 if (entrance == null) return walk;
                 var go = TakePortal(bot, entrance);
-                // That entrance is on the same cut-off side: come in through its other end instead (the Oasis,
-                // reached from the causeway sewers, not across Caldeum).
                 if (go != null && go.Contains("no walkable route") && !enterViaDone)
                 {
-                    enterVia = entrance.To; // keep to it: re-deciding from the next world sent the bot straight back
+                    enterVia = entrance.To;
                     enterViaTarget = world.SNO;
                     var via = Travel(bot, entrance.To);
                     return via == null ? null : $"{walk}; into {entrance.To}, which opens onto the area: {via}";
@@ -740,7 +660,6 @@ internal static class Autopilot
                 return go == null ? null : $"{walk}; entrance beside the area: {go}";
             }
 
-            // 4. The area's world from the act data (waypoint table), then route there.
             var dataWorld = Waypoints().Where(w => w.Area == area).Select(w => (WorldSno?)w.World).FirstOrDefault();
             if (dataWorld is { } w2 && w2 != player.World.SNO) return Travel(bot, w2);
             HintsFor(area);
@@ -748,9 +667,6 @@ internal static class Autopilot
             return Search(bot, $"level area {area} is not in any loaded world");
         }
 
-        // ------------------------------------------------------------------ travel
-
-        /// <summary>Moves the bot to a position in a world, crossing worlds one hop per call.</summary>
         string GoTo(Bot bot, World world, Vector3D position, float radius)
         {
             if (bot.Player.World != world)
@@ -759,7 +675,6 @@ internal static class Autopilot
                 if (hop != null) return hop;
                 if (bot.Player.World != world) return $"still on the way to {world.SNO}";
             }
-            // Actors often stand inside their own unwalkable footprint: accept the nearest reachable spot.
             string failure = null;
             foreach (var r in new[] { radius, radius + 5f, radius + 10f })
             {
@@ -773,29 +688,21 @@ internal static class Autopilot
         string Walk(Bot bot, Vector3D position, float radius)
         {
             if (CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out var failure)) return null;
-            // Closed doors cut the navmesh: open the ones nearby and try again.
             if (OpenDoorsNear(bot) &&
                 CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
-            // Ladders and other same-world portals join parts of a world that no walk connects.
             if (failure != null && failure.Contains("no walkable route") && TakeLadderTowards(bot, position) &&
                 CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
-            // The Pandemonium Fortress's teleport pads join parts of a level no walk connects.
             while (failure != null && failure.Contains("no walkable route") && TakeTeleportPad(bot, position))
                 if (CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
-            // A part of this world reached only through another one (the Ancient Waterway levers, up the side channels' ladders).
             if (failure != null && failure.Contains("no walkable route") && TakeDetourTowards(bot, position) &&
                 CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
-            // Story gizmos (a cathedral door, a lever) open the way or reveal a portal: use each once.
             if (UseGizmosNear(bot, position) &&
                 CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
-            // Cut off from it on foot: a waypoint much nearer to it, or a closed gate further away.
             while (failure != null && failure.Contains("no walkable route") && Unblock(bot, position))
                 if (CampaignNavigation.ApproachWithRecovery(s, bot, position, radius, out failure)) return null;
             return $"walk to {position} from {bot.Player.Position}: {failure}";
         }
 
-        /// <summary>One way round a part of the world no walk reaches: an unlocked waypoint of this world much
-        /// nearer to the target, else the nearest closed gate not tried yet. True when it did something.</summary>
         bool Unblock(Bot bot, Vector3D target)
         {
             var player = bot.Player;
@@ -809,7 +716,6 @@ internal static class Autopilot
                 .OrderBy(x => x.Distance).Select(x => (int?)x.Index).FirstOrDefault();
             if (hop is { } index)
             {
-                // Each waypoint once per target: a nearer one may still sit in a part no walk joins.
                 triedWaypoints.Add((Key(target), index));
                 var tp = TeleportToWaypoint(bot, index);
                 Trace($"cut off from {target}: waypoint {index} -> {tp ?? "ok"} now at {player.World.SNO} {player.Position}");
@@ -824,7 +730,7 @@ internal static class Autopilot
             if (!CampaignNavigation.ApproachWithRecovery(s, bot, gate.Position, 10f, out var f))
             {
                 Trace($"cut off from {target}: cannot reach closed {gate.SNO}: {f}");
-                return true; // try the next one
+                return true;
             }
             UseActor(bot, gate, null);
             var opened = s.WaitUntil(() => gate.isOpened, TimeSpan.FromSeconds(3));
@@ -841,16 +747,12 @@ internal static class Autopilot
             if (System.Environment.GetEnvironmentVariable("AUTOPLAY_TRACE") == "1") Log.Info("trace " + line);
         }
 
-        /// <summary>The quest steps that show an actor with a quest range, for stall reports: " range 1234 [57339/12..57339/29]".</summary>
         static string QuestRangeText(Actor a) => a._questRange == null ? "" :
             $" range {a._questRange.Header.SNOId} " + string.Join(" ", a._questRange.Enitys.Where(e => e != null)
                 .Select(e => $"[{e.Start.SNOQuest}/{e.Start.StepID}..{e.End.SNOQuest}/{e.End.StepID}]"));
 
         readonly HashSet<uint> usedGizmos = new();
 
-        /// <summary>Uses the reachable teleport pad not yet tried for this goal with the shortest way through it (to the pad, then
-        /// from the pad to the goal). True when it moved the bot. Nearest-first sent the bot to the far end of the Pandemonium
-        /// Fortress when the first pad fell short (273408/36: /tmp/o5/ap/p5, q5a).</summary>
         bool TakeTeleportPad(Bot bot, Vector3D goal)
         {
             var player = bot.Player;
@@ -860,8 +762,6 @@ internal static class Autopilot
                 .OrderBy(p => MovementHelpers.GetDistance(p.Position, player.Position) + MovementHelpers.GetDistance(p.Position, goal)).ToArray();
             foreach (var pad in pads)
             {
-                // A pad out of reach from here stays a candidate: past the next pad it often is in reach, and marking it
-                // tried left the bot no way on after the first jump (273408/3: s5a, s5b, u52-u54).
                 if (!CampaignNavigation.ApproachWithRecovery(s, bot, pad.Position, 6f, out var padFailure))
                 {
                     Trace($"pad at {pad.Position} towards {goal}: {padFailure}");
@@ -877,12 +777,9 @@ internal static class Autopilot
                 bot.Use(-1, pad);
                 if (s.WaitUntil(() => MovementHelpers.GetDistance(player.Position, from) > 20f, TimeSpan.FromSeconds(5)))
                 {
-                    // Let the move settle before planning from the landing spot: right after the jump the walk and every
-                    // other pad failed within the same second, and the bot fell back to a waypoint (273408/3: s5a, s5b).
                     s.WaitUntil(() => !player.BetweenWorlds && MovementHelpers.GetDistance(player.Position, from) > 20f, TimeSpan.FromSeconds(2));
                     System.Threading.Thread.Sleep(1000);
                     Log.Info($"autoplay took the pad at {pad.Position} to {player.Position} towards {goal}");
-                    // The pad landed on only leads back.
                     foreach (var back in pads.Where(p => MovementHelpers.GetDistance(p.Position, player.Position) < 20f))
                         triedPads.Add((Key(goal), back.GlobalID));
                     return true;
@@ -915,9 +812,6 @@ internal static class Autopilot
             }
             return false;
         }
-        /// <summary>Out of this world and back in beside <paramref name="goal"/>: a portal standing near the goal leads to a
-        /// world whose way back lands beside it, so enter that world by a portal reachable from here and take its exit back
-        /// whose landing is nearest the goal. True when the bot is back in this world within reach of the goal.</summary>
         bool TakeDetourTowards(Bot bot, Vector3D goal)
         {
             if (detouring) return false;
@@ -945,7 +839,7 @@ internal static class Autopilot
                         if (player.World != side || TakePortal(bot, exit) != null || player.World != home) continue;
                         var near = MovementHelpers.GetDistance(player.Position, goal);
                         Trace($"detour through {to}: back in {home.SNO} at {player.Position}, {near:0} from {goal} (was {here:0})");
-                        if (near < DetourReach) return true; // the caller's walk tells whether this is the goal's island
+                        if (near < DetourReach) return true;
                         break;
                     }
                 }
@@ -954,18 +848,15 @@ internal static class Autopilot
             finally { detouring = false; }
         }
 
-        const float DetourReach = 80f; // the side channels' ladders stand about 55 units from the levers
+        const float DetourReach = 80f;
         bool detouring;
         readonly HashSet<(string, WorldSno)> detoursTried = new();
-        DateTime stepStarted = DateTime.MinValue; // markers sent at join count for the first step
+        DateTime stepStarted = DateTime.MinValue;
         HashSet<WorldSno> hintWorlds = new();
-        HashSet<WorldSno> stepLoadWorlds = new(); // worlds the current step queued on-load actions for
-        // Worlds the game data says hold the objective; weaker than what the step itself prepared.
+        HashSet<WorldSno> stepLoadWorlds = new();
         HashSet<WorldSno> dataHints = new();
-        object dataHintsFor; // the target or level area the hints were gathered for
+        object dataHintsFor;
 
-        /// <summary>Drops hints gathered for another objective of the same step: after the first blood vial, the
-        /// caves that place it sent the bot after the second vial in the wrong worlds.</summary>
         void HintsFor(object goal)
         {
             if (Equals(dataHintsFor, goal)) return;
@@ -973,11 +864,11 @@ internal static class Autopilot
             dataHintsFor = goal;
         }
         HashSet<uint> hintExits = new();
-        WorldSno? enterVia; // this step: the world through which a cut-off level area is entered
-        WorldSno? enterViaTarget; // the area's world, which enterVia opens onto
+        WorldSno? enterVia;
+        WorldSno? enterViaTarget;
         bool enterViaDone;
-        readonly HashSet<uint> edgeTried = new(); // unreachable kill targets already fought from the edge
-        readonly HashSet<uint> revealTried = new(); // exits walked up to so the server reveals (and maybe rewires) them
+        readonly HashSet<uint> edgeTried = new();
+        readonly HashSet<uint> revealTried = new();
         Dictionary<uint, (int, int)> lastDestinations = new();
 
         Dictionary<uint, (int, int)> PortalDestinations()
@@ -1006,12 +897,9 @@ internal static class Autopilot
         readonly HashSet<uint> failedExits = new();
         readonly HashSet<(int, int, int)> openingWaited = new();
         readonly Dictionary<uint, int> exitFailures = new();
-        /// <summary>Portal use is occasionally flaky: give up on an exit after its second failure.</summary>
         void FailExit(uint id) { if ((exitFailures[id] = exitFailures.GetValueOrDefault(id) + 1) >= 2) failedExits.Add(id); }
-        /// <summary>Targets no walk could reach during this step.</summary>
         readonly HashSet<uint> unreachable = new();
 
-        /// <summary>Whether the objective's target is in this world: work there before travelling.</summary>
         bool IsHere(Objective x, World world) => x.Type switch
         {
             ObjectiveType.KillMonster or ObjectiveType.MonsterFromGroup or ObjectiveType.InteractWithActor or
@@ -1024,8 +912,6 @@ internal static class Autopilot
 
         string Unreachable(Actor target, string failure)
         {
-            // No known route at all: a copy left in a world of the act before (the Act IV hell portal standing in Act
-            // III's crater level 2 after the act changed). Look for another one instead.
             if (failure.Contains("no walkable route") || failure.StartsWith("no known route")) unreachable.Add(target.GlobalID);
             return failure;
         }
@@ -1066,8 +952,6 @@ internal static class Autopilot
             return doors.Any(d => d.isOpened);
         }
 
-        /// <summary>One hop towards a world: a portal of the current world, an unlocked waypoint, or the first
-        /// portal of a known chain of loaded worlds.</summary>
         string Travel(Bot bot, WorldSno target)
         {
             var from = bot.Player.World;
@@ -1075,9 +959,6 @@ internal static class Autopilot
             var route = Route(from.SNO, target);
             if (route == null)
             {
-                // Unknown: explore a portal to a world nobody has visited yet.
-                // Unknown: explore a portal into a world not generated yet, from any world we can get to.
-                // Levels of one dungeon share a name (a1dun_spidercave_01, _02): try those first.
                 var name = target.ToString();
                 var unexplored = game.Worlds.SelectMany(Exits)
                     .Where(e => e.To != e.Actor.World.SNO && !visitedWorlds.Contains(e.To) &&
@@ -1089,14 +970,11 @@ internal static class Autopilot
                     .OrderByDescending(x => x.Shared).ThenBy(x => x.Hops)
                     .ThenBy(x => x.Hops == 0 ? MovementHelpers.GetDistance(x.Exit.Actor.Position, bot.Player.Position) : 0f)
                     .Select(x => x.Exit).FirstOrDefault();
-                // Another level of the same dungeon (Cave of the Betrayer level 1 on the way to level 2): take it first.
                 if (unexplored != null && SharedPrefix(unexplored.To.ToString(), name) >= name.Length - 2)
                 {
                     Trace($"no route to {target}: entering its sibling level {unexplored.To}");
                     return unexplored.Actor.World == from ? TakePortal(bot, unexplored) : Travel(bot, unexplored.Actor.World.SNO);
                 }
-                // The server sets some exits' real destination when they are revealed (the Act III heart level's
-                // way out to Arreat Crater level 2): walk up to the exits here nobody has seen yet first.
                 var unseen = Exits(from)
                     .Where(e => !e.Actor.IsRevealedToPlayer(bot.Player) && !revealTried.Contains(e.Actor.GlobalID) &&
                         visitedWorlds.Contains(e.To) && MovementHelpers.GetDistance(e.Actor.Position, bot.Player.Position) < 400f)
@@ -1113,9 +991,6 @@ internal static class Autopilot
             }
             var (portal, waypoint) = route.Value;
             if (portal != null) return TakePortal(bot, portal);
-            // A waypoint lands in the open part of a world, not always joined to the exit the search counts on: in the
-            // Gardens of Hope the bot went garden -> keep -> garden for 15 min. Taking a waypoint straight back to where
-            // the last one came from, for the same target, switches that target to portals first for this step.
             var to = Waypoints().FirstOrDefault(w => w.Index == waypoint).World;
             if (bot == s.Bot0 && lastWaypointHop is { } h && h.Target == target && h.To == from.SNO && h.From == to && bounced.Add(target))
                 Trace($"bounced between {from.SNO} and {to} on the way to {target}: portals first");
@@ -1133,8 +1008,6 @@ internal static class Autopilot
             return n;
         }
 
-        /// <summary>Breadth-first search over the portals of loaded worlds and the unlocked waypoints. For a target the
-        /// bot already bounced on between two waypoints, portals first.</summary>
         (Exit Portal, int Waypoint)? Route(WorldSno from, WorldSno target) => bounced.Contains(target)
             ? Route(from, target, false) ?? Route(from, target, true)
             : Route(from, target, true);
@@ -1167,7 +1040,6 @@ internal static class Autopilot
             return null;
         }
 
-        /// <summary>Anything that moves a player to another world when used.</summary>
         sealed record Exit(Actor Actor, WorldSno To, int Area);
 
         static readonly System.Reflection.FieldInfo BossWorld = typeof(BossPortal).GetField("DestWorld",
@@ -1186,15 +1058,12 @@ internal static class Autopilot
                     yield return new Exit(a, (WorldSno)d.WorldSNO, d.DestLevelAreaSNO);
                 else if (a is BossPortal b && BossWorld != null)
                     yield return new Exit(a, (WorldSno)(int)BossWorld.GetValue(b), (int)BossArea.GetValue(b));
-                // The Tristram ferryman: the server moves the player to Wortham when his conversation ends.
                 else if (a is InteractiveNPC npc && npc.Conversations.OfType<DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions.ConversationInteraction>()
                              .Any(c => c.ConversationSNO == FerryConversation))
                     yield return new Exit(a, WorldSno.trout_townattack, 19935);
             }
         }
 
-        /// <summary>A portal of a generated level gets its destination when it is revealed: the exit tile's leads to
-        /// the next level, the entrance tile's back to the previous one (Portal.OnReveal). Predict it before then.</summary>
         static DiIiS_NA.GameServer.MessageSystem.Message.Fields.ResolvedPortalDestination TileDestination(Portal p)
         {
             if (p.World.worldData?.DynamicWorld != true) return null;
@@ -1202,8 +1071,6 @@ internal static class Autopilot
             return tile switch { 300 => p.World.NextLocation, 200 or 201 => p.World.PrevLocation, _ => null };
         }
 
-        /// <summary>Stacked portals share a spot and the server reveals only the one meant for the player:
-        /// an exit near the player that is not revealed to them is not theirs to take.</summary>
         static bool SeenBy(Exit e, DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player player) =>
             player == null || e.Actor.World != player.World || e.Actor.IsRevealedToPlayer(player) ||
             MovementHelpers.GetDistance(e.Actor.Position, player.Position) > 60f;
@@ -1220,14 +1087,12 @@ internal static class Autopilot
             }
             if (walk != null)
             {
-                // Walled off from here (the far mouth of a cave): route by another way next time.
                 if (walk.Contains("no walkable route")) FailExit(portal.GlobalID);
                 return walk;
             }
             var destination = exit.To;
             var player = bot.Player;
             var from = player.World;
-            // A closed door hides the portal behind it (the Ancient Waterway grate): open it first.
             if (!portal.Visible)
                 foreach (var door in from.Actors.Values.OfType<Door>().Where(d => !d.isOpened && portal is Portal behind && d.Hides(behind)))
                 {
@@ -1256,7 +1121,7 @@ internal static class Autopilot
                 if (doors.Length > 0) bot.Use(-1, portal);
                 if (doors.Length == 0 || !s.WaitUntil(() => bot.InWorld && player.World != from, TimeSpan.FromSeconds(10)))
                 {
-                    FailExit(portal.GlobalID); // a portal that never warps: look for another way
+                    FailExit(portal.GlobalID);
                     return $"used {portal.SNO} to {destination} but stayed in {from.SNO}";
                 }
             }
@@ -1264,16 +1129,12 @@ internal static class Autopilot
             return null;
         }
 
-        /// <summary>The quest step the leader's current action was planned for. A walk planned for a step that has
-        /// ended must not change world: it would leave the place the next step happens in.</summary>
         (int CurrentQuest, int CurrentStep) actingStep;
         bool StepEnded(Bot bot) => bot == s.Bot0 && (game.CurrentQuest, game.CurrentStep) != actingStep;
 
         readonly HashSet<uint> waypointVisits = new();
         readonly Dictionary<WorldSno, int> pendingVisits = new();
 
-        /// <summary>Walks to the nearest locked waypoint of this world within 300 units, once per waypoint.
-        /// True when it tried one.</summary>
         bool PickUpWaypoint(Bot bot)
         {
             var player = bot.Player;
@@ -1284,7 +1145,6 @@ internal static class Autopilot
                 .OrderBy(w => MovementHelpers.GetDistance(w.Position, player.Position)).FirstOrDefault();
             if (wp == null) return false;
             waypointVisits.Add(wp.GlobalID);
-            // On foot only: a waypoint or portal hop here would take the bot away from the step it is on.
             string failure = null;
             foreach (var r in new[] { 3f, 8f })
                 if (CampaignNavigation.ApproachWithRecovery(s, bot, wp.Position, r, out failure)) { failure = null; break; }
@@ -1340,7 +1200,7 @@ internal static class Autopilot
             exploredScenes.Add(scene.GlobalID);
             if (best == null)
             {
-                exploredScenes.Add(scene.GlobalID); // nothing to walk to there: do not pick it again
+                exploredScenes.Add(scene.GlobalID);
                 return $"scene {scene.SceneSNO.Id} has no walkable cell";
             }
             var target = MovementHelpers.OnGround(world, best);
@@ -1356,14 +1216,11 @@ internal static class Autopilot
         static Vector3D Center(Scene scene) =>
             new(scene.Bounds.X + scene.Bounds.Width / 2f, scene.Bounds.Y + scene.Bounds.Height / 2f, scene.Position.Z);
 
-        /// <summary>Nothing to go for: follow a quest marker, then explore the nearest unexplored scene.</summary>
         string Search(Bot bot, string why)
         {
             var player = bot.Player;
             FightNearby(bot, 25f, TimeSpan.FromSeconds(2));
-            // A fresh step often spawns its target after a cinematic or a short script: give it time first.
             if (DateTime.UtcNow - stepStarted < TimeSpan.FromSeconds(20)) { Thread.Sleep(1000); return null; }
-            // A world this step prepared for.
             var hint = hintWorlds.FirstOrDefault(w => w != player.World.SNO && !visitedWorlds.Contains(w) && !failedHints.Contains(w));
             if (hint != default)
             {
@@ -1372,7 +1229,6 @@ internal static class Autopilot
                 return go == null ? null : $"{why}; to {hint}, prepared by this step: {go}";
             }
             var rewired = game.Worlds.SelectMany(Exits)
-                // Only from the world they're in: a dungeon just entered through one gets explored first.
                 .Where(e => e.Actor.World == player.World &&
                     hintExits.Contains(e.Actor.GlobalID) && !failedExits.Contains(e.Actor.GlobalID) && !visitedWorlds.Contains(e.To))
                 .OrderBy(e => e.Actor.World == player.World ? MovementHelpers.GetDistance(e.Actor.Position, player.Position) : 1e6f)
@@ -1383,28 +1239,21 @@ internal static class Autopilot
                 if (go != null) FailExit(rewired.Actor.GlobalID);
                 return go == null ? null : $"{why}; portal rewired by this step: {go}";
             }
-            // Only a marker placed during this step points at this step's objective.
-            // A marker from before an objective of this step was done points at that one (Blood and Sand's first vial).
             var counter = Counter();
             if (counter != progress.Counter) progress = (counter, DateTime.UtcNow);
             if (markers.TryGetValue(bot, out var marker) && marker.Seen >= stepStarted && marker.Seen >= progress.At &&
                 !markersReached.Contains((marker.WorldId, (int)marker.Position.X, (int)marker.Position.Y)))
             {
                 var world = game.Worlds.FirstOrDefault(w => w.GlobalID == marker.WorldId);
-                // Reached once without effect: the marker stays on a done objective (the first of Blood and Sand's
-                // two vials) and the rest of the step is elsewhere.
                 if (world == player.World && MovementHelpers.GetDistance(player.Position, marker.Position) <= 8f)
                     markersReached.Add((marker.WorldId, (int)marker.Position.X, (int)marker.Position.Y));
                 if (world != null && (world != player.World || MovementHelpers.GetDistance(player.Position, marker.Position) > 8f))
                 {
                     var go = GoTo(bot, world, marker.Position, 6f);
-                    // A walk that "arrives" somewhere else (a portal on the marker bounced the hero back, the hub
-                    // portal to Adria's ritual on a save at 273408/65) would be retried forever: drop the marker.
                     if (go == null && (player.World != world || MovementHelpers.GetDistance(player.Position, marker.Position) > 8f))
                         markersReached.Add((marker.WorldId, (int)marker.Position.X, (int)marker.Position.Y));
                     return go == null ? null : $"{why}; quest marker: {go}";
                 }
-                // Standing on the marker: it usually marks an entrance.
                 var entrance = world == null ? null : Exits(world)
                     .Where(e => e.To != world.SNO && MovementHelpers.GetDistance(e.Actor.Position, marker.Position) < 20f)
                     .OrderBy(e => MovementHelpers.GetDistance(e.Actor.Position, marker.Position)).FirstOrDefault();
@@ -1414,7 +1263,6 @@ internal static class Autopilot
                     return go == null ? null : $"{why}; entrance at the quest marker: {go}";
                 }
             }
-            // Look around here first: the unexplored scenes close by.
             var near = player.World.Scenes.Values
                 .Where(sc => sc.Specification != null && !exploredScenes.Contains(sc.GlobalID) &&
                     MovementHelpers.GetDistance(Center(sc), player.Position) < 150f)
@@ -1424,7 +1272,6 @@ internal static class Autopilot
                 var look = WalkToScene(bot, near);
                 return look == null ? null : $"{why}; exploring nearby: {look}";
             }
-            // Then a world the game data says holds the objective.
             var dataHint = dataHints.FirstOrDefault(w => w != player.World.SNO && !visitedWorlds.Contains(w) && !failedHints.Contains(w));
             if (dataHint != default)
             {
@@ -1432,7 +1279,6 @@ internal static class Autopilot
                 if (go != null) failedHints.Add(dataHint);
                 return go == null ? null : $"{why}; to {dataHint}, which holds the objective: {go}";
             }
-            // Then a way into a world not visited yet, nearest first, as a player would look around.
             var unvisited = Exits(player.World)
                 .Where(e => e.To != player.World.SNO && !visitedWorlds.Contains(e.To) && !failedExits.Contains(e.Actor.GlobalID) &&
                     e.Actor.IsRevealedToPlayer(player))
@@ -1448,14 +1294,11 @@ internal static class Autopilot
                 .OrderBy(sc => MovementHelpers.GetDistance(Center(sc), player.Position)).FirstOrDefault();
             if (scene == null)
             {
-                // This world is exhausted: go back to a loaded world that still has unvisited exits.
                 var open = game.Worlds.FirstOrDefault(w => w != player.World && Exits(w).Any(e =>
                     e.To != w.SNO && !visitedWorlds.Contains(e.To) && !failedExits.Contains(e.Actor.GlobalID)) &&
                     Route(player.World.SNO, w.SNO) != null);
                 if (open == null)
                 {
-                    // Nothing left to explore: clear what still lives, as a player would. Some objectives only
-                    // appear when a monster dies (the Act IV hell rift opens from a Gardens of Hope corruption).
                     var foe = FindActors(bot, a => a is Monster && !a.Dead && !a.Attributes[GameAttributes.God] &&
                         !a.Attributes[GameAttributes.Untargetable] && visitedWorlds.Contains(a.World.SNO)).FirstOrDefault();
                     if (foe == null) return $"{why}; every loaded world is fully explored and cleared";
@@ -1471,15 +1314,11 @@ internal static class Autopilot
             return walk == null ? null : $"{why}; exploring: {walk}";
         }
 
-        // ------------------------------------------------------------------ actions
-
         string UseActor(Bot bot, Actor actor, int? conversation)
         {
             var player = bot.Player;
             if (!s.WaitUntil(() => actor.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
             {
-                // The server reveals actors to a player as they move: one that appeared beside a bot standing still
-                // (Belial's soulstone after the fight) stays unknown to it until it takes a step, on foot only.
                 var p = player.Position;
                 foreach (var (dx, dy) in new[] { (6f, 0f), (-6f, 0f), (0f, 6f), (0f, -6f) })
                 {
@@ -1493,11 +1332,10 @@ internal static class Autopilot
             var mark = bot.Client.MarkInbox();
             bot.Use(-1, actor);
             if (actor is not InteractiveNPC) return null;
-            // An NPC answers with its menu: pick the wanted conversation, else the first one not heard yet.
             var menu = (NPCInteractOptionsMessage)null;
             s.WaitUntil(() => (menu = bot.Client.MessagesAfter(mark).OfType<NPCInteractOptionsMessage>()
                 .LastOrDefault(m => m.ActorID == id)) != null, TimeSpan.FromSeconds(3));
-            if (menu == null) return null; // some NPCs talk straight away
+            if (menu == null) return null;
             var choice = menu.tNPCInteraction.Where(i => i.ConversationSNO > 0)
                 .OrderByDescending(i => i.ConversationSNO == conversation)
                 .ThenBy(i => conversations[bot].ContainsKey(i.ConversationSNO))
@@ -1522,15 +1360,12 @@ internal static class Autopilot
             while (clock.Elapsed < timeout && !target.Dead && !stopping)
             {
                 if (player.Dead) return "died while attacking";
-                if (target.World == null) return null; // gone from its world (destroyed by a script)
+                if (target.World == null) return null;
                 if (player.World != target.World) return $"left {target.World.SNO} while attacking";
                 var distance = MovementHelpers.GetDistance(player.Position, target.Position);
                 if (distance > 6f)
                 {
                     var walk = Walk(bot, target.Position, 5f);
-                    // A big monster on unwalkable ground (Kerwin's Row's death orb): swing from the nearest edge. Get as
-                    // close as the ground allows: "within 45" held where the bot stood, 44.6 from the Heart of Sin,
-                    // out of melee reach though walkable ground came within 21.
                     if (walk != null && walk.Contains("no walkable route") &&
                         new[] { 15f, 25f, 35f, BigReach }.Any(r => Walk(bot, target.Position, r) == null)) walk = null;
                     if (walk != null && !(walk.Contains("no walkable route") && distance < BigReach)) return walk;
@@ -1544,7 +1379,7 @@ internal static class Autopilot
                 $"(HP {target.Attributes[GameAttributes.Hitpoints_Cur]:0}/{target.Attributes[GameAttributes.Hitpoints_Max_Total]:0})";
         }
 
-        const float BigReach = 45f; // how far from a monster on unwalkable ground the bot still swings at it
+        const float BigReach = 45f;
 
         static int PrimaryPower(DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player player, int swing)
         {
@@ -1552,7 +1387,6 @@ internal static class Autopilot
             return slots.Length > 1 && swing % 3 == 2 && slots[1].SNOSkill > 0 ? slots[1].SNOSkill : slots[0].SNOSkill;
         }
 
-        /// <summary>Attacks hostile monsters near the bot for a while. Returns whether there was anything to fight.</summary>
         bool FightNearby(Bot bot, float range, TimeSpan time)
         {
             var player = bot.Player;
@@ -1591,11 +1425,8 @@ internal static class Autopilot
             game.QuestManager.Quests.TryGetValue(game.CurrentQuest, out var q) &&
             q.Steps.TryGetValue(game.CurrentStep, out var st) ? st.Objectives.Sum(x => x.Counter) : 0;
 
-        // ------------------------------------------------------------------ background work per bot
-
         void Assist(Bot bot)
         {
-            // Same effect as the GM commands !invulnerable and !powerful: quest flow is under test, not balance.
             var attributes = bot.Player.Attributes;
             if (!attributes.FixedMap.Contains(DiIiS_NA.GameServer.GSSystem.ObjectsSystem.FixedAttribute.Invulnerable))
                 attributes.FixedMap.Add(DiIiS_NA.GameServer.GSSystem.ObjectsSystem.FixedAttribute.Invulnerable,
@@ -1611,8 +1442,6 @@ internal static class Autopilot
             attributes.BroadcastChangedIfRevealed();
         }
 
-        /// <summary>Answers what a player answers without thinking: conversation lines, boss-encounter prompts,
-        /// world loads, death; and keeps the latest quest marker.</summary>
         void StartDaemon(Bot bot)
         {
             var heard = conversations.GetOrAdd(bot, _ => new ConcurrentDictionary<int, DateTime>());
@@ -1642,7 +1471,6 @@ internal static class Autopilot
                                             PlayLineParamsId = line.PlayLineParams.LineID,
                                         });
                                     break;
-                                // A yes/no box (the act change after the caravan talk): the player says yes.
                                 case DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player.ConfirmMessage confirm:
                                     bot.Client.Send(new DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player.AcceptConfirmMessage
                                     {
@@ -1692,7 +1520,6 @@ internal static class Autopilot
             thread.Start();
         }
 
-        /// <summary>A party member stays with the leader and fights what is near it.</summary>
         void StartFollower(Bot bot)
         {
             var thread = new Thread(() =>
@@ -1729,8 +1556,6 @@ internal static class Autopilot
             report?.Dispose();
         }
 
-        // ------------------------------------------------------------------ reporting
-
         void Write(string line)
         {
             Log.Info(line);
@@ -1754,20 +1579,17 @@ internal static class Autopilot
                 b.AppendLine($"waiting for: {x.Describe()}; attempts {failures.GetValueOrDefault(Key(x))}; " +
                     $"last failure: {lastFailure.GetValueOrDefault(Key(x)) ?? "-"}");
             if (objectives.Count == 0) b.AppendLine("waiting for: no trigger registered (timer, event or script)");
-            // What the game data itself asks of this step, to compare with the script triggers.
             if (MPQStorage.Data.Assets[SNOGroup.Quest].TryGetValue(game.CurrentQuest, out var questAsset) &&
                 questAsset.Data is DiIiS_NA.Core.MPQ.FileFormats.Quest questData)
                 foreach (var o in questData.QuestSteps.Where(q => q.ID == game.CurrentStep)
                              .SelectMany(q => q.StepObjectiveSets).SelectMany(set => set.StepObjectives))
                     b.AppendLine($"  game data objective: {o.ObjectiveType} x{o.CounterTarget} {o.SNOName1.Id}/{o.SNOName2.Id} group={o.Group1Name}");
-            // Every actor of an awaited kind (and its variants, e.g. a _prop twin), hidden ones included.
             foreach (var name in objectives.Select(x => Enum.IsDefined(typeof(ActorSno), x.Key) ? ((ActorSno)x.Key).ToString() : null)
                          .Where(n => n != null).Distinct())
             {
                 var sno = Enum.Parse<ActorSno>(name!);
                 if (!game.Worlds.SelectMany(w => w.Actors.Values).Any(a => a.SNO == sno))
                 {
-                    // Not spawned anywhere: what the game data says about it and its markers in loaded scenes.
                     var asset = MPQStorage.Data.Assets[SNOGroup.Actor].GetValueOrDefault((int)sno);
                     b.AppendLine($"  objective actor {sno} spawned nowhere; asset {(asset == null ? "missing" : $"{asset.Name} type={(asset.Data as DiIiS_NA.Core.MPQ.FileFormats.ActorData)?.Type}")}");
                     var id = ((int)sno).ToString();
@@ -1781,7 +1603,6 @@ internal static class Autopilot
                 {
                     b.AppendLine($"  objective actor {a.SNO} in {a.World.SNO} at {a.Position} visible={a.Visible} hidden={a.Hidden} " +
                         $"dead={a.Dead} operated={a.Attributes[GameAttributes.Gizmo_Has_Been_Operated]} type={a.GetType().Name}");
-                    // What may wall it off: closed doors and operable gizmos of its world around it.
                     foreach (var g in a.World.Actors.Values.Where(g => g != a && (g is Door { isOpened: false } ||
                                  g is Gizmo && g.Attributes[GameAttributes.Operatable]) &&
                                  MovementHelpers.GetDistance(g.Position, a.Position) < 250f)
@@ -1816,7 +1637,6 @@ internal static class Autopilot
                         (sc == null ? "no scene" : $"at {Center(sc)}"));
                 }
             }
-            // A walk that found no route: map the part of the world joined to its target.
             var cut = System.Text.RegularExpressions.Regex.Match(string.Join("\n", lastFailure.Values.Append(lastNoRoute)),
                 @"walk to X:(-?[\d.]+), Y:(-?[\d.]+) Z:(-?[\d.]+)[^\n]*?no walkable route");
             if (player?.World != null && cut.Success)
@@ -1836,7 +1656,6 @@ internal static class Autopilot
                     .Where(sc => sc != null).Distinct()
                     .SelectMany(sc => sc.Specification?.SNOLevelAreas.Where(a => a > 0) ?? Enumerable.Empty<int>()).Distinct();
                 b.AppendLine($"  target region areas: {string.Join(",", areas)}");
-                // The straight line from the leader to that part: which scenes have no walkable cell on it.
                 var shore = cells.OrderBy(c => MovementHelpers.GetDistance(c, player.Position)).First();
                 var runs = new List<string>();
                 var steps = (int)(MovementHelpers.GetDistance(shore, player.Position) / 2.5f);
@@ -1851,7 +1670,6 @@ internal static class Autopilot
                 }
                 runs.Add($"{(steps + 1 - run.From) * 2.5f:0}u {run.Key}");
                 b.AppendLine($"  line to it from the leader: {string.Join(", ", runs)}");
-                // The part the waypoints reach, and where it comes closest to the target's part.
                 var mainland = new HashSet<(int, int)>();
                 foreach (var wp in world.Actors.Values.OfType<Waypoint>())
                 {

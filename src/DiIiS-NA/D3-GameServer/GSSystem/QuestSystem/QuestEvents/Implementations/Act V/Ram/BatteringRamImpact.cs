@@ -3,9 +3,9 @@ using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 {
-	class Babah : QuestEvent
+	class BatteringRamImpact : QuestEvent
 	{
-		public Babah()
+		public BatteringRamImpact()
 			: base(0)
 		{
 		}

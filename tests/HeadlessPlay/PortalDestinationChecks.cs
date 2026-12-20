@@ -4,11 +4,6 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// "Portal's destination world does not exist (WorldSNO = -1)" on the way from the Path to Corvus (#35): the Blood
-/// Marsh opens onto the real Path to Corvus or one of three dead-end copies, and the copies' ladder back up led nowhere.
-/// Every copy has a ladder back to the marsh, and it takes the hero there.
-/// </summary>
 internal static class PortalDestinationChecks
 {
     static readonly WorldSno[] Entrances =
@@ -17,8 +12,6 @@ internal static class PortalDestinationChecks
         WorldSno.x1_catacombs_fakeentrance_03, WorldSno.x1_catacombs_fakeentrance_04,
     };
 
-    // #32: the Old Ruins portal (tag 172) always lands in Cathedral Level 1's entrance tile, the Stranger's room,
-    // although some layouts repeat marker 172 in a dead end.
     static bool CathedralEntry(Options o)
     {
         var landed = new List<string>();

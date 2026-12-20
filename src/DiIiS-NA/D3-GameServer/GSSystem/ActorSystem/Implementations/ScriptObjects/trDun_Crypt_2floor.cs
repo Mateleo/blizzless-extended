@@ -19,9 +19,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
         protected override bool OnReveal(Player player)
         {
             if (!_collapsed)
-                this.PlayAnimation(5, AnimationSno.trdun_skeletonking_sealed_door_1000_pounder_idle); //- Тряска
+                this.PlayAnimation(5, AnimationSno.trdun_skeletonking_sealed_door_1000_pounder_idle);
 
-            //this.PlayAnimation(5, 116098); //- Fault
             return base.OnReveal(player);
         }
 
@@ -30,7 +29,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
             if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * 3f * Scale && !_collapsed)
             {
                 _collapsed = true;
-                this.PlayAnimation(5, AnimationSno.trdun_skeletonking_sealed_door_1000_pounder_death); //- Разлом
+                this.PlayAnimation(5, AnimationSno.trdun_skeletonking_sealed_door_1000_pounder_death);
                 this.World.SpawnMonster(ActorSno._unburied_a_unique, this.Position);
             }
         }

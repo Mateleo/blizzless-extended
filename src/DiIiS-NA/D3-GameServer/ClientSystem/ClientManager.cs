@@ -40,7 +40,6 @@ namespace DiIiS_NA.GameServer.ClientSystem
 
 		public void OnJoinGame(GameClient client, JoinBNetGameMessage message)
 		{
-			//System.Threading.Tasks.Task.Delay(1000).Wait();
 			var game = GameManager.GetGameById(message.SGameId);
 			Toon toon = null;
 			if (game != null)
@@ -65,34 +64,21 @@ namespace DiIiS_NA.GameServer.ClientSystem
 				}
 			}
 
-			//Task.Run(() =>
-			//{
 			lock (game)
 			{
 
 				client.Game = game;
 
-				/*if (toon.GameAccount.LoggedInClient == null)
-				{
-					Logger.Warn("Client doesn't seem to be connected to moonet, dropping him..");
-					client.Connection.Disconnect();
-					return; // if moonet connection is lost, don't allow him to get in.
-				}*/
-
-				// Set references between MooNetClient and GameClient.
-				if (//Mooege.Net.MooNet.Config.Instance.Enabled &&
+				if (
 					toon.GameAccount.LoggedInClient != null)
 				{
 					client.BnetClient = toon.GameAccount.LoggedInClient;
 					client.BnetClient.InGameClient = client;
 				}
 
-				// A game has four player slots; a fifth player has no index the client could use.
 				if (!game.HasFreePlayerSlot())
 				{
 					Logger.Warn("Game {0} already has {1} players, dropping client...", game.GameId, Game.PlayerSlots);
-					// Matchmaking does not hand out full games; a join that raced past it still gets the
-					// client's "game full" error on its battle.net session rather than a bare disconnect.
 					var told = client.BnetClient != null;
 					if (told)
 						LoginServer.GamesSystem.GameFactoryManager.SendGameFull(client.BnetClient, 0);
@@ -109,7 +95,6 @@ namespace DiIiS_NA.GameServer.ClientSystem
 					return;
 				}
 
-				// Challenge Rifts: everyone plays the week's build, on the account's hidden challenge hero (#186).
 				var enteredAs = toon;
 				if (game.IsChallengeRift)
 					toon = GSSystem.GameSystem.ChallengeRifts.PrepareHero(toon, game.Challenge);
@@ -132,7 +117,7 @@ namespace DiIiS_NA.GameServer.ClientSystem
 					AnimSyncedSeed = 0x4BB91A16,
 					SNOPackHash = message.SNOPackHash,
 				});
-				client.SendMessage(new GameSetupMessage // should be the current tick for the game /raist.
+				client.SendMessage(new GameSetupMessage
 				{
 					FirstHeartBeat = game.TickCounter,
 				});
@@ -147,16 +132,14 @@ namespace DiIiS_NA.GameServer.ClientSystem
 					snoLevelArea = -1,
 				});
 
-				// transition player to act so client can load act related data? /raist
 				client.SendMessage(new ActTransitionMessage
 				{
 					Act = game.CurrentAct,
-					OnJoin = true, //without cutscenes
+					OnJoin = true,
 				});
 
                 if (client.Player.PlayerIndex > 0)
                 {
-                    //make sure toons Difficulty is set
                     toon.CurrentDifficulty = game.Difficulty;
                     client.SendMessage(new HandicapMessage(Opcodes.HandicapMessage)
                     {
@@ -164,12 +147,10 @@ namespace DiIiS_NA.GameServer.ClientSystem
                     });
                 }
 
-
                 toon.LoginTime = DateTimeExtensions.ToUnixTime(DateTime.UtcNow);
 				Logger.Debug("Log in time:" + toon.LoginTime.ToString());
 
 				game.Enter(client.Player);
-
 
 			}
 		}

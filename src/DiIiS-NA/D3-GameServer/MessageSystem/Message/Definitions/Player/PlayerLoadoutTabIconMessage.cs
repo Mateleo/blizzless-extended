@@ -37,7 +37,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
             b.Append(' ', pad); b.AppendLine("TabIcon: 0x" + TabIcon.ToString("X8") + " (" + TabIcon + ")");
             b.Append(' ', pad++);
             b.AppendLine("}");
-            //throw new NotImplementedException();
         }
     }
 }

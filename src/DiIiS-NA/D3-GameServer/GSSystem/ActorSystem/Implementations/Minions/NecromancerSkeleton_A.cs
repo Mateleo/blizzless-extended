@@ -12,7 +12,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 			: base(world, sno, master, null)
 		{
 			Scale = 1.35f;
-			
+
 			PowerContext context = new()
 			{
 				User = master as Player,
@@ -23,7 +23,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 			WalkSpeed *= 3;
 			DamageCoefficient = context.ScriptFormula(14) * 2f;
 			SetBrain(new MinionBrain(this));
-			
+
 			Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Item] = 1;
 			Attributes[GameAttributes.Hitpoints_Max_Bonus] = 1;
 			Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 1f;
@@ -42,9 +42,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 0.5f * context!.User!.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0];
 
 			Attributes[GameAttributes.Pet_Type] = 0x8;
-			//Pet_Owner and Pet_Creator seems to be 0
 
-			LifeTime = null;// TickTimer.WaitSeconds(world.Game, 6f);
+			LifeTime = null;
 		}
 	}
 }

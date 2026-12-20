@@ -6,7 +6,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-    [HandledSNO(ActorSno._wardrobetest)] //Wardrobe
+    [HandledSNO(ActorSno._wardrobetest)]
     class Wardrobe : InteractiveNPC
     {
         protected override bool? AlwaysInteractive => true;
@@ -15,7 +15,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
             : base(world, sno, tags)
         {
             Attributes[GameAttributes.MinimapActive] = true;
-            
+
         }
 
         public override void OnTargeted(Player player, TargetMessage message)

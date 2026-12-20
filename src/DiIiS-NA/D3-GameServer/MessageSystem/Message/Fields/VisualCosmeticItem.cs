@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class VisuaCosmeticItem
     {
-        public int /* gbid */ GbId;
+        public int  GbId;
 
         public void Parse(GameBitBuffer buffer)
         {
@@ -31,7 +31,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

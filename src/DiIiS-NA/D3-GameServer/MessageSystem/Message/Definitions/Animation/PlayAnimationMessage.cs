@@ -13,7 +13,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation
         public uint ActorID;
         public int AnimReason;
         public float UnitAniimStartTime;
-        // MaxLength = 3
         public PlayAnimationMessageSpec[] tAnim;
 
         public PlayAnimationMessage() : base(Opcodes.PlayAnimationMessage) { }
@@ -52,7 +51,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

@@ -38,8 +38,6 @@ namespace DiIiS_NA.REST.Networking
         public virtual void AddSocket(TSocketType sock)
         {
             Interlocked.Increment(ref _connections);
-            // the acceptor thread adds sockets while Run() drains the list: an unlocked List.Add racing with
-            // ToArray/Clear can store a null, and Run() then dies on it and takes the whole server down
             lock (_newSockets)
                 _newSockets.Add(sock);
             SocketAdded(sock);
@@ -71,7 +69,7 @@ namespace DiIiS_NA.REST.Networking
 
         void Run()
         {
-       
+
             int sleepTime = 10;
             while (!_stopped)
             {

@@ -120,7 +120,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			if (channel.IsGameChannel)
 				GameFactoryManager.DeleteGame(id);
 			channel.RemoveAllMembers();
-			//Channels.Remove(id);
 		}
 
 		public static Channel GetChannelByEntityId(bgs.protocol.EntityId entityId)
@@ -133,7 +132,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 					return Channels[entityId.Low];
 				else if (Channels.ContainsKey((uint)entityId.Low))
 					return Channels[(uint)entityId.Low];
-				
+
 			}
 			else
 				Logger.Warn("Given entity ID doesn't look like a channel ID!");

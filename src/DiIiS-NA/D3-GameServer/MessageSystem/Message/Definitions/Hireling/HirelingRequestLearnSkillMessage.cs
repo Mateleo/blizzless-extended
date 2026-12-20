@@ -9,8 +9,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Hireling
     [Message(Opcodes.HirelingRequestLearnSkillMessage, Consumers.Player)]
     public class HirelingRequestLearnSkillMessage : GameMessage
     {
-        public uint HirelingID; //Actor ID of the hireling
-        public int /* sno */ PowerSNOId;
+        public uint HirelingID;
+        public int  PowerSNOId;
 
         public HirelingRequestLearnSkillMessage() : base(Opcodes.HirelingRequestLearnSkillMessage)
         {

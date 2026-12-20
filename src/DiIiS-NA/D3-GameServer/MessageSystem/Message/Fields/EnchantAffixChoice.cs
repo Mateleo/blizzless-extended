@@ -4,7 +4,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class EnchantAffixChoice
     {
-        public int /* gbid */ GbId;
+        public int  GbId;
         public int Seed;
 
         public void Parse(GameBitBuffer buffer)

@@ -86,10 +86,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		private readonly object _lazyLock = new();
 		private readonly List<int> LoadedLevelAreas = new();
 
-		/// <summary>Scenes of a lazy level area still to be filled with monsters, a few per tick.</summary>
 		private readonly Queue<(World World, int LevelArea, Scene Scene)> _pendingLayouts = new();
 
-		/// <summary>How far from the hero entering a lazy level area its scenes get their monsters at once.</summary>
 		private const float ImmediateLayoutRange = 60f;
 
 		public void CheckLevelArea(World world, int levelAreaSNO, Vector3D near = null)
@@ -103,9 +101,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					LoadedLevelAreas.Add(levelAreaSNO);
 					_lazyLevelAreas.TryGetValue(levelAreaSNO, out scenes);
 				}
-				// Load monsters for level area; a level area can be marked lazy without having scenes in this game.
-				// Filling a whole area at once took up to half a second of one tick: the scenes around the hero are
-				// filled now, the rest by PopulatePendingLayouts over the next ticks.
 				if (scenes != null)
 					foreach (var scene in near == null ? scenes : scenes.OrderBy(s => DistanceTo(s, near)).ToList())
 					{
@@ -118,7 +113,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 		}
 
-		/// <summary>Fills queued lazy scenes with monsters until <paramref name="budget"/> is spent. Called once a tick.</summary>
 		public void PopulatePendingLayouts(TimeSpan budget)
 		{
 			var start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -129,7 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					if (!_pendingLayouts.TryDequeue(out next))
 						return;
 				if (next.World.Game.GetWorldIfLoaded(next.World.SNO) != next.World)
-					continue; // the world was closed (a rift floor) or regenerated meanwhile
+					continue;
 				LoadMonstersLayout(next.World, next.LevelArea, next.Scene);
 			}
 		}
@@ -157,7 +151,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			world.worldData = (DiIiS_NA.Core.MPQ.FileFormats.World)worldAsset.Data;
 			if (worldSNO == WorldSno.a2dun_swr_swr_to_oasis_level01)
 				world.worldData.DynamicWorld = true;
-			// Side dungeons without layout data get one from their tileset's scenes (#99).
 			SyntheticTilesets.Layout synthetic = null;
 			if (SyntheticTilesets.IsTileset(worldSNO))
 				world.worldData.DynamicWorld = true;
@@ -167,8 +160,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			if (fixedPlan != null)
 				world.worldData.SceneParams = fixedPlan;
 
-			//445736 - p4_forest_snow_icecave_01
-			if (world.worldData.DynamicWorld && !worldSNO.IsNotDynamicWorld() && fixedPlan == null) //Gardens of Hope - 2 lvl is NOT random
+			if (world.worldData.DynamicWorld && !worldSNO.IsNotDynamicWorld() && fixedPlan == null)
 			{
 				if (!GameServerConfig.Instance.DRLGemu)
 					Logger.Warn("DRLG-Emu is Disabled.");
@@ -200,7 +192,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				else
 				{
 					Logger.Warn("DRLG-Emu v{2} - World - {0} [{1}] is dynamic! DRLG Engine can't find container! Template system is started.", worldAsset.Name, worldAsset.SNOId, DRLGVersion);
-					// An empty list (caOut_StingingWinds_RandomCellar_3) keeps the world's default "none" ends.
 					if (world.worldData.DRLGParams is { Count: > 0 })
 					{
 						world.NextLocation = new MessageSystem.Message.Fields.ResolvedPortalDestination
@@ -223,7 +214,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					}
 				}
 
-
 			}
 			else
 			{
@@ -237,7 +227,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			if (DRLGEmuActive && synthetic != null)
 			{
-				// The generator throws on a dead-end draw it can't place: draw again, as for stored containers.
 				var built = false;
 				for (var attempt = 0; attempt < 50 && !built; attempt++)
 				{
@@ -271,24 +260,23 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			REP:
 				tiles = GetDrlgTiles(WorldContainer.Id);
-				//All Scenes
 				foreach (var Tile in tiles)
 				{
 					switch (Tile.Type)
 					{
-						case 0: //enter
+						case 0:
 							enterChunks.Add(new DRLGEmuScene(Tile.SNOHandle_Id, Tile.SNOWeather, Tile.SNOMusic, Tile.SNOLevelArea));
 							break;
-						case 1: //exits
+						case 1:
 							exitChunks.Add(new DRLGEmuScene(Tile.SNOHandle_Id, Tile.SNOWeather, Tile.SNOMusic, Tile.SNOLevelArea));
 							break;
-						case 2: //way
+						case 2:
 							wayChunks.Add(new DRLGEmuScene(Tile.SNOHandle_Id, Tile.SNOWeather, Tile.SNOMusic, Tile.SNOLevelArea));
 							break;
-						case 3: //dead ends
+						case 3:
 							endChunks.Add(new DRLGEmuScene(Tile.SNOHandle_Id, Tile.SNOWeather, Tile.SNOMusic, Tile.SNOLevelArea));
 							break;
-						case 4: //fillers
+						case 4:
 							fillerChunks.Add(new DRLGEmuScene(Tile.SNOHandle_Id, Tile.SNOWeather, Tile.SNOMusic, Tile.SNOLevelArea));
 							break;
 					}
@@ -333,12 +321,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			float minX = 0.0f;
 			float minY = 0.0f;
 
-			// No scene list at all (x1_westm_int_blacksmith), or every tile of a generated world uses scenes the installed game
-			// lacks: fail the generation instead of throwing out of the portal click.
 			if (world.worldData.SceneParams?.SceneChunks is not { Count: > 0 } && SyntheticTilesets.Covers(worldSNO) &&
 			    SyntheticTilesets.NamedScene(worldAsset.Name) is { } named)
 			{
-				// A cellar whose world lists no scene, built from the scene of its name (#99).
 				var area = SyntheticTilesets.LevelAreaFor(Game, worldSNO, worldAsset.Name);
 				world.worldData.CreateNewSceneParams();
 				world.worldData.SceneParams.SceneChunks.Add(new SceneChunk
@@ -362,30 +347,29 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 			minX = world.worldData.SceneParams.SceneChunks.Min(x => x.PRTransform.Vector3D.X);
 			minY = world.worldData.SceneParams.SceneChunks.Min(x => x.PRTransform.Vector3D.Y);
-			
+
 			var clusterCount = new Dictionary<int, int>();
 
 			foreach (var sceneChunk in world.worldData.SceneParams.SceneChunks)
 			{
 				var cID = sceneChunk.SceneSpecification.ClusterID;
-				if (cID != -1 && clusters.ContainsKey(cID)) 
+				if (cID != -1 && clusters.ContainsKey(cID))
 				{
 					if (!clusterCount.ContainsKey(cID))
-						clusterCount[cID] = 0; 
+						clusterCount[cID] = 0;
 					clusterCount[cID]++;
 				}
 			}
 
-			// For each cluster generate a list of randomly selected subcenes /fasbat
 			var clusterSelected = new Dictionary<int, List<SubSceneEntry>>();
 			foreach (var cID in clusterCount.Keys)
 			{
 				var selected = new List<SubSceneEntry>();
 				clusterSelected[cID] = selected;
 				var count = clusterCount[cID];
-				foreach (var group in clusters[cID].SubSceneGroups) // First select from each subscene group /fasbat
+				foreach (var group in clusters[cID].SubSceneGroups)
 				{
-					for (int i = 0; i < group.I0 && count > 0; i++, count--) //TODO Rename I0 to requiredCount? /fasbat
+					for (int i = 0; i < group.I0 && count > 0; i++, count--)
 					{
 						var subSceneEntry = RandomHelper.RandomItem(group.Entries, entry => entry.Probability);
 						selected.Add(subSceneEntry);
@@ -395,10 +379,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						break;
 				}
 
-				while (count > 0) // Fill the rest with defaults /fasbat
+				while (count > 0)
 				{
-					//Default subscenes are not currently stored in db, use first if available
-					//var subSceneEntry = RandomHelper.RandomItem(clusters[cID].Default.Entries, entry => entry.Probability);
 					if (clusters[cID].SubSceneGroups.Count > 0)
 					{
 						var subSceneEntry = RandomHelper.RandomItem(clusters[cID].SubSceneGroups.First().Entries, entry => entry.Probability);
@@ -471,7 +453,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					}
 					scene.LoadMarkers();
 
-					// add scene to level area dictionary
 					foreach (var levelArea in scene.Specification.SNOLevelAreas)
 					{
 						if (levelArea != -1)
@@ -487,14 +468,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			if (world.IsPvP)
 				World.PvPMapLoaded = true;
 
-			//world.LevelAreasData = levelAreas;
-
 			if (worldSNO == WorldSno.a1trdun_level05_templar)
 				world.SpawnMonster(ActorSno._waypoint, new Vector3D { X = 700.67f, Y = 580.128f, Z = 0.1f });
 
 			try
 			{
-				if (!world.IsPvP && GameSystem.SetDungeons.ByWorld(worldSNO) == null) // a Set Dungeon is filled by its run
+				if (!world.IsPvP && GameSystem.SetDungeons.ByWorld(worldSNO) == null)
 				{
 					var actorsBefore = world.Actors.Count;
 					LoadLevelAreas(levelAreas, world);
@@ -511,7 +490,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			#region patches
 			switch (worldSNO)
 			{
-				case WorldSno.x1_pand_ext_2_battlefields: //x1_pand_ext_2_battlefields
+				case WorldSno.x1_pand_ext_2_battlefields:
 					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_pandext_siegerune);
 					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_pandext_siegerune);
 					break;
@@ -520,12 +499,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_deathmaiden_unique_fire_a);
 					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_deathmaiden_unique_fire_a);
 					break;
-				case WorldSno.trdun_leoric_level03: //Setting portal to the third floor of the Agony's Halls near the entrance to the Butcher.
+				case WorldSno.trdun_leoric_level03:
 					Vector3D sceneOfPos = world.GetSceneBySnoId(78824).Position;
 					world.SpawnMonster(ActorSno._waypoint, new Vector3D(sceneOfPos.X + 149.0907f, sceneOfPos.Y + 106.7075f, sceneOfPos.Z));
-					RemoveRedTownPortals(world); // its red portal drops the party in the Butcher's chamber, past the boss vote
+					RemoveRedTownPortals(world);
 					break;
-				case WorldSno.trdun_leoric_level02: //Halls of Agony Level 2
+				case WorldSno.trdun_leoric_level02:
 					RemoveRedTownPortals(world);
 					break;
 				case WorldSno.x1_westm_graveyard_deathorb:
@@ -537,12 +516,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						ActorSno._x1_pand_hexmaze_en_lore_sister2_chest,
 						ActorSno._x1_pand_hexmaze_en_lore_sister3_chest,
 						ActorSno._x1_pand_hexmaze_en_enchantress,
-						// Eirena's voice-over trigger, one per edge scene past the map's west edge: a targetable
-						// monster nobody can reach, that a rift party (and its last-floor count) would wait on
 						ActorSno._x1_pand_hexmaze_en_eirenavo
 						)) actor.Destroy();
 					break;
-				case WorldSno.trout_town: //mercenary
+				case WorldSno.trout_town:
 					var templar = world.GetActorBySNO(ActorSno._templar);
 					var hasMalthaelNpc = world.GetActorBySNO(ActorSno._x1_malthael_npc);
 
@@ -574,21 +551,21 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						townDoor.Attributes.BroadcastChangedIfRevealed();
 					}
 					break;
-				case WorldSno.a1trdun_level04: //Cathedral Level 2
+				case WorldSno.a1trdun_level04:
 					foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
 					{
 						foreach (var sp in actor.GetActorsInRange<StartingPoint>(20f)) sp.Destroy();
-						actor.Destroy(); //g_Portal_TownPortal_Red
+						actor.Destroy();
 					}
 					break;
-				case WorldSno.a1trdun_level06: //Cathedral Level 4
+				case WorldSno.a1trdun_level06:
 					foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
 					{
 						foreach (var sp in actor.GetActorsInRange<StartingPoint>(20f)) sp.Destroy();
-						actor.Destroy(); //g_Portal_TownPortal_Red
+						actor.Destroy();
 					}
 					break;
-				case WorldSno.a1trdun_level05_templar: //Cathedral Level 3
+				case WorldSno.a1trdun_level05_templar:
 					foreach (var actor in world.GetActorsBySNO(
 						ActorSno._x1_mysticintro_npc,
 						ActorSno._tristramfemale,
@@ -599,37 +576,37 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
 					{
 						foreach (var sp in actor.GetActorsInRange<StartingPoint>(20f)) sp.Destroy();
-						actor.Destroy(); //g_Portal_TownPortal_Red
+						actor.Destroy();
 					}
 					break;
 
-				case WorldSno.a2dun_swr_swr_to_oasis_level01: //kill useless portal in location if game not in adventure mode
+				case WorldSno.a2dun_swr_swr_to_oasis_level01:
 					if (Game.CurrentAct != 3000)
 						foreach (var waypoint in world.GetActorsBySNO(ActorSno._waypoint)) waypoint.Destroy();
 					break;
-				case WorldSno.a2dun_zolt_head_random01: //remove blood pool
+				case WorldSno.a2dun_zolt_head_random01:
 					foreach (var act in world.GetActorsBySNO(ActorSno._a2dun_zolt_blood_container_02)) act.Destroy();
 					break;
-				case WorldSno.a2dun_aqd_special_01: //Main Drain. Remove useless portals.
+				case WorldSno.a2dun_aqd_special_01:
 					foreach (var port in world.Actors.Values)
 						if (port is Portal portal)
 							if (portal.Destination.WorldSNO == (int)WorldSno.a2dun_aqd_special_b_level01)
 								portal.Destroy();
 					break;
-				case WorldSno.a3dun_keep_level04: //kill useless portal in location if game not in adventure mode
+				case WorldSno.a3dun_keep_level04:
 					if (Game.CurrentAct != 3000)
 						foreach (var waypoint in world.GetActorsBySNO(ActorSno._waypoint)) waypoint.Destroy();
 					break;
 				#region kill all portals in demonic rifts on the first floor of the gardens (now and on the second floor), because there are a lot of them), the script will create a script to destroy the demon. Add the voice of Diablo to several areas;
-				case WorldSno.a4dun_garden_of_hope_01: //1st floor of the gardens
+				case WorldSno.a4dun_garden_of_hope_01:
 					foreach (var hellPortal in world.GetActorsBySNO(ActorSno._a4_heaven_gardens_hellportal))
 						hellPortal.Destroy();
 					break;
-				case WorldSno.a4dun_garden_of_hope_random: //2nd floor of the gardens
+				case WorldSno.a4dun_garden_of_hope_random:
 					foreach (var hellPortal in world.GetActorsBySNO(ActorSno._a4_heaven_gardens_hellportal))
 						hellPortal.Destroy();
 					break;
-				case WorldSno.a4dun_garden_of_hope_random_a: //Adventure Mode: 2nd and 3rd tiers of the gardens (#161)
+				case WorldSno.a4dun_garden_of_hope_random_a:
 				case WorldSno.a4dun_garden_of_hope_random_b:
 					foreach (var hellPortal in world.GetActorsBySNO(ActorSno._a4_heaven_gardens_hellportal))
 						hellPortal.Destroy();
@@ -640,24 +617,21 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					var leahGhost = world.SpawnMonster(ActorSno._a4dun_aspect_ghost_07, new Vector3D(570f, 570f, 0.1f)) as InteractiveNPC;
 					leahGhost.OfferConversation(198600);
 					break;
-					//428f, 836f, -20.3f
 				case WorldSno.a4dun_spire_level_01:
 					var zoltunGhost = world.SpawnMonster(ActorSno._a4dun_aspect_ghost_02, new Vector3D(428f, 836f, -2f)) as InteractiveNPC;
 					zoltunGhost.OfferConversation(198402);
 					break;
 				case WorldSno.a3dun_ruins_frost_city_a_02:
-					foreach (var waypoint in world.GetActorsBySNO(ActorSno._waypoint)) 
+					foreach (var waypoint in world.GetActorsBySNO(ActorSno._waypoint))
 						waypoint.Destroy();
 					break;
 				case WorldSno.p43_ad_oldtristram:
-					foreach (var waypoint in world.GetActorsBySNO(ActorSno._trout_oldtristram_exit_gate)) 
+					foreach (var waypoint in world.GetActorsBySNO(ActorSno._trout_oldtristram_exit_gate))
 						waypoint.Destroy();
 					break;
 				case WorldSno.x1_tristram_adventure_mode_hub:
-					
-					//Display only one seller
+
 					world.ShowOnlyNumNPC(ActorSno._a1_uniquevendor_miner_intown_01, 0);
-					//Display only one mystic
 					world.ShowOnlyNumNPC(ActorSno._pt_mystic, 1);
 					var Door = world.GetActorBySNO(ActorSno._trout_newtristram_gate_town);
 					Door.Attributes[GameAttributes.Team_Override] = 2;
@@ -670,34 +644,34 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					Door.Attributes.BroadcastChangedIfRevealed();
 					PlayerSystem.AltarOfRites.Place(world);
 					break;
-				case WorldSno.p43_ad_cathedral_level_01: //1st floor of the cathedral (D1 mode)
-				case WorldSno.p43_ad_cathedral_level_02: //2nd floor of the cathedral (D1 mode)
-				case WorldSno.p43_ad_cathedral_level_03: //3rd floor of the cathedral (D1 mode)
-				case WorldSno.p43_ad_cathedral_level_04: //4th floor of the cathedral (D1 mode)
-				case WorldSno.p43_ad_catacombs_level_05: //5th floor of the cathedral (D1 mode)
-				case WorldSno.p43_ad_catacombs_level_06: //6th floor of the cathedral (D1 mode)
-				case WorldSno.p43_ad_catacombs_level_07: //7th floor of the cathedral (D1 mode)
-				case WorldSno.p43_ad_catacombs_level_08: //8th floor of the cathedral (D1 mode)
-					foreach (var actor in world.GetActorsBySNO(d1ModeHiddenActors)) 
+				case WorldSno.p43_ad_cathedral_level_01:
+				case WorldSno.p43_ad_cathedral_level_02:
+				case WorldSno.p43_ad_cathedral_level_03:
+				case WorldSno.p43_ad_cathedral_level_04:
+				case WorldSno.p43_ad_catacombs_level_05:
+				case WorldSno.p43_ad_catacombs_level_06:
+				case WorldSno.p43_ad_catacombs_level_07:
+				case WorldSno.p43_ad_catacombs_level_08:
+					foreach (var actor in world.GetActorsBySNO(d1ModeHiddenActors))
 						actor.Destroy();
 					foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
 					{
 						foreach (var startingPoint in actor.GetActorsInRange<StartingPoint>(20f)) startingPoint.Destroy();
-						actor.Destroy(); //g_Portal_TownPortal_Red
+						actor.Destroy();
 					}
 					break;
 			}
 			#endregion
 			#region Global patch when generating
 			foreach (var oldPoint in world.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal, ActorSno._x1_openworld_tiered_rifts_portal,
-															   ActorSno._x1_openworld_tiered_rifts_challenge_portal, ActorSno._x1_westm_bridge_scoundrel)) 
-			{ 
+															   ActorSno._x1_openworld_tiered_rifts_challenge_portal, ActorSno._x1_westm_bridge_scoundrel))
+			{
 				oldPoint.Destroy();
 			}
 			foreach (var oldPoint in world.GetActorsBySNO(ActorSno._placedgold)) { foreach(var plr in world.Game.Players.Values) world.SpawnGold(oldPoint, plr); oldPoint.Destroy(); }
-																				  
-			if(world.SNO != WorldSno.a1trdun_level05_templar) 
-				foreach (var oldPoint in world.GetActorsBySNO(ActorSno._x1_openworld_tiered_rifts_challenge_portal)) { oldPoint.Destroy(); }//109209 - Bone Walls from the Cathedral
+
+			if(world.SNO != WorldSno.a1trdun_level05_templar)
+				foreach (var oldPoint in world.GetActorsBySNO(ActorSno._x1_openworld_tiered_rifts_challenge_portal)) { oldPoint.Destroy(); }
 			#endregion
 
 			return world;
@@ -706,8 +680,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		public void RandomSpawnInWorldWithLevelArea(World world, ActorSno monsterSno, int levelArea = -1)
 		{
 			List<Scene> scenes = world.Scenes.Values.ToList();
-			scenes = levelArea != -1 
-				? scenes.Where(sc => sc.Specification.SNOLevelAreas[0] == levelArea && !sc.SceneSNO.Name.ToLower().Contains("filler")).ToList() 
+			scenes = levelArea != -1
+				? scenes.Where(sc => sc.Specification.SNOLevelAreas[0] == levelArea && !sc.SceneSNO.Name.ToLower().Contains("filler")).ToList()
 				: scenes.Where(sc => !sc.SceneSNO.Name.ToLower().Contains("filler")).ToList();
 			Vector3D randomScene = scenes.PickRandom().Position;
 			Vector3D startingPoint = null;
@@ -721,7 +695,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			world.SpawnMonster(monsterSno, startingPoint);
 		}
 
-		/// <summary>Map data leaves red town portals (designer shortcuts) in some dungeon levels; retail has none.</summary>
 		private static void RemoveRedTownPortals(World world)
 		{
 			foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
@@ -747,21 +720,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 		}
 
-		/// <summary>
-		/// Status of an added exit to world
-		/// Used when a new tile is needed in a specific place
-		/// </summary>
 		public enum ExitStatus
 		{
-			Free, //no tile in that direction
-			Blocked, //"wall" in that direction
-			Open //"path" in that direction
+			Free,
+			Blocked,
+			Open
 		}
-		/// <summary>
-		/// The exits a tile's name lists: "NSEW" in x1_Pand_HexMaze_NSEW_03. Hexmaze edges and exits list them one part
-		/// later (x1_Pand_HexMaze_Edge_W_01): read at the usual part, "Edge" and "Exit" passed for an east opening, so
-		/// each edge grew a branch from its closed side that no walk reaches, the floor's exit often at its end (#189).
-		/// </summary>
 		private static string ExitsOf(string name, int positionOfNav)
 		{
 			var parts = name.Split('_');
@@ -787,7 +751,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			List<DRLGEmuScene> FillerChuncks = fillers;
 
 			char currentNav = '.';
-			
+
 			DRLGEmuScene currentScene = null;
 
 			foreach (var Container in DRLGContainers)
@@ -801,7 +765,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						Logger.Error("Scene {0}, not added on DRLG", Scene.SnoID);
 					}
 			bool rift = world.SNO.IsGenerated();
-			//Getting Enter
 			var loadedScene = new SceneChunk();
 			currentScene = DRLGContainers[0].PickRandom();
 			loadedScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
@@ -812,8 +775,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 				   new int[4] { 0, 0, 0, 0 }, 0));
 
-			world.worldData.SceneParams.SceneChunks.Add(loadedScene); //Add Chunk
-			busyChunks.Add(loadedScene.PRTransform.Vector3D); //Cords Busy
+			world.worldData.SceneParams.SceneChunks.Add(loadedScene);
+			busyChunks.Add(loadedScene.PRTransform.Vector3D);
 
 			SceneChunk prestScene = loadedScene;
 			Vector3D placeToNewScene = new Vector3D();
@@ -831,7 +794,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			int RangetoNext = (int)range;
 
-			//First Switch
 			switch (prestScene.SNOHandle.Name.Split('_')[positionOfNav])
 			{
 
@@ -842,7 +804,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (prestScene.SNOHandle.Name.StartsWith("x1_Pand"))
 							positionOfNav = 3;
 						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 							break;
 					}
 					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X + RangetoNext, prestScene.PRTransform.Vector3D.Y, prestScene.PRTransform.Vector3D.Z);
@@ -851,11 +813,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (Point != currentNav)
 							switch (Point)
 							{
-								//Куда застраивать в названии
-								//S - Строить направо +240:0
-								//N - Строить налево  -240:0
-								//E - Строить вверх   0:+240
-								//W - Строить вниз    0:-240
 								case 'S': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
 								case 'N': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
 								case 'E': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
@@ -869,8 +826,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 				   new int[4] { 0, 0, 0, 0 }, 0));
 
-					world.worldData.SceneParams.SceneChunks.Add(nextScene); //Add scene
-					busyChunks.Add(nextScene.PRTransform.Vector3D); //Occupy cell
+					world.worldData.SceneParams.SceneChunks.Add(nextScene);
+					busyChunks.Add(nextScene.PRTransform.Vector3D);
 					prestScene = nextScene;
 					break;
 				case "N":
@@ -881,7 +838,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							positionOfNav = 3;
 
 						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 							break;
 					}
 					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X - RangetoNext, prestScene.PRTransform.Vector3D.Y, prestScene.PRTransform.Vector3D.Z);
@@ -890,13 +847,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (point != currentNav)
 							switch (point)
 							{
-								//S - build to the right +240:0
 								case 'S': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								//N - build to the left -240:0
 								case 'N': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								//E - build up 0:+240
 								case 'E': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								//W - build down 0:-240
 								case 'W': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
 							}
 					nextScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
@@ -907,8 +860,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 							   new int[4] { 0, 0, 0, 0 }, 0));
 
-					world.worldData.SceneParams.SceneChunks.Add(nextScene); //Добавить сцену
-					busyChunks.Add(nextScene.PRTransform.Vector3D); //Занять клетку
+					world.worldData.SceneParams.SceneChunks.Add(nextScene);
+					busyChunks.Add(nextScene.PRTransform.Vector3D);
 					prestScene = nextScene;
 					break;
 				case "E":
@@ -919,7 +872,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							positionOfNav = 3;
 
 						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 							break;
 					}
 					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X, prestScene.PRTransform.Vector3D.Y + RangetoNext, prestScene.PRTransform.Vector3D.Z);
@@ -928,11 +881,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (Point != currentNav)
 							switch (Point)
 							{
-								//Куда застраивать в названии
-								//S - Строить направо +240:0
-								//N - Строить налево  -240:0
-								//E - Строить вверх   0:+240
-								//W - Строить вниз    0:-240
 								case 'S': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
 								case 'N': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
 								case 'E': waitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
@@ -946,8 +894,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 							   new int[4] { 0, 0, 0, 0 }, 0));
 
-					world.worldData.SceneParams.SceneChunks.Add(nextScene); //Добавить сцену
-					busyChunks.Add(nextScene.PRTransform.Vector3D); //Занять клетку
+					world.worldData.SceneParams.SceneChunks.Add(nextScene);
+					busyChunks.Add(nextScene.PRTransform.Vector3D);
 					prestScene = nextScene;
 					break;
 				case "W":
@@ -959,7 +907,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							positionOfNav = 3;
 
 						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 							break;
 					}
 					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X, prestScene.PRTransform.Vector3D.Y - RangetoNext, prestScene.PRTransform.Vector3D.Z);
@@ -968,13 +916,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (point != currentNav)
 							switch (point)
 							{
-								//S - Build to the right +240:0
 								case 'S': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								//N - Build to the left -240:0
 								case 'N': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								//E - Build up 0:+240
 								case 'E': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								//W - Build down 0:-240
 								case 'W': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
 							}
 					nextScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
@@ -985,8 +929,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 							   new int[4] { 0, 0, 0, 0 }, 0));
 
-					world.worldData.SceneParams.SceneChunks.Add(nextScene); // add scene
-					busyChunks.Add(nextScene.PRTransform.Vector3D); //occupy cell
+					world.worldData.SceneParams.SceneChunks.Add(nextScene);
+					busyChunks.Add(nextScene.PRTransform.Vector3D);
 					prestScene = nextScene;
 					break;
 
@@ -998,7 +942,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					while (true)
 					{
 						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 							break;
 					}
 					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X, prestScene.PRTransform.Vector3D.Y - RangetoNext, prestScene.PRTransform.Vector3D.Z);
@@ -1007,13 +951,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (point != currentNav)
 							switch (point)
 							{
-								//S - Build to the right +240:0
 								case 'S': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								//N - Build to the left -240:0
 								case 'N': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								//E - Build up 0:+240
 								case 'E': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								//W - Build down 0:-240
 								case 'W': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
 							}
 					nextscene1.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
@@ -1024,14 +964,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 								new int[4] { 0, 0, 0, 0 }, 0));
 
-					world.worldData.SceneParams.SceneChunks.Add(nextscene1); //Добавить сцену
-					busyChunks.Add(nextscene1.PRTransform.Vector3D); //Занять клетку
+					world.worldData.SceneParams.SceneChunks.Add(nextscene1);
+					busyChunks.Add(nextscene1.PRTransform.Vector3D);
 
 					currentNav = 'W';
 					while (true)
 					{
 						currentScene = DRLGContainers[2].PickRandom();
-						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+						if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 							break;
 					}
 					placeToNewScene = new Vector3D(prestScene.PRTransform.Vector3D.X, prestScene.PRTransform.Vector3D.Y + RangetoNext, prestScene.PRTransform.Vector3D.Z);
@@ -1040,13 +980,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (point != currentNav)
 							switch (point)
 							{
-								//S - Build to the right +240:0
 								case 'S': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								//N - Build to the left -240:0
 								case 'N': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-								//E - Build up 0:+240
 								case 'E': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-								//W - Build down 0:-240
 								case 'W': waitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
 							}
 					nextScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
@@ -1057,8 +993,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 								new int[4] { 0, 0, 0, 0 }, 0));
 
-					world.worldData.SceneParams.SceneChunks.Add(nextScene); //Добавить сцену
-					busyChunks.Add(nextScene.PRTransform.Vector3D); //Занять клетку
+					world.worldData.SceneParams.SceneChunks.Add(nextScene);
+					busyChunks.Add(nextScene.PRTransform.Vector3D);
 					prestScene = nextScene;
 
 					break;
@@ -1067,8 +1003,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			if (rift)
 				DRLGDeep = 20;
 
-
-				//Deep and exits
 			for (int i = 0; i <= DRLGDeep; i++)
 			{
 				foreach (var waitedScene in waitChunks)
@@ -1086,7 +1020,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									{
 										currentScene = DRLGContainers[3].PickRandom();
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //Way
+										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 										{
 											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
 											break;
@@ -1096,7 +1030,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									{
 										currentScene = DRLGContainers[1].PickRandom();
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav)) //Exit
+										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav))
 										{
 											hasExit = true;
 											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1107,22 +1041,21 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								else
 								{
 									currentScene = DRLGContainers[2].PickRandom();
-									#region проверка на будущее
+									#region Future validation
 									toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
 									bool ForceStop = false;
 									foreach (var point in toWaitChunks)
 										if (point != waitedScene.Key[0])
 											switch (point)
 											{
-												//S - Build to the right
 												case 'S':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1130,16 +1063,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 															}
 														}
 													break;
-												
-												//N - Build to the left
+
 												case 'N':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1147,16 +1079,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 															}
 														}
 													break;
-												
-												//E - Build up
+
 												case 'E':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)) ||
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1164,16 +1095,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 															}
 														}
 													break;
-												
-												//W - Build down
+
 												case 'W':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)) ||
 														 (reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1184,7 +1114,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 											}
 									#endregion
 									if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 									{
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
 										break;
@@ -1192,7 +1122,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									else if (ForceStop)
 									{
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
-										break; 
+										break;
 									}
 								}
 							}
@@ -1203,13 +1133,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								if (point != currentNav)
 									switch (point)
 									{
-										//S - Build right +240:0
 										case 'S': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										//N - Build left  -240:0
 										case 'N': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
-										//E - Build up    0:+240
 										case 'E': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)); break;
-										//W - Build down  0:-240
 										case 'W': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))) nextWaitChunks.Add(point.ToString().ToArray(), new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)); break;
 									}
 							newScene.SNOHandle = new SNOHandle(SNOGroup.Scene, currentScene.SnoID);
@@ -1220,8 +1146,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 								   new int[4] { 0, 0, 0, 0 }, 0));
 
-							world.worldData.SceneParams.SceneChunks.Add(newScene); //Добавить сцену
-							busyChunks.Add(newScene.PRTransform.Vector3D); //Занять клетку
+							world.worldData.SceneParams.SceneChunks.Add(newScene);
+							busyChunks.Add(newScene.PRTransform.Vector3D);
 							prestScene = newScene;
 							break;
 						case 'N':
@@ -1234,7 +1160,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									{
 										currentScene = DRLGContainers[3].PickRandom();
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //Way
+										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 										{
 											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
 											break;
@@ -1244,7 +1170,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									{
 										currentScene = DRLGContainers[1].PickRandom();
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav)) //Exit
+										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav))
 										{
 											hasExit = true;
 											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1255,22 +1181,21 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								else
 								{
 									currentScene = DRLGContainers[2].PickRandom();
-									#region проверка на будущее
+									#region Future validation
 									toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
 									bool forceStop = false;
 									foreach (var point in toWaitChunks)
 										if (point != waitedScene.Key[0])
 											switch (point)
 											{
-												//S - Build to the right +240:0
 												case 'S':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																forceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1278,15 +1203,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 															}
 														}
 													break;
-												//N - Build to the left  -240:0
 												case 'N':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																forceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1294,15 +1218,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 															}
 														}
 													break;
-												//E - Build up         0:+240
 												case 'E':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z)) ||
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																forceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1310,15 +1233,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 															}
 														}
 													break;
-												//W - Build down       0:-240
 												case 'W':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z)) ||
 														 (reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
-															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;// else PosOfNav = 3;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															currentScene = DRLGContainers[3].PickRandom();
+															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																forceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1329,7 +1251,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 											}
 									#endregion
 									if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 									{
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
 										break;
@@ -1348,10 +1270,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								if (Point != currentNav)
 									switch (Point)
 									{
-										//S - Build to the right +240:0
-										//N - Build to the left  -240:0
-										//E - Build up         0:+240
-										//W - Build down       0:-240
 
 										case 'S': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
 										case 'N': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
@@ -1365,8 +1283,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
 				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 				   new int[4] { 0, 0, 0, 0 }, 0));
-							world.worldData.SceneParams.SceneChunks.Add(newScene); //Добавить сцену
-							busyChunks.Add(newScene.PRTransform.Vector3D); //Занять клетку
+							world.worldData.SceneParams.SceneChunks.Add(newScene);
+							busyChunks.Add(newScene.PRTransform.Vector3D);
 							prestScene = newScene;
 							break;
 						case 'E':
@@ -1379,7 +1297,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									{
 										currentScene = DRLGContainers[3].PickRandom();
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //Way
+										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 										{
 											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
 											break;
@@ -1389,7 +1307,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									{
 										currentScene = DRLGContainers[1].PickRandom();
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav)) //Exit
+										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav))
 										{
 											hasExit = true;
 											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1400,26 +1318,22 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								else
 								{
 									currentScene = DRLGContainers[2].PickRandom();
-									#region проверка на будущее
+									#region Future validation
 									toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
 									bool ForceStop = false;
 									foreach (var Point in toWaitChunks)
 										if (Point != waitedScene.Key[0])
 											switch (Point)
 											{
-												//S - Build to the right +240:0
-												//N - Build to the left  -240:0
-												//E - Build up         0:+240
-												//W - Build down       0:-240
 
 												case 'S':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom();//CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1432,9 +1346,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom();//CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1447,9 +1361,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1462,9 +1376,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 														 (reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1475,7 +1389,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 											}
 									#endregion
 									if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 									{
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
 										break;
@@ -1494,10 +1408,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								if (Point != currentNav)
 									switch (Point)
 									{
-										//S - Build to the right +240:0
-										//N - Build to the left  -240:0
-										//E - Build up         0:+240
-										//W - Build down       0:-240
 
 										case 'S': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
 										case 'N': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
@@ -1511,8 +1421,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
 				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 				   new int[4] { 0, 0, 0, 0 }, 0));
-							world.worldData.SceneParams.SceneChunks.Add(newScene); //Add scene
-							busyChunks.Add(newScene.PRTransform.Vector3D); //occupy the cell
+							world.worldData.SceneParams.SceneChunks.Add(newScene);
+							busyChunks.Add(newScene.PRTransform.Vector3D);
 							prestScene = newScene;
 							break;
 						case 'W':
@@ -1525,7 +1435,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									{
 										currentScene = DRLGContainers[3].PickRandom();
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //Way
+										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 										{
 											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
 											break;
@@ -1535,7 +1445,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									{
 										currentScene = DRLGContainers[1].PickRandom();
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav)) //Exit
+										if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav))
 										{
 											hasExit = true;
 											if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1546,26 +1456,22 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								else
 								{
 									currentScene = DRLGContainers[2].PickRandom();
-									#region проверка на будущее
+									#region Future validation
 									toWaitChunks = currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray();
 									bool ForceStop = false;
 									foreach (var Point in toWaitChunks)
 										if (Point != waitedScene.Key[0])
 											switch (Point)
 											{
-												//S - Build to the right +240:0
-												//N - Build to the left  -240:0
-												//E - Build up         0:+240
-												//W - Build down       0:-240
 
 												case 'S':
 													if (busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)) ||
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1578,9 +1484,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1593,9 +1499,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 														(reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y + RangetoNext, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1608,9 +1514,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 														 (reservedChunks.Contains(new Vector3D(placeToNewScene.X, placeToNewScene.Y - RangetoNext, placeToNewScene.Z))))
 														while (true)
 														{
-															currentScene = DRLGContainers[3].PickRandom(); // CurrentScene Switch
+															currentScene = DRLGContainers[3].PickRandom();
 															if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1) //End
+															if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length == 1)
 															{
 																ForceStop = true;
 																if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
@@ -1621,7 +1527,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 											}
 									#endregion
 									if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 4;
-									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1) //Way
+									if (currentScene.Asset.Name.Split('_')[positionOfNav].Contains(currentNav) & currentScene.Asset.Name.Split('_')[positionOfNav].ToCharArray().Length > 1)
 									{
 										if (currentScene.Asset.Name.ToLower().Contains("hexmaze_edge") || currentScene.Asset.Name.ToLower().Contains("hexmaze_exit")) positionOfNav = 3;
 										break;
@@ -1640,10 +1546,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 								if (Point != currentNav)
 									switch (Point)
 									{
-										//S - Build to the right +240:0
-										//N - Build to the left  -240:0
-										//E - Build up         0:+240
-										//W - Build down       0:-240
 
 										case 'S': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X + RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
 										case 'N': if (!busyChunks.Contains(new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z))) nextWaitChunks.Add(Point.ToString().ToArray(), new Vector3D(placeToNewScene.X - RangetoNext, placeToNewScene.Y, placeToNewScene.Z)); break;
@@ -1657,24 +1559,22 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				   -1, -1, -1, -1, -1, -1, currentScene.Music, -1, -1, -1, currentScene.Weather, -1, -1, -1, -1, -1, new SceneCachedValues(-1, -1, -1,
 				   new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)), new AABB(new Vector3D(-1, -1, -1), new Vector3D(-1, -1, -1)),
 				   new int[4] { 0, 0, 0, 0 }, 0));
-							world.worldData.SceneParams.SceneChunks.Add(newScene); //Add scene
-							busyChunks.Add(newScene.PRTransform.Vector3D); //occupy the cell
+							world.worldData.SceneParams.SceneChunks.Add(newScene);
+							busyChunks.Add(newScene.PRTransform.Vector3D);
 							prestScene = newScene;
 							break;
 					}
 				}
 				waitChunks.Clear();
 
-
 				foreach (var nextChunk in nextWaitChunks)
 				{
 					bool unique = true;
-					//we don't put scene on scene!
-					foreach (var busyChunk in busyChunks) //check already created
+					foreach (var busyChunk in busyChunks)
 						if (nextChunk.Value == busyChunk)
 							unique = false;
 					foreach (var reservedChunk in reservedChunks)
-						if (nextChunk.Value == reservedChunk) //check reserve
+						if (nextChunk.Value == reservedChunk)
 							unique = false;
 					if (unique)
 					{
@@ -1686,7 +1586,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				reservedChunks.Clear();
 			}
 
-			//Force Check Exit
 			if (!hasExit)
 			{
 				bool first = false;
@@ -1696,10 +1595,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				{
 					if (!hasExit)
 					{
-						//skip first chunk
 						if (!first) { first = true; continue; }
-						//we start to find dead ends
-						//if (CurrentScene.Asset.Name.Split('_')[PosOfNav].Contains(CurrentNav) & CurrentScene.Asset.Name.Split('_')[PosOfNav].ToCharArray().Length == 1) //Way
 						if (ExitsOf(chunk.SNOHandle.Name, positionOfNav).Length == 1)
 						{
 							char Nav = ExitsOf(chunk.SNOHandle.Name, positionOfNav)[0];
@@ -1707,7 +1603,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							{
 								currentScene = DRLGContainers[1].PickRandom();
 
-								if (ExitsOf(currentScene.Asset.Name, positionOfNav).Contains(Nav)) //Exit
+								if (ExitsOf(currentScene.Asset.Name, positionOfNav).Contains(Nav))
 								{
 									hasExit = true;
 									break;
@@ -1726,8 +1622,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					}
 					if (finish)
 					{
-						//premature completion and adding an exit
-						world.worldData.SceneParams.SceneChunks.Add(newSceneChunk); //Add scene
+						world.worldData.SceneParams.SceneChunks.Add(newSceneChunk);
 						world.worldData.SceneParams.SceneChunks.Remove(chunk);
 						break;
 					}
@@ -1750,7 +1645,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			chunkMaxX += RangetoNext;
 			chunkMaxY += RangetoNext;
 
-			//Fillers
 			List<SceneChunk> FillerChunks = new List<SceneChunk>();
 			if (FillerChuncks.Count > 0)
 			{
@@ -1765,7 +1659,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						foreach (var chunk in world.worldData.SceneParams.SceneChunks)
 							if (Math.Abs(chunk.PRTransform.Vector3D.X - x) < Globals.FLOAT_TOLERANCE & Math.Abs(chunk.PRTransform.Vector3D.Y - y) < Globals.FLOAT_TOLERANCE)
 							{
-								busy = true; 
+								busy = true;
 								break;
 							}
 
@@ -1793,7 +1687,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			world.worldData.SceneParams.ChunkCount = world.worldData.SceneParams.SceneChunks.Count;
 			foreach (var fil in FillerChunks)
 			{
-				world.worldData.SceneParams.SceneChunks.Add(fil); //Add scene
+				world.worldData.SceneParams.SceneChunks.Add(fil);
 			}
 
 			world.DRLGEmuActive = true;
@@ -1801,21 +1695,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 		private bool GenerateRandomDungeon(WorldSno worldSNO, DiIiS_NA.Core.MPQ.FileFormats.World worldData)
 		{
-			//if ((worldData.DRLGParams == null)||(worldData.DRLGParams.Count == 0))
-			//return false;
 			if (worldData.SceneParams == null)
 			{
-				worldData.SceneParams = new SceneParams() 
+				worldData.SceneParams = new SceneParams()
 				{
 					ChunkCount = 0 ,
-					SceneChunks = new List<SceneChunk>() 
-					{ 
-						
+					SceneChunks = new List<SceneChunk>()
+					{
+
 					}
 				};
 			}
-			// No tile the installed game has, but a fixed scene list: keep it (the Oasis random cellars name their
-			// cellar, the Stinging Winds cellar its four rooms; #99).
 			if (worldData.SceneParams.SceneChunks.Count > 0 &&
 			    worldData.DRLGParams?.Any(d => d.Tiles?.Any(t => MPQStorage.Data.Assets[SNOGroup.Scene].ContainsKey(t.SNOScene)) == true) != true)
 			{
@@ -1827,15 +1717,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			Dictionary<int, TileInfo> tiles = new Dictionary<int, TileInfo>();
 
 			Logger.Debug("Generating random world: {0}", worldSNO);
-			//Each DRLGParam is a level
 			if ((worldData.DRLGParams == null) || (worldData.DRLGParams.Count <= 0)) return true;
 			foreach (var drlgParam in worldData.DRLGParams)
 			{
-				//Logger.Debug("DRLGParams: LevelArea: {0}", drlgparam.LevelArea);
 				foreach (var tile in drlgParam.Tiles)
 				{
 					Logger.Trace("RandomGeneration: TileType: {0}", (TileTypes)tile.TileType);
-					// The stored tile lists predate the installed game, which no longer has a few of their scenes.
 					if (!MPQStorage.Data.Assets[SNOGroup.Scene].ContainsKey(tile.SNOScene))
 					{
 						Logger.Debug("RandomGeneration: skipping tile with scene {0}, which the game data does not have.", tile.SNOScene);
@@ -1845,8 +1732,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				}
 
 				TileInfo entrance = new TileInfo();
-				//HACK for Defiled Crypt as there is no tile yet with type 200. Maybe changing in DB would make more sense than putting this hack in
-				//	[11]: {[161961, Mooege.Common.MPQ.MPQAsset]}Worlds\\a1trDun_Cave_Old_Ruins_Random01.wrl
 				if (worldSNO == WorldSno.a1trdun_cave_old_ruins_random01)
 				{
 					entrance = tiles[131902];
@@ -1856,8 +1741,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					entrance = GetTileInfo(tiles, TileTypes.Entrance);
 				if (entrance == null)
 				{
-					// Every entrance tile was skipped above (scenes the installed game lacks): fail the generation
-					// instead of throwing out of the portal click (a3dun_keep_random_cellar_02).
 					Logger.Error("RandomGeneration: world {0} has no usable entrance tile.", worldSNO);
 					return false;
 				}
@@ -1919,8 +1802,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 				foreach (var tile in worldTiles)
 				{
-					// A slot whose tiles all use scenes the installed game lacks has no tile: leave it empty
-					// rather than throw out of the portal click.
 					if (tile.Value == null)
 					{
 						Logger.Warn("RandomGeneration: world {0} has no tile for the slot at {1}; left empty.", worldSNO, tile.Key);
@@ -1929,7 +1810,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					AddTile(worldData, tile.Value, tile.Key);
 				}
 
-				//AddFiller
 				Logger.Debug("RandomGeneration: LevelArea: {0}", drlgParam.LevelArea);
 				foreach (var chunk in worldData.SceneParams.SceneChunks)
 				{
@@ -1938,27 +1818,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						chunk.SceneSpecification.SNOLevelAreas[0] = drlgParam.LevelArea;
 						chunk.SceneSpecification.SNOWeather = drlgParam.Weather;
 					}
-					if (worldSNO == WorldSno.x1_bog_01) //A5 marsh
+					if (worldSNO == WorldSno.x1_bog_01)
 					{
 						if (chunk.PRTransform.Vector3D.Y < 960 || chunk.PRTransform.Vector3D.X < 720)
 							chunk.SceneSpecification.SNOLevelAreas[0] = 258142;
 					}
 				}
 			}
-			//Coordinates are added after selection of tiles and map
-			//Leave it for Defiler Crypt debugging
-			//AddTile(world, tiles[132218], new Vector3D(720, 480, 0));
-			//AddTile(world, tiles[132203], new Vector3D(480, 240, 0));
-			//AddTile(world, tiles[132263], new Vector3D(240, 480, 0));
-			//return world;
 			return true;
 		}
 
-		/// <summary>
-		/// Adds filler tiles around the world
-		/// </summary>
-		/// <param name="worldTiles"></param>
-		/// <param name="tiles"></param>
 		private void AddFillers(Dictionary<Vector3D, TileInfo> worldTiles, Dictionary<int, TileInfo> tiles, int chunkSize)
 		{
 			Dictionary<Vector3D, TileInfo> fillersToAdd = new Dictionary<Vector3D, TileInfo>();
@@ -1967,10 +1836,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				Dictionary<TileExits, Vector3D> adjacentPositions = GetAdjacentPositions(tile.Key, chunkSize);
 				foreach (var position in adjacentPositions)
 				{
-					//Add filler to all free tiles (all exits should have been filled and the blocked ones don't need anything else)
 					if (GetExitStatus(worldTiles, position.Value, position.Key) == ExitStatus.Free && !worldTiles.ContainsKey(position.Value))
 					{
-						//random filler
 						if (!fillersToAdd.ContainsKey(position.Value))
 							fillersToAdd.Add(position.Value, GetTileInfo(tiles, 0));
 					}
@@ -1983,16 +1850,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 		}
 
-		/// <summary>
-		/// Adds tiles to all exits of a tile
-		/// </summary>
-		/// <param name="worldTiles">Contains a list of already added tiles.</param>
-		/// <param name="tileInfo">Originating tile</param>
-		/// <param name="tiles">List of tiles to choose from</param>
-		/// <param name="counter">Contains how many tiles were added. When counter reached it will look for an exit.
-		/// If exit was not found look for deadend(filler?). </param>
-		/// <param name="position">Position of originating tile.</param>
-		/// <param name="x">Originating tile world x position</param>
 		private int AddAdjacentTiles(Dictionary<Vector3D, TileInfo> worldTiles, TileInfo tileInfo, int chunkSize, Dictionary<int, TileInfo> tiles, int counter, Vector3D position)
 		{
 			Logger.Trace("Counter: {0}, ExitDirectionbitsOfGivenTile: {1}", counter, tileInfo.ExitDirectionBits);
@@ -2000,13 +1857,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			Dictionary<TileExits, Vector3D> randomizedExitTypes = GetAdjacentPositions(position, chunkSize, true).Where(exit => (lookUpExits & (int)exit.Key) > 0 && !worldTiles.ContainsKey(exit.Value)).ToDictionary(pair => pair.Key, pair => pair.Value);
 
-			//add adjacent tiles for each randomized direction
-			//var lastExit = randomizedExitTypes.Last();
 			foreach (var exit in randomizedExitTypes)
 			{
 				if (worldTiles.ContainsKey(exit.Value)) continue;
 				worldTiles.Add(exit.Value, null);
-				if (exit.Key == randomizedExitTypes.Last().Key) //continuing passage
+				if (exit.Key == randomizedExitTypes.Last().Key)
 					counter = AdjacentTileAtExit(worldTiles, tiles, chunkSize, counter, exit.Value, false);
 				else
 					counter = AdjacentTileAtExit(worldTiles, tiles, chunkSize, counter, exit.Value, true);
@@ -2021,7 +1876,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			Dictionary<TileExits, Vector3D> randomizedExitTypes = GetAdjacentPositions(position, chunkSize, true).Where(exit => (lookUpExits & (int)exit.Key) > 0 && !worldTiles.ContainsKey(exit.Value)).ToDictionary(pair => pair.Key, pair => pair.Value);
 
-			//add adjacent tiles for each randomized direction
 			foreach (var exit in randomizedExitTypes)
 			{
 				if (GetTileInfo(tiles, (int)TileTypes.Normal, GetAdjacentExitStatus(worldTiles, exit.Value, chunkSize), true) == null) return false;
@@ -2029,17 +1883,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return true;
 		}
 
-		/// <summary>
-		/// Adds an adjacent tile in the given exit position
-		/// </summary>
-		/// <param name="worldTiles"></param>
-		/// <param name="tiles"></param>
-		/// <param name="counter"></param>
-		/// <returns></returns>
 		private int AdjacentTileAtExit(Dictionary<Vector3D, TileInfo> worldTiles, Dictionary<int, TileInfo> tiles, int chunkSize, int counter, Vector3D position, bool lookingForCork)
 		{
 			TileTypes tileTypeToFind = TileTypes.Normal;
-			//Find if other exits are in the area of the new tile to add
 			bool incCounter = true;
 			if (counter > 30)
 			{
@@ -2049,7 +1895,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			if (lookingForCork) incCounter = false;
 
 			Dictionary<TileExits, ExitStatus> exitStatus = GetAdjacentExitStatus(worldTiles, position, chunkSize);
-			if (counter > 5) //TODO: this value must be set according to difficulty
+			if (counter > 5)
 			{
 				if (!ContainsTileType(worldTiles, TileTypes.Exit))
 					tileTypeToFind = TileTypes.Exit;
@@ -2057,39 +1903,39 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 			if (tiles.ContainsKey(199783) && counter > 0)
 			{
-				lookingForCork = true; //hack for aqueducs deep
+				lookingForCork = true;
 			}
 
 			TileInfo newTile = GetTileInfo(tiles, (int)tileTypeToFind, exitStatus, lookingForCork);
 
 			if (tiles.ContainsKey(67021) && tiles.ContainsKey(91612) && !ContainsTileType(worldTiles, TileTypes.EventTile1) && incCounter)
 			{
-				newTile = GetTile(tiles, 67021); //hack for Kormac's spawn scene
+				newTile = GetTile(tiles, 67021);
 			}
 			if (tiles.ContainsKey(91612) && counter == 1 && incCounter)
 			{
-				newTile = GetTile(tiles, 91612); //hack for Kormac's stash scene
+				newTile = GetTile(tiles, 91612);
 			}
 			if (tiles.ContainsKey(72876) && incCounter)
 			{
 				if (!ContainsTileType(worldTiles, TileTypes.EventTile1))
-					newTile = GetTile(tiles, 72876); //hack for Stonefort: cat 1
+					newTile = GetTile(tiles, 72876);
 				if (counter == 1)
-					newTile = GetTile(tiles, 111118); //hack for Stonefort: corner
+					newTile = GetTile(tiles, 111118);
 				if (counter == 2)
-					newTile = GetTile(tiles, 71341); //hack for Stonefort: cat 2
+					newTile = GetTile(tiles, 71341);
 			}
 
 			if (tiles.ContainsKey(69230) && counter == 1 && incCounter)
 			{
-				newTile = GetTile(tiles, 69230); //hack for ZK archives
+				newTile = GetTile(tiles, 69230);
 			}
 			if (newTile == null)
 			{
 				if (tiles.ContainsKey(109296) || tiles.ContainsKey(96987))
 					newTile = GetTile(tiles, 74907);
 				else
-					newTile = GetTileInfo(tiles, (int)TileTypes.Exit, exitStatus, lookingForCork); //trying to find from exits
+					newTile = GetTileInfo(tiles, (int)TileTypes.Exit, exitStatus, lookingForCork);
 				if (newTile == null)
 				{
 					worldTiles.Remove(position);
@@ -2098,7 +1944,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 			worldTiles[position] = newTile;
 			int threshold = 0;
-			if (!lookingForCork && !tiles.ContainsKey(72876)) //stonefort safe
+			if (!lookingForCork && !tiles.ContainsKey(72876))
 				while (!CheckAdjacentTiles(worldTiles, newTile, chunkSize, tiles, position))
 				{
 					newTile = GetTileInfo(tiles, (int)tileTypeToFind, exitStatus, lookingForCork);
@@ -2111,15 +1957,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return counter;
 		}
 
-		/// <summary>
-		/// Returns the status of all exits for a specified position
-		/// </summary>
-		/// <param name="worldTiles">Tiles already added to world</param>
-		/// <param name="position">Position</param>
 		private Dictionary<TileExits, ExitStatus> GetAdjacentExitStatus(Dictionary<Vector3D, TileInfo> worldTiles, Vector3D position, int chunkSize)
 		{
 			Dictionary<TileExits, ExitStatus> exitStatusDict = new Dictionary<TileExits, ExitStatus>();
-			//Compute East adjacent Location
 			Vector3D positionEast = new Vector3D(position.X + chunkSize, position.Y, position.Z);
 			ExitStatus exitStatusEast = GetExitStatus(worldTiles, positionEast, TileExits.West);
 			exitStatusDict.Add(TileExits.East, exitStatusEast);
@@ -2139,11 +1979,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return exitStatusDict;
 		}
 
-		/// <summary>
-		/// Returns a dictionary of all positions adjacent to a tile
-		/// </summary>
-		/// <param name="position"></param>
-		/// <param name="isRandom"></param>
 		private Dictionary<TileExits, Vector3D> GetAdjacentPositions(Vector3D position, int chunkSize, bool isRandom = false)
 		{
 			Vector3D positionEast = new Vector3D(position.X - chunkSize, position.Y, 0);
@@ -2151,7 +1986,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			Vector3D positionNorth = new Vector3D(position.X, position.Y - chunkSize, 0);
 			Vector3D positionSouth = new Vector3D(position.X, position.Y + chunkSize, 0);
 
-			//get a random direction
 			Dictionary<TileExits, Vector3D> exitTypes = new Dictionary<TileExits, Vector3D>
 			{
 				{ TileExits.East, positionEast },
@@ -2163,14 +1997,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			if (!isRandom)
 				return exitTypes;
 
-			//randomize
 			Dictionary<TileExits, Vector3D> randomExitTypes = new Dictionary<TileExits, Vector3D>();
 			var count = exitTypes.Count;
 
-			//Randomise exit directions
 			for (int i = 0; i < count; i++)
 			{
-				//Chose a random exit to test
 				Vector3D chosenExitPosition = exitTypes.PickRandom().Value;
 				var chosenExitDirection = (from pair in exitTypes
 										   where pair.Value == chosenExitPosition
@@ -2192,58 +2023,30 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return false;
 		}
 
-		/// <summary>
-		/// Provides the exit status given position and exit (NSEW)
-		/// </summary>
-		/// <param name="worldTiles"></param>
-		/// <param name="position"></param>
-		/// <param name="exit"></param>
-		/// <returns></returns>
 		private ExitStatus GetExitStatus(Dictionary<Vector3D, TileInfo> worldTiles, Vector3D position, TileExits exit)
 		{
 			if (!worldTiles.ContainsKey(position) || worldTiles[position] == null) return ExitStatus.Free;
 			else
 			{
-				//if (worldTiles[position] == null) return ExitStatus.Blocked;
 				if ((worldTiles[position].ExitDirectionBits & (int)exit) > 0) return ExitStatus.Open;
 				else return ExitStatus.Blocked;
 			}
 		}
 
-		/// <summary>
-		/// Provides what entrances to look-up based on an entrance set of bits
-		/// N means look for S
-		/// S means look for N
-		/// W means look for E
-		/// E means look for W
-		/// basically switch first two bits and last two bits
-		/// </summary>
-		/// <param name="exitDirectionBits"></param>
-		/// <returns></returns>
 		private int GetLookUpExitBits(int exitDirectionBits)
 		{
 			return (((exitDirectionBits & ~3) & (int)0x4U) << 1 | ((exitDirectionBits & ~3) & (int)0x8U) >> 1)
 				+ (((exitDirectionBits & ~12) & (int)0x1U) << 1 | ((exitDirectionBits & ~12) & (int)0x2U) >> 1);
 		}
 
-		/// <summary>
-		/// Get tileInfo with specific requirements
-		/// </summary>
-		/// <param name="tiles"></param>
-		/// <param name="exitDirectionBits"></param>
-		/// <param name="tileType"></param>
-		/// <param name="exitStatus"></param>
-		/// <returns></returns>
 		private TileInfo GetTileInfo(Dictionary<int, TileInfo> tiles, int tileType, Dictionary<TileExits, ExitStatus> exitStatus, bool isCork)
 		{
-			//get all exits that need to be in the new tile
 			int mustHaveExits = 0;
 			Dictionary<int, TileInfo> acceptedTiles = tiles;
 			foreach (TileExits exit in Enum.GetValues(typeof(TileExits)))
 			{
 				if (exitStatus[exit] == ExitStatus.Open) mustHaveExits += (int)exit;
 
-				//delete from the pool of tiles those that do have exits that are blocked
 				if (exitStatus[exit] == ExitStatus.Blocked || (isCork && exitStatus[exit] == ExitStatus.Free))
 				{
 					acceptedTiles = acceptedTiles.Where(pair => (pair.Value.ExitDirectionBits & (int)exit) == 0).ToDictionary(pair => pair.Key, pair => pair.Value);
@@ -2259,18 +2062,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				.ToDictionary(pair => pair.Key, pair => pair.Value), mustHaveExits);
 		}
 
-		/// <summary>
-		/// Returns a tileinfo from a list of tiles that has specific exit directions
-		/// </summary>
-		/// <param name="tiles"></param>
-		/// <param name="exitDirectionBits"></param>
-		/// <returns></returns>
 		private TileInfo GetTileInfo(Dictionary<int, TileInfo> tiles, int exitDirectionBits)
 		{
-			//if no exit direction bits return filler
 			if (exitDirectionBits == 0)
 			{
-				//return filler
 				return GetTileInfo(tiles, TileTypes.Filler);
 			}
 			List<TileInfo> tilesWithRightDirection = (from pair in tiles where ((pair.Value.ExitDirectionBits & exitDirectionBits) > 0) select pair.Value).ToList();
@@ -2278,8 +2073,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			if (tilesWithRightDirection.Count == 0)
 			{
 				Logger.Trace("Did not find matching tile");
-				//TODO: Never return null. Try to find other tiles that match entry pattern and rotate
-				//There should be a field that defines if tile can be rotated
 				return null;
 			}
 
@@ -2292,12 +2085,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return tiles.First(x => x.Key == snoId).Value;
 		}
 
-		/// <summary>
-		/// Returns a tileinfo from a list of tiles that has a specific type
-		/// </summary>
-		/// <param name="tiles"></param>
-		/// <param name="tileType"></param>
-		/// <returns></returns>
 		private TileInfo GetTileInfo(Dictionary<int, TileInfo> tiles, TileTypes tileType)
 		{
 			var tilesWithRightType = tiles.Values.Where(tile => tile.TileType == (int)tileType).ToList();
@@ -2308,7 +2095,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		{
 			if (exitDirectionBits == 0)
 			{
-				//return filler
 				return GetTileInfo(tiles, TileTypes.Filler);
 			}
 			List<TileInfo> tilesWithRightTypeAndDirection;
@@ -2319,7 +2105,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				tilesWithRightTypeAndDirection = (from pair in tiles where (pair.Value.TileType == (int)tileType && pair.Value.ExitDirectionBits == exitDirectionBits) select pair.Value).ToList<TileInfo>();
 			if (tilesWithRightTypeAndDirection.Any())
 				return RandomHelper.RandomItem(tilesWithRightTypeAndDirection, entry => entry.Probability);
-			
+
 			Logger.Error("Did not find matching tile for template! Type: {0}, Direction: {1}", tileType, exitDirectionBits);
 			return null;
 
@@ -2344,7 +2130,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			var spec = new SceneSpecification
 			{
-				//scene.Specification = spec;
 				Cell = new Vector2D() { X = 0, Y = 0 },
 				CellZ = 0,
 				SNOLevelAreas = new[] { -1, -1, -1, -1 },
@@ -2362,7 +2147,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				PrevEntranceGUID = 14,
 				DRLGIndex = 5,
 				SceneChunk = -1,
-				OnPathBits = tileInfo.TileType, //we can make it TileType value
+				OnPathBits = tileInfo.TileType,
 				SceneCachedValues = new SceneCachedValues
 				{
 					CachedValuesValid = 63,
@@ -2370,32 +2155,29 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					NavMeshSizeY = 96
 				}
 			};
-			//Logger.Trace("Adding Tile: SNOscene {0}", tileInfo.SNOScene);
 			var sceneFile = MPQStorage.Data.Assets[SNOGroup.Scene][tileInfo.SNOScene];
 			var sceneData = (DiIiS_NA.Core.MPQ.FileFormats.Scene)sceneFile.Data;
-			spec.SceneCachedValues.AABB1 = sceneData.AABBBounds;//new AABB(){Min = new Vector3D(0, 0, 0), Max = new Vector3D(240, 240, 240)};//
-			spec.SceneCachedValues.AABB2 = sceneData.AABBMarketSetBounds;//new AABB(){Min = new Vector3D(0, 0, 0), Max = new Vector3D(240, 240, 240)};//
+			spec.SceneCachedValues.AABB1 = sceneData.AABBBounds;
+			spec.SceneCachedValues.AABB2 = sceneData.AABBMarketSetBounds;
 			spec.SceneCachedValues.Unknown4 = new int[4] { 0, 0, 0, 0 };
 
 			sceneChunk.SceneSpecification = spec;
 
 			worldData.SceneParams.SceneChunks.Add(sceneChunk);
 			worldData.SceneParams.ChunkCount++;
-			//System.Threading.Thread.Sleep(3);
 		}
 
 		private static readonly Dictionary<int, float> GizmosToSpawn = new()
 		{
-			{51300, 0.3f},   //chest common
-			{138989, 0.3f}, //healthwell_global
-			{176074, 0.06f}, //blessed
-			{176075, 0.06f}, //enlightened
-			{176076, 0.06f}, //fortune
-			{176077, 0.06f},  //frenzied
-			{79319, 0.06f},   //bloody chest
-			{62860, 0.05f},  //Chest_rare
-			{373463, 0.05f}, //PoolOfReflection
-			//135384, //shrine_global
+			{51300, 0.3f},
+			{138989, 0.3f},
+			{176074, 0.06f},
+			{176075, 0.06f},
+			{176076, 0.06f},
+			{176077, 0.06f},
+			{79319, 0.06f},
+			{62860, 0.05f},
+			{373463, 0.05f},
 		};
 
 		private static readonly List<int> Goblins = new()
@@ -2408,22 +2190,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 		private readonly Dictionary<int, List<Scene>> _lazyLevelAreas = new();
 
-		/// <summary>
-		/// Loads content for level areas. Call this after scenes have been generated and after scenes have their GizmoLocations
-		/// set (this is done in Scene.LoadActors right now)
-		/// 
-		/// Each Scene has one to four level areas assigned to it. I dont know if that means
-		/// the scene belongs to both level areas or if the scene is split
-		/// Scenes marker tags have generic GizmoLocationA to Z that are used 
-		/// to provide random spawning possibilities.
-		/// For each of these 26 LocationGroups, the LevelArea has a entry in its SpawnType array that defines
-		/// what type of actor/encounter/adventure could spawn there
-		/// 
-		/// It could for example define, that for a level area X, out of the four spawning options
-		/// two are randomly picked and have barrels placed there
-		/// </summary>
-		/// <param name="levelAreas">Dictionary that for every level area has the scenes it consists of</param>
-		/// <param name="world">The world to which to add loaded actors</param>
 		private void LoadLevelAreas(Dictionary<int, List<Scene>> levelAreas, World world)
 		{
 			Dictionary<PRTransform, DiIiS_NA.Core.MPQ.FileFormats.ActorData> dict = new Dictionary<PRTransform, DiIiS_NA.Core.MPQ.FileFormats.ActorData>();
@@ -2441,8 +2207,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 				for (int i = 0; i < 26; i++)
 				{
-					// Merge the gizmo starting locations from all scenes and
-					// their subscenes into a single list for the whole level area
 					foreach (var scene in levelAreas[la])
 					{
 						if (scene.GizmoSpawningLocations[i] != null)
@@ -2464,9 +2228,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					}
 				}
 
-				gizmoLocations = finalLocationsList; //sorting with no duplications
+				gizmoLocations = finalLocationsList;
 
-				if (world.SNO == WorldSno.a2dun_cave_mapdungeon_level01) //Mysterious Cave lv 1
+				if (world.SNO == WorldSno.a2dun_cave_mapdungeon_level01)
 				{
 					var handle = new SNOHandle(207706);
 					if (handle == null || gizmoLocations.Count == 0) continue;
@@ -2496,7 +2260,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 				if (gizmoLocations.Count > 0 && world.Game.MonsterLevel >= Program.MAX_LEVEL && FastRandom.Instance.Next(100) < 30)
 				{
-					var handleChest = new SNOHandle(96993); //leg chest
+					var handleChest = new SNOHandle(96993);
 					if (handleChest == null) continue;
 					var goldenChest = LoadActor(handleChest, gizmoLocations.PickRandom(), world, ((DiIiS_NA.Core.MPQ.FileFormats.ActorData)handleChest.Target).TagMap);
 					if (goldenChest > 0)
@@ -2506,7 +2270,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				if (world.DRLGEmuActive)
 				{
 					int wid = SyntheticTilesets.SpawnTable(world.SNO) ?? (int)world.SNO;
-					// Load monsters for level area
 					foreach (var scene in levelAreas.First().Value)
 					{
 						if (!SpawnGenerator.Spawns.ContainsKey(wid)) break;
@@ -2519,7 +2282,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							LoadMonstersLayout(world, wid, scene);
 					}
 					#region unique spawn
-					//unique spawn
 					if (SpawnGenerator.Spawns.ContainsKey(wid) && SpawnGenerator.Spawns[wid].Dangerous.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
 					{
 						var randomUnique = new SNOHandle(SpawnGenerator.Spawns[wid].Dangerous.PickRandom());
@@ -2533,7 +2295,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							if (threshold >= 20)
 							{
 								break;
-								//continue;
 							}
 							x = FastRandom.Instance.Next(scene.NavMesh.SquaresCountX);
 							y = FastRandom.Instance.Next(scene.NavMesh.SquaresCountY);
@@ -2556,7 +2317,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					}
 					#endregion
 					#region goblin spawn
-					//goblin spawn
 					if (SpawnGenerator.Spawns.ContainsKey(wid) && SpawnGenerator.Spawns[wid].CanSpawnGoblin && FastRandom.Instance.NextDouble() < 0.5)
 					{
 						var randomGoblin = new SNOHandle(Goblins.PickRandom());
@@ -2571,7 +2331,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							if (threshold >= 20)
 							{
 								break;
-								//continue;
 							}
 							x = FastRandom.Instance.Next(scene.NavMesh.SquaresCountX);
 							y = FastRandom.Instance.Next(scene.NavMesh.SquaresCountY);
@@ -2592,8 +2351,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				}
 				else
 				{
-					//
-					// Load monsters for level area
 					foreach (var scene in levelAreas[la])
 					{
 						if (!SpawnGenerator.Spawns.ContainsKey(la)) break;
@@ -2606,7 +2363,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							LoadMonstersLayout(world, la, scene);
 					}
 					#region unique spawn
-					//unique spawn
 					if (SpawnGenerator.Spawns.ContainsKey(la) && SpawnGenerator.Spawns[la].Dangerous.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
 					{
 						var randomUnique = new SNOHandle(SpawnGenerator.Spawns[la].Dangerous.PickRandom());
@@ -2620,7 +2376,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							if (threshold >= 20)
 							{
 								break;
-								//continue;
 							}
 							x = FastRandom.Instance.Next(scene.NavMesh.SquaresCountX);
 							y = FastRandom.Instance.Next(scene.NavMesh.SquaresCountY);
@@ -2643,7 +2398,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					}
 					#endregion
 					#region goblin spawn
-					//goblin spawn
 					if (SpawnGenerator.Spawns.ContainsKey(la) && SpawnGenerator.Spawns[la].CanSpawnGoblin && FastRandom.Instance.NextDouble() < 0.5)
 					{
 						var randomGoblin = new SNOHandle(Goblins.PickRandom());
@@ -2658,7 +2412,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							if (threshold >= 20)
 							{
 								break;
-								//continue;
 							}
 							x = FastRandom.Instance.Next(scene.NavMesh.SquaresCountX);
 							y = FastRandom.Instance.Next(scene.NavMesh.SquaresCountY);
@@ -2703,7 +2456,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				packs_count += SpawnGenerator.Spawns[la].AdditionalDensity;
 
 			var groupId = 0;
-
 
 			for (int i = 0; i < packs_count; i++)
 			{
@@ -2769,7 +2521,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							if (SpawnGenerator.Spawns[la].Range.Count > 0) randomRangedMonsterId = SpawnGenerator.Spawns[la].Range.PickRandom();
 							SNOHandle meleeMonsterHandle = (randomMeleeMonsterId == -1 ? null : new SNOHandle(randomMeleeMonsterId));
 							SNOHandle rangedMonsterHandle = (randomRangedMonsterId == -1 ? null : new SNOHandle(randomRangedMonsterId));
-							//int maxMobsInStack = (SpawnGenerator.IsMelee(la, randomMonsterId) ? 6 : (SpawnGenerator.IsDangerous(la, randomMonsterId) ? 1 : 3));
 							for (int n = 0; n < 6; n++)
 							{
 								if (n == 0 || FastRandom.Instance.NextDouble() < 0.6)
@@ -2789,7 +2540,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							}
 						}
 						#endregion
-						else //spawn champions
+						else
 						#region champion spawn
 						{
 							SNOHandle championHandle = new SNOHandle(SpawnGenerator.Spawns[la].Melee.PickRandom());
@@ -2828,11 +2579,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 		}
 
-		/// <summary>
-		/// A random spawn (pack member, unique, goblin) scattered around a navmesh cell, on a walkable spot and at the
-		/// navmesh height there. The cell's own height put whole packs metres above or below the floor: the cell is often
-		/// not walkable, and the spawn code steps cells by 2.4 units while they are 2.5 wide (#38).
-		/// </summary>
 		private static Vector3D ScatteredSpawnPosition(World world, Scene scene, int x, int y)
 		{
 			var cellZ = scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Z + scene.Position.Z;
@@ -2848,12 +2594,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				return position;
 			}
 
-			// Nothing walkable around the cell (uniques and goblins pick any cell of any scene): any walkable square.
 			var walkable = Enumerable.Range(0, scene.NavMesh.Squares.Count).Where(i =>
 				(scene.NavMesh.Squares[i].Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) != 0).ToList();
-			// The height comes from the world, as for a scatter: a subscene's own square can disagree with the scene the
-			// world finds at that spot (#38: a unique at Z -173 over ground at 14 in Leoric's manor, one at 26 over -1 in
-			// Tristram).
 			foreach (var square in walkable.OrderBy(_ => FastRandom.Instance.Next()).Take(64))
 			{
 				var spot = new Vector3D(scene.Position.X + (square % scene.NavMesh.SquaresCountX) * 2.5f + 1.25f,
@@ -2863,8 +2605,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				spot.Z = z;
 				return spot;
 			}
-			// None that the world walks there (trOut_Highlands_Sub240_POI: the world resolves its spots to another
-			// scene): any spot of the scene's area that the world does walk.
 			var width = scene.NavMesh.SquaresCountX * 2.5f;
 			var height = scene.NavMesh.SquaresCountY * 2.5f;
 			for (var attempt = 0; attempt < 200; attempt++)
@@ -2876,19 +2616,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				spot.Z = z;
 				return spot;
 			}
-			// Nowhere the world walks: placed at the cell's height, the monster stood in the air or under the ground
-			// (#38). Skipped instead.
 			Logger.Debug("No walkable spot in scene {0} for a spawn: skipped.", scene.SceneSNO.Name);
 			return null;
 		}
 
-		//TODO: Move this out as loading actors can happen even after world was generated
 		public uint LoadActor(SNOHandle actorHandle, PRTransform location, World world, TagMap tagMap, MonsterType monsterType = MonsterType.Default, int groupId = 0)
 		{
 			try
 			{
-				var actorSno = (ActorSno)actorHandle.Id; // TODO: maybe we can replace SNOHandle
-				if (location.Vector3D == null) return 0; // no walkable spot for a random spawn (ScatteredSpawnPosition)
+				var actorSno = (ActorSno)actorHandle.Id;
+				if (location.Vector3D == null) return 0;
 				if (world.QuadTree
 					    .Query<Waypoint>(new Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 60f))
 					    .Count > 0 ||
@@ -2932,15 +2669,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 			catch (Exception ex)
 			{
-				Logger.Error("Error loading actor {0} at {1}", actorHandle.Id, location);
+				Logger.Error("Error loading actor {0} at {1}: {2}", actorHandle.Id, location, ex.Message);
 				return 0;
 			}
 		}
 
 		public void LazyLoadActor(SNOHandle actorHandle, PRTransform location, World world, TagMap tagMap, MonsterType monsterType = MonsterType.Default)
 		{
-			var actorSno = (ActorSno)actorHandle.Id; // TODO: maybe we can replace SNOHandle
-			if (location.Vector3D == null) return; // no walkable spot for a random spawn (ScatteredSpawnPosition)
+			var actorSno = (ActorSno)actorHandle.Id;
+			if (location.Vector3D == null) return;
 			if (world.QuadTree.Query<Waypoint>(new DiIiS_NA.GameServer.Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 60f)).Count > 0 ||
 				world.QuadTree.Query<Portal>(new DiIiS_NA.GameServer.Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 40f)).Count > 0)
 			{
@@ -2974,7 +2711,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					actor.RotationAxis = location.Quaternion.Vector3D;
 					actor.EnterWorld(spawn_pos);
 				}
-			})); // try to create it.;
+			}));
 		}
 
 		public enum MonsterType
@@ -2985,9 +2722,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			EliteMinion
 		}
 
-		/// <summary>
-		/// Loads all markersets of a scene and looks for the one with the subscene position
-		/// </summary>
 		private Vector3D FindSubScenePosition(SceneChunk sceneChunk)
 		{
 			var mpqScene = MPQStorage.Data.Assets[SNOGroup.Scene][sceneChunk.SNOHandle.Id].Data as DiIiS_NA.Core.MPQ.FileFormats.Scene;

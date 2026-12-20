@@ -33,7 +33,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				StartingPointActorTag = 171
 			};
 
-			// Override minimap icon in markerset tags
 			if (tags.ContainsKey(MarkerKeys.MinimapTexture))
 			{
 				MinimapIcon = tags[MarkerKeys.MinimapTexture].Id;
@@ -43,23 +42,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				MinimapIcon = ActorData.TagMap[ActorKeys.MinimapMarker].Id;
 			}
 
-			Field2 = 0x9;//16;
+			Field2 = 0x9;
 		}
 
 		protected override bool OnReveal(Player player)
 		{
 			return false;
 
-			/*if (!base.OnReveal(player))
-				return false;
-			
-			player.InGameClient.SendMessage(new PortalSpecifierMessage()
-			{
-				ActorID = this.DynamicID(player),
-				Destination = this.Destination
-			});
-
-			return true;*/
 		}
 
 		public override void OnTargeted(Player player, TargetMessage message)
@@ -86,7 +75,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 				if (startingPoint != null)
 				{
-					if (SNO == ActorSno._a2dun_zolt_portal_timedevent) //a2 timed event
+					if (SNO == ActorSno._a2dun_zolt_portal_timedevent)
 					{
 						if (!game.QuestManager.SideQuests[120396].Completed)
 							player.ShowConfirmation(DynamicID(player), (() => {
@@ -101,14 +90,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 							player.ChangeWorld(world, startingPoint);
 					}
 
-					if (game.QuestProgress.QuestTriggers.ContainsKey(destAreaSno)) //EnterLevelArea
+					if (game.QuestProgress.QuestTriggers.ContainsKey(destAreaSno))
 					{
 						var trigger = game.QuestProgress.QuestTriggers[destAreaSno];
 						if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 						{
 							try
 							{
-								trigger.QuestEvent.Execute(sourceWorld); // launch a questEvent
+								trigger.QuestEvent.Execute(sourceWorld);
 							}
 							catch (Exception e)
 							{
@@ -116,14 +105,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 							}
 						}
 					}
-					if (game.SideQuestProgress.QuestTriggers.ContainsKey(destAreaSno)) //EnterLevelArea
+					if (game.SideQuestProgress.QuestTriggers.ContainsKey(destAreaSno))
 					{
 						var trigger = game.SideQuestProgress.QuestTriggers[destAreaSno];
 						if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 						{
 							try
 							{
-								trigger.QuestEvent.Execute(sourceWorld); // launch a questEvent
+								trigger.QuestEvent.Execute(sourceWorld);
 							}
 							catch (Exception e)
 							{
@@ -131,14 +120,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 							}
 						}
 					}
-					if (game.SideQuestProgress.GlobalQuestTriggers.ContainsKey(destAreaSno)) //EnterLevelArea
+					if (game.SideQuestProgress.GlobalQuestTriggers.ContainsKey(destAreaSno))
 					{
 						var trigger = game.SideQuestProgress.GlobalQuestTriggers[destAreaSno];
 						if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 						{
 							try
 							{
-								trigger.QuestEvent.Execute(sourceWorld); // launch a questEvent
+								trigger.QuestEvent.Execute(sourceWorld);
 								game.SideQuestProgress.GlobalQuestTriggers.Remove(destAreaSno);
 							}
 							catch (Exception e)

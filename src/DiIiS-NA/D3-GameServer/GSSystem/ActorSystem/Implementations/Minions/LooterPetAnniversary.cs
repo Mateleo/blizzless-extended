@@ -23,7 +23,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 
 			Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
 			Attributes[GameAttributes.Pet_Type] = 0x8;
-			//Pet_Owner and Pet_Creator seems to be 0
 		}
 
 		protected override bool OnReveal(Player player)

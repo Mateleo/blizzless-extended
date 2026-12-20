@@ -15,11 +15,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// What the townsfolk of New Tristram say, as in retail (#216): each NPC has its own marker's conversations, calls out
-/// to each hero who comes near once, answers a click with a line or with a menu of titled topics, and wears an icon only
-/// for something a hero hasn't heard.
-/// </summary>
 internal static class ActOneConversationChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
@@ -38,7 +33,6 @@ internal static class ActOneConversationChecks
             $"two heroes in New Tristram at The Fallen Star, step 42 ({s.Game.CurrentQuest}/{s.Game.CurrentStep})");
         if (!ok) return false;
 
-        // The checks put heroes beside NPCs, perhaps where no one can walk: they walk on from where they came in.
         var arrival = s.Bots.ToDictionary(b => b, b => new Vector3D(b.Player.Position));
         ok &= OutdoorVillager(s);
         ok &= Guard(s);
@@ -93,7 +87,6 @@ internal static class ActOneConversationChecks
             $"clicking her makes her gossip ({gossip?.PlayLineParams.SNOConversation})");
     }
 
-    // A guard with nothing but a bark: not clickable.
     static bool Guard(Session s)
     {
         var npc = FindNpc(s.Bot0, 151756, 79540);
@@ -149,7 +142,6 @@ internal static class ActOneConversationChecks
             $"clicking {name} ({sno}) makes them gossip, without a menu ({line?.PlayLineParams.SNOConversation}, {Describe(menu)})");
     }
 
-    /// <summary>Clicks everyone here who has no quest conversation, and checks the menus they open.</summary>
     static bool Menus(Session s, string place, int atLeast)
     {
         var bot = s.Bot0;
@@ -177,7 +169,6 @@ internal static class ActOneConversationChecks
         return Scenarios.Expect(clicked >= atLeast && bad.Count == 0, $"the {clicked} NPCs of {place} offer only titled topics ({string.Join("; ", bad)})");
     }
 
-    // Rumford's quest conversation starts with a click and leads on to the next step, when the drunk comes to the inn.
     static bool Rumford(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"acr{Guid.NewGuid():N}"), act: 0, quest: 87700, step: 50, level: 1);
@@ -193,7 +184,6 @@ internal static class ActOneConversationChecks
         return Scenarios.Expect(travel == null, $"the hero enters the inn{(travel == null ? "" : $": {travel}")}") && Gossips(s, 181599, 134234, "the drunk") & ok;
     }
 
-    // Adventure Mode: no one talks about the campaign.
     static bool Adventure(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"aca{Guid.NewGuid():N}"), act: 3000);
@@ -228,7 +218,6 @@ internal static class ActOneConversationChecks
     static string Describe(NPCInteractOptionsMessage menu) =>
         menu == null ? "no menu" : $"menu {string.Join(", ", menu.tNPCInteraction.Select(i => $"{i.Type} {i.ConversationSNO} {i.State}"))}";
 
-    /// <summary>Brings the hero to the edge of the NPC's range and lets them walk the last steps.</summary>
     static void WalkUp(Session s, Bot bot, Actor npc)
     {
         bot.Player.Teleport(Beside(npc, 14f));
@@ -249,7 +238,6 @@ internal static class ActOneConversationChecks
         return Lines(bot, mark, conversation).FirstOrDefault();
     }
 
-    /// <summary>Clicks the NPC: the menu it opens or else the line it says.</summary>
     static (NPCInteractOptionsMessage Menu, PlayConvLineMessage Line) Click(Session s, Bot bot, InteractiveNPC npc, TimeSpan? wait = null)
     {
         npc.TryGetDynamicID(bot.Player, out var id);
@@ -258,7 +246,7 @@ internal static class ActOneConversationChecks
         PlayConvLineMessage Line() => bot.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>().FirstOrDefault(l => l.ActorID == id);
         bot.Use(-1, npc);
         s.WaitUntil(() => Menu() != null || Line() != null, wait ?? Wait);
-        Thread.Sleep(100); // a menu and a line for one click would both be here by now
+        Thread.Sleep(100);
         return (Menu(), Line());
     }
 }

@@ -14,8 +14,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public A2BelialBomb(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			//this.Field2 = 0x9;//16;
-			//this.Field7 = 0x00000001;
 			CollFlags = 0;
 			float DamageMin = World.Game.MonsterLevel * 10f;
 
@@ -44,7 +42,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			{
 			 	if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale * Scale && !_collapsed)
 				{
-					               
+
 					_collapsed = true;
 
 					this.PlayActionAnimation(AnimationSno.trdun_cath_lever_type2_closing);

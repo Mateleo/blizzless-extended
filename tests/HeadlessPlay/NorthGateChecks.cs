@@ -6,11 +6,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The ladder out of the far end of the Weeping Hollow has map data pointing at the adventure-mode hub,
-/// which a campaign game doesn't have; Portal redirects it to New Tristram's start point 338. Go down the
-/// north-gate ladder, walk to it, use it, and keep playing instead of hanging (#14).
-/// </summary>
 internal static class NorthGateChecks
 {
     const int WeepingHollow = 19954;
@@ -30,7 +25,6 @@ internal static class NorthGateChecks
         if (!Scenarios.Expect(redirected != null, "trout_town has the portal from the Weeping Hollow side back into New Tristram")) return false;
         Log.Info($"   {redirected.SNO} at {redirected.Position}, level areas [{string.Join(",", Session.LevelAreasAt(world, redirected.Position))}]");
 
-        // Down the ladder by the north gate into the Weeping Hollow, as the Crown route does.
         var down = portals.Where(p => p.SNO == ActorSno._g_portal_ladder_orange_offcenter)
             .OrderBy(p => MovementHelpers.GetDistance(player.Position, p.Position)).FirstOrDefault();
         if (!Scenarios.Expect(down != null, "the north-gate ladder into the Weeping Hollow exists")) return false;
@@ -45,14 +39,12 @@ internal static class NorthGateChecks
         if (!Scenarios.Expect(s.WaitUntil(() => redirected.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)),
                 $"{redirected.SNO} is revealed to the hero")) return false;
         bot.Use(-1, redirected);
-        // Start point 338 is the foot of the north-gate ladder: the hero lands back where it came down.
         var from = new DiIiS_NA.GameServer.Core.Types.Math.Vector3D(player.Position.X, player.Position.Y, player.Position.Z);
         var arrived = s.WaitUntil(() => !player.BetweenWorlds && player.World?.SNO == WorldSno.trout_town &&
             MovementHelpers.GetDistance(player.Position, from) > 50f, TimeSpan.FromSeconds(10));
         var ok = Scenarios.Expect(arrived, $"the portal moved the hero within trout_town instead of hanging (now {player.World?.SNO} at {player.Position}, " +
             $"{MovementHelpers.GetDistance(player.Position, down.Position):0.0} units from the north-gate ladder, " +
             $"level areas [{string.Join(",", Session.LevelAreasAt(player.World, player.Position))}])");
-        // The client keeps working: a later move is applied.
         var next = new DiIiS_NA.GameServer.Core.Types.Math.Vector3D(player.Position.X + 2.5f, player.Position.Y, player.Position.Z);
         bot.MoveTo(next);
         return ok & Scenarios.Expect(s.WaitUntil(() => MovementHelpers.GetDistance(player.Position, next) < 0.5f, TimeSpan.FromSeconds(3)),

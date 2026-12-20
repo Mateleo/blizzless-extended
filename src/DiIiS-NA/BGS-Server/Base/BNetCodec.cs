@@ -53,9 +53,7 @@ namespace DiIiS_NA.LoginServer.Base
             if (payload != null)
                 packet.WriteBytes((payload as IMessage).ToByteArray());
 
-
             output.Add(new BinaryWebSocketFrame(packet));
-            //throw new NotImplementedException();
         }
 
     }

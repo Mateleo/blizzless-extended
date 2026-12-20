@@ -6,10 +6,10 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
 {
-    [Message(Opcodes.ChangeUsableItemMessage, Consumers.Player)] // Player.OnEquipPotion
+    [Message(Opcodes.ChangeUsableItemMessage, Consumers.Player)]
     public class ChangeUsableItemMessage : GameMessage
     {
-        public uint ItemID; // Item's DynamicID
+        public uint ItemID;
         public int Field1;
 
         public override void Parse(GameBitBuffer buffer)
@@ -36,7 +36,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

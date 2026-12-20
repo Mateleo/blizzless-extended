@@ -9,9 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
     public class LoadoutItemData
     {
         public int annItem;
-        /// <summary>Gem GBIDs, at most 3 (the count is 2 bits; the client fails the message above 3).</summary>
         public int[] Field1;
-        /// <summary>-1 when empty. Probably the soul shard's id (D3.Hero.LoadoutItem.soul_shard_id_low); the server sends -1.</summary>
         public int field2;
 
         public void Parse(GameBitBuffer buffer)
@@ -37,13 +35,12 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', pad++);
             b.AppendLine("{");
             b.Append(' ', pad);
-           
+
             b.AppendLine("}");
             b.AppendLine();
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

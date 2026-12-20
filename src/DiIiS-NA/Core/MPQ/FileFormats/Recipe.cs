@@ -6,7 +6,7 @@ using DiIiS_NA.GameServer.Core.Types.SNO;
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
     [FileFormat(SNOGroup.Recipe)]
-    public class Recipe : FileFormat//RecipeDefinition_fields
+    public class Recipe : FileFormat
     {
         public Header Header { get; private set; }
         public ItemSpecifierData ItemSpecifierData { get; private set; }

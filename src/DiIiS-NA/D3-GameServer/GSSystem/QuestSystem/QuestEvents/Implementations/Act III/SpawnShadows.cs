@@ -17,7 +17,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 
 		public override void Execute(MapSystem.World world)
 		{
-			//Logger.Debug("SpawnShadows event started");
 			if (world.Game.Empty) return;
 
 			foreach (var plr in world.Players.Values)

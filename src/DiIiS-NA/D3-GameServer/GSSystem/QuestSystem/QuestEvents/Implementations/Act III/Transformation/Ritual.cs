@@ -15,23 +15,22 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 
 		public override void Execute(MapSystem.World world)
 		{
-			//Адрия - Начинает кастовать, камень поднимается, а Лию начинает колбасить, после диалога зажигается круг с пентой и отдаляется камера, через секунд взрыв.
-			
+
 			var RitualCircle = world.GetActorBySNO(ActorSno._event47_groundrune);
 			var Leah = world.GetActorBySNO(ActorSno._leah_event47);
 			var NStone = world.GetActorBySNO(ActorSno._a2dun_zolt_black_soulstone);
-			RitualCircle.PlayActionAnimation(AnimationSno.emitter_event47_groundrune_stage01); // stage1
+			RitualCircle.PlayActionAnimation(AnimationSno.emitter_event47_groundrune_stage01);
 			Task.Delay(1500).ContinueWith(delegate
 			{
-				RitualCircle.PlayActionAnimation(AnimationSno.emitter_event47_groundrune_stage02); // stage2
+				RitualCircle.PlayActionAnimation(AnimationSno.emitter_event47_groundrune_stage02);
 				Leah.PlayActionAnimation(AnimationSno.leah_bss_event_bound_shake);
 				Task.Delay(1500).ContinueWith(delegate
 				{
-					RitualCircle.PlayActionAnimation(AnimationSno.emitter_event47_groundrune_stage03); // stage3
+					RitualCircle.PlayActionAnimation(AnimationSno.emitter_event47_groundrune_stage03);
 
 					Task.Delay(1500).ContinueWith(delegate
 					{
-						RitualCircle.PlayActionAnimation(AnimationSno.emitter_event47_groundrune_stage04); // stage4
+						RitualCircle.PlayActionAnimation(AnimationSno.emitter_event47_groundrune_stage04);
 
 						Task.Delay(1500).ContinueWith(delegate
 						{

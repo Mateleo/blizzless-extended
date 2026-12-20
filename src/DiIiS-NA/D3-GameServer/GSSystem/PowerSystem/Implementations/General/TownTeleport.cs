@@ -22,7 +22,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			var world = World.Game.StartingWorld;
 			if (World.Game.IsChallengeRift)
 			{
-				// Out of a Challenge Rift: back beside the obelisk, to start again. The hub has no town portal.
 				if (world == World) yield break;
 				((Player)User).InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(MessageSystem.Opcodes.LoadingWarping));
 				User.ChangeWorld(world, World.Game.StartPosition);
@@ -30,12 +29,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 			var proximity = new RectangleF(User.Position.X - 1f, User.Position.Y - 1f, 2f, 2f);
 			var scenes = World.QuadTree.Query<Scene>(proximity);
-			var scene = scenes[0]; // Parent scene /fasbat
+			var scene = scenes[0];
 			int levelArea = scene.Specification.SNOLevelAreas[0];
 			((HearthPortal)World.Game.GetHearthPortal()).ReturnWorld = World.SNO;
 			((HearthPortal)World.Game.GetHearthPortal()).ReturnPosition = User.Position;
 
-			// Leaving a Set Dungeon is for good: the portal leads back to where its totem stands.
 			if (User is Player player && GameSystem.SetDungeonRun.In(World)?.HomeOf(player) is { } home)
 			{
 				((HearthPortal)World.Game.GetHearthPortal()).ReturnWorld = home.World;
@@ -64,23 +62,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			var town_proximity = new RectangleF(User.Position.X - 1f, User.Position.Y - 1f, 2f, 2f);
 			var town_scenes = User.World.QuadTree.Query<Scene>(town_proximity);
-			var town_scene = town_scenes[0]; // Parent scene /fasbat
+			var town_scene = town_scenes[0];
 
-			if (town_scenes.Count == 2) // What if it's a subscene?
+			if (town_scenes.Count == 2)
 			{
 				if (town_scenes[1].ParentChunkID != 0xFFFFFFFF)
 					town_scene = town_scenes[1];
 			}
 
 			var town_levelArea = town_scene.Specification.SNOLevelAreas[0];
-			if (User.World.Game.QuestProgress.QuestTriggers.ContainsKey(town_levelArea)) //EnterLevelArea
+			if (User.World.Game.QuestProgress.QuestTriggers.ContainsKey(town_levelArea))
 			{
 				var trigger = User.World.Game.QuestProgress.QuestTriggers[town_levelArea];
 				if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 				{
 					try
 					{
-						trigger.QuestEvent.Execute(User.World); // launch a questEvent
+						trigger.QuestEvent.Execute(User.World);
 					}
 					catch (Exception e)
 					{
@@ -94,8 +92,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		public override float GetActionSpeed()
 		{
-			// for some reason the formula for _Instant.pow does not multiply by 1.1 even though it should
-			// manually scale melee speed
 			return base.GetActionSpeed() * 10f;
 		}
 	}

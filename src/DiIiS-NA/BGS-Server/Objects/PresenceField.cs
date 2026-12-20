@@ -169,7 +169,7 @@ namespace DiIiS_NA.LoginServer.Objects
 		}
 	}
 
-	public class ByteStringPresenceField<T> : PresenceField<T>, IPresenceField where T : IMessageLite<T> //Used IMessageLite to get ToByteString(), might need refactoring later
+	public class ByteStringPresenceField<T> : PresenceField<T>, IPresenceField where T : IMessageLite<T>
 	{
 		public ByteStringPresenceField(FieldKeyHelper.Program Program, FieldKeyHelper.OriginatingClass OriginatingClass, uint FieldNumber, uint Index, T defaultValue = default(T))
 			: base(Program, OriginatingClass, FieldNumber, Index, defaultValue)

@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class GBHandle
     {
-        public int Type; // Probably.
+        public int Type;
         public int GBID;
 
         public void Parse(GameBitBuffer buffer)

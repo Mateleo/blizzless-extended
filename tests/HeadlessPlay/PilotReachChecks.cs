@@ -12,12 +12,6 @@ using DiIiS_NA.REST;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The pilot endpoint's reach=1 on every rift tileset: monsters come ordered by walking distance over the navmesh,
-/// each walk is at least the straight line, the nearest one has a route, a bot walks to it, and a monster placed
-/// where no walk gets (outside the navmesh) is reported unreachable instead of being the next target. Every tile of
-/// the layout with walkable ground is walked to from the start (#189).
-/// </summary>
 internal static class PilotReachChecks
 {
     static readonly WorldSno[] Maps =
@@ -33,7 +27,6 @@ internal static class PilotReachChecks
     static JsonElement Pilot(Bot bot, string query) =>
         JsonDocument.Parse(PilotDebug.Handle($"{PilotDebug.Route}?name={bot.Name}&{query}")).RootElement;
 
-    /// <summary>A spot inside the world's scenes with no walkable cell within <paramref name="clear"/> of it.</summary>
     static Vector3D Unwalkable(World world, Vector3D from, float clear)
     {
         bool Walk(float x, float y) => world.CheckLocationForFlag(new Vector3D(x, y, 0), NavCellFlags.AllowWalk);
@@ -54,11 +47,6 @@ internal static class PilotReachChecks
         return null;
     }
 
-    /// <summary>
-    /// Top-level tiles of the world's layout that have walkable ground but none a walk from the flood's start reaches:
-    /// hexmaze edges used to grow branches from their closed side, so each such floor had tiles (and monsters, often
-    /// the exit) cut off (#189).
-    /// </summary>
     static string[] CutOffTiles(World world, Dictionary<(int X, int Y), int> flood)
     {
         var cut = new List<string>();
@@ -94,7 +82,7 @@ internal static class PilotReachChecks
                 continue;
             }
             var world = s.Game.GetWorld(first);
-            s.WaitUntil(() => s.Game.ActiveNephalemPortal, TimeSpan.FromSeconds(20)); // the portal opens 3.5 s later
+            s.WaitUntil(() => s.Game.ActiveNephalemPortal, TimeSpan.FromSeconds(20));
             lock (UpdateLock.GetValue(s.Game)!)
                 bot.Player.ChangeWorld(world, world.GetStartingPointById(Player.RiftEntryPoint(world)));
             s.WaitUntil(() => bot.Player.World == world && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
@@ -140,19 +128,15 @@ internal static class PilotReachChecks
             ok &= Scenarios.Expect(shortcut.Length == 0, $"{first}: no walk is shorter than the straight line ({shortcut.Length})");
             if (monsters.Length == 0 || Pd(monsters[0]) == null) continue;
 
-            // The nearest by walk (25 or more away) has a route, and the bot gets there along the navmesh
-            // (one standing next to the hero would put the hero inside the blocked ring below)
             var target = monsters.FirstOrDefault(m => Pd(m) is > 25f);
             if (target.ValueKind != JsonValueKind.Object) target = monsters[0];
             var id = target.GetProperty("id").GetUInt32();
             var route = Pilot(bot, $"actor={id}&near=8");
             ok &= Scenarios.Expect(route.GetProperty("path").ValueKind == JsonValueKind.Array,
                 $"{first}: a route leads to the nearest monster by walk ({target.GetProperty("sno")}, {Pd(target)} walk, {target.GetProperty("d")} straight)");
-            // A spot the script reports it can't pass (block=X:Y:R) is walked around: a ring around the monster cuts it off
             var block = $"{target.GetProperty("x").GetSingle().ToString(System.Globalization.CultureInfo.InvariantCulture)}:" +
                         $"{target.GetProperty("y").GetSingle().ToString(System.Globalization.CultureInfo.InvariantCulture)}:10";
             var blocked = Pilot(bot, $"mr=5000&reach=1&block={block}");
-            // (unreachable monsters come after the 25 listed: count them)
             var stillListed = blocked.GetProperty("monsters").EnumerateArray().Any(m => m.GetProperty("id").GetUInt32() == id && Pd(m) != null);
             var cutOff = blocked.GetProperty("reach").GetProperty("unreachable").GetInt32() - unreachable;
             ok &= Scenarios.Expect(!stillListed && cutOff >= 1 &&
@@ -164,13 +148,11 @@ internal static class PilotReachChecks
                 ok &= Scenarios.Expect(walked, $"{first}: bot walked to it ({why ?? "ok"})");
             }
 
-            // A monster where no walk gets is listed as unreachable
             var spot = Unwalkable(world, bot.Player.Position, 10f);
             if (!Scenarios.Expect(spot != null, $"{first}: found a spot off the navmesh")) { ok = false; continue; }
             Actor stray;
             lock (UpdateLock.GetValue(s.Game)!)
             {
-                // A spawn is moved onto walkable ground and its brain walks it about: put it back and keep it there
                 stray = world.SpawnMonster(ActorSno._zombieskinny_a, spot);
                 (stray as Living)?.Brain?.Kill();
                 if (stray != null) stray.Position = spot;

@@ -6,7 +6,6 @@ using HeadlessPlay;
 var options = Options.Parse(args);
 if (options == null) return 2;
 
-// Must run before any Blizzless type is touched: its static configs read these files once.
 HostSetup.WriteRuntimeConfig(options);
 
 return Runner.Run(options);

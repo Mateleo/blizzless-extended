@@ -9,14 +9,13 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
     public class LearnedLore
     {
         public int Count;
-        // MaxLength = 520
-        
-        public int /* sno */[] m_snoLoreLearned;
+
+        public int [] m_snoLoreLearned;
 
         public void Parse(GameBitBuffer buffer)
         {
             Count = buffer.ReadInt(32);
-            m_snoLoreLearned = new int /* sno */[512];
+            m_snoLoreLearned = new int [512];
             for (int i = 0; i < m_snoLoreLearned.Length; i++)
                 m_snoLoreLearned[i] = buffer.ReadInt(32);
         }
@@ -54,7 +53,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

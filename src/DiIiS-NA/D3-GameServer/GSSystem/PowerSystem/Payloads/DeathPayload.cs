@@ -35,8 +35,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 {
 	public class DeathPayload : Payload
 	{
-		// The way out of a Greater Rift stands clear of Urshi, who stays where the guardian died: at 3 yards her
-		// figure covered the portal on screen and a click on it opened her window instead.
 		internal static Core.Types.Math.Vector3D RiftExitSpot(MapSystem.World world, Core.Types.Math.Vector3D guardian)
 		{
 			foreach (var distance in new[] { 12f, 9f, 6f })
@@ -53,7 +51,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 		static readonly Logger Logger = LogManager.CreateLogger();
 		public DamageType DeathDamageType;
-		public bool LootAndExp; //HACK: As we currently just give out random exp and loot, this is in to prevent giving this out for mobs that shouldn't give it.
+		public bool LootAndExp;
 
 		public bool Successful = false;
 		public bool AutomaticHitEffects = true;
@@ -79,7 +77,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			if (Target is Player playerTarget)
 			{
-				if (playerTarget.SkillSet.HasPassive(218501) && playerTarget.World.BuffManager.GetFirstBuff<SpiritVesselCooldownBuff>(playerTarget) == null) //SpiritWessel (wd)
+				if (playerTarget.SkillSet.HasPassive(218501) && playerTarget.World.BuffManager.GetFirstBuff<SpiritVesselCooldownBuff>(playerTarget) == null)
 				{
 					playerTarget.Attributes[GameAttributes.Hitpoints_Cur] = playerTarget.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.15f;
 					playerTarget.Attributes.BroadcastChangedIfRevealed();
@@ -87,7 +85,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					playerTarget.World.BuffManager.AddBuff(playerTarget, playerTarget, new SpiritVesselCooldownBuff());
 					return;
 				}
-				if (playerTarget.SkillSet.HasPassive(156484) && playerTarget.World.BuffManager.GetFirstBuff<NearDeathExperienceCooldownBuff>(playerTarget) == null) //NearDeathExperience (monk)
+				if (playerTarget.SkillSet.HasPassive(156484) && playerTarget.World.BuffManager.GetFirstBuff<NearDeathExperienceCooldownBuff>(playerTarget) == null)
 				{
 					playerTarget.Attributes[GameAttributes.Hitpoints_Cur] = playerTarget.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.35f;
 					playerTarget.Attributes[GameAttributes.Resource_Cur, 3] = playerTarget.Attributes[GameAttributes.Resource_Max_Total, 3] * 0.35f;
@@ -124,7 +122,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				Target.Attributes.BroadcastChangedIfRevealed();
 			}
 
-			if (new System.Diagnostics.StackTrace().FrameCount > 35) // some arbitrary limit
+			if (new System.Diagnostics.StackTrace().FrameCount > 35)
 			{
 				Logger.Error("StackOverflowException prevented!: {0}", System.Environment.StackTrace);
 				return;
@@ -132,7 +130,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			if (Target is NecromancerSkeleton_A { Master: Player masterPlr } skeletonA)
 			{
-				//(this.Target as NecromancerSkeleton_A).Master+
 				masterPlr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Pet.PetDetachMessage()
 				{
 					PetId = skeletonA.DynamicID(skeletonA.Master as Player)
@@ -152,7 +149,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			if (Target is Player user)
 			{
-				if (user.SkillSet.HasPassive(208779)) //Grenadier (DH)
+				if (user.SkillSet.HasPassive(208779))
 				{
 					user.World.PowerManager.RunPower(user, 208779);
 				}
@@ -163,13 +160,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				return;
 			}
 
-			if (Context?.User is Player plr) //Hitpoints_On_Kill
+			if (Context?.User is Player plr)
 				if (plr.Attributes[GameAttributes.Hitpoints_On_Kill] > 0)
 					plr.AddHP(plr.Attributes[GameAttributes.Hitpoints_On_Kill]);
 
 			GameSystem.SetDungeonRun.OnDeath(Target, Context);
 
-			// HACK: add to hackish list thats used to defer deleting actor and filter it from powers targetting
 			if (!(Target is Boss))
 				Target.World.PowerManager.AddDeletingActor(Target);
 
@@ -206,7 +202,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				LootAndExp = false;
 			}
 
-			// An Illusionist copy grants nothing: no loot, experience, elite kill, key, quest or rift progress.
 			var illusion = Target is Monster { IsIllusion: true };
 			if (illusion)
 				LootAndExp = false;
@@ -219,7 +214,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					LootAndExp = false;
 			}
 
-			// send this death payload to buffs
 			Target.World.BuffManager.SendTargetPayload(Target, this);
 
 			if (Context?.User != null)
@@ -236,25 +230,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				ActorID = Target.DynamicID(plr)
 			}, Target);
 
-			// special death animation
 			switch (Target.SNO)
 			{
-				//Йондар
 				case ActorSno._adventurer_d_templarintrounique:
-				//Темные жрецы
 				case ActorSno._triunevessel_event31:
-				//Падшие
 				case ActorSno._fallengrunt_a:
 					Target.PlayAnimation(11, AnimationSno.triunesummoner_death_02_persistentblood, 1f);
 					break;
-				//Разнощик чумы
 				case ActorSno._fleshpitflyer_b:
-				//Пчелы
 				case ActorSno._sandwasp_a:
 				case ActorSno._fleshpitflyer_leoric_inferno:
 					Target.PlayAnimation(11, AnimationSno.fleshpitflyer_death, 1f);
 					break;
-				//X1_LR_Boss_Angel_Corrupt_A
 				case ActorSno._x1_lr_boss_angel_corrupt_a:
 					Target.PlayAnimation(11, AnimationSno.angel_corrupt_death_01, 1f);
 					break;
@@ -275,8 +262,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				ActorID = Target.DynamicID(plr),
 			}, Target);
 
-
-			// remove all buffs and running powers before deleting actor
 			Target.World.BuffManager.RemoveAllBuffs(Target);
 			Target.World.PowerManager.CancelAllPowers(Target);
 
@@ -351,21 +336,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					plr2.BuffStreakKill += 1;
 					if (plr2.BuffStreakKill == 10 || plr2.BuffStreakKill == 20)
 					{
-						//(this.Context.User as Player).Attributes[_Buff_Icon_End_TickN, PowerSNO]
 					}
 				}
 
-
-			// The hellrift corruption is the one that opens the rift to Hell; the others only may (#80).
-			if (Target.SNO is ActorSno._a4dun_garden_corruption_monster or ActorSno._a4dun_garden_corruption_hellrift_monster) //Gardens of Hope
+			if (Target.SNO is ActorSno._a4dun_garden_corruption_monster or ActorSno._a4dun_garden_corruption_hellrift_monster)
 			{
-				//Garden of Hope
 				if (Target.World.SNO == WorldSno.a4dun_garden_of_hope_01)
 				{
-					//Check if there are portals
 					var portalToHell =
 						Target.World.GetActorsBySNO(ActorSno
-							._a4_heaven_gardens_hellportal); //{[Actor] [Type: Gizmo] SNOId:224890 DynamicId: 280 Position: x:696,681 y:695,4387 z:0,2636871 Name: a4_Heaven_Gardens_HellPortal}
+							._a4_heaven_gardens_hellportal);
 					if (portalToHell.Count == 0)
 					{
 						var corruptions = Target.World.GetActorsBySNO(ActorSno._a4dun_garden_corruption_monster);
@@ -390,13 +370,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						}
 					}
 				}
-				//Second floor of the gardens of hope
 				else if (Target.World.SNO == WorldSno.a4dun_garden_of_hope_random)
 				{
-					//Check if there are portals
 					var portalToHell =
 						Target.World.GetActorsBySNO(ActorSno
-							._a4_heaven_gardens_hellportal); //{[Actor] [Type: Gizmo] SNOId:224890 DynamicId: 280 Position: x:696,681 y:695,4387 z:0,2636871 Name: a4_Heaven_Gardens_HellPortal}
+							._a4_heaven_gardens_hellportal);
 					if (portalToHell.Count == 0)
 					{
 						var corruptions = Target.World.GetActorsBySNO(ActorSno._a4dun_garden_corruption_monster);
@@ -425,7 +403,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 			}
 
-			// Spawn Random item and give exp for each player in range
 			List<Player> players = Target.GetPlayersInRange(100f);
 			foreach (Player rangedPlayer in players)
 			{
@@ -443,9 +420,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				grantedExp = (int)(grantedExp * (rangedPlayer.Attributes[GameAttributes.Experience_Bonus_Percent] + 1));
 				grantedExp += (int)rangedPlayer.Attributes[GameAttributes.Experience_Bonus];
 
-
-
-				// A Challenge Rift gives no experience.
 				if (LootAndExp && !rangedPlayer.World.Game.IsChallengeRift)
 				{
 					grantedExp = (int)(grantedExp * rangedPlayer.World.Game.XpModifier);
@@ -459,7 +433,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					rangedPlayer.KilledElitesTempCount++;
 				}
 
-				//achievements here
 				if (Target is Monster monster)
 				{
 					if (rangedPlayer.Toon.Class == ToonClass.DemonHunter)
@@ -529,7 +502,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 
 				if (rangedPlayer.SkillSet.HasPassive(218191) && PowerMath.Distance2D(rangedPlayer.Position, Target.Position) <=
-				    20f + rangedPlayer.Attributes[GameAttributes.Gold_PickUp_Radius]) //GraveInjustice (WD)
+				    20f + rangedPlayer.Attributes[GameAttributes.Gold_PickUp_Radius])
 				{
 					rangedPlayer.AddHP(rangedPlayer.Attributes[GameAttributes.Hitpoints_Max_Total] / 100f);
 					rangedPlayer.GeneratePrimaryResource(rangedPlayer.Attributes[GameAttributes.Resource_Max_Total, 0] / 100f);
@@ -538,7 +511,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 
 				if (rangedPlayer.SkillSet.HasPassive(357218) &&
-				    PowerMath.Distance2D(rangedPlayer.Position, Target.Position) <= 15f) //Fervor (Crusader)
+				    PowerMath.Distance2D(rangedPlayer.Position, Target.Position) <= 15f)
 				{
 					rangedPlayer.World.BuffManager.AddBuff(rangedPlayer, rangedPlayer, new FervorBuff());
 				}
@@ -553,9 +526,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					Context.User.AddHP(Context.User.Attributes[GameAttributes.Hitpoints_On_Kill_Total] * 2f);
 				}
 
-
 				if (Target.World.BuffManager
-				    .HasBuff<CrusaderJudgment.JudgedDebuffRooted>(Target)) //Crusader -> Judgment -> Conversion
+				    .HasBuff<CrusaderJudgment.JudgedDebuffRooted>(Target))
 					if (Target.World.BuffManager.GetFirstBuff<CrusaderJudgment.JudgedDebuffRooted>(Target).conversion)
 						if (FastRandom.Instance.Next() < 0.2f)
 						{
@@ -577,7 +549,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (rangedPlayer.SkillSet.HasPassive(208571) &&
 				    PowerMath.Distance2D(rangedPlayer.Position, Target.Position) <=
 				    12f + rangedPlayer.Attributes[GameAttributes.Gold_PickUp_Radius] &&
-				    FastRandom.Instance.Next(100) < 5) //CircleOfLife (WD)
+				    FastRandom.Instance.Next(100) < 5)
 				{
 					var dog = new ZombieDog(rangedPlayer.World, rangedPlayer, 0);
 					dog.Brain.DeActivate();
@@ -596,12 +568,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					});
 				}
 
-				if (rangedPlayer.SkillSet.HasPassive(341344)) //Dominance (Wiz)
+				if (rangedPlayer.SkillSet.HasPassive(341344))
 				{
 					rangedPlayer.World.BuffManager.AddBuff(rangedPlayer, rangedPlayer, new DominanceBuff());
 				}
 
-				if (rangedPlayer.SkillSet.HasPassive(296572)) //Rampage (Burb)
+				if (rangedPlayer.SkillSet.HasPassive(296572))
 				{
 					rangedPlayer.World.BuffManager.AddBuff(rangedPlayer, rangedPlayer, new RampageBuff());
 				}
@@ -615,18 +587,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				$"$[green3_1]${Context?.User?.GetType().Name}$[/]$ killed monster, id: $[red]${{0}}$[/]$, level $[red]${{1}}$[/]$",
 				Target.SNO, Target.Attributes[GameAttributes.Level]);
 
-
 			(Target as Living)?.OnKilled?.Invoke();
 
-			//handling quest triggers
 			if (illusion)
 			{
-				// A copy never counts toward a quest.
 			}
 			else if (Target.World.Game.QuestProgress.QuestTriggers.TryGetValue((int)Target.SNO, out var questTrigger) &&
 			    questTrigger.World is { } triggerWorld && triggerWorld != Target.World.SNO)
 			{
-				// A kill trigger tied to one world (Belial's snakemen, #100): the same monster elsewhere doesn't count.
 			}
 			else if (Target.World.Game.QuestProgress.QuestTriggers.ContainsKey((int)Target.SNO))
 			{
@@ -635,7 +603,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				{
 					Target.World.Game.QuestProgress.UpdateCounter((int)Target.SNO);
 					if (trigger.Count == Target.World.Game.QuestProgress.QuestTriggers[(int)Target.SNO].Counter)
-						trigger.QuestEvent.Execute(Target.World); // launch a questEvent
+						trigger.QuestEvent.Execute(Target.World);
 				}
 				else if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.MonsterFromGroup)
 				{
@@ -649,7 +617,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				{
 					Target.World.Game.SideQuestProgress.UpdateSideCounter((int)Target.SNO);
 					if (trigger.Count == Target.World.Game.SideQuestProgress.QuestTriggers[(int)Target.SNO].Counter)
-						trigger.QuestEvent.Execute(Target.World); // launch a questEvent
+						trigger.QuestEvent.Execute(Target.World);
 				}
 			}
 
@@ -658,15 +626,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (!illusion)
 				foreach (var bounty in Target.World.Game.QuestManager.Bounties)
 				{
-					// An actor outside every scene (a rift's endless spawner) has no level area of its own.
 					if (Target.OriginalLevelArea == -1 && Target.CurrentScene is { } scene)
 						Target.OriginalLevelArea = scene.Specification.SNOLevelAreas[0];
 					bounty.CheckKill((int)Target.SNO, Target.OriginalLevelArea, Target.World.SNO);
 				}
 
-			//Nephalem Rift
-			// Either floor of the rift: the second floor's scenes are level area 288684, whose kills never counted, so a
-			// first floor short of monsters left the guardian unreachable.
 			if (!illusion && (Target.World.SNO == Target.World.Game.WorldOfPortalNephalem ||
 			     Target.World.SNO == Target.World.Game.WorldOfPortalNephalemSec) &&
 			    Target.World.Game.ActiveNephalemTimer && Target.World.Game.ActiveNephalemKilledMobs == false)
@@ -674,17 +638,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				Target.World.Game.ActiveNephalemProgress +=
 					GameModsConfig.Instance.NephalemRift.ProgressMultiplier * (Target.Quality + 1) *
 					(Target.World.Game.ChallengeRun?.ProgressScale ?? 1f);
-				// The killer, else whoever is in this rift: the leader (player index 0) may be waiting in town or gone.
 				var master = Context?.User as Player is { } killer && killer.World == Target.World
 					? killer
 					: Target.World.Players.Values.OrderBy(p => MovementHelpers.GetDistance(p.Position, Target.Position)).FirstOrDefault()
 					  ?? Target.World.Game.Players.Values.FirstOrDefault();
-				// Greater Rifts have one floor, ordinary rifts two. On the final floor, once it has no monster left, the rift has nothing more to kill and
-				// the guardian comes (live rifts always have more ahead), even if part of floor 1 was skipped.
 				var game = Target.World.Game;
 				if (game.InGreaterRift(Target.World) || Target.World.SNO == game.WorldOfPortalNephalemSec)
 				{
-					// Traps (the corrupted spire's spike traps) and event triggers are monsters nobody kills: they don't count
 					var ahead = Target.World.Monsters.Any(m => m != Target && !m.Dead && m.Visible && !m.Hidden &&
 						!m.Attributes[GameAttributes.God] && !m.Attributes[GameAttributes.Untargetable] &&
 						!m.SNO.ToString().Contains("_trap") && !m.SNO.ToString().Contains("trigger"));
@@ -702,14 +662,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					});
 				}
 
-				// once for the party, beside whoever finished it in this rift (was: at the leader's position, even
-				// from town, and never when the leader had left)
 				if (GameSystem.Rifts.ProgressFull(game))
 					GameSystem.Rifts.SummonGuardian(Target.World, master?.World == Target.World ? master.Position : Target.Position);
 
 				if (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance))
 				{
-					//spawn spheres for mining indicator
 					var orbs = Target.Quality + 1;
 					if (Target.Quality > 1 && master != null && AltarOfRites.Has(master, AltarOfRites.MoreOrbs)) orbs++;
 					for (int i = 0; i < orbs; i++)
@@ -725,14 +682,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 			}
 
-			//Nephalem Rift Boss Killed
 			if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss] && Target.World.Game.IsChallengeRift)
 				GameSystem.ChallengeRifts.OnGuardianKilled(Target);
 			else if (Target.Attributes[GameAttributes.Is_Loot_Run_Boss])
 			{
 				Target.World.Game.ActiveNephalemKilledBoss = true;
-				// A Greater Rift's clock, Urshi and the way out belong to the rift, not to each player: with two players
-				// the second pass met the stopped timer (NullReferenceException) and spawned a second Urshi and portal.
 				var game = Target.World.Game;
 				if (game.NephalemGreater && game.TiredRiftTimer != null)
 				{
@@ -746,9 +700,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				{
 					if (game.GreaterRiftTimed) Target.World.SpawnMonster(ActorSno._p1_lr_tieredrift_nephalem, Target.Position);
 					TagMap newTagMap = new TagMap();
-					newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, 332336, 0)); //World
-					newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 332339, 0)); //Zone
-					newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, 24, 0)); //Entry-Point
+					newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, 332336, 0));
+					newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 332339, 0));
+					newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, 24, 0));
 					var portal = new Portal(Target.World, ActorSno._x1_openworld_lootrunportal, newTagMap);
 					portal.EnterWorld(RiftExitSpot(Target.World, Target.Position));
 				}
@@ -833,11 +787,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							WeatherIntensityOverrideEnd = 0
 						}
 					});
-					//StartConversation(this.Target.World, 340878);
 					var hubWorld = this.Target.World.Game.GetWorld(WorldSno.x1_tristram_adventure_mode_hub);
 					var orek = hubWorld.GetActorBySNO(ActorSno._x1_lr_nephalem) as InteractiveNPC;
 					orek.OfferConversation(340878, force: true);
-					// Unique spawn
 					var shards = game.NephalemGreater ? (int)Math.Round(20 * (1 + game.GreaterRiftRow.ShardMod)) : RandomHelper.Next(10, 30);
 					Target.World.SpawnBloodShards(Target, plr3, shards);
 					Target.World.SpawnGold(Target, plr3);
@@ -852,10 +804,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 			}
 
-			// Greater Rift trash grants XP and progress, but only the guardian drops loot; a Challenge Rift drops none.
 			if (Context != null && !illusion && !Target.World.Game.InGreaterRift(Target.World))
 			{
-				// Keys: not from a monster that has no loot, such as a Set Dungeon's (#185).
 				if (LootAndExp && Context.User is Player && Target.World.Game.MonsterLevel >= 70 &&
 				    Context.User.Attributes[GameAttributes.Level] == 70)
 				{
@@ -907,7 +857,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							if (FastRandom.Instance.Next(1, 100) < 10)
 								Target.World.SpawnHealthGlobe(Target, player, Target.Position);
 
-							int chance = 2; //Crusader -> Laws of Valor -> Answered Prayer
+							int chance = 2;
 							if (player.World.BuffManager.HasBuff<CrusaderLawsOfValor.LawsApsBuff>(player))
 								if (player.World.BuffManager.GetFirstBuff<CrusaderLawsOfValor.LawsApsBuff>(player)
 								    .Glory)
@@ -916,7 +866,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								Target.World.SpawnPowerGlobe(Target, player, Target.Position);
 						}
 
-						//loot spawning
 						foreach (var lootSpawnPlayer in Target.GetPlayersInRange(100))
 						{
 							if (FastRandom.Instance.NextDouble() < 0.45)
@@ -929,7 +878,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								Target.World.SpawnRandomPotion(Target, lootSpawnPlayer);
 							if (FastRandom.Instance.NextDouble() < 0.04)
 								Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
-							//Logger.Debug("seed: {0}", seed);
 							var dropRates = Target.World.Game.IsSeasoned
 								? LootManager.GetSeasonalDropRates((int)Target.Quality,
 									Target.Attributes[GameAttributes.Level])
@@ -938,12 +886,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							float seed = (float)FastRandom.Instance.NextDouble();
 							foreach (float rate in dropRates)
 							{
-								// if seed is less than the drop rate, drop the item
 								if (seed < rate * (1f
 								                   + lootSpawnPlayer.Attributes[GameAttributes.Magic_Find])
 								                * GameModsConfig.Instance.Rate.Drop)
 								{
-									//Logger.Debug("rate: {0}", rate);
 									var lootQuality = Target.World.Game.IsHardcore
 										? LootManager.GetSeasonalLootQuality((int)Target.Quality,
 											Target.World.Game.Difficulty)
@@ -981,16 +927,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							{
 								switch (Target.SNO)
 								{
-									case ActorSno._despair: //Rakanot
+									case ActorSno._despair:
 										lootSpawnPlayer.GrantCriteria(74987254022737);
 										break;
-									case ActorSno._skeletonking: //Skillet King
+									case ActorSno._skeletonking:
 										lootSpawnPlayer.GrantCriteria(74987252582955);
 										break;
-									case ActorSno._siegebreakerdemon: //Siegebreaker - Make your choice
+									case ActorSno._siegebreakerdemon:
 										lootSpawnPlayer.GrantCriteria(74987246511881);
 										break;
-									case ActorSno._x1_adria_boss: //Adria - I become a star
+									case ActorSno._x1_adria_boss:
 										lootSpawnPlayer.GrantCriteria(74987252384014);
 										break;
 								}
@@ -998,10 +944,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 							if ((int)Target.Quality >= 4)
 							{
-								if (Target.SNO == ActorSno._lacunifemale_c_unique) //Chiltara
+								if (Target.SNO == ActorSno._lacunifemale_c_unique)
 									if ((float)FastRandom.Instance.NextDouble() < 0.5f)
 										Target.World.SpawnItem(Target, lootSpawnPlayer, -799974399);
-								if (Target.SNO == ActorSno._bigred_izual) //Izual
+								if (Target.SNO == ActorSno._bigred_izual)
 									if ((float)FastRandom.Instance.NextDouble() < 0.2f)
 									{
 										switch (Target.World.Game.Difficulty)
@@ -1068,94 +1014,88 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			bool isCoop = Target.World.Game.Players.Count > 1;
 			bool isHardcore = Target.World.Game.IsHardcore;
 			bool isSeasoned = Target.World.Game.IsSeasoned;
-			//114917
-
-			// if (Target.Quality is 7 or 2 or 4)
-			// {
-			//
-			// }
 
 			if (Target is not Boss) return;
 
 			foreach (Player rangedPlayer in players)
 				switch (Target.SNO)
 				{
-					case ActorSno._skeletonking: //Leoric
-						if (Context.PowerSNO == 93885) //weapon throw
+					case ActorSno._skeletonking:
+						if (Context.PowerSNO == 93885)
 							rangedPlayer.GrantAchievement(74987243307050);
 						if (isCoop) rangedPlayer.GrantAchievement(74987252301189);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987243307489 : (ulong)74987249381288);
 						break;
-					case ActorSno._butcher: //Butcher
-						if (Context.PowerSNO == 93885) //weapon throw
+					case ActorSno._butcher:
+						if (Context.PowerSNO == 93885)
 							rangedPlayer.GrantAchievement(74987243307050);
-						if (Context.PowerSNO == 71548) //spectral blade
+						if (Context.PowerSNO == 71548)
 							rangedPlayer.GrantCriteria(74987243307946);
 						if (isCoop) rangedPlayer.GrantAchievement(74987252696819);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987254551339 : (ulong)74987258164419);
 						rangedPlayer.SetProgress(1, Target.World.Game.Difficulty);
 						break;
-					case ActorSno._maghda: //Maghda
-						if (Context.PowerSNO == 93885) //weapon throw
+					case ActorSno._maghda:
+						if (Context.PowerSNO == 93885)
 							rangedPlayer.GrantAchievement(74987243307050);
 						if (isCoop) rangedPlayer.GrantAchievement(74987255855515);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987243307507 : (ulong)74987246434969);
 						break;
-					case ActorSno._zoltunkulle: //Zoltun Kulle
+					case ActorSno._zoltunkulle:
 						if (isCoop) rangedPlayer.GrantAchievement(74987246137208);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987243307509 : (ulong)74987252195665);
 						break;
-					case ActorSno._belial: //Belial (big)
-						if (Context.PowerSNO == 93885) //weapon throw
+					case ActorSno._belial:
+						if (Context.PowerSNO == 93885)
 							rangedPlayer.GrantAchievement(74987243307050);
-						if (Context.PowerSNO == 71548) //spectral blade
+						if (Context.PowerSNO == 71548)
 							rangedPlayer.GrantCriteria(74987243310916);
 						if (isCoop) rangedPlayer.GrantAchievement(74987256826382);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987244906887 : (ulong)74987244645044);
 						rangedPlayer.SetProgress(2, Target.World.Game.Difficulty);
 						break;
-					case ActorSno._gluttony: //Gluttony
+					case ActorSno._gluttony:
 						if (isCoop) rangedPlayer.GrantAchievement(74987249112946);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987243307519 : (ulong)74987259418615);
 						break;
-					case ActorSno._siegebreakerdemon: //Siegebreaker
-						if (Context.PowerSNO == 93885) //weapon throw
+					case ActorSno._siegebreakerdemon:
+						if (Context.PowerSNO == 93885)
 							rangedPlayer.GrantAchievement(74987243307050);
 						if (isCoop) rangedPlayer.GrantAchievement(74987253664242);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987243307521 : (ulong)74987248255991);
 						break;
-					case ActorSno._mistressofpain: //Cydaea
-						if (Context.PowerSNO == 93885) //weapon throw
+					case ActorSno._mistressofpain:
+						if (Context.PowerSNO == 93885)
 							rangedPlayer.GrantAchievement(74987243307050);
 						if (isCoop) rangedPlayer.GrantAchievement(74987257890442);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987243307523 : (ulong)74987254675042);
 						break;
-					case ActorSno._azmodan: //Azmodan
-						if (Context.PowerSNO == 93885) //weapon throw
+					case ActorSno._azmodan:
+						if (Context.PowerSNO == 93885)
 							rangedPlayer.GrantAchievement(74987243307050);
-						if (Context.PowerSNO == 71548) //spectral blade
+						if (Context.PowerSNO == 71548)
 							rangedPlayer.GrantCriteria(74987243310915);
 						if (isCoop) rangedPlayer.GrantAchievement(74987247100576);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987251893684 : (ulong)74987247855713);
 						rangedPlayer.SetProgress(3, Target.World.Game.Difficulty);
 						break;
-					case ActorSno._terrordemon_a_unique_1000monster: //Iskatu
+					case ActorSno._terrordemon_a_unique_1000monster:
 						if (isCoop) rangedPlayer.GrantAchievement(74987255392558);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987248632930 : (ulong)74987246017001);
 						break;
-					case ActorSno._despair: //Rakanoth
-						if (Context.PowerSNO == 93885) //weapon throw
+					case ActorSno._despair:
+						if (Context.PowerSNO == 93885)
 							rangedPlayer.GrantAchievement(74987243307050);
 						if (isCoop) rangedPlayer.GrantAchievement(74987248781143);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987243307533 : (ulong)74987256508058);
 						break;
-					case ActorSno._bigred_izual: //Izual
+					case ActorSno._bigred_izual:
 						if (isCoop) rangedPlayer.GrantAchievement(74987254969009);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987247989681 : (ulong)74987244988685);
 						if (isSeasoned) rangedPlayer.GrantCriteria(74987249642121);
 						break;
-					case ActorSno._diablo: //Diablo
-						if (Context.PowerSNO == 93885) //weapon throw
+					case ActorSno._diablo:
+						if (Context.PowerSNO == 93885)
 							rangedPlayer.GrantAchievement(74987243307050);
 						if (isCoop) rangedPlayer.GrantAchievement(74987250386944);
 						rangedPlayer.GrantAchievement(isHardcore ? (ulong)74987250070969 : (ulong)74987248188984);
@@ -1176,11 +1116,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 		private void DoPlayerDeath()
 		{
-			//death implementation
 			Player player = (Player)Target;
 			if (player.World.Game.InGreaterRift(player.World) && player.World.Game.TiredRiftTimer != null)
 				player.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count]++;
-			// A Greater Rift greys every revive button without a corpse charge (#157); keep one even if none are configured.
 			if (player.World.Game.InGreaterRift(player.World) && player.Attributes[GameAttributes.Corpse_Resurrection_Charges] < 1)
 				player.Attributes[GameAttributes.Corpse_Resurrection_Charges] = 1;
 			if (Math.Abs(player.Attributes[GameAttributes.Item_Power_Passive, 248629] - 1) < Globals.FLOAT_TOLERANCE)
@@ -1189,22 +1127,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			Target.World.BuffManager.RemoveAllBuffs(Target, false);
 			Target.World.PowerManager.CancelAllPowers(Target);
 
-			//player.Dead = true;
 			var killer = Context?.User;
 			player.InGameClient.SendMessage(new VictimMessage()
 			{
-				PlayerVictimIndex = player.PlayerIndex, //player victim
+				PlayerVictimIndex = player.PlayerIndex,
 				KillerLevel = killer == null ? 0 : Math.Clamp(killer.Attributes[GameAttributes.Level], 0, 127),
-				KillerPlayerIndex = (killer is Player ? (killer as Player).PlayerIndex : -1),                                                                            //player killer(?)
-				KillerMonsterRarity = (killer == null || killer is Player ? 0 : (int)killer.Quality),            //quality of actorKiller
-				snoKillerActor = killer == null || killer is Player ? -1 : (int)killer.SNO,    //if player killer, then minion SnoId
-				KillerTeam = -1,                                                                            //player killer(?)
-				// The client names a rare killer from these GBIDs; -1 shows "!! MISSING RARE NAME!!".
+				KillerPlayerIndex = (killer is Player ? (killer as Player).PlayerIndex : -1),
+				KillerMonsterRarity = (killer == null || killer is Player ? 0 : (int)killer.Quality),
+				snoKillerActor = killer == null || killer is Player ? -1 : (int)killer.SNO,
+				KillerTeam = -1,
 				KillerRareNameGBIDs = killer is Rare rareKiller ? rareKiller.RareNameGbids : new[] { -1, -1 },
 				snoPowerDmgSource = -1
 			});
 
-			//player.PlayAnimation(11, this.Target.AnimationSet.TagMapAnimDefault[AnimationSetKeys.DeathDefault], 1f);
 			if (!player.World.Game.PvP)
 			{
 				Target.World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
@@ -1220,12 +1155,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (!player.World.Game.Players.Values.Any(p => p.Attributes[GameAttributes.TeamID] == player.Attributes[GameAttributes.TeamID] && !p.Dead))
 				player.World.Game.StartPvPRound();
 
-			/*if (player.World.Game.IsHardcore)
-			{
-				player.Toon.Flags = player.Toon.Flags | ToonFlags.Fallen;
-			} else
-			{*/
-			//spawning tomb
 			player.QueueDeath(true);
 			if (!player.World.IsPvP)
 			{
@@ -1236,7 +1165,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (player.World.Game.IsHardcore)
 				{
 					player.AddTimedAction(3f, (_) => player.Revive(player.CheckPointPosition));
-					// Save the fall (#162): ArchiveHardcore needs a dead hero, and the Hall of Fallen Heroes lists the archived ones.
 					var toon = player.Toon.DbToon;
 					lock (toon)
 					{
@@ -1247,7 +1175,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					DBSessions.SessionUpdate(toon);
 				}
 			}
-			//}
 		}
 
 		private AnimationSno FindBestDeathAnimationSNO()
@@ -1255,7 +1182,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (Context == null)
                 return AnimationSno._NONE;
 
-            // check if power has special death animation, and roll chance to use it
             TagKeyInt specialDeathTag = GetTagForSpecialDeath(Context.EvalTag(PowerKeys.SpecialDeathType));
             if (specialDeathTag != null)
             {
@@ -1268,25 +1194,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
                         return specialSNO;
                     }
                 }
-                // decided not to use special death or actor doesn't have it, just fall back to normal death anis
             }
 
             var sno = GetSNOFromTag(this.DeathDamageType.DeathAnimationTag);
             if (sno != AnimationSno._NONE)
                 return sno;
 
-            //if (this.Target.ActorSNO.Name.Contains("Spiderling")) return _GetSNOFromTag(new TagKeyInt(69764));
-
-            //Logger.Debug("monster animations:");
-            //foreach (var anim in this.Target.AnimationSet.TagMapAnimDefault)
-            //	Logger.Debug("animation: {0}", anim.ToString());
-
-            // load default ani if all else fails
             sno = GetSNOFromTag(AnimationSetKeys.DeathDefault);
             if (sno != AnimationSno._NONE)
                 return sno;
 
-            // some sets only list what differs from their parent, and die like it
             return Target.AnimationSet != null && Target.AnimationSet.Animations.TryGetValue(AnimationSetKeys.DeathDefault.ID, out var inherited)
                 ? inherited : AnimationSno._NONE;
         }
@@ -1308,7 +1225,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				4 => AnimationSetKeys.DeathDismember,
 				5 => AnimationSetKeys.DeathDecap,
 				6 => AnimationSetKeys.DeathAcid,
-				7 => AnimationSetKeys.DeathLava, // haven't seen lava used, but there's no other place for it
+				7 => AnimationSetKeys.DeathLava,
 				8 => AnimationSetKeys.DeathSpirit,
 				_ => null
 			};

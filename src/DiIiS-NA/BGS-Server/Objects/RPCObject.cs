@@ -22,11 +22,6 @@ namespace DiIiS_NA.LoginServer.Objects
 			this.Subscribers = new ConcurrentDictionary<BattleClient, byte>();
 		}
 
-		/// <summary>
-		/// Adds a client subscriber to object, which will eventually be notified whenever the object changes state.
-		/// </summary>
-		/// <param name="client">The client to add as a subscriber.</param>
-		/// <param name="remoteObjectId">The client's dynamic ID.</param>
 		public void AddSubscriber(BattleClient client, ulong remoteObjectId)
 		{
 			if (this.Subscribers.ContainsKey(client)) return;
@@ -128,8 +123,8 @@ namespace DiIiS_NA.LoginServer.Objects
 
 		private void Dispose(bool disposing)
 		{
-			if (this._disposed) return; 
-			if (disposing) { } 
+			if (this._disposed) return;
+			if (disposing) { }
 
 			RPCObjectManager.Release(this);
 			_disposed = true;

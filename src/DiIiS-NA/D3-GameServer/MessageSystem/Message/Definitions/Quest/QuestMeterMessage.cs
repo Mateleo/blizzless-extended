@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest
     [Message(Opcodes.QuestMeterMessage)]
     public class QuestMeterMessage : GameMessage
     {
-        public int /* sno */ snoQuest;
+        public int  snoQuest;
         public int annMeter;
         public float flMeter;
 
@@ -41,7 +41,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

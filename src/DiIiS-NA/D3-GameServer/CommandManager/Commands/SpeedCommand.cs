@@ -34,7 +34,7 @@ public class SpeedCommand : CommandGroup
         if (playerSpeed.FixedMap.Contains(FixedAttribute.Speed))
             playerSpeed.FixedMap.Remove(FixedAttribute.Speed);
 
-        if (speedValue <= baseSpeed) // Base Run Speed [Necrosummon]
+        if (speedValue <= baseSpeed)
         {
             playerSpeed[GameAttributes.Running_Rate] = baseSpeed;
             playerSpeed.BroadcastChangedIfRevealed();

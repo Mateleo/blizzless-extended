@@ -17,9 +17,6 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>
-		/// D3.GameMessage.GuildId encoded guild Id.
-		/// </summary>
 		public D3.GameMessage.GuildId GuildId { get; protected set; }
 
 		public ulong PersistentId { get; protected set; }
@@ -32,21 +29,14 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 			}
 		}
 
-		/// <summary>
-		/// Max number of members.
-		/// </summary>
 		public uint MaxMembers { get; set; }
 
-		/// <summary>
-		/// Name of the guild
-		/// </summary>
 		public string Name { get; set; }
 
 		public string FullName
 		{
 			get
 			{
-				//return this.IsClan ? string.Format("{0} [{1}]", this.Name, this.ParagonRatings.Values.ToList().OrderByDescending(x => x).Take(12).Sum()) : this.Name;
 				return this.Name;
 			}
 		}
@@ -63,9 +53,6 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 			}
 		}
 
-		/// <summary>
-		/// Prefix of the guild (clans)
-		/// </summary>
 		private string _Prefix = "";
 
 		public string Prefix
@@ -83,9 +70,6 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 		public string Description { get; set; }
 		public string MOTD { get; set; }
 
-		/// <summary>
-		/// Category of the guild (clans are always 0)
-		/// </summary>
 		public uint Category { get; set; }
 		public uint Language { get; set; }
 
@@ -104,21 +88,12 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 			}
 		}
 
-		/// <summary>
-		/// Guild channel (common one)
-		/// </summary>
 		public Channel Channel { get; set; }
 		public Channel GroupChatChannel { get; set; }
 
-		/// <summary>
-		/// Dictionary of guild members + their ranks.
-		/// </summary>
 		public readonly Dictionary<GameAccount, DBGuildMember> Members = new Dictionary<GameAccount, DBGuildMember>();
 		public List<D3.Guild.Invite> GuildSuggestions = new List<D3.Guild.Invite>();
 
-		/// <summary>
-		/// Guild owner.
-		/// </summary>
 		public GameAccount Owner { get; set; }
 
 		public bool IsClan { get; set; }
@@ -132,9 +107,6 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 
 		public bool Disbanded { get; set; }
 
-		/// <summary>
-		/// Creates a new guild instance
-		/// </summary>
 		public Guild(DBGuild dbGuild)
 		{
 			this.PersistentId = dbGuild.Id;
@@ -398,9 +370,6 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 
 		#region guild channel
 
-		/// <summary>
-		/// bnet.protocol.channel.ChannelState message.
-		/// </summary>
 		public bgs.protocol.channel.v1.ChannelState ChannelState
 		{
 			get
@@ -455,7 +424,6 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 
 				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.GuildId").SetValue(Variant.CreateBuilder().SetUintValue(this.PersistentId)));
 				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.Name").SetValue(Variant.CreateBuilder().SetStringValue(this.Name)));
-
 
 				return state.Build();
 			}
@@ -524,7 +492,7 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 				.Build();
 
 			account.LoggedInClient.MakeRpc((lid) =>
-				bgs.protocol.notification.v1.NotificationListener.CreateStub(account.LoggedInClient).OnNotificationReceived(new HandlerController() { ListenerId = lid 
+				bgs.protocol.notification.v1.NotificationListener.CreateStub(account.LoggedInClient).OnNotificationReceived(new HandlerController() { ListenerId = lid
 				}, notificationBuilder, callback => { }));
 
 			if (!this.IsClan)

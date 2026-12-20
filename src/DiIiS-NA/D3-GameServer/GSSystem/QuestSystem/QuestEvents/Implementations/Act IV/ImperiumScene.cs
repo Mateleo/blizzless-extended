@@ -15,7 +15,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 	{
 
 		int ConversationId = -1;
-		int ActorSNO = -1;
 
 		public ImperiumScene()
 			: base(0)
@@ -29,31 +28,30 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 			List<Actor> Demons = new List<Actor> { };
 			var Hope = world.GetActorBySNO(ActorSno._hope);
 			var Fate = world.GetActorBySNO(ActorSno._fate);
-			//Vector3D PlantToImperius = world.GetActorBySNO(205570).Position;
 			var Imperius = world.GetActorBySNO(ActorSno._imperius);
-			
+
 			foreach (var plr in world.Players.Values)
 			{
 				plr.Conversations.StartConversation(ConversationId);
 				plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraCriptedSequenceStartMessage() { Activate = true });
 				plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraFocusMessage() { ActorID = (int)Imperius.DynamicID(plr), Duration = 1f, Snap = false });
-				
+
 			}
 
-			#region Удаляем всех лишних.
+			#region Remove extra actors
 			foreach (var Mob in world.GetActorsBySNO(ActorSno._bigred_a))
 			{
 				Plants.Add(Mob.Position);
 				Mob.Destroy();
 			}
 
-			foreach (var Mob in world.GetActorsBySNO(ActorSno._hope)) //Hope
+			foreach (var Mob in world.GetActorsBySNO(ActorSno._hope))
 				if (Mob != Hope)
 					Mob.Destroy();
-			foreach (var Mob in world.GetActorsBySNO(ActorSno._fate)) //Fate
+			foreach (var Mob in world.GetActorsBySNO(ActorSno._fate))
 				if (Mob != Fate)
 					Mob.Destroy();
-			foreach (var Mob in world.GetActorsBySNO(ActorSno._angel_trooper_a_tyraelpurpose)) //Angels
+			foreach (var Mob in world.GetActorsBySNO(ActorSno._angel_trooper_a_tyraelpurpose))
 				Mob.Destroy();
 
 			#endregion
@@ -64,17 +62,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 				Hope.SetVisible(false); Hope.Hidden = true; Hope.Unreveal(plr);
 				Fate.SetVisible(false); Fate.Hidden = true; Fate.Unreveal(plr);
 			}
-			//Начинаем спектакль
-			//1 шаг - спауним первого черта
 			var FirstMob = world.SpawnMonster(ActorSno._bigred_a, Plants[0]);
 			(FirstMob as Monster).Brain.DeActivate();
 
-			//2 шаг - убиваем монстра
 			Task.Delay(2000).ContinueWith(delegate
 			{
 				(FirstMob as Monster).Kill();
 
-				//3 шаг добавляем остальных чертов
 				Task.Delay(3000).ContinueWith(delegate
 				{
 					foreach (var plant in Plants)
@@ -94,7 +88,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 						Imperius.PlayActionAnimation(AnimationSno.omninpc_male_imperius_tyreal_purpose_fall_to_knee);
 						Fate.PlayActionAnimation(AnimationSno.omninpc_male_fate_spawn_01);
 						Hope.PlayActionAnimation(AnimationSno.omninpc_male_fate_spawn_01);
-						//Fate.PlayAnimation(11, 204712, 1);
 						Task.Delay(3000).ContinueWith(delegate
 						{
 							foreach (var Demon in Demons) (Demon as Monster).Kill();
@@ -106,7 +99,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 
 							StartConversation(world, 196579);
 							world.Game.QuestManager.Advance();
-							
+
 						});
 					});
 

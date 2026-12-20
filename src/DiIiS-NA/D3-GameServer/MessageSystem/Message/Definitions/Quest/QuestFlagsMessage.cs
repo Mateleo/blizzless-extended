@@ -9,9 +9,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest
    [Message(Opcodes.QuestFlagsMessage)]
     public class QuestFlagsMessage : GameMessage
     {
-        public int /* sno */ snoQuest;
+        public int  snoQuest;
         public int Flags;
-       
+
         public override void Parse(GameBitBuffer buffer)
         {
             snoQuest = buffer.ReadInt(32);
@@ -35,7 +35,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

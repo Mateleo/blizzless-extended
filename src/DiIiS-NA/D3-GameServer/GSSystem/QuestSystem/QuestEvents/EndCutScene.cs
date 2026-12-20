@@ -5,8 +5,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 {
 	class EndCutScene : QuestEvent
 	{
-		int ActId = 0;
-
 		public EndCutScene()
 			: base(0)
 		{
@@ -14,7 +12,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 		}
 
 		public override void Execute(MapSystem.World world)
-		{ //177544
+		{
 			foreach (var plr in world.Players.Values)
 			{
 				plr.InGameClient.SendMessage(new BoolDataMessage(Opcodes.CameraTriggerFadeToBlackMessage) { Field0 = true });
@@ -22,12 +20,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 			}
 
 		}
-		
+
 	}
 	class EndCutSceneWithAdvance : QuestEvent
 	{
-		int ActId = 0;
-
 		public EndCutSceneWithAdvance()
 			: base(0)
 		{
@@ -35,7 +31,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 		}
 
 		public override void Execute(MapSystem.World world)
-		{ //177544
+		{
 			foreach (var plr in world.Players.Values)
 			{
 				plr.InGameClient.SendMessage(new BoolDataMessage(Opcodes.CameraTriggerFadeToBlackMessage) { Field0 = true });

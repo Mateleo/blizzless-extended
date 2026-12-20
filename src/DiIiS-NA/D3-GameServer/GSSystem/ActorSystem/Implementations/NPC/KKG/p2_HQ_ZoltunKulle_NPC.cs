@@ -8,7 +8,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-	[HandledSNO(ActorSno._p2_hq_zoltunkulle_npc)] //p2_HQ_ZoltunKulle_NPC
+	[HandledSNO(ActorSno._p2_hq_zoltunkulle_npc)]
 	public class P2_HQ_ZoltunKulle_NPC : NPC
 	{
 

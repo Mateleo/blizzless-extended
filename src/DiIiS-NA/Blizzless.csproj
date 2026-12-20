@@ -82,7 +82,8 @@
     <!-- 5.5.2+ is needed on .NET 9 and later (proxy validation, nhibernate-core#3536) -->
     <PackageReference Include="NHibernate" Version="5.5.4" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.4.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="7.0.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
     <PackageReference Include="Npgsql" Version="7.0.10" />
   </ItemGroup>
 

@@ -21,12 +21,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 					tag = EvalTag(PowerKeys.ComboAnimation1);
 					break;
 				case 1:
-					tag = EvalTag(PowerKeys.ComboAnimation2); 
+					tag = EvalTag(PowerKeys.ComboAnimation2);
 					break;
 				case 2:
 					tag = EvalTag(PowerKeys.ComboAnimation3);
 					break;
-				default: 
+				default:
 					return AnimationSno._NONE;
 			}
 
@@ -97,7 +97,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public override float GetContactDelay()
 		{
-			// only have a contact delay if the action speed is >0 and there is a contact effect specified
 			float actionSpeed = GetActionSpeed();
 			if (actionSpeed > 0f && GetContactEffectSNO() != -1)
 				return 0.5f / actionSpeed;

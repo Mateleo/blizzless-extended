@@ -8,9 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class LoadoutPotionData
     {
-        /// <summary>The potion item's dynamic id (-1: none).</summary>
         public int Field0;
-        /// <summary>The potion's GBID (-1: none).</summary>
         public int Field1;
 
         public void Parse(GameBitBuffer buffer)

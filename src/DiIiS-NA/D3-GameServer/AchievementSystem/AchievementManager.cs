@@ -20,16 +20,11 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 	public class AchievementManager : RPCObject
 	{
 		public static AchievementManager Instance = new();
-		/// <summary>
-		/// sha256 of the achievements static data file (2.8.0). The server reads its table from it and
-		/// the client downloads the same file from depot/ through the content handle below.
-		/// </summary>
 		public const string AchievementFileHash = "20375546335da13e31554a104fe036b5bcc878d715108f1fceb50ab85bd87478";
 		private const string AchievementFileName = AchievementFileHash + ".achu";
 
 		private static D3.AchievementsStaticData.AchievementFile _achievements = D3.AchievementsStaticData.AchievementFile.DefaultInstance;
 
-		/// <summary>The handle InitialLoginData gives the client for downloading the achievements file.</summary>
 		public static D3.OnlineService.ContentHandle ContentHandle() =>
 			D3.OnlineService.ContentHandle.CreateBuilder()
 				.SetHash(AchievementFileHash.ToUpperInvariant())
@@ -113,8 +108,8 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 
 			if (achievementId != 0)
 				snapshot.AddAchievementSnapshot(D3.Achievements.AchievementUpdateRecord.CreateBuilder()
-					.SetAchievementId(achievementId)//74987243307105)
-					.SetCompletion((int)DateTime.Now.ToUnixTime())//1476016727)
+					.SetAchievementId(achievementId)
+					.SetCompletion((int)DateTime.Now.ToUnixTime())
 					.Build()
 				);
 
@@ -126,8 +121,6 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 				);
 		}
 
-		/// <summary>The criteria an achievement's quantity counts on: the one that needs the most. Tiered achievements
-		/// such as Complete 10,000 Bounties also have a quantity-1 criteria, listed first for some of them (#23).</summary>
 		public static ulong GetMainCriteria(ulong achievementId)
 		{
 			return _achievements.CriteriaList.Where(c =>
@@ -143,7 +136,6 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 			return a;
 		}
 
-		/// <summary>The criteria of these achievements that ask for the same deed as another achievement (its first criterion).</summary>
 		public static List<ulong> SameDeedCriteria(ulong achievementId, params ulong[] parents)
 		{
 			if (GetCriterias(achievementId).FirstOrDefault() is not { } own) return new List<ulong>();
@@ -198,7 +190,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 
 					if (IsHardcore(achievementId))
 					{
-						if (achs.Count(a => a.CompleteTime != -1 && a.IsHardcore) >= 30) //31 in total
+						if (achs.Count(a => a.CompleteTime != -1 && a.IsHardcore) >= 30)
 						{
 							var toons = DBSessions.SessionQueryWhere<DBToon>(dbt => dbt.DBGameAccount.Id == client.Account.GameAccount.PersistentID && dbt.isHardcore == true && dbt.Archieved == false);
 						}
@@ -280,7 +272,6 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 
 						int critCount = UnserializeBytes(achievement.Criteria).Count;
 						int neededCritCount = _achievements.CriteriaList.Where(c => c.ParentAchievementId == definition.ParentAchievementId).ToList().Count;
-						// "Any of these", "eight of these": fewer may do.
 						if (GetAchievementById(definition.ParentAchievementId) is { MinimumCriteria: > 0 } parent)
 							neededCritCount = Math.Min(neededCritCount, (int)parent.MinimumCriteria);
 
@@ -323,16 +314,14 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 						}
 						else
 						{
-							// Older saves inserted a copy of this row on every bounty (#23): continue the longest one.
 							achievement = achs.OrderByDescending(a => UnserializeBytes(a.Criteria).Count).First();
-							
+
 							Logger.MethodTrace($"editing ach data, id: {achievement.Id}");
 							List<uint> crits = UnserializeBytes(achievement.Criteria);
 							crits.Add(UCriteriaId);
 							achievement.Criteria = SerializeBytes(crits);
 							DBSessions.SessionUpdate(achievement);
 
-							// The bounty counter's quantity is one more than before, not the criteria ID (#23).
 							var alreadycrits = client.Account.GameAccount.AchievementCriteria.FirstOrDefault(c => c.CriteriaId32AndFlags8 == 3367569);
 							var newrecord = D3.Achievements.CriteriaUpdateRecord.CreateBuilder()
 								.SetCriteriaId32AndFlags8(UCriteriaId)
@@ -406,12 +395,12 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 
 					client.Account.GameAccount.Record(mainCriteria.ToBuilder().SetQuantity32(newQuantity).Build());
 					var ach_data = _achievements.AchievementList.Single(a => a.Id == achievementId);
-					if (!ach_data.HasSupersedingAchievementId/* || client.Account.GameAccount.Achievements.Where(a => a.AchievementId == ach_data.SupersedingAchievementId && a.Completion > 0).Count() > 0*/)
+					if (!ach_data.HasSupersedingAchievementId)
 						UpdateSnapshot(client, 0, (ulong)mainCriteria.CriteriaId32AndFlags8, newQuantity);
 				}
 			});
 		}
-		
+
 		public static void UpdateAllCounters(BattleClient client, int type, uint addCounter, int comparand)
 		{
 			var criterias = _achievements.CriteriaList.Where(c => c.AdvanceEvent.Id == (ulong)type);
@@ -430,7 +419,6 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 				&&
 				(isCoop ? true : (c.AdvanceEvent.ModifierCount == 0))
 
-			//(c.AdvanceEvent.Id == 410 && (int)(c.AdvanceEvent.Comparand >> 8) == questId) //only for challenges
 			).ToList();
 			foreach (var criteria in criterias)
 				GrantCriteria(client, criteria.CriteriaId);
@@ -527,12 +515,9 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 					(c.AdvanceEvent.Id == 407 && c.AdvanceEvent.Comparand == Convert.ToUInt64(laId))
 				).ToList();
 				foreach (var criteria in criterias)
-					if (criteria.CriteriaId != 74987243308157) //timed Fast_Time cork
+					if (criteria.CriteriaId != 74987243308157)
 						GrantCriteria(client, criteria.CriteriaId);
 			}
 		}
 	}
-	/*
-				
-     */
 }

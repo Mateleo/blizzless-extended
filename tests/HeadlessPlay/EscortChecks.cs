@@ -44,7 +44,6 @@ internal static class EscortChecks
         return ok;
     }
 
-    // Exercise the common replacement path with an NPC both clients actually know.
     public static bool Run(Options options)
     {
         var toons = HostSetup.EnsureToons(options, 2);
@@ -58,7 +57,6 @@ internal static class EscortChecks
             var source = world.Actors.Values.OfType<InteractiveNPC>()
                 .Where(a => a.Visible && !a.Hidden && s.Bots.All(b => a.IsRevealedToPlayer(b.Player)))
                 .OrderBy(a => a.GlobalID).FirstOrDefault();
-            // The Act IV entrance has no shared interactive NPC.
             if (source == null)
             {
                 source = new InteractiveNPC(world, ActorSno._tyrael_act3, new TagMap());
@@ -106,12 +104,9 @@ internal static class EscortChecks
             {
                 escort.Brain.DeActivate();
                 escort.Position = new Vector3D(start);
-                // Use melee here. The ranged projectile can still reach a target 55 units away.
                 var attack = new PowerAction(escort, 30592, owner);
                 attack.Start(s.Game.TickCounter);
                 ok &= Scenarios.Expect(attack.Done, $"{act}: out-of-range escort attack released");
-                // The displacement above is test setup. Record the chase from here
-                // so the audit never mistakes that forced placement for a live warp.
                 s.StartCampaignTrace();
                 escort.Brain.Activate();
             }

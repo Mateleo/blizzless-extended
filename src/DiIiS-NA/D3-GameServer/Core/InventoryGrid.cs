@@ -21,7 +21,7 @@ namespace DiIiS_NA.GameServer.Core
 		public Dictionary<uint, Item> Items { get; private set; }
 		private uint[,] _backpack;
 
-		private readonly Actor _owner; // Used, because most information is not in the item class but Actors managed by the world
+		private readonly Actor _owner;
 
 		public struct InventorySize
 		{
@@ -58,8 +58,6 @@ namespace DiIiS_NA.GameServer.Core
 			_backpack = new uint[r, c];
 		}
 
-		// This should be in the database#
-		// Do all items need a rectangual space in diablo 3?
 		public InventorySize GetItemInventorySize(Item item)
 		{
 			if (EquipmentSlot == (int)EquipmentSlotId.Vendor || EquipmentSlot == (int)EquipmentSlotId.VendorBuyback)
@@ -77,7 +75,6 @@ namespace DiIiS_NA.GameServer.Core
 			return new InventorySize() { Width = 1, Height = 1 };
 		}
 
-
 		public bool FreeSpace(Item item, int row, int column)
 		{
 			bool result = true;
@@ -90,35 +87,22 @@ namespace DiIiS_NA.GameServer.Core
 			return result;
 		}
 
-		/// <summary>
-		/// Collects (counts) the items overlapping with the item about to be dropped.
-		/// If there are none, drop item
-		/// If there are more, item cannot be dropped
-		/// </summary>
 		private int CollectOverlappingItems(Item item, int row, int column)
 		{
 			InventorySize dropSize = GetItemInventorySize(item);
 			var overlapping = new List<uint>();
 
-			// For every slot...
 			for (int r = row; r < _backpack.GetLength(0) && r < row + dropSize.Height; r++)
 				for (int c = column; c < _backpack.GetLength(1) && c < column + dropSize.Width; c++)
 
-					// that contains an item other than the one we want to drop
-					if (_backpack[r, c] != 0 && _backpack[r, c] != item.GlobalID) //TODO this would break for an item with id 0
+					if (_backpack[r, c] != 0 && _backpack[r, c] != item.GlobalID)
 
-						// add it to the list if if dropping the item in <row, column> would need the same slot
-						//if (r >= row && r <= row + dropSize.Height)
-						//	if (c >= column && c <= column + dropSize.Width)
 						if (!overlapping.Contains(_backpack[r, c]))
 							overlapping.Add(_backpack[r, c]);
 
 			return overlapping.Count;
 		}
 
-		/// <summary>
-		/// Removes an item from the backpack
-		/// </summary>
 		public void RemoveItem(Item item)
 		{
 			if (Items.ContainsKey(item.GlobalID)) Items.Remove(item.GlobalID);
@@ -139,7 +123,6 @@ namespace DiIiS_NA.GameServer.Core
 			}
 		}
 
-		//NOTE: only for vendor grids
 		public void DeleteItem(Item item)
 		{
 			if (Items.ContainsKey(item.GlobalID)) Items.Remove(item.GlobalID);
@@ -181,7 +164,7 @@ namespace DiIiS_NA.GameServer.Core
 			return have;
 		}
 
-		public void GrabSomeItems(int GBid, int count) //only for stackable!
+		public void GrabSomeItems(int GBid, int count)
 		{
 			List<Item> baseItems = Items.Values.Where(i => i.GBHandle.GBID == GBid).ToList();
 			int estimate = count;
@@ -201,7 +184,6 @@ namespace DiIiS_NA.GameServer.Core
 			{
 				RemoveItem(itm);
 				itm.Unreveal(itm.Owner as Player);
-				//itm.Destroy();
 			}
 		}
 
@@ -226,7 +208,6 @@ namespace DiIiS_NA.GameServer.Core
 		{
 			InventorySize size = GetItemInventorySize(item);
 
-			//check backpack boundaries
 			if (row + size.Width > Rows || column + size.Width > Columns) return;
 
 			if (!Items.ContainsKey(item.GlobalID)) Items.Add(item.GlobalID, item);
@@ -234,7 +215,6 @@ namespace DiIiS_NA.GameServer.Core
 			for (int r = row; r < Math.Min(row + size.Height, Rows); r++)
 				for (int c = column; c < Math.Min(column + size.Width, Columns); c++)
 				{
-					//System.Diagnostics.Debug.Assert(_backpack[r, c] == 0, "You need to remove an item from the backpack before placing another item there");
 					_backpack[r, c] = item.GlobalID;
 				}
 
@@ -242,19 +222,14 @@ namespace DiIiS_NA.GameServer.Core
 			item.SetInventoryLocation(EquipmentSlot, column, row);
 		}
 
-		/// <summary>
-		/// Adds an item to the backpack
-		/// </summary>
 		public void AddItem(Item item, int row, int column)
 		{
 			InventorySize size = GetItemInventorySize(item);
 
-			//check backpack boundaries
 			if (row + size.Width > Rows || column + size.Width > Columns) return;
 
 			if (item.IsStackable() && _owner is Player)
 			{
-				// Find items of same type (GBID) and try to add it to one of them
 				List<Item> baseItems = Items.Values.Where(i => i.GBHandle.GBID == item.GBHandle.GBID).ToList();
 				foreach (var baseItem in baseItems.Where(baseItem => baseItem.Attributes[GameAttributes.ItemStackQuantityLo] + item.Attributes[GameAttributes.ItemStackQuantityLo] <= baseItem.ItemDefinition.MaxStackSize))
 				{
@@ -270,7 +245,6 @@ namespace DiIiS_NA.GameServer.Core
 			for (int r = row; r < Math.Min(row + size.Height, Rows); r++)
 				for (int c = column; c < Math.Min(column + size.Width, Columns); c++)
 				{
-					//System.Diagnostics.Debug.Assert(_backpack[r, c] == 0, "You need to remove an item from the backpack before placing another item there");
 					_backpack[r, c] = item.GlobalID;
 				}
 
@@ -285,20 +259,10 @@ namespace DiIiS_NA.GameServer.Core
 			}
 		}
 
-		/// <summary>
-		/// Adds an Item at a free spot to the backpack
-		/// </summary>
-		/// <param name="item"></param>
 		public bool AddItem(Item item)
 		{
 			return AddItem(-1, -1, item);
 		}
-		/// <summary>
-		/// Adds an Item at a free spot to the backpack
-		/// </summary>
-		/// <param name="minRow"></param>
-		/// <param name="maxRow"></param>
-		/// <param name="item"></param>
 		public bool AddItem(int minRow, int maxRow, Item item)
 		{
 			InventorySlot? slot = FindSlotForItem(minRow, maxRow, item);
@@ -362,22 +326,14 @@ namespace DiIiS_NA.GameServer.Core
 				return (_backpack[row, column] == 0 || _backpack[row, column] == item.GlobalID);
 		}
 
-		/// <summary>
-		/// Checks whether the inventory contains an item
-		/// </summary>
 		public bool Contains(uint itemId) => Items.ContainsKey(itemId);
 
 		public bool Contains(Item item) => Contains(item.GlobalID);
 
-		/// <summary>
-		/// Find an inventory slot with enough space for an item
-		/// </summary>
-		/// <returns>Slot or null if there is no space in the backpack</returns>
 		public InventorySlot? FindSlotForItem(int minRow, int maxRow, Item item)
 		{
 			InventorySize size = GetItemInventorySize(item);
-			// If we target a specific tab in stash, we need to specify min and max row to fill
-			int nStartRow = minRow == -1 ? 0 : Math.Min(minRow, Rows); // maybe not needed, because Rows always > minRow
+			int nStartRow = minRow == -1 ? 0 : Math.Min(minRow, Rows);
 			int nEndRow = minRow == -1 ? Rows : Math.Min(maxRow, Rows);
 			for (int r = nStartRow; r <= nEndRow - size.Height; r++)
 				for (int c = 0; c <= Columns - size.Width; c++)

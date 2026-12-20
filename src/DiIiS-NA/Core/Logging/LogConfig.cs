@@ -8,7 +8,6 @@
 			set => Set("Root", value);
 		}
 
-		/// <summary>How many session folders (logs/yyyy-MM-dd_HH-mm) to keep, the current one included; 0 keeps all.</summary>
 		public int KeepSessions
 		{
 			get => GetInt("KeepSessions", 20);
@@ -19,14 +18,11 @@
 		{
 			new LogTargetConfig("ConsoleLog"),
 			new LogTargetConfig("AnsiLog"),
-			//new LogTargetConfig("ServerLog"),
-			//new LogTargetConfig("ChatLog"),
-			//new LogTargetConfig("RenameAccountLog"),
 			new LogTargetConfig("PacketLog")
 		};
 
 		private LogConfig() :
-			base(nameof(Logging)) 
+			base(nameof(Logging))
 		{ }
 
 		public static readonly LogConfig Instance = new();
@@ -74,13 +70,13 @@
 			get => GetBoolean(nameof(ResetOnStartup), false);
 			set => Set(nameof(ResetOnStartup), value);
 		}
-		
+
 		public string TimeStampFormat
 		{
 			get => GetString(nameof(TimeStampFormat), "dd/MM/yyyy HH:mm:ss");
 			set => Set(nameof(TimeStampFormat), value);
 		}
-		
+
 		public bool MaximizeWhenEnabled
 		{
 			get => GetBoolean(nameof(MaximizeWhenEnabled), false);

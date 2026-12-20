@@ -17,7 +17,7 @@ using Spectre.Console;
 namespace DiIiS_NA.Core.MPQ
 {
     [AttributeUsage(AttributeTargets.All, AllowMultiple = false)]
-    public class SnoFileNameAttribute : Attribute 
+    public class SnoFileNameAttribute : Attribute
     {
         public string FileName { get; }
 
@@ -29,7 +29,6 @@ namespace DiIiS_NA.Core.MPQ
     public class Data
     {
         private readonly CascStorage _casc;
-        // SNO id and name of every asset in the installed game's CoreTOC.dat, by group (CASC only).
         private readonly Dictionary<SNOGroup, List<(int SnoId, string Name)>> _toc;
 
         public bool Loaded { get; }
@@ -38,7 +37,7 @@ namespace DiIiS_NA.Core.MPQ
         public Dictionary<SNOGroup, ConcurrentDictionary<int, Asset>> Assets = new Dictionary<SNOGroup, ConcurrentDictionary<int, Asset>>();
         public readonly Dictionary<SNOGroup, Type> Parsers = new Dictionary<SNOGroup, Type>();
         private readonly Dictionary<SNOGroup, Func<IAssetFile, FileFormat>> _parserFactories = new Dictionary<SNOGroup, Func<IAssetFile, FileFormat>>();
-        #region Словари
+        #region Dictionaries
         public static Dictionary<string, int> DictSNOAccolade = new Dictionary<string, int>();
         public static Dictionary<string, int> DictSNOAct = new Dictionary<string, int>();
         public static Dictionary<string, int> DictSNOActor = new Dictionary<string, int>();
@@ -72,10 +71,8 @@ namespace DiIiS_NA.Core.MPQ
         public static Dictionary<string, int> DictSNOWorlds = new Dictionary<string, int>();
         #endregion
 
-
         private static readonly Logger Logger = LogManager.CreateLogger("MPQWorker");
 
-        /// <summary>Game data from an installed game's CASC storage.</summary>
         public Data(CascStorage casc)
         {
             _casc = casc;
@@ -157,7 +154,6 @@ namespace DiIiS_NA.Core.MPQ
             this.LoadSNODict(DictSNOWeathers, SNOGroup.Weather);
             this.LoadSNODict(DictSNOWorlds, SNOGroup.Worlds);
             this.LoadDBCatalog();
-            // Free startup-only indexes now that every Asset knows its group, id, name and CASC size.
             _toc.Clear();
             _casc.ReleaseFileIndex();
             #if DEBUG
@@ -212,7 +208,6 @@ namespace DiIiS_NA.Core.MPQ
         }
         private void LoadSNODict(Dictionary<string, int> DictSNO, SNOGroup group)
         {
-            // The installed game's table of contents lists every asset and its id.
             DictSNO.Clear();
             if (_toc.TryGetValue(group, out var entries))
             {
@@ -241,7 +236,6 @@ namespace DiIiS_NA.Core.MPQ
                     }
                 }
             }
-            //Logger.Info("Loaded assets - {0}, Category - {1}", Assets[group].Count, group);
 
         }
 
@@ -267,14 +261,8 @@ namespace DiIiS_NA.Core.MPQ
                 }
             }
 
-
         }
 
-        /// <summary>
-        /// Adds the asset to the dictionary and tries to parse it if a parser
-        /// is found and lazy loading is deactivated
-        /// </summary>
-        /// <param name="asset">New asset to be processed</param>
         private void ProcessAsset(Asset asset)
         {
             this.Assets[asset.Group].TryAdd(asset.SNOId, asset);
@@ -287,7 +275,6 @@ namespace DiIiS_NA.Core.MPQ
 
         private IAssetFile GetFile(string fileName) => _casc.GetFile(@"Base\" + fileName);
 
-        /// <summary>The contents of a file of the installed game by its full name, e.g. enUS\StringList\X.stl; null when it has none.</summary>
         public byte[] ReadFile(string name) => _casc.TryGetFileSize(name, out _) ? _casc.ReadAllBytes(name) : null;
     }
 }

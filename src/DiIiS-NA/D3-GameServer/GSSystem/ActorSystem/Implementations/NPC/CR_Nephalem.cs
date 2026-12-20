@@ -6,7 +6,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-    [HandledSNO(ActorSno._p6_challengerift_nephalem)] //SNO - 470782, Name - P6_ChallengeRift_Nephalem
+    [HandledSNO(ActorSno._p6_challengerift_nephalem)]
     class CR_Nephalem : InteractiveNPC
     {
         protected override bool? AlwaysInteractive => true;

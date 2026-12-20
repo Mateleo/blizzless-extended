@@ -11,9 +11,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
     public class TargetMessage : GameMessage
     {
         public int Type;
-        public uint TargetID; // Targeted actor's DynamicID
+        public uint TargetID;
         public WorldPlace Place;
-        public int /* sno */ PowerSNO; // SNO of the power that was used on the targeted actor
+        public int  PowerSNO;
         public int annItemBeingUsed;
         public int ComboLevel;
         public AnimPreplayData AnimPreplayData;

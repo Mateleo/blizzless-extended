@@ -36,7 +36,7 @@ namespace DiIiS_NA.LoginServer.Battle
 		public IRpcController ListenerController;
 		private uint _tokenCounter = 0;
 		public static NO_RESPONSE NoResponse = NO_RESPONSE.CreateBuilder().Build();
-		private readonly Dictionary<int, RPCCallBack> _pendingResponses = new(); // TODO: Check usage and remove if not needed
+		private readonly Dictionary<int, RPCCallBack> _pendingResponses = new();
 		public bgs.protocol.v2.Attribute AttributeOfServer { get; set; }
 
 		public Account Account { get; set; }
@@ -44,10 +44,9 @@ namespace DiIiS_NA.LoginServer.Battle
 		public SslStream Ssl = null;
 		private static int _requestServiceId = 0;
 		private static int _responseServiceId = 254;
-		//public object clientLock = new object();
 		public readonly object ServiceLock = new();
 		public object MessageLock = new();
-		private ulong _listenerId; // last targeted rpc object.
+		private ulong _listenerId;
 		private ConcurrentDictionary<ulong, ulong> MappedObjects { get; set; }
 		public bool GuildChannelsRevealed = false;
 		public string GameTeamTag = "";
@@ -58,8 +57,8 @@ namespace DiIiS_NA.LoginServer.Battle
 		public readonly Dictionary<ulong, Channel> Channels = new();
 
 		public readonly List<Channel> ChatChannels = new();
-		public Channel PartyChannel; //Used for all non game related messages
-		public Channel GameChannel; //Used for all game related messages
+		public Channel PartyChannel;
+		public Channel GameChannel;
 
 		public GameClient InGameClient { get; set; }
 
@@ -73,7 +72,6 @@ namespace DiIiS_NA.LoginServer.Battle
 				{
 					if (_currentChannel != null)
 						Channels.Remove(_currentChannel.DynamicId);
-					//Logger.Trace("Client removed from CurrentChannel: {0}, setting new CurrentChannel to {1}", this._currentChannel, this.Channels.FirstOrDefault().Value);
 					_currentChannel = Channels.FirstOrDefault().Value;
 				}
 				else if (!Channels.ContainsKey(value.DynamicId))
@@ -86,7 +84,6 @@ namespace DiIiS_NA.LoginServer.Battle
 			}
 		}
 
-		
 		public void SendServerWhisper(string text)
 		{
 			if (text.Trim() == string.Empty) return;
@@ -177,74 +174,6 @@ namespace DiIiS_NA.LoginServer.Battle
 					{
 						#region All service hashes
 
-						/*
-							AccountService - 1658456209
-							AccountNotify - 1423956503
-							AuthenticationClient - 1898188341
-							AuthenticationServer - 233634817
-							ChallengeNotify - 3151632159
-							ChannelService - 3073563442
-							ChannelSubscriber - 3213656212
-							ChannelVoiceService - 2559626750
-							ClubMembershipListener - 724851067
-							ClubMembershipService - 2495170438 - Нужен
-							ConnectionService - 1698982289
-							DiagService - 3111080599
-							FriendsService - 2749215165
-							FriendsNotify - 1864735251
-							PresenceListener - 2299181151
-							PresenceService - 4194801407
-							ReportService - 2091868617
-							Resources - 3971904954
-							SessionListener - 2145610546
-							SessionService - 510168069
-							SocialNetworkService - 1910276758
-							SocialNetworkListener - 3506428651
-							UserManagerService - 1041835658
-							UserManagerNotify - 3162975266
-							WhisperListener - 1072006302
-							WhisperService - 3240634617
-							ChannelMembershipService - 2119327385
-							ChannelMembershipListener - 25167806
-							ChannelService_v2 - 2039298513
-							ChannelListener_v2 - 451225222
-							ReportService_v2 - 977410299
-							VoiceService_v2 - 4117798472 
-	
-							AccountService - 0x62DA0891
-							AccountNotify - 0x54DFDA17
-							AuthenticationClient - 0x71240E35
-							AuthenticationServer - 0x0DECFC01
-							ChallengeNotify - 0xBBDA171F
-							ChannelService - 0xB732DB32
-							ChannelSubscriber - 0xBF8C8094
-							ChannelVoiceService - 0x9890CDFE
-							ClubMembershipListener - 0x2B34597B
-							ClubMembershipService - 0x94B94786
-							ConnectionService - 0x65446991
-							DiagService - 0xB96F5297
-							FriendsService - 0xA3DDB1BD
-							FriendsNotify - 0x6F259A13
-							PresenceListener - 0x890AB85F
-							PresenceService - 0xFA0796FF
-							ReportService - 0x7CAF61C9
-							Resources - ECBE75BA
-							SessionListener - 0x7FE36B32
-							SessionService - 0x1E688C05
-							SocialNetworkService - 0x71DC8296
-							SocialNetworkListener - 0xD0FFDAEB
-							UserManagerService - 0x3E19268A
-							UserManagerNotify - 0xBC872C22
-							WhisperListener - 0x3FE5849E
-							WhisperService - 0xC12828F9
-							ChannelMembershipService - 0x7E525E99
-							ChannelMembershipListener - 0x018007BE
-							ChannelService_v2 - 0x798D39D1
-							ChannelListener_v2 - 0x1AE52686
-							ReportService_v2 - 0x3A4218FB
-							VoiceService_v2 - 0xF5709E48
-						*/
-
 						#endregion
 
 						MethodDescriptor method =
@@ -268,7 +197,6 @@ namespace DiIiS_NA.LoginServer.Battle
 									Status = 0,
 									ListenerId = 0
 								};
-								// Every client call lands in packet.log, so a UI action that gets no answer is visible.
 								if (!QuietMethods.Contains(method.Name))
 									Logger.Debug("RPC call {0}.{1} from {2}", service.GetType().Name, method.Name, Account?.GameAccount?.CurrentToon?.Name ?? Account?.Email);
 
@@ -295,9 +223,6 @@ namespace DiIiS_NA.LoginServer.Battle
 
 		private static readonly HashSet<string> QuietMethods = new() { "ProcessClientRequest", "Update", "Query" };
 
-		/// <summary>
-		/// Platform enum for clients.
-		/// </summary>
 		public enum ClientPlatform
 		{
 			Unknown,
@@ -306,82 +231,25 @@ namespace DiIiS_NA.LoginServer.Battle
 			Mac
 		}
 
-		/// <summary>
-		/// Locale enum for clients.
-		/// </summary>
 		public enum ClientLocale
 		{
-			/// <summary>
-			/// Unknown client locale state.
-			/// </summary>
 			Unknown,
-			/// <summary>
-			/// Invalid client locale.
-			/// </summary>
 			Invalid,
-			/// <summary>
-			/// Deutsch.
-			/// </summary>
 			DE_DE,
-			/// <summary>
-			/// English (EU)
-			/// </summary>
 			EN_GB,
-			/// <summary>
-			/// English (Singapore)
-			/// </summary>
 			EN_SG,
-			/// <summary>
-			/// English (US)
-			/// </summary>
 			EN_US,
-			/// <summary>
-			/// Espanol
-			/// </summary>
 			ES_ES,
-			/// <summary>
-			/// Espanol (Mexico)
-			/// </summary>
 			ES_MX,
-			/// <summary>
-			/// French
-			/// </summary>
 			FR_FR,
-			/// <summary>
-			/// Italian
-			/// </summary>
 			IT_IT,
-			/// <summary>
-			/// Korean
-			/// </summary>
 			KO_KR,
-			/// <summary>
-			/// Polish
-			/// </summary>
 			PL_PL,
-			/// <summary>
-			/// Portuguese
-			/// </summary>
 			PT_PT,
-			/// <summary>
-			/// Portuguese (Brazil)
-			/// </summary>
 			PT_BR,
-			/// <summary>
-			/// Russian
-			/// </summary>
 			RU_RU,
-			/// <summary>
-			/// Turkish
-			/// </summary>
 			TR_TR,
-			/// <summary>
-			/// Chinese
-			/// </summary>
 			ZH_CN,
-			/// <summary>
-			/// Chinese (Taiwan)
-			/// </summary>
 			ZH_TW
 		}
 		// Outgoing RPCs to one client run one after another, in the order the server issued them. Each used to
@@ -426,7 +294,7 @@ namespace DiIiS_NA.LoginServer.Battle
 		{
 			var serviceName = method.Service.FullName;
 			string str = "";
-			
+
 			if (serviceName.ToLower().Contains("gamerequestlistener"))
 				str = "bnet.protocol.matchmaking.GameRequestListener";
 			else
@@ -436,7 +304,6 @@ namespace DiIiS_NA.LoginServer.Battle
 			if (!Services.ContainsKey(serviceHash))
 			{
 				Logger.Warn("Service not found for client {0} [$[underline blue]$0x{1}$[/]$].", serviceName, serviceHash.ToString("X8"));
-				// in english: "Service not found for client {0} [0x{1}]."
 				return;
 			}
 
@@ -447,7 +314,7 @@ namespace DiIiS_NA.LoginServer.Battle
 				status = handlerController.Status;
 				_listenerId = handlerController.ListenerId;
 			}
-		
+
 			var serviceId = Services[serviceHash];
 			var token = _tokenCounter++;
 			SendRequest(Connect, serviceHash, GetMethodId(method), token, request, (uint)_listenerId, status);
@@ -466,8 +333,6 @@ namespace DiIiS_NA.LoginServer.Battle
 
 			ctx.Channel.WriteAndFlushAsync(new BNetPacket(builder.Build(), request));
 		}
-		/// <param name="localObjectId">The local objectId.</param>
-		/// <param name="remoteObjectId">The remote objectId over client.</param>
 		public void MapLocalObjectId(ulong localObjectId, ulong remoteObjectId)
 		{
 			try
@@ -480,7 +345,6 @@ namespace DiIiS_NA.LoginServer.Battle
 			}
 		}
 
-		/// <param name="localObjectId"></param>
 		public void UnmapLocalObjectId(ulong localObjectId)
 		{
 			try

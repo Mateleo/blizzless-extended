@@ -3,6 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Configurations>Debug;Release;github</Configurations>
+    <NoWarn>$(NoWarn);CS8981;CS0108;CS0649</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

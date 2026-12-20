@@ -46,19 +46,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public void Move(Vector3D destination, float speed, ACDTranslateNormalMessage baseMessage = null)
 		{
 			if (Target == null || Target.World == null) return;
-			//if (destination == this.Target.Position) return;
 			_SetupMove(destination, speed);
 			_moveCommand = MoveCommandType.Normal;
 
 			if (baseMessage == null)
 				baseMessage = new ACDTranslateNormalMessage();
 
-			//baseMessage.ActorId = (int)this.Target.DynamicID;
 			baseMessage.Position = destination;
 			baseMessage.Angle = (float)Math.Acos(Target.RotationW) * 2f;
 			baseMessage.MovementSpeed = speed;
 
-			
 			Target.World.BroadcastIfRevealed(plr => { baseMessage.ActorId = Target.DynamicID(plr); return baseMessage; }, Target);
 		}
 
@@ -71,7 +68,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			if (baseMessage == null)
 				baseMessage = new ACDTranslateFixedMessage();
 
-			//baseMessage.ActorId = (int)this.Target.DynamicID;
 			baseMessage.Velocity = Velocity;
 
 			Target.World.BroadcastIfRevealed(plr => { baseMessage.ActorId = (int)Target.DynamicID(plr); return baseMessage; }, Target);
@@ -96,7 +92,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			if (baseMessage == null)
 				baseMessage = new ACDTranslateArcMessage();
 
-			//baseMessage.ActorId = (int)this.Target.DynamicID;
 			baseMessage.Start = Target.Position;
 			baseMessage.Velocity = Velocity;
 			baseMessage.Gravity = gravity;
@@ -175,7 +170,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		private void _SetupArcMove(Vector3D destination, float crestHeight, float gravity)
 		{
-			// TODO: handle when target and destination heights differ
 			float absGravity = Math.Abs(gravity);
 			float arcLength = (float)Math.Sqrt(2f * crestHeight / absGravity);
 			int arrivalTicks = (int)(arcLength * 2f);

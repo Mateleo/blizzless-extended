@@ -12,7 +12,7 @@ namespace DiIiS_NA.GameServer.ClientSystem
 {
 	public sealed class GameServer : Server
 	{
-		private new static readonly Logger Logger = LogManager.CreateLogger("GS"); // hide the Server.Logger so that tiny-logger can show the actual server as log source.
+		private new static readonly Logger Logger = LogManager.CreateLogger("GS");
 
 		public static GsBackend GSBackend { get; set; }
 
@@ -33,8 +33,6 @@ namespace DiIiS_NA.GameServer.ClientSystem
 
 		public override void Run()
 		{
-			// The port the game server registers with the battle server (GameServerConfig.Port, 1345 by
-			// default) is the port clients are told to connect to, so listen on the same one.
 			int port = DiIiS_NA.GameServer.GameServerConfig.Instance.Port;
 
 			if (!Listen(Program.GameServerIp, port)) return;

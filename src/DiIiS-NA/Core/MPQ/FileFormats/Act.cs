@@ -22,10 +22,10 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             var stream = file.Open();
             Header = new Header(stream);
 
-            ActQuestInfo = stream.ReadSerializedData<ActQuestInfo>(); //12
+            ActQuestInfo = stream.ReadSerializedData<ActQuestInfo>();
             stream.Position += 12;
 
-            WayPointInfo = new WaypointInfo[100]; //32
+            WayPointInfo = new WaypointInfo[100];
             for (int i = 0; i < WayPointInfo.Length; i++)
                 WayPointInfo[i] = new WaypointInfo(stream);
 
@@ -64,8 +64,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             SNOQuestRange = stream.ReadValueS32();
             ZoneLabel = stream.ReadValueS32();
             Coords = new Vector2D(stream);
-            //X = stream.ReadValueS32();
-            //Y = stream.ReadValueS32();
         }
     }
 
@@ -84,7 +82,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             DisallowReturnToTown = stream.ReadValueS32();
         }
     }
-
 
     public class ResolvedPortalDestination
     {

@@ -13,15 +13,14 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         [PersistentProperty("ConversationList")]
         public List<ConversationListEntry> ConversationListEntries { get; set; }
 
-        public ConversationList() 
+        public ConversationList()
         {
             if (ConversationListEntries == null) ConversationListEntries = new List<ConversationListEntry>();
         }
     }
 
-
     public class ConversationListEntry
-    { 
+    {
         public ConversationTypes Type
         {
             get
@@ -63,7 +62,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
         [PersistentProperty("Act")]
         public int SpecialEventFlag { get; private set; }
-        
+
         [PersistentProperty("SNOQuestAssigned")]
         public int SNOQuestAssigned { get; private set; }
 
@@ -80,7 +79,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int SNOLevelArea { get; private set; }
 
         public ConversationListEntry() { }
-        //*
         public ConversationListEntry(ConversationTypes type, int i0, int questId, int convId, int questStep, int act)
         {
             SNOConversation = convId;
@@ -93,7 +91,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             SNOLevelArea = -1;
             SNOQuestActive = questId;
             ConditionReqs = i0;
-            //this.I1 = -1;
             CrafterType = -1;
             StepUIDCurrent = questStep;
             GbidItem = -1;

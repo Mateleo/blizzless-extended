@@ -21,12 +21,6 @@ using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Challenge Rifts (#186): the lobby's data (unlock, the week's hero, reward, time to beat), a mode 6 game started
-/// in the Challenge Hub on the week's build while the real hero is left alone, the obelisk and the challenge
-/// dialog's accept (467) opening the same seeded rift every attempt, the clock, the guardian's victory screen
-/// against the time to beat, the cache mailed once a week, and opening it.
-/// </summary>
 internal static class ChallengeRiftChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
@@ -45,7 +39,6 @@ internal static class ChallengeRiftChecks
         var realItems = Items(hero.PersistentID);
         var realName = hero.Name;
         var platinum = hero.GameAccount.Platinum;
-        // The real client creates the mode's game with the hero's saved act: 3000 for a hero last in Adventure Mode.
         using (var s = new Session(o, toons, act: 3000, mode: Game.Mode.ChallengeRift))
         {
             s.JoinAll(TimeSpan.FromSeconds(90));
@@ -79,9 +72,7 @@ internal static class ChallengeRiftChecks
             if (!Scenarios.Expect(s.WaitUntil(() => game.ActiveNephalemPortal && game.ChallengeRun != null &&
                     p.World.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal).Any(a => a.Visible), TimeSpan.FromSeconds(60)),
                     "the obelisk opens the challenge portal")) return false;
-            // The portal stands on the obelisk and the client clicks the obelisk through it.
             ok &= Scenarios.Expect(obelisk.Attributes[GameAttributes.Untargetable], "the obelisk cannot be clicked while its portal is open");
-            // A slow clear first: a victory screen, but no cache.
             if (!Attempt(s, bot, gate, 0, out _, out _, out var slowEnd, slow: true)) return false;
             ok &= Scenarios.Expect(slowEnd.ChallengeRiftRewardState == 0 && Mails(hero.PersistentID) == 0 &&
                                    hero.GameAccount.DBGameAccount.ChallengeRewardEarned != week.Number &&
@@ -106,7 +97,6 @@ internal static class ChallengeRiftChecks
                 $"the cache is mailed to {realName} ({mails} mail) and the account records challenge {week.Number}");
             ok &= Scenarios.Expect(p.ExperienceNext == xp && p.Level == 70, "a Challenge Rift gives no experience");
 
-            // Back to the hub and again, through the challenge dialog's accept (467) this time.
             if (!BackToHub(s, bot)) return false;
             var run = game.ChallengeRun;
             bot.Client.Send(new SNODataMessage(Opcodes.ChallengeAcceptMessage) { Field0 = -1 });
@@ -123,7 +113,6 @@ internal static class ChallengeRiftChecks
             ok &= Scenarios.Expect(secondEnd.ChallengeRiftRewardState == 2 && Mails(hero.PersistentID) == 1,
                 $"a second clear the same week earns nothing more (state {secondEnd.ChallengeRiftRewardState}, {Mails(hero.PersistentID)} mail)");
 
-            // The cache itself.
             var account = p.Toon.GameAccount;
             var cache = ItemGenerator.Cook(p, "ChallengeRiftRewardBag");
             if (!Scenarios.Expect(cache != null, "the cache is an item")) return false;
@@ -141,7 +130,6 @@ internal static class ChallengeRiftChecks
                 $"opening the cache gives gold ({gold} -> {p.Inventory.GetGoldAmount()}), blood shards and Death's Breath");
         }
 
-        // The real hero was never touched.
         var after = ToonManager.GetToonByLowId(hero.PersistentID);
         ok &= Scenarios.Expect(after.Level == realLevel && after.Class == realClass && after.Name == realName &&
                                Items(hero.PersistentID).SequenceEqual(realItems),
@@ -149,7 +137,6 @@ internal static class ChallengeRiftChecks
 
         ok &= OtherWeeks(o, toons, week);
 
-        // Anywhere else the accept has nothing to start.
         using (var s = new Session(o, toons, act: 3000))
         {
             s.JoinAll(TimeSpan.FromSeconds(90));
@@ -166,7 +153,6 @@ internal static class ChallengeRiftChecks
         return ok;
     }
 
-    /// <summary>Every other week's build can be played: the hero joins in its gear, and the obelisk opens its rift.</summary>
     static bool OtherWeeks(Options o, List<Toon> toons, ChallengeRiftWeek week)
     {
         var ok = true;
@@ -186,7 +172,6 @@ internal static class ChallengeRiftChecks
                 ok &= Scenarios.Expect(p.Toon.Class == build.Class && worn.SequenceEqual(wanted) &&
                                        build.Skills.All(sk => p.SkillSet.HasSkillWithRune(sk.Skill, sk.Rune)) && build.Passives.All(p.SkillSet.HasPassive),
                     $"challenge {n}: {build.Class} {p.Toon.Name} joins with {worn.Length}/{wanted.Length} items, its skills and passives");
-                // What the tiers are set against: skills scale with physical weapon damage, so an elemental roll is too weak.
                 var weapon = p.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
                 var life = p.Attributes[GameAttributes.Hitpoints_Max_Total];
                 ok &= Scenarios.Expect(weapon > 1000 && life > 1000000 && p.ParagonLevel == ChallengeRifts.HeroParagon,
@@ -204,7 +189,6 @@ internal static class ChallengeRiftChecks
         return ok;
     }
 
-    /// <summary>Every build names items, skills and floors the game data has, and the cache exists.</summary>
     static bool Data()
     {
         var ok = Scenarios.Expect(ItemGenerator.Items.ContainsKey(ChallengeRifts.RewardBagGbid) && ChallengeRifts.RewardBagGbid == 456652071,
@@ -223,7 +207,6 @@ internal static class ChallengeRiftChecks
         return ok;
     }
 
-    /// <summary>Challenges change every Tuesday 00:00 UTC and the builds rotate.</summary>
     static bool Weeks()
     {
         var e = ChallengeRiftWeek.Epoch;
@@ -236,7 +219,6 @@ internal static class ChallengeRiftChecks
             $"challenge weeks start on Tuesdays and rotate the builds ({a.Number}, {b.Number}, {c.Number})");
     }
 
-    /// <summary>The lobby: the mode unlocks after a solo Greater Rift, and shows the week's hero, reward and time.</summary>
     static bool Lobby(Toon hero, ChallengeRiftWeek week)
     {
         var ok = true;
@@ -269,10 +251,6 @@ internal static class ChallengeRiftChecks
         return ok;
     }
 
-    /// <summary>
-    /// One run from the portal: the clock starts on entry, the floor is cleared, the guardian dies and the victory
-    /// screen carries the challenge's number, cache and time to beat.
-    /// </summary>
     static bool Attempt(Session s, Bot bot, object gate, int n, out string[] layout, out ActorSno guardian, out RiftEndScreenInfo end,
         bool slow = false)
     {
@@ -307,7 +285,7 @@ internal static class ChallengeRiftChecks
                 bot.Client.MessagesAfter(mark).OfType<TimedEventStartedMessage>().Any(), Wait) && game.TiredRiftTimer == null,
             $"{label}: the clock starts on entry, with no 15-minute limit");
         game.ActiveNephalemProgress = 600;
-        if (slow) game.ChallengeRun.StartTick -= week.Build.TargetMs * 60 / 1000; // the time to beat has passed
+        if (slow) game.ChallengeRun.StartTick -= week.Build.TargetMs * 60 / 1000;
         RiftPartyChecks.KillUntil(s, rift, () => game.ActiveNephalemKilledMobs, m => !m.Attributes[GameAttributes.Is_Loot_Run_Boss]);
         Monster boss = null;
         if (!Scenarios.Expect(s.WaitUntil(() => (boss = rift.Monsters.FirstOrDefault(m => !m.Dead && m.Attributes[GameAttributes.Is_Loot_Run_Boss])) != null, Wait),
@@ -346,14 +324,12 @@ internal static class ChallengeRiftChecks
         var ok = Scenarios.Expect(s.WaitUntil(() => bot.InWorld && p.World.SNO == WorldSno.weekly_challenge_hub, Wait) &&
                                   p.Attributes[GameAttributes.In_Tiered_Loot_Run_Level] == -1, "the way back leads to the hub, out of the rift's tier");
         Thread.Sleep(500);
-        // The hub has no rift tracker: what was left on the HUD would show as the weekly quest's bonus with an empty 0% bar (#206).
         var back2 = bot.Client.MessagesAfter(mark);
         return ok & Scenarios.Expect(!back2.Any(m => m.Id is (int)Opcodes.DungeonFinderProgressMessage or (int)Opcodes.DungeonFinderSetTimedEvent or (int)Opcodes.DungeonFinderParticipatingPlayerCount ||
                                                     m is QuestUpdateMessage { snoQuest: ChallengeRifts.QuestSno }),
             "back in the hub the HUD is told no rift progress, timer or weekly quest step: no empty 0% bar");
     }
 
-    /// <summary>The floor's scenes and monsters, in order, positions rounded.</summary>
     static string[] Layout(World w) =>
         w.Scenes.Values.Select(sc => $"scene {sc.SceneSNO.Id} {sc.Position.X:0} {sc.Position.Y:0}").OrderBy(x => x, StringComparer.Ordinal)
             .Concat(w.Monsters.Select(m => $"monster {m.SNO} {m.Position.X:0} {m.Position.Y:0}").OrderBy(x => x, StringComparer.Ordinal))

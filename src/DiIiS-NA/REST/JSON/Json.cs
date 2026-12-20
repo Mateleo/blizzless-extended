@@ -71,7 +71,6 @@ namespace DiIiS_NA.REST.JSON
 
         public static object CreateObject(byte[] jsonData, Type type) => CreateObject(new MemoryStream(jsonData), type);
 
-        // Used for protobuf json strings.
         public static byte[] Deflate<T>(string name, T data)
         {
             var jsonData = Encoding.UTF8.GetBytes(name + ":" + CreateString(data) + "\0");

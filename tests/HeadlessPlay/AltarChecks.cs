@@ -10,10 +10,6 @@ using DiIiS_NA.LoginServer.AccountsSystem;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The Altar of Rites (#187): a click opens its window (558), and the window's Sacrifice button (556) pays for a seal and is answered (557). Buys all
-/// 26 in an order the client's graph allows, each with exactly what it costs, and checks what they do and that they stay.
-/// </summary>
 internal static class AltarChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
@@ -106,7 +102,6 @@ internal static class AltarChecks
             var before = Nodes();
             mark = bot.Client.MarkInbox();
             Send(node);
-            // The window waits for an answer, also to a refusal.
             return Answered(before) && Nodes() == before;
         }
         void Clear() => Zero(account);
@@ -121,7 +116,6 @@ internal static class AltarChecks
             }
         }
 
-        // 558: the window opens on the altar, named as this client knows it.
         lock (gate) player.Teleport(altar.Position + new Vector3D(8, 0, 0));
         s.WaitUntil(() => altar.TryGetDynamicID(player, out _), Wait);
         mark = bot.Client.MarkInbox();
@@ -129,7 +123,6 @@ internal static class AltarChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<GizmoInteractMessage>().Any(m =>
             m.GizmoID == altar.DynamicID(player)), Wait), "a click on it opens its window");
 
-        // Refusals.
         Clear();
         account.CraftItem1 = 9;
         ok &= Scenarios.Expect(Refused(0) && account.CraftItem1 == 9, "a part short: no seal, nothing taken");
@@ -140,7 +133,6 @@ internal static class AltarChecks
         ok &= Scenarios.Expect(Refused(0), "nor from afar");
         lock (gate) player.Teleport(place);
 
-        // Every seal, for exactly its price.
         var missing = Costs.SelectMany(c => c.Items).Where(n => ItemGenerator.Items.Values.All(i => !i.Name.Equals(n, StringComparison.OrdinalIgnoreCase))).ToArray();
         if (!Scenarios.Expect(missing.Length == 0, $"every item it asks for exists ({string.Join(", ", missing)})")) return false;
         var damage = player.Attributes[GameAttributes.Damage_Weapon_Min, 0];
@@ -149,7 +141,6 @@ internal static class AltarChecks
             var (give, names) = Costs[i];
             Clear();
             give(account);
-            // Without the last item, if it takes any: not for sale.
             var items = names.SkipLast(1).Select(Give).ToList();
             if (names.Length > 0)
             {
@@ -158,7 +149,6 @@ internal static class AltarChecks
                         $"seal {i + 1}: an item short, nothing taken")) return false;
                 items.Add(Give(names[^1]));
             }
-            // The one picked in the window goes, not its double.
             var twin = i == 3 ? Give(names[0]) : null;
             mark = bot.Client.MarkInbox();
             Send(Order[i], items.LastOrDefault());
@@ -176,7 +166,6 @@ internal static class AltarChecks
         }
         ok &= Scenarios.Expect(Refused(0) && Refused(26), "the potion powers want Primordial Ashes, and a seal is bought once");
 
-        // What they do, and that working it out again adds nothing.
         var a = player.Attributes;
         float[] Values() => new[]
         {
@@ -193,7 +182,6 @@ internal static class AltarChecks
             Math.Abs(AltarOfRites.DamageFactor(player, false) - 1.1f) < 0.001f && Math.Abs(AltarOfRites.DamageFactor(player, true) - 1.15f) < 0.001f,
             "control immunity, walking through monsters, damage");
 
-        // The pet's seals: Death's Breath and loot that the hero does not reach.
         Item Drop(Item item)
         {
             lock (gate)
@@ -207,12 +195,12 @@ internal static class AltarChecks
         lock (gate) new DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions.CosmeticPet(player.World, player, Player.CosmeticPetActor(
             ItemGenerator.Items.Values.First(i => Player.CosmeticPetActor(i.Hash) != 0).Hash)).EnterWorld(player.Position);
         Item Rare() => ItemGenerator.GenerateRandomEquip(player, 70, 6, 6, ownerClass: player.Toon.Class, canBeUnidentified: false);
-        var put = Drop(Rare()); // put down by a player: in nobody's GroundItems
+        var put = Drop(Rare());
         var loot = Rare();
         lock (gate) player.GroundItems[loot.GlobalID] = loot;
         Drop(loot);
-        s.WaitUntil(() => player.World.Actors.ContainsKey(loot.GlobalID) && player.World.Actors.ContainsKey(put.GlobalID), Wait); // they land
-        lock (gate) player.VacuumPickup(); // as every step does
+        s.WaitUntil(() => player.World.Actors.ContainsKey(loot.GlobalID) && player.World.Actors.ContainsKey(put.GlobalID), Wait);
+        lock (gate) player.VacuumPickup();
         ok &= Scenarios.Expect(!player.World.Actors.ContainsKey(loot.GlobalID) && account.CraftItem3 > 0 && !player.GroundItems.ContainsKey(loot.GlobalID),
             $"a pet salvages rare loot ({loot.ItemDefinition.Name})");
         ok &= Scenarios.Expect(player.World.Actors.ContainsKey(put.GlobalID), "but not what a player put down");

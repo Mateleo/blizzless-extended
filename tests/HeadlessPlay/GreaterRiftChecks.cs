@@ -40,10 +40,8 @@ internal static class GreaterRiftChecks
         var leader = s.Bot0;
         var hub = leader.Player.World;
         var ok = true;
-        // UIRift_OnAccept: Field0 is the zero-based tier, Field1 the Empowered Rift checkbox.
         void Open(int field, bool empowered = false) =>
             leader.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = field, Field1 = empowered });
-        // A refused Accept tells the leader why in chat and cancels the client's pending rift (RiftCanceledMessage).
         bool Refused(GameMessage mark, string reason) => s.WaitUntil(() =>
         {
             var after = leader.Client.MessagesAfter(mark).ToArray();
@@ -57,7 +55,6 @@ internal static class GreaterRiftChecks
             else AutoplayGear.Equip(s, bot, 70);
             bot.Player.Attributes[GameAttributes.God] = true;
         }
-        // A gem picked up in town, upgraded in the rift (the real client's case): it keeps the town as its world.
         Item townGem;
         lock (gate)
         {
@@ -74,7 +71,6 @@ internal static class GreaterRiftChecks
         foreach (var bot in s.Bots) bot.Toon.GameAccount.BigPortalKey = 1;
         if (size > 1)
         {
-            // Real client: Accept with a party member under 70 did nothing at all.
             var low = s.Bots[1].Player;
             var level = typeof(Player).GetProperty(nameof(Player.Level))!;
             level.SetValue(low, 69);
@@ -124,7 +120,6 @@ internal static class GreaterRiftChecks
             b.Client.Inbox.OfType<TimedEventStartedMessage>().Any(m => m.Event.ExpirationTime == game.TiredRiftTimer.TimeoutTick &&
                 Math.Abs((m.Event.ExpirationTime - m.Event.StartTime) * game.UpdateFrequency / (1000f * game.TickRate) - 900) < 1)), Wait),
             $"{label} participants received the selected tier and one 15-minute clock");
-        // The rift HUD reads this attribute as an int: a float there showed "Rift Difficulty 1,094,713,345".
         ok &= Scenarios.Expect(s.Bots.All(b => b.Client.Inbox.SelectMany(m => m switch
             {
                 AttributeSetValueMessage one => new[] { one.Attribute },
@@ -144,7 +139,6 @@ internal static class GreaterRiftChecks
         if (expired) ok &= ReviveAtCorpseRepeatedly(s, leader, gate, label);
         if (expired) game.TiredRiftTimer.TimeoutTick = game.TickCounter - 60;
         if (size > 1) s.Bots[1].Player.Attributes[GameAttributes.Tiered_Loot_Run_Death_Count] = 1;
-        // Accelerate the short runs, leaving the full kill-by-kill clear to the solo run and riftparty.
         if (size > 1 || expired) game.ActiveNephalemProgress = 648;
         RiftPartyChecks.KillUntil(s, rift, () => game.ActiveNephalemKilledMobs, m => !m.Attributes[GameAttributes.Is_Loot_Run_Boss]);
         var boss = rift.Monsters.SingleOrDefault(m => !m.Dead && m.Attributes[GameAttributes.Is_Loot_Run_Boss]);
@@ -152,7 +146,6 @@ internal static class GreaterRiftChecks
         lock (gate) boss.Kill(null, false);
         var urshi = rift.GetActorsBySNO(ActorSno._p1_lr_tieredrift_nephalem).SingleOrDefault();
         ok &= Scenarios.Expect(game.TiredRiftTimer == null && (urshi != null) == !expired, $"{label} clock stopped, Urshi present = {urshi != null}");
-        // On the real client Urshi's figure covered a portal 3 yards away: a click on the way out opened her window.
         var way = rift.GetActorsBySNO(ActorSno._x1_openworld_lootrunportal).SingleOrDefault();
         var apart = urshi == null || way == null ? 0f : (float)Math.Sqrt(Math.Pow(urshi.Position.X - way.Position.X, 2) + Math.Pow(urshi.Position.Y - way.Position.Y, 2));
         ok &= Scenarios.Expect(way != null && (urshi == null || apart >= 6f) &&
@@ -213,7 +206,6 @@ internal static class GreaterRiftChecks
                 p.Attributes[GameAttributes.Highest_Unlocked_Rift_Level] == (expired ? 13 : tier + 3) &&
                 p.Attributes[GameAttributes.Jewel_Upgrades_Max] == 0,
                 $"{label} bot{bot.Index} screen success={info?.Success}, paid {p.Inventory.GetGoldAmount() - initialGold} gold, {earned} XP");
-            // The profile's "Nephalem Rifts Completed" (LootRunsCompleted) counts each rift Orek closes.
             var rifts = DBSessions.SessionGet<DBGameAccount>(bot.Toon.GameAccount.PersistentID)?.TotalRifts;
             var profile = bot.Toon.GameAccount.Profile.LootRunsCompleted;
             ok &= Scenarios.Expect(rifts == riftsBefore[bot.Index] + 1 && profile == (uint)rifts,
@@ -221,7 +213,6 @@ internal static class GreaterRiftChecks
         }
         if (expired)
         {
-            // Repeat the same tileset without recreating the game, this time in a normal rift.
             Player.NextRiftFirstFloor = rift.SNO;
             Open(-1);
             if (!RiftPartyChecks.Enter(s, leader, ActorSno._x1_openworld_lootrunportal, "repeat floor")) return false;

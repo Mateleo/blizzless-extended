@@ -5,7 +5,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	[ImplementsPowerSNO(30176)]  // Cooldown.pow
+	[ImplementsPowerSNO(30176)]
 	[ImplementsPowerBuff(0)]
 	public class CooldownBuff : PowerBuff
 	{
@@ -52,8 +52,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		public override bool Stack(Buff buff)
 		{
-			// multiple cooldowns of different target powers are allowed
-			// and multiple cooldowns on the same power should never happen
 			return false;
 		}
 	}
@@ -86,7 +84,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (!base.Apply())
 				return false;
-			
+
 			Target.Attributes[GameAttributes.Recharge_Start_Time, TargetPowerSNO] = World.Game.TickCounter;
 			Target.Attributes[GameAttributes.Next_Charge_Gained_time, TargetPowerSNO] = Timeout.TimeoutTick;
 			Target.Attributes.BroadcastChangedIfRevealed();
@@ -103,14 +101,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		public override bool Stack(Buff buff)
 		{
-			// multiple cooldowns of different target powers are allowed
-			// and multiple cooldowns on the same power should never happen
 			return false;
 		}
 	}
 
-
-	[ImplementsPowerSNO(129212)]//96719)]  // PVPSkirmishBuff.pow - replaced to Demon_Hunter_Preparation
+	[ImplementsPowerSNO(129212)]
 	[ImplementsPowerBuff(0)]
 	public class PVPSkirmishBuff : PowerBuff
 	{
@@ -143,7 +138,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(97359)]  // PVPBuff.pow 
+	[ImplementsPowerSNO(97359)]
 	[ImplementsPowerBuff(0)]
 	public class PVPBuff : PowerBuff
 	{
@@ -157,26 +152,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (!base.Apply())
 				return false;
-			//Target.Attributes[GameAttribute.Disabled] = true;
-			//Target.Attributes[GameAttribute.Immobolize] = true;
-			//Target.Attributes[GameAttribute.Untargetable] = true;
-			//Target.Attributes[GameAttribute.CantStartDisplayedPowers] = true;
-			//Target.Attributes.BroadcastChangedIfRevealed();
 			return true;
 		}
 
 		public override void Remove()
 		{
 			base.Remove();
-			//Target.Attributes[GameAttribute.Disabled] = false;
-			//Target.Attributes[GameAttribute.Immobolize] = false;
-			//Target.Attributes[GameAttribute.Untargetable] = false;
-			//Target.Attributes[GameAttribute.CantStartDisplayedPowers] = false;
-			//Target.Attributes.BroadcastChangedIfRevealed();
 		}
 	}
 
-	[ImplementsPowerSNO(265724)]// PVP_Spawner_Spawn 
+	[ImplementsPowerSNO(265724)]
 	[ImplementsPowerBuff(0)]
 	public class PVPSafeZoneBuff : PowerBuff
 	{
@@ -206,7 +191,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(220304)]// ActorInTownBuff 
+	[ImplementsPowerSNO(220304)]
 	[ImplementsPowerBuff(0)]
 	public class PVPSafeBuff : PowerBuff
 	{

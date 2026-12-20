@@ -109,7 +109,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 	[ImplementsPowerSNO(208541)]
-	[ImplementsPowerBuff(1)] // Installed Wizard_Passive_GalvanizingWard Buff1Icon.
+	[ImplementsPowerBuff(1)]
 	class GalvShieldBuff : PowerBuff
 	{
 		float HPTreshold = 0f;
@@ -322,7 +322,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (!base.Apply())
 				return false;
 			Target.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += 0.15f;
-			//Target.Attributes[GameAttribute.Running_Rate] = Target.Attributes[GameAttribute.Running_Rate] * 1.15f;
 			Target.Attributes.BroadcastChangedIfRevealed();
 			return true;
 		}
@@ -331,7 +330,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			base.Remove();
 			Target.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] -= 0.15f;
-			//Target.Attributes[GameAttribute.Running_Rate] = Target.Attributes[GameAttribute.Running_Rate] / 1.15f;
 			Target.Attributes.BroadcastChangedIfRevealed();
 		}
 	}
@@ -724,7 +722,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				return false;
 
 			Target.Attributes[GameAttributes.Hitpoints_Regen_Bonus_Percent] += 0.35f;
-			//random fixed value here, since no bonus_percent attribute for LoH stat, and multiplying base attribute by 35% is unsafe
 			Target.Attributes[GameAttributes.Hitpoints_On_Hit] += 1000;
 			Target.Attributes.BroadcastChangedIfRevealed();
 			return true;
@@ -919,17 +916,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 	#region CombinationStrike
-	/*[ImplementsPowerSNO(218415)]
-	[ImplementsPowerBuff(1)]
-	public class CombinationStrikeBuff : PowerBuff	//UI icon placeholder. EDIT: icon is broken anyway, commenting this out
-	{
-		public override void Init()
-		{
-			base.Init();
-			Timeout = WaitSeconds(3f);
-		}
-	}
-	[ImplementsPowerSNO(218415)]*/
 	[ImplementsPowerBuff(2)]
 	public class CombinationFistsOfThunderBuff : PowerBuff
 	{
@@ -943,9 +929,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (!base.Apply())
 				return false;
-
-			//if (!HasBuff<CombinationStrikeBuff>(User))
-			//AddBuff(User, new CombinationStrikeBuff());
 
 			return true;
 		}
@@ -971,9 +954,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (!base.Apply())
 				return false;
 
-			//if (!HasBuff<CombinationStrikeBuff>(User))
-			//AddBuff(User, new CombinationStrikeBuff());
-
 			return true;
 		}
 
@@ -998,9 +978,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (!base.Apply())
 				return false;
 
-			//if (!HasBuff<CombinationStrikeBuff>(User))
-			//AddBuff(User, new CombinationStrikeBuff());
-
 			return true;
 		}
 
@@ -1024,9 +1001,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (!base.Apply())
 				return false;
-
-			//if (!HasBuff<CombinationStrikeBuff>(User))
-			//AddBuff(User, new CombinationStrikeBuff());
 
 			return true;
 		}
@@ -1175,7 +1149,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			SpawnEffect(ActorSno._grenadeproxy_obsidian, User.Position); //big grenade blow
+			SpawnEffect(ActorSno._grenadeproxy_obsidian, User.Position);
 
 			AttackPayload attack = new AttackPayload(this);
 			attack.Targets = GetEnemiesInRadius(User.Position, 10f);
@@ -1234,7 +1208,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (payload is HitPayload && payload.Context.User == Target)
 			{
 				int powerSNO = payload.Context.PowerSNO;
-				if (SkillsSystem.Skills.Monk.SpiritSpenders.List.Contains(PowerSNO)) //spirit spender
+				if (SkillsSystem.Skills.Monk.SpiritSpenders.List.Contains(PowerSNO))
 				{
 					(payload as HitPayload).TotalDamage *= 1.4f;
 					Target.World.BuffManager.RemoveBuff(Target, this);
@@ -1337,7 +1311,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (!base.Apply())
 				return false;
 			Logger.Debug("DashMover Called");
-			// dash speed seems to always be actor speed * 10
 			float speed = Target.Attributes[GameAttributes.Running_Rate_Total] * 9f;
 
 			Target.TranslateFacing(_destination, true);
@@ -1345,9 +1318,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			_mover.Move(_destination, speed, new ACDTranslateNormalMessage
 			{
 				SnapFacing = true,
-				MoveFlags = 0x9206, // alt: 0x920e, not sure what this param is for.
+				MoveFlags = 0x9206,
 				AnimationTag = 90160,
-				WalkInPlaceTicks = 6, // ticks to wait before playing attack animation
+				WalkInPlaceTicks = 6,
 			});
 
 			// make sure buff timeout is big enough otherwise the client will sometimes ignore the visual effects.
@@ -1398,7 +1371,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	#endregion
 
 	#region Altar of Rites: health globe shield
-	/// <summary>A health globe shields for 5% of maximum life for 7 seconds, up to 5 times (seal P75_ItemPassive_DarkAlchemyMinor_008).</summary>
 	[ImplementsPowerSNO(488017)]
 	[ImplementsPowerBuff(1, true)]
 	public class AltarGlobeShieldBuff : PowerBuff

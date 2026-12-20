@@ -9,8 +9,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal
     [Message(Opcodes.HearthPortalInfoMessage)]
     public class HearthPortalInfoMessage : GameMessage
     {
-        public int /* sno */ snoLevelArea;
-        public int /* sno */ snoUnknown;
+        public int  snoLevelArea;
+        public int  snoUnknown;
         public int Field1;
         public bool Field2;
         public bool Field3;

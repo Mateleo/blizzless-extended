@@ -21,7 +21,7 @@ namespace DiIiS_NA.GameServer.Core.Types.Scene
 		[PersistentProperty("AABB2")]
 		public AABB AABB2 { get; set; }
 		[PersistentProperty("Unknown4", 4)]
-		public int[] Unknown4 { get; set; } // MaxLength = 4
+		public int[] Unknown4 { get; set; }
 		[PersistentProperty("Unknown5")]
 		public int Unknown5 { get; set; }
 
@@ -37,10 +37,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Scene
 			Unknown4 = U4;
 			Unknown5 = U5;
 		}
-		/// <summary>
-		/// Reads SceneCachedValues from given MPQFileStream.
-		/// </summary>
-		/// <param name="stream">The MPQFileStream to read from.</param>
 		public SceneCachedValues(Stream stream)
 		{
 			CachedValuesValid = stream.ReadValueS32();
@@ -56,10 +52,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Scene
 			Unknown5 = stream.ReadValueS32();
 		}
 
-		/// <summary>
-		/// Parses SceneCachedValues from given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to parse from.</param>
 		public void Parse(GameBitBuffer buffer)
 		{
 			CachedValuesValid = buffer.ReadInt(32);
@@ -74,10 +66,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Scene
 			Unknown5 = buffer.ReadInt(32);
 		}
 
-		/// <summary>
-		/// Encodes SceneCachedValues to given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to write.</param>
 		public void Encode(GameBitBuffer buffer)
 		{
 			buffer.WriteInt(32, CachedValuesValid);
@@ -124,7 +112,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Scene
 			b.Append(' ', --pad);
 			b.AppendLine("}");
 		}
-
 
 	}
 }

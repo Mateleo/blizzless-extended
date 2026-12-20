@@ -13,8 +13,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.DiscordTag);
 			Map(e => e.DiscordId).CustomType<PostgresUserType>().Default("0");
 			Map(e => e.Banned).Not.Nullable().Default("false");
-			Map(e => e.Salt)/*.CustomSqlType("VarBinary(32)")*/.Length(32);
-			Map(e => e.PasswordVerifier)/*.CustomSqlType("VarBinary")*/.Length(128);
+			Map(e => e.Salt).Length(32);
+			Map(e => e.PasswordVerifier).Length(128);
 			Map(e => e.SaltedTicket);
 			Map(e => e.BattleTagName);
 			Map(e => e.HashCode);
@@ -25,8 +25,6 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.LastOnline).CustomType<PostgresUserType>();
 			Map(e => e.HasRename).Not.Nullable().Default("false");
 			Map(e => e.RenameCooldown).CustomType<PostgresUserType>().Default("0");
-			//HasMany(e => e.DBGameAccounts).Cascade.All();//Cascade all means if this Account gets deleted/saved/update ALL GameAccounts do the same :)
-			//HasManyToMany(e => e.Friends).ParentKeyColumn("AccountAId").ChildKeyColumn("AccountBId").Cascade.SaveUpdate();
 		}
 	}
 }

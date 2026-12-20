@@ -77,7 +77,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 
         void Run()
         {
-            //Logger.Info("Network Thread Starting");
 
             int sleepTime = 10;
             while (!_stopped)

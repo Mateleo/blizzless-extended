@@ -11,11 +11,10 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 {
-	// What Leah and Cain do during Rescue Cain (72095). The quest steps are in ActI.cs.
 	public partial class ActI
 	{
 		const int RescueCain = 72095;
-		const int LeahGoesToAdriasHut = 167513; // quest range of the town's Leah who comes along to Adria's hut
+		const int LeahGoesToAdriasHut = 167513;
 		const int GardenWaypointScene = 93992;
 
 		static readonly Vector3D LeahBookLocation = new(71.57f, 67.17f, 0f);
@@ -26,7 +25,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		bool IsRescuing(params int[] steps) => Game.CurrentQuest == RescueCain && steps.Contains(Game.CurrentStep);
 
-		/// <summary>Plays a line for the heroes who see its speaker: anybody else would hear a stand-in above their head.</summary>
 		static void Say(Actor speaker, int conversation)
 		{
 			if (speaker?.World == null) return;
@@ -36,21 +34,18 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		#region Leah on the way to Adria's hut
 
-		/// <summary>Has Leah at the party's side from the Old Ruins to Adria's hut, also when the quest is resumed there.</summary>
 		void BringLeahAlong() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
 		{
 			if (!IsRescuing(7, 28, 49, 39, 41)) return;
 			EnsureFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah, LeahGoesToAdriasHut);
 		});
 
-		/// <summary>Leah walks ahead to the Old Tristram gate, and opens it once she stands there.</summary>
 		void LeahOpensTheGate()
 		{
 			var town = Game.GetWorld(WorldSno.trout_town);
 			var gate = town.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).FirstOrDefault(d => d.Visible);
 			if (!IsRescuing(28) || gate == null || gate.isOpened || _gateScene is { Finished: false }) return;
 
-			// In a party, someone else than the hero Leah follows may get here first.
 			var first = town.Players.Values.OrderBy(p => MovementHelpers.GetDistance(p.Position, gate.Position)).First();
 			if (Follower(ActorSno._leah) is { } away && (away.World != town || MovementHelpers.GetDistance(away.Position, gate.Position) > 150f))
 				DestroyFollower(ActorSno._leah);
@@ -69,7 +64,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						PowerSystem.PowerMath.TranslateDirection2D(gate.Position, leah.Position, gate.Position, 4f));
 					if (distance < 70f && MovementHelpers.IsWalkableLine(town, leah.Position, besideTheGate)) return true;
 				}
-				// The heroes don't stand before a closed gate for long, whatever became of her.
+
 				return Game.CurrentStep == 49 && ++waitedAtTheGate > 60;
 			}
 
@@ -85,7 +80,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				.Then(() =>
 				{
 					if (leah?.World == town) leah.TranslateFacing(gate.Position);
-					Say(leah, 166678); // "Here, let me open the gate."
+					Say(leah, 166678);
 				})
 				.Wait(1.4f)
 				.Then(() => gate.Open())
@@ -99,13 +94,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		Actor CellarLeah => Game.GetWorld(WorldSno.trout_adriascellar).GetActorsBySNO(ActorSno._leah_adriacellar)
 			.FirstOrDefault(actor => actor is not Minion);
 
-		/// <summary>
-		/// The cellar has its own Leah: she comes down with the heroes and fights beside them until Daltyn is dead, and
-		/// is found at Adria's book ever after.
-		/// </summary>
 		void PrepareCellar()
 		{
-			// Out of sight before the heroes come in, or they would see her stand at the ladder for a moment.
+
 			CellarLeah?.SetScriptVisibility(false);
 			Game.AddOnLoadWorldAction(WorldSno.trout_adriascellar, () =>
 			{
@@ -121,8 +112,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var cellar = Game.GetWorld(WorldSno.trout_adriascellar);
 			if (!IsRescuing(43) || _daltynFight is { Finished: false }) return;
 
-			// Between the cauldron and the far wall. The spawners of this room put some of them in the side rooms,
-			// where they never found their way to the fight.
 			var risen = new[]
 			{
 				new Vector3D(43.5f, 102.5f, 0.1f), new Vector3D(51.7f, 93.5f, 0.1f),
@@ -135,20 +124,15 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				enemy.Attributes[GameAttributes.Quest_Monster] = true;
 				enemy.Attributes.BroadcastChangedIfRevealed();
-				enemy.RefreshRevealState(); // also for a hero who still stands at the ladder
+				enemy.RefreshRevealState();
 				enemy.PlayAnimation(5, AnimationSno.zombie_male_skinny_spawn);
 			}
 
-			// "Kill Captain Daltyn and the Risen": these ones, not any five.
 			_daltynFight = Game.Play(new SceneScript(cellar, () => IsRescuing(43))
 				.WaitUntil(() => enemies.All(enemy => enemy.Dead || enemy.World == null))
 				.Then(() => Game.QuestManager.Advance()));
 		}
 
-		/// <summary>
-		/// Leah leaves the heroes for her mother's book, from where she stands; with no heroes around yet, on a resumed
-		/// quest, she is there already.
-		/// </summary>
 		void LeahGoesToTheBook()
 		{
 			var leah = CellarLeah;
@@ -164,7 +148,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			var scene = new SceneScript(leah.World, () => leah.World.HasPlayersIn && IsRescuing(45, 47), () =>
 			{
-				// Nobody is there to see it, or the story went on without her.
+
 				if (leah.Position != LeahBookLocation) leah.Position = LeahBookLocation;
 			}).Wait(0.3f);
 			foreach (var point in MovementHelpers.WalkablePath(leah.World, from, LeahBookLocation))
@@ -189,7 +173,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		static Actor RescuedCain(World passage) =>
 			passage.GetActorsBySNO(ActorSno._cain_intro).FirstOrDefault(cain => cain.Position.Y > 140f);
 
-		/// <summary>Hides the post-rescue Cain before the cinematic starts so a hero who stands still never sees two.</summary>
 		void PrepareCainsPassage()
 		{
 			if (IsRescuing(11)) RescuedCain(Game.GetWorld(WorldSno.trdun_cain_intro))?.SetScriptVisibility(false);
@@ -199,7 +182,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 		}
 
-		/// <summary>The skeleton guarding Cain, for the heroes the ledge scene left behind.</summary>
 		void SpawnCainsGuard()
 		{
 			var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
@@ -210,7 +192,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			skeleton.Attributes.BroadcastChangedIfRevealed();
 		}
 
-		/// <summary>Cain opens the secret passage behind the bookshelf, and goes through it ahead of the heroes.</summary>
 		void CainOpensThePassage()
 		{
 			var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
@@ -229,14 +210,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Leave(cain);
 				})
 				.Wait(0.3f)
-				.Then(() => Say(cain, 72496)) // "It is wonderful to hear that Leah is well! ... I learned of this secret passage..."
+				.Then(() => Say(cain, 72496))
 				.Walk(cain, CainBookshelf, 0.12f)
 				.Then(OpenBookshelf)
 				.Wait(2f)
 				.Walk(cain, CainExitPortal, 0.12f));
 		}
 
-		/// <summary>Cain waits outside, in the Cathedral garden, and walks on to the waypoint that leads to New Tristram.</summary>
 		void CainLeadsToTristram()
 		{
 			var town = Game.GetWorld(WorldSno.trout_town);
@@ -252,19 +232,18 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			_gardenScene = Game.Play(new SceneScript(town, () => IsRescuing(19), () =>
 				{
-					Leave(cain); // first, so that cutting his line short finds nobody to play the next one
+					Leave(cain);
 					foreach (var player in Game.Players.Values)
 						player.Conversations.Stop(72498);
 				})
 				.WaitUntil(() => town.Players.Values.Any(player => cain.IsRevealedToPlayer(player)), 10f)
 				.Wait(0.3f)
-				.Then(() => Say(cain, 72498)) // "We must discuss the fallen star. Follow me to Tristram."
+				.Then(() => Say(cain, 72498))
 				.Walk(cain, MovementHelpers.OnGround(town, waypoint.Position), 0.095f)
 				.WaitUntil(() => Said(72498), 8f)
 				.Wait(0.5f));
 		}
 
-		/// <summary>Takes someone out of the world for good, for every hero.</summary>
 		static void Leave(Actor actor)
 		{
 			actor.Hidden = true;

@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     [Message(new[] { Opcodes.HandicapMessage })]
     public class HandicapMessage : GameMessage
     {
-        public uint Difficulty; // Actor's DynamicID
+        public uint Difficulty;
 
         public HandicapMessage(Opcodes id) : base(id) { }
 

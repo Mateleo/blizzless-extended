@@ -8,7 +8,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-    [HandledSNO(ActorSno._x1_openworld_lootrunobelisk_b /* x1_OpenWorld_LootRunObelisk_B.acr */)]
+    [HandledSNO(ActorSno._x1_openworld_lootrunobelisk_b )]
     public sealed class NephalemStone : Gizmo
     {
         public NephalemStone(World world, ActorSno sno, TagMap tags)
@@ -18,12 +18,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
             Attributes[GameAttributes.MinimapActive] = true;
             Attributes[GameAttributes.Untargetable] = false;
             Attributes.BroadcastChangedIfRevealed();
-            Attributes[GameAttributes.MinimapIconOverride] = 221224;//327066;
+            Attributes[GameAttributes.MinimapIconOverride] = 221224;
         }
 
         public override void OnTargeted(Player player, TargetMessage message)
         {
-            if (World.Game.Votes.RiftVoteOpen) return; // the party is still answering the last one
+            if (World.Game.Votes.RiftVoteOpen) return;
             player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.RiftStartEncounterMessage) { ActorID = DynamicID(player) });
         }
 
@@ -36,7 +36,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
             var animation = (AnimationSno)AnimationSet.TagMapAnimDefault[animationTag];
             PlayAnimation(5, animation);
             SetIdleAnimation(animation);
-            
+
             player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Map.MapMarkerInfoMessage()
             {
 
@@ -54,7 +54,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
                 IsPing = true,
                 PlayerUseFlags = 0
             });
-            //*/
             return true;
         }
     }

@@ -16,19 +16,16 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>The parts of a Nephalem or Greater Rift that more than one place starts: its guardian and its end.</summary>
 	public static class Rifts
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
 		private const int QuestSno = 337492, LevelArea = 288482, TimedEvent = 0x5D6EA;
 		private const int GuardianConversation = 366542;
-		/// <summary>The progress that brings the guardian.</summary>
 		private const float FullProgress = 650f;
 
 		public static bool ProgressFull(Game game) => game.ActiveNephalemProgress > FullProgress;
 
-		/// <summary>The progress bar is full: the party is told, and the guardian comes to <paramref name="spot"/>, once.</summary>
 		public static void SummonGuardian(World floor, Vector3D spot)
 		{
 			var game = floor.Game;
@@ -52,16 +49,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 			foreach (var player in floor.Players.Values)
 				player.Conversations.StartConversation(game.IsChallengeRift ? ChallengeRifts.ConversationBossAlert : GuardianConversation);
-			// A Challenge Rift's guardian is the same every attempt.
 			using (ChallengeRifts.GuardianSeed(game))
 				Player.SpawnNephalemBoss(floor, spot);
 		}
 
-		/// <summary>
-		/// "Enter Boss Room" on the rift HUD (opcode 486): once the progress bar is full, the player goes to the rift
-		/// guardian, which is summoned beside them if nothing has brought it yet. Before that, after the guardian's
-		/// death, or for someone who does not take part in this Greater Rift, there is no boss room.
-		/// </summary>
 		public static void GoToGuardian(Player player)
 		{
 			var game = player.World?.Game;
@@ -70,7 +61,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			var floors = new[] { game.WorldOfPortalNephalem, game.WorldOfPortalNephalemSec }
 				.Where(sno => sno != WorldSno.__NONE).Select(game.GetWorldIfLoaded).Where(w => w != null).ToArray();
 			var inside = floors.Contains(player.World);
-			if (game.IsChallengeRift && !inside) return; // leaving the floor ended the run
+			if (game.IsChallengeRift && !inside) return;
 			var guardian = floors.SelectMany(w => w.Monsters).FirstOrDefault(m => !m.Dead && m.Attributes[GameAttributes.Is_Loot_Run_Boss]);
 			if (guardian == null)
 			{
@@ -82,16 +73,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			else player.ChangeWorld(guardian.World, guardian.Position);
 		}
 
-		/// <summary>
-		/// Orek's "Close Greater Rift" is for a lone player whose rift's guardian lives; after its death Orek ends the
-		/// rift with the rewards instead. The client greys the option out in a party.
-		/// </summary>
 		public static bool CanClose(Player player) =>
 			player.World?.Game is { } game && game.NephalemGreater && game.ActiveNephalemPortal && !game.RiftOpening &&
 			!game.ActiveNephalemKilledBoss && !game.IsChallengeRift && game.Players.Count == 1 &&
 			player.World.SNO == WorldSno.x1_tristram_adventure_mode_hub;
 
-		/// <summary>"Close Greater Rift" in Orek's menu (opcode 332): the rift ends without rewards and another can be opened.</summary>
 		public static void CloseGreaterRift(Player player)
 		{
 			if (!CanClose(player))
@@ -103,7 +89,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Abandon(player.World.Game);
 		}
 
-		/// <summary>Ends the open rift, if any, without rewards. Whoever is still on its floors stays there.</summary>
 		public static void Abandon(Game game)
 		{
 			if (!game.ActiveNephalemPortal) return;
@@ -123,7 +108,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Reset(game, game.Players.Values);
 		}
 
-		/// <summary>The rift is over: its state is cleared, its portals close and the obelisk can open the next one.</summary>
 		public static void Reset(Game game, IEnumerable<Player> participants)
 		{
 			game.NephalemGreater = false;

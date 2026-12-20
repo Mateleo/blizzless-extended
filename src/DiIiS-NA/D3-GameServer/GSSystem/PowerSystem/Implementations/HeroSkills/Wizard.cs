@@ -16,17 +16,16 @@ using DiIiS_NA.Core.Extensions;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	//Complete
 	#region SpectralBlade
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Signature.SpectralBlade)]
 	public class WizardSpectralBlade : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			if ((User as Player).SkillSet.HasPassive(208493)) //Prodigy (wizard)
+			if ((User as Player).SkillSet.HasPassive(208493))
 				GeneratePrimaryResource(5f);
 
-			if (HasBuff<EnergyTwister.TwisterBuff>(User))   //EnergyTwister -> Storm Chaser
+			if (HasBuff<EnergyTwister.TwisterBuff>(User))
 			{
 				var mult = User.World.BuffManager.GetFirstBuff<EnergyTwister.TwisterBuff>(User).StackCount;
 				var proj = new Projectile(this, ActorSno._wizard_tornado_projectile, User.Position);
@@ -43,23 +42,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			User.PlayEffectGroup(RuneSelect(321961, 322243, 323989, 322587, 324806, 323162));
 
-			if ((User as Player).SkillSet.HasPassive(208823) && Rand.NextDouble() < GetProcCoefficient()) //ArcaneDynamo (wizard)
+			if ((User as Player).SkillSet.HasPassive(208823) && Rand.NextDouble() < GetProcCoefficient())
 				AddBuff(User, new DynamoBuff());
 
 			var dmgType = DamageType.Arcane;
 			if (Rune_A > 0) dmgType = DamageType.Fire;
 			if (Rune_C > 0) dmgType = DamageType.Cold;
 
-			//Rune B is in SF3
 			AttackPayload blade = new AttackPayload(this);
 			blade.Targets = GetEnemiesInArcDirection(User.Position, TargetPosition, ScriptFormula(3), 120f);
 			blade.AddWeaponDamage(Rune_B > 0 ? 2.35f : 1.71f, dmgType);
 			blade.OnHit = hitPayload =>
 			{
-				if (Rune_A > 0)         //Flame Blades, done in HitPayload
-					AddBuff(User, new FlameBuff());     //buff slot 4
+				if (Rune_A > 0)
+					AddBuff(User, new FlameBuff());
 
-				if (Rune_C > 0)         //Ice Blades, done in AttackPayload
+				if (Rune_C > 0)
 				{
 					if (HasBuff<DebuffFrozen>(hitPayload.Target))
 					{
@@ -71,11 +69,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						AddBuff(hitPayload.Target, new DebuffFrozen(WaitSeconds(3f)));
 				}
 
-				if (Rune_D > 0)         //Siphoning Blade
+				if (Rune_D > 0)
 					if (User is Player)
 						(User as Player).GeneratePrimaryResource(ScriptFormula(13));
 
-				if (Rune_E > 0 && !HasBuff<BarrierBuff>(User))          //Barrier Blades, buff slot 1
+				if (Rune_E > 0 && !HasBuff<BarrierBuff>(User))
 					AddBuff(User, new BarrierBuff(User.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.04f * EquippedLegendaryPowers.ShieldMultiplier(User), WaitSeconds(ScriptFormula(9))));
 			};
 			blade.Apply();
@@ -94,7 +92,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				//_AddAmp();	
 				return true;
 			}
 			public override bool Stack(Buff buff)
@@ -102,9 +99,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				bool stacked = StackCount < MaxStackCount;
 
 				base.Stack(buff);
-
-				//if (stacked)
-				//_AddAmp();
 
 				return true;
 			}
@@ -180,29 +174,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Meteor
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.Meteor)]
 	public class WizardMeteor : PowerScript
 	{
 		public override IEnumerable<TickTimer> Run()
 		{
-			//Rune_D here as well.
 			UsePrimaryResource(ScriptFormula(8));
 			if (Rune_A > 0) StartCooldown(15f);
-			if (Rune_B > 0) StartCooldown(1f);      //Meteor shower anti-spam
+			if (Rune_B > 0) StartCooldown(1f);
 
-			// cast effect
 			User.PlayEffectGroup(RuneSelect(71141, 71141, 71141, 92222, 217377, 217461));
 
-			// HACK: mooege's 100ms update rate is a little to slow for the impact to appear right on time so
-			// an 100ms is shaved off the wait time
 			TickTimer waitForImpact = WaitSeconds(ScriptFormula(4) - 0.1f);
 
 			List<Vector3D> impactPositions = new List<Vector3D>();
 			int meteorCount = Rune_B > 0 ? (int)ScriptFormula(9) : 1;
 
-			// pending effect + meteor
 			for (int n = 0; n < meteorCount; ++n)
 			{
 				Vector3D impactPos;
@@ -232,24 +220,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					yield return WaitSeconds(0.1f);
 			}
 
-			// wait for meteor impact(s)
 			yield return waitForImpact;
 
-			// impact effects
 			foreach (var impactPos in impactPositions)
 			{
-				// impact
 				TickTimer poolTime = null;
 				AttackPayload attack = new AttackPayload(this);
 				attack.Targets = GetEnemiesInRadius(impactPos, ScriptFormula(3));
 				attack.AddWeaponDamage(ScriptFormula(0), RuneSelect(DamageType.Fire, DamageType.Fire, DamageType.Fire, DamageType.Cold, DamageType.Arcane, DamageType.Lightning));
 				attack.OnHit = hitPayload =>
 				{
-					if (Rune_C > 0)     //Comet
+					if (Rune_C > 0)
 						if (!HasBuff<DebuffFrozen>(hitPayload.Target) && Rand.NextDouble() < ScriptFormula(11))
 							AddBuff(hitPayload.Target, new DebuffFrozen(WaitSeconds(ScriptFormula(19))));
 
-					if (Rune_E > 0)     //Lightning Bind
+					if (Rune_E > 0)
 					{
 						if (hitPayload.IsCriticalHit)
 						{
@@ -273,7 +258,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							ActorSno._wizard_meteor_impact_adddamage,
 							ActorSno._temp_wizard_meteor_impact_rune,
 							ActorSno._temp_wizard_meteor_impact_frost_rune,
-							ActorSno._wizard_meteor_impact_cost, 
+							ActorSno._wizard_meteor_impact_cost,
 							ActorSno._temp_wizard_meteor_impact_longer
 						),
 						impactPos,
@@ -288,7 +273,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						DOTattack.AddWeaponDamage(ScriptFormula(2), RuneSelect(DamageType.Fire, DamageType.Fire, DamageType.Fire, DamageType.Cold, DamageType.Arcane, DamageType.Lightning));
 						DOTattack.OnHit = hitPayload =>
 						{
-							if (Rune_C > 0)     //Comet
+							if (Rune_C > 0)
 								if (!HasBuff<DebuffChilled>(hitPayload.Target))
 									AddBuff(hitPayload.Target, new DebuffChilled(ScriptFormula(6), WaitSeconds(ScriptFormula(5))));
 						};
@@ -296,19 +281,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					};
 				}
 
-				// pool effect
 				if (!(Rune_B > 0))
 				{
 					SpawnEffect(
 						RuneSelect(
-							ActorSno._temp_wizard_meteor_afterburn, 
-							ActorSno._temp_wizard_meteor_afterburn, 
-							ActorSno.__NONE, 
-							ActorSno._temp_wizard_meteor_afterburn_frost_rune, 
-							ActorSno._wizard_meteor_afterburn_cost, 
+							ActorSno._temp_wizard_meteor_afterburn,
+							ActorSno._temp_wizard_meteor_afterburn,
+							ActorSno.__NONE,
+							ActorSno._temp_wizard_meteor_afterburn_frost_rune,
+							ActorSno._wizard_meteor_afterburn_cost,
 							ActorSno._temp_wizard_meteor_afterburn_longer
 						),
-						impactPos, 
+						impactPos,
 						0,
 						WaitSeconds(ScriptFormula(5))
 					);
@@ -322,7 +306,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 	#endregion
 
-	//Complete
 	#region Electrocute
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Signature.Electrocute)]
 	public class WizardElectrocute : ChanneledSkill
@@ -336,7 +319,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			User.TranslateFacing(TargetPosition);
 
-			if (HasBuff<EnergyTwister.TwisterBuff>(User))   //EnergyTwister -> Storm Chaser
+			if (HasBuff<EnergyTwister.TwisterBuff>(User))
 			{
 				var mult = User.World.BuffManager.GetFirstBuff<EnergyTwister.TwisterBuff>(User).StackCount;
 				var proj = new Projectile(this, ActorSno._wizard_tornado_projectile, User.Position);
@@ -351,17 +334,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				RemoveBuffs(User, SkillsSystem.Skills.Wizard.Offensive.EnergyTwister);
 			}
 
-			if ((User as Player).SkillSet.HasPassive(208493))  //Prodigy (wizard)
+			if ((User as Player).SkillSet.HasPassive(208493))
 				GeneratePrimaryResource(5f);
 
-			if ((User as Player).SkillSet.HasPassive(208823) && Rand.NextDouble() < GetProcCoefficient()) //ArcaneDynamo (wizard)
+			if ((User as Player).SkillSet.HasPassive(208823) && Rand.NextDouble() < GetProcCoefficient())
 				AddBuff(User, new DynamoBuff());
 
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Min(PowerMath.Distance2D(User.Position, TargetPosition), 35f));
-			if (Rune_A > 0)         //Lightning Blast
+			if (Rune_A > 0)
 			{
 				var proj = new Projectile(this, ActorSno._wizard_electrocute_projectile, User.Position);
-				proj.Position.Z += 5f;  // fix height
+				proj.Position.Z += 5f;
 				proj.RadiusMod = 5f;
 				proj.OnCollision = (hit) =>
 				{
@@ -370,7 +353,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				};
 				proj.Launch(TargetPosition, 1.25f);
 			}
-			else if (Rune_C > 0)        //Arc Lightning
+			else if (Rune_C > 0)
 			{
 				User.PlayEffectGroup(77807);
 				WeaponDamage(GetEnemiesInArcDirection(User.Position, TargetPosition, ScriptFormula(2), 120f), ScriptFormula(0) * EffectsPerSecond * User.Attributes[GameAttributes.Attacks_Per_Second_Total], DamageType.Lightning);
@@ -384,9 +367,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				IList<Actor> targets = new List<Actor>() { Target };
 				Actor ropeSource = User;
 				Actor curTarget = Target;
-				while (targets.Count < ScriptFormula(9) + 1) // original target + bounce 2 times
+				while (targets.Count < ScriptFormula(9) + 1)
 				{
-					// replace source with proxy if it died while doing bounce delay
 					if (ropeSource.World == null)
 						ropeSource = SpawnProxy(ropeSource.Position);
 
@@ -400,7 +382,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						attack.SetSingleTarget(curTarget);
 						attack.OnHit = hitPayload =>
 						{
-							if (Rune_E > 0 && hitPayload.IsCriticalHit)         //Forked Lightning
+							if (Rune_E > 0 && hitPayload.IsCriticalHit)
 							{
 								Vector3D[] projDestinations = PowerMath.GenerateSpreadPositions(hitPayload.Target.Position, hitPayload.Target.Position + new Vector3D(10f, 0, 0), 90f, 4);
 
@@ -411,7 +393,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 									proj.OnCollision = (hit) =>
 									{
 										if (hit == hitPayload.Target) return;
-										SpawnEffect(ActorSno._wizard_chargedbolt_groundimpact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f)); // impact effect (fix height)
+										SpawnEffect(ActorSno._wizard_chargedbolt_groundimpact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f));
 										WeaponDamage(hit, ScriptFormula(12), DamageType.Lightning);
 										proj.Destroy();
 									};
@@ -421,11 +403,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						};
 						attack.Apply();
 
-						if (Rune_D > 0) GeneratePrimaryResource(ScriptFormula(6));          //Surge of Power
+						if (Rune_D > 0) GeneratePrimaryResource(ScriptFormula(6));
 					}
 					else
 					{
-						// early out if monster to be bounced died prematurely
 						break;
 					}
 
@@ -445,17 +426,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region MagicMissile
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Signature.MagicMissile)]
 	public class WizardMagicMissile : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			if ((User as Player).SkillSet.HasPassive(208493)) //Prodigy (wizard)
+			if ((User as Player).SkillSet.HasPassive(208493))
 				GeneratePrimaryResource(5f);
 
-			if (HasBuff<EnergyTwister.TwisterBuff>(User))   //EnergyTwister -> Storm Chaser
+			if (HasBuff<EnergyTwister.TwisterBuff>(User))
 			{
 				var mult = User.World.BuffManager.GetFirstBuff<EnergyTwister.TwisterBuff>(User).StackCount;
 				var proj = new Projectile(this, ActorSno._wizard_tornado_projectile, User.Position);
@@ -470,10 +450,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				RemoveBuffs(User, SkillsSystem.Skills.Wizard.Offensive.EnergyTwister);
 			}
 
-			if ((User as Player).SkillSet.HasPassive(208823) && Rand.NextDouble() < GetProcCoefficient()) //ArcaneDynamo (wizard)
+			if ((User as Player).SkillSet.HasPassive(208823) && Rand.NextDouble() < GetProcCoefficient())
 				AddBuff(User, new DynamoBuff());
 
-			if (Rune_B > 0)     //Split
+			if (Rune_B > 0)
 			{
 				Vector3D[] projDestinations = PowerMath.GenerateSpreadPositions(User.Position, TargetPosition, ScriptFormula(8) / 5f, (int)ScriptFormula(5));
 
@@ -482,7 +462,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					var proj = new Projectile(this, ActorSno._wizard_magicmissile_projectile, User.Position);
 					proj.OnCollision = (hit) =>
 					{
-						SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f)); // impact effect (fix height)
+						SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f));
 						WeaponDamage(hit, ScriptFormula(1), DamageType.Arcane);
 						proj.Destroy();
 					};
@@ -491,7 +471,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (Rune_E > 0)     //Seeker
+			if (Rune_E > 0)
 			{
 				var projectile = new Projectile(this, ActorSno._wizard_magicmissile_projectile, User.Position);
 				var target = GetEnemiesInArcDirection(User.Position, TargetPosition, 60f, 60f).GetClosestTo(User.Position);
@@ -501,7 +481,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					projectile.Launch(target.Position, ScriptFormula(4));
 					projectile.OnCollision = (hit) =>
 					{
-						SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f)); // impact effect (fix height)
+						SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f));
 						projectile.Destroy();
 						WeaponDamage(hit, ScriptFormula(1), DamageType.Arcane);
 					};
@@ -511,12 +491,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					projectile.Launch(TargetPosition, ScriptFormula(4));
 					projectile.OnCollision = (hit) =>
 					{
-						SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f)); // impact effect (fix height)
+						SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f));
 						projectile.Destroy();
 						WeaponDamage(hit, ScriptFormula(1), DamageType.Arcane);
 					};
 
-					for (int i = 0; i < 2; i++)     //yuck... need proper guided projectile
+					for (int i = 0; i < 2; i++)
 					{
 						target = GetEnemiesInArcDirection(User.Position, TargetPosition, 60f, 60f).GetClosestTo(User.Position);
 
@@ -527,7 +507,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							projectileSeek.Launch(target.Position, ScriptFormula(4));
 							projectileSeek.OnCollision = (hit) =>
 							{
-								SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f)); // impact effect (fix height)
+								SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f));
 								projectileSeek.Destroy();
 								WeaponDamage(hit, ScriptFormula(1), DamageType.Arcane);
 							};
@@ -539,7 +519,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			//base effect
 			var arrow = new Projectile(
 				this,
 				RuneSelect(
@@ -547,24 +526,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					ActorSno._wizard_magicmissilerune_damage_projectile,
 					ActorSno._wizard_magicmissile_projectile,
 					ActorSno._wizard_magicmissilerune_pierce_projectile,
-					ActorSno._wizard_magicmissilerune_arcanepower_projectile, 
+					ActorSno._wizard_magicmissilerune_arcanepower_projectile,
 					ActorSno._wizard_magicmissile_projectile
-				), 
+				),
 				User.Position
 			);
 			arrow.OnCollision = hit =>
 			{
-				//SpawnEffect(99572, arrow.Position);
-				if (Rune_C > 0)     //Conflagrate
+				if (Rune_C > 0)
 				{
 					SpawnEffect(ActorSno._wizard_magicmissilerune_pierce_impact, hit.Position + new Vector3D(0, 0, 5f));
 					AddBuff(hit, new MissleFireDoTBuff());
 					return;
 				}
 
-				if (Rune_D > 0)     //Glacial Spike
+				if (Rune_D > 0)
 				{
-					//SpawnEffect(328161, hit.Position);
 					SpawnEffect(ActorSno._x1_wizard_magicmissilerune_glacialspike_explosion, hit.Position);
 					AttackPayload blast = new AttackPayload(this);
 					blast.Targets = GetEnemiesInRadius(hit.Position, ScriptFormula(17));
@@ -656,7 +633,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Hydra
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.Hydra)]
 	public class WizardHydra : Skill
@@ -687,7 +663,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				Timeout = timeout;
 			}
 
-			public override void Init()     //Hydra APS should scale with wizard APS
+			public override void Init()
 			{
 				if (User.Attributes[GameAttributes.Attacks_Per_Second_Total] > 1f)
 					FireRate /= User.Attributes[GameAttributes.Attacks_Per_Second_Total];
@@ -699,7 +675,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Rune_D > 0)         //Mammoth Hydra has only 1 head
+				if (Rune_D > 0)
 				{
 					if (User.World.CheckLocationForFlag(TgtPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 					{
@@ -736,15 +712,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						spawnPoints[i],
 						0,
 						Timeout
-					); //Lava Pool Spawn
+					);
 					LavaPools[i].PlayEffectGroup(RuneSelect(81102, 82995, 82116, 86328, 326277, 81301));
 
 					Hydras[i] = SpawnEffect(
 						RuneSelect(
-							ActorSno._wizard_hydrahead_default_1, 
-							ActorSno._wizard_hydrahead_frost_1, 
-							ActorSno._wizard_hydrahead_lightning_1, 
-							ActorSno._wizard_hydrahead_fire2_1, 
+							ActorSno._wizard_hydrahead_default_1,
+							ActorSno._wizard_hydrahead_frost_1,
+							ActorSno._wizard_hydrahead_lightning_1,
+							ActorSno._wizard_hydrahead_fire2_1,
 							ActorSno._wizard_hydrahead_big,
 							ActorSno._wizard_hydrahead_arcane_1
 						),
@@ -779,14 +755,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						if (target == null) continue;
 						hydra.TranslateFacing(target.Position, true);
 
-						if (Rune_A > 0)     //Frost Hydra
+						if (Rune_A > 0)
 						{
 							float castAngle = MovementHelpers.GetFacingAngle(hydra.Position, target.Position);
 							hydra.PlayEffectGroup(84033);
 							WeaponDamage(GetEnemiesInArcDirection(hydra.Position, target.Position, 20f, 120f), ScriptFormula(20), DamageType.Cold);
 							continue;
 						}
-						if (Rune_B > 0)     //Lightning Hydra
+						if (Rune_B > 0)
 						{
 							if (Proxies[i] != null) Proxies[i].AddRopeEffect(83875, target);
 							i++;
@@ -812,7 +788,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							}
 							continue;
 						}
-						if (Rune_D > 0)     //Mammoth Hydra
+						if (Rune_D > 0)
 						{
 							float castAngle = MovementHelpers.GetFacingAngle(hydra.Position, target.Position);
 							var firewall = SpawnEffect(ActorSno._wizard_hydra_firewall_proxy, hydra.Position, castAngle, WaitSeconds(FireRate));
@@ -833,13 +809,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 								ActorSno._wizard_hydra_defaultfire_projectile,
 								ActorSno.__NONE,
 								ActorSno._wizard_hydra_runearcane_projectile
-							), 
+							),
 							hydra.Position
 						);
-						proj.Position.Z += 5f;  // fix height
+						proj.Position.Z += 5f;
 						proj.OnCollision = (hit) =>
 						{
-							if (Rune_C > 0)     //Blazing Hydra
+							if (Rune_C > 0)
 							{
 								SpawnEffect(ActorSno._x1_wizard_hydra_fireball_impact, hit.Position);
 								AttackPayload explosion = new AttackPayload(this);
@@ -853,7 +829,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 								return;
 							}
 
-							else if (Rune_E > 0)    //Arcane Hydra
+							else if (Rune_E > 0)
 							{
 								hit.PlayEffectGroup(81874);
 								WeaponDamage(GetEnemiesInRadius(hit.Position, 10f), ScriptFormula(20), DamageType.Arcane);
@@ -895,7 +871,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				dps = ScriptFormula(20);
 				Timeout = WaitSeconds(ScriptFormula(24));
-				MaxStackCount = 15;         //retail says stacking infinitely
+				MaxStackCount = 15;
 			}
 			public override bool Apply()
 			{
@@ -926,7 +902,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region ArcaneOrb
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.ArcaneOrb)]
 	public class ArcaneOrb : Skill
@@ -944,7 +919,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				ActorSno._x1_wizard_arcaneorbrune_frozen_projectile
 			);
 
-			if (Rune_C > 0)     //Arcane Orbit
+			if (Rune_C > 0)
 			{
 				User.World.BuffManager.RemoveBuffs(User, SkillsSystem.Skills.Wizard.Offensive.ArcaneOrb);
 				AddBuff(User, new Orbit4());
@@ -956,19 +931,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			var multiplier = ScriptFormula(7);
 			var dmgType = DamageType.Arcane;
 
-			if (Rune_A > 0) multiplier = ScriptFormula(3);  //Obliterate
-			if (Rune_B > 0)             //Spark
+			if (Rune_A > 0) multiplier = ScriptFormula(3);
+			if (Rune_B > 0)
 			{
 				multiplier = ScriptFormula(26);
 				dmgType = DamageType.Lightning;
 			}
-			if (Rune_D > 0)             //Scorch
+			if (Rune_D > 0)
 			{
 				maxRange = 40f;
 				multiplier = ScriptFormula(40);
 				dmgType = DamageType.Fire;
 			}
-			if (Rune_E > 0)             //Frozen Orb
+			if (Rune_E > 0)
 			{
 				maxRange = 40f;
 				multiplier = ScriptFormula(8);
@@ -979,7 +954,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				var proj2 = new Projectile(this, runeActorSno, startPosition);
 				if (Rune_B <= 0) proj2.Position.Z += 5f;
-				proj2.OnUpdate = () =>      //Resolved all SF to optimize this Update
+				proj2.OnUpdate = () =>
 				{
 					if (Rune_B <= 0)
 					{
@@ -1006,15 +981,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						var targets = GetEnemiesInRadius(proj2.Position, Rune_D > 0 ? 10f : 15f).Actors;
 						foreach (var target in targets)
 						{
-							if (Rune_B > 0)     //Spark, done in HitPayload
+							if (Rune_B > 0)
 							{
 								proj2.AddRopeEffect(0x78c0, target);
-								AddBuff(User, new OrbShockBuff());      //buff slot 6
+								AddBuff(User, new OrbShockBuff());
 							}
 							WeaponDamage(target, multiplier, dmgType);
 						}
 
-						if (Rune_D > 0)     //Scorch
+						if (Rune_D > 0)
 						{
 							var firePool = SpawnEffect(ActorSno._x1_wizard_arcaneorb_scorch, proj2.Position, 0, WaitSeconds(5f));
 							firePool.UpdateDelay = 1f;
@@ -1047,7 +1022,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-            //base and Rune A effects
             var proj = new Projectile(this, runeActorSno, startPosition);
 			proj.Position.Z += 5f;
 			proj.OnUpdate = () =>
@@ -1088,7 +1062,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				//_AddAmp();	
 				return true;
 			}
 			public override bool Stack(Buff buff)
@@ -1096,9 +1069,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				bool stacked = StackCount < MaxStackCount;
 
 				base.Stack(buff);
-
-				//if (stacked)
-				//_AddAmp();
 
 				return true;
 			}
@@ -1176,7 +1146,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			protected override void OrbitUsed()
 			{
-				// do nothing, orbits all used up
 			}
 		}
 		[ImplementsPowerBuff(1)]
@@ -1206,7 +1175,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete	
 	#region EnergyTwister
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.EnergyTwister)]
 	public class EnergyTwister : Skill
@@ -1247,7 +1215,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		internal void SpawnTwister()
 		{
 			InitializeTwister(ScriptFormula(0));
-			if (Rune_C > 0) // Storm Chaser; merging must not grant another charge.
+			if (Rune_C > 0)
 				AddBuff(User, new TwisterBuff());
 
 			SpawnTornado(new Vector3D(_stationary ? TargetPosition : User.Position));
@@ -1274,15 +1242,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			var mover = new ActorMover(twister);
 			var wanderCenter = new Vector3D(position);
-			// Ranslor labels SF24/25/26 "Tickrate", "Radius", "Per Target ICD" (2, 30, 6).
-			// Preserve pulse phase through merges; first-pulse timing still needs live comparison.
 			_pullTimer ??= WaitSeconds(ScriptFormula(24));
 			TickTimer damageTimer = null;
 			twister.OnUpdate = () =>
 			{
 				if (twister.World == null) return;
 				if (mover.ArrivalTime != null) mover.Update();
-				// The selected rune remains effective when the sword grants Raging Storm.
 				if (!_stationary && mover.Arrived)
 				{
 					var destination = _straightPath ? StraightPathDestination(twister.Position,
@@ -1331,8 +1296,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 				else
 				{
-					// Additional casts refresh the tornado and redirect it toward the latest cast.
-					// Keep its damage-tick phase; do not introduce an extra hit on each absorption.
 					mover = new ActorMover(twister);
 					wanderCenter = new Vector3D(twister.Position);
 				}
@@ -1348,7 +1311,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (PowerMath.Distance2D(position, TargetPosition) > 0f)
 				return PowerMath.TranslateDirection2D(position, TargetPosition, position, distance);
-			// A cast directly under the caster still needs a finite travel direction.
 			var facing = 2f * (float)Math.Atan2(User.RotationAxis.Z, User.RotationW);
 			return position + new Vector3D((float)Math.Cos(facing) * distance, (float)Math.Sin(facing) * distance, 0f);
 		}
@@ -1377,19 +1339,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			return true;
 		}
 
-		// Internal immunity shared by this Wizard's manual, Sigil and merged twisters.
-		// TimedBuff deliberately publishes no invented client buff icon.
 		internal class RanslorPullLockout : TimedBuff
 		{
 			public override void Init() { PowerSNO = 0; }
-			public override bool Stack(Buff buff) => false; // Each Wizard owns its own lockout.
+			public override bool Stack(Buff buff) => false;
 		}
 
 		internal bool TryAbsorb(EnergyTwister other, float ragingStormDamage, float duration)
 		{
 			if (!CanAbsorb(other)) return false;
-			// Live 2.6.10 measurements: the first pair deals 3200%; each subsequent cast
-			// adds its normal damage (835% Wicked Wind, 1525% for the other runes).
 			_totalDamage = CastCount == 1 ? ragingStormDamage : _totalDamage + other._totalDamage;
 			CastCount++;
 			other.CastCount = 0;
@@ -1401,8 +1359,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		internal static EffectActor FindRagingStormPartner(EffectActor twister, IEnumerable<EffectActor> nearby)
 		{
 			var parent = (EnergyTwister)twister.Context;
-			// Keep the original cast order after replacing the actor with the large tornado.
-			// The parent context also keeps its manual/item-proc provenance and selected rune.
 			return nearby.Where(other => other.Context is EnergyTwister candidate &&
 				candidate.ActiveTwister == other && parent.CanAbsorb(candidate))
 				.OrderBy(other => ((EnergyTwister)other.Context)._firstCastId).FirstOrDefault();
@@ -1458,7 +1414,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Disintegrate
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.Disintegrate)]
 	public class WizardDisintegrate : ChanneledSkill
@@ -1468,7 +1423,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		private Actor _target = null;
 		private void _calcTargetPosition()
 		{
-			// project beam end to always be a certain length
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition,
 															 new Vector3D(User.Position.X, User.Position.Y, TargetPosition.Z),
 															 BeamLength);
@@ -1507,14 +1461,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			_calcTargetPosition();
 			User.TranslateFacing(TargetPosition);
-			// client updates target actor position
 		}
 
 		public override IEnumerable<TickTimer> Main()
 		{
 			UsePrimaryResource(ScriptFormula(22), 1f / ScriptFormula(3));
 
-			if (Rune_C > 0)         //Entropy
+			if (Rune_C > 0)
 			{
 				AddBuff(User, new FieldBuff());
 				WeaponDamage(GetEnemiesInArcDirection(User.Position, TargetPosition, 20f, 120f), ScriptFormula(1) * ScriptFormula(2) * EffectsPerSecond * User.Attributes[GameAttributes.Attacks_Per_Second_Total], DamageType.Arcane);
@@ -1529,13 +1482,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						ray.AddWeaponDamage(ScriptFormula(0) * EffectsPerSecond * User.Attributes[GameAttributes.Attacks_Per_Second_Total], DamageType.Arcane);
 						ray.OnHit = hitPayload =>
 						{
-							if (Rune_A > 0)     //Intensify, done in HitPayload
+							if (Rune_A > 0)
 								if (!HasBuff<IntensifyDebuff>(hitPayload.Target))
 									AddBuff(hitPayload.Target, new IntensifyDebuff(ScriptFormula(13), WaitSeconds(ScriptFormula(14))));
 						};
 						ray.OnDeath = DeathPayload =>
 						{
-							if (Rune_E > 0 && Rand.NextDouble() < ScriptFormula(12))    //Volatility
+							if (Rune_E > 0 && Rand.NextDouble() < ScriptFormula(12))
 							{
 								SpawnProxy(DeathPayload.Target.Position).PlayEffectGroup(93574);
 								WeaponDamage(GetEnemiesInRadius(DeathPayload.Target.Position, ScriptFormula(25)), ScriptFormula(9), DamageType.Arcane);
@@ -1545,7 +1498,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					}
 				}
 
-			if (Rune_D > 0)         //Chaos Nexus
+			if (Rune_D > 0)
 			{
 				User.PlayEffectGroup(95258);
 				WeaponDamage(GetEnemiesInRadius(User.Position, ScriptFormula(25)), ScriptFormula(7), DamageType.Arcane);
@@ -1604,7 +1557,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region WaveOfForce
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.WaveOfForce)]
 	public class WizardWaveOfForce : PowerScript
@@ -1613,12 +1565,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			UsePrimaryResource(ScriptFormula(26));
 			if (Rune_A > 0) StartCooldown(5f);
-			else StartCooldown(1f);     //spamming will bug the lengthy catsing animation
+			else StartCooldown(1f);
 
-			yield return WaitSeconds(0.350f);    //wait for wizard to land
+			yield return WaitSeconds(0.350f);
 
 			int _projectilesAffected = 0;
-			if (Rune_A > 0)                     //Impactful Wave
+			if (Rune_A > 0)
 			{
 				var projectiles = User.GetObjectsInRange<Projectile>(ScriptFormula(1));
 				foreach (var proj in projectiles)
@@ -1626,7 +1578,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					_projectilesAffected++;
 					if (proj.Context.User == User) continue;
 
-					if (proj.Context.User is Player)    //do not repel players projectiles
+					if (proj.Context.User is Player)
 					{
 						proj.Destroy();
 						continue;
@@ -1649,23 +1601,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			attack.AddWeaponDamage(ScriptFormula(2), Rune_C > 0 ? DamageType.Fire : (Rune_B > 0 ? DamageType.Lightning : DamageType.Arcane));
 			attack.OnHit = hitPayload =>
 			{
-				if (Rune_A > 0)         //Impactful Wave
+				if (Rune_A > 0)
 				{
 					if (!HasBuff<KnockbackBuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new KnockbackBuff(10f));
 					if (!HasBuff<DebuffSlowed>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new DebuffSlowed(ScriptFormula(18), WaitSeconds(ScriptFormula(17))));
 				}
-				if (Rune_B > 0)     //Static Pulse, done in HitPayload
+				if (Rune_B > 0)
 				{
 					if (!HasBuff<StaticPulseDebuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new StaticPulseDebuff(ScriptFormula(20), WaitSeconds(ScriptFormula(22))));
 				}
-				if (Rune_D > 0)     //Arcane Attunement, done in HitPayload
+				if (Rune_D > 0)
 				{
 					AddBuff(User, new AttuneBuff());
 				}
-				if (Rune_E > 0)         //Debilitating Force
+				if (Rune_E > 0)
 				{
 					if (!HasBuff<DebilitatingDebuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new DebilitatingDebuff(ScriptFormula(33), WaitSeconds(ScriptFormula(32))));
@@ -1719,13 +1671,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public override void Init()
 			{
 				Timeout = WaitSeconds(2f);
-				MaxStackCount = 10;         //4% per stack
+				MaxStackCount = 10;
 			}
 			public override bool Apply()
 			{
 				if (!base.Apply())
 					return false;
-				//_AddAmp();	
 				return true;
 			}
 			public override bool Stack(Buff buff)
@@ -1733,9 +1684,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				bool stacked = StackCount < MaxStackCount;
 
 				base.Stack(buff);
-
-				//if (stacked)
-				//_AddAmp();
 
 				return true;
 			}
@@ -1781,7 +1729,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region ExplosiveBlast
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.ExplosiveBlast)]
 	public class ExplosiveBlast : Skill
@@ -1791,7 +1738,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			Vector3D blastspot = new Vector3D(User.Position);
 			Actor blast = SpawnProxy(blastspot);
 
-			if (Rune_A > 0)         //Short Fuse
+			if (Rune_A > 0)
 			{
 				UsePrimaryResource(ScriptFormula(15));
 				StartCooldown(EvalTag(PowerKeys.CooldownTime));
@@ -1805,7 +1752,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			yield return WaitSeconds(ScriptFormula(5));
 
-			if (Rune_C > 0)         //Time Bomb
+			if (Rune_C > 0)
 			{
 				SpawnEffect(ActorSno._wizard_explosiveblast_emitter, blastspot);
 				AttackPayload attack = new AttackPayload(this);
@@ -1815,16 +1762,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 			IEnumerable<TickTimer> subScript;
-			if (Rune_E > 0)             //Chain Reaction
+			if (Rune_E > 0)
 				subScript = _RuneE();
 			else
-				//NoRune will actually do the animation and formulas for A,B,D,and NoRune
 				subScript = _NoRune();
 
 			foreach (var timeout in subScript)
 				yield return timeout;
 		}
-		IEnumerable<TickTimer> _NoRune()        //Short Fuse, Obliterate, Unleashed
+		IEnumerable<TickTimer> _NoRune()
 		{
 			SpawnEffect(
 				RuneSelect(
@@ -1843,7 +1789,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			attack.Apply();
 			yield break;
 		}
-		IEnumerable<TickTimer> _RuneE()     //Chain Reaction
+		IEnumerable<TickTimer> _RuneE()
 		{
 			for (int i = 0; i < ScriptFormula(8); ++i)
 			{
@@ -1859,7 +1805,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region ArcaneTorrent
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.ArcaneTorrent)]
 	public class WizardArcaneTorrent : ChanneledSkill
@@ -1876,15 +1821,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		private void UpdateTargetProxy()
 		{
-			// This is an aim marker, not a moving projectile. Publish its exact position
-			// before playing a volley so the effect and its damage use the same location.
 			_targetProxy.Position = new Vector3D(TargetPosition);
 			World.BroadcastIfRevealed(_targetProxy.ACDWorldPositionMessage, _targetProxy);
 		}
 		public override void OnChannelOpen()
 		{
-			// The power's tick period: 1 / (attack speed * tick multiplier), the multiplier being 3, 2 for Death Blossom
-			// and 1.5 for Arcane Mines
 			EffectsPerSecond = ScriptFormula(10);
 			ClampTargetPosition();
 			if (Rune_A > 0)
@@ -1895,10 +1836,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			_targetProxy = SpawnEffect(
 				RuneSelect(
-					ActorSno._arcanetorrent_target, 
-					ActorSno._arcanetorrent_target_crimson, 
-					ActorSno._arcanetorrent_target_indigo, 
-					ActorSno._wizard_arcanetorrent_runec_proxy, 
+					ActorSno._arcanetorrent_target,
+					ActorSno._arcanetorrent_target_crimson,
+					ActorSno._arcanetorrent_target_indigo,
+					ActorSno._wizard_arcanetorrent_runec_proxy,
 					ActorSno._arcanetorrent_target_golden,
 					ActorSno._arcanetorrent_target
 				),
@@ -1923,7 +1864,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			UsePrimaryResource(ScriptFormula(30), 1f / ScriptFormula(1));
 
 			ClampTargetPosition();
-			if (Rune_E > 0)         //Death Blossom
+			if (Rune_E > 0)
 				TargetPosition = RandomDirection(User.Position, 5f, 25f);
 
 			UpdateTargetProxy();
@@ -1933,12 +1874,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			Vector3D impactPosition = new Vector3D(_targetProxy.Position);
 
-			if (Rune_C > 0)         //Arcane Mines
+			if (Rune_C > 0)
 			{
-				/*if (User.World.GetActorsBySNO(166130).Count >= 6)
-				{
-					User.World.GetActorsBySNO(166130).First().Destroy();
-				}*/
 
 				var mine = new EffectActor(this, ActorSno._wizard_arcanetorrent_runec_proxy, TargetPosition);
 				mine.Timeout = WaitSeconds(10f);
@@ -1946,7 +1883,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				mine.UpdateDelay = 1.5f;
 				mine.OnUpdate = () =>
 				{
-					if (mine.UpdateDelay == 1.5f)   //2 sec delay after spawn
+					if (mine.UpdateDelay == 1.5f)
 					{
 						mine.UpdateDelay = 2f;
 						return;
@@ -1981,14 +1918,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			attack.AddWeaponDamage(channelDamage * EffectsPerSecond * User.Attributes[GameAttributes.Attacks_Per_Second_Total], ChannelDamageType);
 			attack.OnHit = hitPayload =>
 			{
-				if (Rune_B > 0 && Rand.NextDouble() < ScriptFormula(12))        //Cascade
+				if (Rune_B > 0 && Rand.NextDouble() < ScriptFormula(12))
 				{
 					var cascadeTarget = GetEnemiesInRadius(hitPayload.Target.Position, ScriptFormula(24)).Actors.FirstOrDefault(i => i != hitPayload.Target);
 					if (cascadeTarget == null)
 					{
 						return;
 					}
-					
+
 					var proj = new Projectile(this, ActorSno._wizard_arcanetorrent_projectile_indigo_spawner, hitPayload.Target.Position);
 					proj.Position.Z += 5f;
 					proj.OnCollision = (hit) =>
@@ -2000,7 +1937,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					};
 					proj.Launch(cascadeTarget.Position, ScriptFormula(23));
 				}
-				if (Rune_D > 0)         //Power Stone
+				if (Rune_D > 0)
 				{
 					if (Rand.NextDouble() < ScriptFormula(11))
 						if (User is Player)
@@ -2025,7 +1962,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region FrostNova
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.FrostNova)]
 	public class WizardFrostNova : PowerScript
@@ -2042,7 +1978,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				ActorSno._g_frostnova_emitter_golden_reducecooldown,
 				ActorSno._g_frostnova_emitter_alabaster_unfreeze
 			);
-			if (Rune_C > 0)         //Frozen Mist
+			if (Rune_C > 0)
 			{
                 var frozenMist = SpawnEffect(runeActorSno, User.Position, 0, WaitSeconds(ScriptFormula(9)));
 				frozenMist.UpdateDelay = 1f;
@@ -2069,17 +2005,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!HasBuff<DebuffFrozen>(hitPayload.Target))
 					AddBuff(hitPayload.Target, new DebuffFrozen(WaitSeconds(ScriptFormula(1))));
 
-				if (Rune_A > 0)         //Bone Chill
+				if (Rune_A > 0)
 				{
 					if (!HasBuff<BoneChillDebuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new BoneChillDebuff(ScriptFormula(16), WaitSeconds(2f)));
 				}
-				if (Rune_B > 0)         //Shatter
+				if (Rune_B > 0)
 				{
 					if (!HasBuff<ShatterDebuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new ShatterDebuff(User, ScriptFormula(14), WaitSeconds(2f)));
 				}
-				if (Rune_E > 0)         //Deep Freeze
+				if (Rune_E > 0)
 					if (nova.Targets.Actors.Count > ScriptFormula(13))
 						if (!HasBuff<DeepFreezeChCBuff>(User))
 							AddBuff(User, new DeepFreezeChCBuff(ScriptFormula(18), WaitSeconds(ScriptFormula(19))));
@@ -2213,7 +2149,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Blizzard
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.Blizzard)]
 	public class WizardBlizzard : PowerScript
@@ -2233,7 +2168,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					foreach (var buff in target.World.BuffManager.GetAllBuffs(target).Keys)
 					{
 						if (buff is BlizzDmgBuff)
-							if ((buff as BlizzDmgBuff).Caster == User)      //Blizzards from different wizards should stack
+							if ((buff as BlizzDmgBuff).Caster == User)
 							{
 								(buff as BlizzDmgBuff).Extend(60);
 								hasBlizz = true;
@@ -2286,12 +2221,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						if (!HasBuff<DebuffChilled>(hitPayload.Target))
 						{
-							if (Rune_C > 0)     //Grasping Chill
+							if (Rune_C > 0)
 								AddBuff(hitPayload.Target, new DebuffChilled(0.8f, WaitSeconds(3f)));
 							else AddBuff(hitPayload.Target, new DebuffChilled(0.5f, WaitSeconds(3f)));
 						}
 
-						if (Rune_E > 0 && Rand.NextDouble() < ScriptFormula(10))    //Frozen Solid	
+						if (Rune_E > 0 && Rand.NextDouble() < ScriptFormula(10))
 							if (!HasBuff<DebuffFrozen>(hitPayload.Target))
 								AddBuff(hitPayload.Target, new DebuffFrozen(WaitSeconds(ScriptFormula(11))));
 					};
@@ -2307,7 +2242,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region RayOfFrost
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Offensive.RayOfFrost)]
 	public class WizardRayOfFrost : ChanneledSkill
@@ -2334,8 +2268,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			else
 			{
 				_beamEnd = SpawnEffect(ActorSno._wizard_rayoffrost_target, User.Position, 0, WaitInfinite());
-				User.AddComplexEffect((Rune_E > 0) ? 149879 : 19327, _beamEnd);						// Rune E uses a special beam
-				User.AddComplexEffect(RuneSelect(-1, 149835, -1, 149836, 149869, -1), _beamEnd);	// Runes A, C and D add effects on top of the standard beam
+				User.AddComplexEffect((Rune_E > 0) ? 149879 : 19327, _beamEnd);
+				User.AddComplexEffect(RuneSelect(-1, 149835, -1, 149836, 149869, -1), _beamEnd);
 			}
 		}
 
@@ -2359,28 +2293,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 		}
 
-		/// <summary>
-		/// Points the beam at the first enemy in its path, or at full length. Done on every channel update, not only
-		/// on damage ticks, so the beam turns with the wizard instead of trailing behind for up to a tick.
-		/// </summary>
-		/// <returns>The enemy the beam hits, or null.</returns>
 		private Actor AimBeam()
 		{
 			var beamTargets = GetEnemiesInBeamDirection(User.Position, TargetPosition, MaxBeamLength, ScriptFormula(10));
 			var target = beamTargets.Actors.Count > 0 ? beamTargets.GetClosestTo(User.Position) : null;
 			_beamEnd?.MoveSnapped(target != null
-				? target.Position + new Vector3D(0, 0, 5f) // fix height for beam end
+				? target.Position + new Vector3D(0, 0, 5f)
 				: _calcBeamEnd(MaxBeamLength), 0f);
 			return target;
 		}
 
 		public override IEnumerable<TickTimer> Main()
 		{
-			// Rune_D resource mod calculated in SF_19
 			UsePrimaryResource(ScriptFormula(19), 1f / ScriptFormula(16));
 
 			AttackPayload attack = new AttackPayload(this);
-			if (Rune_B > 0)         //Sleet Storm
+			if (Rune_B > 0)
 			{
 				attack.Targets = GetEnemiesInRadius(User.Position, ScriptFormula(7));
 				attack.AddWeaponDamage(ScriptFormula(6) * EffectsPerSecond * User.Attributes[GameAttributes.Attacks_Per_Second_Total], DamageType.Cold);
@@ -2391,21 +2319,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 			else
 			{
-				// Select first actor beam hits, or make max beam length
 				var target = AimBeam();
 				if (target != null)
 					attack.Targets = GetEnemiesInRadius(target.Position, 5f);
 
-				// all runes other than B seem to share the same weapon damage.
 				attack.AddWeaponDamage(ScriptFormula(0) * EffectsPerSecond * User.Attributes[GameAttributes.Attacks_Per_Second_Total], DamageType.Cold);
 
 				attack.OnHit = hit =>
 				{
-					if (Rune_A > 0)         //Snow Blast, done in HitPayload
+					if (Rune_A > 0)
 						if (!HasBuff<SnowBlastDebuff>(hit.Target))
 							AddBuff(hit.Target, new SnowBlastDebuff(ScriptFormula(27), WaitSeconds(ScriptFormula(1))));
 
-					if (Rune_C > 0 && Rand.NextDouble() < ScriptFormula(34))            //Numb
+					if (Rune_C > 0 && Rand.NextDouble() < ScriptFormula(34))
 						if (!HasBuff<DebuffFrozen>(hit.Target))
 							AddBuff(hit.Target, new DebuffFrozen(WaitSeconds(ScriptFormula(33))));
 
@@ -2413,7 +2339,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						AddBuff(hit.Target, new DebuffChilled(ScriptFormula(14), WaitSeconds(ScriptFormula(4))));
 				};
 
-				if (Rune_E > 0)         //Black Ice
+				if (Rune_E > 0)
 				{
 					attack.OnDeath = death =>
 					{
@@ -2466,7 +2392,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(1)]
 		class IceDomeBuff : PowerBuff
 		{
-			//Sleet Storm
 			public override void Init()
 			{
 				Timeout = WaitSeconds(0.3f);
@@ -2475,7 +2400,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Teleport
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.Teleport)]
 	public class WizardTeleport : PowerScript
@@ -2484,7 +2408,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (!User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 			{
-				//Logger.Trace("Tried to Teleport to unwalkable location");
 				User.PlayEffectGroup(RuneSelect(170232, 170232, 170232, 192053, 192080, 192152));
 
 				TeleRevertBuff buff = User.World.BuffManager.GetFirstBuff<TeleRevertBuff>(User);
@@ -2493,7 +2416,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					yield return WaitSeconds(0.3f);
 					User.Teleport(buff.OrigSpot);
 					User.PlayEffectGroup(RuneSelect(170232, 170232, 170232, 192053, 192080, 192152));
-					buff.Remove(); // Ensures that you can only revert the teleport once.
+					buff.Remove();
 				}
 				yield break;
 			}
@@ -2507,7 +2430,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			}
 
-			if (Rune_D > 0)         //Reversal
+			if (Rune_D > 0)
 			{
 				TeleRevertBuff buff = User.World.BuffManager.GetFirstBuff<TeleRevertBuff>(User);
 				if (buff != null)
@@ -2516,7 +2439,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					yield return WaitSeconds(0.3f);
 					User.Teleport(buff.OrigSpot);
 					User.PlayEffectGroup(RuneSelect(170232, 170232, 170232, 192053, 192080, 192152));
-					buff.Remove(); // Ensures that you can only revert the teleport once.
+					buff.Remove();
 				}
 				else
 				{
@@ -2533,18 +2456,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			// The first teleport moves right away (the power's only delay, Script Formula 0's 0.4 s, is for the effects
-			// after it). A Wormhole follow-up, cast while the first one's TeleCoolDownBuff is on, moves after 0.3 s.
 			var wormhole = Rune_E > 0 ? World.BuffManager.GetFirstBuff<TeleCoolDownBuff>(User) : null;
-			// Consume the single additional cast before yielding; removal starts the cooldown.
 			if (wormhole != null) World.BuffManager.RemoveBuff(User, wormhole);
-			SpawnProxy(User.Position).PlayEffectGroup(RuneSelect(170231, 205685, 205684, 191913, 192074, 192151));  // alt cast efg: 170231
+			SpawnProxy(User.Position).PlayEffectGroup(RuneSelect(170231, 205685, 205684, 191913, 192074, 192151));
 			if (wormhole != null)
 				yield return WaitSeconds(0.3f);
 			User.Teleport(TargetPosition);
 			User.PlayEffectGroup(RuneSelect(170232, 170232, 170232, 192053, 192080, 192152));
 
-			if (Rune_A > 0)     //Calamity
+			if (Rune_A > 0)
 			{
 				User.PlayEffectGroup(170289);
 				AttackPayload attack = new AttackPayload(this);
@@ -2559,7 +2479,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (Rune_B > 0)     //Fracture
+			if (Rune_B > 0)
 			{
 				int maxImages = (int)ScriptFormula(8);
 				List<Actor> Images = new List<Actor>();
@@ -2567,7 +2487,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					var Image = new MirrorImageMinion(World, this, i, ScriptFormula(9));
 					Image.Brain.DeActivate();
-					Image.Position = RandomDirection(User.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+					Image.Position = RandomDirection(User.Position, 3f, 8f);
 					Image.Attributes[GameAttributes.Untargetable] = true;
 					Image.EnterWorld(Image.Position);
 					Images.Add(Image);
@@ -2582,10 +2502,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (Rune_C > 0 && !HasBuff<TeleDmgReductionBuff>(User))     //Safe Passage
+			if (Rune_C > 0 && !HasBuff<TeleDmgReductionBuff>(User))
 				AddBuff(User, new TeleDmgReductionBuff());
 
-			if (Rune_E > 0 && wormhole == null)         //Wormhole
+			if (Rune_E > 0 && wormhole == null)
 				AddBuff(User, new TeleCoolDownBuff());
 		}
 		[ImplementsPowerBuff(1)]
@@ -2597,7 +2517,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				//gameattribute damage reduction, Absorb should do the same thing?
 				Target.Attributes[GameAttributes.Damage_Absorb_Percent] += ScriptFormula(14);
 				Target.Attributes.BroadcastChangedIfRevealed();
 				return true;
@@ -2636,9 +2555,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public override void Remove()
 			{
 				Timeout.Stop();
-				//OrigTele.Destroy();  --   Removes the voidzone effect as though, but also throws an exception. 
-				//						  Perhaps one cannot Destroy() a proxy actor, 
-				//						  but is there any other way to quit the effectgroup early?
 				base.Remove();
 				StartCooldown(ScriptFormula(20));
 			}
@@ -2660,7 +2576,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Icearmor
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.IceArmor)]
 	public class IceArmor : Skill
@@ -2671,9 +2586,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 
 			AddBuff(User, new IceArmorBuff());
-			RemoveBuffs(User, 74499); //StormArmor
-			RemoveBuffs(User, 86991); //EnergyArmor
-			if (Rune_C > 0)     //Frozen Storm
+			RemoveBuffs(User, 74499);
+			RemoveBuffs(User, 86991);
+			if (Rune_C > 0)
 			{
 				yield return WaitSeconds(1f);
 				AddBuff(User, new FrozenRingBuff());
@@ -2682,7 +2597,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			yield break;
 		}
 
-		//0 = IceArmor, 1 = Rune_C, 2 = buff_switch
 		[ImplementsPowerBuff(0)]
 		public class IceArmorBuff : PowerBuff
 		{
@@ -2719,13 +2633,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					else if (!HasBuff<DebuffChilled>(payload.Context.User))
 						AddBuff(payload.Context.User, new DebuffChilled(0.6f, WaitSeconds(ScriptFormula(4))));
 
-					if (Rune_A > 0)     //Jagged Ice
+					if (Rune_A > 0)
 						WeaponDamage(payload.Context.User, ScriptFormula(0), DamageType.Cold);
 
-					if (Rune_D > 0)         //Crystallize
+					if (Rune_D > 0)
 						AddBuff(User, new BonusStackEffect());
 
-					if (Rune_E > 0 && Rand.NextDouble() < ScriptFormula(12))        //Ice Reflect
+					if (Rune_E > 0 && Rand.NextDouble() < ScriptFormula(12))
 					{
 						payload.Context.User.PlayEffectGroup(19321);
 						AttackPayload frostNova = new AttackPayload(this);
@@ -2750,7 +2664,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					_damageTimer = WaitSeconds(_damageRate);
 
-					if (Rune_B > 0)     //Chilling Aura
+					if (Rune_B > 0)
 					{
 						AttackPayload chillingAura = new AttackPayload(this);
 						chillingAura.Targets = GetEnemiesInRadius(User.Position, ScriptFormula(7));
@@ -2777,7 +2691,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 		}
 
-		//Rune_D Crystallize
 		[ImplementsPowerBuff(2, true)]
 		class BonusStackEffect : PowerBuff
 		{
@@ -2817,7 +2730,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				User.Attributes.BroadcastChangedIfRevealed();
 			}
 		}
-		//Rune_C Frozen Storm
 		[ImplementsPowerBuff(1)]
 		class FrozenRingBuff : PowerBuff
 		{
@@ -2856,17 +2768,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region ShockPulse
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Signature.ShockPulse)]
 	public class WizardShockPulse : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			if ((User as Player).SkillSet.HasPassive(208493)) //Prodigy (wizard)
+			if ((User as Player).SkillSet.HasPassive(208493))
 				GeneratePrimaryResource(5f);
 
-			if (HasBuff<EnergyTwister.TwisterBuff>(User))   //EnergyTwister -> Storm Chaser
+			if (HasBuff<EnergyTwister.TwisterBuff>(User))
 			{
 				var mult = User.World.BuffManager.GetFirstBuff<EnergyTwister.TwisterBuff>(User).StackCount;
 				var proj = new Projectile(this, ActorSno._wizard_tornado_projectile, User.Position);
@@ -2883,10 +2794,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Min(PowerMath.Distance2D(User.Position, TargetPosition), 35f));
 
-			if ((User as Player).SkillSet.HasPassive(208823) && Rand.NextDouble() < GetProcCoefficient()) //ArcaneDynamo (wizard)
+			if ((User as Player).SkillSet.HasPassive(208823) && Rand.NextDouble() < GetProcCoefficient())
 				AddBuff(User, new DynamoBuff());
 
-			User.PlayEffectGroup(67099); // cast effect
+			User.PlayEffectGroup(67099);
             var count = (Rune_B > 0 || Rune_C > 0) ? 1 : 3;
 			var runeActorSno = RuneSelect(
 				ActorSno._wizard_chargedbolt_projectile,
@@ -2902,11 +2813,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				proj.OnCollision = (hit) =>
 				{
 					if (Rune_B <= 0 && Rune_C <= 0)
-						SpawnEffect(runeActorSno, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f)); // impact effect (fix height)
+						SpawnEffect(runeActorSno, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f));
 
 					AttackPayload attack = new AttackPayload(this);
 					attack.Targets = new TargetList();
-					if (Rune_B > 0)     //Living Lightning
+					if (Rune_B > 0)
 						attack.Targets = GetEnemiesInRadius(hit.Position, ScriptFormula(21));
 					else
 						attack.Targets.Actors.Add(hit);
@@ -2914,9 +2825,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					attack.AddWeaponDamage(ScriptFormula(4), Rune_E > 0 ? DamageType.Cold : (Rune_D > 0 ? DamageType.Arcane : (Rune_A > 0 ? DamageType.Fire : DamageType.Lightning)));
 					attack.OnHit = hitPayload =>
 					{
-						if (Rune_D > 0) GeneratePrimaryResource(ScriptFormula(15));     //Power Affinity
+						if (Rune_D > 0) GeneratePrimaryResource(ScriptFormula(15));
 					};
-					if (Rune_E > 0)     //Explosive Bolts
+					if (Rune_E > 0)
 					{
 						attack.OnDeath = DeathPayload =>
 						{
@@ -2930,7 +2841,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				};
 				var destination = ((Rune_B > 0 || Rune_C > 0) ? TargetPosition : PowerMath.GenerateSpreadPositions(User.Position, TargetPosition, 5f, 9).PickRandom());
 				proj.Launch(destination, ScriptFormula(6));
-				//WaitSeconds(ScriptFormula(25));
 			}
 			yield break;
 		}
@@ -2955,7 +2865,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region StormArmor
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.StormArmor)]
 	public class StormArmor : Skill
@@ -2966,9 +2875,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
 			AddBuff(User, new StormArmorBuff());
-			RemoveBuffs(User, 73223); //IceArmor
-			RemoveBuffs(User, 86991); //EnergyArmor
-			if (Rune_D > 0)     //Power of the Storm
+			RemoveBuffs(User, 73223);
+			RemoveBuffs(User, 86991);
+			if (Rune_D > 0)
 			{
 				AddBuff(User, new GoldenBuff());
 			}
@@ -2989,7 +2898,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				//User.Attributes[GameAttribute.Hitpoints_Regen_Per_Second] += ScriptFormula(22);
 				return true;
 			}
 
@@ -3008,15 +2916,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						target.PlayEffectGroup(312568);
 					}
 
-					attack.AddWeaponDamage(ScriptFormula(1), DamageType.Lightning); //Rune A Thunderstorm included here
-					attack.AutomaticHitEffects = false;     //no procs from magic weapon here
+					attack.AddWeaponDamage(ScriptFormula(1), DamageType.Lightning);
+					attack.AutomaticHitEffects = false;
 					attack.Apply();
 				}
 				return false;
 			}
 			public override void OnPayload(Payload payload)
 			{
-				//Shocking Aspect
 				if (Rune_E > 0 && payload.Context.User == Target && payload is HitPayload && (payload as HitPayload).IsWeaponDamage)
 					if (Rand.NextDouble() < 0.5f * payload.Context.GetProcCoefficient())
 						if ((payload as HitPayload).IsCriticalHit && (payload as HitPayload).AutomaticHitEffects)
@@ -3029,18 +2936,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							return;
 						}
 
-				//Scramble
 				if (Rune_B > 0 && payload.Target == Target && payload is HitPayload && (payload as HitPayload).AutomaticHitEffects)
 				{
 					AddBuff(User, new IndigoBuff());
-					//AddBuff(User, new MovementBuff(ScriptFormula(14), WaitSeconds(ScriptFormula(20))));
 				}
 
-				//Reactive Armor
 				if (Rune_C > 0 && payload.Target == Target && payload is HitPayload && (payload as HitPayload).AutomaticHitEffects)
 					if (PowerMath.Distance2D(payload.Target.Position, payload.Context.User.Position) < 25)
 					{
-						//projectile? ScriptFormula(3) is speed.
 						User.AddRopeEffect(186883, payload.Context.User);
 						AttackPayload attack = new AttackPayload(this);
 						attack.SetSingleTarget(payload.Context.User);
@@ -3053,7 +2956,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public override void Remove()
 			{
 				base.Remove();
-				//User.Attributes[GameAttribute.Hitpoints_Regen_Per_Second] -= ScriptFormula(22);
 			}
 		}
 		[ImplementsPowerBuff(1)]
@@ -3103,7 +3005,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 		}
 		[ImplementsPowerBuff(3)]
-		internal class GoldenBuff : PowerBuff        //Power of the Storm
+		internal class GoldenBuff : PowerBuff
 		{
 			public override void Init()
 			{
@@ -3132,7 +3034,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region DiamondSkin
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.DiamondSkin)]
 	public class DiamondSkin : Skill
@@ -3140,7 +3041,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override IEnumerable<TickTimer> Main()
 		{
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
-			//No Resource Cost
 			AddBuff(User, new DiamondSkinBuff());
 			yield break;
 		}
@@ -3153,7 +3053,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			public override void Init()
 			{
-				Timeout = WaitSeconds(ScriptFormula(5));    //Rune B Enduring Skin included here
+				Timeout = WaitSeconds(ScriptFormula(5));
 				HPTreshold = User.Attributes[GameAttributes.Hitpoints_Max_Total] * (Rune_C > 0 ? 0.6f : 0.3f) * EquippedLegendaryPowers.ShieldMultiplier(User);
 			}
 
@@ -3162,12 +3062,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Rune_A > 0)     //Sleek Shell
+				if (Rune_A > 0)
 					User.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += ScriptFormula(1);
-				if (Rune_D > 0)     //Prism
+				if (Rune_D > 0)
 					User.Attributes[GameAttributes.Resource_Cost_Reduction_Amount] += (int)ScriptFormula(4);
 
-				User.Attributes[GameAttributes.Has_Look_Override, 0x061F7489] = true;//0x061F7489;
+				User.Attributes[GameAttributes.Has_Look_Override, 0x061F7489] = true;
 				User.Attributes.BroadcastChangedIfRevealed();
 				return true;
 			}
@@ -3186,7 +3086,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			public override void Remove()
 			{
-				if (Rune_E > 0 && !DidBlast)        //Diamond Shards
+				if (Rune_E > 0 && !DidBlast)
 				{
 					DidBlast = true;
 					User.PlayEffectGroup(92957);
@@ -3222,7 +3122,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region SlowTime
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.SlowTime)]
 	public class SlowTime : Skill
@@ -3230,7 +3129,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override IEnumerable<TickTimer> Main()
 		{
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
-			//No Resouce Cost
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Min(PowerMath.Distance2D(User.Position, TargetPosition), 50f));
 			var TimeWarp = new EffectActor(
 				this,
@@ -3256,14 +3154,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						if (!HasBuff<SlowTimeDebuff>(actor))
 							AddBuff(actor, new SlowTimeDebuff(ScriptFormula(3), WaitSeconds(0.2f + ScriptFormula(12))));
 
-						if (Rune_A > 0 && !HasBuff<AttackDamageBuff>(actor))        //Time Warp
+						if (Rune_A > 0 && !HasBuff<AttackDamageBuff>(actor))
 							AddBuff(actor, new AttackDamageBuff());
 
-						if (Rune_B > 0)     //Event Horizon	
+						if (Rune_B > 0)
 							if (PowerMath.Distance2D(TimeWarp.Position, actor.Position) > 18f)
 								if (!HasBuff<EventHorizonBuff>(actor) && !HasBuff<DebuffStunned>(actor))
 								{
-									AddBuff(actor, new EventHorizonBuff(WaitSeconds(10f)));     //A lot of bubbles can be spawned with Illusionist, so a cooldown buff here
+									AddBuff(actor, new EventHorizonBuff(WaitSeconds(10f)));
 									AddBuff(actor, new DebuffStunned(WaitSeconds(3f)));
 								}
 					}
@@ -3289,7 +3187,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							actor.Attributes[GameAttributes.Projectile_Speed] /= 10f;
 						}
 
-				if (Rune_E > 0)     //Stretch Time
+				if (Rune_E > 0)
 				{
 					var friendlytargets = GetAlliesInRadius(TimeWarp.Position, 20f);
 					friendlytargets.Actors.Add(User);
@@ -3356,7 +3254,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region EnergyArmor
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.EnergyArmor)]
 	public class EnergyArmor : Skill
@@ -3366,8 +3263,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 			AddBuff(User, new EnergyArmorBuff());
-			RemoveBuffs(User, 73223); //IceArmor
-			RemoveBuffs(User, 74499); //StormArmor
+			RemoveBuffs(User, 73223);
+			RemoveBuffs(User, 74499);
 			yield break;
 		}
 
@@ -3375,7 +3272,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public class EnergyArmorBuff : PowerBuff
 		{
 			bool AbsorbReady = false;
-			TickTimer AbsorbCDTimer = null;     //Absorbtion effect's internal cooldown
+			TickTimer AbsorbCDTimer = null;
 			public override void Init()
 			{
 				Timeout = WaitSeconds(ScriptFormula(0));
@@ -3386,20 +3283,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Rune_A > 0)     //Prismatic Armor
+				if (Rune_A > 0)
 					Target.Attributes[GameAttributes.Resistance_Percent_All] += ScriptFormula(4);
 
-				if (Rune_B > 0)     //Energy Tap
+				if (Rune_B > 0)
 					Target.Attributes[GameAttributes.Resource_Max_Bonus, 1] += ScriptFormula(6);
 				else
 					Target.Attributes[GameAttributes.Resource_Max_Bonus, 1] -= ScriptFormula(2);
 
-				if (Rune_E > 0)     //Pinpoint Barrier
+				if (Rune_E > 0)
 					Target.Attributes[GameAttributes.Weapon_Crit_Chance] += ScriptFormula(13);
 
 				Target.Attributes[GameAttributes.Armor_Bonus_Percent] += ScriptFormula(1);
 				Target.Attributes.BroadcastChangedIfRevealed();
-
 
 				return true;
 			}
@@ -3408,10 +3304,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (payload.Target == Target && payload is HitPayload)
 				{
-					if (Rune_C > 0)     //Force Armor
+					if (Rune_C > 0)
 						(payload as HitPayload).TotalDamage = Math.Min((payload as HitPayload).TotalDamage, Target.Attributes[GameAttributes.Hitpoints_Max_Total] * ScriptFormula(8));
 
-					if (Rune_D > 0 && AbsorbReady)      //Absorbtion
+					if (Rune_D > 0 && AbsorbReady)
 					{
 						GeneratePrimaryResource(ScriptFormula(11));
 						AbsorbReady = false;
@@ -3451,7 +3347,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region MagicWeapon
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.MagicWeapon)]
 	public class MagicWeapon : Skill
@@ -3459,7 +3354,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		internal static void OnCast(PowerContext cast)
 		{
 			if (cast.IsItemProc || cast.User is not Player) return;
-			// Teleport's IsOffensive tag also covers its non-damaging runes; only Calamity attacks.
 			if (cast.PowerSNO == SkillsSystem.Skills.Wizard.Utility.Teleport && cast.Rune_A <= 0) return;
 			var buff = cast.World.BuffManager.GetFirstBuff<MagicWeaponBuff>(cast.User);
 			if (buff == null || buff.Rune_E <= 0 || cast.EvalTag(PowerKeys.IsOffensive) <= 0) return;
@@ -3548,7 +3442,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					HitPayload lastAttack = (HitPayload)payload;
 
-					if (Rune_A > 0 && IgniteReady && Rand.NextDouble() < lastAttack.Context.GetProcCoefficient())       //Ignite
+					if (Rune_A > 0 && IgniteReady && Rand.NextDouble() < lastAttack.Context.GetProcCoefficient())
 					{
 						if (lastAttack.Target == null || lastAttack.Target.World == null) return;
 						IgnitesDone++;
@@ -3559,7 +3453,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						return;
 					}
 
-					if (Rune_B > 0 && ElectrifyReady && Rand.NextDouble() < lastAttack.Context.GetProcCoefficient())        //Electrify
+					if (Rune_B > 0 && ElectrifyReady && Rand.NextDouble() < lastAttack.Context.GetProcCoefficient())
 					{
 						if (lastAttack.Target == null || lastAttack.Target.World == null) return;
 						ElectrifiesDone++;
@@ -3569,7 +3463,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						Actor curTarget = lastAttack.Target;
 
 						AttackPayload arc = new AttackPayload(this);
-						arc.AutomaticHitEffects = false;        //no procs and self-procs from this
+						arc.AutomaticHitEffects = false;
 						arc.SetSingleTarget(curTarget);
 						arc.AddWeaponDamage(damageMult, DamageType.Lightning);
 						arc.Apply();
@@ -3585,7 +3479,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							curTarget.AddRopeEffect(186883, nextTarget);
 
 							AttackPayload chainArc = new AttackPayload(this);
-							chainArc.AutomaticHitEffects = false;       //no procs and self-procs from this
+							chainArc.AutomaticHitEffects = false;
 							chainArc.SetSingleTarget(curTarget);
 							chainArc.AddWeaponDamage(damageMult, DamageType.Lightning);
 							chainArc.Apply();
@@ -3599,11 +3493,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						return;
 					}
 
-					if (Rune_C > 0 && Rand.NextDouble() < 0.35f * lastAttack.Context.GetProcCoefficient())      //Force Weapon
+					if (Rune_C > 0 && Rand.NextDouble() < 0.35f * lastAttack.Context.GetProcCoefficient())
 						if (!HasBuff<KnockbackBuff>(lastAttack.Target))
 							AddBuff(lastAttack.Target, new KnockbackBuff(ScriptFormula(10)));
 
-					if (Rune_D > 0 && Rand.NextDouble() < lastAttack.Context.GetProcCoefficient())      //Conduit
+					if (Rune_D > 0 && Rand.NextDouble() < lastAttack.Context.GetProcCoefficient())
 						GeneratePrimaryResource(ScriptFormula(11));
 
 				}
@@ -3615,7 +3509,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			float Dps = 1f;
 			const float _damageRate = 1f;
 			TickTimer _damageTimer = null;
-
 
 			public override void Init()
 			{
@@ -3636,9 +3529,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				base.Stack(buff);
 
-				//if (stacked)
-				//_AddAmp();
-
 				return true;
 			}
 			public override bool Update()
@@ -3654,7 +3544,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					_damageTimer = WaitSeconds(_damageRate);
 
 					AttackPayload attack = new AttackPayload(this);
-					attack.AutomaticHitEffects = false;     //no procs and self-procs from this
+					attack.AutomaticHitEffects = false;
 					attack.SetSingleTarget(Target);
 					attack.AddWeaponDamage(Dps * StackCount, DamageType.Fire);
 					attack.Apply();
@@ -3668,13 +3558,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 		}
 
-		// Deflection shields have independent three-second lifetimes; there is no fixed stack cap.
 		public class DeflectionBuff : Buff
 		{
 			private readonly List<(float Amount, TickTimer Timeout)> _shields = new List<(float, TickTimer)>();
 			public DeflectionBuff(float amount, TickTimer timeout) => _shields.Add((amount, timeout));
 
-			// The parent Magic Weapon buff owns the client icon. This tracks shield capacity only.
 			public override void Init() => PowerSNO = 0;
 			public override bool Apply()
 			{
@@ -3745,7 +3633,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete.
 	#region Archon
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.Archon)]
 	public class Archon : Skill
@@ -3757,7 +3644,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			yield return WaitSeconds(0.3f);
 
 			AddBuff(User, new ArchonBuff());
-			if (Rune_E > 0)     //Arcane Destruction
+			if (Rune_E > 0)
 				WeaponDamage(GetEnemiesInRadius(User.Position, ScriptFormula(7)), ScriptFormula(5), DamageType.Arcane);
 			yield break;
 		}
@@ -3843,7 +3730,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		private void _calcTargetPosition()
 		{
-			// project beam end to always be a certain length
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition,
 															 new Vector3D(User.Position.X, User.Position.Y, TargetPosition.Z),
 															 BeamLength);
@@ -3855,7 +3741,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			DamageMult = ScriptFormula(0) * EffectsPerSecond * User.Attributes[GameAttributes.Attacks_Per_Second_Total];
 			_calcTargetPosition();
 
-			//"Disc" visuals
 			if (Rune_A > 0) AddBuff(User, new WaveBuffDmg(WaitSeconds(10f)));
 			else if (Rune_B > 0) AddBuff(User, new WaveBuffSlow(WaitSeconds(10f)));
 			else if (Rune_C > 0) AddBuff(User, new WaveBuffTeleport(WaitSeconds(10f)));
@@ -3878,7 +3763,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			_calcTargetPosition();
 			User.TranslateFacing(TargetPosition);
-			// client updates target actor position
 		}
 
 		public override IEnumerable<TickTimer> Main()
@@ -3892,7 +3776,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 
 		[ImplementsPowerBuff(1)]
-		public class WaveBuffExplode : PowerBuff        //Arcane Destruction
+		public class WaveBuffExplode : PowerBuff
 		{
 			public WaveBuffExplode(TickTimer timeout)
 			{
@@ -3914,7 +3798,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 
 		[ImplementsPowerBuff(2)]
-		public class WaveBuffSlow : PowerBuff       //Slow Time
+		public class WaveBuffSlow : PowerBuff
 		{
 			public WaveBuffSlow(TickTimer timeout)
 			{
@@ -3936,7 +3820,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 
 		[ImplementsPowerBuff(3)]
-		public class WaveBuffTeleport : PowerBuff       //Teleport
+		public class WaveBuffTeleport : PowerBuff
 		{
 			public WaveBuffTeleport(TickTimer timeout)
 			{
@@ -3958,7 +3842,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 
 		[ImplementsPowerBuff(4)]
-		public class WaveBuffDmg : PowerBuff        //Improved Archon
+		public class WaveBuffDmg : PowerBuff
 		{
 			public WaveBuffDmg(TickTimer timeout)
 			{
@@ -3980,7 +3864,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 
 		[ImplementsPowerBuff(5)]
-		public class WaveBuffErupt : PowerBuff      //Pure Power
+		public class WaveBuffErupt : PowerBuff
 		{
 			public WaveBuffErupt(TickTimer timeout)
 			{
@@ -4007,7 +3891,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			// calculate hit area of effect, just in front of the user
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, ScriptFormula(1));
 
 			SpawnProxy(TargetPosition).PlayEffectGroup(164678);
@@ -4040,11 +3923,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 
 	[ImplementsPowerSNO(167648)]
-	public class ArchonTeleport : Skill     //Rune C
+	public class ArchonTeleport : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			// calculate hit area of effect, just in front of the user
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Min(PowerMath.Distance2D(User.Position, TargetPosition), EvalTag(PowerKeys.AttackRadius)));
 
 			if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
@@ -4061,11 +3943,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 
 	[ImplementsPowerSNO(135663)]
-	public class ArchonSlowTime : Skill     //Rune B
+	public class ArchonSlowTime : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			//StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			if (!HasBuff<SlowTimeBuff>(User)) AddBuff(User, new SlowTimeBuff());
 			else RemoveBuffs(User, 135663);
 
@@ -4126,25 +4007,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Lots of Work.
 	#region MirrorImage
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.MirrorImage)]
 	public class MirrorImage : Skill
 	{
-		//Once cast, you slide randomly into one of the ___ number of spots that other images fill around a circle.
-		//from there, all AI mirror images run randomly, targeting and casting spells..
-		//there is no following for these I believe.
 		public override IEnumerable<TickTimer> Main()
 		{
-			//StartCooldown(EvalTag(PowerKeys.CooldownTime));
-			//UsePrimaryResource(ScriptFormula(12));
 			int maxImages = (int)ScriptFormula(1);
 			List<Actor> Images = new List<Actor>();
 			for (int i = 0; i < maxImages; i++)
 			{
 				var Image = new MirrorImageMinion(World, this, i, ScriptFormula(2));
 				Image.Brain.DeActivate();
-				Image.Position = RandomDirection(User.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+				Image.Position = RandomDirection(User.Position, 3f, 8f);
 				Image.Attributes[GameAttributes.Untargetable] = true;
 				Image.EnterWorld(Image.Position);
 				Images.Add(Image);
@@ -4162,19 +4037,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Familiar
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.Familiar)]
 	public class Familiar : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			//User.PlayEffectGroup(167334);
 			AddBuff(User, new FamiliarBuff());
-			//AddBuff(User, new IconBuff());
 			yield break;
 		}
-
 
 		[ImplementsPowerBuff(2)]
 		class IconBuff : PowerBuff
@@ -4203,13 +4074,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Rune_A > 0)     //Sparkflint
+				if (Rune_A > 0)
 				{
 					Target.Attributes[GameAttributes.Amplify_Damage_Percent] += ScriptFormula(20);
 					Target.Attributes[GameAttributes.Damage_Percent_All_From_Skills] += ScriptFormula(20);
 					Target.Attributes.BroadcastChangedIfRevealed();
 				}
-				if (Rune_D > 0)     //Arcanot
+				if (Rune_D > 0)
 				{
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 1] += ScriptFormula(32);
 					Target.Attributes.BroadcastChangedIfRevealed();
@@ -4220,7 +4091,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			public override void OnPayload(Payload payload)
 			{
-				//Ancient Guardian
 				if (payload.Target == Target && payload is HitPayload && (payload as HitPayload).IsWeaponDamage)
 					if (Rune_E > 0 && Target.Attributes[GameAttributes.Hitpoints_Cur] < Target.Attributes[GameAttributes.Hitpoints_Max_Total] * ScriptFormula(35))
 						if (!HasBuff<AbsorbCDBuff>(payload.Target))
@@ -4259,12 +4129,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						proj.Position.Z += 5f;
 						proj.OnCollision = (hit) =>
 						{
-							if (Rune_B > 0)     //Canoneer
+							if (Rune_B > 0)
 								WeaponDamage(GetEnemiesInRadius(hit.Position, ScriptFormula(24)), ScriptFormula(2), DamageType.Arcane);
 							else
 								WeaponDamage(hit, ScriptFormula(2), Rune_A > 0 ? DamageType.Fire : (Rune_C > 0 ? DamageType.Cold : DamageType.Arcane));
 
-							if (Rune_C > 0 && !HasBuff<DebuffFrozen>(hit))      //Icicle
+							if (Rune_C > 0 && !HasBuff<DebuffFrozen>(hit))
 								if (Rand.NextDouble() < ScriptFormula(27))
 									AddBuff(hit, new DebuffFrozen(WaitSeconds(ScriptFormula(28))));
 
@@ -4305,7 +4175,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Black Hole
 	#region Black Hole
 	[ImplementsPowerSNO(SkillsSystem.Skills.Wizard.Utility.BlackHole)]
 	public class WizardBlackHole : PowerScript
@@ -4319,7 +4188,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
-			// cast effect
 			User.PlayEffectGroup(RuneSelect(345619, 345623, 345621, 345622, 345624, 345621));
 			SpawnEffect(
 				RuneSelect(
@@ -4360,19 +4228,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						if (!HasBuff<KnockbackBuff>(hit.Target) && !HasBuff<DirectedKnockbackBuff>(hit.Target))
 							AddBuff(hit.Target, new DirectedKnockbackBuff(wormHole.Position, -5f));
 
-					if (Rune_D > 0 && !HasBuff<SpellStealBuff>(hit.Target))     //SpellSteal, done in HitPayload
+					if (Rune_D > 0 && !HasBuff<SpellStealBuff>(hit.Target))
 					{
 						AddBuff(hit.Target, new SpellStealBuff(0.1f, WaitSeconds(5f)));
 						AddBuff(User, new DamageBuff());
 					}
 
-					if (Rune_E > 0) AddBuff(User, new ColdBuff());      //Absolute Zero, done in HitPayload	
+					if (Rune_E > 0) AddBuff(User, new ColdBuff());
 
 					AddBuff(hit.Target, new DebuffStunned(WaitSeconds(0.5f)));
 				};
 				attack.Apply();
 
-				if (Rune_B > 0)     //Event Horizon
+				if (Rune_B > 0)
 				{
 					var projectiles = wormHole.GetObjectsInRange<Projectile>(ScriptFormula(1));
 					foreach (var proj in projectiles)
@@ -4381,7 +4249,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			};
 			wormHole.OnTimeout = () =>
 			{
-				if (Rune_C > 0)     //Blazar
+				if (Rune_C > 0)
 				{
 					SpawnEffect(ActorSno._x1_wizard_blackhole_cosmicgate_impactsphere, wormHole.Position, 0f, WaitSeconds(1f));
 					WeaponDamage(GetEnemiesInRadius(wormHole.Position, ScriptFormula(1)), ScriptFormula(10), DamageType.Fire);
@@ -4440,9 +4308,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				base.Stack(buff);
 
-				//if (stacked)
-				//_AddAmp();
-
 				return true;
 			}
 			public override void Remove()
@@ -4474,9 +4339,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				bool stacked = StackCount < MaxStackCount;
 
 				base.Stack(buff);
-
-				//if (stacked)
-				//_AddAmp();
 
 				return true;
 			}

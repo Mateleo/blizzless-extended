@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	[ImplementsPowerSNO(70432)]  // Knockback.pow
+	[ImplementsPowerSNO(70432)]
 	public class KnockbackBuff : Buff
 	{
 
@@ -23,7 +23,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		private ActorMover _mover;
 		private Vector3D _destination;
 
-		// Pixel pulls must land at the center, rather than at a radius from it.
 		public KnockbackBuff(Vector3D destination, float arcHeight = 3.0f, float arcGravity = -0.03f)
 			: this(0f, arcHeight, arcGravity)
 		{
@@ -54,7 +53,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			_mover = new ActorMover(Target);
 			_mover.MoveArc(destination, _height, _gravity, new ACDTranslateArcMessage
 			{
-				Field3 = 0x2006, // wtf?
+				Field3 = 0x2006,
 				FlyingAnimationTagID = AnimationSetKeys.KnockBack.ID,
 				LandingAnimationTagID = AnimationSetKeys.KnockBackLand.ID,
 				PowerSNO = PowerSNO
@@ -71,8 +70,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		public override bool Stack(Buff buff)
 		{
-			// not sure how knockbacks would be combined, so just swallow all knockback stacks for now
-			// updated stacked buff with mover so arrival time can be read for would-be-stacked buff.
 			((KnockbackBuff)buff)._mover = _mover;
 			return true;
 		}
@@ -111,7 +108,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			_mover = new ActorMover(Target);
 			_mover.MoveArc(destination, _height, _gravity, new ACDTranslateArcMessage
 			{
-				Field3 = 0x2006, // wtf?
+				Field3 = 0x2006,
 				FlyingAnimationTagID = AnimationSetKeys.KnockBack.ID,
 				LandingAnimationTagID = AnimationSetKeys.KnockBackLand.ID,
 				PowerSNO = PowerSNO
@@ -128,8 +125,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		public override bool Stack(Buff buff)
 		{
-			// not sure how knockbacks would be combined, so just swallow all knockback stacks for now
-			// updated stacked buff with mover so arrival time can be read for would-be-stacked buff.
 			((DirectedKnockbackBuff)buff)._mover = _mover;
 			return true;
 		}

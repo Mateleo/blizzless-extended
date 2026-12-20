@@ -28,7 +28,6 @@ public class FollowersCommand : CommandGroup
             return "You are not in game.";
 
         var followers = player.Followers.ToArray();
-        // destroy followers
         foreach (var follower in followers) player.DestroyFollower(follower.Value);
 
         return $"Dismissed {followers.Length} followers.";

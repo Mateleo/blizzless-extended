@@ -29,12 +29,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         public bool ItemHasChanges
         {
             get;
-            private set; //needed in Future, set this to true if Item affixes or item attributes have changed.
+            private set;
         }
 
         public override ActorType ActorType => ActorType.Item;
 
-        public Actor Owner { get; set; } // Only set when the _actor_ has the item in its inventory. /fasbat
+        public Actor Owner { get; set; }
 
         public ItemTable ItemDefinition => ItemGenerator.GetItemDefinition(GBHandle.GBID);
 
@@ -81,7 +81,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         {
             get;
             private set;
-        } // Column, row; NOTE: Call SetInventoryLocation() instead of setting fields on this
+        }
 
         public override int Quality
         {
@@ -127,12 +127,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
         public List<int> AffixFamilies = new();
 
-        /// <summary>
-        /// The affixes as the client is told them. The client rolls the value of each from the item's seed, in order,
-        /// and replaces the Mystic's enchanted one (EnchantedAffixOld) with EnchantedAffixNew rolled from
-        /// EnchantedAffixSeed. So the enchanted slot keeps the affix the item rolled there: told the new one, the client
-        /// shows it rolled from the item's seed as well as from the enchant seed (#202).
-        /// </summary>
         public int[] ClientAffixGbids()
         {
             var gbids = AffixList.Select(a => a.AffixGbid).ToArray();
@@ -149,7 +143,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             GBHandle.GBID = definition.Hash;
             SetInitialValues(definition);
             Attributes.FillBySerialized(serializedGameAttributeMap);
-            // The enchant count was a float attribute: an item saved then holds its float bits (1 is 1065353216).
             var enchants = Attributes[GameAttributes.EnchantedAffixCount];
             if (enchants >= 1 << 23)
                 Attributes[GameAttributes.EnchantedAffixCount] = (int)BitConverter.Int32BitsToSingle(enchants);
@@ -157,27 +150,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             if (Attributes[GameAttributes.Seed] == 0)
             {
                 Attributes[GameAttributes.Seed] = FastRandom.Instance.Next();
-                //this.Attributes[GameAttribute.Seed] = 0;
                 Attributes[GameAttributes.Item_Quality_Level] = 1;
                 Attributes[GameAttributes.TeamID] = 0;
             }
-            //for (int i = 50; i < 60; i++)
-            //Attributes[GameAttribute.Requirement, 57] = 10;
-
 
             Attributes[GameAttributes.ItemStackQuantityLo] = count;
             Attributes[GameAttributes.Loot_2_0_Drop] = true;
             AffixList.Clear();
             AffixList.AddRange(affixList);
-            //this.Attributes[GameAttribute.EnchantAffix] = -758203990;
-            //this.Attributes[GameAttribute.EnchantAffix, 0] = -758203990;
-            //this.Attributes[GameAttribute.EnchantAffix, 1] = -758203990;
-            //this.Attributes[GameAttribute.EnchantRangeVal] = 1;
-            //*
             if (IsArmor(ItemType) || IsWeapon(ItemType) || IsOffhand(ItemType) ||
                 (IsPotion(ItemType) && ItemDefinition.Name.Contains("Legendary")) || IsAccessory(ItemType))
             {
-                //Attributes[GameAttribute.Requirement, 64] = 0;
                 var reqLevel = definition.RequiredLevel % 10 != 0
                     ? definition.RequiredLevel - 1
                     : definition.RequiredLevel;
@@ -195,18 +178,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     if (affix.Definition.OverrideLevelReq > Attributes[GameAttributes.Requirement, 57])
                         Attributes[GameAttributes.Requirement, 57] = affix.Definition.OverrideLevelReq;
             }
-            //*/
-            /*
-            Attributes[GameAttribute.Item_Quality_Level] = 1;
-            if (Item.IsArmor(this.ItemType) || Item.IsWeapon(this.ItemType) || Item.IsOffhand(this.ItemType))
-                Attributes[GameAttribute.Item_Quality_Level] = RandomHelper.Next(6);
-            if (this.ItemType.Flags.HasFlag(ItemFlags.AtLeastMagical) && Attributes[GameAttribute.Item_Quality_Level] < 3)
-                Attributes[GameAttribute.Item_Quality_Level] = 3;
-            */
-            //Attributes[GameAttribute.ItemStackQuantityLo] = 1;
-            //Attributes[GameAttribute.Seed] = RandomHelper.Next(); //unchecked((int)2286800181);
         }
-
 
         private void SetInitialValues(ItemTable definition)
         {
@@ -218,7 +190,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             RotationW = 0.0f;
             RotationAxis.Set(0.0f, 0.0f, 1.0f);
             CurrentState = ItemState.Normal;
-            //flags: 0x01 - socketable, 0x20 - blinking
             Field2 = 0x1f;
             Field7 = -1;
             CollFlags = 0;
@@ -272,15 +243,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 15;
             }
 
-
             Attributes[GameAttributes.ItemStackQuantityLo] = 1;
             if (seed == -1)
-                Attributes[GameAttributes.Seed] = FastRandom.Instance.Next(); //unchecked((int)2286800181);
+                Attributes[GameAttributes.Seed] = FastRandom.Instance.Next();
             else
                 Attributes[GameAttributes.Seed] = seed;
-
-            //Attributes[GameAttribute.Seed] = 0;
-            //Attributes[GameAttribute.Item_Quality_Level] = 1;
 
             RandomGenerator = new ItemRandomHelper(Attributes[GameAttributes.Seed]);
             RandomGenerator.Next();
@@ -324,23 +291,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             if (IsShard(ItemType))
                 Attributes[GameAttributes.Item_Quality_Level] = 1;
 
-
             Attributes[GameAttributes.Item_Quality_Level] = Math.Min(Attributes[GameAttributes.Item_Quality_Level], 9);
             Attributes[GameAttributes.Durability_Cur] = Attributes[GameAttributes.Durability_Max];
-            /*
-            if (Attributes[GameAttribute.Item_Quality_Level] > 8)
-            {
-                this.Unidentified = true;
-                if (!this.ItemDefinition.Name.ToLower().StartsWith("p71_ethereal"))
-                    this.Attributes[GameAttribute.Unidentified] = true;
-            }
-            //*/
-
 
 #if DEBUG
 #else
-			//if (Attributes[GameAttribute.Item_Quality_Level] > 6)
-			//	this.Unidentified = true;
 #endif
             if (Attributes[GameAttributes.Item_Quality_Level] == 9) Attributes[GameAttributes.MinimapActive] = true;
 
@@ -357,7 +312,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 a = Attributes[GameAttributes.Requirement, 57];
             }
 
-            // Hard rewrite of the required level for legendary weapons, in case of its bug on 70 lvls.
             if (Attributes[GameAttributes.Item_Quality_Level] > 8)
                 if (Attributes[GameAttributes.Requirement, 57] == 0)
                     Attributes[GameAttributes.Item_Level_Requirement_Override] = 1;
@@ -366,21 +320,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                         (int)Attributes[GameAttributes.Requirement, 57];
 
             if (ItemDefinition.Name.ToLower().StartsWith("p71_ethereal"))
-                AffixGenerator.AddAffix(this, 1661455571, true); //1661455571
+                AffixGenerator.AddAffix(this, 1661455571, true);
         }
-
 
         public void Identify()
         {
             Unidentified = false;
-            // DBInventory.Unidentified = false;
             Attributes[GameAttributes.Unidentified] = false;
 
             Owner.World.Game.GameDbSession.SessionUpdate(DBInventory);
             if (Owner is Player player)
             {
-                // Update the item in place rather than revealing it again: the client plays the identify effect and
-                // sound when it sees the item change from unidentified.
                 if (AffixList.Count > 0)
                     player.InGameClient.SendMessage(new AffixMessage()
                     {
@@ -392,12 +342,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 if (ItemDefinition.Name.Contains("Unique"))
                 {
                     player.UniqueItemIdentified(DBInventory.Id);
-                    //if (Program.MaxLevel == 70)
                     player.UnlockTransmog(ItemDefinition.Hash);
                 }
             }
         }
-
 
         private void ApplyWeaponSpecificOptions(ItemTable definition)
         {
@@ -432,87 +380,87 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 var scaleCapDelta = 0f;
                 switch (definition.ItemTypesGBID)
                 {
-                    case 109694: //Axe
+                    case 109694:
                         scaleCapMin = 249f;
                         scaleCapDelta = 461f - scaleCapMin;
                         break;
-                    case -262576534: //Dagger
+                    case -262576534:
                         scaleCapMin = 107f;
                         scaleCapDelta = 321f - scaleCapMin;
                         break;
-                    case 4026134: //Mace
+                    case 4026134:
                         scaleCapMin = 316f;
                         scaleCapDelta = 585f - scaleCapMin;
                         break;
-                    case 140519163: //Spear
+                    case 140519163:
                         scaleCapMin = 357f;
                         scaleCapDelta = 526f - scaleCapMin;
                         break;
-                    case 140782159: //Sword
+                    case 140782159:
                         scaleCapMin = 168f;
                         scaleCapDelta = 392f - scaleCapMin;
                         break;
-                    case -199811863: //Ceremonial Knife
+                    case -199811863:
                         scaleCapMin = 117f;
                         scaleCapDelta = 469f - scaleCapMin;
                         break;
-                    case -2094596416: //Fist Weapon
+                    case -2094596416:
                         scaleCapMin = 168f;
                         scaleCapDelta = 392f - scaleCapMin;
                         break;
-                    case -1363671135: //Flail
+                    case -1363671135:
                         scaleCapMin = 192f;
                         scaleCapDelta = 355f - scaleCapMin;
                         break;
-                    case -1488678091: //Mighty Weapon
+                    case -1488678091:
                         scaleCapMin = 249f;
                         scaleCapDelta = 461f - scaleCapMin;
                         break;
-                    case 763102523: //Hand Crossbow
+                    case 763102523:
                         scaleCapMin = 126f;
                         scaleCapDelta = 714f - scaleCapMin;
                         break;
-                    case 4385866: //Wand
+                    case 4385866:
                         scaleCapMin = 197f;
                         scaleCapDelta = 357f - scaleCapMin;
                         break;
-                    case 110504: //Bow
+                    case 110504:
                         scaleCapMin = 143f;
                         scaleCapDelta = 815f - scaleCapMin;
                         break;
-                    case -1338851342: //Crossbow
+                    case -1338851342:
                         scaleCapMin = 779f;
                         scaleCapDelta = 945f - scaleCapMin;
                         break;
-                    case 119458520: //2H Axe
+                    case 119458520:
                         scaleCapMin = 1384f;
                         scaleCapDelta = 1685f - scaleCapMin;
                         break;
-                    case 89494384: //2H Mace
+                    case 89494384:
                         scaleCapMin = 1737f;
                         scaleCapDelta = 1912f - scaleCapMin;
                         break;
-                    case -1203595600: //2H Polearm
+                    case -1203595600:
                         scaleCapMin = 1497f;
                         scaleCapDelta = 1823f - scaleCapMin;
                         break;
-                    case 140658708: //2H Staff
+                    case 140658708:
                         scaleCapMin = 1229f;
                         scaleCapDelta = 1839f - scaleCapMin;
                         break;
-                    case -1307049751: //2H Sword
+                    case -1307049751:
                         scaleCapMin = 1137f;
                         scaleCapDelta = 1702f - scaleCapMin;
                         break;
-                    case -1620551894: //2H Daibo
+                    case -1620551894:
                         scaleCapMin = 994f;
                         scaleCapDelta = 1845f - scaleCapMin;
                         break;
-                    case -1363671102: //2H Flail
+                    case -1363671102:
                         scaleCapMin = 1351f;
                         scaleCapDelta = 1486f - scaleCapMin;
                         break;
-                    case -1488678058: //2H Mighty Weapon
+                    case -1488678058:
                         scaleCapMin = 1462f;
                         scaleCapDelta = 1609f - scaleCapMin;
                         break;
@@ -536,8 +484,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             if (definition.Armor > 0)
             {
                 Attributes[GameAttributes.Armor_Item] += definition.Armor;
-                //Attributes[GameAttribute.Armor_Bonus_Item] = 0;
-                //Attributes[GameAttribute.Armor_Item_Percent] = 0;
                 Attributes[GameAttributes.Armor] += definition.Armor;
                 var armorItemTotal = Attributes[GameAttributes.Armor_Item_Total];
             }
@@ -549,7 +495,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             if (UniqueItems.UniqueItemStats.ContainsKey(hash))
             {
                 Attributes[GameAttributes.Armor_Item] += UniqueItems.GetArmor(hash);
-                //Unique items level scaling
                 if (IsArmor(ItemType))
                     if (Attributes[GameAttributes.Armor_Item] == 0)
                         Attributes[GameAttributes.Armor_Item] = 30;
@@ -568,7 +513,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     Attributes[GameAttributes.Armor_Item] += definition.ItemLevel;
 
                 if (definition.ItemTypesGBID == 332825721 ||
-                    definition.ItemTypesGBID == 602099538) //Shield and CruShield
+                    definition.ItemTypesGBID == 602099538)
                 {
                     var scaleCapMin = 14000f;
                     var scaleCapDelta = 21000f - scaleCapMin;
@@ -643,7 +588,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 float result;
                 if (FormulaScript.Evaluate(effect.Formula.ToArray(), RandomGenerator, out result))
                 {
-                    //Logger.Debug("Randomized value for attribute " + GameAttribute.Attributes[effect.AttributeId].Name + " is " + result);
 
                     if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF)
                     {
@@ -665,9 +609,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             }
         }
 
-        // The base item attributes describe rank zero. Attribute1[0] is the increase per rank;
-        // Attribute1[1] unlocks at JewelSecondaryEffectUnlockRank. Recompute instead of accumulating
-        // so loading saved gems and repeated rank changes cannot compound the displayed bonus.
         public void UpdateLegendaryGemAttributes()
         {
             var definition = ItemDefinition;
@@ -707,7 +648,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             }
         }
 
-        // There are 2 VisualItemClasses... any way to use the builder to create a D3 Message?
         public VisualItem CreateVisualItem()
         {
             return new VisualItem()
@@ -716,12 +656,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     ? GBHandle.GBID
                     : (int)Attributes[GameAttributes.TransmogGBID],
                 DyeType = Attributes[GameAttributes.DyeType],
-                ItemEffectType = 0, //Mooege.Common.Helpers.Math.FastRandom.Instance.Next(1, 14),
-                EffectLevel = -1 //Mooege.Common.Helpers.Math.FastRandom.Instance.Next(1, 30)
+                ItemEffectType = 0,
+                EffectLevel = -1
             };
         }
 
-        //TODO: Move to proper D3.Hero.Visual item classes
         public D3.Hero.VisualItem GetVisualItem()
         {
             var visualItem = D3.Hero.VisualItem.CreateBuilder()
@@ -763,7 +702,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             return value;
         }
 
-        // Inferior items are worth 75%, superior ones 125%.
         private int QualityAdjusted(int value)
         {
             float quality = Attributes[GameAttributes.Item_Quality_Level] switch { 0 => 0.75f, 2 => 1.25f, _ => 1f };
@@ -772,10 +710,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
         private int StackSize => Math.Max(1, Attributes[GameAttributes.ItemStackQuantityLo]);
 
-        /// <summary>Gold a vendor asks for this item, per item of a stack.</summary>
         public int BuyValue() => QualityAdjusted(BaseValue(false, true));
 
-        /// <summary>Gold a vendor pays for the whole stack; buying it back costs the same.</summary>
         public int SellValue()
         {
             int value = RoundHalfUp(BaseValue(true, true) * SellMultiplier);
@@ -783,12 +719,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             return QualityAdjusted(value) * StackSize;
         }
 
-        /// <summary>Gold to restore full durability, 0 when the item is not damaged.</summary>
         public int RepairCost(float discountPercent)
         {
             int max = Attributes[GameAttributes.Durability_Max], cur = Attributes[GameAttributes.Durability_Cur];
             if (max <= 0 || cur >= max) return 0;
-            // durability is stored in tenths
             float fraction = max / 10 == 0 ? 1f : (float)(cur / 10) / (max / 10);
             float multiplier = RepairMultiplierLow;
             if (ItemDefinition.ItemLevel > 49)
@@ -957,87 +891,82 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
             player.Inventory.RefreshInventoryToClient();
             var playerAcc = player.InGameClient.BnetClient.Account.GameAccount;
-            // Materials, reagents and keys go to the currency tab with their whole stack.
             var stack = Math.Max(1, (int)Attributes[GameAttributes.ItemStackQuantityLo]);
             switch (SNO)
             {
-                case ActorSno._tieredlootrunkey_0: //Greater Rift Key
+                case ActorSno._tieredlootrunkey_0:
                     playerAcc.BigPortalKey += stack;
                     Destroy();
                     break;
-                case ActorSno._crafting_assortedparts_05: //Reusable Parts
+                case ActorSno._crafting_assortedparts_05:
                     playerAcc.CraftItem1 += stack;
                     Destroy();
                     break;
 
-                case ActorSno._crafting_magic_05: //Arcanes Dust
+                case ActorSno._crafting_magic_05:
                     playerAcc.CraftItem2 += stack;
                     Destroy();
                     break;
 
-                case ActorSno._crafting_rare_05: //Veiled Crystal
+                case ActorSno._crafting_rare_05:
                     playerAcc.CraftItem3 += stack;
                     Destroy();
                     break;
 
-                case ActorSno._crafting_looted_reagent_05: //Death's Breath GBID? 2087837753
+                case ActorSno._crafting_looted_reagent_05:
                     playerAcc.CraftItem4 += stack;
                     Destroy();
                     break;
 
-                case ActorSno._crafting_legendary_05: //Forgotten Soul
+                case ActorSno._crafting_legendary_05:
                     playerAcc.CraftItem5 += stack;
                     Destroy();
                     break;
 
-                case ActorSno._craftingreagent_legendary_set_borns_x1: //Khanduran Rune Bounty itens Act I.
+                case ActorSno._craftingreagent_legendary_set_borns_x1:
                     playerAcc.HoradricA1Res += stack;
                     Destroy();
                     break;
 
-                case ActorSno._craftingreagent_legendary_set_cains_x1: //Caldeum Nightshade Bounty itens Act II.
+                case ActorSno._craftingreagent_legendary_set_cains_x1:
                     playerAcc.HoradricA2Res += stack;
                     Destroy();
                     break;
 
-                case ActorSno._craftingreagent_legendary_set_demon_x1: //Arreat War Tapestry Bounty itens Act III.
+                case ActorSno._craftingreagent_legendary_set_demon_x1:
                     playerAcc.HoradricA3Res += stack;
                     Destroy();
                     break;
 
-                case ActorSno._craftingreagent_legendary_set_hallowed_x1: //Corrupted Angel Flesh Bounty itens Act IV.
+                case ActorSno._craftingreagent_legendary_set_hallowed_x1:
                     playerAcc.HoradricA4Res += stack;
                     Destroy();
                     break;
 
-                case ActorSno._craftingreagent_legendary_set_captaincrimsons_x1: //Westmarch Holy Water Bounty itens Act V.
+                case ActorSno._craftingreagent_legendary_set_captaincrimsons_x1:
                     playerAcc.HoradricA5Res += stack;
                     Destroy();
                     break;
 
-                case ActorSno._demonorgan_skeletonking_x1: //Leorik Regret.
+                case ActorSno._demonorgan_skeletonking_x1:
                     playerAcc.LeorikKey += stack;
                     Destroy();
                     break;
 
-                case ActorSno._demonorgan_ghom_x1: //Vial of Putridness.
+                case ActorSno._demonorgan_ghom_x1:
                     playerAcc.VialofPutridness += stack;
                     Destroy();
                     break;
 
-                case ActorSno._demonorgan_siegebreaker_x1: //Idol of Terror.
+                case ActorSno._demonorgan_siegebreaker_x1:
                     playerAcc.IdolofTerror += stack;
                     Destroy();
                     break;
 
-                case ActorSno._demonorgan_diablo_x1: //Heart of Fright.
+                case ActorSno._demonorgan_diablo_x1:
                     playerAcc.HeartofFright += stack;
                     Destroy();
                     break;
-                //case ActorSno._currency_platinum_flippy: //Platinum coin
-                //    playerAcc.Platinum += stack;
-                //    Destroy();
-                //    break;
                 default:
                     player.Inventory.PickUp(this);
                     break;
@@ -1053,41 +982,41 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
             var Craft1Data =
                 D3.Items.CurrencyData.CreateBuilder().SetId(3).SetCount(playerAcc.CraftItem1)
-                    .Build(); // Reusable Parts.
+                    .Build();
             var Craft2Data =
-                D3.Items.CurrencyData.CreateBuilder().SetId(4).SetCount(playerAcc.CraftItem2).Build(); // Arcanes Dust.
+                D3.Items.CurrencyData.CreateBuilder().SetId(4).SetCount(playerAcc.CraftItem2).Build();
             var Craft3Data =
                 D3.Items.CurrencyData.CreateBuilder().SetId(5).SetCount(playerAcc.CraftItem3)
-                    .Build(); // Veiled Crystal.
+                    .Build();
             var Craft4Data =
                 D3.Items.CurrencyData.CreateBuilder().SetId(6).SetCount(playerAcc.CraftItem4)
-                    .Build(); // Death's Breath.
+                    .Build();
             var Craft5Data =
                 D3.Items.CurrencyData.CreateBuilder().SetId(7).SetCount(playerAcc.CraftItem5)
-                    .Build(); // Forgotten Soul.
+                    .Build();
 
             var Horadric1Data = D3.Items.CurrencyData.CreateBuilder().SetId(8)
-                .SetCount(playerAcc.HoradricA1Res).Build(); // Khanduran Rune Bounty itens Act I.
+                .SetCount(playerAcc.HoradricA1Res).Build();
             var Horadric2Data = D3.Items.CurrencyData.CreateBuilder().SetId(9)
-                .SetCount(playerAcc.HoradricA2Res).Build(); // Caldeum Nightshade Bounty itens Act II.
+                .SetCount(playerAcc.HoradricA2Res).Build();
             var Horadric3Data = D3.Items.CurrencyData.CreateBuilder().SetId(10)
-                .SetCount(playerAcc.HoradricA3Res).Build(); // Arreat War Tapestry Bounty itens Act III.
+                .SetCount(playerAcc.HoradricA3Res).Build();
             var Horadric4Data = D3.Items.CurrencyData.CreateBuilder().SetId(11)
-                .SetCount(playerAcc.HoradricA4Res).Build(); // Copputed Angel Flesh Bounty itens Act IV.
+                .SetCount(playerAcc.HoradricA4Res).Build();
             var Horadric5Data = D3.Items.CurrencyData.CreateBuilder().SetId(12)
-                .SetCount(playerAcc.HoradricA5Res).Build(); // Westmarch Holy Water Bounty itens Act V.
+                .SetCount(playerAcc.HoradricA5Res).Build();
 
             var Craft8Data = D3.Items.CurrencyData.CreateBuilder().SetId(13)
-                .SetCount(playerAcc.HeartofFright).Build(); // Heart of Fright.
+                .SetCount(playerAcc.HeartofFright).Build();
             var Craft9Data = D3.Items.CurrencyData.CreateBuilder().SetId(14)
-                .SetCount(playerAcc.VialofPutridness).Build(); // Idol of Terror.
+                .SetCount(playerAcc.VialofPutridness).Build();
             var Craft10Data = D3.Items.CurrencyData.CreateBuilder().SetId(15)
-                .SetCount(playerAcc.IdolofTerror).Build(); // Vail of Putridiness.
+                .SetCount(playerAcc.IdolofTerror).Build();
             var Craft11Data =
-                D3.Items.CurrencyData.CreateBuilder().SetId(16).SetCount(playerAcc.LeorikKey).Build(); // Leorik Regret.
+                D3.Items.CurrencyData.CreateBuilder().SetId(16).SetCount(playerAcc.LeorikKey).Build();
 
             var Craft7Data = D3.Items.CurrencyData.CreateBuilder().SetId(20)
-                .SetCount(playerAcc.BigPortalKey).Build(); // KeyStone Greater Rift.
+                .SetCount(playerAcc.BigPortalKey).Build();
 
             D3.Items.CurrencyData[] consumables =
             {
@@ -1105,27 +1034,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
         public virtual void OnRequestUse(Player player, Item target, int actionId, WorldPlace worldPlace)
         {
-            if (IsPotion(ItemType)) //if item is health potion
+            if (IsPotion(ItemType))
             {
                 if (player.Attributes[GameAttributes.Hitpoints_Cur] == player.Attributes[GameAttributes.Hitpoints_Max])
                     return;
 
                 player.World.PowerManager.RunPower(player, 30211);
 
-                /* Potions are no longer consumable
-                if (this.Attributes[GameAttribute.ItemStackQuantityLo] <= 1)
-                    player.Inventory.DestroyInventoryItem(this); // No more potions!
-                else
-                {
-                    this.UpdateStackCount(--this.Attributes[GameAttribute.ItemStackQuantityLo]); // Just remove one
-                    this.Attributes.SendChangedMessage(player.InGameClient);
-                }
-                */
-
                 return;
             }
 
-            if (IsRecipe(ItemType)) //if item is crafting recipe
+            if (IsRecipe(ItemType))
             {
                 Logger.Trace("Learning recipe...");
                 for (var i = 0; i < 10; i++)
@@ -1140,7 +1059,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     else
                         break;
 
-                if (GBHandle.GBID == 1549850924) //Arma Haereticorum additional transmog
+                if (GBHandle.GBID == 1549850924)
                 {
                     player.UnlockTransmog(974107120);
                     return;
@@ -1148,11 +1067,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
                 if (Attributes[GameAttributes.ItemStackQuantityLo] <= 1)
                 {
-                    player.Inventory.DestroyInventoryItem(this); // No more recipes!
+                    player.Inventory.DestroyInventoryItem(this);
                 }
                 else
                 {
-                    UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]); // Just remove one
+                    UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]);
                     Attributes.SendChangedMessage(player.InGameClient);
                 }
 
@@ -1191,7 +1110,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     case LoginServer.Toons.ToonClass.Wizard:
                         @base = 12;
                         break;
-                } //0 - Barbarian, 2 - Crusader, 4 - Hunter, 6 - Monk, 8 - Necromancer, 10 - Sorcerer, 12 - Wizard
+                }
 
                 var it = "";
 
@@ -1208,38 +1127,38 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     D3.Items.CurrencyData.CreateBuilder().SetId(2).SetCount(playerAcc.Platinum).Build();
 
                 var craft1Data = D3.Items.CurrencyData.CreateBuilder().SetId(3)
-                    .SetCount(playerAcc.CraftItem1).Build(); // Reusable Parts.
+                    .SetCount(playerAcc.CraftItem1).Build();
                 var craft2Data = D3.Items.CurrencyData.CreateBuilder().SetId(4)
-                    .SetCount(playerAcc.CraftItem2).Build(); // Arcanes Dust.
+                    .SetCount(playerAcc.CraftItem2).Build();
                 var craft3Data = D3.Items.CurrencyData.CreateBuilder().SetId(5)
-                    .SetCount(playerAcc.CraftItem3).Build(); // Veiled Crystal.
+                    .SetCount(playerAcc.CraftItem3).Build();
                 var craft4Data = D3.Items.CurrencyData.CreateBuilder().SetId(6)
-                    .SetCount(playerAcc.CraftItem4).Build(); // Death's Breath.
+                    .SetCount(playerAcc.CraftItem4).Build();
                 var craft5Data = D3.Items.CurrencyData.CreateBuilder().SetId(7)
-                    .SetCount(playerAcc.CraftItem5).Build(); // Forgotten Soul.
+                    .SetCount(playerAcc.CraftItem5).Build();
 
                 var horadric1Data = D3.Items.CurrencyData.CreateBuilder().SetId(8)
-                    .SetCount(playerAcc.HoradricA1Res).Build(); // Khanduran Rune Bounty itens Act I.
+                    .SetCount(playerAcc.HoradricA1Res).Build();
                 var horadric2Data = D3.Items.CurrencyData.CreateBuilder().SetId(9)
-                    .SetCount(playerAcc.HoradricA2Res).Build(); // Caldeum Nightshade Bounty itens Act II.
+                    .SetCount(playerAcc.HoradricA2Res).Build();
                 var horadric3Data = D3.Items.CurrencyData.CreateBuilder().SetId(10)
-                    .SetCount(playerAcc.HoradricA3Res).Build(); // Arreat War Tapestry Bounty itens Act III.
+                    .SetCount(playerAcc.HoradricA3Res).Build();
                 var horadric4Data = D3.Items.CurrencyData.CreateBuilder().SetId(11)
-                    .SetCount(playerAcc.HoradricA4Res).Build(); // Copputed Angel Flesh Bounty itens Act IV.
+                    .SetCount(playerAcc.HoradricA4Res).Build();
                 var horadric5Data = D3.Items.CurrencyData.CreateBuilder().SetId(12)
-                    .SetCount(playerAcc.HoradricA5Res).Build(); // Westmarch Holy Water Bounty itens Act V.
+                    .SetCount(playerAcc.HoradricA5Res).Build();
 
                 var craft8Data = D3.Items.CurrencyData.CreateBuilder().SetId(13)
-                    .SetCount(playerAcc.HeartofFright).Build(); // Heart of Fright.
+                    .SetCount(playerAcc.HeartofFright).Build();
                 var craft9Data = D3.Items.CurrencyData.CreateBuilder().SetId(14)
-                    .SetCount(playerAcc.VialofPutridness).Build(); // Idol of Terror.
+                    .SetCount(playerAcc.VialofPutridness).Build();
                 var craft10Data = D3.Items.CurrencyData.CreateBuilder().SetId(15)
-                    .SetCount(playerAcc.IdolofTerror).Build(); // Vail of Putridiness.
+                    .SetCount(playerAcc.IdolofTerror).Build();
                 var craft11Data = D3.Items.CurrencyData.CreateBuilder().SetId(16)
-                    .SetCount(playerAcc.LeorikKey).Build(); // Leorik Regret.
+                    .SetCount(playerAcc.LeorikKey).Build();
 
                 var craft7Data = D3.Items.CurrencyData.CreateBuilder().SetId(20)
-                    .SetCount(playerAcc.BigPortalKey).Build(); // KeyStone Greater Rift.
+                    .SetCount(playerAcc.BigPortalKey).Build();
 
                 D3.Items.CurrencyData[] consumables =
                 {
@@ -1325,7 +1244,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
                     #region The Treasure of the Khoradrim
 
-                    case -1575654862: // The Treasure 1 Акта
+                    case -1575654862:
                         playerAcc.HoradricA1Res += RandomHelper.Next(1, 5);
                         playerAcc.CraftItem4 += RandomHelper.Next(2, 4);
                         horadric1Data = D3.Items.CurrencyData.CreateBuilder().SetId(8).SetCount(playerAcc.HoradricA1Res)
@@ -1337,7 +1256,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                         player.World.SpawnGold(player, player, 5000);
                         player.World.SpawnBloodShards(player, player, RandomHelper.Next(10, 25));
                         break;
-                    case -1575654861: // The Treasure 2 Акта
+                    case -1575654861:
                         playerAcc.HoradricA2Res += RandomHelper.Next(1, 5);
                         playerAcc.CraftItem4 += RandomHelper.Next(2, 4);
                         horadric2Data = D3.Items.CurrencyData.CreateBuilder().SetId(9).SetCount(playerAcc.HoradricA2Res)
@@ -1349,7 +1268,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                         player.World.SpawnGold(player, player, 5000);
                         player.World.SpawnBloodShards(player, player, RandomHelper.Next(10, 25));
                         break;
-                    case -1575654860: // The Treasure 3 Акта
+                    case -1575654860:
                         playerAcc.HoradricA3Res += RandomHelper.Next(1, 5);
                         playerAcc.CraftItem4 += RandomHelper.Next(2, 4);
                         horadric3Data = D3.Items.CurrencyData.CreateBuilder().SetId(10)
@@ -1361,7 +1280,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                         player.World.SpawnGold(player, player, 5000);
                         player.World.SpawnBloodShards(player, player, RandomHelper.Next(10, 25));
                         break;
-                    case -1575654859: // The Treasure 4 Акта
+                    case -1575654859:
                         playerAcc.HoradricA4Res += RandomHelper.Next(1, 5);
                         playerAcc.CraftItem4 += RandomHelper.Next(2, 4);
                         horadric4Data = D3.Items.CurrencyData.CreateBuilder().SetId(11)
@@ -1373,7 +1292,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                         player.World.SpawnGold(player, player, 5000);
                         player.World.SpawnBloodShards(player, player, RandomHelper.Next(10, 25));
                         break;
-                    case -1575654858: // The Treasure 5 Акта
+                    case -1575654858:
                         playerAcc.HoradricA5Res += RandomHelper.Next(1, 5);
                         playerAcc.CraftItem4 += RandomHelper.Next(2, 4);
                         horadric5Data = D3.Items.CurrencyData.CreateBuilder().SetId(12)
@@ -1393,45 +1312,43 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                         break;
                 }
 
-                // the counts after the cache: the list built above holds Death's Breath and the bounty materials
-                // from before it, and sent both those and the new ones
                 player.Inventory.UpdateCurrencies();
 
                 player.Inventory.DestroyInventoryItem(this);
                 return;
             }
 
-            if (GBHandle.GBID == 237118774) //AngelWings_Blue
+            if (GBHandle.GBID == 237118774)
             {
                 SwitchWingsBuff(player, 208706);
                 return;
             }
 
-            if (GBHandle.GBID == -1424453175) //AngelWings_Red
+            if (GBHandle.GBID == -1424453175)
             {
                 SwitchWingsBuff(player, 317139);
                 return;
             }
 
-            if (GBHandle.GBID == -1736870778) //BugWings
+            if (GBHandle.GBID == -1736870778)
             {
                 SwitchWingsBuff(player, 255336);
                 return;
             }
 
-            if (GBHandle.GBID == -1364948604) //x1_AngelWings_Imperius
+            if (GBHandle.GBID == -1364948604)
             {
                 SwitchWingsBuff(player, 378292);
                 return;
             }
 
-            if (GBHandle.GBID == -762694428) //WoDFlag
+            if (GBHandle.GBID == -762694428)
             {
                 SwitchWingsBuff(player, 375412);
                 return;
             }
 
-            if (IsDye(ItemType)) //if item is dye
+            if (IsDye(ItemType))
             {
                 if (target == null) return;
                 target.Attributes[GameAttributes.DyeType] = Attributes[GameAttributes.DyeType];
@@ -1512,15 +1429,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                         break;
                 }
 
-                if (GBHandle.GBID == 1866876233 || GBHandle.GBID == 1866876234) return; //CE dyes
+                if (GBHandle.GBID == 1866876233 || GBHandle.GBID == 1866876234) return;
 
                 if (Attributes[GameAttributes.ItemStackQuantityLo] <= 1)
                 {
-                    player.Inventory.DestroyInventoryItem(this); // No more dyes!
+                    player.Inventory.DestroyInventoryItem(this);
                 }
                 else
                 {
-                    UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]); // Just remove one
+                    UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]);
                     Attributes.SendChangedMessage(player.InGameClient);
                 }
 
@@ -1532,7 +1449,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
         private void SwitchWingsBuff(Player player, int powerId)
         {
-            if (player.CurrentWingsPowerId != -1 && player.CurrentWingsPowerId != powerId) //turning off another wings
+            if (player.CurrentWingsPowerId != -1 && player.CurrentWingsPowerId != powerId)
             {
                 player.Attributes[GameAttributes.Buff_Exclusive_Type_Active, player.CurrentWingsPowerId] = false;
                 player.Attributes[GameAttributes.Power_Buff_0_Visual_Effect_None, player.CurrentWingsPowerId] = false;
@@ -1601,7 +1518,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
         protected override bool OnUnreveal(Player player)
         {
-            if (CurrentState == ItemState.PickingUp) // && player == Owner)
+            if (CurrentState == ItemState.PickingUp)
                 return false;
 
             foreach (var gem in Gems)

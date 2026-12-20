@@ -9,10 +9,6 @@ using V2Utilities = bgs.protocol.game_utilities.v2.client;
 
 namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 {
-    /// <summary>
-    /// GameUtilities v2, which 2.8.0 clients use instead of v1's ProcessClientRequest. Each task is
-    /// translated to the v1 request shape and handled by <see cref="GameUtilitiesService"/>.
-    /// </summary>
     [Service(serviceID: 0x39, serviceName: "bnet.protocol.game_utilities.v2.client.GameUtilities")]
     public class GameUtilitiesServiceV2 : V2Utilities.GameUtilitiesService, IServerService
     {
@@ -38,7 +34,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
             long messageId = id.Value.HasUintValue ? (long)id.Value.UintValue : id.Value.IntValue;
 
-            // The v1 handler reads the message id from attribute 1 and the message from attribute 2.
             var v1Request = V1.game_utilities.v1.ClientRequest.CreateBuilder()
                 .AddAttribute(V1Attribute("CustomMessageDestination", V1.Variant.CreateBuilder().SetIntValue(0)))
                 .AddAttribute(V1Attribute("CustomMessageId", V1.Variant.CreateBuilder().SetIntValue(messageId)))

@@ -27,10 +27,6 @@ namespace DiIiS_NA.Core.Storage
 		private readonly object _queueLock = new();
 		private Task _queue = Task.CompletedTask;
 
-		/// <summary>
-		/// Runs <paramref name="work"/> on this game's session off the calling thread, after the work queued before
-		/// it, so the game update never waits on the database (#70).
-		/// </summary>
 		public void Enqueue(Action<IStatelessSession> work)
 		{
 			lock (_queueLock)
@@ -276,7 +272,7 @@ namespace DiIiS_NA.Core.Storage
 			execute(db);
 			session.Update(db);
 		}
-		
+
 		public T SessionGet<T>(Object obj)
 		{
 			if (typeof(T) == typeof(DBAchievements))

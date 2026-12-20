@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill
     [Message(new[] { Opcodes.AssignSkillMessage, Opcodes.AssignSkillToSlot, Opcodes.AssignTraitToSlot },  Consumers.Player)]
     public class AssignSkillMessage : GameMessage
     {
-        public int /* sno */ SNOSkill;
+        public int  SNOSkill;
         public int RuneIndex;
         public int SkillIndex;
         public int Field3;

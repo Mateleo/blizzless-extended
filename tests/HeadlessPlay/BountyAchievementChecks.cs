@@ -3,21 +3,11 @@ using DiIiS_NA.LoginServer.AccountsSystem;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Bounty achievements (#23). A completed bounty advances the bounty counter (achievement event 412) of every
-/// "Complete N Bounties" achievement by one, and the bounty criteria 3367569 by one. Some of these achievements
-/// list a quantity-1 criteria (event 550) before their counter; counting on that one granted Complete 240, 2500
-/// and 10,000 Bounties on the first bounty. Completes five bounties in an Adventure Mode game, passes what the
-/// game server reports to the achievement manager as BattleBackend does, and checks every tier after each bounty
-/// and after the account's achievements are reloaded from the database, as at the next login.
-/// </summary>
 internal static class BountyAchievementChecks
 {
     const int BountyCounter = 412;
     const uint BountyCriteria = 3367569;
 
-    // Every achievement with a bounty counter in the 2.8.0 achievements file: A New Start (5), 40-, 120-, 240-,
-    // 500-, 1000-, 2500- and 10,000-bounty tiers, and the season journey's five bounties.
     static readonly ulong[] Tiers =
     {
         74987244630001, 74987247914106, 74987246268736, 74987253896193, 74987258968847, 74987244070694,
@@ -50,7 +40,6 @@ internal static class BountyAchievementChecks
             ok &= Scenarios.Expect(sent.Any(m => m.StartsWith(counted)) && sent.Any(m => m.StartsWith(granted)),
                 $"bounty {done} ({bounties[done - 1].BountySNOid}): the game server reports the bounty counter and criteria {BountyCriteria} " +
                 $"(reports: {string.Join(" ", sent.Take(8))})");
-            // Handled as BattleBackend handles them.
             foreach (var m in sent.Where(m => m.StartsWith(counted))) AchievementManager.UpdateAllCounters(bot.Bnet, BountyCounter, 1, -1);
             foreach (var m in sent.Where(m => m.StartsWith(granted))) AchievementManager.GrantCriteria(bot.Bnet, BountyCriteria);
             var n = done;
@@ -61,7 +50,6 @@ internal static class BountyAchievementChecks
             ok &= Scenarios.Expect(Enumerates(achievements) && Enumerates(criteria), $"bounty {done} was recorded without breaking a reader of the lists");
         }
 
-        // The next login rebuilds the records from the database.
         account.Achievements = null;
         account.AchievementCriteria = null;
         ok &= Scenarios.Expect(Tiers.All(a => Earned(account, a) == (counters[a].NecessaryQuantity <= 5) &&

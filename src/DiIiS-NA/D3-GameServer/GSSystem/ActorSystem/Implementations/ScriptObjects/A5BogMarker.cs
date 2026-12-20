@@ -22,25 +22,25 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			var proximity = new RectangleF(Position.X - 1f, Position.Y - 1f, 2f, 2f);
 			var scenes = World.QuadTree.Query<Scene>(proximity);
 
-			var scene = scenes[0]; // Parent scene
+			var scene = scenes[0];
 			Gizmo marker = null;
 
 			switch (scene.SceneSNO.Id)
 			{
 				case 265624:
-					marker = new Gizmo(World, ActorSno._x1_bog_beacon_door_rune_a, Tags); //x1_Bog_Beacon_Door_Rune_A
+					marker = new Gizmo(World, ActorSno._x1_bog_beacon_door_rune_a, Tags);
 					marker.EnterWorld(Position);
 					break;
 				case 265655:
-					marker = new Gizmo(World, ActorSno._x1_bog_beacon_door_rune_b, Tags); //x1_Bog_Beacon_Door_Rune_B
+					marker = new Gizmo(World, ActorSno._x1_bog_beacon_door_rune_b, Tags);
 					marker.EnterWorld(Position);
 					break;
 				case 265678:
-					marker = new Gizmo(World, ActorSno._x1_bog_beacon_door_rune_c, Tags); //x1_Bog_Beacon_Door_Rune_C
+					marker = new Gizmo(World, ActorSno._x1_bog_beacon_door_rune_c, Tags);
 					marker.EnterWorld(Position);
 					break;
 				case 265693:
-					marker = new Gizmo(World, ActorSno._x1_bog_beacon_door_rune_d, Tags); //x1_Bog_Beacon_Door_Rune_D
+					marker = new Gizmo(World, ActorSno._x1_bog_beacon_door_rune_d, Tags);
 					marker.EnterWorld(Position);
 					break;
 			}

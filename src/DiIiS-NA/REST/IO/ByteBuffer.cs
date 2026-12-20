@@ -138,7 +138,6 @@ namespace DiIiS_NA.REST.IO
         {
             uint packedDate = ReadUInt32();
             var time = new DateTime((int)((packedDate >> 24) & 0x1F) + 2000, (int)((packedDate >> 20) & 0xF) + 1, (int)((packedDate >> 14) & 0x3F) + 1, (int)(packedDate >> 6) & 0x1F, (int)(packedDate & 0x3F), 0);
-            //  return (uint)Time.DateTimeToUnixTime(time);
             return 0;
         }
 
@@ -147,7 +146,6 @@ namespace DiIiS_NA.REST.IO
             return new Vector3(ReadFloat(), ReadFloat(), ReadFloat());
         }
 
-        //BitPacking
         public byte ReadBit()
         {
             if (_bitPosition == 8)
@@ -251,10 +249,6 @@ namespace DiIiS_NA.REST.IO
             writeStream.Write(data);
         }
 
-        /// <summary>
-        /// Writes a string to the packet with a null terminated (0)
-        /// </summary>
-        /// <param name="str"></param>
         public void WriteCString(string str)
         {
             if (string.IsNullOrEmpty(str))
@@ -340,8 +334,6 @@ namespace DiIiS_NA.REST.IO
 
         public void WritePackedTime(long time)
         {
-         //   var now = Time.UnixTimeToDateTime(time);
-         //   WriteUInt32(Convert.ToUInt32((now.Year - 2000) << 24 | (now.Month - 1) << 20 | (now.Day - 1) << 14 | (int)now.DayOfWeek << 11 | now.Hour << 6 | now.Minute));
         }
 
         public void WritePackedTime()

@@ -21,7 +21,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.Hitpoints_Max] *= 4.0f;
 			Attributes[GameAttributes.Immune_To_Charm] = true;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-			//MonsterAffixGenerator.Generate(this, this.World.Game.Difficulty + 1);
 			Attributes[GameAttributes.Movement_Scalar] = Attributes[GameAttributes.Movement_Scalar] * 0.5f;
 			Attributes[GameAttributes.Run_Speed_Granted] = Attributes[GameAttributes.Run_Speed_Granted] * 0.5f;
 			Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= 20f;
@@ -46,7 +45,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}
 			set
 			{
-				// TODO MonsterQuality setter not implemented. Throwing a NotImplementedError is catched as message not beeing implemented and nothing works anymore...
 			}
 		}
 	}

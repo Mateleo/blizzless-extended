@@ -32,9 +32,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.PlayerSystem
             [ArtisanType.Mystic] = 74987259424359
         };
 
-        // Tags in the workshop's anim set (Blacksmith_Crafting_Backbone etc.), one per level and 0x10 apart:
-        // the transition that builds the workshop up to a level, and the idle look at that level.
-        // Levels 11 and 12 look like level 10.
         private const int firstTransitionTag = 0x00011500;
         private const int firstIdleTag = 0x00011210;
 
@@ -57,7 +54,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.PlayerSystem
 
         internal ulong? Achievement => DbRef.Level switch
         {
-            // index by level: 2 -> 0, 5 -> 1, 10 -> 2, 12 -> 3
             2 or 5 or 10 or 12 => (ulong)achievements[artisanType][DbRef.Level / 4],
             _ => null,
         };

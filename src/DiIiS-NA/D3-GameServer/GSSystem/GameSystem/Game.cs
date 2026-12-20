@@ -48,14 +48,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>
-		/// The game id.
-		/// </summary>
 		public int GameId { get; private set; }
 
-		/// <summary>
-		/// Dictionary that maps gameclient's to players.
-		/// </summary>
 		public ConcurrentDictionary<GameClient, Player> Players { get; private set; }
 
 		public Player FirstPlayer() => Players.Values.First();
@@ -86,12 +80,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public bool UrshiVisited;
 		public long[] RiftHeroes = new long[PlayerSlots];
 		public bool ActiveNephalemPortal = false;
-		/// <summary>A rift was asked for at the obelisk and its floors are being built.</summary>
 		public bool RiftOpening;
-		/// <summary>The party's rift invitation, kick vote and guide.</summary>
 		public PartyVotes Votes { get; }
 		public SetDungeonEntry SetDungeon { get; }
-		/// <summary>Adventure Mode's game reset (bounties, rift, world).</summary>
 		public OpenWorldModes Modes { get; }
 		public bool ActiveNephalemTimer = false;
 		public float ActiveNephalemProgress = 0f;
@@ -106,14 +97,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public int RedTeamWins = 0;
 		public int BlueTeamWins = 0;
 
-		/// <summary>
-		/// DynamicId counter for objects.
-		/// </summary>
 		private uint _lastObjectId = 10001;
 
-		/// <summary>
-		/// Returns a new dynamicId for objects.
-		/// </summary>
 		private readonly object _obj = new();
 
 		public uint NewActorGameId
@@ -128,10 +113,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>
-		/// Dictionary that tracks world.
-		/// NOTE: This tracks by WorldSNO rather than by DynamicID; this.Objects _does_ still contain the world since it is a DynamicObject
-		/// </summary>
 		private readonly ConcurrentDictionary<WorldSno, World> _worlds;
 		private readonly ConcurrentDictionary<WorldSno, Task<World>> _pendingWorlds = new();
 		private readonly ConcurrentQueue<Action> _tickActions = new();
@@ -150,14 +131,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			Campaign = 0,
 			Bounties = 1,
-			/// <summary>The client's Challenge Rifts mode: its game create params carry game_type 6.</summary>
 			ChallengeRift = 6
 		}
 
-		/// <summary>The week's challenge a Challenge Rift game plays (null in any other game).</summary>
 		public ChallengeRiftWeek Challenge { get; private set; }
 		public bool IsChallengeRift => GameMode == Mode.ChallengeRift && Challenge != null;
-		/// <summary>The run started at the obelisk of a Challenge Rift game (null before the first).</summary>
 		public ChallengeRun ChallengeRun;
 
 		public struct BossEncounter
@@ -165,7 +143,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			public int SnoId;
 			public bool Activated;
 			public int AcceptedPlayers;
-			// Boss vote answers, one bit per PlayerIndex.
 			public int AcceptedMask;
 			public int DeclinedMask;
 		};
@@ -175,41 +152,20 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public BossEncounter CurrentEncounter = new() { SnoId = -1, Activated = false, AcceptedPlayers = 0 };
 
-		/// <summary>
-		/// Starting world's sno.
-		/// </summary>
 		public WorldSno StartingWorldSno { get; private set; }
 
-		/// <summary>
-		/// Starting world's monster level
-		/// </summary>
 		public int InitialMonsterLevel { get; set; }
 
 		public int MonsterLevel { get; private set; }
 
-		/// <summary>
-		/// Is it a world without players?
-		/// </summary>
 		public bool Empty { get; private set; }
 
-		/// <summary>
-		/// Paused game state (for single-player only)
-		/// </summary>
 		public bool Paused { get; private set; }
 
-		/// <summary>
-		/// Starting world for the game.
-		/// </summary>
 		public World StartingWorld => GetWorld(StartingWorldSno);
 
-		/// <summary>
-		/// Player index counter.
-		/// </summary>
 		public int PlayerIndexCounter = -1;
 
-		/// <summary>
-		/// Diablo III has four player slots, and player indices travel on the wire in three bits.
-		/// </summary>
 		public const int PlayerSlots = 4;
 
 		private readonly object _playerIndexLock = new object();
@@ -218,10 +174,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		// so a broadcast never takes another player's reveal lock in a different order.
 		internal readonly object RevealSync = new();
 
-		/// <summary>
-		/// The lowest player slot (0-3) that no player in the game uses, or -1 when all four are taken.
-		/// Reusing a freed slot keeps a rejoining player's index valid for the client.
-		/// </summary>
 		public int TakeFreePlayerIndex()
 		{
 			lock (_playerIndexLock)
@@ -231,8 +183,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				for (var index = 0; index < PlayerSlots; index++)
 					if (!used.Contains(index))
 					{
-						// The player only reaches Players inside Enter's task: hold the slot until then so a
-						// join arriving in between cannot take the same index.
 						_joiningPlayerIndices.Add(index);
 						return index;
 					}
@@ -240,17 +190,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>Slots taken by players that are not in <see cref="Players"/> yet.</summary>
 		private readonly HashSet<int> _joiningPlayerIndices = new HashSet<int>();
 
-		/// <summary>Whether another player fits, counting players still joining.</summary>
 		public bool HasFreePlayerSlot()
 		{
 			lock (_playerIndexLock)
 				return Players.Count + _joiningPlayerIndices.Count < PlayerSlots;
 		}
 
-		/// <summary>Ends a slot reservation once the player is in Players, or when its join failed.</summary>
 		private void ReleaseJoiningPlayerIndex(int index)
 		{
 			lock (_playerIndexLock)
@@ -259,33 +206,20 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public int PlayerGroupIndexCounter = 0;
 
-		/// <summary>
-		/// Current quest SNOid.
-		/// </summary>
 		public int CurrentQuest = -1;
 		public int CurrentSideQuest = -1;
 
 		public bool IsCurrentOpenWorld => CurrentQuest == 312429;
-		
-		/// <summary>
-		/// Current quest step SNOid.
-		/// </summary>
+
 		public int DestinationEnterQuest = -1;
 
 		public int DestinationEnterQuestStep = -1;
 
-		/// <summary>
-		/// Current act system id.
-		/// </summary>
 		public int CurrentAct = -1;
 
 		public ActEnum CurrentActEnum => CurrentAct != -1 ? (ActEnum)CurrentAct : ActEnum.Act1;
 		private int _difficulty = 0;
 
-		/// <summary>
-		/// Current difficulty system id.
-		/// Min: 0, Max: 19
-		/// </summary>
 		public int Difficulty
 		{
 			get => _difficulty;
@@ -297,9 +231,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public float XpModifier { get; set; } = 1f;
 		public float GoldModifier { get; set; } = 1f;
 
-		/// <summary>
-		/// Hardcore mode flag.
-		/// </summary>
 		public bool IsHardcore = false;
 
 		public bool IsSeasoned = false;
@@ -315,9 +246,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{ BountyData.ActT.A5, 0 }
 		};
 
-		/// <summary>
-		/// Current act SNO id.
-		/// </summary>
 		public int CurrentActSnoId =>
 			CurrentActEnum switch
 			{
@@ -330,74 +258,32 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				_ => throw new ArgumentOutOfRangeException()
 			};
 
-		/// <summary>
-		/// Last completed quest SNOid.
-		/// </summary>
 		public int LastCompletedQuest = -1;
 
-		/// <summary>
-		/// Current quest step SNOid.
-		/// </summary>
 		public int CurrentStep = -1;
 
 		public int CurrentSideStep = -1;
 
-		/// <summary>
-		/// Current quest order (for auto-advance).
-		/// </summary>
 		public int[] QuestsOrder;
 
-		/// <summary>
-		/// Current quest progress handler.
-		/// </summary>
 		public QuestRegistry QuestProgress;
 
 		public QuestRegistry SideQuestProgress;
 
-		/// <summary>
-		/// World generator for this game
-		/// </summary>
 		public WorldGenerator WorldGenerator;
 
-		/// <summary>
-		/// Database connection for this game
-		/// </summary>
 		public GameDBSession GameDbSession;
 
-		/// <summary>
-		/// Update frequency for the game - 50 ms. Messages are flushed once per update, so this is also the
-		/// added latency; it was 100 ms, which felt like ping lag even on a local server.
-		/// </summary>
 		public readonly long UpdateFrequency = 50;
 
-		/// <summary>
-		/// Incremented tick value on each Game.Update(). Keep TickRate * 1000 / UpdateFrequency at 60 ticks per second.
-		/// </summary>
 		public readonly int TickRate = 3;
 
-		/// <summary>
-		/// Tick counter.
-		/// </summary>
 		private int _tickCounter;
 
-		/// <summary>
-		/// Returns the latest tick count.
-		/// </summary>
 		public int TickCounter => _tickCounter;
 
-		// /// <summary>
-		// /// Stopwatch that measures time takent to get a full Game.Update(). 
-		// /// </summary>
-		//private readonly Stopwatch _tickWatch;
-
-		/// <summary>
-		/// DynamicId counter for scene.
-		/// </summary>
 		private uint _lastSceneId = 0x04000000;
 
-		/// <summary>
-		/// Returns a new dynamicId for scenes.
-		/// </summary>
 		public uint NewSceneId
 		{
 			get
@@ -438,16 +324,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				_ => StartingWorld.StartingPoints.First().Position
 			};
 
-		/// <summary>
-		/// DynamicId counter for worlds.
-		/// </summary>
 		private uint _lastWorldId = 0x07000000;
 
 		public int WeatherSeed = DiIiS_NA.Core.Helpers.Math.FastRandom.Instance.Next();
 
-		/// <summary>
-		/// Returns a new dynamicId for worlds.
-		/// </summary>
 		public uint NewWorldId
 		{
 			get
@@ -460,16 +340,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 
 		public QuestManager QuestManager { get; private set; }
-		//public AI.Pather Pathfinder { get; private set; }
 
 		public bool Working = true;
 
 		public bool PvP = false;
 
-		/// <summary>
-		/// Creates a new game with given gameId.
-		/// </summary>
-		/// <param name="gameId"></param>
 		public Game(int gameId, int initalLevel, bool endless = false)
 		{
 			GameId = gameId;
@@ -481,7 +356,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Players = new ConcurrentDictionary<GameClient, Player>();
 			_worlds = new ConcurrentDictionary<WorldSno, World>();
 			StartingWorldSno =
-				WorldSno.pvp_caout_arena_01; // FIXME: track the player's save point and toss this stuff. 
+				WorldSno.pvp_caout_arena_01;
 			InitialMonsterLevel = initalLevel;
 			MonsterLevel = initalLevel;
 			QuestManager = new QuestManager(this);
@@ -495,7 +370,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			SideQuestProgress = new Events(this);
 
 			var loopThread = new Thread(Update) { Name = "GameLoopThread", IsBackground = true };
-			; // create the game update thread.
+			;
 			loopThread.Start();
 
 			WorldGenerator = new WorldGenerator(this);
@@ -511,10 +386,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}));
 		}
 
-		/// <summary>
-		/// Executes an action to all players in the game.
-		/// </summary>
-		/// <param name="action">Action to execute</param>
 		public void BroadcastPlayers(Action<GameClient, Player> action, [CallerMemberName] string methodName = "")
 		{
 			Logger.MethodTrace("Broadcasting to players", methodName);
@@ -524,11 +395,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>
-		/// Executes an action to all players in the game where the predicate is true.
-		/// </summary>
-		/// <param name="predicate">Predicate to check</param>
-		/// <param name="action">Action to execute</param>
 		public void BroadcastPlayers(Func<GameClient, Player, bool> predicate, Action<GameClient, Player> action,
 			[CallerMemberName] string methodName = "")
 		{
@@ -539,10 +405,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>
-		/// Executes an action to all worlds in the game.
-		/// </summary>
-		/// <param name="action">Action to execute</param>
 		public void BroadcastWorlds(Action<World> action, [CallerMemberName] string methodName = "")
 		{
 			Logger.MethodTrace("Broadcasting to players", methodName);
@@ -552,11 +414,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>
-		/// Executes an action to all worlds in the game.
-		/// </summary>
-		/// <param name="predicate">Predicate to check</param>
-		/// <param name="action">Action to execute</param>
 		public void BroadcastWorlds(Func<World, bool> predicate, Action<World> action,
 			[CallerMemberName] string methodName = "")
 		{
@@ -572,16 +429,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private readonly object _updateLock = new();
 		internal object UpdateLock => _updateLock;
 
-		// Read and reset under UpdateLock. Unlike WorstTickMs this measures only tick actions and
-		// world updates, excluding time waiting for a client or the test harness to release the lock.
 		internal long WorstUpdateWorkMs { get; set; }
 
 		public int MissedTicks = 0;
 		public bool UpdateInProgress = false;
 
-		/// <summary>
-		/// The main game loop.
-		/// </summary>
 		public void Update()
 		{
 			var gameWatch = Stopwatch.StartNew();
@@ -594,11 +446,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				bool shouldClose = false;
 				long lockAcquiredMs = 0, tickActionsMs = 0, worldsMs = 0;
 
-				// Include time spent sleeping or descheduled, not just time spent updating worlds.
 				Interlocked.Add(ref _tickCounter, schedule.Advance(gameWatch.ElapsedMilliseconds));
 
-				// Lock Game instance to prevent incoming messages and disconnects from modifying state while updating
-				// only update worlds with active players in it - so mob brain()'s in empty worlds doesn't get called and take actions for nothing. /raist.
 				lock (_updateLock)
 				{
 					lockAcquiredMs = tickWatch.ElapsedMilliseconds;
@@ -661,7 +510,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						PowerSystem.CombatMeter.CapturePlayers(Players.Values, Paused);
 				}
 
-				// The lockdown timer can dispose an empty game during this update: that is teardown, not a slow tick.
 				if (!Working) return;
 
 				tickWatch.Stop();
@@ -686,14 +534,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					}
 				}
 
-				// An absolute deadline prevents small sleep overruns from accumulating into clock drift.
 				Thread.Sleep(schedule.Delay(gameWatch.ElapsedMilliseconds));
 			}
 		}
 
 		private readonly List<SceneScript> _scenes = new();
 
-		/// <summary>Plays a story scene on the game clock, from the next update on.</summary>
 		public SceneScript Play(SceneScript scene)
 		{
 			scene.Start(TickCounter);
@@ -708,7 +554,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public int? LastCinematicSkipTick { get; private set; }
 
-		/// <summary>Ends the cinematic playing in this world, for everyone who watches it; false when there is none.</summary>
 		public bool SkipCinematic(World world)
 		{
 			var cinematic = _scenes.Find(scene => scene.IsCinematic && !scene.Finished && scene.World == world);
@@ -719,7 +564,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private void UpdateScenes()
 		{
-			foreach (var scene in _scenes.ToArray()) // a scene can start another one
+			foreach (var scene in _scenes.ToArray())
 				scene.Update(_tickCounter);
 			_scenes.RemoveAll(scene => scene.Finished);
 		}
@@ -730,10 +575,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private int _updateCount, _updatesOverBudget;
 		private long _worstStallMicros;
 
-		/// <summary>
-		/// The longest the game loop was held up since the last <see cref="ResetWorstTick"/>: a game update, or a
-		/// client message handled under the update lock (the loop waits for it).
-		/// </summary>
 		public double WorstTickMs => Interlocked.Read(ref _worstStallMicros) / 1000.0;
 
 		public void ResetWorstTick() => Interlocked.Exchange(ref _worstStallMicros, 0);
@@ -746,10 +587,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			       Interlocked.CompareExchange(ref _worstStallMicros, micros, current) != current) { }
 		}
 
-		/// <summary>
-		/// Logs how long game updates took every <see cref="UpdateStatsSeconds"/> seconds, to tell server lag apart from
-		/// network or client lag.
-		/// </summary>
 		private void RecordUpdateTime(double milliseconds)
 		{
 			_updateCount++;
@@ -771,15 +608,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#region game-message handling & routing
 
-		/// <summary>
-		/// Routers incoming GameMessage to it's proper consumer.
-		/// </summary>
-		/// <param name="client"></param>
-		/// <param name="message"></param>
 		public void Route(GameClient client, GameMessage message)
 		{
-			// Wait for a running update rather than switching updates off: the client sends messages constantly
-			// while moving and fighting, and every one that overlapped an update used to skip that whole update.
 			lock (_updateLock)
 			{
 				var handled = Stopwatch.GetTimestamp();
@@ -858,45 +688,40 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				SetDifficulty(Difficulty + 1);
 		}
 
-		/// <summary>The game state a player is sent on joining.</summary>
 		public GameSyncedData SyncedData() => new GameSyncedData
 		{
 			GameSyncedFlags = 6,
-			Act = CurrentAct, //act id
-			InitialMonsterLevel = InitialMonsterLevel, //InitialMonsterLevel
-			RandomWeatherSeed = WeatherSeed, //RandomWeatherSeed
-			OpenWorldMode = Modes.Mode, //OpenWorldMode
-			OpenWorldModeAct = Modes.Act, //OpenWorldModeAct
-			OpenWorldModeParam = Modes.Param, //OpenWorldModeParam
-			OpenWorldTransitionTime = Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
-			OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
-			OpenWorldBonusAct = -1, //OpenWorldBonusAct
-			RiftOpen = 0, //RiftOpen
-			LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1, //LootRunOpen //0 - Великий Портал
-			OpenLootRunLevel = 0, //OpenLootRunLevel
-			LootRunBossDead = 0, //LootRunBossDead
-			HunterPlayerIdx = 0, //HunterPlayerIdx
-			LootRunBossActive = 0, //LootRunBossActive
-			TieredLootRunFailed = 0, //TieredLootRunFailed
-			LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
-			SetDungeonActive = -1, //SetDungeonActive
-			Pregame = 0, //Pregame
-			PregameEnd = 0, //PregameEnd
-			RoundStart = 0, //RoundStart
-			RoundEnd = 0, //RoundEnd
-			PVPGameOver = 0x0, //PVPGameOver
+			Act = CurrentAct,
+			InitialMonsterLevel = InitialMonsterLevel,
+			RandomWeatherSeed = WeatherSeed,
+			OpenWorldMode = Modes.Mode,
+			OpenWorldModeAct = Modes.Act,
+			OpenWorldModeParam = Modes.Param,
+			OpenWorldTransitionTime = Modes.TransitionTick ?? 0,
+			OpenWorldDefaultAct = -1,
+			OpenWorldBonusAct = -1,
+			RiftOpen = 0,
+			LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1,
+			OpenLootRunLevel = 0,
+			LootRunBossDead = 0,
+			HunterPlayerIdx = 0,
+			LootRunBossActive = 0,
+			TieredLootRunFailed = 0,
+			LootRunChallengeCompleted = 0,
+			SetDungeonActive = -1,
+			Pregame = 0,
+			PregameEnd = 0,
+			RoundStart = 0,
+			RoundEnd = 0,
+			PVPGameOver = 0x0,
 			field_v273 = 0x0,
-			TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-			TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-			PVPGameResult = new[] { -1, -1 }, //PVPGameResult
+			TeamWins = new[] { 0x0, 0x0 },
+			TeamScore = new[] { 0x0, 0x0 },
+			PVPGameResult = new[] { -1, -1 },
 			PartyGuideHeroId = Votes.GuideHeroId,
-			TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 }, //TiredRiftPaticipatingHeroID
+			TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 },
 		};
 
-		/// <summary>
-		/// Allows a player to join the game.
-		/// </summary>
-		/// <param name="joinedPlayer">The new player.</param>
 		public void Enter(Player joinedPlayer)
 		{
 			if (IsHardcore && !joinedPlayer.Toon.DbToon.isHardcore)
@@ -907,7 +732,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 			Task.Run(() =>
 			{
-				// Resume Game reads the hero's last played mode: record the mode of this game.
 				var joinedToon = joinedPlayer.Toon;
 				if (!PvP && CurrentAct >= 0 && joinedToon.SetLastPlayedMode(CurrentAct == 3000 ? 1u : 0u))
 					GameDbSession.Enqueue(session =>
@@ -922,7 +746,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					ReleaseJoiningPlayerIndex(joinedPlayer.PlayerIndex);
 					UpdatePartyScaling();
 
-					// send all players in the game to new player that just joined (including him)
 					foreach (var pair in Players)
 					{
 						if (pair.Value.PlayerGroupIndex == joinedPlayer.PlayerGroupIndex)
@@ -939,13 +762,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					QuestManager.UnlockArtisansForJoined(joinedPlayer);
 					joinedPlayer.LoadCrafterData();
 					joinedPlayer.LoadCurrencyData();
-					//joinedPlayer.LoadMailData();
 					joinedPlayer.LoadStashIconsData();
 
 					if (!PvP)
 					{
 						joinedPlayer.InGameClient.TickingEnabled =
-							true; // it seems bnet-servers only start ticking after player is completely in-game. /raist
+							true;
 						joinedPlayer.InGameClient.SendMessage(new GameSyncedDataMessage { SyncedData = SyncedData() });
 						if ((CurrentStep == -1 || CurrentAct == 400) && (CurrentQuest == QuestsOrder[0]) &&
 						    CurrentAct != 3000)
@@ -970,7 +792,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 											.First().Position);
 									break;
 								case 400 when CurrentStep != -1:
-									// A Fall of Westmarch save past the intro resumes in the Survivors' Enclave, next to Tyrael (#73).
 									var enclave = GetWorld(WorldSno.x1_westm_intro);
 									joinedPlayer.ChangeWorld(enclave, enclave.GetStartingPointById(542).Position);
 									break;
@@ -998,17 +819,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 					Empty = false;
 					joinedPlayer.SendLastWaypointLevelArea();
-					joinedPlayer.Armory.SendAll(); // the armory's tabs and saved loadouts
-					// The hero state went out before the backpack was revealed, so its potion button had no item ANN; the
-					// client then lit Equip on a loadout that matches the hero (its potion is that item). Send it again.
+					joinedPlayer.Armory.SendAll();
 					joinedPlayer.UpdateHeroState();
-					// The cosmetics the hero can wear: in a game the client lists Appearance from this, not from bnet.
 					joinedPlayer.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.CosmeticItemsBlobMessage)
 						{ Data = LoginServer.ServicesSystem.Services.GameUtilitiesService.CosmeticCollection().ToByteArray() });
-					// Portrait frame and pet, on the game tick: it walks the hero's followers while the tick summons them
-					// (a Necromancer's skeletons), which threw the hero out of the game now and then.
 					EnqueueTickAction(joinedPlayer.ApplyCosmetics);
-					EnqueueTickAction(joinedPlayer.DeliverMailedItems); // a Challenge Rift cache earned by this hero
+					EnqueueTickAction(joinedPlayer.DeliverMailedItems);
 
 					if (!ActiveNephalemPortal)
 					{
@@ -1024,56 +840,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					// Guide entry and Make Game Public greyed out (#205).
 					if (BattleNetGame(joinedPlayer) is { Public: true } publicGame) TellGameIsPublic(joinedPlayer, publicGame);
 
-
-					//joinedPlayer.InGameClient.SendTick();
-					/*
-					if (this.Players.Count < 2)
-					{
-						int? hirelingId = joinedPlayer.Toon.DBToon.ActiveHireling;
-						if (hirelingId != null)
-						{
-							Hireling hireling = null;
-							switch (hirelingId)
-							{
-								case 1:
-									hireling = new Templar(joinedPlayer.World, 52693, new TagMap());
-									hireling.GBHandle.GBID = StringHashHelper.HashItemName("Templar");
-									break;
-								case 2:
-									hireling = new Scoundrel(joinedPlayer.World, 52694, new TagMap());
-									hireling.GBHandle.GBID = StringHashHelper.HashItemName("Scoundrel");
-									break;
-								case 3:
-									hireling = new Enchantress(joinedPlayer.World, 4482, new TagMap());
-									hireling.GBHandle.GBID = StringHashHelper.HashItemName("Enchantress");
-									break;
-								default:
-									hireling = new Templar(joinedPlayer.World, 52693, new TagMap());
-									hireling.GBHandle.GBID = StringHashHelper.HashItemName("Templar");
-									break;
-							}
-							hireling.SetUpAttributes(joinedPlayer);
-							hireling.GBHandle.Type = 4;
-
-							hireling.Attributes[GameAttribute.Pet_Creator] = joinedPlayer.PlayerIndex + 1;
-							hireling.Attributes[GameAttribute.Pet_Type] = 0;
-							hireling.Attributes[GameAttribute.Pet_Owner] = joinedPlayer.PlayerIndex + 1;
-							hireling.Attributes[GameAttribute.Untargetable] = false;
-							hireling.Attributes[GameAttribute.NPC_Is_Escorting] = true;
-
-							hireling.RotationW = joinedPlayer.RotationW;
-							hireling.RotationAxis = joinedPlayer.RotationAxis;
-							if (hireling.Brain == null)
-								hireling.Brain = new AISystem.Brains.HirelingBrain(hireling, joinedPlayer);
-							hireling.Brain.DeActivate();
-							hireling.EnterWorld(joinedPlayer.Position);
-							hireling.Brain = new HirelingBrain(hireling, joinedPlayer);
-							(hireling.Brain as HirelingBrain).Activate();
-							joinedPlayer.ActiveHireling = hireling;
-						}
-					}
-					else
-					/**/
 					{
 						foreach (var plr in Players.Values)
 							if (plr.ActiveHireling != null)
@@ -1082,7 +848,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 								plr.ActiveHireling = null;
 							}
 					}
-					/**/
 
 					// Also at The Fallen Star step -1 (Overlook Road start): the client reports campaign rich presence only
 					// while its quest list holds an open campaign quest, so without this it stays "In Menus" (#124).
@@ -1098,15 +863,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						});
 					}
 
-
 					if (joinedPlayer.PlayerIndex == 0)
 						joinedPlayer.InGameClient.SendMessage(
 							new MessageSystem.Message.Definitions.Misc.HandicapMessage(Opcodes.HandicapMessage)
 							{
 								Difficulty = (uint)Difficulty
 							});
-
-
 
 					UpdateLevel();
 					joinedPlayer.NotifyMaintenance();
@@ -1116,9 +878,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						joinedPlayer.InGameClient.OpenWorldDefined = true;
 						ShowOpenWorld(joinedPlayer);
 
-						// Only the first player starts the open-world quest. Advancing it for every joiner cycled it round
-						// (2 -> 1 -> -1 -> 2), so the third player re-ran its start: the crypt portals were drawn again
-						// and the bosses spawned twice (#205).
 						CurrentQuest = 0x0004C46D;
 						if (CurrentStep == -1) QuestManager.Advance();
 
@@ -1132,7 +891,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}).ContinueWith(join => OnEnterFailed(joinedPlayer, join), TaskContinuationOptions.OnlyOnFaulted);
 		}
 
-		/// <summary>Tells a player Adventure Mode starts (over), with the game's bounties.</summary>
 		public void ShowOpenWorld(Player player)
 		{
 			player.InGameClient.SendMessage(new ActTransitionMessage
@@ -1154,7 +912,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>The empty rift tracker, save point and act quests that go with Adventure Mode.</summary>
 		public void ShowOpenWorldHud(Player player)
 		{
 			player.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage)
@@ -1181,7 +938,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			player.InGameClient.SendMessage(
 				new MessageSystem.Message.Definitions.Misc.SavePointInfoMessage()
 				{
-					snoLevelArea = player.CurrentScene.Specification.SNOLevelAreas[0], //102362,
+					snoLevelArea = player.CurrentScene.Specification.SNOLevelAreas[0],
 				});
 
 			player.InGameClient.SendMessage(new QuestUpdateMessage
@@ -1226,11 +983,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			});
 		}
 
-		/// <summary>
-		/// A join that throws used to vanish into the unobserved task: the player stayed in Players, Empty
-		/// stayed true, the client sat on the loading screen and the lockdown timer closed the game 60 s
-		/// later, with nothing in the log. Say why and drop the half-joined player and its client.
-		/// </summary>
 		private void OnEnterFailed(Player joinedPlayer, Task join)
 		{
 			ReleaseJoiningPlayerIndex(joinedPlayer.PlayerIndex);
@@ -1243,10 +995,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				joinedPlayer.InGameClient.Connection.Disconnect();
 		}
 
-		/// <summary>
-		/// Rescales the monsters of every loaded world after the party changed size, so health and damage
-		/// follow the players that are in the game right now.
-		/// </summary>
 		public void UpdatePartyScaling()
 		{
 			var count = Players.Count;
@@ -1264,7 +1012,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			foreach (var monster in wld.Value.Monsters)
 				monster.UpdateStats();
 		}
-
 
 		public void EnablePerfTest(int charId)
 		{
@@ -1285,14 +1032,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private readonly int[] _questsOrderOpenWorld = { 312429 };
 
-		/// <summary>The act (0, 100, 200, 300 or 400) a campaign main quest belongs to; null for any other quest.</summary>
 		public int? ActOfCampaignQuest(int questSno) =>
 			_questsOrderA1.Contains(questSno) ? 0 :
 			_questsOrderA2.Contains(questSno) ? 100 :
 			_questsOrderA3.Contains(questSno) ? 200 :
 			_questsOrderA4.Contains(questSno) ? 300 :
 			_questsOrderA5.Contains(questSno) ? 400 : null;
-
 
 		public void SetQuestProgress(int currQuest, int step)
 		{
@@ -1340,15 +1085,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			switch (GameMode)
 			{
 				case Mode.ChallengeRift:
-					// The client creates the game with the hero's saved act (3000 for a hero last in Adventure Mode).
-					// A Challenge Rift has no act: entered as act 3000 the hero looked for an Adventure Mode start
-					// point the Challenge Hub lacks and was thrown out, and the bounties would have been set up.
 					SetAct(0);
 					QuestsOrder = new[] { -1 };
 					StartingWorldSno = WorldSno.weekly_challenge_hub;
 					QuestProgress = new QuestRegistry(this);
 					Challenge = ChallengeRiftWeek.Current;
-					// the week's hero is level 70 whoever comes in
 					InitialMonsterLevel = MonsterLevel = 70;
 					break;
 			}
@@ -1419,14 +1160,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			CurrentQuest = QuestsOrder[0];
 			CurrentStep = -1;
 			QuestManager.ReloadQuests();
-			if (act < 3000) QuestManager.SaveQuestProgress(false); // the new act is saved now: a disconnect before its first step left heroes at the old act's finished last quest, with nothing left to do
+			if (act < 3000) QuestManager.SaveQuestProgress(false);
 			OpenedWaypoints = new List<int>() { };
 			foreach (var plr in Players)
 			{
 				plr.Key.SendMessage(new ActTransitionMessage
 				{
 					Act = act,
-					OnJoin = true, //with cutscenes
+					OnJoin = true,
 				});
 
 				plr.Value.UpdateHeroState();
@@ -1458,35 +1199,35 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					SyncedData = new GameSyncedData
 					{
 						GameSyncedFlags = IsSeasoned ? IsHardcore ? 6 : 4 : IsHardcore == true ? 4 : 6,
-						Act = Math.Min(CurrentAct, 3000), //act id
-						InitialMonsterLevel = InitialMonsterLevel, //InitialMonsterLevel
-						RandomWeatherSeed = WeatherSeed, //RandomWeatherSeed
-						OpenWorldMode = Modes.Mode, //OpenWorldMode
-						OpenWorldModeAct = -1, //OpenWorldModeAct
-						OpenWorldModeParam = -1, //OpenWorldModeParam
-						OpenWorldTransitionTime = Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
-						OpenWorldDefaultAct = -1, //OpenWorldDefaultAct
-						OpenWorldBonusAct = -1, //OpenWorldBonusAct
-						RiftOpen = 0, //RiftOpen
-						LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1, //LootRunOpen //0 - Великий Портал
-						OpenLootRunLevel = 0, //OpenLootRunLevel
-						LootRunBossDead = 0, //LootRunBossDead
-						HunterPlayerIdx = 0, //HunterPlayerIdx
-						LootRunBossActive = 0, //LootRunBossActive
-						TieredLootRunFailed = 0, //TieredLootRunFailed
-						LootRunChallengeCompleted = 0, //LootRunChallengeCompleted
-						SetDungeonActive = -1, //SetDungeonActive
-						Pregame = 0, //Pregame
-						PregameEnd = 0, //PregameEnd
-						RoundStart = 0, //RoundStart
-						RoundEnd = 0, //RoundEnd
-						PVPGameOver = 0x0, //PVPGameOver
+						Act = Math.Min(CurrentAct, 3000),
+						InitialMonsterLevel = InitialMonsterLevel,
+						RandomWeatherSeed = WeatherSeed,
+						OpenWorldMode = Modes.Mode,
+						OpenWorldModeAct = -1,
+						OpenWorldModeParam = -1,
+						OpenWorldTransitionTime = Modes.TransitionTick ?? 0,
+						OpenWorldDefaultAct = -1,
+						OpenWorldBonusAct = -1,
+						RiftOpen = 0,
+						LootRunOpen = NephalemGreater ? NephalemGreaterLevel : GameMode == Mode.ChallengeRift ? 0 : -1,
+						OpenLootRunLevel = 0,
+						LootRunBossDead = 0,
+						HunterPlayerIdx = 0,
+						LootRunBossActive = 0,
+						TieredLootRunFailed = 0,
+						LootRunChallengeCompleted = 0,
+						SetDungeonActive = -1,
+						Pregame = 0,
+						PregameEnd = 0,
+						RoundStart = 0,
+						RoundEnd = 0,
+						PVPGameOver = 0x0,
 						field_v273 = 0x0,
-						TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-						TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-						PVPGameResult = new[] { -1, -1 }, //PVPGameResult
+						TeamWins = new[] { 0x0, 0x0 },
+						TeamScore = new[] { 0x0, 0x0 },
+						PVPGameResult = new[] { -1, -1 },
 						PartyGuideHeroId = Votes.GuideHeroId,
-						TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 }, //TiredRiftPaticipatingHeroID
+						TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 },
 					}
 				});
 				switch (act)
@@ -1565,7 +1306,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			Difficulty = Math.Clamp(diff, 0, 19);
 			var levels = (GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][256027].Data;
-			// Row zero is unused. Normal has zeroes for its two baseline multipliers.
 			var row = levels.HandicapLevelTables[Difficulty + 1];
 			var mods = GameModsConfig.Instance;
 			HpModifier = (Difficulty == 0 && row.HPMod == 0 ? 1f : row.HPMod)
@@ -1595,11 +1335,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return StartingWorld.Actors.Values.Where(x => x.SNO == ActorSno._hearthportal).First();
 		}
 
-		/// <summary>
-		/// The player picked Esc -> Make Game Public. The battle server owns the game descriptor and its
-		/// public flag, which is what matchmaking filters on, so report it over the same link that already
-		/// carries the player count, then confirm to the client.
-		/// </summary>
 		private void OnOpenGameToPublic(GameClient client, OpenGameToPublicMessage message)
 		{
 			Logger.Info("Game #{0} opened to public by {1}.", GameId, client.Player.Toon.Name);
@@ -1614,19 +1349,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				player.InGameClient.SendMessage(new OpenGameToPublicMessage(Opcodes.OpenedGameToPublicMessage) { Field0 = message.Field0 ?? "" });
 		}
 
-		/// <summary>The battle.net game a player was sent into, if it is this one.</summary>
 		private LoginServer.GamesSystem.GameDescriptor BattleNetGame(Player player) =>
 			player.InGameClient.BnetClient?.Account?.GameAccount?.CurrentGameSession is { } game && game.DynamicId == (ulong)GameId ? game : null;
 
-		/// <summary>
-		/// OpenedGameToPublicMessage (388): the 2.8.0 client marks its game session public ("GameSession promoted to
-		/// public"), which it otherwise does only for a game it created or found itself. Field0 is the game's name, Field1
-		/// asks a party leader's client to update the party's game settings, which a joining player has no need of.
-		/// </summary>
+		// OpenedGameToPublicMessage (388): the 2.8.0 client marks its game session public ("GameSession promoted to
+		// public"), which it otherwise does only for a game it created or found itself. Field0 is the game's name, Field1
+		// asks a party leader's client to update the party's game settings, which a joining player has no need of.
 		private static void TellGameIsPublic(Player player, LoginServer.GamesSystem.GameDescriptor game)
 		{
 			var name = game.GameCreateParams is { HasName: true } p ? p.Name : "";
-			if (name.Length > 15) name = name[..15]; // the client's char[16]
+			if (name.Length > 15) name = name[..15];
 			player.InGameClient.SendMessage(new OpenGameToPublicMessage(Opcodes.OpenedGameToPublicMessage) { Field0 = name });
 		}
 
@@ -1637,9 +1369,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				Logger.Trace("Game state is paused: {0}", message.Field0);
 				Players.First().Value.Attributes[GameAttributes.Disabled] = message.Field0;
 				Players.First().Value.Attributes[GameAttributes.Immobolize] = message.Field0;
-				//this.Players.First().Value.Attributes[GameAttribute.Stunned] = message.Field0;
 				Players.First().Value.Attributes.BroadcastChangedIfRevealed();
-				//this.Players.First().Key.TickingEnabled = !message.Field0;
 				Paused = message.Field0;
 				Players.First().Key.SendMessage(new FreezeGameMessage
 				{
@@ -1648,10 +1378,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>
-		/// Solo soft pause (opcode 473): a menu is open, so the game stands still until it closes, and the client is told
-		/// the state it asked for with a SoftPauseStateMessage (#184). In a party nothing pauses and the answer is off.
-		/// </summary>
 		public void SoftPause(Player player, bool paused)
 		{
 			paused &= Players.Count == 1;
@@ -1662,14 +1388,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private bool _softPaused;
 
-		/// <summary>The lone player has a menu open: the game tick stops until it closes (a second player joining ends it).</summary>
 		public bool SoftPaused => _softPaused && Players.Count == 1;
 
-		/// <summary>
-		/// Sends NewPlayerMessage to players when a new player joins the game. 
-		/// </summary>
-		/// <param name="target">Target player to send the message.</param>
-		/// <param name="joinedPlayer">The new joined player.</param>
 		private void SendNewPlayerMessage(Player target, Player joinedPlayer)
 		{
 			target.InGameClient.SendMessage(new NewPlayerMessage
@@ -1700,7 +1420,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				});
 
 			target.InGameClient.SendMessage(joinedPlayer
-				.GetPlayerBanner()); // send player banner proto - D3.GameMessage.PlayerBanner
+				.GetPlayerBanner());
 		}
 
 		public void BroadcastMessage(string message)
@@ -1740,8 +1460,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					Logger.Warn("Exception on FindWinner()");
 				}
 
-				//foreach (var player in this.Players.Values)
-				//player.World.BuffManager.AddBuff(player, player, new Mooege.Core.GS.Powers.Implementations.PVPRoundEndBuff(TickTimer.WaitSeconds(this, 1200.0f)));
 				foreach (var plr in Players.Keys)
 					plr.SendMessage(new DataIDDataMessage(Opcodes.PVPArenaWin)
 						{ Field0 = (RedTeamWins == BlueTeamWins ? 0 : (RedTeamWins < BlueTeamWins ? 2 : 3)) });
@@ -1765,8 +1483,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						BroadcastMessage("Winner: " + totalWinner.Toon.Name);
 					}
 
-					//foreach (var player in this.Players.Values)
-					//player.World.BuffManager.AddBuff(player, player, new Mooege.Core.GS.Powers.Implementations.PVPRoundEndBuff(TickTimer.WaitSeconds(this, 1200.0f)));
 					foreach (var plr in Players.Keys)
 						plr.SendMessage(new DataIDDataMessage(Opcodes.PVPArenaWin)
 						{
@@ -1774,7 +1490,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						});
 				}));
 			}
-
 
 			PvPTimer = TickTimer.WaitSeconds(this, 3f, new Action<int>((x) =>
 			{
@@ -1794,15 +1509,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					BroadcastMessage("Fight!");
 					foreach (var player in Players.Keys)
 					{
-						//player.SendMessage(new FightAnnounceMessage());
 					}
 				}));
 			}));
 		}
 
-		/// <summary>
-		/// Disposes all memory before destroying game. 
-		/// </summary>
 		public void Dispose()
 		{
 			lock (_updateLock)
@@ -1829,19 +1540,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 			Paused = true;
 
-			/*foreach (var player in this.Players.Values)
-			{
-				player.InGameClient.SendMessage(new ACDTranslateSyncMessage()
-				{
-					ActorId = player.DynamicID(player),
-					Position = player.Position
-				});
-				/*player.InGameClient.SendMessage(new FreezeGameMessage
-				{
-					Field0 = true
-				});
-			}*/
-
 			var encAsset =
 				(DiIiS_NA.Core.MPQ.FileFormats.BossEncounter)MPQStorage.Data.Assets[SNOGroup.BossEncounter][snoId].Data;
 			World encWorld = GetWorld((WorldSno)encAsset.Worlds[0]);
@@ -1849,37 +1547,37 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Vector3D startPoint = null;
 			switch (snoId)
 			{
-				case 168925: //CainIntro
+				case 168925:
 					startPoint = encWorld.GetStartingPointById(172).Position;
 					break;
-				case 159592: //Leoric
+				case 159592:
 					startPoint = encWorld.GetStartingPointById(23).Position;
 					break;
-				case 181436: //SpiderQueen
+				case 181436:
 					startPoint = encWorld.GetStartingPointById(30).Position;
 					break;
-				case 159591: //Cain Death
+				case 159591:
 					startPoint = encWorld.GetStartingPointById(172).Position;
 					break;
-				case 158915: //Butcher
+				case 158915:
 					startPoint = encWorld.GetStartingPointById(191).Position;
 					break;
-				case 195234: //Maghda
+				case 195234:
 					startPoint = encWorld.StartingPoints.First().Position;
 					break;
-				case 226716: //SiegeBreaker
+				case 226716:
 					startPoint = encWorld.GetStartingPointById(172).Position;
 					break;
-				case 188021: //Cydaea
+				case 188021:
 					startPoint = encWorld.GetStartingPointById(172).Position;
 					break;
-				case 182960: //Iskatu
+				case 182960:
 					startPoint = encWorld.GetStartingPointById(287).Position;
 					break;
-				case 220541: //Imperius_Spire
+				case 220541:
 					startPoint = encWorld.GetStartingPointById(172).Position;
 					break;
-				case 161280: //Diablo
+				case 161280:
 					startPoint = encWorld.GetStartingPointById(172).Position;
 					break;
 				default:
@@ -1889,11 +1587,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 			var proximity = new RectangleF(startPoint.X - 1f, startPoint.Y - 1f, 2f, 2f);
 			var scenes = encWorld.QuadTree.Query<Scene>(proximity);
-			if (scenes.Count == 0) return; // cork (is it real?)
+			if (scenes.Count == 0) return;
 
-			var scene = scenes[0]; // Parent scene /fasbat
+			var scene = scenes[0];
 
-			if (scenes.Count == 2) // What if it's a subscene?
+			if (scenes.Count == 2)
 			{
 				if (scenes[1].ParentChunkID != 0xFFFFFFFF)
 					scene = scenes[1];
@@ -1909,18 +1607,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					player.ChangeWorld(encWorld, startPoint);
 			}
 
-
 			Paused = false;
 
-
-			//handling quest triggers
-			if (QuestProgress.QuestTriggers.TryGetValue(levelArea, out var trigger)) //EnterLevelArea
+			if (QuestProgress.QuestTriggers.TryGetValue(levelArea, out var trigger))
 			{
 				if (trigger.TriggerType == QuestStepObjectiveType.EnterLevelArea)
 				{
 					try
 					{
-						trigger.QuestEvent.Execute(encWorld); // launch a questEvent
+						trigger.QuestEvent.Execute(encWorld);
 					}
 					catch (Exception e)
 					{
@@ -1929,15 +1624,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				}
 			}
 
-			//Execution of the script of the cutscene
 			if (GameMode == Mode.Campaign)
 				switch (snoId)
 				{
-					case 159592: //Leoric
+					case 159592:
 
 						break;
-					case 158915: //ButcherLair
-						//if (this.CurrentAct == 0)
+					case 158915:
 
 						var butcher = encWorld.GetActorBySNO(ActorSno._butcher);
 						if (butcher != null)
@@ -1951,7 +1644,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 						Task.Delay(1000).ContinueWith(delegate
 						{
-							//Butcher - 3526
 							foreach (var plr in Players.Values)
 								plr.InGameClient.SendMessage(
 									new MessageSystem.Message.Definitions.Camera.CameraCriptedSequenceStartMessage()
@@ -1966,10 +1658,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 										new MessageSystem.Message.Definitions.Camera.CameraFocusMessage()
 											{ ActorID = (int)butcher.DynamicID(plr), Duration = 1f, Snap = false });
 
-
 								foreach (var plr in Players.Values)
-									plr.Conversations.StartConversation(211980); //ФРЭШ МИТ
-								//	StartConversation(ButcherLair, 211980);
+									plr.Conversations.StartConversation(211980);
 								Task.Delay(3000).ContinueWith(delegate
 								{
 									foreach (var plr in Players.Values)
@@ -1997,8 +1687,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			CurrentEncounter.Activated = false;
 		}
 
-		// Boss vote: the player who used the portal is asked to start the fight (BossStartEncounterMessage, answered with
-		// BossStartAccept/DeclinedMessage), the others to join it (BossJoinEncounterMessage).
 		public void OfferBossEncounter(int sno, Player starter)
 		{
 			CurrentEncounter.Activated = true;
@@ -2012,11 +1700,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				});
 		}
 
-		// Once every player has answered, the party enters if nobody declined.
-		// The client sends its decline (BossStart/JoinDeclinedMessage) whenever its vote window closes, right after an accept too, so it
-		// counts as a decline only from a player who has not accepted.
-		// If some declined, those who accepted get "Continue without <player>?" (BossEncounterOneDeclinedMessage,
-		// a mask of the decliners) and answer Continue (enter without them) or Cancel (the vote closes for everyone).
 		public void AcceptBossEncounter(Player player)
 		{
 			CurrentEncounter.AcceptedMask |= 1 << player.PlayerIndex;
@@ -2035,7 +1718,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private void ResolveBossVote()
 		{
 			int accepted = CurrentEncounter.AcceptedMask, declined = CurrentEncounter.DeclinedMask;
-			if (Players.Values.Any(p => ((accepted | declined) & (1 << p.PlayerIndex)) == 0)) return; // still voting
+			if (Players.Values.Any(p => ((accepted | declined) & (1 << p.PlayerIndex)) == 0)) return;
 			if (declined == 0)
 				TeleportToBossEncounter(CurrentEncounter.SnoId);
 			else if (accepted == 0)
@@ -2072,7 +1755,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Logger.Trace("AddOnLoadWorldAction: {0}", worldSno);
 			if (Players.Values.Any(p => p.World?.SNO == worldSno))
 			{
-				// A failing action must not abort the rest of the caller (usually a quest step's OnAdvance).
 				try { action.Invoke(); }
 				catch (Exception ex) { Logger.WarnException(ex, $"OnLoadWorldAction for {worldSno}"); }
 			}
@@ -2119,21 +1801,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 
 		private WorldSno NormalizeWorldSno(WorldSno worldSno) =>
-			CurrentAct != 3000 && worldSno == WorldSno.x1_tristram_adventure_mode_hub //fix for a1 Tristram
+			CurrentAct != 3000 && worldSno == WorldSno.x1_tristram_adventure_mode_hub
 				? WorldSno.trout_town
 				: worldSno;
 
-		/// <summary>
-		/// Generates <paramref name="worldSno"/> on a background task if it is not loaded yet. Concurrent requests
-		/// share one task, and the world is only registered (visible to the game loop, portals and players) once it
-		/// is complete.
-		/// </summary>
 		public Task<World> PrepareWorldAsync(WorldSno worldSno) => PrepareWorldAsync(worldSno, null);
 
-		/// <summary>
-		/// As <see cref="PrepareWorldAsync(WorldSno)"/>; with a seed, a world that is not loaded yet is generated in a
-		/// <see cref="RandomHelper.Seeded"/> scope, so the same seed builds the same layout, monsters and elites.
-		/// </summary>
 		public Task<World> PrepareWorldAsync(WorldSno worldSno, int? seed)
 		{
 			if (worldSno == WorldSno.__NONE || !Working)
@@ -2142,7 +1815,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			worldSno = NormalizeWorldSno(worldSno);
 			if (_worlds.TryGetValue(worldSno, out var existing))
 				return Task.FromResult(existing);
-			// Generation asking for a world (its own or another one) carries on in the same thread.
 			if (_generatingThread)
 				return Task.FromResult(GenerateWorld(worldSno));
 
@@ -2176,16 +1848,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private readonly ConcurrentDictionary<WorldSno, World> _buildingWorlds = new();
 		[ThreadStatic] private static bool _generatingThread;
 
-		/// <summary>
-		/// Called by the <see cref="World"/> constructor during generation: the world is reachable from the
-		/// generating thread (a scene or actor asking for it) before it is registered.
-		/// </summary>
 		internal void TrackBuildingWorld(World world) => _buildingWorlds[world.SNO] = world;
 
-		/// <summary>
-		/// Builds and registers a world. One world of a game is generated at a time: the generator and the world
-		/// assets it fills in are shared.
-		/// </summary>
 		private World GenerateWorld(WorldSno worldSno)
 		{
 			if (_generatingThread && _buildingWorlds.TryGetValue(worldSno, out var building))
@@ -2223,11 +1887,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>
-		/// Runs <paramref name="onReady"/> with the requested world on the game loop (under the update lock). A loaded
-		/// world runs it at once; a new one is generated in the background and <paramref name="onReady"/> runs on a
-		/// later tick (with null if the generation failed), so the game tick never stalls on level generation.
-		/// </summary>
 		public void RunWithWorld(WorldSno worldSno, Action<World> onReady)
 		{
 			if (onReady == null || !Working) return;
@@ -2248,10 +1907,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				EnqueueTickAction(() => onReady(t.IsCompletedSuccessfully ? t.Result : null)), TaskScheduler.Default);
 		}
 
-		/// <summary>
-		/// The world, generated on the calling thread if it is not loaded (prefer <see cref="RunWithWorld"/> on the
-		/// game loop: generation takes 100 ms or more).
-		/// </summary>
 		public World GetWorld(WorldSno worldSno)
 		{
 			if (worldSno == WorldSno.__NONE)
@@ -2265,10 +1920,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return GenerateWorld(worldSno);
 		}
 
-		/// <summary>The world if it is loaded in this game, without generating it.</summary>
 		public World GetWorldIfLoaded(WorldSno worldSno) => _worlds.TryGetValue(worldSno, out var world) ? world : null;
 
-		/// <summary>A portal's destination as the client is told it: a rift floor is its X1_LR_Level_NN world.</summary>
 		public MessageSystem.Message.Fields.ResolvedPortalDestination ClientDestination(MessageSystem.Message.Fields.ResolvedPortalDestination destination) =>
 			GetWorldIfLoaded((WorldSno)destination.WorldSNO) is { } world && world.ClientSNO != world.SNO
 				? new MessageSystem.Message.Fields.ResolvedPortalDestination
@@ -2290,9 +1943,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			       5;
 		}
 
-		/// <summary>
-		/// Returns the act data entry of the waypoint with the given map id, or null.
-		/// </summary>
 		public WaypointInfo GetWayPointInfoById(int id)
 		{
 			Logger.MethodTrace($"id {id}");

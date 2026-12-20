@@ -12,21 +12,15 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 {
 	public class Connection : IConnection
 	{
-		protected static readonly Logger Logger = LogManager.CreateLogger("CN"); // the logger.
+		protected static readonly Logger Logger = LogManager.CreateLogger("CN");
 
 		public Server Server { get; set; }
 
-
-		// Read bytes from the Socket into the buffer in a non-blocking call.
-		// This allows us to read no more than the specified count number of bytes.\
-		// Note that this method should only be called prior to encryption!
 		public int Receive(int start, int count)
 		{
 			return Socket.Receive(_recvBuffer, start, count, SocketFlags.None);
 		}
 
-		// Wrapper for the Send method that will send the data either to the
-		// Socket (unecnrypted) or to the TLSStream (encrypted).
 		public int _Send(byte[] buffer, int start, int count, SocketFlags flags)
 		{
 			if (!IsOpen()) return 0;
@@ -42,27 +36,15 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			return bytes;
 		}
 
-		/// <summary>
-		/// Gets underlying socket.
-		/// </summary>
 		public Socket Socket { get; private set; }
 
-		/// <summary>
-		/// Gets or sets bound client.
-		/// </summary>
 		public IClient Client { get; set; }
 
-		/// <summary>
-		/// Default buffer size.
-		/// </summary>
-		public static readonly int BufferSize = 16 * 1024; // 16 KB	   
+		public static readonly int BufferSize = 16 * 1024;
 
 		volatile bool _closed;
 		private object socketLock = new object();
 
-		/// <summary>
-		/// The recieve buffer.
-		/// </summary>
 		private readonly byte[] _recvBuffer = new byte[BufferSize];
 
 		public Connection(Socket socket)
@@ -76,25 +58,16 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 
 		#region socket stuff
 
-		/// <summary>
-		/// Returns remote endpoint.
-		/// </summary>
 		public IPEndPoint RemoteEndPoint
 		{
 			get { return (Socket == null) ? null : Socket.RemoteEndPoint as IPEndPoint; }
 		}
 
-		/// <summary>
-		/// Returns local endpoint.
-		/// </summary>
 		public IPEndPoint LocalEndPoint
 		{
 			get { return Socket.LocalEndPoint as IPEndPoint; }
 		}
 
-		/// <summary>
-		/// Returns the recieve-buffer.
-		/// </summary>
 		public byte[] RecvBuffer
 		{
 			get { return _recvBuffer; }
@@ -125,7 +98,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			}
 		}
 
-
 		void ReadCallback(SocketAsyncEventArgs a)
 		{
 			if (!IsOpen())
@@ -143,18 +115,18 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			{
 				if (a.BytesTransferred > 0)
 				{
-					Server.OnDataReceived(new ConnectionDataEventArgs(connection, connection.RecvBuffer.Enumerate(0, a.BytesTransferred))); // Raise the DataReceived event.
+					Server.OnDataReceived(new ConnectionDataEventArgs(connection, connection.RecvBuffer.Enumerate(0, a.BytesTransferred)));
 
 					if (connection.IsOpen())
 						connection.AsyncRead();
 					else
 						Logger.Trace("Connection closed:" + connection.Client);
 				}
-				else connection.Disconnect(); 
+				else connection.Disconnect();
 			}
 			catch (SocketException e)
 			{
-				connection.Disconnect(); 
+				connection.Disconnect();
 				Logger.WarnException(e, "ReceiveCallback");
 			}
 			catch (Exception e)
@@ -164,13 +136,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			}
 		}
 
-		
-
-		/// <summary>
-		/// Sends byte buffer to remote endpoint.
-		/// </summary>
-		/// <param name="buffer">Byte buffer to send.</param>
-		/// <returns>Returns count of sent bytes.</returns>
 		public int Send(byte[] buffer)
 		{
 			if (buffer == null) throw new ArgumentNullException("buffer");
@@ -178,12 +143,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			return Send(buffer, 0, buffer.Length, SocketFlags.None);
 		}
 
-		/// <summary>
-		/// Sends byte buffer to remote endpoint.
-		/// </summary>
-		/// <param name="buffer">Byte buffer to send.</param>
-		/// <param name="flags">Sockets flags to use.</param>
-		/// <returns>Returns count of sent bytes.</returns>
 		public int Send(byte[] buffer, SocketFlags flags)
 		{
 			if (buffer == null) throw new ArgumentNullException("buffer");
@@ -191,13 +150,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			return Send(buffer, 0, buffer.Length, flags);
 		}
 
-		/// <summary>
-		/// Sends byte buffer to remote endpoint.
-		/// </summary>
-		/// <param name="buffer">Byte buffer to send.</param>
-		/// <param name="start">Start index to read from buffer.</param>
-		/// <param name="count">Count of bytes to send.</param>
-		/// <returns>Returns count of sent bytes.</returns>
 		public int Send(byte[] buffer, int start, int count)
 		{
 			if (buffer == null) throw new ArgumentNullException("buffer");
@@ -205,14 +157,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			return Send(buffer, start, count, SocketFlags.None);
 		}
 
-		/// <summary>
-		/// Sends byte buffer to remote endpoint.
-		/// </summary>
-		/// <param name="buffer">Byte buffer to send.</param>
-		/// <param name="start">Start index to read from buffer.</param>
-		/// <param name="count">Count of bytes to send.</param>
-		/// <param name="flags">Sockets flags to use.</param>
-		/// <returns>Returns count of sent bytes.</returns>
 		public int Send(byte[] buffer, int start, int count, SocketFlags flags)
 		{
 			if (buffer == null) throw new ArgumentNullException("buffer");
@@ -226,7 +170,7 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 				if (Socket == null || Socket.Available < 0) throw new Exception("socket is null");
 				lock (socketLock)
 				{
-					while (bytesRemaining > 0 && IsOpen() && !_closing) // Ensure we send every byte.
+					while (bytesRemaining > 0 && IsOpen() && !_closing)
 					{
 						int bytesSent = _Send(buffer, totalBytesSent, bytesRemaining, flags);
 
@@ -249,11 +193,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			return totalBytesSent;
 		}
 
-		/// <summary>
-		/// Sends an enumarable byte buffer to remote endpoint.
-		/// </summary>
-		/// <param name="data">Enumrable byte buffer to send.</param>
-		/// <returns>Returns count of sent bytes.</returns>
 		public int Send(IEnumerable<byte> data)
 		{
 			if (data == null) throw new ArgumentNullException("data");
@@ -261,12 +200,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			return Send(data, SocketFlags.None);
 		}
 
-		/// <summary>
-		/// Sends an enumarable byte buffer to remote endpoint.
-		/// </summary>
-		/// <param name="data">Enumrable byte buffer to send.</param>
-		/// <param name="flags">Sockets flags to use.</param>
-		/// <returns>Returns count of sent bytes.</returns>
 		public int Send(IEnumerable<byte> data, SocketFlags flags)
 		{
 			if (data == null) throw new ArgumentNullException("data");
@@ -276,9 +209,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 		}
 
 		private bool _closing = false;
-		/// <summary>
-		/// Kills the connection to remote endpoint.
-		/// </summary>
 		public void Close()
 		{
 			if (!_closing)
@@ -298,7 +228,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 							}
 							catch (Exception)
 							{
-								// Ignore any exceptions that might occur during attempt to close the Socket.
 							}
 						}
 					}
@@ -323,13 +252,9 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			_closed = true;
 		}
 
-		public bool IsOpen() { return !_closed && Socket != null/* && (!this.IsMooNet || this.LastKeepAliveTick > (DateTime.Now.ToUnixTime() - 120U))*/; }
+		public bool IsOpen() { return !_closed && Socket != null; }
 		public uint LastKeepAliveTick { get; set; }
 
-		/// <summary>
-		/// Returns a connection state string.
-		/// </summary>
-		/// <returns>Connection state string.</returns>
 		public override string ToString()
 		{
 			if (Socket == null)

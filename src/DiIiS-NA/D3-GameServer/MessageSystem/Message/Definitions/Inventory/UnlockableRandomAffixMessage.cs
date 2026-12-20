@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
     [Message(Opcodes.UnlockableRandomAffixMessage, Consumers.Inventory)]
     public class UnlockableRandomAffixMessage : GameMessage
     {
-        public uint ItemID; // Item's DynamicID
+        public uint ItemID;
         public int Field1;
         public UnlockableRandomAffixMessage Affix;
 
@@ -38,7 +38,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

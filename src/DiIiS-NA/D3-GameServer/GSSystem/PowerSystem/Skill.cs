@@ -13,7 +13,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 {
 	public abstract class Skill : PowerScript
 	{
-		// main handler called to generate effects for skill
 		public abstract IEnumerable<TickTimer> Main();
 
 		static new readonly Logger Logger = LogManager.CreateLogger();
@@ -21,8 +20,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public sealed override IEnumerable<TickTimer> Run()
 		{
 			DataOfSkill = (Power)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[Core.Types.SNO.SNOGroup.Power][PowerSNO].Data;
-			
-			// play starting animation and effects
+
 			PlayActionAnimation();
 			PlayCastEffect();
 
@@ -32,7 +30,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			PlayContactEffect();
 
-			// run main effects script
 			foreach (TickTimer timer in Main())
 				yield return timer;
 
@@ -45,7 +42,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		{
 			get
 			{
-				return User is Player && (User as Player).Toon.Gender == 2;  // 2 = female
+				return User is Player && (User as Player).Toon.Gender == 2;
 			}
 		}
 		public virtual AnimationSno GetActionAnimationSNO()
@@ -61,13 +58,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			                return value;
 		                return (AnimationSno)User.AnimationSet.GetAnimationTag(AnimationTags.Attack2);
 	                }
+	                #if DEBUG
 	                catch (Exception ex)
 	                {
-		                #if DEBUG
 		                Logger.ErrorException(ex, "GetActionAnimationSNO throws error");
-		                #endif
 		                return AnimationSno._NONE;
 	                }
+	                #else
+	                catch (Exception)
+	                {
+		                return AnimationSno._NONE;
+	                }
+	                #endif
                 }
 			}
 			catch (Exception e)
@@ -96,26 +98,26 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		{
 			float speed = GetActionSpeed();
 			var animationSNO = GetActionAnimationSNO();
-			#region Патч анимаций
+			#region Animation overrides
 			if(animationSNO == AnimationSno._NONE)
 				switch (User.SNO)
 				{
-						case ActorSno._x1_skeletonarcher_westmarch_a: //x1_SkeletonArcher_Westmarch_A
+						case ActorSno._x1_skeletonarcher_westmarch_a:
 							if (PowerSNO == 30334)
 								animationSNO = AnimationSno.x1_skeletonarcher_westmarch_attack_01;
 							break;
-						case ActorSno._p6_necro_skeletonmage_f_archer: //p6_necro_skeletonMage_F_archer
+						case ActorSno._p6_necro_skeletonmage_f_archer:
 							animationSNO = AnimationSno.x1_skeletonarcher_westmarch_attack_01;
 							speed = 2f;
 							break;
-						case ActorSno._leah: // her bow has no animation under the power's own tag
+						case ActorSno._leah:
 						case ActorSno._leah_adriacellar:
 							if (PowerSNO == 30599)
 								animationSNO = AnimationSno.leah_bow_attack_01;
 							break;
 				}
 			#endregion
-			
+
 			if (animationSNO != AnimationSno._NONE && speed > 0f)
 			{
 				if (User is Player)
@@ -129,7 +131,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						{
 							new PlayAnimationMessageSpec
 							{
-								Duration = (int)(60f / speed),  // ticks
+								Duration = (int)(60f / speed),
 								AnimationSNO = (int)animationSNO,
 								PermutationIndex = 0x0,
 								AnimationTag = 0,
@@ -137,7 +139,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 							}
 						}
 					}, User);
-					
+
 				}
 				else
 				{
@@ -152,7 +154,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 					{
 						new PlayAnimationMessageSpec
 						{
-							Duration = (int)(60f / speed),  // ticks
+							Duration = (int)(60f / speed),
 							AnimationSNO = (int)animationSNO,
 							PermutationIndex = 0x0,
 							AnimationTag = 0,

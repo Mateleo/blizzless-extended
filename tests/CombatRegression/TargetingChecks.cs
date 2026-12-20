@@ -46,7 +46,6 @@ static class TargetingChecks
                 var handler = typeof(Player).GetMethod("OnSecondaryPowerMessage", BindingFlags.Instance | BindingFlags.NonPublic)!;
                 handler.Invoke(player, new object[] { null, new SecondaryAnimationPowerMessage { PowerSNO = 0, annTarget = 9 } });
                 if (TargetProbe.Last.Target != intended) throw new Exception("Secondary cast selected the wrong actor");
-                // A separate channel is needed so the probe captures the next dispatch on open.
                 SetField(world, "_powerManager", new PowerManager());
                 handler.Invoke(player, new object[] { null, new SecondaryAnimationPowerMessage { PowerSNO = 0, annTarget = -1 } });
                 if (TargetProbe.Last.Target != null) throw new Exception("Untargeted cast acquired an actor");
@@ -95,8 +94,6 @@ static class TargetingChecks
 
     static void WithProbe(Action run)
     {
-        // Register a no-op channel so the actual PowerManager resolver is exercised
-        // without loading MPQ skills, starting a server, or touching the database.
         var implementations = (Dictionary<int, Type>)typeof(PowerLoader)
             .GetField("_implementations", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
         implementations.Add(0, typeof(TargetProbe));

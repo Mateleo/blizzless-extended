@@ -9,8 +9,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     [Message(Opcodes.RequestBuffCancelMessage, Consumers.Player)]
     public class RequestBuffCancelMessage : GameMessage
     {
-        public int /* sno */ PowerSNOId; // SNO of the power that activated the buff to be canceled
-        public int BuffIndex; // Might be ActorID, might be number of stacks to clear off?
+        public int  PowerSNOId;
+        public int BuffIndex;
 
         public override void Parse(GameBitBuffer buffer)
         {

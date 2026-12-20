@@ -15,7 +15,6 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.IsHardcore).Not.Nullable().Default("false");
 			Map(e => e.Quantity).Default("0");
 			Map(e => e.Criteria);
-			//Map(e => e.Criterias).Not.Nullable().Default("");
 		}
 	}
 }

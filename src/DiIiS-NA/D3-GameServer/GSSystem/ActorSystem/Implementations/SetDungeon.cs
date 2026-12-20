@@ -41,10 +41,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
         ActorSno._p6_setdung_totem_necro_plague,
         ActorSno._p6_setdung_totem_necro_saint
     )]
-    /// <summary>
-    /// The totem outside a Set Dungeon (#185): a ghost from afar, a statue up close, and it opens for a hero in the set.
-    /// The client gives it nothing to click; the portal inside it is what takes the hero in.
-    /// </summary>
     public sealed class SetDungeon : Gizmo
     {
         private readonly HashSet<Player> _near = new();
@@ -68,7 +64,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
             return true;
         }
 
-        // Runs for every player who moves nearby. The animations are the ones its actor tags name for each occasion.
         public override void OnPlayerApproaching(Player player)
         {
             if (World == null || GameSystem.SetDungeons.ByTotem(SNO) is not { } dungeon) return;
@@ -96,7 +91,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
         }
     }
 
-    /// <summary>The way into a Set Dungeon, open in its totem to those who wear the set (#185).</summary>
     [HandledSNO(
         ActorSno._p4_setdung_portal_barb_kings,
         ActorSno._p4_setdung_portal_barb_might,
@@ -134,7 +128,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
         protected override bool OnReveal(Player player)
         {
             if (GameSystem.SetDungeons.ByPortal(SNO) is not { } dungeon || !GameSystem.SetDungeons.Wears(player, dungeon) || !base.OnReveal(player)) return false;
-            // Without a destination the client takes it for a closed portal.
             player.InGameClient.SendMessage(new PortalSpecifierMessage
             {
                 ActorID = DynamicID(player),
@@ -149,7 +142,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
         }
     }
 
-    /// <summary>The Tome of Set Dungeons in the Royal Quarters: says where the dungeon of the reader's set is (#185).</summary>
     [HandledSNO(ActorSno._p4_setdung_clue_pedestal)]
     public sealed class SetDungeonTome : Gizmo
     {
@@ -159,7 +151,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
             GameSystem.SetDungeonEntry.Tell(player, GameSystem.SetDungeons.WornBy(player) is { } dungeon ? $"Sets_{dungeon.Key}_Clue_Delivered" : "Sets_Generic_NoSet");
     }
 
-    /// <summary>The way out of a Set Dungeon that is over, back to where each player came from (#185).</summary>
     [HandledSNO(ActorSno._p4_setdung_portal_dynamicreturn)]
     public sealed class SetDungeonReturnPortal : Gizmo
     {

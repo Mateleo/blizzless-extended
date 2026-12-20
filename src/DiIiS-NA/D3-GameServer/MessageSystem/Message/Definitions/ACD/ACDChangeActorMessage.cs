@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     public class ACDChangeActorMessage : GameMessage
     {
         public uint ActorID;
-        public int /* sno */ snoActor;
+        public int  snoActor;
 
         public ACDChangeActorMessage() : base(Opcodes.ACDChangeActorMessage) { }
 
@@ -37,7 +37,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

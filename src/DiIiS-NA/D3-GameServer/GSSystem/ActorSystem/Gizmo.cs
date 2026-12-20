@@ -17,12 +17,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public Gizmo(World world, ActorSno sno, TagMap tags, bool is_marker = false)
 			: base(world, sno, tags, is_marker)
 		{
-			Field2 = 0x9;//16;
+			Field2 = 0x9;
 			Field7 = 0x00000001;
-			//this.CollFlags = 1; // this.CollFlags = 0; a hack for passing through blockers /fasbat
-			if (Attributes[GameAttributes.TeamID] == 10) Attributes[GameAttributes.TeamID] = 1; //fix for bugged gizmos
+			if (Attributes[GameAttributes.TeamID] == 10) Attributes[GameAttributes.TeamID] = 1;
 			Attributes[GameAttributes.Hitpoints_Cur] = 1;
-			//this.Attributes[GameAttribute.MinimapActive] = true;
 		}
 
 		protected override bool OnReveal(Player player)
@@ -36,8 +34,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			if (Attributes[GameAttributes.Disabled] == true) return;
 			Logger.Trace("(OnTargeted) Gizmo has been activated! Id: {0}, Type: {1}", SNO, ActorData.TagMap[ActorKeys.GizmoGroup]);
-			
-			//handling quest triggers
+
 			if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)SNO))
 			{
 				var trigger = World.Game.QuestProgress.QuestTriggers[(int)SNO];
@@ -47,7 +44,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
 						try
 						{
-							trigger.QuestEvent.Execute(World); // launch a questEvent
+							trigger.QuestEvent.Execute(World);
 						}
 						catch (Exception e)
 						{
@@ -62,7 +59,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				{
 					World.Game.SideQuestProgress.UpdateSideCounter((int)SNO);
 					if (trigger.Count == World.Game.SideQuestProgress.QuestTriggers[(int)SNO].Counter)
-						trigger.QuestEvent.Execute(World); // launch a questEvent
+						trigger.QuestEvent.Execute(World);
 				}
 			}
 			if (World.Game.SideQuestProgress.GlobalQuestTriggers.ContainsKey((int)SNO))
@@ -74,7 +71,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (trigger.Count == World.Game.SideQuestProgress.GlobalQuestTriggers[(int)SNO].Counter)
 						try
 						{
-							trigger.QuestEvent.Execute(World); // launch a questEvent
+							trigger.QuestEvent.Execute(World);
 							World.Game.SideQuestProgress.GlobalQuestTriggers.Remove((int)SNO);
 						}
 						catch (Exception e)

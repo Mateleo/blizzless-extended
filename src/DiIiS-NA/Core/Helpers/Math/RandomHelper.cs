@@ -11,11 +11,6 @@ public static class RandomHelper
 
 	[ThreadStatic] private static Random _seeded;
 
-	/// <summary>
-	/// Until disposed, this thread's RandomHelper and FastRandom.Instance draw from generators seeded with
-	/// <paramref name="seed"/>: the same code run in a seeded scope gives the same rolls (a Challenge Rift's floor
-	/// and the hero's gear). Scopes nest; other threads are not affected.
-	/// </summary>
 	public static IDisposable Seeded(int seed) => new SeedScope(seed);
 
 	private sealed class SeedScope : IDisposable
@@ -90,7 +85,7 @@ public static class RandomHelper
 		var randomIndex = Next(collection.Count);
 		return collection.ElementAt(randomIndex);
 	}
-	
+
 	public static bool TryGetRandomItem<T>(IEnumerable<T> source, out T randomItem)
 	{
 		var collection = source as IReadOnlyCollection<T> ?? source?.ToArray();
@@ -104,20 +99,13 @@ public static class RandomHelper
 			randomItem = default;
 			return false;
 		}
-		
+
 		var randomIndex = Next(collection.Count);
 		randomItem = collection.ElementAt(randomIndex);
 
 		return true;
 	}
 
-	/// <summary>
-	/// Picks a random item from a list
-	/// </summary>
-	/// <typeparam name="T"></typeparam>
-	/// <param name="source"></param>
-	/// <param name="probability">A function that assigns each item a probability. If the probabilities dont sum up to 1, they are normalized</param>
-	/// <returns></returns>
 	public static T RandomItem<T>(IEnumerable<T> source, Func<T, float> probability)
 	{
 		var collection = source as IReadOnlyCollection<T> ?? source.ToArray();

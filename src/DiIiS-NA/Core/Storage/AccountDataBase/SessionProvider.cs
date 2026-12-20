@@ -27,7 +27,6 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 			}
 		}
 
-
 		public static Configuration Config
 		{
 			get
@@ -51,8 +50,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 					}
 					var dic = new Dictionary<string, string>();
 					dic.Add("dialect", "DiIiS_NA.Core.Storage.PostgresDialect");
-					//var Dial = NHibernate.Dialect.Dialect.GetDialect(dic);
-					
+
 					_config = _config.SetProperties(replacedProperties);
 					_config = _config.AddMappingsFromAssembly(Assembly.GetAssembly(typeof(DRLG_ContainerMapper)));
 					if (_config.Properties.ContainsKey("dialect"))

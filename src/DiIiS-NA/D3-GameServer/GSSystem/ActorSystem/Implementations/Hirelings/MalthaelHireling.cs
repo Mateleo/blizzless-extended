@@ -13,7 +13,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
         public MalthaelHireling(MapSystem.World world, ActorSno sno, TagMap tags)
             : base(world, sno, tags)
         {
-            //Brain = new AISystem.Brains.HirelingBrain(this);
             mainSNO = ActorSno._x1_malthael_npc_nocollision;
             hirelingSNO = ActorSno._x1_malthael_npc;
             proxySNO = ActorSno._hireling_templar_proxy;
@@ -107,7 +106,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 		protected override bool OnReveal(Player player)
 		{
 			return false;
-			//return base.OnReveal(player);
 		}
 	}
 }

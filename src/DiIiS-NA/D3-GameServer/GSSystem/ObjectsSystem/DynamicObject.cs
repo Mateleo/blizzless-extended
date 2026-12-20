@@ -12,9 +12,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>
-		/// The global unique runtime ID for the actor.
-		/// </summary>
 		public uint GlobalID
 		{
 			get => GlobalIDOverride > 0 ? GlobalIDOverride : _globalID;
@@ -25,26 +22,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		private uint _globalID;
 		public uint GlobalIDOverride;
 
-		/// <summary>
-		/// The dynamic non-unique runtime ID for the actor.
-		/// </summary>
 		public uint DynamicID(Player plr)
 		{
 			if (this is Player && (!(this as Player).IsInPvPWorld || this == plr))
 				return (uint)(this as Player).PlayerIndex;
 			if (plr.RevealedObjects.TryGetValue(GlobalID, out var dynamicId))
 				return dynamicId;
-			// Revealing and unrevealing an actor race on this player's dictionary, so an actor can be
-			// missing here even when its Reveal just returned true. Name it and carry on instead of
-			// throwing KeyNotFoundException in the middle of a reveal.
 			Logger.Warn("{0} (GlobalID {1}) is not revealed to {2}; sending its global id instead",
 				GetType().Name, GlobalID, plr.Toon?.Name ?? "a player");
 			return GlobalID;
 		}
 
-		/// <summary>
-		/// The id <paramref name="plr"/>'s client knows this object by, if it is revealed to that player.
-		/// </summary>
 		public bool TryGetDynamicID(Player plr, out uint dynamicId)
 		{
 			if (!plr.RevealedObjects.TryGetValue(GlobalID, out dynamicId)) return false;
@@ -53,19 +41,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			return true;
 		}
 
-		/// <summary>
-		/// Initialization constructor.
-		/// </summary>
-		/// <param name="dynamicID">The dynamic ID to initialize with.</param>
 		protected DynamicObject(uint globalID)
 		{
 			_globalID = globalID;
 			GlobalIDOverride = 0;
 		}
 
-		/// <summary>
-		/// Destroy the object. This should remove any references to the object throughout GS.
-		/// </summary>
 		public abstract void Destroy();
 	}
 }

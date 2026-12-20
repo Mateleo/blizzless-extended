@@ -9,19 +9,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     [Message(Opcodes.PlayerTranslateFacingMessage, Consumers.Player)]
     public class PlayerTranslateFacingMessage : GameMessage
     {
-        /// <summary>
-        /// Id of the player actor
-        /// </summary>
         public uint ActorId;
 
-        /// <summary>
-        /// Angle between actor X axis and world X axis in radians
-        /// </summary>
         public float Angle;
 
-        /// <summary>
-        /// Sets whether the player turned immediatly or smoothly
-        /// </summary>
         public bool TurnImmediately;
 
         public PlayerTranslateFacingMessage() : base(Opcodes.PlayerTranslateFacingMessage) { }

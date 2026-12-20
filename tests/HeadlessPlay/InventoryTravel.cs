@@ -9,15 +9,10 @@ using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Puts items in the backpack, changes world the way a portal or a waypoint does, and checks that the
-/// server kept every item and told the client about each one again in the new world (#36).
-/// </summary>
 internal static class InventoryTravel
 {
     public static bool Run(Options o)
     {
-        // A new hero each run, so the backpack does not fill up across runs.
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"inv{Guid.NewGuid():N}"));
         s.JoinAll(TimeSpan.FromSeconds(90));
         var bot = s.Bot0;
@@ -45,8 +40,6 @@ internal static class InventoryTravel
         var lost = items.Where(i => !kept.Contains(i.GlobalID)).ToList();
         ok &= Scenarios.Expect(lost.Count == 0, $"the server kept all {items.Count} items ({lost.Count} lost)");
 
-        // The client keeps an item it was told about until the server destroys it. Equipment is destroyed and
-        // announced again around a world change; backpack items stay known under the same dynamic ID.
         bool Destroyed(Item i) => idsBefore[i] is { } before &&
             bot.Client.MessagesAfter(mark).OfType<ACDDestroyActorMessage>().Any(m => m.ActorId == before);
         bool Announced(Item i) => i.TryGetDynamicID(player, out var id) &&

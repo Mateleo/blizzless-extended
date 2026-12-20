@@ -12,7 +12,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
         ActorSno._a4dun_aspect_ghost_05,
         ActorSno._a4dun_aspect_ghost_06,
         ActorSno._a4dun_aspect_ghost_07
-    )] //Ghosts
+    )]
     public class GhostOnSpire : InteractiveNPC
     {
         public GhostOnSpire(MapSystem.World world, ActorSno sno, TagMap tags)

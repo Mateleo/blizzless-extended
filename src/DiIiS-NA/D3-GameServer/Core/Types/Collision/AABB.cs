@@ -25,20 +25,12 @@ namespace DiIiS_NA.GameServer.Core.Types.Collision
 			Max = Ma;
 		}
 
-		/// <summary>
-		/// Reads AABB from given MPQFileStream.
-		/// </summary>
-		/// <param name="stream">The MPQFileStream to read from.</param>
 		public AABB(Stream stream)
 		{
 			Min = new Vector3D(stream.ReadValueF32(), stream.ReadValueF32(), stream.ReadValueF32());
 			Max = new Vector3D(stream.ReadValueF32(), stream.ReadValueF32(), stream.ReadValueF32());
 		}
 
-		/// <summary>
-		/// Parses AABB from given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to parse from.</param>
 		public void Parse(GameBitBuffer buffer)
 		{
 			Min = new Vector3D();
@@ -47,10 +39,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Collision
 			Max.Parse(buffer);
 		}
 
-		/// <summary>
-		/// Encodes AABB to given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to write.</param>
 		public void Encode(GameBitBuffer buffer)
 		{
 			Min.Encode(buffer);
@@ -69,18 +57,17 @@ namespace DiIiS_NA.GameServer.Core.Types.Collision
 
 		public bool Intersects(AABB other)
 		{
-			if (// Max < o.Min
+			if (
 				Max.X < other.Min.X ||
 				Max.Y < other.Min.Y ||
 				Max.Z < other.Min.Z ||
-				// Min > o.Max
 				Min.X > other.Max.X ||
 				Min.Y > other.Max.Y ||
 				Min.Z > other.Max.Z)
 			{
 				return false;
 			}
-			return true; // Intersects if above fails
+			return true;
 		}
 
 		public void AsText(StringBuilder b, int pad)

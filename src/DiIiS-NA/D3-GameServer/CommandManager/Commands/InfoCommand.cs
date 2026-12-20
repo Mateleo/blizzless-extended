@@ -43,7 +43,6 @@ public class InfoCommand : CommandGroup
                 {
                     info.Add($"> Player[{playerInWorld.Value.PlayerIndex}]");
                     info.Add($"> Id: {playerInWorld.Value.GlobalID}");
-                    // info.Add($"Index: {playerInWorld.Value.PlayerIndex}");
                     info.Add($"> Name: {playerInWorld.Value.Name}");
                     info.Add($"> Class: {playerInWorld.Value.Toon.Class.ToString()}");
                     info.Add($"> Level: {playerInWorld.Value.Toon.Level}");

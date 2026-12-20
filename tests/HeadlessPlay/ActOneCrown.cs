@@ -117,8 +117,6 @@ internal static class ActOneCrown
         const WorldSno crypt = WorldSno.trdun_crypt_skeletonkingcrown_00;
         const int storyCrypt = 145182;
         var world = s.Bot0.Player.World;
-        // The quest assigns a story destination. Co-located adventure portals can have
-        // the same world SNO but retain area 154588, which Portal.OnReveal suppresses.
         var portal = world.Actors.Values.OfType<Portal>().FirstOrDefault(p => p.Visible && !p.Hidden &&
             p.Destination?.WorldSNO == (int)crypt && p.Destination.DestLevelAreaSNO == storyCrypt);
         if (portal == null) return "No quest-assigned entrance to the Defiled Crypt";
@@ -213,7 +211,6 @@ internal static class ActOneCrown
         if (failure != null) return failure;
         foreach (var bot in s.Bots)
         {
-            // The quest's EnterTrigger listener checks nearby actors within 20 units.
             if (!CampaignNavigation.ApproachWithRecovery(s, bot, gate.Position, 15f, out var pathFailure))
                 return $"{bot.Name} could not walk from {bot.Player.Position} to {gate.SNO} at {gate.Position}: {pathFailure}";
         }

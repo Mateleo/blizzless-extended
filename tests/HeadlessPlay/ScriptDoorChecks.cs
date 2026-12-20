@@ -12,14 +12,8 @@ using Scene = DiIiS_NA.GameServer.GSSystem.MapSystem.Scene;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Doors the client can't click must not be shown shut where nothing will open them: the server's navmesh walks
-/// through them, so only the client would stop the hero (#188). Each door is spawned next to the hero from one of its
-/// markers in the game data, as loading its scene does (some of those scenes turn up rarely or never in a layout).
-/// </summary>
 internal static class ScriptDoorChecks
 {
-    // (door, whether the marker used says it starts operated)
     static readonly (ActorSno Door, bool Operated)[] Open =
     {
         (ActorSno._trdun_cath_gate_d_udderchaos, true),
@@ -33,7 +27,6 @@ internal static class ScriptDoorChecks
         (ActorSno._a3dun_crater_st_demon_chainpylon_fire_mistressofpain, true),
         (ActorSno._a4dun_diablo_bone_gate, true),
         (ActorSno._trdun_cath_gate_b_skeletonking, true),
-        // Only an encounter the server doesn't run would open these.
         (ActorSno._p43_ad_westm_door_giant_lowering, false),
         (ActorSno._x1_fortress_crystal_prison_shield, false),
     };

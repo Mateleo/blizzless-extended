@@ -12,7 +12,6 @@ internal static class ActOneCain
     const int Encounter = 168925;
     const int LevelArea = 60714;
 
-    /// <summary>When the party accepted the encounter, for the checks of the scene that follows.</summary>
     public static TimeSpan Entered { get; private set; }
 
     public static string EnterEncounter(Session s)
@@ -64,7 +63,6 @@ internal static class ActOneCain
                 return $"{bot.Name} entered Cain's world outside level area {LevelArea}";
         }
 
-        // Cain is only found once the party has seen him: the step ends with the scene on the ledge.
         Thread.Sleep(1500);
         return s.Game.CurrentQuest == ActOneRescue.Quest && s.Game.CurrentStep == 11
             ? null : $"Entering Cain's encounter already moved the quest to {s.Game.CurrentQuest}/{s.Game.CurrentStep}";

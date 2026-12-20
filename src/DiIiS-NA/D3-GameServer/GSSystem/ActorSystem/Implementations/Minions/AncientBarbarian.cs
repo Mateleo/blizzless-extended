@@ -17,8 +17,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Minions
 
         public AncientBarbarian(World world, ActorSno actorSno, PowerContext context) : base(world, actorSno, context.User, null)
         {
-            Scale = 1.2f; //they look cooler bigger :)
-                          //TODO: get a proper value for this.
+            Scale = 1.2f;
             this.WalkSpeed *= 5;
             this.DamageCoefficient = context.ScriptFormula(11);
             var brain = new MinionBrain(this);
@@ -34,7 +33,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Minions
             Attributes[GameAttributes.Damage_Weapon_Delta, 0] = context.ScriptFormula(11) * context.User.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0];
 
             Attributes[GameAttributes.Pet_Type] = 0x8;
-            //Pet_Owner and Pet_Creator seems to be 0
 
             if (this.Master != null)
             {

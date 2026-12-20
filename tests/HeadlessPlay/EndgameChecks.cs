@@ -28,8 +28,6 @@ internal static class EndgameChecks
     {
         var prefix = $"para{Guid.NewGuid():N}";
         var heroes = HostSetup.EnsureToons(o, 1, prefix);
-        // Another hero on the same account: Paragon is account wide, and its cached level went stale (profile and
-        // hero list showed the old Paragon until a restart).
         var sibling = HostSetup.EnsureToon(o, 0, heroes[0].Class == ToonClass.Monk ? "Wizard" : "Monk", prefix);
         var siblingBefore = sibling.ParagonLevel;
         bool ok;

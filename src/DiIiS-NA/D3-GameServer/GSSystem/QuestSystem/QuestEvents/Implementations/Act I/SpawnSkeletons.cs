@@ -21,9 +21,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 {
 	class SpawnSkeletons : QuestEvent
 	{
-		//ActorID: 0x7A3100DD  
-		//ZombieSkinny_A_LeahInn.acr (2050031837)
-		//ActorSNOId: 0x00031971:ZombieSkinny_A_LeahInn.acr
 
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
@@ -35,7 +32,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		public override void Execute(MapSystem.World world)
 		{
 			if (world.Game.Empty) return;
-			//Logger.Debug("SpawnSkeletons event started");
 			Task.Delay(1000).ContinueWith(delegate
 			{
 				foreach (var plr in world.Game.Players.Values)
@@ -45,7 +41,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 				{
 					foreach (var plr in world.Game.Players.Values)
 						plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraFocusMessage() { ActorID = (int)SkeletonKing_Bridge.DynamicID(plr), Duration = 1f, Snap = false });
-					
+
 					StartConversation(world, 17923);
 
 					SkeletonKing_Bridge.PlayAnimation(5, (AnimationSno)SkeletonKing_Bridge.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening], 1f);
@@ -66,8 +62,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 					});
 				});
 			});
-			
-			
 
 			var spawner = world.GetActorBySNO(ActorSno._trdun_rescuecainskelspawner);
 			while (spawner != null)

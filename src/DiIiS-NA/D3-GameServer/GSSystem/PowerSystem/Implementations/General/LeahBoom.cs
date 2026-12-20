@@ -5,7 +5,7 @@ using System.Collections.Generic;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-    [ImplementsPowerSNO(190230)]  // Enchantress_Melee_Instant.pow
+    [ImplementsPowerSNO(190230)]
     public class LeahBoom : ActionTimedSkill
     {
         public override IEnumerable<TickTimer> Main()

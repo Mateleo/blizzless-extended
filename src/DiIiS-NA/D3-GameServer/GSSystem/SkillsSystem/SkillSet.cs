@@ -26,7 +26,6 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 		{
 			ToonClass = toonClass;
 			Player = player;
-			// var dbToon = player.Toon.DBToon;
 			var dbActiveSkills = player.Toon.DbActiveSkills;
 			LegendaryPowers = new[] { dbActiveSkills.LegendaryPower0, dbActiveSkills.LegendaryPower1, dbActiveSkills.LegendaryPower2, -1 };
 			ActiveSkills = new ActiveSkillSavedData[6]
@@ -69,15 +68,14 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 				dbActiveSkills.Passive2,
 				dbActiveSkills.Passive3
 			};
-			//}
 
 			HotBarSkills = new HotbarButtonData[6] {
-				new() { SNOSkill = ActiveSkills[0].snoSkill, ItemAnn = ActiveSkills[0].snoRune, ItemGBId = -1, RuneType = -1 }, // left-click
-				new() { SNOSkill = ActiveSkills[1].snoSkill, ItemAnn = ActiveSkills[1].snoRune, ItemGBId = -1, RuneType = -1 }, // right-click
-				new() { SNOSkill = ActiveSkills[2].snoSkill, ItemAnn = ActiveSkills[2].snoRune, ItemGBId = -1, RuneType = -1 }, // bar-1
-				new() { SNOSkill = ActiveSkills[3].snoSkill, ItemAnn = ActiveSkills[3].snoRune, ItemGBId = -1, RuneType = -1 }, // bar-2
-				new() { SNOSkill = ActiveSkills[4].snoSkill, ItemAnn = ActiveSkills[4].snoRune, ItemGBId = -1, RuneType = -1 }, // bar-3
-				new() { SNOSkill = ActiveSkills[5].snoSkill, ItemAnn = ActiveSkills[5].snoRune, ItemGBId = -1, RuneType = -1 }, // bar-4
+				new() { SNOSkill = ActiveSkills[0].snoSkill, ItemAnn = ActiveSkills[0].snoRune, ItemGBId = -1, RuneType = -1 },
+				new() { SNOSkill = ActiveSkills[1].snoSkill, ItemAnn = ActiveSkills[1].snoRune, ItemGBId = -1, RuneType = -1 },
+				new() { SNOSkill = ActiveSkills[2].snoSkill, ItemAnn = ActiveSkills[2].snoRune, ItemGBId = -1, RuneType = -1 },
+				new() { SNOSkill = ActiveSkills[3].snoSkill, ItemAnn = ActiveSkills[3].snoRune, ItemGBId = -1, RuneType = -1 },
+				new() { SNOSkill = ActiveSkills[4].snoSkill, ItemAnn = ActiveSkills[4].snoRune, ItemGBId = -1, RuneType = -1 },
+				new() { SNOSkill = ActiveSkills[5].snoSkill, ItemAnn = ActiveSkills[5].snoRune, ItemGBId = -1, RuneType = -1 },
 			};
 		}
 
@@ -125,7 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 		public bool HasSkill(int skillId) => ActiveSkills.Any(s => s.snoSkill == skillId);
 
 		public bool HasSkillWithRune(int skillId, int runeId) => ActiveSkills.Any(s => s.snoSkill == skillId && s.snoRune == runeId);
-		
+
 		public bool HasItemPassiveProc(int passiveId) => (float)FastRandom.Instance.NextDouble() < Player.Attributes[GameAttributes.Item_Power_Passive, passiveId];
 	}
 }

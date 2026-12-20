@@ -17,16 +17,10 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 		private static readonly Dictionary<ulong, GameDescriptor> GameCreators =
 			new Dictionary<ulong, GameDescriptor>();
 
-		/// <summary>
-		/// Matchmaking result for a full game: the 2.8.0 client names bnet error 31003
-		/// ERROR_MATCHMAKING_SERVER_GAME_FULL.
-		/// </summary>
+		// Matchmaking result for a full game: the 2.8.0 client names bnet error 31003
+		// ERROR_MATCHMAKING_SERVER_GAME_FULL.
 		public const uint ErrorGameFull = 31003;
 
-		/// <summary>
-		/// Whether another player fits in the game: the players the game server reported joining, and the
-		/// game server's own count (with players still joining) when it runs in this process.
-		/// </summary>
 		public static bool HasFreePlayerSlot(GameDescriptor game)
 		{
 			if (game.PlayersCount >= GameServer.GSSystem.GameSystem.Game.PlayerSlots) return false;
@@ -34,7 +28,6 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			return running == null || running.HasFreePlayerSlot();
 		}
 
-		/// <summary>Answers a join with "game full" instead of the game server's address.</summary>
 		public static void SendGameFull(BattleClient client, ulong requestId)
 		{
 			Logger.Warn("Game is full, refusing the join of {0}", client.Account?.GameAccount?.CurrentToon?.Name);
@@ -121,12 +114,12 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			}
 
 			List<GameDescriptor> matchingGames = FindMatchingGames(request);
-			
+
 			GameDescriptor TagGame = null;
 			if (client.GameTeamTag != "") TagGame = FindTagGame(client.GameTeamTag);
 
 			GameDescriptor gameDescriptor = null;
-			
+
 			if(TagGame != null)
 				gameDescriptor = TagGame;
 			else if (request_type == "find" && matchingGames.Count > 0)
@@ -140,8 +133,8 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 		public static GameDescriptor FindPlayerGame()
 		{
 			foreach (GameDescriptor game in GameCreators.Values)
-			{ 
-			
+			{
+
 			}
 			return null;
 		}
@@ -177,12 +170,10 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			int currentAct = 0;
 			bool ChallengeRift = false;
 
-
 			var paramsAttr = request.Options.CreationProperties.AttributeList.FirstOrDefault(a => a.Name == "GameCreateParams");
 			if (paramsAttr == null)
 				return new List<GameDescriptor>();
 			D3.OnlineService.GameCreateParams Params = D3.OnlineService.GameCreateParams.ParseFrom(paramsAttr.Value.BlobValue);
-			// The client's Challenge Rifts mode creates and looks for games of type 6 (ChallengeRiftGameType).
 			if (Params.GameType == ChallengeRiftGameType) ChallengeRift = true;
 
 			foreach (var attribute in request.Options.MatchmakerFilter.AttributeList)
@@ -250,7 +241,6 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			}
 			return matches;
 		}
-		/// <summary>The game_type of the client's Challenge Rifts mode (the game server's Game.Mode.ChallengeRift).</summary>
 		public const int ChallengeRiftGameType = 6;
 
 		public enum Mode
@@ -272,26 +262,26 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			string GameTag = "";
 			var response = D3.GameMessage.MatchmakingStatsBucket.CreateBuilder();
 			uint games = 0;
-			
+
 			uint players = 0;
 
 			switch (request.Partition)
 			{
-				case 1: //"Campaign"
-					
+				case 1:
+
 					handicap = request.HandicapLevel;
 					Difficulty = request.MonsterLevel;
 					GameTag = request.GameTag;
 					GameAct = request.GameAct;
 					GameQuest = request.GameQuest;
 					break;
-				case 2: //"Adventure"
+				case 2:
 					handicap = request.HandicapLevel;
 					Difficulty = request.HandicapLevel;
 					GameTag = request.GameTag;
 					break;
-				case 3: //"Adventure"
-				case 9: //"ChallengeRift / Portals"
+				case 3:
+				case 9:
 					handicap = request.HandicapLevel;
 					break;
 			}
@@ -355,6 +345,6 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 
 			return response.Build();
 		}
-		
+
 	}
 }

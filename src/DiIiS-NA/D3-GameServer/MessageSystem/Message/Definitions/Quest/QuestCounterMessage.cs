@@ -11,10 +11,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest
     {
         public int snoQuest;
         public int snoLevelArea;
-        public int StepID;          // The logical sequence of steps in a quest can be an arbitrary sequence of ids 
-        public int TaskIndex;       // 0-bound index of the task to update.
-        public int Counter;         // Value of the counter of the task. Used for tasks like "1 of 4 monsters slain"
-        public int Checked;         // 0 = Task is unchecked, 1 = Task is checked (completed)
+        public int StepID;
+        public int TaskIndex;
+        public int Counter;
+        public int Checked;
 
         public QuestCounterMessage() : base(Opcodes.QuestCounterMessage) { }
 
@@ -53,7 +53,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

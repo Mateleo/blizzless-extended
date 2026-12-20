@@ -23,9 +23,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public int EquipmentSlots { get { return _equipment.GetLength(0); } }
 		public Dictionary<uint, Item> Items { get; private set; }
-		private readonly Player _owner; 
+		private readonly Player _owner;
 
-		private uint[] _equipment;    
+		private uint[] _equipment;
 
 		public bool EquipmentChanged = false;
 
@@ -36,9 +36,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			Items = new Dictionary<uint, Item>();
 		}
 
-		/// <summary>
-		/// Equips an item in an equipment slot
-		/// </summary>
 		public void EquipItem(Item item, int slot, bool save = true)
 		{
 			if (item == null) return;
@@ -47,7 +44,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (!Items.ContainsKey(item.GlobalID))
 				Items.Add(item.GlobalID, item);
 			item.Owner = _owner;
-			item.Attributes[GameAttributes.Item_Equipped] = true; // Probaly should be handled by Equipable class /fasbat
+			item.Attributes[GameAttributes.Item_Equipped] = true;
 			item.Attributes.SendChangedMessage(_owner.InGameClient);
 			item.SetInventoryLocation(slot, 0, 0);
 			if (save)
@@ -84,15 +81,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_equipment[slot] = newId;
 		}
 
-		/*public void EquipItem(uint itemID, int slot, bool save = true)
-		{
-			EquipItem(_owner.Inventory.GetItem(itemID), slot, save);
-		}*/
-
-		/// <summary>
-		/// Removes an item from the equipment slot it uses
-		/// returns the used equipmentSlot
-		/// </summary>
 		public int UnequipItem(Item item)
 		{
 			if (!Items.ContainsKey(item.GlobalID))
@@ -103,7 +91,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (_equipment[slot] == item.GlobalID)
 			{
 				_equipment[slot] = 0;
-				item.Attributes[GameAttributes.Item_Equipped] = false; // Probaly should be handled by Equipable class /fasbat
+				item.Attributes[GameAttributes.Item_Equipped] = false;
 				item.Unreveal(_owner);
 				item.Reveal(_owner);
 				EquipmentChanged = true;
@@ -113,9 +101,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return 0;
 		}
 
-		/// <summary>
-		/// Returns whether an item is equipped
-		/// </summary>
 		public bool IsItemEquipped(uint itemID)
 		{
 			return Items.ContainsKey(itemID);
@@ -132,7 +117,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				return new VisualItem()
 				{
-					GbId = -1, // 0 causes error logs on the client  - angerwin
+					GbId = -1,
 					DyeType = 0,
 					ItemEffectType = 0,
 					EffectLevel = 0,
@@ -211,7 +196,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		internal Item GetEquipment(int targetEquipSlot)
 		{
-			//Logger.Debug("GetEquipment Slot: {0}", targetEquipSlot);
 			return GetItem(_equipment[targetEquipSlot]);
 		}
 

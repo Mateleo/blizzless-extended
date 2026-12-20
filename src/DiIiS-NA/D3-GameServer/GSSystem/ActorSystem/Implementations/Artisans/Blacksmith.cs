@@ -6,15 +6,12 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 
 namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 {
-	[HandledSNO(ActorSno._pt_blacksmith /* PT_Blacksmith.acr */)]
+	[HandledSNO(ActorSno._pt_blacksmith )]
 	public class Blacksmith : Artisan
 	{
 		public Blacksmith(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			// TODO add all blacksmith functionality? /fasbat
-			//this.Attributes[GameAttribute.TeamID] = 0;
-			//this.Attributes[GameAttribute.MinimapIconOverride] = 102320;
 		}
 
 		public override void OnCraft(Player player)

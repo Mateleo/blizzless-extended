@@ -19,13 +19,11 @@ namespace DiIiS_NA.Core.Storage
 				var dataDirectory = String.Format(@"{0}/{1}", FileHelpers.AssemblyRoot, Config.Instance.Root);
 
 				if (Path.IsPathRooted(Config.Instance.Root))
-					//Path is rooted... dont use assemblyRoot, as its absolute path.
 					dataDirectory = Config.Instance.Root;
 				return dataDirectory;
 			}
 		}
 
-		/// <summary>DIIIS_DB_HOST replaces the host of both database connection strings (Docker uses "db").</summary>
 		public static string FromEnvironment(string property, string value)
 		{
 			var host = Environment.GetEnvironmentVariable("DIIIS_DB_HOST");

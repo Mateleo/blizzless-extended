@@ -23,10 +23,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 		}
 		public class StandardTreasureClass : TreasureClass
 		{
-			//public override Item CreateDrop(Player player)
-			//{
-			//	return ItemGenerator.CreateGold(player, Mooege.Common.Helpers.Math.FastRandom.Instance.Next(100, 500));
-			//}
 		}
 		[PersistentProperty("Percentage")]
 		public float Percentage { get; private set; }
@@ -42,7 +38,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
 		public TreasureClass() { }
 
-		
 	}
 
 	public class LootDropModifier

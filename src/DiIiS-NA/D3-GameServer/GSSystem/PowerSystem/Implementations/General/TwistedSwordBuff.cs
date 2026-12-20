@@ -6,8 +6,6 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	// P610_Unique_Sword_1H_107 / P610_ItemPassive_Unique_Ring_027 in the installed 2.8.0 data.
-	// Track casts, including the constituents of a merged tornado, without scanning the world per hit.
 	public sealed class TwistedSwordBuff : Buff
 	{
 		public const int ItemPowerSNO = 484709;
@@ -43,7 +41,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					if (!twister.IsActive) continue;
 					count += twister.CastCount;
-					// 2.7.7 reduced the damage cap to three; the five-cast merge limit is separate.
 					if (count >= 3) break;
 				}
 				return roll * Math.Min(count, 3);
@@ -72,8 +69,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			count = Math.Min(count, 3);
 			if (count == _iconCount && endTick == _iconEndTick) return;
 
-			// Installed Wizard_EnergyTwister Buff6Icon and BuffTooltips Wizard_EnergyTwister_6
-			// identify the sword's display. The item-passive power itself has no buff icon.
 			const int displayPower = SkillsSystem.Skills.Wizard.Offensive.EnergyTwister;
 			User.Attributes[GameAttributes.Buff_Icon_Count6, displayPower] = count;
 			if (endTick != _iconEndTick)

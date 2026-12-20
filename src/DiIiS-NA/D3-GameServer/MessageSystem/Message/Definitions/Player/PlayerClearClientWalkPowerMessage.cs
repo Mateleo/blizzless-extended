@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     public class PlayerClearClientWalkPowerMessage : GameMessage
     {
         public int Field0;
-        public int /* sno */Field1;
+        public int Field1;
 
         public PlayerClearClientWalkPowerMessage() : base(Opcodes.PlayerClearClientWalkPowerMessage) { }
 

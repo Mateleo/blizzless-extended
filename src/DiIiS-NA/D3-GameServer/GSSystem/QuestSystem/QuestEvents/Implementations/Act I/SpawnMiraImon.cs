@@ -21,19 +21,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 {
 	class SpawnMiraImon : QuestEvent
 	{
-		//ActorID: 0x7A3100DD  
-		//ZombieSkinny_A_LeahInn.acr (2050031837)
-		//ActorSNOId: 0x00031971:ZombieSkinny_A_LeahInn.acr
-
-		//private static readonly Logger Logger = LogManager.CreateLogger();
 
 		public SpawnMiraImon()
 			: base(151123)
 		{
 		}
 
-		List<Vector3D> ActorsVector3D = new List<Vector3D> { }; //We fill this with the vectors of the actors that transform, so we spwan zombies in the same location.
-		List<uint> monstersAlive = new List<uint> { }; //We use this for the killeventlistener.
+		List<Vector3D> ActorsVector3D = new List<Vector3D> { };
+		List<uint> monstersAlive = new List<uint> { };
 
 		public override void Execute(MapSystem.World world)
 		{
@@ -72,7 +67,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 
 			foreach (Vector3D coords in Coordinates)
 			{
-				Parallel.ForEach(world.Players, player => //Threading because many spawns at once with out Parallel freezes D3.
+				Parallel.ForEach(world.Players, player =>
 				{
 					var PRTransform = new PRTransform()
 					{
@@ -84,7 +79,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 						Vector3D = Coordinates[counter]
 					};
 
-					//Load the actor here.
 					uint actor = 0;
 					actor = world.Game.WorldGenerator.LoadActor(monsterSNOHandle, PRTransform, world, monsterActor.TagMap);
 

@@ -8,11 +8,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class HotbarButtonData
     {
-        public int /* sno */ SNOSkill;
+        public int  SNOSkill;
         public int RuneType;
-        public int /* gbid */ ItemGBId;
+        public int  ItemGBId;
         public int ItemAnn;
-
 
         public void Parse(GameBitBuffer buffer)
         {

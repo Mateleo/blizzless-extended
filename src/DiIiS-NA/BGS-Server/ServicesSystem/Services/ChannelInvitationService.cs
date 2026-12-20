@@ -21,7 +21,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 			Logger.Trace("Subscribe() {0}", (((HandlerController) controller).Client));
 
 			_invitationManager.AddSubscriber((((HandlerController) controller).Client), request.ObjectId);
-			
+
 			done(NoData.DefaultInstance);
 		}
 
@@ -69,7 +69,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				done(NoData.DefaultInstance);
 				return;
 			}
-			
+
 			if (FriendsSystem.UserManager.IsBlocked(invitee.Owner, inviter.Account.PersistentID))
 			{
 				(((HandlerController) controller).Status) = 403;
@@ -113,7 +113,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				.SetServiceType(1)
 				.SetRejoin(false)
 				.Build();
-			
+
 			var invitation = Invitation.CreateBuilder();
 			invitation.SetId(ChannelInvitationManager.InvitationIdCounter++)
 				.SetInviterIdentity(Identity.CreateBuilder().SetGameAccountId(((HandlerController) controller).Client.Account.GameAccount.BnetEntityId).Build())

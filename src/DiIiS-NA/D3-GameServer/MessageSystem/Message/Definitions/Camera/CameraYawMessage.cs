@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Camera
     [Message(Opcodes.CameraYawMessage)]
     public class CameraYawMessage : GameMessage
     {
-        public float /* angle */ Angle;
+        public float  Angle;
         public bool Snap;
         public float Duration;
 

@@ -39,7 +39,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			if (curType != null)
 			{
 				result.Add(curType);
-				while (curType.I0 != -1)// & curType.ParentType != 0)
+				while (curType.I0 != -1)
 				{
 					curType = ItemTypes[curType.I0];
 					result.Add(curType);

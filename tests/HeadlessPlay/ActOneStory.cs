@@ -13,10 +13,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// #220: what Leah and Cain visibly do during Rescue Cain, as the messages of each bot tell it. Every check returns what
-/// is wrong, or null.
-/// </summary>
 internal static class ActOneStory
 {
     const int OldRuinsWaypoint = 1;
@@ -29,7 +25,6 @@ internal static class ActOneStory
 
     static float Distance(Vector3D a, Vector3D b) => PowerMath.Distance2D(a, b);
 
-    /// <summary>When and where an actor of this kind appeared to the bot, and the ID its client knows it by.</summary>
     static List<(TimeSpan At, uint Id, Vector3D Position)> Appeared(Bot bot, TimeSpan since, ActorSno sno) =>
         bot.Client.Since(since).Where(e => e.Message is ACDEnterKnownMessage known && known.ActorSNOId == (int)sno)
             .Select(e => (e.At, ((ACDEnterKnownMessage)e.Message).ActorID, ((ACDEnterKnownMessage)e.Message).WorldLocation.Transform.Vector3D)).ToList();
@@ -52,7 +47,7 @@ internal static class ActOneStory
     static bool IsSmooth(ACDTranslateNormalMessage move) =>
         move.MovementSpeed > 0f && (move.MoveFlags ?? 0) == 0 && move.MoveType is null or 0;
 
-    /// <summary>The 2.8.0 client warps a remote actor straight to dest when a leg is >= 15 units and hits collision.</summary>
+    // The 2.8.0 client warps a remote actor straight to dest when a leg is >= 15 units and hits collision.
     static string MaxWalkStep(List<(TimeSpan At, ACDTranslateNormalMessage Move)> walks, Vector3D start, string who, float maxStep = 14.5f)
     {
         var prev = start;
@@ -65,7 +60,6 @@ internal static class ActOneStory
         return null;
     }
 
-    /// <summary>The message that makes a client's actor jump, if the bot got one for it.</summary>
     static string Jump(Bot bot, TimeSpan since, TimeSpan until, uint id) => bot.Client.Since(since).Where(e => e.At <= until)
         .Select(e => e.Message).FirstOrDefault(m => m is ACDTranslateSnappedMessage snapped && snapped.ActorId == (int)id ||
             m is ACDTranslateSyncMessage sync && sync.ActorId == id || m is ACDWorldPositionMessage placed && placed.ActorID == id)?.GetType().Name;
@@ -87,7 +81,7 @@ internal static class ActOneStory
     public static string TakeWaypointToRuins(Session s)
     {
         var town = s.Bot0.Player.World;
-        s.Bot0.MoveTo(s.Bot0.Player.Position); // a world's quest scripts start with the first step taken in it
+        s.Bot0.MoveTo(s.Bot0.Player.Position);
         if (!s.WaitUntil(() => Follower(town, ActorSno._leah)?.IsRevealedToPlayer(s.Bot0.Player) == true, TimeSpan.FromSeconds(5)))
             return "Leah does not follow the party out of New Tristram";
         var since = BotClient.Now;
@@ -170,7 +164,6 @@ internal static class ActOneStory
         });
     }
 
-    /// <summary>After the fight: Leah took part in it, then walked over to the book.</summary>
     public static string LeahFoughtAndWentToTheBook(Session s, TimeSpan since)
     {
         var cellar = s.Bot0.Player.World;
@@ -183,7 +176,7 @@ internal static class ActOneStory
         return ForEachBot(s, bot =>
         {
             if (!leah.TryGetDynamicID(bot.Player, out var id)) return "does not see Leah at the book";
-            // The one at the book comes after the one who fought, and may get the same ID on the client.
+
             var leahs = Appeared(bot, since, ActorSno._leah_adriacellar);
             var setOut = leahs.LastOrDefault(a => a.Id == id);
             var fighter = leahs.Where(a => a.At < setOut.At).Select(a => a.Id).ToHashSet();
@@ -193,7 +186,6 @@ internal static class ActOneStory
             if (!bot.Client.Since(since).Any(e => e.At < setOut.At && e.Message is PlayAnimationMessage play && fighter.Contains(play.ActorID)))
                 return "Leah did not attack";
 
-            // She sets out from where she stood in the fight, not from the ladder.
             var walks = Walks(bot, setOut.At, id);
             if (walks.Count == 0 && Distance(setOut.Position, BookLocation) < 0.5f) return "Leah popped up at the book";
             if (walks.Count == 0 || Distance(walks[^1].Move.Position, BookLocation) > 0.5f) return "Leah did not walk to the book";
@@ -301,7 +293,6 @@ internal static class ActOneStory
 
     #region The way to New Tristram
 
-    /// <summary>After the talk with Cain: he opens the bookshelf, and goes through it.</summary>
     public static string CainOpensTheBookshelf(Session s, TimeSpan since)
     {
         var passage = s.Bot0.Player.World;
@@ -325,7 +316,6 @@ internal static class ActOneStory
         });
     }
 
-    /// <summary>In the Cathedral garden, at step 19: the party listens to Cain, and watches him walk to the waypoint.</summary>
     public static string CainWalksToTheWaypoint(Session s, TimeSpan since)
     {
         var town = s.Bot0.Player.World;
@@ -351,7 +341,6 @@ internal static class ActOneStory
         });
     }
 
-    /// <summary>New Tristram holds one Leah and one Cain, for every hero.</summary>
     public static string OneLeahAndOneCain(Session s)
     {
         return ForEachBot(s, bot =>

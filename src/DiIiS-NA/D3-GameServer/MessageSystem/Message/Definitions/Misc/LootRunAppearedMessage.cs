@@ -6,11 +6,11 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
 {
-    
+
     [Message(new[] { Opcodes.LootRunAppearedMessage })]
     public class LootRunAppearedMessage : GameMessage
     {
-        public uint snoLevelArea; // Actor's DynamicID
+        public uint snoLevelArea;
 
         public LootRunAppearedMessage(Opcodes id) : base(id) { }
 

@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 {
-	[ImplementsPowerSNO(118442)] // fetisharmy_shaman.pow
+	[ImplementsPowerSNO(118442)]
 	public class FetishShamanFire : Skill
 	{
 		public float CooldownTime = 3f;
@@ -28,7 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(119166)] // fetisharmy_hunter.pow
+	[ImplementsPowerSNO(119166)]
 	public class FetishHunterShoot : SingleProjectileSkill
 	{
 		public float CooldownTime = 1f;
@@ -44,7 +44,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(107103)] // CorpseSpiderLeap
+	[ImplementsPowerSNO(107103)]
 	public class CorpseSpiderLeap : Skill
 	{
 		public float CooldownTime = 5f;
@@ -59,22 +59,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 			ActorMover mover = new ActorMover(User);
 			mover.MoveArc(TargetPosition, 10, -0.1f, new ACDTranslateArcMessage
 			{
-				//Field3 = 303110, // used for male barb leap, not needed?
 				FlyingAnimationTagID = AnimationSetKeys.Attack2.ID,
 				LandingAnimationTagID = -1,
 				PowerSNO = PowerSNO
 			});
 
-			// wait for landing
 			while (!mover.Update())
 				yield return WaitTicks(1);
 
-			// extra wait for leap to finish
 			yield return WaitTicks(1);
 
 			AttackPayload attack = new AttackPayload(this);
 			attack.Target = Target;
-			//ScriptFormula(1) states "% of willpower Damage", perhaps the damage should be calculated that way instead.
 			attack.AddWeaponDamage(1f, DamageType.Physical);
 			attack.Apply();
 
@@ -82,7 +78,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(169155)] // mystically_pet_runea_kick.pow
+	[ImplementsPowerSNO(169155)]
 	public class MysticAllyFireKick : Skill
 	{
 		public float CooldownTime = 5f;
@@ -97,7 +93,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(363878)] //Mystic Ally -> Fire Ally Explode
+	[ImplementsPowerSNO(363878)]
 	public class MysticAllyFireRuneExplode : Skill
 	{
 		public float CooldownTime = 5f;
@@ -114,7 +110,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(133887)] // Witchdoctor_Gargantuan_Cleave.pow
+	[ImplementsPowerSNO(133887)]
 	public class DHCompanionCleave : Skill
 	{
 		public float CooldownTime = 2f;
@@ -127,7 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(121942)] // Witchdoctor_Gargantuan_Cleave.pow
+	[ImplementsPowerSNO(121942)]
 	public class GargantuanCleave : Skill
 	{
 		public float CooldownTime = 3f;
@@ -142,7 +138,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(369807)]        //Crusader Avatar of the Order shot
+	[ImplementsPowerSNO(369807)]
 	public class AvatarArcherShoot : SingleProjectileSkill
 	{
 		public float CooldownTime = 0f;

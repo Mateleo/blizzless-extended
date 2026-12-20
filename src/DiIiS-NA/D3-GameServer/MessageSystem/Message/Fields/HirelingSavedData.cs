@@ -8,7 +8,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class HirelingSavedData
     {
-        // MaxLength = 4
         public HirelingInfo[] HirelingInfos;
         public int ActiveHireling;
         public int AvailableHirelings;
@@ -60,7 +59,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

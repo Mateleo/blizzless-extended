@@ -23,7 +23,6 @@ namespace DiIiS_NA.Core.Config
 			ConfigurationManager.Save();
 		}
 
-		// DIIIS_<SECTION>_<KEY> overrides config.ini, e.g. DIIIS_GAMESERVER_BINDIP for [Game-Server] BindIP.
 		private string Env(string key) =>
 			Environment.GetEnvironmentVariable($"DIIIS_{_sectionName.Replace("-", "")}_{key}".ToUpperInvariant());
 

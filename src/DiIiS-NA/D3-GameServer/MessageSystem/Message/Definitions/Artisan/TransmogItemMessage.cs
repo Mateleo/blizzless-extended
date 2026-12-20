@@ -6,11 +6,10 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
 {
-    //[Message(new[] { Opcodes.TransmogItemMessage, Opcodes.TransmogItemMessage1 })]
     public class TransmogItemMessage : GameMessage
     {
         public int annItem;
-        public int /* gbid */ GBIDTransmog;
+        public int  GBIDTransmog;
 
         public override void Parse(GameBitBuffer buffer)
         {
@@ -35,7 +34,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

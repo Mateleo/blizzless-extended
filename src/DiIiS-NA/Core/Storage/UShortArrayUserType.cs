@@ -9,10 +9,6 @@ using NHibernate.UserTypes;
 
 namespace DiIiS_NA.Core.Storage
 {
-	/// <summary>
-	/// Stores a ushort[] as little-endian bytes in a bytea column. Without it NHibernate serializes
-	/// arrays with BinaryFormatter, which .NET 8 disables and later versions remove.
-	/// </summary>
 	public class UShortArrayUserType : IUserType
 	{
 		public object NullSafeGet(DbDataReader rs, string[] names, ISessionImplementor session, object owner)
@@ -47,7 +43,6 @@ namespace DiIiS_NA.Core.Storage
 
 		public int GetHashCode(object x) => x is ushort[] values ? values.Aggregate(17, (hash, v) => hash * 31 + v) : 0;
 
-		// Callers change the array in place, so NHibernate needs real copies to detect changes.
 		public object DeepCopy(object value) => (value as ushort[])?.Clone();
 
 		public bool IsMutable => true;

@@ -37,10 +37,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 		}
 
-		/// <summary>
-		/// Base critical hit damage that is not in Crit_Damage_Percent: heroes (and their minions, which copy it) keep
-		/// only the gear's bonus there because the client adds the base +50% itself when it shows the sheet.
-		/// </summary>
 		public static float CritDamageBase(Actor user) => user is Player || user is Minion ? 0.5f : 0f;
 
 		private void ScaleDamage(float factor, string name, string bucket = MeterProtocol.Unverified,
@@ -100,14 +96,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (Context.User is Monster && Context.Target is Player)
 				if (!Context.User.IsRevealedToPlayer(Context.Target as Player))
 					return;
-			
+
 			Successful = true;
 			MeterHit = CombatMeter.Begin(Context.User, Target, Context.PowerSNO, criticalHit, Context.IsItemProc);
 
-			//float weaponMinDamage = this.Context.User.Attributes[GameAttribute.Damage_Weapon_Min_Total, 0];
-			//float weaponDamageDelta = this.Context.User.Attributes[GameAttribute.Damage_Weapon_Delta_Total, 0];
-
-			// calculate and add up damage amount for each element type
 			ElementDamages = new Dictionary<DamageType, float>();
 			var elementalOwner = (Context.User as Minion)?.Master ?? Context.User;
 			var convention = elementalOwner.World?.BuffManager.GetFirstBuff<ConventionBuff>(elementalOwner);
@@ -145,11 +137,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					default:
 						if (entry.IsWeaponBasedDamage)
 							ElementDamages[entry.DamageType] += entry.WeaponDamageMultiplier * (Context.User.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0] + ((float)PowerContext.Rand.NextDouble() * Context.User.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0]));
-						else // a fixed amount (Reflects Damage, Molten's death blast): it used to count as weapon damage times 0
+						else
 							ElementDamages[entry.DamageType] += entry.MinDamage + (float)PowerContext.Rand.NextDouble() * entry.DamageDelta;
 						break;
 				}
-				
+
 				var elementBase = ElementDamages[entry.DamageType];
 				var elementSource = EquippedLegendaryPowers.Has(elementalOwner, EquippedLegendaryPowers.StoneOfJordan) ? elementalOwner : Context.User;
 				var elementFactor = 1f + elementSource.Attributes[GameAttributes.Damage_Type_Percent_Bonus, (int)entry.DamageType.HitEffect] + elementSource.Attributes[GameAttributes.Damage_Dealt_Percent_Bonus, (int)entry.DamageType.HitEffect];
@@ -163,8 +155,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						Source = "Damage_Type_Percent_Bonus + Damage_Dealt_Percent_Bonus; attribute mapping unverified" });
 				}
 
-
-				if (Target.Attributes[GameAttributes.Immunity, (int)entry.DamageType.HitEffect] == true) ElementDamages[entry.DamageType] = 0f; //Immunity
+				if (Target.Attributes[GameAttributes.Immunity, (int)entry.DamageType.HitEffect] == true) ElementDamages[entry.DamageType] = 0f;
 
 				switch (Target)
 				{
@@ -189,8 +180,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 			}
 
-			// Apply Convention once to each completed elemental component. Multiple entries
-			// of the same element must not re-multiply damage already accumulated.
 			if (convention != null)
 				foreach (var element in ElementDamages.Keys.ToArray())
 				{
@@ -217,7 +206,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (Context.User.Attributes[GameAttributes.God] == true)
 				TotalDamage = 0f;
 
-			// apply critical damage boost
 			if (criticalHit)
 			{
 				ScaleDamage(1f + CritDamageBase(Context.User) + Context.User.Attributes[GameAttributes.Crit_Damage_Percent], "Critical hit", kind: "Critical");
@@ -231,9 +219,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			ScaleDamage(ReductionFromArmor(targetArmor, attackerLevel), "Target armor", kind: "Mitigation");
 
-			//this.TotalDamage *= 1f - target.Attributes[GameAttribute.Armor_Bonus_Percent];
-			//this.TotalDamage *= 1f + target.Attributes[GameAttribute.Amplify_Damage_Percent];
-			//this.TotalDamage *= 1f + attackPayload.Context.User.Attributes[GameAttribute.Multiplicative_Damage_Percent_Bonus_No_Pets];
 			ScaleDamage(1f - attackPayload.Context.User.Attributes[GameAttributes.Damage_Done_Reduction_Percent], "Damage done reduction", kind: "Mitigation");
 			ScaleDamage(1f + Context.User.Attributes[GameAttributes.Power_Damage_Percent_Bonus, attackPayload.Context.PowerSNO], "Skill damage bonus", MeterProtocol.Additive);
 			var damageOwner = (Context.User as Minion)?.Master ?? Context.User;
@@ -278,18 +263,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						switch (plr.Toon.Class)
 						{
 							case ToonClass.WitchDoctor:
-								if (plr.SkillSet.HasPassive(217826) && ElementDamages.ContainsKey(DamageType.Poison) && ElementDamages[DamageType.Poison] > 0f) //BadMedicine (wd)
+								if (plr.SkillSet.HasPassive(217826) && ElementDamages.ContainsKey(DamageType.Poison) && ElementDamages[DamageType.Poison] > 0f)
 									plr.World.BuffManager.AddBuff(Context.User, Target, new DamageReduceDebuff(0.2f, TickTimer.WaitSeconds(plr.World.Game, 3f)));
 
-								if (plr.SkillSet.HasPassive(208628)) 
+								if (plr.SkillSet.HasPassive(208628))
 									TotalDamage *= 1.2f;
 
 								if (plr.SkillSet.HasPassive(209041) &&
 									(
 									attackPayload.Context.PowerSNO == 103181 ||
-									attackPayload.Context.PowerSNO == 67567 || 
+									attackPayload.Context.PowerSNO == 67567 ||
 									attackPayload.Context.PowerSNO == 106465
-									)) 
+									))
 									plr.World.BuffManager.AddBuff(plr, plr, new VisionQuestBuff());
 
 								if (FastRandom.Instance.NextDouble() < Context.GetProcCoefficient())
@@ -310,14 +295,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								break;
 							case ToonClass.DemonHunter:
 								if (plr.SkillSet.HasPassive(164363))
-									if (plr.GetObjectsInRange<Monster>(10f).Count == 0) 
+									if (plr.GetObjectsInRange<Monster>(10f).Count == 0)
 										TotalDamage *= 1.2f;
 
-								if (plr.SkillSet.HasPassive(352920)) 
+								if (plr.SkillSet.HasPassive(352920))
 									if (Target.Attributes[GameAttributes.Hitpoints_Cur] > (Target.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.75f))
 										TotalDamage *= 1.4f;
 
-								if (plr.SkillSet.HasPassive(218350) && criticalHit) 
+								if (plr.SkillSet.HasPassive(218350) && criticalHit)
 									if (FastRandom.Instance.NextDouble() < Context.GetProcCoefficient())
 										plr.GenerateSecondaryResource(1f);
 
@@ -327,7 +312,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								if (plr.SkillSet.HasPassive(155725))
 									plr.World.BuffManager.AddBuff(plr, plr, new SpeedBuff(0.2f, TickTimer.WaitSeconds(plr.World.Game, 2f)));
 
-								if (plr.SkillSet.HasPassive(211225) && plr.World.BuffManager.GetFirstBuff<ThrillOfTheHuntCooldownBuff>(plr) == null) //ThrillOfTheHunt (DH)
+								if (plr.SkillSet.HasPassive(211225) && plr.World.BuffManager.GetFirstBuff<ThrillOfTheHuntCooldownBuff>(plr) == null)
 								{
 									if (!plr.World.BuffManager.HasBuff<DebuffStunned>(Target))
 										plr.World.BuffManager.AddBuff(plr, Target, new DebuffStunned(TickTimer.WaitSeconds(plr.World.Game, 3f)));
@@ -345,74 +330,74 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								}
 								break;
 							case ToonClass.Wizard:
-								if (plr.SkillSet.HasPassive(208477) && ElementDamages.ContainsKey(DamageType.Arcane) && ElementDamages[DamageType.Arcane] > 0f) //TemporalFlux (wizard)
+								if (plr.SkillSet.HasPassive(208477) && ElementDamages.ContainsKey(DamageType.Arcane) && ElementDamages[DamageType.Arcane] > 0f)
 									if (!plr.World.BuffManager.HasBuff<DebuffSlowed>(Target))
 										plr.World.BuffManager.AddBuff(Context.User, Target, new DebuffSlowed(0.8f, TickTimer.WaitSeconds(plr.World.Game, 2f)));
 
-								if (plr.SkillSet.HasPassive(226348) && ElementDamages.ContainsKey(DamageType.Lightning) && ElementDamages[DamageType.Lightning] > 0f) //Paralysis (wizard)
+								if (plr.SkillSet.HasPassive(226348) && ElementDamages.ContainsKey(DamageType.Lightning) && ElementDamages[DamageType.Lightning] > 0f)
 									if (AutomaticHitEffects && !plr.World.BuffManager.HasBuff<DebuffStunned>(Target))
 										if (FastRandom.Instance.NextDouble() < 0.15f * Context.GetProcCoefficient())
 											plr.World.BuffManager.AddBuff(Context.User, Target, new DebuffStunned(TickTimer.WaitSeconds(plr.World.Game, 1.5f)));
 
-								if (plr.SkillSet.HasPassive(218044) && ElementDamages.ContainsKey(DamageType.Fire) && ElementDamages[DamageType.Fire] > 0f) //Conflagration (wizard)
+								if (plr.SkillSet.HasPassive(218044) && ElementDamages.ContainsKey(DamageType.Fire) && ElementDamages[DamageType.Fire] > 0f)
 									plr.World.BuffManager.AddBuff(Context.User, Target, new ArmorReduceDebuff(0.1f, TickTimer.WaitSeconds(plr.World.Game, 3f)));
 
-								if (plr.SkillSet.HasPassive(226301)) //ColdBlooded (Wizard)
+								if (plr.SkillSet.HasPassive(226301))
 									if (Target.Attributes[GameAttributes.Frozen] || Target.Attributes[GameAttributes.Chilled])
 										ScaleDamage(1.1f, "Cold Blooded", MeterProtocol.Additive);
 
-								if (plr.SkillSet.HasPassive(208471)) //GlassCannon (Wizard)
+								if (plr.SkillSet.HasPassive(208471))
 									ScaleDamage(1.15f, "Glass Cannon", MeterProtocol.Additive);
 
-								if (Target.World.BuffManager.HasBuff<EnergyTwister.GaleForceDebuff>(Target))      //Wizard -> Gale Force
+								if (Target.World.BuffManager.HasBuff<EnergyTwister.GaleForceDebuff>(Target))
 									if (DominantDamageType == DamageType.Fire)
 										ScaleDamage(1f + Target.World.BuffManager.GetFirstBuff<EnergyTwister.GaleForceDebuff>(Target).Percentage, "Gale Force", MeterProtocol.Additive);
 
-								if (Target.World.BuffManager.HasBuff<WizardWaveOfForce.StaticPulseDebuff>(Target))        //Wizard -> Static Pulse
+								if (Target.World.BuffManager.HasBuff<WizardWaveOfForce.StaticPulseDebuff>(Target))
 									if (DominantDamageType == DamageType.Lightning)
 										ScaleDamage(1f + Target.World.BuffManager.GetFirstBuff<WizardWaveOfForce.StaticPulseDebuff>(Target).Percentage, "Static Pulse");
 
-								if (Target.World.BuffManager.HasBuff<WizardRayOfFrost.SnowBlastDebuff>(Target))       //Wizard -> Snow Blast
+								if (Target.World.BuffManager.HasBuff<WizardRayOfFrost.SnowBlastDebuff>(Target))
 									if (DominantDamageType == DamageType.Cold)
 										ScaleDamage(1f + Target.World.BuffManager.GetFirstBuff<WizardRayOfFrost.SnowBlastDebuff>(Target).Percentage, "Snow Blast", MeterProtocol.Additive);
 
-								if (Target.World.BuffManager.HasBuff<WizardDisintegrate.IntensifyDebuff>(Target))     //Wizard -> Intensify
+								if (Target.World.BuffManager.HasBuff<WizardDisintegrate.IntensifyDebuff>(Target))
 									if (DominantDamageType == DamageType.Arcane)
 										ScaleDamage(1f + Target.World.BuffManager.GetFirstBuff<WizardDisintegrate.IntensifyDebuff>(Target).Percentage, "Intensify", MeterProtocol.Additive);
 
-								if (plr.World.BuffManager.HasBuff<WizardSpectralBlade.FlameBuff>(plr))      //Wizard -> Flame Blades
+								if (plr.World.BuffManager.HasBuff<WizardSpectralBlade.FlameBuff>(plr))
 									if (DominantDamageType == DamageType.Fire)
 										ScaleDamage(1f + plr.World.BuffManager.GetFirstBuff<WizardSpectralBlade.FlameBuff>(plr).StackCount * 0.01f, "Flame Blades", MeterProtocol.Elemental);
 
-								if (plr.World.BuffManager.HasBuff<ArcaneOrb.OrbShockBuff>(plr))     //Wizard -> Spark
+								if (plr.World.BuffManager.HasBuff<ArcaneOrb.OrbShockBuff>(plr))
 									if (DominantDamageType == DamageType.Lightning)
 										ScaleDamage(1f + plr.World.BuffManager.GetFirstBuff<ArcaneOrb.OrbShockBuff>(plr).StackCount * 0.02f, "Spark", MeterProtocol.Independent);
 
-								if (plr.World.BuffManager.HasBuff<WizardWaveOfForce.AttuneBuff>(plr))       //Wizard -> Arcane Attunement
+								if (plr.World.BuffManager.HasBuff<WizardWaveOfForce.AttuneBuff>(plr))
 									if (DominantDamageType == DamageType.Arcane)
 										ScaleDamage(1f + plr.World.BuffManager.GetFirstBuff<WizardWaveOfForce.AttuneBuff>(plr).StackCount * 0.04f, "Arcane Attunement", MeterProtocol.Independent);
 
-								if (plr.World.BuffManager.HasBuff<WizardBlackHole.ColdBuff>(plr))       //Wizard -> Absolute Zero
+								if (plr.World.BuffManager.HasBuff<WizardBlackHole.ColdBuff>(plr))
 									if (DominantDamageType == DamageType.Cold)
 										ScaleDamage(1f + plr.World.BuffManager.GetFirstBuff<WizardBlackHole.ColdBuff>(plr).StackCount * 0.03f, "Absolute Zero", MeterProtocol.Elemental);
 
-								if (plr.World.BuffManager.HasBuff<WizardBlackHole.DamageBuff>(plr))     //Wizard -> SpellSteal
+								if (plr.World.BuffManager.HasBuff<WizardBlackHole.DamageBuff>(plr))
 									ScaleDamage(1f + plr.World.BuffManager.GetFirstBuff<WizardBlackHole.DamageBuff>(plr).StackCount * 0.03f, "Spellsteal", MeterProtocol.Additive);
 
-								if (plr.World.BuffManager.HasBuff<DynamoBuff>(plr))     //Wizard -> Arcane Dynamo
+								if (plr.World.BuffManager.HasBuff<DynamoBuff>(plr))
 									if (plr.World.BuffManager.GetFirstBuff<DynamoBuff>(plr).StackCount >= 5)
 										if (Context.PowerSNO != 0x00007818 && Context.PowerSNO != 0x0000783F &&
-											Context.PowerSNO != 0x0001177C && Context.PowerSNO != 0x000006E5) //non-signature
+											Context.PowerSNO != 0x0001177C && Context.PowerSNO != 0x000006E5)
 										{
 											ScaleDamage(1.6f, "Arcane Dynamo");
 											plr.World.BuffManager.RemoveBuffs(plr, 208823);
 										}
 
-								if (plr.SkillSet.HasPassive(341540)) //Audacity (Wiz)
+								if (plr.SkillSet.HasPassive(341540))
 									if (PowerMath.Distance2D(plr.Position, Target.Position) <= 15f)
-										ScaleDamage(1.3f, "Audacity", MeterProtocol.Independent, "Target within 15 yards"); // Installed SF0 = 0.3.
+										ScaleDamage(1.3f, "Audacity", MeterProtocol.Independent, "Target within 15 yards");
 
-								if (plr.SkillSet.HasPassive(342326)) //Elemental Exposure (Wiz)
+								if (plr.SkillSet.HasPassive(342326))
 								{
 									var dmgElement = (int)DominantDamageType.HitEffect;
 									if (dmgElement == 1 || dmgElement == 2 || dmgElement == 3 || dmgElement == 5)
@@ -434,53 +419,53 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								}
 								break;
 							case ToonClass.Monk:
-								if (plr.World.BuffManager.HasBuff<MysticAllyPassive.MysticAllyBuff>(plr))       //Monk -> Water Ally
+								if (plr.World.BuffManager.HasBuff<MysticAllyPassive.MysticAllyBuff>(plr))
 									if (plr.World.BuffManager.GetFirstBuff<MysticAllyPassive.MysticAllyBuff>(plr).WaterAlly)
 										if (!plr.World.BuffManager.HasBuff<DebuffSlowed>(Target))
 											plr.World.BuffManager.AddBuff(Context.User, Target, new DebuffSlowed(0.8f, TickTimer.WaitSeconds(plr.World.Game, 2f)));
 
-								if (Target.World.BuffManager.HasBuff<MantraOfConviction.ActiveDeBuff>(Target))        //Monk -> Mantra of Conviction Active effect
+								if (Target.World.BuffManager.HasBuff<MantraOfConviction.ActiveDeBuff>(Target))
 									TotalDamage *= (1f + (Target.World.BuffManager.GetFirstBuff<MantraOfConviction.ActiveDeBuff>(Target).RedAmount));
 
-								if (Target.World.BuffManager.HasBuff<MantraOfConvictionPassive.DeBuff>(Target))       //Monk -> Mantra of Conviction Passive effect
+								if (Target.World.BuffManager.HasBuff<MantraOfConvictionPassive.DeBuff>(Target))
 									TotalDamage *= (1f + (Target.World.BuffManager.GetFirstBuff<MantraOfConvictionPassive.DeBuff>(Target).RedAmount));
 
-								if (Target.World.BuffManager.HasBuff<InnerSanctuary.InnerDebuff>(Target))     //Monk -> Forbidden Palace
+								if (Target.World.BuffManager.HasBuff<InnerSanctuary.InnerDebuff>(Target))
 									TotalDamage *= (1f + (Target.World.BuffManager.GetFirstBuff<InnerSanctuary.InnerDebuff>(Target).DamagePercentage));
 
-								if (plr.SkillSet.HasPassive(211581)) //Resolve (Monk)
+								if (plr.SkillSet.HasPassive(211581))
 									if (!plr.World.BuffManager.HasBuff<DamageReduceDebuff>(Target))
 										plr.World.BuffManager.AddBuff(Context.User, Target, new DamageReduceDebuff(0.20f, TickTimer.WaitSeconds(plr.World.Game, 2.5f)));
 								break;
 							case ToonClass.Crusader:
-								if (plr.SkillSet.HasPassive(310804))        //Crusader -> HolyCause
+								if (plr.SkillSet.HasPassive(310804))
 									if (IsWeaponDamage)
 										if (DominantDamageType == DamageType.Holy)
 											plr.AddPercentageHP(1);
 
-								if (plr.SkillSet.HasPassive(348773))        //Crusader -> Blunt
-									if (attackPayload.Context.PowerSNO == 325216 || //Justice
-										attackPayload.Context.PowerSNO == 266766)   //Blessed Hammer
+								if (plr.SkillSet.HasPassive(348773))
+									if (attackPayload.Context.PowerSNO == 325216 ||
+										attackPayload.Context.PowerSNO == 266766)
 										TotalDamage *= 1.2f;
 
-								if (plr.SkillSet.HasPassive(348741))        //Crusader -> Lord Commander
-									if (attackPayload.Context.PowerSNO == 330729)       //Phalanx
+								if (plr.SkillSet.HasPassive(348741))
+									if (attackPayload.Context.PowerSNO == 330729)
 										TotalDamage *= 1.2f;
 
-								if (plr.World.BuffManager.HasBuff<CrusaderAkaratChampion.AkaratBuff>(plr))              //AkaratChampion -> Rally
+								if (plr.World.BuffManager.HasBuff<CrusaderAkaratChampion.AkaratBuff>(plr))
 									if (plr.World.BuffManager.GetFirstBuff<CrusaderAkaratChampion.AkaratBuff>(plr).CDRActive)
 										if (FastRandom.Instance.NextDouble() < 0.5f * Context.GetProcCoefficient())
 											foreach (var cooldownBuff in plr.World.BuffManager.GetBuffs<CooldownBuff>(plr))
-												if (cooldownBuff.TargetPowerSNO != 269032)         //do not CDR AkaratChampionBuff
+												if (cooldownBuff.TargetPowerSNO != 269032)
 													cooldownBuff.Reduce(60);
 								break;
 						}
-						
-						if (Target is Monster monster) 
+
+						if (Target is Monster monster)
 						{
 							ScaleDamage(1 + plr.Attributes[GameAttributes.Damage_Percent_Bonus_Vs_Monster_Type, monster.MonsterTypeValue], "Monster type bonus");
 
-							if (monster.Quality > 0) 
+							if (monster.Quality > 0)
 								ScaleDamage(1 + plr.Attributes[GameAttributes.Damage_Percent_Bonus_Vs_Elites], "Elite damage", "Elite damage");
 							ScaleDamage(AltarOfRites.DamageFactor(plr, monster is Boss || monster.Attributes[GameAttributes.Is_Loot_Run_Boss]), "Altar of Rites");
 
@@ -535,10 +520,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					break;
 			}
 
-
 			switch (Target)
 			{
-				//check for passives here (incoming damage)
 				case Player playerTarget:
 				{
 					if (!playerTarget.Attributes[GameAttributes.Cannot_Dodge] && FastRandom.Instance.NextDouble() < playerTarget.DodgeChance)
@@ -546,52 +529,49 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 					switch (playerTarget.Toon.Class)
 					{
-						//Monk defensive passives
 						case ToonClass.Monk:
 						{
-							TotalDamage *= 0.7f;       //Class damage reduction bonus
+							TotalDamage *= 0.7f;
 
-							if (playerTarget.World.BuffManager.HasBuff<TempestRush.TempestEffect>(playerTarget))      //Tempest rush -> Slipstream
+							if (playerTarget.World.BuffManager.HasBuff<TempestRush.TempestEffect>(playerTarget))
 								if (playerTarget.World.BuffManager.GetFirstBuff<TempestRush.TempestEffect>(playerTarget)._slipStream)
 									TotalDamage *= 0.8f;
 
-							if (playerTarget.World.BuffManager.HasBuff<Epiphany.EpiphanyBuff>(playerTarget))      //Epiphany -> Desert Shroud
+							if (playerTarget.World.BuffManager.HasBuff<Epiphany.EpiphanyBuff>(playerTarget))
 								if (playerTarget.World.BuffManager.GetFirstBuff<Epiphany.EpiphanyBuff>(playerTarget).DesertShroud)
 									TotalDamage *= 0.5f;
 
-							if (IsDodged)      //Mantra of Evasion -> Backlash
+							if (IsDodged)
 								if (playerTarget.World.BuffManager.HasBuff<MantraOfEvasionPassive.MantraOfEvasionBuff>(playerTarget))
 									if (playerTarget.World.BuffManager.GetFirstBuff<MantraOfEvasionPassive.MantraOfEvasionBuff>(playerTarget).Backlash)
 										playerTarget.World.BuffManager.GetFirstBuff<MantraOfEvasionPassive.MantraOfEvasionBuff>(playerTarget).BacklashTrigger = true;
 							break;
 						}
-						//Barb defensive passives
 						case ToonClass.Barbarian:
 						{
-							TotalDamage *= 0.7f;       //Class damage reduction bonus
+							TotalDamage *= 0.7f;
 
-							if (playerTarget.SkillSet.HasPassive(205491) && PowerMath.Distance2D(Context.User.Position, playerTarget.Position) > 6f) //Superstition (barbarian)
+							if (playerTarget.SkillSet.HasPassive(205491) && PowerMath.Distance2D(Context.User.Position, playerTarget.Position) > 6f)
 								if (FastRandom.Instance.NextDouble() < Context.GetProcCoefficient())
 									playerTarget.GeneratePrimaryResource(2f);
 
-							if (playerTarget.SkillSet.HasPassive(205398) && (playerTarget.Attributes[GameAttributes.Hitpoints_Cur] - TotalDamage) < (playerTarget.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.2f)) //Relentless (barbarian)
+							if (playerTarget.SkillSet.HasPassive(205398) && (playerTarget.Attributes[GameAttributes.Hitpoints_Cur] - TotalDamage) < (playerTarget.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.2f))
 								TotalDamage *= 0.5f;
 							break;
 						}
-						//Wizard defensive passives
 						case ToonClass.Wizard:
 						{
-							if (playerTarget.SkillSet.HasPassive(208471)) //GlassCannon (Wizard)
+							if (playerTarget.SkillSet.HasPassive(208471))
 								TotalDamage *= 1.1f;
 
-							if (playerTarget.SkillSet.HasPassive(208547) && TotalDamage > (playerTarget.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.15f)) //Illusionist (Wizard)
+							if (playerTarget.SkillSet.HasPassive(208547) && TotalDamage > (playerTarget.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.15f))
 							{
 								foreach (var cdBuff in playerTarget.World.BuffManager.GetBuffs<CooldownBuff>(playerTarget))
 									if (cdBuff.TargetPowerSNO == 1769 || cdBuff.TargetPowerSNO == 168344)
 										cdBuff.Remove();
 							}
 
-							if (playerTarget.SkillSet.HasPassive(208474) && (playerTarget.Attributes[GameAttributes.Hitpoints_Cur] - TotalDamage) <= 0) //UnstableAnomaly (wizard)
+							if (playerTarget.SkillSet.HasPassive(208474) && (playerTarget.Attributes[GameAttributes.Hitpoints_Cur] - TotalDamage) <= 0)
 							{
 								if (playerTarget.World.BuffManager.GetFirstBuff<UnstableAnomalyCooldownBuff>(playerTarget) == null)
 								{
@@ -607,30 +587,27 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 							break;
 						}
-						//Witch Doctor defensive passives
 						case ToonClass.WitchDoctor:
 						{
-							if (playerTarget.SkillSet.HasPassive(217968)) //JungleFortitude (WD)
+							if (playerTarget.SkillSet.HasPassive(217968))
 								TotalDamage *= 0.85f;
 							break;
 						}
-						//DH defensive passives				
 						case ToonClass.DemonHunter:
 						{
-							if (playerTarget.SkillSet.HasPassive(210801) && playerTarget.World.BuffManager.GetFirstBuff<BroodingCooldownBuff>(playerTarget) == null) //Brooding (DH)
+							if (playerTarget.SkillSet.HasPassive(210801) && playerTarget.World.BuffManager.GetFirstBuff<BroodingCooldownBuff>(playerTarget) == null)
 								playerTarget.World.BuffManager.AddBuff(playerTarget, playerTarget, new BroodingCooldownBuff());
 							break;
 						}
-						//Crusader defensive passives
 						case ToonClass.Crusader:
 						{
-							TotalDamage *= 0.7f;       //Class damage reduction bonus
+							TotalDamage *= 0.7f;
 
-							if (playerTarget.SkillSet.HasPassive(310626))        //Vigilant
+							if (playerTarget.SkillSet.HasPassive(310626))
 								if (DominantDamageType != DamageType.Physical)
 									TotalDamage *= 0.95f;
 
-							if (playerTarget.World.BuffManager.HasBuff<CrusaderAkaratChampion.AkaratBuff>(playerTarget))  //AkaratChampion resurrect once
+							if (playerTarget.World.BuffManager.HasBuff<CrusaderAkaratChampion.AkaratBuff>(playerTarget))
 								if (playerTarget.World.BuffManager.GetFirstBuff<CrusaderAkaratChampion.AkaratBuff>(playerTarget).resurrectActive)
 									if ((playerTarget.Attributes[GameAttributes.Hitpoints_Cur] - TotalDamage) <= 0)
 									{
@@ -638,7 +615,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 										playerTarget.AddPercentageHP(100);
 									}
 
-							if (playerTarget.World.BuffManager.HasBuff<CrusaderLawsOfJustice.LawsResBuff>(playerTarget))      //Protect the Innocent
+							if (playerTarget.World.BuffManager.HasBuff<CrusaderLawsOfJustice.LawsResBuff>(playerTarget))
 								if (!playerTarget.World.BuffManager.GetFirstBuff<CrusaderLawsOfJustice.LawsResBuff>(playerTarget).Primary)
 									if (playerTarget.World.BuffManager.GetFirstBuff<CrusaderLawsOfJustice.LawsResBuff>(playerTarget).Redirect)
 										TotalDamage *= 0.8f;
@@ -650,7 +627,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					TotalDamage *= 0.1f;
 					break;
 				}
-				//check for passives here (incoming damage, minions)
 				case Minion { Master: Player playerOwner }:
 				{
 					var plr = playerOwner;
@@ -660,10 +636,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 					TotalDamage *= ReductionFromArmor(masterArmor, attackLevel);
 
-					if (plr.SkillSet.HasPassive(217968)) //JungleFortitude (WD)
+					if (plr.SkillSet.HasPassive(217968))
 						TotalDamage *= 0.85f;
 
-					TotalDamage *= 0.1f; //hack for unkillable minions
+					TotalDamage *= 0.1f;
 					break;
 				}
 			}
@@ -708,7 +684,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					}, Target);
 				return;
 			}
-			if (new System.Diagnostics.StackTrace().FrameCount > 35) // some arbitrary limit
+			if (new System.Diagnostics.StackTrace().FrameCount > 35)
 			{
 				Logger.Error("StackOverflowException prevented!: {0}", System.Environment.StackTrace);
 				return;
@@ -736,7 +712,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 							plr.GrantAchievement(74987243307548);
 						}
 
-						else if (plr.Toon.Class == ToonClass.DemonHunter)    //Awareness
+						else if (plr.Toon.Class == ToonClass.DemonHunter)
 						{
 							plr.AddTimedAction(1f, _ => plr.World.BuffManager.RemoveBuffs(plr, 324770));
 							plr.AddTimedAction(2f, _ =>
@@ -766,7 +742,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						{
 							if (plr.BlocksInARow >= 5)
 								plr.GrantAchievement(74987243307048);
-							if (plr.SkillSet.HasPassive(340877)) //Sword and Board
+							if (plr.SkillSet.HasPassive(340877))
 								if (FastRandom.Instance.NextDouble() < 0.3f)
 									plr.GeneratePrimaryResource(6f);
 						}
@@ -794,7 +770,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (Context.User != null)
 				Target.World?.BuffManager?.SendTargetPayload(Context.User, this);
 
-			if (Target?.World == null) return;   //in case Target was killed in OnPayload
+			if (Target?.World == null) return;
 
 			if (Context.User is Player player)
 			{
@@ -819,9 +795,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (hireling.Attributes[GameAttributes.Hitpoints_On_Hit] > 0)
 					hireling.AddHP(hireling.Attributes[GameAttributes.Hitpoints_On_Hit]);
 			}
-			
-			// make player damage red, all other damage white
-			var type = Target is Player ? 
+
+			var type = Target is Player ?
 				IsCriticalHit ? FloatingNumberMessage.FloatType.RedCritical : FloatingNumberMessage.FloatType.Red :
 				IsCriticalHit ? FloatingNumberMessage.FloatType.Golden : FloatingNumberMessage.FloatType.White;
 			if (Target.World is { } world)
@@ -836,7 +811,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			if (AutomaticHitEffects)
 			{
-				// play override hit effect it power context has one
 				if (Context.EvalTag(PowerKeys.OverrideHitEffects) > 0)
 				{
 					int efg = Context.EvalTag(PowerKeys.HitEffect);
@@ -850,7 +824,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 				if (TotalDamage > 0f)
 				{
-					// play override hitsound if any, otherwise just default to playing metal weapon hit for now
 					int overridenSound = Context.EvalTag(PowerKeys.HitsoundOverride);
 					int hitSound = overridenSound != -1 ? overridenSound : 1;
 					if (hitSound > 0)
@@ -858,7 +831,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 			}
 
-			// update hp
 			float oldHp = Target.Attributes[GameAttributes.Hitpoints_Cur];
 			float newHp = Math.Max(oldHp - TotalDamage, 0f);
 			Target.Attributes[GameAttributes.Hitpoints_Cur] = newHp;
@@ -868,24 +840,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			Target.Attributes.BroadcastChangedIfRevealed();
 			GameSystem.SetDungeonRun.OnHit(this);
 
-			//thorns
-			//not working for some reason
-			/*
-			if (this.AutomaticHitEffects)
-				if (this.Target.Attributes[GameAttribute.Thorns_Fixed, 0] > 0 && PowerMath.Distance2D(this.Context.User.Position, this.Target.Position) < 12f)
-				{
-					//Logger.Debug("Thorns: user: {0}, Target: {1}, Damage: {2}", this.Context.User.NameSNOId, this.Target.NameSNOId, this.Target.Attributes[GameAttribute.Thorns_Fixed, 0]);
-					PowerContext ThornsContext = this.Context;
-					ThornsContext.User = this.Target;
-					AttackPayload attack = new AttackPayload(ThornsContext);
-					attack.SetSingleTarget(this.Context.User);
-					attack.AddDamage(this.Target.Attributes[GameAttribute.Thorns_Fixed, 0], 0f, DamageType.Physical);
-					attack.AutomaticHitEffects = false;		//no procs and self-procs from this
-					attack.Apply();
-				}
-			*/
-
-			// if hp=0 do death
 			if (newHp <= 0f)
 			{
 				var deathPayload = new DeathPayload(Context, DominantDamageType, Target, Target.HasLoot)
@@ -907,7 +861,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 			else if (AutomaticHitEffects && Target.World != null && Target is not Player)
 			{
-				// target didn't die, so play hit animation if the actor has one
 				if (Target.World.BuffManager.GetFirstBuff<KnockbackBuff>(Target) == null &&
 					Target.AnimationSet != null)
 				{
@@ -916,9 +869,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						var hitAni = (AnimationSno)Target.AnimationSet.TagMapAnimDefault[AnimationSetKeys.GetHit];
 						if (hitAni != AnimationSno._NONE)
 						{
-							// HACK: hardcoded animation speed/ticks, need to base those off hit recovery speed
 							Target.PlayAnimation(6, hitAni, 1.0f, 40);
-							// a stunned target is held still already, and its stun puts the speed back
 							if (!Target.Attributes[GameAttributes.Stunned])
 								Target.World.BuffManager.AddBuff(Context.User, Target,
 									new HitRecoveryDebuff(TickTimer.WaitSeconds(Target.World.Game, 0.3f)));

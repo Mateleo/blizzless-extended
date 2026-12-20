@@ -11,11 +11,9 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Trade;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Gold a vendor and a repair take match what the 2.8.0 client shows: an item sells for 4% of its value (75% of that
-/// when inferior, 125% when superior), buying it back costs the same,
-/// repairs cost (1 - durability) x value x 2% below item level 50, and the single-item repair slot works.
-/// </summary>
+// Gold a vendor and a repair take match what the 2.8.0 client shows: an item sells for 4% of its value (75% of that
+// when inferior, 125% when superior), buying it back costs the same,
+// repairs cost (1 - durability) x value x 2% below item level 50, and the single-item repair slot works.
 internal static class VendorChecks
 {
     static Item Weapon(Player player)
@@ -54,7 +52,7 @@ internal static class VendorChecks
         var item = Weapon(player);
         if (!Scenarios.Expect(item != null, "a one-handed weapon")) return false;
         int price = item.GetPrice(), sell = item.SellValue(), quality = item.Attributes[GameAttributes.Item_Quality_Level];
-        float factor = quality switch { 0 => 0.75f, 2 => 1.25f, _ => 1f }; // inferior, superior
+        float factor = quality switch { 0 => 0.75f, 2 => 1.25f, _ => 1f };
         int expectedSell = Math.Max(1, (int)Math.Floor((int)Math.Floor(price * 0.04f + 0.5f) * factor + 0.5f));
         var ok = Scenarios.Expect(sell == expectedSell, $"a quality {quality} item worth {price} sells for {expectedSell} ({sell})");
 
@@ -72,7 +70,6 @@ internal static class VendorChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => inv.GetBackPackItems().Contains(item), TimeSpan.FromSeconds(5)) && inv.GetGoldAmount() == gold - sell,
             $"buying it back costs the {sell} it sold for (gold {gold} -> {inv.GetGoldAmount()})");
 
-        // half durability, item level below 50: (1 - 0.5) x value x 0.02, rounded
         int max = item.Attributes[GameAttributes.Durability_Max];
         item.Attributes[GameAttributes.Durability_Cur] = max / 2 / 10 * 10;
         float fraction = (float)(max / 2 / 10) / (max / 10);
@@ -93,10 +90,6 @@ internal static class VendorChecks
         return ok;
     }
 
-    /// <summary>
-    /// Boss vote: a decline offers the players who accepted "Continue without ..."; Continue takes only them in,
-    /// a vote everyone declines closes, and one everyone accepts takes everyone in.
-    /// </summary>
     public static bool BossVote(Options o)
     {
         const int leoric = 159592;
@@ -117,7 +110,7 @@ internal static class VendorChecks
             "the player at the portal is asked to start the fight, the other to join it");
         var mark = yes.Client.MarkInbox();
         yes.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossStartAcceptMessage });
-        yes.Client.Send(new SimpleMessage(Opcodes.BossStartDeclinedMessage)); // the client sends this after an accept too
+        yes.Client.Send(new SimpleMessage(Opcodes.BossStartDeclinedMessage));
         no.Client.Send(new SimpleMessage(Opcodes.BossJoinDeclinedMessage));
         var mask = 1 << no.Player.PlayerIndex;
         var ok = Scenarios.Expect(s.WaitUntil(() => yes.Client.MessagesAfter(mark).OfType<IntDataMessage>()
@@ -128,7 +121,6 @@ internal static class VendorChecks
             $"Continue takes the accepting player to Leoric's crypt ({yes.Player.World?.SNO})");
         ok &= Scenarios.Expect(no.Player.World == start, $"the declining player stays ({no.Player.World?.SNO})");
 
-        // Decline in the start window (299) is an answer too, not a wait for the 60 s to run out.
         Offer();
         mark = no.Client.MarkInbox();
         no.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossJoinAcceptMessage });
@@ -146,7 +138,6 @@ internal static class VendorChecks
                 .Any(m => m.Id == (int)Opcodes.BossEncounterCanceledMessagge)).All(x => x), TimeSpan.FromSeconds(5)),
             "a vote everyone declines is cancelled for everyone");
 
-        // As the real client does: accept, then the window-closed message. Everyone accepting takes everyone in.
         Offer();
         foreach (var bot in s.Bots)
         {

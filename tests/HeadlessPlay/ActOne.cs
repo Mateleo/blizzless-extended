@@ -159,7 +159,7 @@ internal static class ActOne
             passed &= failure == null;
             var result = (failure ?? success).Replace('|', '/').Replace('\n', ' ');
             rows.Add($"| {step} | {bots} | {(failure == null ? "PASS" : "FAIL")} | {clock.Elapsed.TotalSeconds:0.0} | {result}; {BotLogTarget.WarningCount - mark} new warnings/errors |");
-            WriteReport(); // Keep completed checkpoints if the enclosing process reaches its timeout.
+            WriteReport();
             return failure == null;
         }
 
@@ -217,7 +217,6 @@ internal static class ActOne
             if (rumford == null || !CampaignNavigation.Approach(s, s.Bot0, rumford.Position, 8f))
                 return "Could not walk to the New Tristram gate from the checkpoint";
         }
-        // The crawler wave starts only once all six of the first wave are dead.
         return Fight(s, 42, null, true, TimeSpan.FromSeconds(75), false, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
     }
 

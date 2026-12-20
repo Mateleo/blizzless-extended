@@ -11,7 +11,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 	{
 
 		public SecondWave()
-			: base(4)   // 198199 // 80088  // 151102
+			: base(4)
 		{
 		}
 
@@ -19,7 +19,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		{
 			List<Actor> monsters = new List<Actor>() { };
 			if (world.Game.Players.Count == 0) return;
-			//Wave three: Skinnies + RumFord conversation #2 "They Keep Coming!".
 			StartConversation(world, 80088);
 			var wave2Actors = world.GetActorsInGroup("GizmoGroup2");
 			foreach (var actor in wave2Actors)
@@ -42,7 +41,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			});
 		}
 
-		//Launch Conversations.
 		private bool StartConversation(MapSystem.World world, Int32 conversationId)
 		{
 			foreach (var player in world.Players)

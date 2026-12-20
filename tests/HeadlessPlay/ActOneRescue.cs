@@ -11,7 +11,6 @@ internal static class ActOneRescue
     public const int Quest = 72095;
     const int OldTristramRuins = 101351;
     const int CathedralLevelOne = 19780;
-    // The entrance marker is below the collapsed floor, outside the connected walkable mesh.
     const float CathedralPortalApproach = 27.5f;
 
     public static string ReachRuins(Session s)
@@ -30,7 +29,6 @@ internal static class ActOneRescue
         return ExpectStep(s, 28);
     }
 
-    /// <summary>From the waypoint, through the gate Leah opened meanwhile.</summary>
     public static string ReachGate(Session s)
     {
         foreach (var bot in s.Bots)
@@ -98,7 +96,6 @@ internal static class ActOneRescue
     public static string TalkToLeah(Session s) =>
         ExpectStep(s, 45) ?? LeahRevealed(s) ?? ActOneStory.LeahFoughtAndWentToTheBook(s, _enteredCellar) ?? ActOneFallen.Talk(s, ActorSno._leah_adriacellar, 198588, 47, Quest, approachRadius: 8f);
 
-    // Leah steps out when Daltyn dies; a player who stands still must see her as well (#58).
     static string LeahRevealed(Session s)
     {
         foreach (var bot in s.Bots.Where(b => b.Player.World.SNO == WorldSno.trout_adriascellar))

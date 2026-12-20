@@ -11,10 +11,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     public class ACDTranslateFixedMessage : GameMessage
     {
         public int ActorId;
-        public Vector3D Velocity;       // Velocity in game units per game tick
+        public Vector3D Velocity;
         public int MoveFlags;
-        public int AnimationTag;        // Animation used during movement
-        public int /* sno */ SNOPowerPassability;
+        public int AnimationTag;
+        public int  SNOPowerPassability;
 
         public ACDTranslateFixedMessage() : base(Opcodes.ACDTranslateFixedMessage) { }
 
@@ -51,7 +51,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

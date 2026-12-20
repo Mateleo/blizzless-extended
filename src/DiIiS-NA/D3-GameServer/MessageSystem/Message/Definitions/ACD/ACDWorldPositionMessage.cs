@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     [Message(Opcodes.ACDWorldPositionMessage)]
     public class ACDWorldPositionMessage : GameMessage
     {
-        public uint ActorID; // Actor's DynamicID
+        public uint ActorID;
         public WorldLocationMessageData WorldLocation;
         public EnterKnownLookOverrides Field2;
 
@@ -49,7 +49,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

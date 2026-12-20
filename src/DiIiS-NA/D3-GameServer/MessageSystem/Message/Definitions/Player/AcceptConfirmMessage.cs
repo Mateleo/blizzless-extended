@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     [Message(Opcodes.AcceptConfirmMessage, Consumers.Player)]
     public class AcceptConfirmMessage : GameMessage
     {
-        public uint ActorID; // Actor's DynamicID
+        public uint ActorID;
         public AcceptConfirmMessage() : base((int)Opcodes.ConfirmMessage) { }
 
         public override void Parse(GameBitBuffer buffer)
@@ -34,5 +34,4 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
         }
     }
 }
-
 

@@ -170,7 +170,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 case EntityIdHelper.HighIdType.AccountId:
                 {
                     var gameAccount = AccountManager.GetAccountByPersistentID(request.EntityId.Low);
-                    // The client will probably make sure it doesn't unsubscribe to a null ID, but just to make sure..
                     if (gameAccount != null)
                     {
                         gameAccount.RemoveSubscriber((((HandlerController) controller).Client));
@@ -200,8 +199,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void Update(IRpcController controller, UpdateRequest request, Action<NoData> done)
         {
-            //4,1
-            //4,2
             switch (request.EntityId.GetHighIdType())
             {
                 case EntityIdHelper.HighIdType.AccountId:

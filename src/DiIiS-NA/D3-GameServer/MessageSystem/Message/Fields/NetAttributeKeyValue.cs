@@ -9,7 +9,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
     public class NetAttributeKeyValue
     {
         public int? KeyParam;
-        //public int Field1;
         public GameAttribute Attribute;
         public int Int;
         public float Float;
@@ -21,7 +20,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             {
                 KeyParam = buffer.ReadInt(20);
             }
-            int id = buffer.ReadInt(11);// & 0xFFF;
+            int id = buffer.ReadInt(11);
 
             Attribute = GameAttributes.Attributes[id];
         }
@@ -65,8 +64,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             switch (Attribute.EncodingType)
             {
                 case GameAttributeEncoding.Int:
-                    // Narrow Ints store their value pre-shifted by -min; a negative one (such as an unshifted
-                    // -1 "none") has no raw form and would reach the client out of range, so shift it here.
                     var raw = Attribute.BitCount < 32 && Int < 0 ? Int - Attribute.MinAttributeValue.Value : Int;
                     buffer.WriteInt(Attribute.BitCount, raw);
                     break;
@@ -118,7 +115,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

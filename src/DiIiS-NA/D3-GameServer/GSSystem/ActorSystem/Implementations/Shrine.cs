@@ -29,28 +29,28 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				World.BroadcastIfRevealed(plr => new ANNDataMessage(Opcodes.ShrineActivatedMessage) { ActorID = DynamicID(plr) }, this);
 				switch (SNO)
 				{
-					case ActorSno._shrine_global_blessed: //blessed
+					case ActorSno._shrine_global_blessed:
 						foreach (var plr in GetPlayersInRange(100f))
 						{
 							World.BuffManager.AddBuff(this, plr, new PowerSystem.Implementations.ShrineBlessedBuff(TickTimer.WaitSeconds(World.Game, 120.0f)));
 							plr.GrantCriteria(74987243307423);
 						}
 						break;
-					case ActorSno._shrine_global_enlightened: //enlightened
+					case ActorSno._shrine_global_enlightened:
 						foreach (var plr in GetPlayersInRange(100f))
 						{
 							World.BuffManager.AddBuff(this, plr, new PowerSystem.Implementations.ShrineEnlightenedBuff(TickTimer.WaitSeconds(World.Game, 120.0f)));
 							plr.GrantCriteria(74987243307424);
 						}
 						break;
-					case ActorSno._shrine_global_fortune: //fortune
+					case ActorSno._shrine_global_fortune:
 						foreach (var plr in GetPlayersInRange(100f))
 						{
 							World.BuffManager.AddBuff(this, plr, new PowerSystem.Implementations.ShrineFortuneBuff(TickTimer.WaitSeconds(World.Game, 120.0f)));
 							plr.GrantCriteria(74987243307425);
 						}
 						break;
-					case ActorSno._shrine_global_frenzied: //frenzied
+					case ActorSno._shrine_global_frenzied:
 						foreach (var plr in GetPlayersInRange(100f))
 						{
 							World.BuffManager.AddBuff(this, plr, new PowerSystem.Implementations.ShrineFrenziedBuff(TickTimer.WaitSeconds(World.Game, 120.0f)));
@@ -66,7 +66,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				}
 
 				Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
-				//this.Attributes[GameAttribute.Gizmo_Operator_ACDID] = unchecked((int)player.DynamicID);
 				Attributes[GameAttributes.Gizmo_State] = 1;
 				Attributes.BroadcastChangedIfRevealed();
 			}

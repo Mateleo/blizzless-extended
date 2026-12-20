@@ -7,7 +7,6 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 {
-	//{[Actor] [Type: Monster] SNOId:201426 GlobalId: 1015903034 Position: x:121.353 y:121.402 z:-0.107267 Name: ButcherLair_FloorPanel_MidMiddle_Base}
 	[HandledSNO(
 		ActorSno._butcherlair_floorpanel_lowerright_base,
 		ActorSno._butcherlair_floorpanel_upperright_base,

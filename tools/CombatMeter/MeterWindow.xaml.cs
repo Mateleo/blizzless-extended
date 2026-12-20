@@ -73,7 +73,7 @@ public partial class MeterWindow : Window
             {
                 using var pipe = new NamedPipeClientStream(".", MeterProtocol.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.ConnectAsync(1000, _stop.Token);
-                _history.Reset(); // An unobserved disconnect gap must not silently enter encounter totals.
+                _history.Reset();
                 using var reader = new StreamReader(pipe, leaveOpen: true);
                 using var writer = new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true };
                 while (!_stop.IsCancellationRequested)
@@ -221,7 +221,6 @@ public partial class MeterWindow : Window
 
     private async Task SmokeTest()
     {
-        // Exercises the real window and registered hotkey handler; no mock combat data is inserted.
         var fixture = _args.SkipWhile(a => a != "--fixture").Skip(1).FirstOrDefault();
         if (fixture != null)
         {

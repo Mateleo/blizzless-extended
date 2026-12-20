@@ -19,7 +19,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		protected void SetProjectile(PowerContext context, ActorSno actorSNO, Vector3D position, float speed = 1f, Action<Actor> OnCollision = null)
 		{
 			if (User is Monster monster)
-				// TODO: FIXME: Non-exist world id
 				if (monster.World.WorldSNO.Id is 1)
 						position.Z = monster.Position.Z;
 			projectile = new(context, actorSNO, position)
@@ -36,19 +35,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(30334)] // Monster_Ranged_Projectile.pow
+	[ImplementsPowerSNO(30334)]
 	public class MonsterRangedProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			var projectileId = ActorSno._d3arrow;//default
-			
+			var projectileId = ActorSno._d3arrow;
+
 			switch (User.SNO)
 			{
 				case ActorSno._fleshpitflyer_b: projectileId = ActorSno._skeletonmage_poison_projectile; break;
-				case ActorSno._demonflyer_c_bomber: projectileId = ActorSno._demonflyer_bomb_projectile; break;//demonFlyer_bomb_projectile
+				case ActorSno._demonflyer_c_bomber: projectileId = ActorSno._demonflyer_bomb_projectile; break;
 			}
-			//*/
 			SetProjectile(this, projectileId, User.Position, 1f, (hit) =>
 			{
 				WeaponDamage(hit, 1.00f, DamageType.Physical);
@@ -58,7 +56,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(30599)] // Weapon_Ranged_Projectile.pow
+	[ImplementsPowerSNO(30599)]
 	public class WeaponRangedProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -72,7 +70,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(466879)] // [466879] [Power] p6_Necro_Revive_skeletonMage_Projectile
+	[ImplementsPowerSNO(466879)]
 	public class Necro_Revive_skeletonMage_Projectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -86,7 +84,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(30474)] // Shield_Skeleton_Melee_Instant.pow
+	[ImplementsPowerSNO(30474)]
 	public class ShieldSkeletonMeleeInstant : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -96,7 +94,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(30258)] // graveRobber_Projectile.pow
+	[ImplementsPowerSNO(30258)]
 	public class GraveRobberProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -110,7 +108,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(30503)] // SkeletonSummoner_Projectile.pow
+	[ImplementsPowerSNO(30503)]
 	public class SkeletonSummonerProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -121,12 +119,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.00f, DamageType.Arcane);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(99077)] // Goatman_Shaman_Iceball.pow
+	[ImplementsPowerSNO(99077)]
 	public class ShamanIceBallProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -137,28 +135,27 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.5f, DamageType.Cold);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(77342)] // Goatman_Shaman_Lightningbolt.pow
+	[ImplementsPowerSNO(77342)]
 	public class ShamanLightningProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._skeletonmage_lightning_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				//hit.PlayEffectGroup(5378);
 				WeaponDamage(hit, 1f, DamageType.Lightning);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30252)] // Goatman_Moonclan_Ranged_Projectile.pow
+	[ImplementsPowerSNO(30252)]
 	public class GoatmanRangedProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -169,44 +166,42 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.5f, DamageType.Cold);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30252)] // FallenShaman_Projectile.pow
+	[ImplementsPowerSNO(30252)]
 	public class FallenShamanProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._fallenshaman_fireball_projectile, User.Position, 0.5f, (hit) =>
 			{
-				//hit.PlayEffectGroup(4101);
 				WeaponDamage(hit, 1f, DamageType.Fire);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(130798)] // DemonFlyer_Projectile.pow
+	[ImplementsPowerSNO(130798)]
 	public class DemonFlyerProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._demonflyer_fireball_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				//hit.PlayEffectGroup(160401);
 				WeaponDamage(hit, 1f, DamageType.Fire);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(120874)] // Succubus_bloodStar.pow
+	[ImplementsPowerSNO(120874)]
 	public class SuccubusProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -216,44 +211,42 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30449)] // SandWasp_Projectile.pow
+	[ImplementsPowerSNO(30449)]
 	public class SandWaspProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._sandwasp_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				//hit.PlayEffectGroup(5215);
 				WeaponDamage(hit, 1.2f, DamageType.Poison);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(135412)] // HoodedNightmare_LightningOfUnlife.pow
+	[ImplementsPowerSNO(135412)]
 	public class HoodedNightmareLightningOfUnlife : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._hoodednightmare_lighting_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				//hit.PlayEffectGroup(158300);
 				WeaponDamage(hit, 1f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(159004)] // GoatMutant_Ranged_Projectile.pow
+	[ImplementsPowerSNO(159004)]
 	public class GoatMutantRangedProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -263,28 +256,27 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(157947)] // GoatMutantShamanBlast.pow
+	[ImplementsPowerSNO(157947)]
 	public class GoatMutantShamanBlast : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._goatmutant_shaman_blast_projectile, User.Position, 0.5f, (hit) =>
 			{
-				//hit.PlayEffectGroup(176534);
 				WeaponDamage(hit, 1f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30570)] // TriuneSummoner_Projectile.pow
+	[ImplementsPowerSNO(30570)]
 	public class TriuneSummonerProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -294,44 +286,42 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Fire);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30500)] // skeletonMage_Lightning_pierce.pow
+	[ImplementsPowerSNO(30500)]
 	public class SkeletonMageLightningpierce : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._skeletonmage_lightning_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				//hit.PlayEffectGroup(5378);
 				WeaponDamage(hit, 1f, DamageType.Lightning);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30497)] // skeletonMage_Cold_projectile.pow
+	[ImplementsPowerSNO(30497)]
 	public class SkeletonMageColdprojectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._skeletonmage_cold_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				//hit.PlayEffectGroup(5369);
 				WeaponDamage(hit, 0.5f, DamageType.Cold);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30499)] // skeletonMage_Fire_projectile.pow
+	[ImplementsPowerSNO(30499)]
 	public class SkeletonMageFireprojectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -345,72 +335,64 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 			}
 			SetProjectile(this, proj, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				//hit.PlayEffectGroup(5373);
 				WeaponDamage(hit, dmg, DamageType.Fire);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30502)] // skeletonMage_Poison_pierce.pow
+	[ImplementsPowerSNO(30502)]
 	public class SkeletonMagePoisonpierce : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._skeletonmage_poison_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				//hit.PlayEffectGroup(5384);
 				WeaponDamage(hit, 1.5f, DamageType.Poison);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30509)] // SnakemanCaster_ElectricBurst.pow
+	[ImplementsPowerSNO(30509)]
 	public class SnakemanCasterElectricBurst : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._skeletonmage_lightning_projectile, User.Position, 0.7f, (hit) =>
 			{
-				//hit.PlayEffectGroup(5384);
 				WeaponDamage(hit, 0.5f, DamageType.Lightning);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(129661)] // DemonHunter_Sentry_TurretAttack.pow
+	[ImplementsPowerSNO(129661)]
 	public class TurretAttackProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._dh_sentry_arrow, User.Position, 0.5f, (hit) =>
 			{
-				//hit.PlayEffectGroup(150040);
 				WeaponDamage(hit, ScriptFormula(1), DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30001)] // AI_RunAway.pow
+	[ImplementsPowerSNO(30001)]
 	public class RunAway : ActionTimedSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			/*var _destination = PowerContext.RandomDirection(User.Position, 10f, 20f);
-			var moveBuff = new MoverBuff(MovementHelpers.GetCorrectPosition(User.Position, _destination, User.World));
-			AddBuff(User, moveBuff);
-			yield return moveBuff.Timeout;*/
 
 			yield break;
 		}
@@ -472,7 +454,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(105371)] // TreasureGoblin_Escape.pow
+	[ImplementsPowerSNO(105371)]
 	public class TreasureGoblinEscape : ActionTimedSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -548,7 +530,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(1729)] // AI_Wander.pow
+	[ImplementsPowerSNO(1729)]
 	public class Wander : ActionTimedSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -619,7 +601,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(152540)] // Unique_Monster_Generic_Projectile.pow
+	[ImplementsPowerSNO(152540)]
 	public class UniqueMonsterGenericProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -630,19 +612,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 2.00f, DamageType.Arcane);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f; //adjust height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(107729)] // QuillDemon_Projectile.pow
+	[ImplementsPowerSNO(107729)]
 	public class QuillDemonProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._quilldemonhorn_projectile, User.Position, 1f, (hit) =>
 			{
-				// Looking at the tagmaps for 107729, the damage should probably be more accurately calculated, but this will have to do for now.
 				WeaponDamage(hit, 1.00f, DamageType.Physical);
 				projectile.Destroy();
 			});
@@ -651,7 +632,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		}
 	}
 
-	[ImplementsPowerSNO(110518)] // ZombieFemale_Projectile.pow
+	[ImplementsPowerSNO(110518)]
 	public class WretchedMotherProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -662,39 +643,37 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.00f, DamageType.Poison);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;  // fix height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(99902)] // Scoundrel_Ranged_Projectile.pow
+	[ImplementsPowerSNO(99902)]
 	public class ScoundrelRangedProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._dh_bonearrow_projectile, User.Position, 1.00f, (hit) =>
 			{
-				//hit.PlayEffectGroup(142812);
 				WeaponDamage(hit, 1.00f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;  // fix height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
 
-	[ImplementsPowerSNO(30273)] // HirelingMage_MagicMissile.pow
+	[ImplementsPowerSNO(30273)]
 	public class EnchantressMagicMissile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			SetProjectile(this, ActorSno._g_magicprojectile, User.Position, 1.00f, (hit) =>
 			{
-				//hit.PlayEffectGroup(142812);
 				WeaponDamage(hit, 1.00f, DamageType.Arcane);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;  // fix height
+			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}

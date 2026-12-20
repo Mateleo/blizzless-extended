@@ -22,7 +22,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		}
 
 		public HitEffectType HitEffect;
-		public int AttributeKey;  // GameAttributeMap key for a given damage type
+		public int AttributeKey;
 		public TagKeyInt DeathAnimationTag;
 
 		public static readonly DamageType Physical = new DamageType

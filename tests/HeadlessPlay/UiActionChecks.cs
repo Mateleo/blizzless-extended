@@ -20,11 +20,9 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Client actions that had no server handler, or a wrong one (see docs/client-message-coverage.md), each sent the
-/// way the 2.8.0 client sends it: the potion button, dragging a skill onto another button, a paragon tab's Reset,
-/// cancelling a looping cast, cosmetics on and off, and the armory's loadouts.
-/// </summary>
+// Client actions that had no server handler, or a wrong one (see docs/client-message-coverage.md), each sent the
+// way the 2.8.0 client sends it: the potion button, dragging a skill onto another button, a paragon tab's Reset,
+// cancelling a looping cast, cosmetics on and off, and the armory's loadouts.
 internal static class UiActionChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
@@ -55,7 +53,6 @@ internal static class UiActionChecks
         return ok;
     }
 
-    /// <summary>An artisan menu's Identify All (374) identifies every unidentified item in the backpack after the cast (#183).</summary>
     static bool IdentifyAll(Session s)
     {
         var bot = s.Bot0;
@@ -71,8 +68,6 @@ internal static class UiActionChecks
         }
         if (!Scenarios.Expect(items.Count == 3 && items.All(i => i.Unidentified), $"three unidentified legendaries in the backpack ({items.Count})")) return false;
         foreach (var item in items) Reveal(s, player, item);
-        // The client sends 374 only from an NPC menu's Identify All option, which the artisans offer while there is
-        // something to identify.
         var artisan = player.World.Actors.Values.OfType<Artisan>().FirstOrDefault();
         if (!Scenarios.Expect(artisan != null, "an artisan in town")) return false;
         player.Teleport(artisan.Position);
@@ -95,7 +90,6 @@ internal static class UiActionChecks
         return ok;
     }
 
-    /// <summary>The Mystic's dye list asks which dyes are unlocked (357); the answer (358) lists every dye (#183).</summary>
     static bool UnlockedDyes(Session s)
     {
         var bot = s.Bot0;
@@ -110,10 +104,6 @@ internal static class UiActionChecks
             $"with every dye ({gbids.Count} of {dyes.Count}, e.g. {string.Join(", ", gbids.Take(3).Select(g => ItemGenerator.GetItemDefinition(g)?.Name))})");
     }
 
-    /// <summary>
-    /// Dropping part of a stack (99: the item's ANN and an amount): that many land on the ground, the rest stays in the
-    /// backpack and is saved; dropping the whole remainder takes the stack out of the backpack (#183).
-    /// </summary>
     static bool DropStackPortion(Session s)
     {
         var bot = s.Bot0;
@@ -139,7 +129,6 @@ internal static class UiActionChecks
         return ok;
     }
 
-    /// <summary>Dragging a potion onto the potion button (119: its ANN and GBID) keeps it there across games.</summary>
     static bool Potion(Session s)
     {
         var bot = s.Bot0;
@@ -158,7 +147,6 @@ internal static class UiActionChecks
         ok &= Scenarios.Expect(savedData.HotBarButton is { } button && button.ItemGBId == definition.Hash && button.ItemAnn == (int)ann,
             $"the hero's saved data shows it on the potion button ({savedData.HotBarButton.ItemGBId})");
 
-        // A potion the hero doesn't carry is refused.
         bot.Client.Send(new ChangeUsableItemMessage { Id = (int)Opcodes.ChangeUsableItemMessage, ItemID = ann, Field1 = bottomless });
         Thread.Sleep(500);
         ok &= Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID == definition.Hash,
@@ -188,7 +176,6 @@ internal static class UiActionChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => DBSessions.SessionQuerySingle<DBInventory>(i => i.Id == other.DBInventory.Id)?.EquipmentSlot == Inventory.PotionButtonSlot, Wait),
             "and it is saved in slot 17");
 
-        // Another potion on the button sends the first back to the bag; dragging it off leaves the bottomless one.
         var firstOnButton = player.Inventory.GetBackPackItems().First(i => i.GBHandle.GBID == definition.Hash);
         bot.Client.Send(new InventoryRequestMoveMessage
         {
@@ -209,7 +196,6 @@ internal static class UiActionChecks
             $"dragging it off the button puts it in the bag and the button back to the bottomless potion ({player.Toon.DbActiveSkills.PotionGBID})");
     }
 
-    /// <summary>Skills panel: dragging skill 0 onto button 1 (542) swaps them, runes included, and saves it.</summary>
     static bool SwapSkills(Session s)
     {
         var player = s.Bot0.Player;
@@ -241,15 +227,14 @@ internal static class UiActionChecks
             "picking it back for button 0 restores the buttons");
     }
 
-    /// <summary>Paragon panel -> Reset (461) refunds only the tab it is sent for.</summary>
     static bool ParagonReset(Session s)
     {
         var player = s.Bot0.Player;
         var field = typeof(Player).GetField("ParagonBonuses", BindingFlags.NonPublic | BindingFlags.Instance)!;
         var bonuses = (ushort[])field.GetValue(player)!;
-        bonuses[0] = 5;  // Core
-        bonuses[4] = 7;  // Offense
-        bonuses[8] = 3;  // Defense
+        bonuses[0] = 5;
+        bonuses[4] = 7;
+        bonuses[8] = 3;
         s.Bot0.Client.Send(new ResetParagonPointsMessage { Field0 = 1 });
         var id = player.Toon.PersistentID;
         var ok = Scenarios.Expect(s.WaitUntil(() => bonuses[4] == 0, Wait) && bonuses[0] == 5 && bonuses[8] == 3,
@@ -259,7 +244,6 @@ internal static class UiActionChecks
             $"and the hero's saved points match ({(saved == null ? "none" : string.Join(",", saved.Take(12)))})");
     }
 
-    /// <summary>Clicking away during a looping cast (89, e.g. the town portal) stops it: the cast's result never runs.</summary>
     static bool CancelLoopingCast(Session s)
     {
         var player = s.Bot0.Player;
@@ -271,7 +255,6 @@ internal static class UiActionChecks
         return ok & Scenarios.Expect(!finished, "and its result never runs");
     }
 
-    /// <summary>Appearance: wings, pennant, pet and frame (518, the cosmetic's GBID), then off again (519, the slot).</summary>
     static bool Cosmetics(Session s)
     {
         var bot = s.Bot0;
@@ -280,13 +263,10 @@ internal static class UiActionChecks
         var ok = true;
         int[] Saved() { var t = DBSessions.SessionGet<DBToon>(id); return new[] { t.Cosmetic1, t.Cosmetic2, t.Cosmetic3, t.Cosmetic4 }; }
 
-        // Real client: in a game, Appearance / the Collection listed nothing until the game sent the collection.
         var owned = bot.Client.Inbox.OfType<GenericBlobMessage>().Where(m => m.Id == (int)Opcodes.CosmeticItemsBlobMessage)
             .Select(m => D3.CosmeticItems.CosmeticItems.ParseFrom(m.Data).CosmeticItems_Count).FirstOrDefault();
         ok &= Scenarios.Expect(owned > 0, $"joining sends the cosmetics the hero can wear ({owned})");
 
-        // Real client: the HUD portrait drew the frame GBID sent as snoActorPortrait as its face (a barrel), and took
-        // the frame only from the player's trickle (gbidPortraitFrame, -1 when omitted).
         bool FrameTrickle(GameMessage mark, int frame) => bot.Client.MessagesAfter(mark).OfType<TrickleMessage>()
             .Any(m => m.PlayerIndex == player.PlayerIndex && m.gbidPortraitFrame == frame);
         var initialFrame = Saved()[3];
@@ -310,7 +290,6 @@ internal static class UiActionChecks
                 $"slot {slot}: the hero's battle.net appearance shows it");
             if (slot == 3)
             {
-                // The client draws no pet from the visual inventory: the server's pet actor follows the hero.
                 var petActor = (int)Player.CosmeticPetActor(gbid);
                 ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>()
                         .Any(m => m.ActorSNOId == petActor && m.WorldLocation?.Scale > 0), Wait) && CosmeticPets(player).Count() == 1,
@@ -318,7 +297,6 @@ internal static class UiActionChecks
             }
             if (slot >= 3)
             {
-                // Real client: the frame and the pet are ints there; sent as floats it drew the default frame.
                 var attribute = slot == 3 ? GameAttributes.Current_Cosmetic_Pet : GameAttributes.Cosmetic_Portrait_Frame;
                 ok &= Scenarios.Expect(attribute.EncodingType == GameAttributeEncoding.Int && s.WaitUntil(() => PlayerAttribute(bot, mark, attribute, gbid), Wait),
                     $"slot {slot}: the hero's {attribute.Name} is sent as the int {gbid}");
@@ -344,7 +322,6 @@ internal static class UiActionChecks
     static IEnumerable<CosmeticPet> CosmeticPets(Player player) =>
         player.Followers.Keys.Select(player.World.GetActorByGlobalId).OfType<CosmeticPet>();
 
-    /// <summary>Whether the bot was told, after <paramref name="mark"/>, that its hero's <paramref name="attribute"/> is <paramref name="value"/>.</summary>
     static bool PlayerAttribute(Bot bot, GameMessage mark, GameAttribute attribute, int value)
     {
         var id = bot.Player.DynamicID(bot.Player);
@@ -356,11 +333,6 @@ internal static class UiActionChecks
         }).Any(kv => kv.Attribute == attribute && kv.Int == value);
     }
 
-    /// <summary>
-    /// The armory: Save the current gear, skills and passives (531), Rename (535), change the tab icon (534), Equip
-    /// (530) after changing gear and skills, Clear (532), each saved on the hero and answered with the loadout (537),
-    /// the tab icon of an empty one (539) or the equip result (541).
-    /// </summary>
     public static bool Armory(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"arm{Guid.NewGuid():N}"), act: 3000);
@@ -387,7 +359,6 @@ internal static class UiActionChecks
         var skills = player.SkillSet.ActiveSkills;
         var skill0 = skills[0].snoSkill;
 
-        // The bottomless health potion is a backpack item (a monster drops it once to a hero without one).
         var bottomless = StringHashHelper.HashItemName("HealthPotionBottomless");
         var bottomlessItem = inv.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == bottomless);
         if (bottomlessItem == null)
@@ -397,7 +368,6 @@ internal static class UiActionChecks
         }
         var bottomlessAnn = (int)Reveal(s, player, bottomlessItem);
 
-        // Save
         var mark = bot.Client.MarkInbox();
         bot.Client.Send(new PlayerLoadoutSaveMessage { Id = (int)Opcodes.PlayerLoadoutSaveMessage, Field0 = 2, Name = "Alpha" });
         ok &= Scenarios.Expect(s.WaitUntil(() => SavedLoadout(2)?.Name == "Alpha", Wait), "Save stores loadout 2 \"Alpha\" on the hero");
@@ -419,15 +389,14 @@ internal static class UiActionChecks
                  data?.EqippedPotion.Field1 == bottomless && data.EqippedPotion.Field0 == bottomlessAnn && bottomlessAnn != -1),
             $"the loadout's potion is the hero's bottomless health potion (saved {saved?.EquippedPotion.ItemIdLow}/{saved?.EquippedPotion.GbidPotion}, " +
             $"sent ANN {data?.EqippedPotion.Field0:X}/{data?.EqippedPotion.Field1}, item ANN {bottomlessAnn:X})");
-        // and the potion button points at the same item, or the client lights Equip on a loadout that matches the hero
         var savedData = (PlayerSavedData)typeof(Player).GetMethod("GetSavedData", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(player, null)!;
         ok &= Scenarios.Expect(player.Toon.DbActiveSkills.PotionGBID != -1 ||
                 (savedData.HotBarButton.ItemAnn == bottomlessAnn && savedData.HotBarButton.ItemGBId == bottomless),
             $"the potion button is the same bottomless potion (ANN {savedData.HotBarButton.ItemAnn:X})");
 
         // Rename, tab icon. A name of 53 bytes or more fails the client's decode of the whole loadout (sent on every
-        // join), so a longer one (30 Cyrillic letters, 60 bytes) is cut to 52 bytes at a character boundary.
-        var longName = new string('Ж', 30);
+        // join), so a longer one (30 two-byte UTF-8 letters, 60 bytes) is cut to 52 bytes at a character boundary.
+        var longName = new string('\u00E9', 30);
         mark = bot.Client.MarkInbox();
         bot.Client.Send(new PlayerLoadoutSaveMessage { Id = (int)Opcodes.PlayerLoadoutRenameMessage, Field0 = 2, Name = longName });
         var renamed = bot.Client.WaitFor<PlayerLoadoutDataMessage>(m => bot.Client.MessagesAfter(mark).Contains(m) && m.LoadoutIndex == 2, Wait);
@@ -438,7 +407,6 @@ internal static class UiActionChecks
         bot.Client.Send(new PlayerLoadoutTabIconMessage(Opcodes.PlayerLoadoutTabIconMessage) { Field0 = 2, TabIcon = 7 });
         ok &= Scenarios.Expect(s.WaitUntil(() => SavedLoadout(2)?.TabIcon == 7, Wait), "the tab icon is saved");
 
-        // Change the weapon and skill 0, then Equip puts the loadout's back.
         var other = Enumerable.Range(0, 500).Select(_ => ItemGenerator.GenerateRandomEquip(player, 10, 3, 4, ownerClass: player.Toon.Class, canBeUnidentified: false))
             .FirstOrDefault(i => i != null && Item.IsWeapon(i.ItemType) && !Item.Is2H(i.ItemType) && !Item.IsOffhand(i.ItemType) &&
                 CanEquip(inv, i, EquipmentSlotId.Main_Hand));
@@ -466,7 +434,6 @@ internal static class UiActionChecks
         ok &= Scenarios.Expect(result != null && result.RemovedItemANNs.Contains((int)otherAnn),
             $"the equip result lists the weapon taken off ({(result == null ? "none" : string.Join(",", result.RemovedItemANNs.Select(a => a.ToString("X"))))})");
 
-        // Clear keeps the tab icon and tells the client the loadout is empty.
         mark = bot.Client.MarkInbox();
         bot.Client.Send(new IntDataMessage(Opcodes.PlayerLoadoutClearMessage) { Field0 = 2 });
         ok &= Scenarios.Expect(s.WaitUntil(() => SavedLoadout(2) is { HasName: false, TabIcon: 7 }, Wait), "Clear empties the loadout and keeps its icon");
@@ -474,7 +441,6 @@ internal static class UiActionChecks
                 m.Id == (int)Opcodes.PlayerLoadoutTabIconMessage1 && m.Field0 == 2 && m.TabIcon == 7, Wait) != null,
             "and the client is told the loadout is empty");
 
-        // An empty loadout equips nothing; the window-closed message is accepted.
         bot.Client.Send(new IntDataMessage(Opcodes.PlayerLoadoutEquipMessage) { Field0 = 2 });
         bot.Client.Send(new SimpleMessage(Opcodes.EquipmentManagerClosedMessage));
         Thread.Sleep(500);

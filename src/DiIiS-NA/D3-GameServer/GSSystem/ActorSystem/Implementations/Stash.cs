@@ -8,22 +8,21 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-	[HandledSNO(ActorSno._player_shared_stash /* Player_Shared_Stash.acr */)]
+	[HandledSNO(ActorSno._player_shared_stash )]
 	public sealed class Stash : Gizmo
 	{
 		public Stash(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
 			Attributes[GameAttributes.MinimapActive] = true;
-			//this.Attributes[GameAttribute.MinimapIconOverride] = 202226;
 		}
 
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			player.Inventory.StashRevealed = true;
-			player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.OpenSharedStashMessage) 
-			{ 
-				ActorID = DynamicID(player) 
+			player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.OpenSharedStashMessage)
+			{
+				ActorID = DynamicID(player)
 			});
 			if (!player.Inventory.StashLoaded)
 				player.Inventory.LoadStashFromDB();

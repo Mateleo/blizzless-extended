@@ -7,7 +7,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-	/// <summary>The Altar of Rites: a click opens its window, which the player must stay close to.</summary>
+	// The Altar of Rites: a click opens its window, which the player must stay close to.
 	[HandledSNO(ActorSno._p75_darkalchemy_gizmo_altar)]
 	public class DarkAlchemyAltar : Gizmo
 	{

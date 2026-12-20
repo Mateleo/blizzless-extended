@@ -19,8 +19,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
-		private uint LeahId = 0;
-
 		private uint LeahTempId = 0;
 
         public List<ActorSystem.Monster> Prisoners = new List<ActorSystem.Monster>() { };
@@ -78,7 +76,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             waves.Execute(world);
                     });
 
-
                 }
             });
 
@@ -88,10 +85,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 75,
                 OnAdvance = () =>
-                { //go and talk to Leah
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     StartConversation(world, 151102);
-                    
+
                     try
                     {
                         SetActorOperable(world, ActorSno._captainrumfoord, true);
@@ -115,7 +112,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 46,
                 OnAdvance = () =>
-                { //fighting zombies
+                {
                     var encounter = new LeahInn();
                     script = encounter;
 
@@ -135,7 +132,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 50,
                 OnAdvance = () =>
-                { //talk to Leah again
+                {
                     ListenConversation(151167, new Advance());
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
                     {
@@ -151,9 +148,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 60,
                 OnAdvance = () =>
-                { //go and talk to Rumford				
-                    //ListenProximity(3739, new LaunchConversation(198503));
-                    
+                {
+
                     ListenConversation(198503, new Advance());
                 }
             });
@@ -164,7 +160,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 27,
                 OnAdvance = () =>
-                { //kill wretched mother
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     Break(world, ActorSno._trout_wagon_barricade);
 
@@ -172,7 +168,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     {
                         if (sp.CurrentScene.SceneSNO.Id == 33348)
                             if (sp is ActorSystem.Spawner)
-                                //(sp as ActorSystem.Spawner).Spawn();
                                 world.SpawnMonster(ActorSno._zombieskinny_a, sp.Position);
                     }
 
@@ -187,7 +182,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 55,
                 OnAdvance = () =>
-                { //MOAR wretched mothers
+                {
                     StartConversation(Game.GetWorld(WorldSno.trout_town), 156223);
                     ListenKill(ActorSno._zombiefemale_unique_wretchedqueen, 1, new Advance());
                     ListenKillBonus(ActorSno._zombiefemale_a_tristramquest_unique, 3, new SideTarget());
@@ -201,7 +196,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 26,
                 Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
                 OnAdvance = () =>
-                { //return to New Tristram and talk to Rumford
+                {
                     DeactivateQuestMonsters(Game.GetWorld(WorldSno.trout_town), ActorSno._zombiefemale_a_tristramquest_unique);
                     ListenInteract(ActorSno._waypoint_oldtristram, 1, new CompleteObjective(0));
                     ListenConversation(198521, new Advance());
@@ -214,7 +209,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = -1,
                 OnAdvance = () =>
-                { //complete
+                {
                 }
             });
             #endregion
@@ -238,7 +233,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 28,
                 OnAdvance = () =>
-                { //use Tristram Portal
+                {
                     UnlockTeleport(1);
                     ListenTeleport(101351, new Advance());
                     BringLeahAlong();
@@ -251,7 +246,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 49,
                 OnAdvance = () =>
-                { //go to gates
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     ListenProximity(ActorSno._trout_oldtristram_exit_gate, new Advance());
                     BringLeahAlong();
@@ -261,7 +256,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         if (Game.CurrentQuest == 72095)
                             if (Game.CurrentStep == 28 || Game.CurrentStep == 7 || Game.CurrentStep == -1)
                                 ActiveArrow(world, ActorSno._trout_oldtristram_exit_gate);
-                      
+
                     });
                 }
             });
@@ -272,10 +267,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 39,
                 OnAdvance = () =>
-                { //go to Adria house
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     BringLeahAlong();
-                    // Leah opens the gate; on a quest resumed from here it is open already.
                     if (_gateScene is not { Finished: false } &&
                         world.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).Any(d => d.Visible && !d.isOpened))
                         Open(world, ActorSno._trout_oldtristram_exit_gate);
@@ -295,7 +289,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 41,
                 OnAdvance = () =>
-                { //inspect house
+                {
                     BringLeahAlong();
                     ListenProximity(ActorSno._g_portal_square_blue_cellar, new Advance());
 
@@ -308,7 +302,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 51,
                 OnAdvance = () =>
-                { //go to cave
+                {
                     BringLeahAlong();
                     ListenTeleport(62968, new Advance());
                     PrepareCellar();
@@ -326,7 +320,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 43,
                 OnAdvance = () =>
-                { //inspect cave
+                {
                     PrepareCellar();
                     ListenInteract(ActorSno._trout_oldtristram_adriacellar_cauldron, 1, new Advance());
                 }
@@ -338,8 +332,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 45,
                 OnAdvance = () =>
-                { //kill Daltin (156801)
-                    // At once when the party is in the cellar, as it is unless the quest is resumed from here.
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trout_adriascellar, SpawnDaltyn);
                 }
             });
@@ -350,7 +343,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 47,
                 OnAdvance = () =>
-                { //talk to Leah in cave
+                {
                     LeahGoesToTheBook();
                     ListenConversation(198588, new Advance());
                 }
@@ -363,14 +356,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 23,
                 OnAdvance = () =>
                 {
-                    //go to church				
                     var world = Game.GetWorld(WorldSno.trout_town);
                     ListenProximity(ActorSno._trdun_cath_cathedraldoorexterior, new Advance());
                     SetActorVisible(world, ActorSno._tristram_mayor, false);
                     var cart = world.GetActorBySNO(ActorSno._trout_newtristram_blocking_cart, true);
                     if (cart != null)
                         cart.Hidden = true;
-                    //this.Game.GetWorld(71150).GetActorBySNO(196224, true).Hidden = true;
                 }
             });
 
@@ -380,7 +371,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 11,
                 OnAdvance = () =>
-                { //go to 1st floor of church
+                {
                     ListenTeleport(19780, new Advance());
                 }
             });
@@ -391,7 +382,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 15,
                 OnAdvance = () =>
-                { //find Cain in 1st floor
+                {
                     PrepareCainsPassage();
                     ListenTeleport(60714, new RunScript(() => CainIntroCinematic.Play(Game.GetWorld(WorldSno.trdun_cain_intro))));
                 }
@@ -403,7 +394,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 17,
                 OnAdvance = () =>
-                { //kill skeletons //115403 elite
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cain_intro, () =>
                     {
                         var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
@@ -421,8 +412,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 19,
                 OnAdvance = () =>
-                { //talk to Cain
-                    //this.Game.GetWorld(60713).GetActorBySNO(5723, true).Hidden = true;
+                {
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_newtristram_gate_town_nw, false);
                     ListenConversation(17667, new Advance());
                 }
@@ -434,7 +424,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 32,
                 OnAdvance = () =>
-                { //go with Cain
+                {
                     Game.CurrentEncounter.Activated = false;
                     CainOpensThePassage();
                     ListenTeleport(19938, new RunScript(CainLeadsToTristram));
@@ -448,7 +438,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 21,
                 OnAdvance = () =>
-                { //talk to Leah in New Tristram
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cain_intro, () =>
                     {
                         var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
@@ -467,8 +457,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = -1,
                 OnAdvance = () =>
-                { //complete
-                    //this.Game.GetWorld(71150).GetActorBySNO(196224).Destroy();
+                {
                     UnlockTeleport(2);
                     PlayCutscene(1);
                 }
@@ -489,21 +478,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         if (Game.CurrentQuest == 72221)
                             if (Game.CurrentStep == -1 || Game.CurrentStep == 41)
                             {
-                                /*
-                                //3533
-                                ActorSystem.InteractiveNPC Cain = this.Game.GetWorld(71150).GetActorBySNO(3533,true) as ActorSystem.InteractiveNPC;
-                                Cain.Conversations.Clear();
-                                Cain.Conversations.Add(new ActorSystem.Interactions.ConversationInteraction(198691));
-                                Cain.ForceConversationSNO = 198691;
-                                Cain.Attributes[GameAttribute.Conversation_Icon, 0] = 2;
-                                Cain.Attributes.BroadcastChangedIfRevealed();
-                                //*/
                                 StartConversation(Game.GetWorld(WorldSno.trout_town), 198691);
                             }
                     });
-                    //ListenConversation(198691, new Advance());
                 }
-            }); //Указать цель
+            });
 
             Game.QuestManager.Quests[72221].Steps.Add(41, new QuestStep
             {
@@ -511,16 +490,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 43,
                 OnAdvance = () =>
-                { //talk to Hedric
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     ActiveArrow(world, ActorSno._pt_blacksmith_nonvendor);
                     var Cain = world.GetActorBySNO(ActorSno._cain, true) as ActorSystem.InteractiveNPC;
                     Cain.WithdrawConversations();
 
                     ListenConversation(198292, new Advance());
-                    
+
                 }
-            }); //Поговорить с Хэдриком
+            });
 
             Game.QuestManager.Quests[72221].Steps.Add(43, new QuestStep
             {
@@ -528,23 +507,18 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 51,
                 OnAdvance = () =>
-                { //go to cellar and kill zombies
+                {
                     var tristramWorld = Game.GetWorld(WorldSno.trout_town);
                     DisableArrow(tristramWorld, tristramWorld.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor));
-                    //136441
-                    //*
                     Game.AddOnLoadWorldAction(WorldSno.trout_oldtristram_cellar_f, () =>
                     {
-                        //ТОЧНО ПРЯЧЕМ КУЗНЕЦА
                         var questWorld = Game.GetWorld(WorldSno.trout_oldtristram_cellar_f);
                         var questActor = questWorld.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor);
                         questActor.Hidden = true;
                         questActor.SetVisible(false);
                         foreach (var plr in questWorld.Players.Values)
                             questActor.Unreveal(plr);
-                        //Добавляем
                         AddFollower(questWorld, ActorSno._pt_blacksmith_nonvendor);
-                        //Даём мощ
                         foreach (var Smith in questWorld.GetActorsBySNO(ActorSno._pt_blacksmith_nonvendor))
                         {
                             var monsterLevels = (DiIiS_NA.Core.MPQ.FileFormats.GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[Core.Types.SNO.SNOGroup.GameBalance][19760].Data;
@@ -553,14 +527,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             Smith.Attributes[GameAttributes.Damage_Weapon_Min, 0] = DamageMin * Game.DmgModifier;
                             Smith.Attributes[GameAttributes.Damage_Weapon_Delta, 0] = DamageDelta;
                         }
-                        
+
                     });
-                    //*/
-                    ListenInteract(ActorSno._trdun_blacksmith_cellardoor_breakable, 1, new CellarZombies()); // Октрыть дверь
+                    ListenInteract(ActorSno._trdun_blacksmith_cellardoor_breakable, 1, new CellarZombies());
                     ListenConversation(131339, new LaunchConversation(131774));
-                    ListenKill(ActorSno._zombieskinny_a_leahinn, 14, new Advance()); // Убить всех 
+                    ListenKill(ActorSno._zombieskinny_a_leahinn, 14, new Advance());
                 }
-            }); //Событие в подвале
+            });
 
             Game.QuestManager.Quests[72221].Steps.Add(51, new QuestStep
             {
@@ -568,7 +541,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 45,
                 OnAdvance = () =>
-                { //kill Mira Imon
+                {
                     ListenProximity(ActorSno._blacksmithwife, new LaunchConversation(131345));
                     ListenConversation(131345, new LaunchConversation(193264));
                     ListenConversation(193264, new SpawnMiraImon());
@@ -582,7 +555,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 35,
                 OnAdvance = () =>
-                { //talk to Hedric
+                {
                     var world = Game.GetWorld(WorldSno.trout_oldtristram_cellar_f);
                     var Hedric = world.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor, true);
                     if (Hedric != null)
@@ -604,7 +577,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 25,
                 OnAdvance = () =>
-                { //open north gates
+                {
                     ListenInteract(ActorSno._trout_newtristram_gate_town_nw, 1, new Advance());
                     if (!Game.Empty)
                         foreach (var plr in Game.Players.Values)
@@ -613,7 +586,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             {
                                 plr.BlacksmithUnlocked = true;
                                 plr.GrantAchievement(74987243307766);
-                                //plr.UpdateAchievementCounter(403, 1, 0);
                                 plr.LoadCrafterData();
                             }
                         }
@@ -627,7 +599,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 37,
                 OnAdvance = () =>
-                { //go to graveyard
+                {
                     ListenProximity(ActorSno._cemetary_gate_trout_wilderness_no_lock, new Advance());
                 }
             });
@@ -638,7 +610,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 59,
                 OnAdvance = () =>
-                { //find crown holder
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     script = new CryptPortals();
                     script.Execute(world);
@@ -646,7 +618,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     if (world.GetActorsBySNO(ActorSno._cemetary_gate_trout_wilderness_no_lock).Where(d => d.Visible).FirstOrDefault() != null)
                         Open(world, ActorSno._cemetary_gate_trout_wilderness_no_lock);
                     ListenInteract(ActorSno._a1dun_crypts_leoric_crown_holder, 1, new Advance());
-                    //199642 - holder
                 }
             });
 
@@ -656,12 +627,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 61,
                 OnAdvance = () =>
-                { //kill Imon advisor
+                {
                     if (!Game.Players.IsEmpty) UnlockTeleport(6);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_crypt_skeletonkingcrown_02, () =>
                     {
                         var world = Game.GetWorld(WorldSno.trdun_crypt_skeletonkingcrown_02);
-                        world.SpawnMonster(ActorSno._ghost_a_unique_chancellor, world.GetActorBySNO(ActorSno._ghost_a_unique_chancellor_spawner).Position);// or 156381
+                        world.SpawnMonster(ActorSno._ghost_a_unique_chancellor, world.GetActorBySNO(ActorSno._ghost_a_unique_chancellor_spawner).Position);
                     });
                     ListenKill(ActorSno._ghost_a_unique_chancellor, 1, new Advance());
                 }
@@ -673,7 +644,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 54,
                 OnAdvance = () =>
-                { //get Leoric crown
+                {
                     ListenInteract(ActorSno._a1dun_crypts_leoric_crown_holder_crowntreasureclass, 1, new Advance());
                 }
             });
@@ -684,7 +655,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 17,
                 OnAdvance = () =>
-                { //go to Tristram (by town portal) and talk to Hedric
+                {
                     ListenConversation(196041, new Advance());
                 }
             });
@@ -695,7 +666,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = -1,
                 OnAdvance = () =>
-                { //complete
+                {
                 }
             });
             #endregion
@@ -719,7 +690,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 28,
                 OnAdvance = () =>
-                { //go to cathedral garden
+                {
                     ListenTeleport(19938, new BackToCath());
                 }
             });
@@ -730,7 +701,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 3,
                 OnAdvance = () =>
-                { //enter Hall of Leoric
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cain_intro, () =>
                     {
                         SetActorOperable(Game.GetWorld(WorldSno.trdun_cain_intro), ActorSno._trdun_skeletonking_intro_sealed_door, true);
@@ -745,7 +716,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 6,
                 OnAdvance = () =>
-                { //go to 2nd level of Cath
+                {
                     ListenTeleport(19783, new Advance());
                 }
             });
@@ -756,21 +727,20 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 37,
                 OnAdvance = () =>
-                { //we need to go deeper (to 3rd level of Cath)
+                {
                     ListenTeleport(87907, new Advance());
                 }
             });
 
-            
             Game.QuestManager.Quests[72061].Steps.Add(37, new QuestStep
             {
                 Completed = false,
                 Saveable = false,
                 NextStep = 40,
                 OnAdvance = () =>
-                { //help Cormac(kill cultists)
+                {
                     var Kormak_Imprisoned = Game.GetWorld(WorldSno.a1trdun_level05_templar).GetActorBySNO(ActorSno._templarnpc_imprisoned);
-                    foreach (var act in Kormak_Imprisoned.GetActorsInRange(80)) 
+                    foreach (var act in Kormak_Imprisoned.GetActorsInRange(80))
                         if (act.SNO == ActorSno._triunecultist_a_templar)
                         {
                             Prisoners.Add(act as ActorSystem.Monster);
@@ -783,8 +753,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         try
                         {
                             foreach (var act in Prisoners)
-                            {       //act.AddRopeEffect(182614, Kormak_Imprisoned); //[111529] triuneSummoner_Summon_rope
-                                Kormak_Imprisoned.AddRopeEffect(182614, act); //[111529] triuneSummoner_Summon_rope
+                            {
+                                Kormak_Imprisoned.AddRopeEffect(182614, act);
                                 act.SetFacingRotation(ActorSystem.Movement.MovementHelpers.GetFacingAngle(act, Kormak_Imprisoned));
                                 act.PlayActionAnimation(AnimationSno.triunecultist_emote_outraisedhands);
                                 act.SetIdleAnimation(AnimationSno.triunecultist_emote_outraisedhands);
@@ -793,7 +763,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         catch { }
                     });
                     if (Game.Players.IsEmpty) UnlockTeleport(3);
-                    //if (this.Game.Players.Count > 0) this.Game.GetWorld(105406).GetActorBySNO(104813, true).Hidden = true;
                     ListenKill(ActorSno._triunecultist_a_templar, 7, new Advance());
                 }
             });
@@ -804,7 +773,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 42,
                 OnAdvance = () =>
-                { //find Kormac's stuff 178657
+                {
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
                     {
                         if (Game.CurrentQuest == 72061 && Game.CurrentStep == 40)
@@ -828,7 +797,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 56,
                 OnAdvance = () =>
-                { //find and kill Jondar
+                {
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
                     {
                         if (Game.CurrentQuest == 72061 && Game.CurrentStep == 42)
@@ -854,14 +823,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 44,
                 OnAdvance = () =>
-                { //join templar(wtf?)
+                {
                     var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
                     {
                         if (Game.CurrentQuest == 72061 && Game.CurrentStep == 56)
                         {
                             DestroyFollower(ActorSno._templarnpc_imprisoned);
-                            //AddFollower(this.Game.GetWorld(105406), 104813);
                         }
                         foreach (var Wall in world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door))
                         {
@@ -896,12 +864,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 66,
                 OnAdvance = () =>
-                { //enter king's crypt
+                {
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
                     {
                         if (Game.CurrentQuest == 72061 && Game.CurrentStep == 44)
                         {
-                            //DestroyFollower(104813);
                         }
                     });
                     ListenTeleport(19787, new Advance());
@@ -914,7 +881,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 16,
                 OnAdvance = () =>
-                { //find Leoric's crypt
+                {
                     ListenProximity(ActorSno._trdun_skeletonking_sealed_door, new Advance());
                 }
             });
@@ -925,14 +892,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 58,
                 OnAdvance = () =>
-                { //enter crypt
+                {
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_king_level08, () =>
                     {
                         Game.GetWorld(WorldSno.a1trdun_king_level08).GetActorBySNO(ActorSno._trdun_skeletonking_bridge_active, true).Hidden = true;
                     });
                     UnlockTeleport(4);
                     ListenTeleport(19789, new Advance());
-                    //if (!this.Game.Empty) this.Game.GetWorld(73261).GetActorBySNO(461, true).Hidden = true;
                 }
             });
 
@@ -942,7 +908,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 19,
                 OnAdvance = () =>
-                { //kill skeletons
+                {
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_king_level08, () =>
                     {
                         script = new SpawnSkeletons();
@@ -960,7 +926,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 21,
                 OnAdvance = () =>
-                { //take crown on Leoric's head
+                {
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_king_level08, () =>
                     {
                         var world = Game.GetWorld(WorldSno.a1trdun_king_level08);
@@ -970,10 +936,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             var portal = world.GetPortals(player.Value);
                             portal.First().SetUsable(false);
                         }
-                        
+
                         Open(Game.GetWorld(WorldSno.a1trdun_king_level08), ActorSno._trdun_cath_gate_b_skeletonking);
                     });
-                    //Open(this.Game.GetWorld(73261), 172645);
                     ListenInteract(ActorSno._skeletonkinggizmo, 1, new Advance());
                 }
             });
@@ -984,7 +949,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 48,
                 OnAdvance = () =>
-                { //kill Leoric
+                {
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_king_level08, () =>
                     {
                         var world = Game.GetWorld(WorldSno.a1trdun_king_level08);
@@ -1004,7 +969,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 50,
                 OnAdvance = () =>
-                { //go to fallen star room
+                {
                     Game.CurrentEncounter.Activated = false;
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_king_level08, () =>
                     {
@@ -1025,8 +990,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 52,
                 OnAdvance = () =>
-                { //talk with Tyrael convList 117403 qr 176870
-                    ListenInteract(ActorSno._stranger_crater, 1, new LaunchConversation(181910)); //cork
+                {
+                    ListenInteract(ActorSno._stranger_crater, 1, new LaunchConversation(181910));
                     ListenConversation(181910, new LaunchConversation(181912));
                     ListenConversation(181912, new Advance());
                 }
@@ -1038,7 +1003,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 54,
                 OnAdvance = () =>
-                { //return to New Tristram
+                {
                     ListenTeleport(19947, new Advance());
                 }
             });
@@ -1049,7 +1014,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 24,
                 OnAdvance = () =>
-                { //talk with Cain
+                {
                     UnlockTeleport(5);
                     ListenConversation(117371, new Advance());
                 }
@@ -1061,7 +1026,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = -1,
                 OnAdvance = () =>
-                { //complete
+                {
                     PlayCutscene(2);
                 }
             });
@@ -1088,10 +1053,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 10,
                 OnAdvance = () =>
-                { //go to Wild Fields
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     ListenTeleport(19952, new Advance());
-                    ListenProximity(ActorSno._woodfencee_fields_trout, new Advance()); //if going through graveyard
+                    ListenProximity(ActorSno._woodfencee_fields_trout, new Advance());
                     var Gate = world.GetActorBySNO(ActorSno._cemetary_gate_trout_wilderness_no_lock);
                     Gate.Field2 = 16;
                     Gate.PlayAnimation(5, (AnimationSno)Gate.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening]);
@@ -1110,7 +1075,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 3,
                 OnAdvance = () =>
-                { //find Hazra cave
+                {
                     ListenTeleport(119893, new Advance());
                 }
             });
@@ -1121,7 +1086,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 18,
                 OnAdvance = () =>
-                { //find piece of sword
+                {
                     Game.AddOnLoadWorldAction(WorldSno.fields_cave_swordofjustice_level01, () =>
                     {
                         if (Game.CurrentQuest == 117779 && Game.CurrentStep == 3)
@@ -1129,7 +1094,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             StartConversation(Game.GetWorld(WorldSno.fields_cave_swordofjustice_level01), 130225);
                         }
                     });
-                    //if (!this.Game.Empty) StartConversation(this.Game.GetWorld(119888), 130225);
                     ListenProximity(ActorSno._triunecultist_e, new Advance());
                 }
             });
@@ -1140,7 +1104,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 13,
                 OnAdvance = () =>
-                { //kill cultists
+                {
                     UnlockTeleport(7);
                     ListenKill(ActorSno._triunecultist_e, 6, new LaunchConversation(131144));
                     ListenConversation(131144, new LaunchConversation(194412));
@@ -1155,7 +1119,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = false,
                 NextStep = 5,
                 OnAdvance = () =>
-                { //get piece of sword
+                {
                     ListenInteract(ActorSno._trdun_cave_swordofjustice_blade, 1, new Advance());
                 }
             });
@@ -1166,7 +1130,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 7,
                 OnAdvance = () =>
-                {  //take piece to Cain
+                {
                     ListenConversation(118037, new Advance());
                 }
             });
@@ -1177,7 +1141,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = -1,
                 OnAdvance = () =>
-                { //complete
+                {
                     StartConversation(Game.GetWorld(WorldSno.trout_town), 198713);
                 }
             });
@@ -1206,7 +1170,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 88,
                 OnAdvance = () =>
-                { //go to Sunken Temple
+                {
                     AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     ListenProximity(ActorSno._scoundrelnpc, new LaunchConversation(111893));
                     ListenConversation(111893, new Advance());
@@ -1219,12 +1183,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 90,
                 OnAdvance = () =>
-                { //follow Scoundrel NPC
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     DestroyFollower(ActorSno._leah);
                     AddFollower(world, ActorSno._leah);
                     AddFollower(world, ActorSno._scoundrelnpc);
-                    //Open(this.Game.GetWorld(71150), 170913);
                     StartConversation(world, 167656);
                     ListenConversation(167656, new Advance());
                 }
@@ -1236,7 +1199,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 92,
                 OnAdvance = () =>
-                { //talk with bandits
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     DestroyFollower(ActorSno._leah);
                     AddFollower(world, ActorSno._leah);
@@ -1252,7 +1215,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 94,
                 OnAdvance = () =>
-                { //kill the bandits
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     DestroyFollower(ActorSno._leah);
                     AddFollower(world, ActorSno._leah);
@@ -1267,7 +1230,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 112,
                 OnAdvance = () =>
-                { //talk with Scoundrel
+                {
                     DestroyFollower(ActorSno._leah);
                     AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     ListenProximity(ActorSno._scoundrelnpc, new LaunchConversation(111899));
@@ -1281,7 +1244,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 8,
                 OnAdvance = () =>
-                { //lead Scoundrel to waypoint
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     DestroyFollower(ActorSno._leah);
                     AddFollower(world, ActorSno._leah);
@@ -1299,9 +1262,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                                 plr.GrantAchievement(74987243307147);
                             }
                             if (Game.Players.Count > 1)
-                                plr.InGameClient.SendMessage(new HirelingNoSwapMessage() { NewClass = 2 }); //Призвать нельзя!
+                                plr.InGameClient.SendMessage(new HirelingNoSwapMessage() { NewClass = 2 });
                             else
-                                plr.InGameClient.SendMessage(new HirelingSwapMessage() { NewClass = 2 }); //Возможность призвать
+                                plr.InGameClient.SendMessage(new HirelingSwapMessage() { NewClass = 2 });
                         }
                 }
             });
@@ -1312,7 +1275,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 26,
                 OnAdvance = () =>
-                { //go to Sunken Temple
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     StartConversation(world, 223934);
                     DestroyFollower(ActorSno._leah);
@@ -1328,7 +1291,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 28,
                 OnAdvance = () =>
-                { //talk with Alaric
+                {
                     DestroyFollower(ActorSno._leah);
                     AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     UnlockTeleport(8);
@@ -1342,11 +1305,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 12,
                 OnAdvance = () =>
-                { //go to Rotten forest
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     DestroyFollower(ActorSno._leah);
                     AddFollower(world, ActorSno._leah);
-                    Open(world, ActorSno._a1dun_caves_neph_waterbridge_a); //bridge
+                    Open(world, ActorSno._a1dun_caves_neph_waterbridge_a);
                     ListenProximity(ActorSno._a1dun_caves_neph_waterbridge_a, new Advance());
                 }
             });
@@ -1358,7 +1321,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 14,
                 Objectives = new List<Objective> { Objective.WithLimit(2) },
                 OnAdvance = () =>
-                { //find 2 Orbs
+                {
                     DestroyFollower(ActorSno._leah);
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddFollower(world, ActorSno._leah);
@@ -1374,7 +1337,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 30,
                 Objectives = new List<Objective> { Objective.WithLimit(2) },
                 OnAdvance = () =>
-                { //use 2 stones
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     DestroyFollower(ActorSno._leah);
                     AddFollower(world, ActorSno._leah);
@@ -1392,11 +1355,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 38,
                 OnAdvance = () =>
-                { //enter the temple
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     DestroyFollower(ActorSno._leah);
                     AddFollower(world, ActorSno._leah);
-                    Open(world, ActorSno._a1dun_caves_neph_waterbridge_a_short); //bridge
+                    Open(world, ActorSno._a1dun_caves_neph_waterbridge_a_short);
                     Open(world, ActorSno._trout_nephalem_door_head_a);
                     ListenTeleport(60398, new Advance());
                 }
@@ -1408,14 +1371,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 69,
                 OnAdvance = () =>
-                { //explore the temple
+                {
                     DestroyFollower(ActorSno._leah);
                     AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
-                    //60395 - trdun_cave_nephalem_03
 
                     ListenProximity(ActorSno._a1dun_caves_ropebridge_b_destructable, new DrownedTemple1());
                     ListenKill(ActorSno._skeleton_b, 14, new LaunchConversation(108256));
-                    ListenConversation(108256, new DrownedTemple2());//new Advance());
+                    ListenConversation(108256, new DrownedTemple2());
 
                 }
             });
@@ -1426,7 +1388,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 99,
                 OnAdvance = () =>
-                { //kill prophet Ezek and skeletons
+                {
                     DestroyFollower(ActorSno._leah);
                     AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
 
@@ -1444,7 +1406,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 103,
                 OnAdvance = () =>
-                { //talk with Alaric in temple
+                {
                     DestroyFollower(ActorSno._leah);
                     AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     StartConversation(Game.GetWorld(WorldSno.trdun_cave_nephalem_03), 133372);
@@ -1458,7 +1420,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 71,
                 OnAdvance = () =>
-                { //defend the sword piece
+                {
                     DestroyFollower(ActorSno._leah);
                     AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cave_nephalem_03, () =>
@@ -1480,7 +1442,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 56,
                 OnAdvance = () =>
-                { //use the piece of sword
+                {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     DestroyFollower(ActorSno._leah);
                     AddFollower(world, ActorSno._leah);
@@ -1497,7 +1459,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 21,
                 OnAdvance = () =>
-                { //return to Tristram
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cave_nephalem_03, () =>
                     {
                         if (Game.CurrentQuest == 72738 && Game.CurrentStep == 56)
@@ -1516,7 +1478,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = -1,
                 OnAdvance = () =>
-                { //complete
+                {
                 }
             });
             #endregion
@@ -1540,7 +1502,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 20,
                 OnAdvance = () =>
-                { //talk with parom man
+                {
                     ListenConversation(72817, new Advance());
                 }
             });
@@ -1551,7 +1513,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 59,
                 OnAdvance = () =>
-                {  //go to Vortem square
+                {
                     var AttackedTown = Game.GetWorld(WorldSno.trout_townattack);
                     var Maghda = AttackedTown.GetActorBySNO(ActorSno._maghda_a_tempprojection);
                     AttackedTown.Leave(Maghda);
@@ -1566,7 +1528,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 11,
                 OnAdvance = () =>
-                {  //kill all cultists
+                {
                     int Count = 0;
                     foreach (var cultist in Game.GetWorld(WorldSno.trout_townattack).GetActorsBySNO(ActorSno._townattackcultistmelee))
                         if (cultist.CurrentScene.SceneSNO.Id == 76000)
@@ -1589,7 +1551,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 16,
                 OnAdvance = () =>
-                {  
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trout_townattack, () =>
                     {
                         if (Game.CurrentQuest == 73236 && Game.CurrentStep == 11)
@@ -1607,7 +1569,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 63,
                 OnAdvance = () =>
-                {  //kill 3 berserkers
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trout_townattack, () =>
                     {
                         if (Game.CurrentQuest == 73236 && Game.CurrentStep == 16)
@@ -1628,7 +1590,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 65,
                 OnAdvance = () =>
-                {  //talk with priest
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trout_townattack, () =>
                     {
                         if (Game.CurrentQuest == 73236 && Game.CurrentStep == 63)
@@ -1646,11 +1608,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 67,
                 OnAdvance = () =>
-                {  //go to church cellar
-                    //this.Game.AddOnLoadAction(72882, () =>
-                    //{
-                    //this.Game.GetWorld(72882).GetActorBySNO(91162).Destroy();
-                    //});
+                {
                     ListenTeleport(119870, new Advance());
                 }
             });
@@ -1661,7 +1619,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 69,
                 OnAdvance = () =>
-                {  //find piece of sword
+                {
                     ListenInteract(ActorSno._trout_townattack_cellar_altar, 1, new LaunchConversation(165080));
                     ListenConversation(165080, new LaunchConversation(165101));
                     ListenConversation(165101, new Advance());
@@ -1674,11 +1632,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 9,
                 OnAdvance = () =>
-                {  //go to Cain's house
-                     
+                {
+
                     if (!Game.Empty) StartConversation(Game.GetWorld(WorldSno.fields_cave_swordofjustice_level01), 130225);
                     ListenTeleport(130163, new StartSceneinHome());
-                    //ListenTeleport(130163, new LaunchConversation(165125));
                     ListenConversation(165125, new LaunchConversation(190199));
                     ListenConversation(190199, new LaunchConversation(190201));
                     ListenConversation(190201, new AttackTownBoominHome());
@@ -1689,11 +1646,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     ListenConversation(165170, new LaunchConversation(120382));
                     ListenConversation(120382, new LaunchConversation(121703));
 
-                    //Активируем сцену
-                    //ListenConversation(165125, new LaunchConversation(143386));
-                    //ListenConversation(143386, new LaunchConversation(120382));
-                    //ListenConversation(120382, new LaunchConversation(121703));
-                    ListenConversation(121703, new EndSceneinHome());  
+                    ListenConversation(121703, new EndSceneinHome());
                 }
             });
 
@@ -1733,15 +1686,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         var world = Game.GetWorld(WorldSno.trout_townattack_chapelcellar_a);
                         foreach (var Table in world.GetActorsBySNO(ActorSno._trout_townattack_cellar_altar)) {
                             Table.SetUsable(false);
-                            Table.SetIdleAnimation((AnimationSno)Table.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Open]); 
+                            Table.SetIdleAnimation((AnimationSno)Table.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Open]);
                         }
                         foreach (var Maghda in world.GetActorsBySNO(ActorSno._maghda_a_tempprojection)) Maghda.Destroy();
                     });
                     var tristramWorld = Game.GetWorld(WorldSno.trout_town);
                     var Leah = tristramWorld.GetActorBySNO(ActorSno._leah);
                     var LeahAfterEvent = tristramWorld.SpawnMonster(ActorSno._leah_afterevent31_exit, Leah.Position);
-                    
-                    //ListenProximity(4580, new LaunchConversation(93337)); //cork
+
                     (LeahAfterEvent as ActorSystem.InteractiveNPC).OfferConversation(93337);
                     ListenConversation(93337, new Advance());
                     Game.CurrentEncounter.Activated = false;
@@ -1754,7 +1706,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 17,
                 OnAdvance = () =>
-                { //go to Aranea Cave
+                {
                     var LeahAfterEvent = Game.GetWorld(WorldSno.trout_town).GetActorBySNO(ActorSno._leah_afterevent31_exit);
                     (LeahAfterEvent as ActorSystem.InteractiveNPC).UpdateConversationIcons();
                     ListenTeleport(78572, new Advance());
@@ -1767,9 +1719,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 31,
                 OnAdvance = () =>
-                { //find Aranea Queen lair
+                {
                     Game.GetWorld(WorldSno.trout_town).GetActorBySNO(ActorSno._leah_afterevent31_exit, true).Hidden = true;
-                    //this.Game.GetWorld(71150).GetActorBySNO(138271,true).SetVisible(false);
                     ListenTeleport(62726, new Advance());
                 }
             });
@@ -1780,7 +1731,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 19,
                 OnAdvance = () =>
-                { //talk with woman in web
+                {
                     var world = Game.GetWorld(WorldSno.a1dun_spidercave_02);
                     SetActorOperable(world, ActorSno._a2dun_spider_venom_pool, false);
                     SetActorOperable(world, ActorSno._a2dun_spider_queen_web_door, false);
@@ -1794,7 +1745,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 21,
                 OnAdvance = () =>
-                { //kill Aranea Queen
+                {
                     Game.GetWorld(WorldSno.a1dun_spidercave_02).SpawnMonster(ActorSno._spiderqueen, new Vector3D { X = 149.439f, Y = 121.452f, Z = 13.794f });
                     ListenKill(ActorSno._spiderqueen, 1, new Advance());
                 }
@@ -1806,7 +1757,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 23,
                 OnAdvance = () =>
-                { //grab Aranea acid
+                {
                     SetActorOperable(Game.GetWorld(WorldSno.a1dun_spidercave_02), ActorSno._a2dun_spider_venom_pool, true);
                     ListenInteract(ActorSno._a2dun_spider_venom_pool, 1, new Advance());
                 }
@@ -1818,7 +1769,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 26,
                 OnAdvance = () =>
-                { //use acid on Karina
+                {
                     SetActorOperable(Game.GetWorld(WorldSno.a1dun_spidercave_02), ActorSno._a2dun_spider_queen_web_door, true);
                     ListenInteract(ActorSno._a2dun_spider_queen_web_door, 1, new Advance());
                 }
@@ -1830,9 +1781,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 47,
                 OnAdvance = () =>
-                { //go to Southern Highlands
+                {
                     ListenTeleport(93632, new Advance());
-                    if (Game.Empty) UnlockTeleport(11); // a save resumed here starts in town, cut off from the Highlands (#81)
+                    if (Game.Empty) UnlockTeleport(11);
                 }
             });
 
@@ -1842,9 +1793,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 29,
                 OnAdvance = () =>
-                { //talk with Karina
+                {
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_highlands_goatmen_chokepoint_gate, false);
-                    ListenProximity(ActorSno._mystic_b, new LaunchConversation(191511)); //cork
+                    ListenProximity(ActorSno._mystic_b, new LaunchConversation(191511));
                     ListenConversation(191511, new Advance());
                 }
             });
@@ -1855,7 +1806,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 36,
                 OnAdvance = () =>
-                { //find Hazra staff
+                {
                     ListenInteract(ActorSno._trout_highlands_mystic_wagon, 1, new Advance());
                     if (Game.Empty) UnlockTeleport(11);
                 }
@@ -1867,7 +1818,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 10,
                 OnAdvance = () =>
-                { //go to Hazra wall
+                {
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_highlands_goatmen_chokepoint_gate, true);
                     UnlockTeleport(11);
                     ListenInteract(ActorSno._trout_highlands_goatmen_chokepoint_gate, 1, new Advance());
@@ -1880,7 +1831,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 51,
                 OnAdvance = () =>
-                { //go to the Leoric's Manor
+                {
                     ListenInteract(ActorSno._trout_highlands_manor_front_gate, 1, new Advance());
                 }
             });
@@ -1891,7 +1842,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 34,
                 OnAdvance = () =>
-                { //enter the Leoric's Manor
+                {
                     ListenTeleport(100854, new Advance());
                 }
             });
@@ -1902,7 +1853,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 43,
                 OnAdvance = () =>
-                { //explore the Leoric's Manor
+                {
                     UnlockTeleport(12);
                     ListenInteract(ActorSno._a1dun_leor_manor_deathofcain_door, 1, new Advance());
                 }
@@ -1914,7 +1865,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 16,
                 OnAdvance = () =>
-                { //kill cultists
+                {
                     if (!Game.Empty) StartConversation(Game.GetWorld(WorldSno.a1dun_leor_manor), 134968);
                     ListenConversation(134968, new LaunchConversation(134565));
                     ListenKill(ActorSno._triunecultist_a, 7, new Advance());
@@ -1927,7 +1878,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = -1,
                 OnAdvance = () =>
-                { //complete
+                {
                 }
             });
             #endregion
@@ -1950,7 +1901,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 21,
                 OnAdvance = () =>
-                { //go to 1st level of Torture Rooms
+                {
                     UnlockTeleport(13);
                     ListenTeleport(19774, new Advance());
                 }
@@ -1962,7 +1913,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 65,
                 OnAdvance = () =>
-                { //go to 2nd level of Torture Rooms
+                {
                     ListenTeleport(19775, new Advance());
                 }
             });
@@ -1973,7 +1924,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 2,
                 OnAdvance = () =>
-                { //go to Highlands Bridge
+                {
                     if (Game.Empty) UnlockTeleport(14);
                     ListenTeleport(87832, new Advance());
                 }
@@ -1985,7 +1936,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 34,
                 OnAdvance = () =>
-                { //go to Leoric's Jail
+                {
                     UnlockTeleport(14);
                     ListenTeleport(94672, new Advance());
                 }
@@ -1997,7 +1948,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 17,
                 OnAdvance = () =>
-                { //talk with Asilla Queen (npc 103381)
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trdun_jail_level01, () =>
                     {
                         SetActorOperable(Game.GetWorld(WorldSno.trdun_jail_level01), ActorSno._a1dun_leor_jail_door_a, false);
@@ -2012,8 +1963,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 19,
                 OnAdvance = () =>
-                { //free 6 souls
-                    //spawn souls on 104104, 104106, 104108
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trdun_jail_level01, () =>
                     {
                         var world = Game.GetWorld(WorldSno.trdun_jail_level01);
@@ -2031,7 +1981,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 36,
                 OnAdvance = () =>
-                { //kill Overseer
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trdun_jail_level01, () =>
                     {
                         Game.GetWorld(WorldSno.trdun_jail_level01).SpawnMonster(ActorSno._gravedigger_warden, new Vector3D { X = 360.236f, Y = 840.47f, Z = 0.1f });
@@ -2046,7 +1996,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 7,
                 OnAdvance = () =>
-                { //find Butcher's Room		
+                {
                     if (Game.Empty) UnlockTeleport(15);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_jail_level01, () =>
                     {
@@ -2062,7 +2012,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 41,
                 OnAdvance = () =>
-                { //kill Butcher
+                {
                     Game.AddOnLoadWorldAction(WorldSno.trdun_butcherslair_02, () =>
                     {
                         var world = Game.GetWorld(WorldSno.trdun_butcherslair_02);
@@ -2082,7 +2032,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 39,
                 OnAdvance = () =>
-                { //find Tyrael
+                {
                     Game.CurrentEncounter.Activated = false;
                     Game.AddOnLoadWorldAction(WorldSno.trdun_butcherslair_02, () =>
                     {
@@ -2098,7 +2048,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 11,
                 OnAdvance = () =>
-                { //kill cultists
+                {
                     ListenKill(ActorSno._triunevessel_event31, 6, new Advance());
                 }
             });
@@ -2109,8 +2059,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 13,
                 OnAdvance = () =>
-                { //talk with Tyrael (npc 183117)
-                    ListenProximity(ActorSno._stranger_ritual, new LaunchConversation(120220)); //cork
+                {
+                    ListenProximity(ActorSno._stranger_ritual, new LaunchConversation(120220));
                     ListenConversation(120220, new Advance());
                 }
             });
@@ -2121,7 +2071,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = -1,
                 OnAdvance = () =>
-                { //complete
+                {
                 }
             });
             #endregion
@@ -2144,9 +2094,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 8,
                 OnAdvance = () =>
-                { //talk with Tyrael
+                {
 
-                    ListenProximity(ActorSno._tyrael, new LaunchConversation(72897)); //cork
+                    ListenProximity(ActorSno._tyrael, new LaunchConversation(72897));
                     ListenConversation(72897, new Advance());
                 }
             });
@@ -2157,8 +2107,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = 4,
                 OnAdvance = () =>
-                { //talk with caravan leader
-                    
+                {
+
                     ListenConversation(177564, new ChangeAct(100));
                 }
             });
@@ -2169,7 +2119,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Saveable = true,
                 NextStep = -1,
                 OnAdvance = () =>
-                { //complete
+                {
                 }
             });
             #endregion

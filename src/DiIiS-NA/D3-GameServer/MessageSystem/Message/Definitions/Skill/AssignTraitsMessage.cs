@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill
     [Message(Opcodes.AssignTraitsMessage, Consumers.Player)]
     public class AssignTraitsMessage : GameMessage
     {
-        public int[] /* sno */ SNOPowers;
+        public int[]  SNOPowers;
 
         public override void Parse(GameBitBuffer buffer)
         {

@@ -18,15 +18,12 @@ public class PlatinumAchiCommand : CommandGroup
         if (@params != null)
             if (!int.TryParse(@params[0], out amount))
                 amount = 1;
-        //if (!Int32.TryParse(@params[1], out amount))
-        //     achiid = 74987243307074;
         player.InGameClient.SendMessage(new PlatinumAchievementAwardedMessage
         {
             CurrentPlatinum = 0,
             idAchievement = (ulong)achiid,
             PlatinumIncrement = amount
         });
-
 
         return "Achievement test";
     }

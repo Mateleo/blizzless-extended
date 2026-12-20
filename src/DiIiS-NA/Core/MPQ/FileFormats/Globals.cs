@@ -132,16 +132,16 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             ServerData = stream.ReadSerializedData<GlobalServerData>();
 
             stream.Position += 4;
-            I0 = stream.ReadValueS32(); //32
+            I0 = stream.ReadValueS32();
             stream.Position += 12;
             StartLocationNames = new Dictionary<int, StartLocationName>();
             foreach (var startLocation in stream.ReadSerializedData<StartLocationName>())
                 StartLocationNames.Add(startLocation.I0, startLocation);
 
-            F0 = stream.ReadValueF32(); //56
-            F1 = stream.ReadValueF32(); //60
-            F2 = stream.ReadValueF32(); //64
-            F3 = stream.ReadValueF32(); //68
+            F0 = stream.ReadValueF32();
+            F1 = stream.ReadValueF32();
+            F2 = stream.ReadValueF32();
+            F3 = stream.ReadValueF32();
 
             I1 = stream.ReadValueS32();
             I2 = stream.ReadValueS32();
@@ -390,7 +390,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public void Read(Stream stream)
         {
             ActorGroups = new Dictionary<int, ActorGroup>();
-            foreach (var group in stream.ReadSerializedData<ActorGroup>()) //166
+            foreach (var group in stream.ReadSerializedData<ActorGroup>())
                 ActorGroups.Add(group.UHash, group);
 
             stream.Position += 8;
@@ -436,7 +436,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
     public class BannerParams
     {
-        //Total Length: 232
         public List<BannerTexturePair> TexBackgrounds { get; private set; }
         public int I0 { get; private set; }
         public List<BannerTexturePair> TexPatterns { get; private set; }
@@ -455,18 +454,18 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         {
             stream.Position += 8;
             TexBackgrounds = stream.ReadSerializedData<BannerTexturePair>();
-            I0 = stream.ReadValueS32(); //16
+            I0 = stream.ReadValueS32();
             stream.Position += 12;
             TexPatterns = stream.ReadSerializedData<BannerTexturePair>();
-            I0 = stream.ReadValueS32(); //40
+            I0 = stream.ReadValueS32();
             stream.Position += 12;
             TexMainSigils = stream.ReadSerializedData<BannerTexturePair>();
             stream.Position += 8;
             TexVariantSigils = stream.ReadSerializedData<BannerTexturePair>();
-            I0 = stream.ReadValueS32(); //80
+            I0 = stream.ReadValueS32();
             stream.Position += 12;
             TexSigilAccents = stream.ReadSerializedData<BannerTexturePair>();
-            I0 = stream.ReadValueS32(); //104
+            I0 = stream.ReadValueS32();
             stream.Position += 12;
             ColorSets = stream.ReadSerializedData<BannerColorSet>();
             stream.Position += 8;

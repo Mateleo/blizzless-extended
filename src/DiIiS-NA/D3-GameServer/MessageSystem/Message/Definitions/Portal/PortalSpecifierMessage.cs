@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal
     [Message(Opcodes.PortalSpecifierMessage)]
     public class PortalSpecifierMessage : GameMessage
     {
-        public uint ActorID; // Portal's DynamicID
+        public uint ActorID;
         public ResolvedPortalDestination Destination;
 
         public PortalSpecifierMessage() : base(Opcodes.PortalSpecifierMessage) { }

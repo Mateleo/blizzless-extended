@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.0.0](#patch-200)** *(in progress)*: code quality cleanup, English-only codebase, zero-warning build, and contributor guidelines.
 - **[Patch 1.8.0](#patch-180)** improves quest follower movement, fixes duplicate Mystic appearances in Westmarch and adds campaign regression checks across all five acts.
 - **[Patch 1.7.0](#patch-170)**: New Tristram villagers and Act I NPCs use their own per-marker conversation lists, barks, gossip bubbles and per-hero icons; Leah and Deckard Cain follow Act I's story as on live, with the ledge scene, Leoric's ghost, Adria's cellar and town NPC visibility fixed.
 - **[Patch 1.6.1](#patch-161)**: Mystic enchant tooltips show the chosen value, full elemental resistances apply on game join, far Electrified/Molten elites no longer slow down the game, public-game party edge cases and Challenge Hub / Set Dungeon UI polish are fixed, and achievement updates stay thread-safe.
@@ -21,6 +22,16 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.0.0
+
+### Code quality
+
+- Removed redundant comments and dead commented-out code across the server and tests, keeping only high-signal protocol and concurrency notes.
+- Standardized all remaining code, `#region` labels, log messages, and filenames to English.
+- Resolved all C# compiler and NuGet package warnings (replacing unused Entity Framework Core SQLite with `Microsoft.Data.Sqlite`), added `.editorconfig`, and added [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 

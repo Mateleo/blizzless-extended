@@ -21,7 +21,6 @@ internal static class UrshiChecks
         var result = s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<JewelUpgradeResultsMessage>()
             .Any(m => m.ActorID == id && m.Field1 == (success ? 1 : 0)), TimeSpan.FromSeconds(4));
         var rank = gem.Attributes[GameAttributes.Jewel_Rank];
-        // The client shows the gem's rank from the attribute, not from the result message.
         var shown = !success || s.WaitUntil(() => bot.Client.MessagesAfter(mark).SelectMany(m => m switch
             {
                 AttributeSetValueMessage one when one.ActorID == id => new[] { one.Attribute },

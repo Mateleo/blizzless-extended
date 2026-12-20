@@ -9,9 +9,6 @@ using DiIiS_NA.GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 {
-	/// <summary>
-	/// What the installed game says about a conversation. mpqdata.db copies some of it, with mistakes; the assets decide.
-	/// </summary>
 	public static class ConversationMetadata
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
@@ -23,17 +20,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 
 		private static readonly ConcurrentDictionary<int, bool> MenuLabels = new();
 
-		/// <summary>The conversation's asset, or null when the game has none with that id.</summary>
 		public static Conversation Get(int snoConversation) =>
 			MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(snoConversation, out var asset) ? asset.Data as Conversation : null;
 
-		/// <summary>Whether conversations of this type are topics of an NPC's menu. The others are barks, ambient lines and scripted lines.</summary>
 		public static bool IsMenuType(ConversationTypes type) =>
 			type is ConversationTypes.TalkMenuGossip or ConversationTypes.QuestStandard or ConversationTypes.QuestEvent;
 
-		/// <summary>
-		/// Whether the conversation has the text the client shows for it in an NPC's menu. Without one its menu row is empty.
-		/// </summary>
 		public static bool HasMenuLabel(int snoConversation) => MenuLabels.GetOrAdd(snoConversation, ReadHasMenuLabel);
 
 		private static bool ReadHasMenuLabel(int snoConversation)
@@ -55,10 +47,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 			return false;
 		}
 
-		/// <summary>
-		/// Whether a .stl string list has a non-empty text under <paramref name="label"/>. Offsets in the file count from the
-		/// end of its 16-byte header; each 40-byte entry holds (offset, size) of its label at +8 and of its text at +24.
-		/// </summary>
+		// Whether a .stl string list has a non-empty text under . Offsets in the file count from the
+		// end of its 16-byte header; each 40-byte entry holds (offset, size) of its label at +8 and of its text at +24.
 		private static bool HasText(byte[] file, string label)
 		{
 			const int header = 16, entrySize = 40;

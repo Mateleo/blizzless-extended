@@ -18,8 +18,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	{
 		public bool isOpened = false;
 		public Portal NearestPortal = null;
-		/// <summary>Every portal this door stands in front of. Two can share a spot (Belial's palace gate: the intro room and
-		/// the throne room); keeping only the first, in hash order, left the throne room hidden after the gate opened (#101).</summary>
 		public List<Portal> HiddenPortals = new();
 		public bool Hides(Portal portal) => HiddenPortals.Contains(portal);
 
@@ -37,18 +35,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			HidePortalsBehind();
 		}
 
-		/// <summary>
-		/// A door the client can't target (actor tag 66317 = 0) is opened by a script or not at all, and the server's
-		/// navmesh walks through it either way. Revealed shut with no script to open it, it stopped the hero for good.
-		/// Such a door starts open when its marker says it starts operated (the crypt's Udder Chaos gates, Zoltun's sand
-		/// bridges... #188), and so do the ones only an encounter the server doesn't run would open: Westmarch's iron gates
-		/// (#160), the Fortress prison shields and the Darkening of Tristram's lowering door, which every crypt scene
-		/// carries (#188). A marker naming the quest range that opens it (Gideon's Court) is left to that quest.
-		/// </summary>
 		bool StartsOpen()
 		{
-			// Old Tristram's exit gate: only the campaign's quest opens it. In Adventure Mode it cut the Old Ruins waypoint
-			// off from two Set Dungeon totems (#185).
 			if (SNO == ActorSno._trout_oldtristram_exit_gate && World.Game.CurrentAct == 3000) return true;
 			if (Tags?.ContainsKey(MarkerKeys.OpenQuestRange) == true) return false;
 			if (SNO is ActorSno._x1_westm_door_gate or ActorSno._x1_westm_door_gate_soul
@@ -75,13 +63,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		protected override bool OnReveal(Player player)
 		{
 			if (SNO == ActorSno._trout_cultists_summoning_portal_b) return false;
-			if (SNO == ActorSno._a2dun_aqd_godhead_door_largepuzzle && World.SNO != WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false; //dakab door
-			if (SNO == ActorSno._a2dun_aqd_godhead_door && World.SNO == WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false; //not dakab door
+			if (SNO == ActorSno._a2dun_aqd_godhead_door_largepuzzle && World.SNO != WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false;
+			if (SNO == ActorSno._a2dun_aqd_godhead_door && World.SNO == WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false;
 
-			if (SNO == ActorSno._a2dun_zolt_random_portal_timed) //Treasure Room door
+			if (SNO == ActorSno._a2dun_zolt_random_portal_timed)
 				isOpened = true;
 
-			if (SNO == ActorSno._caout_oasis_mine_entrance_a && (float)DiIiS_NA.Core.Helpers.Math.FastRandom.Instance.NextDouble() < 0.3f) //Mysterious Cave door
+			if (SNO == ActorSno._caout_oasis_mine_entrance_a && (float)DiIiS_NA.Core.Helpers.Math.FastRandom.Instance.NextDouble() < 0.3f)
 				isOpened = true;
 
 			if (!base.OnReveal(player))
@@ -103,7 +91,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public void Open()
 		{
-			// A script may still "open" a door that started open: replaying the animation would shut it first.
 			if (StartsOpen()) return;
 
 			Logger.MethodTrace($"Opening door $[underline green]${SNO}$[/]$ in world $[underline green]${World.SNO}$[/]$");
@@ -139,7 +126,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}, this);
 
 			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
-			//this.Attributes[GameAttribute.Gizmo_Operator_ACDID] = unchecked((int)player.DynamicID);
 			Attributes[GameAttributes.Gizmo_State] = 1;
 			CollFlags = 0;
 			isOpened = true;
@@ -158,7 +144,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						foreach (var portal in portals.Where(p => p.World == world))
 						{
 							portal.SetVisible(true);
-							// Publish the portal immediately, even for players standing still while the door opens.
 							foreach (var plr in world.Players.Values)
 								if (plr.World == world && plr.GetActorsInRange(200f).Contains(portal))
 									portal.Reveal(plr);
@@ -175,22 +160,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			if (Attributes[GameAttributes.Disabled]) return;
 			if (LockedByQuest()) return;
 			Open();
-            
+
 			base.OnTargeted(player, message);
 			Attributes[GameAttributes.Disabled] = true;
 		}
 
-		/// <summary>
-		/// New Tristram's north-west gate stays shut until The Shattered Crown asks for it (step 35): opened
-		/// earlier, it is disabled for good and that step could never complete.
-		/// </summary>
 		bool LockedByQuest()
 		{
 			if (SNO != ActorSno._trout_newtristram_gate_town_nw || World.SNO != WorldSno.trout_town) return false;
 			var game = World.Game;
 			if (game.CurrentAct != 0) return false;
-			if (game.CurrentQuest == 87700 || game.CurrentQuest == 72095) return true; // The Fallen Star, The Legacy of Cain
-			return game.CurrentQuest == 72221 && game.CurrentStep is -1 or 41 or 43 or 51 or 45; // the steps before 35
+			if (game.CurrentQuest == 87700 || game.CurrentQuest == 72095) return true;
+			return game.CurrentQuest == 72221 && game.CurrentStep is -1 or 41 or 43 or 51 or 45;
 		}
 
 		private bool WaitToSpawn(TickerSystem.TickTimer timer)
@@ -202,7 +183,5 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			return true;
 		}
 	}
-
-	//175810
 
 }

@@ -12,7 +12,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     {
         public Vector3D SourceLoc;
         public int annTarget;
-        public int /* sno */ snoActorAttachment;
+        public int  snoActorAttachment;
 
         public override void Parse(GameBitBuffer buffer)
         {
@@ -41,7 +41,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

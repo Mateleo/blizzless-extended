@@ -17,14 +17,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			Attributes[GameAttributes.MinimapActive] = true;
 		}
 
-
 		protected override bool OnReveal(Player player)
 		{
 			if (!base.OnReveal(player))
 				return false;
 
-			// The exit portal stands behind the throne and catches clicks on it. The campaign's quest steps keep it
-			// shut until Leoric dies; Adventure Mode has no such steps.
 			if (World.Game.CurrentAct == 3000)
 				SetExitUsable(false);
 			return true;
@@ -46,7 +43,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
-			if (Attributes[GameAttributes.Disabled]) return; // already rising
+			if (Attributes[GameAttributes.Disabled]) return;
 			base.OnTargeted(player, message);
 			this.PlayAnimation(5, AnimationSno.skeletonking_spawn_from_throne, 1f);
 
@@ -59,7 +56,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			Attributes[GameAttributes.Operatable_Story_Gizmo] = status;
 			Attributes[GameAttributes.Disabled] = !status;
 			Attributes[GameAttributes.Immunity] = !status;
-			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true; // lets the hero walk off the dais
+			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
 			Attributes[GameAttributes.Gizmo_State] = 1;
 			Attributes.BroadcastChangedIfRevealed();
 			var ListenerKingSkeletons = Task.Delay(16000).ContinueWith(delegate {

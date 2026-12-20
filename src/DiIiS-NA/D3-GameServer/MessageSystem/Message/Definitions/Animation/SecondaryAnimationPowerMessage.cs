@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation
     [Message(Opcodes.SecondaryAnimationPowerMessage, Consumers.Player)]
     public class SecondaryAnimationPowerMessage : GameMessage
     {
-        public int /* sno */ PowerSNO;
+        public int  PowerSNO;
         public int annTarget;
         public AnimPreplayData AnimPreplayData;
 
@@ -55,7 +55,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation
     [Message(Opcodes.ExecuteNonPrimaryPowerMessage, Consumers.Player)]
     public class MiscPowerMessage : GameMessage
     {
-        public int /* sno */ PowerSNO;
+        public int  PowerSNO;
 
         public override void Parse(GameBitBuffer buffer)
         {

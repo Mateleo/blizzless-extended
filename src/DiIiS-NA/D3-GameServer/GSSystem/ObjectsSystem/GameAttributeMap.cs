@@ -55,7 +55,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 
 		public HashSet<KeyId> _changedAttributes = new HashSet<KeyId>();
 		public Dictionary<KeyId, GameAttributeValue> _attributeValues = new Dictionary<KeyId, GameAttributeValue>();
-		private WorldObject _parent; 
+		private WorldObject _parent;
 
 		public GameAttributeMap(WorldObject parent)
 		{
@@ -81,7 +81,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			foreach (var pair in _attributeValues)
 			{
 
-				var gameAttribute = GameAttributes.Attributes[pair.Key.Id];//GameAttribute.GetById(pair.Key.Id);
+				var gameAttribute = GameAttributes.Attributes[pair.Key.Id];
 
 				if (serialized.Length > 0)
 					serialized += ";";
@@ -99,12 +99,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 
 				serialized += string.Format("{0},{1}:{2}|{3}", pair.Key.Id, pair.Key.Key, values.Value, ValueF);
 			}
-			return serialized;//.ZipCompress();
+			return serialized;
 		}
 
 		public void FillBySerialized(string serializedGameAttributeMapCompressed)
 		{
-			var serializedGameAttributeMap = serializedGameAttributeMapCompressed;//.UnZipCompress();
+			var serializedGameAttributeMap = serializedGameAttributeMapCompressed;
 			_attributeValues.Clear();
 			if (serializedGameAttributeMapCompressed == "")
 			{
@@ -134,7 +134,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 
 					var keyData = pairParts[0].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
 					var attributeId = int.Parse(keyData[0].Trim());
-					var gameAttribute = GameAttributes.Attributes[attributeId];// .GetById(attributeId);
+					var gameAttribute = GameAttributes.Attributes[attributeId];
 
 					if (gameAttribute.ScriptFunc != null && !gameAttribute.ScriptedAndSettable)
 						continue;
@@ -143,7 +143,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 					{
 						attributeKey = int.Parse(keyData[1].Trim());
 					}
-
 
 					var val = RawGetAttributeValue(gameAttribute, attributeKey);
 					val.ValueF = valueF;
@@ -187,11 +186,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		}
 
 		private object attrLock = new object();
-		/// <summary>
-		/// Send only the changed attributes. How nice is that?
-		/// You should generaly use Broadcast if possible
-		/// </summary>
-		/// <param name="client">the client we send it to</param>
 		public void SendChangedMessage(GameClient client)
 		{
 			lock (attrLock)
@@ -221,9 +215,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			}
 		}
 
-		/// <summary>
-		/// Broadcasts attribs to players that the parent actor has been revealed to.
-		/// </summary>
 		public void BroadcastIfRevealed()
 		{
 			FixedMap.Apply(this);
@@ -232,9 +223,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 				SendMessage(clients);
 		}
 
-		/// <summary>
-		/// Broadcasts changed attribs to players that the parent actor has been revealed to.
-		/// </summary>
 		public void BroadcastChangedIfRevealed()
 		{
 			FixedMap.Apply(this);
@@ -243,11 +231,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 				SendChangedMessage(clients);
 		}
 
-		/// <summary>
-		/// The clients the parent actor is revealed to. An item in a player's bags or equipment keeps the world it was
-		/// picked up in, so its owner's world is searched too: a gem picked up in town and upgraded by Urshi in the rift
-		/// stayed at rank 0 on the client.
-		/// </summary>
 		private IEnumerable<GameClient> RevealedClients()
 		{
 			var world = _parent.World;
@@ -286,20 +269,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			var messageList = new List<GameMessage>();
 
 			if (client.Player == null) return messageList;
-			// Read the id atomically; this already holds attrLock, and reveal can take attrLock
-			// while holding the reveal gate. Do not take the locks in the reverse order here.
 			if (!_parent.TryGetDynamicID(client.Player, out var dynamicId)) return messageList;
-			//103,:0|0;
-			//375,:0|0"
-			//378,:5|7E-45;
-			//396,:1|1E-45;
-			//401,:0|0;
-			//400,:2007581535|6.86613E+33;
-			//* 
 			foreach (var attr in attributes.Where(a => GameAttributes.Attributes[a.Id].Id == 408).ToList())
 				if (_parent is Item)
 					attributes.Remove(attr);
-			
+
 			var ids = attributes.GetEnumerator();
 
 			bool level = attributes.Contains(new KeyId() { Id = GameAttributes.Level.Id });
@@ -324,8 +298,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 					msg.Attribute = new NetAttributeKeyValue();
 
 					msg.Attribute.KeyParam = keyid.Key;
-					// FIXME: need to rework NetAttributeKeyValue, and maybe rename GameAttribute to NetAttribute?
-					msg.Attribute.Attribute = GameAttributes.Attributes[id]; // FIXME
+					msg.Attribute.Attribute = GameAttributes.Attributes[id];
 					if (msg.Attribute.Attribute.IsInteger)
 						msg.Attribute.Int = value.Value;
 					else
@@ -335,7 +308,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 				}
 				else
 				{
-					// FIXME: probably need to rework AttributesSetValues as well a bit
 					if (count >= 10)
 					{
 						for (; count >= 10; count -= 10)
@@ -375,8 +347,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 								var value = _attributeValues[keyid];
 								int id = keyid.Id;
 
-								
-								
 								kv.KeyParam = keyid.Key;
 								kv.Attribute = GameAttributes.Attributes[id];
 								if (kv.Attribute.IsInteger)
@@ -421,7 +391,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 								continue;
 							}
 
-
 							var value = _attributeValues[keyid];
 							var id = keyid.Id;
 
@@ -443,7 +412,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			}
 			return messageList;
 		}
-
 
 		private GameAttributeValue GetAttributeValue(GameAttribute attribute, int? key)
 		{
@@ -467,8 +435,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 
 		private void SetAttributeValue<T>(GameAttributeTyped<T> attribute, int? key, GameAttributeValue value)
 		{
-			// error if scripted attribute and is not settable
-			// reported once per attribute: reading the caller's file and line is slow, and monsters hit this on every spawn
 			if (attribute.ScriptFunc != null && !attribute.ScriptedAndSettable && ReportIllegalAssignment(attribute.Id))
 			{
 				var frame = new System.Diagnostics.StackFrame(2, true);
@@ -504,7 +470,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 					_changedAttributes.Add(keyid);
 			}
 
-			// mark dependant attributes as changed
 			if (attribute.Dependents != null)
 			{
 				foreach (var dependent in attribute.Dependents)
@@ -518,11 +483,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 
 					if (dependent.IsManualDependency || dependent.UsesExplicitKey == false || dependent.Key == key)
 					{
-						// TODO: always update dependent values for now, but eventually make this lazy
 						RawSetAttributeValue(dependent.Attribute, usekey, dependent.Attribute.ScriptFunc(this, usekey));
 
-						// A value every key of the dependent reads (Resistance_All#NONE in each element's Resistance_Total)
-						// changes all of them, or clients keep the old ones until something sets each key again.
 						if (!dependent.IsManualDependency && dependent.UsesExplicitKey && dependent.Attribute.ScriptUsesKey)
 							foreach (var other in KeysOf(dependent.Attribute))
 								RawSetAttributeValue(dependent.Attribute, other, dependent.Attribute.ScriptFunc(this, other));
@@ -531,7 +493,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			}
 		}
 
-		/// <summary>The keys an attribute has a value for, apart from none.</summary>
 		private List<int> KeysOf(GameAttribute attribute)
 		{
 			var keys = new List<int>();
@@ -579,8 +540,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		}
 
 		#region Raw attribute accessors
-		// NOTE: these are public, but only exist to be used by GameAttribute scripts.
-		// They provide raw attribute access of values, no scripts will be triggered when used.
 		public int _RawGetAttribute(GameAttributeI attribute, int? key)
 		{
 			return RawGetAttributeValue(attribute, key).Value;
@@ -596,7 +555,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 			return RawGetAttributeValue(attribute, key).Value != 0;
 		}
 		#endregion
-
 
 		public IEnumerable<int> ActiveIds
 		{

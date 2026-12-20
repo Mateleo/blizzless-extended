@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     [Message(Opcodes.ACDEnterKnownMessage)]
     public class ACDEnterKnownMessage : GameMessage
     {
-        public uint ActorID; 
+        public uint ActorID;
         public int ActorSNOId;
         public int Flags;
         public int LocationType;
@@ -19,9 +19,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
         public GBHandle GBHandle;
         public int snoGroup;
         public int snoHandle;
-        public int Quality;  
+        public int Quality;
         public byte LookLinkIndex;
-        public int? /* sno */ snoAmbientOcclusionOverrideTex;
+        public int?  snoAmbientOcclusionOverrideTex;
         public int? MarkerSetSNO;
         public int? MarkerSetIndex;
         public uint? TimeActorCreated = null;

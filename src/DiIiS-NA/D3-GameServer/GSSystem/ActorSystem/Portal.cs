@@ -58,7 +58,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = tags[MarkerKeys.DestinationActorTag]
 				};
 
-				// Override minimap icon in markerset tags
 				if (tags.ContainsKey(MarkerKeys.MinimapTexture))
 				{
 					MinimapIcon = tags[MarkerKeys.MinimapTexture].Id;
@@ -81,9 +80,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			{
 				Destination = SmartExitGenerate();
 			}
-			
 
-			else if (World.SNO == WorldSno.trout_adriascellar) //portal Adria's Hut
+			else if (World.SNO == WorldSno.trout_adriascellar)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.trout_town,
@@ -91,7 +89,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 8
 				};
 
-			else if (World.SNO == WorldSno.x1_westm_deathorb_kerwinsrow) //portal Noble's Rest Courtyard
+			else if (World.SNO == WorldSno.x1_westm_deathorb_kerwinsrow)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.x1_westm_graveyard_deathorb,
@@ -99,7 +97,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 171
 				};
 
-			else if(SNO == ActorSno._g_portal_arch_orange && World.SNO == WorldSno.trdun_jail_level01) //portal Leoric Jail -> 3rd lvl Halls of Agony
+			else if(SNO == ActorSno._g_portal_arch_orange && World.SNO == WorldSno.trdun_jail_level01)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.trdun_leoric_level03,
@@ -107,7 +105,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 172
 				};
 
-			else if(SNO == ActorSno._g_portal_archtall_blue && World.SNO == WorldSno.trdun_crypt_skeletonkingcrown_02) //portal advisor's tomb -> 2nd lvl Crypt
+			else if(SNO == ActorSno._g_portal_archtall_blue && World.SNO == WorldSno.trdun_crypt_skeletonkingcrown_02)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.trdun_crypt_skeletonkingcrown_01,
@@ -115,7 +113,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 171
 				};
 
-			else if(World.SNO == WorldSno.caout_interior_d) //portal conclave -> Stinging winds
+			else if(World.SNO == WorldSno.caout_interior_d)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.caout_town,
@@ -123,7 +121,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 201
 				};
 
-			else if(World.SNO == WorldSno.caout_interior_f) //portal altar -> Stinging winds
+			else if(World.SNO == WorldSno.caout_interior_f)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.caout_town,
@@ -131,7 +129,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 194
 				};
 
-			else if(World.SNO == WorldSno.caout_khamsin_mine) //portal Khamsin HQ -> Stinging winds
+			else if(World.SNO == WorldSno.caout_khamsin_mine)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.caout_town,
@@ -139,7 +137,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 70
 				};
 
-			else if(World.SNO == WorldSno.a2dun_aqd_special_01 && Destination == null) //portal Khamsin HQ -> Stinging winds
+			else if(World.SNO == WorldSno.a2dun_aqd_special_01 && Destination == null)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.a2dun_aqd_special_01,
@@ -147,7 +145,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 86
 				};
 
-			else if(World.SNO == WorldSno.a2dun_zolt_shadowrealm_level01) //portal ZKShadow
+			else if(World.SNO == WorldSno.a2dun_zolt_shadowrealm_level01)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.a2dun_zolt_lobby,
@@ -155,8 +153,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 145
 				};
 
-			#region Спуск на второй уровень в подземелье на кладбище
-			else if (World.SNO == WorldSno.trdun_crypt_skeletonkingcrown_00 && SNO == ActorSno._g_portal_archtall_blue) //Crypt A1 Q3
+			#region Defiled Crypt Level 2 descent
+			else if (World.SNO == WorldSno.trdun_crypt_skeletonkingcrown_00 && SNO == ActorSno._g_portal_archtall_blue)
 			{
 				var Portal = world.GetActorBySNO(ActorSno._g_portal_archtall_blue);
 				if (Portal == null)
@@ -194,12 +192,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						StartingPointActorTag = 172
 					};
 				}
-				
 
 			}
 			#endregion
 
-			#region 2 Этаж собора
+			#region Cathedral Level 2
 			if (world.SNO == WorldSno.a1trdun_level04 && SNO == ActorSno._g_portal_archtall_orange)
 			{
 				var Portal = world.GetActorBySNO(ActorSno._g_portal_archtall_orange);
@@ -218,12 +215,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					{
 						WorldSNO = (int)WorldSno.trdun_cain_intro,
 						DestLevelAreaSNO = 60714,
-						StartingPointActorTag = 15 //30
+						StartingPointActorTag = 15
 					};
 				}
 			}
 			#endregion
-			#region 3 Этаж собора
+			#region Cathedral Level 3
 			if (world.SNO == WorldSno.a1trdun_level05_templar && SNO == ActorSno._g_portal_archtall_orange)
 			{
 				var Portal = world.GetActorBySNO(ActorSno._g_portal_archtall_orange);
@@ -232,7 +229,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Destination = new ResolvedPortalDestination
 					{
 						WorldSNO = (int)WorldSno.a1trdun_level04,
-						DestLevelAreaSNO = 19783,//19785 - 4 уровень собора
+						DestLevelAreaSNO = 19783,
 						StartingPointActorTag = 171
 					};
 				}
@@ -248,7 +245,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			}
 			#endregion
-			#region 4 Этаж собора
+			#region Cathedral Level 4
 			if (world.SNO == WorldSno.a1trdun_level06 && SNO == ActorSno._g_portal_archtall_orange)
 			{
 				Destination = new ResolvedPortalDestination
@@ -269,8 +266,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			#region Первый этаж Агонии
-			//Вход
+			#region Halls of Agony Level 1
 			else if (world.SNO == WorldSno.trdun_leoric_level01 && SNO == ActorSno._g_portal_arch_orange)
 			{
 				Destination = new ResolvedPortalDestination
@@ -280,7 +276,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 171
 				};
 
-				// Override minimap icon in merkerset tags
 				if (tags.ContainsKey(MarkerKeys.MinimapTexture))
 				{
 					MinimapIcon = tags[MarkerKeys.MinimapTexture].Id;
@@ -290,17 +285,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					MinimapIcon = ActorData.TagMap[ActorKeys.MinimapMarker].Id;
 				}
 			}
-			//Выход на 2 этаж
 			else if (world.SNO == WorldSno.trdun_leoric_level01 && SNO == ActorSno._g_portal_rectangle_orange)
 			{
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.trdun_leoric_level02,
 					DestLevelAreaSNO = 19775,
-					StartingPointActorTag = 172,//tags[MarkerKeys.DestinationActorTag]
+					StartingPointActorTag = 172,
 				};
 
-				// Override minimap icon in merkerset tags
 				if (tags.ContainsKey(MarkerKeys.MinimapTexture))
 				{
 					MinimapIcon = tags[MarkerKeys.MinimapTexture].Id;
@@ -311,8 +304,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region Второй этаж Агонии
-			//Вход
+			#region Halls of Agony Level 2
 			else if (world.SNO == WorldSno.trdun_leoric_level02 && SNO == ActorSno._g_portal_arch_orange)
 			{
 				Destination = new ResolvedPortalDestination
@@ -322,7 +314,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 171
 				};
 
-				// Override minimap icon in merkerset tags
 				if (tags.ContainsKey(MarkerKeys.MinimapTexture))
 				{
 					MinimapIcon = tags[MarkerKeys.MinimapTexture].Id;
@@ -333,8 +324,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region Переправа в высокогорье
-			//Вход
+			#region Highlands Passage
 			else if (world.SNO == WorldSno.trout_highlands_dunexteriora && SNO == ActorSno._g_portal_archtall_orange && NumberInWorld == 1)
 			{
 				Destination = new ResolvedPortalDestination
@@ -344,7 +334,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 171
 				};
 
-				// Override minimap icon in merkerset tags
 				if (tags.ContainsKey(MarkerKeys.MinimapTexture))
 				{
 					MinimapIcon = tags[MarkerKeys.MinimapTexture].Id;
@@ -355,8 +344,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region Проклятая крепость
-			//Выход на 3 этаж Агонии
+			#region Cursed Hold
 			else if (world.SNO == WorldSno.trdun_jail_level01 && SNO == ActorSno._g_portal_arch_orange)
 			{
 				Destination = new ResolvedPortalDestination
@@ -366,7 +354,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 172
 				};
 
-				// Override minimap icon in merkerset tags
 				if (tags.ContainsKey(MarkerKeys.MinimapTexture))
 				{
 					MinimapIcon = tags[MarkerKeys.MinimapTexture].Id;
@@ -377,8 +364,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region Третий этаж Агонии
-			//Вход
+			#region Halls of Agony Level 3
 			else if (world.SNO == WorldSno.trdun_leoric_level03 && SNO == ActorSno._g_portal_arch_orange)
 			{
 				Destination = new ResolvedPortalDestination
@@ -388,7 +374,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 171
 				};
 
-				// Override minimap icon in merkerset tags
 				if (tags.ContainsKey(MarkerKeys.MinimapTexture))
 				{
 					MinimapIcon = tags[MarkerKeys.MinimapTexture].Id;
@@ -401,7 +386,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			#endregion
 
-			#region Восточный водосток
+			#region Eastern Channel
 			if (world.SNO == WorldSno.a2dun_aqd_special_b && SNO == ActorSno._g_portal_square_blue)
 			{
 				var Portal = world.GetActorBySNO(ActorSno._g_portal_square_blue);
@@ -427,9 +412,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			// Western Channel: the end by the arrival point leads back to the entrance it is entered from (tag 90), the far end
-			// up the ladder by the west lever (tag 92). They used to be worked out only when
-			// used (#87).
 			else if (world.SNO == WorldSno.a2dun_aqd_special_a && SNO == ActorSno._g_portal_square_blue)
 			{
 				Destination = new ResolvedPortalDestination
@@ -440,7 +422,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				};
 			}
 
-			#region Нижние этажи крепости: Уровень 2
+			#region The Keep Depths Level 2
 			if (world.SNO == WorldSno.a3dun_keep_level04)
 			{
 				if (SNO == ActorSno._g_portal_archtall_orange)
@@ -463,7 +445,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region Нижние этажи крепости: Уровень 3
+			#region The Keep Depths Level 3
 			else if (world.SNO == WorldSno.a3dun_keep_level05)
 			{
 				if (SNO == ActorSno._g_portal_archtall_orange)
@@ -485,10 +467,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					};
 				}
 			}
-			//103209
 			#endregion
 
-			#region Ареатский кратер: Уровень 1
+			#region Arreat Crater Level 1
 			else if (world.SNO == WorldSno.a3dun_crater_level_01)
 			{
 				if (World.GetActorsBySNO(ActorSno._g_portal_archtall_orange).Count > 0)
@@ -508,7 +489,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			#region Башня обреченных: Уровень 1
+			#region Tower of the Damned Level 1
 			else if (world.SNO == WorldSno.a3dun_crater_st_level01)
 			{
 				if (SNO == ActorSno._g_portal_archtall_orange_largeradius)
@@ -521,7 +502,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			#region Башня обреченных: Уровень 2
+			#region Tower of the Damned Level 2
 			else if (world.SNO == WorldSno.a3dun_crater_st_level02)
 			{
 				if (World.GetActorsBySNO(ActorSno._g_portal_archtall_orange).Count > 0)
@@ -541,10 +522,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			#region Ареатский кратер: Уровень 2
+			#region Arreat Crater Level 2
 
 			#endregion
-			#region Башня проклятых: Уровень 1
+			#region Tower of the Cursed Level 1
 			else if (world.SNO == WorldSno.a3dun_crater_st_level01b)
 			{
 				if (SNO == ActorSno._g_portal_archtall_orange_largeradius)
@@ -557,11 +538,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			#region Вход на первый этаж Садов
-			//109143
+			#region Gardens of Hope 1st Tier entrance
 			else if (world.SNO == WorldSno.a4dun_heaven_1000_monsters_fight)
 			{
-				//if (this.ActorSNO.Id == 204747)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.a4dun_garden_of_hope_01,
@@ -571,7 +550,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			#region Пещера под колодцем
+			#region Cavern under the Well
 			else if (world.SNO == WorldSno.a1trdun_cave_qa_well)
 			{
 				Destination = new ResolvedPortalDestination
@@ -583,30 +562,29 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			#region Демонический разлом на первом этаже Садов Надежды.
+			#region Hell Rift in Gardens of Hope 1st Tier
 			else if (world.SNO == WorldSno.a4dun_garden_of_hope_01 && SNO == ActorSno._a4_heaven_gardens_hellportal)
 			{
 				Destination = new ResolvedPortalDestination
 				{
-					WorldSNO = (int)WorldSno.a4dun_hell_portal_01,//tags[MarkerKeys.DestinationWorld].Id,
+					WorldSNO = (int)WorldSno.a4dun_hell_portal_01,
 					DestLevelAreaSNO = 109526,
 					StartingPointActorTag = 172
 				};
 			}
 			#endregion
-			#region Демонический разлом на втором этаже Садов Надежды.
+			#region Hell Rift in Gardens of Hope 2nd Tier
 			else if (world.SNO == WorldSno.a4dun_garden_of_hope_random && SNO == ActorSno._a4_heaven_gardens_hellportal)
 			{
 				Destination = new ResolvedPortalDestination
 				{
-					WorldSNO = (int)WorldSno.a4dun_hell_portal_02,//tags[MarkerKeys.DestinationWorld].Id,
+					WorldSNO = (int)WorldSno.a4dun_hell_portal_02,
 					DestLevelAreaSNO = 109526,
 					StartingPointActorTag = 172
 				};
 			}
 			#endregion
-			#region Выход на первый этаж садов
-			//109143
+			#region Exit to Gardens of Hope 1st Tier
 			else if (world.SNO == WorldSno.a4dun_hell_portal_01)
 			{
 				Destination = new ResolvedPortalDestination
@@ -617,8 +595,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				};
 			}
 			#endregion
-			#region Выход на второй этаж садов
-			//109143
+			#region Exit to Gardens of Hope 2nd Tier
 			else if (world.SNO == WorldSno.a4dun_hell_portal_02)
 			{
 				Destination = new ResolvedPortalDestination
@@ -630,11 +607,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			#region Шпиль
-			//1 Этаж
+			#region Silver Spire
 			else if (world.SNO == WorldSno.a4dun_spire_level_01)
 			{
-				if (SNO == ActorSno._a4dun_spire_elevator_portal_down) //Выход
+				if (SNO == ActorSno._a4dun_spire_elevator_portal_down)
 					Destination = new ResolvedPortalDestination
 					{
 						WorldSNO = (int)WorldSno.a4dun_spire_level_00,
@@ -649,10 +625,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						StartingPointActorTag = 172
 					};
 			}
-			//Пролёт 
 			else if (world.SNO == WorldSno.a4dun_spire_exterior)
 			{
-				if (world.Portals.Count == 0) //Выход
+				if (world.Portals.Count == 0)
 					Destination = new ResolvedPortalDestination
 					{
 						WorldSNO = (int)WorldSno.a4dun_spire_level_01,
@@ -667,13 +642,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						StartingPointActorTag = 172
 					};
 			}
-			//2 Этаж
 			else if (world.SNO == WorldSno.a4dun_spire_level_02)
 			{
 				if (world.Portals.Count == 0)
 					Destination = new ResolvedPortalDestination
 					{
-						//TODO: 
 						WorldSNO = (int)WorldSno.a4dun_spire_diabloentrance,
 						DestLevelAreaSNO = 205434,
 						StartingPointActorTag = 172
@@ -689,7 +662,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			#endregion
 
-			#region Сокровищница / Зона гоблинсов =)
+			#region The Vault
 			else if (SNO == ActorSno._p1_greed_portal)
 			{
 				Destination = new ResolvedPortalDestination
@@ -700,9 +673,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				};
 			}
 			#endregion
-			#region Эвент - Старый тристрам
+			#region Darkening of Tristram event
 
-			#region 1 Этаж - собор
+			#region Labyrinth Level 1 - Cathedral
 			else if (world.SNO == WorldSno.p43_ad_cathedral_level_01 && SNO == ActorSno._g_portal_archtall_orange)
 			{
 				if (NumberInWorld == 1)
@@ -725,7 +698,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region 2 Этаж - собор
+			#region Labyrinth Level 2 - Cathedral
 			else if (world.SNO == WorldSno.p43_ad_cathedral_level_02 && SNO == ActorSno._g_portal_archtall_orange)
 			{
 				if (NumberInWorld == 1)
@@ -749,7 +722,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			}
 			#endregion
-			#region 3 Этаж - собор
+			#region Labyrinth Level 3 - Cathedral
 			else if (world.SNO == WorldSno.p43_ad_cathedral_level_03 && SNO == ActorSno._g_portal_archtall_orange)
 			{
 				if (NumberInWorld == 1)
@@ -772,7 +745,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region 4 Этаж - собор
+			#region Labyrinth Level 4 - Cathedral
 			else if (world.SNO == WorldSno.p43_ad_cathedral_level_04 && SNO == ActorSno._g_portal_archtall_orange)
 			{
 				if (NumberInWorld == 1)
@@ -795,7 +768,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region 5 Этаж - катакомбы
+			#region Labyrinth Level 5 - Catacombs
 			else if (world.SNO == WorldSno.p43_ad_catacombs_level_05 && SNO == ActorSno._g_portal_ladder_veryshort_blue)
 			{
 				if (NumberInWorld == 1)
@@ -818,7 +791,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region 6 Этаж - катакомбы
+			#region Labyrinth Level 6 - Catacombs
 			else if (world.SNO == WorldSno.p43_ad_catacombs_level_06 && SNO == ActorSno._g_portal_ladder_veryshort_blue)
 			{
 				if (NumberInWorld == 1)
@@ -841,7 +814,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region 7 Этаж - катакомбы
+			#region Labyrinth Level 7 - Catacombs
 			else if (world.SNO == WorldSno.p43_ad_catacombs_level_07 && SNO == ActorSno._g_portal_ladder_veryshort_blue)
 			{
 				if (NumberInWorld == 1)
@@ -864,7 +837,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region 8 Этаж - катакомбы
+			#region Labyrinth Level 8 - Catacombs
 			else if (world.SNO == WorldSno.p43_ad_catacombs_level_08 && SNO == ActorSno._g_portal_ladder_veryshort_blue)
 			{
 				if (NumberInWorld == 1)
@@ -889,8 +862,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			#endregion
 			#endregion
 
-
-			#region Старый монастырь
+			#region Greyhollow / Old Monastery
 			else if (world.SNO == WorldSno.a3dun_ruins_frost_city_a_02)
 			{
 				if (SNO == ActorSno._g_portal_rectangle_blue && World.GetActorsBySNO(ActorSno._g_portal_rectangle_blue).Count == 0)
@@ -904,7 +876,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region Руины Сечерона
+			#region Ruins of Sescheron
 			else if (world.SNO == WorldSno.a3dun_ruins_frost_city_a_01)
 			{
 				if (SNO == ActorSno._g_portal_rectangle_blue && World.GetActorsBySNO(ActorSno._g_portal_rectangle_blue).Count == 1)
@@ -918,7 +890,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region Вечный лес
+			#region Eternal Woods
 			else if (world.SNO == WorldSno.p4_forest_snow_01)
 			{
 				if (SNO == ActorSno._g_portal_archtall_blue && World.GetActorsBySNO(ActorSno._g_portal_archtall_blue).Count == 0)
@@ -933,8 +905,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 
-			#region 5 Акт
-			#region Торговый квартал Вестмарша
+			#region Act V
+			#region Westmarch Commons
 			else if (world.SNO == WorldSno.x1_westm_zone_01 && SNO == ActorSno._g_portal_archtall_blue)
 			{
 				if (NumberInWorld == 0)
@@ -948,7 +920,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region Кладбище Бриартон
+			#region Briarthorn Cemetery
 			else if (world.SNO == WorldSno.x1_westm_graveyard_deathorb && SNO == ActorSno._g_portal_archtall_blue)
 			{
 				if (NumberInWorld == 0)
@@ -961,9 +933,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					};
 				}
 			}
-			//338946
 			#endregion
-			#region Верхний Вестамарш
+			#region Westmarch Heights
 			else if (world.SNO == WorldSno.x1_westm_zone_03 && SNO == ActorSno._g_portal_archtall_orange)
 			{
 				if (NumberInWorld == 0)
@@ -976,10 +947,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					};
 				}
 			}
-			//338946
 			#endregion
-			#region Проход к Корвусу
-			//Выход - W:267412 A: 258142 P: 171
+			#region Passage to Corvus
 
 			else if (world.SNO == WorldSno.x1_catacombs_level01 && SNO == ActorSno._g_portal_ladder_veryshort_blue)
 			{
@@ -1002,8 +971,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					};
 				}
 			}
-			// The three dead-end entrances the Blood Marsh picks at random: the ladder back up leads to the marsh, as in
-			// the real one (it had no destination: "Portal's destination world does not exist (WorldSNO = -1)", #35).
 			else if (world.SNO is WorldSno.x1_catacombs_fakeentrance_02 or WorldSno.x1_catacombs_fakeentrance_03 or WorldSno.x1_catacombs_fakeentrance_04
 			         && SNO == ActorSno._g_portal_ladder_veryshort_blue && NumberInWorld != 0)
 			{
@@ -1014,7 +981,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 171
 				};
 			}
-			//Второй уровень
 			else if (world.SNO == WorldSno.x1_catacombs_level02 && SNO == ActorSno._g_portal_ladder_veryshort_blue)
 			{
 				if (NumberInWorld == 0)
@@ -1028,7 +994,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 			#endregion
-			#region Крепость пандемония. Уровень 1
+			#region Pandemonium Fortress Level 1
 			else if (world.SNO == WorldSno.x1_fortress_level_01 && SNO == ActorSno._g_portal_square_blue)
 			{
 				if (NumberInWorld == 0)
@@ -1065,11 +1031,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			#endregion
 			#endregion
-			#region Умное вычисление выхода
+			#region Fallback exit resolution
 			if (Destination == null)
 			{
-				//102231 - Пустыня
-				Logger.Warn("Портал - {0} Не определён до конца, исполнение функции ''умного'' вычисления для выхода.", SNO);
+				Logger.Warn("Portal {0} is not fully defined; falling back to automatic exit resolution.", SNO);
 				Smart = true;
 
 				Destination = new ResolvedPortalDestination
@@ -1078,10 +1043,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					DestLevelAreaSNO = -1,
 					StartingPointActorTag = -1
 				};
-				
+
 			}
 			#endregion
-			Field2 = 0x9;//16;
+			Field2 = 0x9;
 		}
 		public ResolvedPortalDestination SmartExitGenerate()
 		{
@@ -1092,7 +1057,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			{
 				if (World.SNO == World.Game.WorldOfPortalNephalem)
 				{
-					//Вход 1 этаж
 					if(CurrentScene.SceneSNO.Name.ToLower().Contains("entr"))
 						return new ResolvedPortalDestination
 						{
@@ -1100,7 +1064,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 							DestLevelAreaSNO = 332339,
 							StartingPointActorTag = 24
 						};
-					//Выход на второй этаж
 					else
 						return new ResolvedPortalDestination
 						{
@@ -1109,14 +1072,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 							StartingPointActorTag = 172
 						};
 				}
-				
+
 				return new ResolvedPortalDestination
 				{
 					WorldSNO = (int)World.Game.WorldOfPortalNephalem,
 					DestLevelAreaSNO = 288482,
 					StartingPointActorTag = 171
 				};
-				
+
 			}
 			else
 			{
@@ -1173,7 +1136,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				var scenes = World.QuadTree.Query<Scene>(proximity);
 				if (scenes.Count == 0) return;
 
-				var scene = scenes[0]; // Parent scene /fasbat
+				var scene = scenes[0];
 
 				if (scene.Specification == null) return;
 
@@ -1196,14 +1159,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 							StartingPointActorTag = 171
 						};
 
-				if (scene.SceneSNO.Id == 335727) //Gideon's Row entrance
+				if (scene.SceneSNO.Id == 335727)
 					Destination = new ResolvedPortalDestination
 					{
 						WorldSNO = (int)WorldSno.x1_westm_zone_01,
 						DestLevelAreaSNO = 261758,
 						StartingPointActorTag = 171
 					};
-				if (scene.SceneSNO.Id == 335742) //Gideon's Row exit
+				if (scene.SceneSNO.Id == 335742)
 					Destination = new ResolvedPortalDestination
 					{
 						WorldSNO = (int)WorldSno.x1_westm_graveyard_deathorb,
@@ -1219,16 +1182,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						StartingPointActorTag = 172
 					};
 			}
-			/*
-			if (this.Destination != null && this.Destination.WorldSNO == 129305 && this.World.WorldSNO.Id == 214956) //Izual exit
-				this.Destination = new ResolvedPortalDestination
-				{
-					WorldSNO = 129306,
-					DestLevelAreaSNO = 109542,
-					StartingPointActorTag = 172
-				};
-			//*/
-			if (World.IsPvP && Destination != null && Destination.DestLevelAreaSNO == 19947) //spawn safe zone
+			if (World.IsPvP && Destination != null && Destination.DestLevelAreaSNO == 19947)
 			{
 				var zone_actor = new PVPSafeZone(World, ActorSno._pvp_murderball_highscoringzone, new TagMap());
 				zone_actor.AdjustPosition = false;
@@ -1239,19 +1193,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		protected override bool OnReveal(Player player)
 		{
-			
+
 			if (SNO == ActorSno._g_portal_archtall_blue && World.SNO == WorldSno.trdun_crypt_skeletonkingcrown_00)
 			{
-				//this.Destination.WorldSNO = 
 			}
 			if (!randomed && Destination.DestLevelAreaSNO != 19794) return false;
-			//if (this.ActorSNO.Id == 209083) return false; //pony level portal
-			if (SNO == ActorSno._g_portal_rectangle_orange && World.SNO == WorldSno.a4dun_heaven_hub_keep) return false; //armory a4 portal
-			if (World.IsPvP && Destination != null && Destination.DestLevelAreaSNO != 19947) return false; //unwanted portals in PvP hub
-																														  //Logger.Debug(" (Reveal) portal {0} has location {1}", this.ActorSNO, this._position);
+			if (SNO == ActorSno._g_portal_rectangle_orange && World.SNO == WorldSno.a4dun_heaven_hub_keep) return false;
+			if (World.IsPvP && Destination != null && Destination.DestLevelAreaSNO != 19947) return false;
 			if (Destination != null)
 			{
-				if (Destination.DestLevelAreaSNO == 168200 && World.SNO == WorldSno.caout_town) return false; //treasure room short portal
+				if (Destination.DestLevelAreaSNO == 168200 && World.SNO == WorldSno.caout_town) return false;
 				if (Destination.DestLevelAreaSNO == 154588) return false;
 				if (Destination.DestLevelAreaSNO == 83264) return false;
 				if (Destination.DestLevelAreaSNO == 83265) return false;
@@ -1266,8 +1217,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 
-			
-			if (World.SNO == WorldSno.a3dun_crater_st_level04) //Heart of the Damned
+			if (World.SNO == WorldSno.a3dun_crater_st_level04)
 				if (Position.X < 100.0f)
 					Destination = new ResolvedPortalDestination
 					{
@@ -1283,7 +1233,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						StartingPointActorTag = 171
 					};
 
-			if (World.SNO == WorldSno.a3dun_crater_st_level01b) //Tower of the Cursed lvl1
+			if (World.SNO == WorldSno.a3dun_crater_st_level01b)
 				if (Position.X > 300.0f)
 					Destination = new ResolvedPortalDestination
 					{
@@ -1292,7 +1242,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						StartingPointActorTag = 172
 					};
 
-			if (World.SNO == WorldSno.a3dun_crater_st_level02b) //Tower of the Cursed lvl2
+			if (World.SNO == WorldSno.a3dun_crater_st_level02b)
 				Destination = new ResolvedPortalDestination
 				{
 					WorldSNO = (int)WorldSno.a3dun_crater_st_level01b,
@@ -1300,7 +1250,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					StartingPointActorTag = 171
 				};
 
-			if (World.SNO == WorldSno.a2dun_aqd_oasis_level00) //drowned passge portals
+			if (World.SNO == WorldSno.a2dun_aqd_oasis_level00)
 				if (Position.Y > 200.0f)
 					Destination = new ResolvedPortalDestination
 					{
@@ -1322,11 +1272,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				{
 					var proximity = new RectangleF(Position.X - 1f, Position.Y - 1f, 2f, 2f);
 					var scenes = World.QuadTree.Query<Scene>(proximity);
-					if (scenes.Count == 0) return false; // cork (is it real?)
+					if (scenes.Count == 0) return false;
 
-					var scene = scenes[0]; // Parent scene /fasbat
+					var scene = scenes[0];
 
-					if (scenes.Count == 2) // What if it's a subscene?
+					if (scenes.Count == 2)
 					{
 						if (scenes[1].ParentChunkID != 0xFFFFFFFF)
 							scene = scenes[1];
@@ -1340,20 +1290,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 							else if (World.PrevLocation.WorldSNO != (int)WorldSno.__NONE)
 								Destination = World.PrevLocation;
 						}
-						// An entrance tile leads back where the world is entered from. Left to SmartExitGenerate, it
-						// pointed at the player's own world: the Act II sewer to the Oasis looped into itself.
 						else if (scene.TileType is 200 or 201 && World.PrevLocation.WorldSNO != (int)WorldSno.__NONE)
 							Destination = World.PrevLocation;
 				}
 			}
-
 
 			// A side dungeon built from its tileset (#99): every portal leads back through the one taken in, and the
 			// client is told so. Left alone, the way out named the dungeon itself on its tooltip.
 			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && World.PrevLocation is { } back && back.WorldSNO != (int)WorldSno.__NONE)
 				Destination = back;
 
-			//if (this.Destination == null || this.Destination.DestLevelAreaSNO == -1) this.Destination = SmartExitGenerate(); //return false;
 			if (Destination.WorldSNO == (int)WorldSno.a3dun_hub_adria_tower_intro && World.Game.CurrentQuest == 101758) return false;
 
 			if (!base.OnReveal(player))
@@ -1409,8 +1355,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		}
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
-			// A side dungeon built from its tileset (#99) has no stored way out: every portal in it leads back through
-			// the one the hero came in by.
 			if (GeneratorsSystem.SyntheticTilesets.Covers(World.SNO) && World.PrevLocation is { } back && back.WorldSNO != (int)WorldSno.__NONE)
 				Destination = back;
 			if (Destination.WorldSNO == (int)World.Game.WorldOfPortalNephalem && World.Game.Votes.AskRiftPayment(player, this)) return;
@@ -1425,13 +1369,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				foreach (var door in doors)
 					if (!door.isOpened)
 						return;
-			//return;
 			if (Destination.WorldSNO != (int)WorldSno.__NONE)
 				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.LoadingWarping));
 			if (World.IsPvP)
 				Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
 
-			// A level that is not loaded yet is generated off the game tick; the rest runs on the tick once it is ready.
 			var sourceWorld = World;
 			var game = sourceWorld.Game;
 			var destination = new ResolvedPortalDestination
@@ -1457,7 +1399,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			if (destination.DestLevelAreaSNO == 288482 && game.IsChallengeRift)
 			{
-				// No 15-minute limit: entering the floor starts the week's clock (ChallengeRifts.OnEnterWorld).
 			}
 			else if (destination.DestLevelAreaSNO == 288482 && game.ActiveNephalemTimer == false && game.NephalemGreater == false)
 			{
@@ -1515,8 +1456,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Logger.Info("World - {0} - {1}", world.SNO, world.WorldSNO.Name);
 
 			var startingPoint = world.GetStartingPointById(destination.StartingPointActorTag);
-			// Out of a side dungeon built from its tileset: the very point beside the portal taken in, as the world
-			// outside can repeat its tag (the Blood Marsh's ladders), or a spot beside it when no point stands close.
 			Vector3D landing = null;
 			if (GeneratorsSystem.SyntheticTilesets.Covers(sourceWorld.SNO) && GeneratorsSystem.SyntheticTilesets.ReturnTo(sourceWorld) is { } returnSpot &&
 			    returnSpot.World == world)
@@ -1526,7 +1465,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			if (startingPoint == null && landing == null)
 				startingPoint = GetSmartStartingPoint(world);
-			// An untagged exit of a generated level (the Halls of Agony to the Butcher's lair): use the world's own entrance.
 			if (startingPoint == null && landing == null && destination.StartingPointActorTag == -1)
 				startingPoint = world.Actors.Values.OfType<StartingPoint>().OrderBy(sp => sp.SNO != ActorSno._start_location_0).FirstOrDefault();
 			if (landing != null)
@@ -1538,7 +1476,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			else if (startingPoint != null)
 			{
-				if (SNO == ActorSno._a2dun_zolt_portal_timedevent) //a2 timed event
+				if (SNO == ActorSno._a2dun_zolt_portal_timedevent)
 				{
 					if (!game.QuestManager.SideQuests[120396].Completed)
 						player.ShowConfirmation(DynamicID(player), (() => {
@@ -1553,14 +1491,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						player.ChangeWorld(world, startingPoint);
 				}
 
-				if (game.QuestProgress.QuestTriggers.ContainsKey(destination.DestLevelAreaSNO)) //EnterLevelArea
+				if (game.QuestProgress.QuestTriggers.ContainsKey(destination.DestLevelAreaSNO))
 				{
 					var trigger = game.QuestProgress.QuestTriggers[destination.DestLevelAreaSNO];
 					if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 					{
 						try
 						{
-							trigger.QuestEvent.Execute(sourceWorld); // launch a questEvent
+							trigger.QuestEvent.Execute(sourceWorld);
 						}
 						catch (Exception e)
 						{
@@ -1568,14 +1506,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						}
 					}
 				}
-				if (game.SideQuestProgress.QuestTriggers.ContainsKey(destination.DestLevelAreaSNO)) //EnterLevelArea
+				if (game.SideQuestProgress.QuestTriggers.ContainsKey(destination.DestLevelAreaSNO))
 				{
 					var trigger = game.SideQuestProgress.QuestTriggers[destination.DestLevelAreaSNO];
 					if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 					{
 						try
 						{
-							trigger.QuestEvent.Execute(sourceWorld); // launch a questEvent
+							trigger.QuestEvent.Execute(sourceWorld);
 						}
 						catch (Exception e)
 						{
@@ -1583,14 +1521,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						}
 					}
 				}
-				if (game.SideQuestProgress.GlobalQuestTriggers.ContainsKey(destination.DestLevelAreaSNO)) //EnterLevelArea
+				if (game.SideQuestProgress.GlobalQuestTriggers.ContainsKey(destination.DestLevelAreaSNO))
 				{
 					var trigger = game.SideQuestProgress.GlobalQuestTriggers[destination.DestLevelAreaSNO];
 					if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
 					{
 						try
 						{
-							trigger.QuestEvent.Execute(sourceWorld); // launch a questEvent
+							trigger.QuestEvent.Execute(sourceWorld);
 							game.SideQuestProgress.GlobalQuestTriggers.Remove(destination.DestLevelAreaSNO);
 						}
 						catch (Exception e)

@@ -7,28 +7,26 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 {
 	public class Member
 	{
-		// TODO: Need moar!
 		public enum Role : uint
 		{
 			ChannelMember = 1,
 			ChannelCreator = 2,
 			PartyMember = 100,
-			PartyLeader = 101 // There's a cap where no member has Role.ChannelCreator (which is plausible since games are actually channels)
+			PartyLeader = 101
 		}
 
-		// TODO: These are flags..
 		[Flags]
 		public enum Privilege : ulong
 		{
 			None = 0,
-			JoinedMember = 56261, // 0x000000000000DBC5
-			UnkJoinedMember = 56261, // 0x000000000000DBC5
-			Creator = 64439, // 0x000000000000FBB7
-			UnkCreator = 64511, // 0x000000000000FBFF
-			Chat = 131072, // 0x0000000000020000
-			UnkMember2 = 199552, // 0x0000000000030B80
-			Member = 199594, // 0x0000000000030BAA
-			UnkMember = 199594, // 0x0000000000030BAA
+			JoinedMember = 56261,
+			UnkJoinedMember = 56261,
+			Creator = 64439,
+			UnkCreator = 64511,
+			Chat = 131072,
+			UnkMember2 = 199552,
+			Member = 199594,
+			UnkMember = 199594,
 			Ultra = 0xffffffff
 		}
 
@@ -39,10 +37,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 		public List<Role> Roles { get; private set; }
 		public MemberAccountInfo Info { get; private set; }
 
-		/// <summary>
-		/// Attributes the member set on itself (D3.PartyMember.GameId). Kept so that members who join later see
-		/// them too: without the leader's game id a new party member could not rejoin the party game (#119).
-		/// </summary>
 		public Dictionary<string, bgs.protocol.Attribute> Attributes { get; } = new();
 
 		public MemberState BnetMemberState
@@ -72,7 +66,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				{
 					if (this.Privileges != Privilege.None)
 						builder.SetPrivileges(
-							(ulong)this.Privileges); // We don't have to set this if it is the default (0)
+							(ulong)this.Privileges);
 					lock (this.Attributes)
 						builder.AddRangeAttribute(this.Attributes.Values);
 				}

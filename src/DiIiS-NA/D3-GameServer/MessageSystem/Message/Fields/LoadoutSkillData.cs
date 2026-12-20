@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class LoadoutSkillData
     {
-        public int /* sno */Field0;
+        public int Field0;
         public int Field1;
 
         public void Parse(GameBitBuffer buffer)

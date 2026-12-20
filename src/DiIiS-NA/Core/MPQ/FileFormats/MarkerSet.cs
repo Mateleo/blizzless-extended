@@ -29,36 +29,30 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public MarkerSet(IAssetFile file)
         {
             using var stream = file.Open();
-            Header = new Header(stream);//0
-            Markers = stream.ReadSerializedData<Marker>(MarkerRecordSize); //28
+            Header = new Header(stream);
+            Markers = stream.ReadSerializedData<Marker>(MarkerRecordSize);
             stream.Position += 4;
-            stream.Position += 8; // NoSpawns (unread)
+            stream.Position += 8;
             NoSpawns = EmptyCircles;
             stream.Position += (15 * 4);
-            AABB = new AABB(stream); //160
-            //stream.Position += (14 * 4);
-            int i0 = stream.ReadValueS32(); //184
+            AABB = new AABB(stream);
+            int i0 = stream.ReadValueS32();
 
             if (i0 != 0 && i0 != 1)
-                //this.ContainsActorLocations = false;
                 throw new System.Exception("Farmy thought this field is a bool, but apparently its not");
             else
                 ContainsActorLocations = i0 == 1;
 
-            NLabel = stream.ReadValueS32(); //200
-            SpecialIndexCount = stream.ReadValueS32(); //204
-            stream.Position += 8; // SpecialIndexList (unread)
+            NLabel = stream.ReadValueS32();
+            SpecialIndexCount = stream.ReadValueS32();
+            stream.Position += 8;
             SpecialIndexList = EmptyShorts;
         }
 
-        /// <summary>
-        /// Reads only the markers Scene.PreCacheMarkers() keeps (skipping lights, particles, sounds, etc.
-        /// before allocating Marker/PRTransform/TagMap/strings).
-        /// </summary>
         public static List<Marker> ReadPreCacheMarkers(IAssetFile file)
         {
             using var stream = file.Open();
-            stream.Position = 28; // past Header (28 bytes) to Markers offset/size
+            stream.Position = 28;
             int offset = stream.ReadValueS32();
             int size = stream.ReadValueS32();
             if (size <= 0 || offset <= 0 || offset + 16L + size > stream.Length)
@@ -70,7 +64,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             while (pos + MarkerRecordSize <= end)
             {
-                stream.Position = pos + 128; // Marker.Type
+                stream.Position = pos + 128;
                 var type = (MarkerType)stream.ReadValueS32();
                 switch (type)
                 {
@@ -120,7 +114,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             TagMap = stream.ReadSerializedItem<TagMap>();
             stream.Position += 8;
             MarkerLinksCount = stream.ReadValueS32();
-            stream.Position += 8; // MarkerLinks (unread)
+            stream.Position += 8;
             stream.Position += (3 * 4);
         }
 
@@ -170,7 +164,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         SceneGroup = 12,
         Script = 13,
         Adventure = 14,
-
 
         SubScenePosition = 16,
 

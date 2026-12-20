@@ -13,14 +13,12 @@ using System.Text.RegularExpressions;
 
 namespace DiIiS_NA.GameServer.MessageSystem
 {
-	// exception class for initialization errors
 	public class ScriptedAttributeInitializerError : Exception
 	{
 		public ScriptedAttributeInitializerError() { }
 		public ScriptedAttributeInitializerError(string message) : base(message) { }
 	}
 
-	// Compiles GameAttribute scripts, generates script dependency lists.
 	public class ScriptedAttributeInitializer
 	{
 		#region Pin() implementation for scripts to use.
@@ -32,31 +30,22 @@ namespace DiIiS_NA.GameServer.MessageSystem
 
 		public static void ProcessAttributes(ICollection<GameAttribute> attributes)
 		{
-			// build string -> GameAttribute lookup
 			var attributeLookup = attributes.ToDictionary(attr => attr.Name);
-			// will contain C# code for the func<> body that represents each attribute's script.
 			var csharpScripts = new Dictionary<GameAttribute, string>();
 
-			// generate C#-compatible source lines from scripts and create attribute dependency lists
 			foreach (var attr in attributes.Where(a => !string.IsNullOrEmpty(a.Script)))
 			{
-				// by default all scripts are not settable
-				// can be set to true if self-referring identifier is found
 				attr.ScriptedAndSettable = false;
 
-				// replace attribute references with GameAttributeMap lookups
-				// also record all attributes used by script into each attribute's dependency list
 				var script = Regex.Replace(attr.Script, @"([A-Za-z_]\w*)(\.Agg)?(\#[A-Za-z_]\w*)?(?=[^\(\w]|\z)( \?)?",
 					(match) =>
 					{
-						// lookup attribute object
 						string identifierName = match.Groups[1].Value;
 						if (!attributeLookup.ContainsKey(identifierName))
 							throw new ScriptedAttributeInitializerError("invalid identifer parsed: " + identifierName);
 
 						var identifier = attributeLookup[identifierName];
 
-						// key selection
 						int? key = null;
 						string keyString = "_key";
 						bool usesExplicitKey = false;
@@ -82,12 +71,10 @@ namespace DiIiS_NA.GameServer.MessageSystem
 						else
 							attr.ScriptUsesKey = true;
 
-						// add comparsion for int attributes that are directly used in an ?: expression.
 						string compare = "";
 						if (match.Groups[4].Success)
 							compare = identifier is GameAttributeI ? " > 0 ?" : " ?";
 
-						// handle self-referring lookup. example: Resource.Agg
 						if (match.Groups[2].Success)
 						{
 							attr.ScriptedAndSettable = true;
@@ -95,42 +82,35 @@ namespace DiIiS_NA.GameServer.MessageSystem
 								+ ", " + keyString + ")" + compare;
 						}
 
-						// record dependency
 						identifier.Dependents ??= new List<GameAttributeDependency>();
 
 						identifier.Dependents.Add(new GameAttributeDependency(attr, key, usesExplicitKey, false));
 
-						// generate normal lookup
 						return "_map[GameAttributes." + identifierName + ", " + keyString + "]" + compare;
 					});
 
-				// transform function calls into C# equivalents
 				script = Regex.Replace(script, @"floor\(", "(float)Math.Floor(", RegexOptions.IgnoreCase);
 				script = Regex.Replace(script, @"max\(", "Math.Max(", RegexOptions.IgnoreCase);
 				script = Regex.Replace(script, @"min\(", "Math.Min(", RegexOptions.IgnoreCase);
 				script = Regex.Replace(script, @"pin\(", "ScriptedAttributeInitializer.Pin(", RegexOptions.IgnoreCase);
 
-				// add C# single-precision affix to decimal literals. example: 1.25 => 1.25f
 				script = Regex.Replace(script, @"\d+\.\d+", "$0f");
 
 				csharpScripts[attr] = script;
 			}
 
-			// generate and write final C# code to file
 			string sourcePathBase = Path.Combine(Path.GetTempPath(), "DiIiSScriptedAttributeFuncs");
 			var formattedScripts = csharpScripts.Select(
-                // write out full Func static class field
                 s => string.Format(
 					"		public static Func<GameAttributeMap, int?, GameAttributeValue> {0} = (_map, _key) => new GameAttributeValue(({1})({2}));",
 					s.Key.Name,
-                    // select output type cast to ensure it matches attribute type
                     s.Key is GameAttributeF ? "float" : "int",
 					s.Value
 				)
-            
+
 			);
 
-			var codeToCompile = 
+			var codeToCompile =
 @"using System;
 using System.Runtime;
 using DiIiS_NA.GameServer.MessageSystem;
@@ -147,7 +127,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.GeneratedCode
 }
 ";
 
-			// compile code
 			SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(codeToCompile);
 			var dd = typeof(Enumerable).GetTypeInfo().Assembly.Location;
 			var coreDir = Directory.GetParent(dd);
@@ -190,7 +169,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.GeneratedCode
 				{
 					ms.Seek(0, SeekOrigin.Begin);
 
-					// pull funcs from new assembly and assign them to their respective attributes
 					Assembly assembly = AssemblyLoadContext.Default.LoadFromStream(ms);
 					Type funcs = assembly.GetType("DiIiS_NA.GameServer.MessageSystem.GeneratedCode.ScriptedAttributeFuncs");
 					foreach (var attr in csharpScripts.Keys)
@@ -200,7 +178,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.GeneratedCode
 					}
 				}
 			}
-
 
 		}
 	}

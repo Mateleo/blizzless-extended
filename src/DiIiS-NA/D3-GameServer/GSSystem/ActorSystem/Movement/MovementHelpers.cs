@@ -9,12 +9,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 {
 	public static class MovementHelpers
 	{
-		/// <summary>
-		/// Returns 2D angle to face the target position.
-		/// </summary>
-		/// <param name="lookerPosition">The looker.</param>
-		/// <param name="targetPosition">The target.</param>
-		/// <returns></returns>
 		public static float GetFacingAngle(Vector3D lookerPosition, Vector3D targetPosition)
 		{
 			if ((lookerPosition == null) || (targetPosition == null))
@@ -59,14 +53,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			return new Vector3D(position.X + xDelta, position.Y + yDelta, position.Z);
 		}
 
-		/// <summary>
-		/// Moves a position onto the walkable ground. Monster paths are worked out in 2D, so without this a monster
-		/// keeps the height it spawned at and ends up under or above the floor on slopes and stairs.
-		/// </summary>
 		public static Vector3D OnGround(MapSystem.World world, Vector3D position) =>
 			new(position.X, position.Y, world.GetZForLocation(position, position.Z));
 
-		/// <summary>Whether someone can walk straight from one point to the other, as far as the ground goes.</summary>
 		public static bool IsWalkableLine(MapSystem.World world, Vector3D from, Vector3D to)
 		{
 			var distance = PowerMath.Distance2D(from, to);
@@ -79,10 +68,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) &&
 			!world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.NoNavMeshIntersected);
 
-		/// <summary>
-		/// The points a scripted walk passes inside one room: the destination, after the shortest way around an obstacle
-		/// when there is one. Goes straight when a single turn isn't enough.
-		/// </summary>
 		public static Vector3D[] WalkablePath(MapSystem.World world, Vector3D from, Vector3D to)
 		{
 			if (IsWalkableLine(world, from, to)) return new[] { to };

@@ -13,7 +13,6 @@ using DiIiS_NA.LoginServer.Toons;
 
 namespace HeadlessPlay;
 
-/// <summary>One bot: a hero, its wire connection and (once joined) its server-side Player.</summary>
 public sealed class Bot
 {
     const int HealthPotion = 30211;
@@ -22,11 +21,9 @@ public sealed class Bot
     public readonly Toon Toon;
     public readonly Game Game;
     public BotClient Client { get; private set; }
-    /// <summary>The bot's battle.net session; records what the servers notify it of.</summary>
     public OfflineBattleClient.RecordingBattleClient Bnet { get; private set; }
     public Bot(int index, Toon toon, Game game) { Index = index; Toon = toon; Game = game; }
 
-    // In a Challenge Rift the player plays the account's challenge hero, entered as this bot's hero.
     public Player Player => Game.Players.Values.FirstOrDefault(p => p.Toon.PersistentID == Toon.PersistentID ||
                                                                     p.ChallengeEnteredAs == Toon.PersistentID);
     public string Name => Toon.Name;
@@ -57,7 +54,6 @@ public sealed class Bot
         Log.Info($"{Name} requested a health potion at {Game.CurrentQuest}/{Game.CurrentStep}");
     }
 
-    /// <summary>Uses a power on an actor, addressing it by the dynamic ID this bot's client knows it by.</summary>
     public void Use(int powerSno, Actor target) => Client.Send(new TargetMessage
     {
         Id = (int)Opcodes.TargetMessage,
@@ -70,7 +66,6 @@ public sealed class Bot
         AnimPreplayData = null,
     });
 
-    /// <summary>Client-predicted move, as sent while the player holds the mouse button.</summary>
     public void MoveTo(Vector3D pos) => Client.Send(new ACDClientTranslateMessage
     {
         Id = (int)Opcodes.ACDClientTranslateMessage,
@@ -85,7 +80,6 @@ public sealed class Bot
     });
 }
 
-/// <summary>One game with one or more bots, created the way GsBackend's "diiiscg" handler does.</summary>
 public sealed class Session : IDisposable
 {
     static int _nextGameId = 900000;
@@ -121,8 +115,6 @@ public sealed class Session : IDisposable
     {
         Options = o;
         var id = Interlocked.Increment(ref _nextGameId);
-        // Same path as production: the battle server sends "diiiscg" and GsBackend builds the game.
-        // Scenarios start at the act's opening unless they explicitly opt into a checkpoint.
         HostSetup.Backend.CreateGame(id, level ?? Math.Max(1, (int)toons[0].Level), act ?? o.Act, difficulty ?? o.Difficulty,
             quest ?? -1, step ?? -1, hardcore, (int)mode);
         var deadline = DateTime.UtcNow.AddSeconds(60);
@@ -132,13 +124,12 @@ public sealed class Session : IDisposable
             if (DateTime.UtcNow > deadline) throw new TimeoutException($"game {id} was not created");
             Thread.Sleep(50);
         }
-        lock (game.Players) { } // the diiiscg handler configures the game under this lock
+        lock (game.Players) { }
         Game = game;
         for (var i = 0; i < toons.Count; i++) Bots.Add(new Bot(i, toons[i], game));
         if (!deferCampaignTrace) StartCampaignTrace();
     }
 
-    /// <summary>Joins every bot that is not connected yet, one after another, and waits until each is in the world.</summary>
     public void JoinAll(TimeSpan perBot)
     {
         foreach (var bot in Bots.Where(b => b.Client == null || !b.Client.Connected)) Join(bot, perBot);
@@ -149,7 +140,6 @@ public sealed class Session : IDisposable
         bot.Join(Options.Port);
         if (!WaitUntil(() => bot.InWorld, timeout))
             throw new TimeoutException($"{bot.Name} never entered a world (bot: {bot.Client.CloseReason ?? "connected"}, packets {bot.Client.Packets})");
-        // The position becomes visible before Game.Enter is finished initializing attributes.
         if (!Monitor.TryEnter(Game.Players, timeout))
             throw new TimeoutException($"{bot.Name}'s server-side join never finished");
         Monitor.Exit(Game.Players);

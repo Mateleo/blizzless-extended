@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal
     [Message(Opcodes.ReturnPointInfoMessage)]
     public class ReturnPointInfoMessage : GameMessage
     {
-        public int SNO; // Portal's DynamicID
+        public int SNO;
 
         public ReturnPointInfoMessage() : base(Opcodes.ReturnPointInfoMessage) { }
 

@@ -136,7 +136,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public static bool PointInRotatedRect(Vector2F point, Vector2F rectMidpointStart, Vector2F rectMidpointEnd, float rectHeight)
 		{
-			// create rectangle lengthwise from points, with specified height
 			Vector2F beam_diff = rectMidpointStart - rectMidpointEnd;
 			Vector2F beam_norm = Vector2F.Normalize(beam_diff);
 
@@ -145,7 +144,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			float angX = -beam_norm.Y;
 			float angY = beam_norm.X;
 
-			// rectangle points
 			float p1x = rectMidpointEnd.X - angX * rectHeight / 2;
 			float p1y = rectMidpointEnd.Y - angY * rectHeight / 2;
 			float p2x = p1x + angX * rectHeight;
@@ -165,9 +163,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public static bool CircleInBeam(Circle circle, Vector3D beamStart, Vector3D beamEnd, float beamThickness)
 		{
-			// NOTE: right now this does everything in 2d, ignoring Z
 
-			// offset start beam position by beam thickness
 			beamStart = TranslateDirection2D(beamStart, beamEnd, beamStart, beamThickness);
 
 			return MovingCircleCollides(new Circle(beamStart.X, beamStart.Y, beamThickness),

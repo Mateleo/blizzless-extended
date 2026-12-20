@@ -23,7 +23,7 @@ static class TwisterCubeChecks
             foreach (var itemProc in new[] { false, true }) Near(Damage(f, Twister, itemProc), 2000f);
             Near(Damage(f, 134456), 100f);
             f.Channel.Run().ToArray();
-            Near(Damage(f, Twister, true), 6860f); // Also retains the equipped Sigil's 243% bonus.
+            Near(Damage(f, Twister, true), 6860f);
         });
 
         check("Valthek and Ranslor use equipment rolls, ignore broken gear and do not add Cube duplicates", () =>

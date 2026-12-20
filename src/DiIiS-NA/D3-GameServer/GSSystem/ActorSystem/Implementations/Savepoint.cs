@@ -21,8 +21,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			SavepointId = tags[MarkerKeys.SavepointId];
 			var proximity = new RectangleF(Position.X - 1f, Position.Y - 1f, 2f, 2f);
 			var scenes = World.QuadTree.Query<Scene>(proximity);
-			if (scenes.Count == 0) return; // TODO: fixme! /raist
-			var scene = scenes[0]; // Parent scene /fasbat
+			if (scenes.Count == 0) return;
+			var scene = scenes[0];
 			SNOLevelArea = scene.Specification.SNOLevelAreas[0];
 		}
 
@@ -32,16 +32,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			{
 				_savepointReached = true;
 
-				// TODO send real SavePointInformation, though im not sure if that is used for anything at all
-
 				player.InGameClient.SendMessage(new SavePointInfoMessage
 				{
-					snoLevelArea = SNOLevelArea,//102362,
+					snoLevelArea = SNOLevelArea,
 				});
 
 				player.SavePointData = new SavePointData() { snoWorld = (int)World.ClientSNO, SavepointId = SavepointId };
 				player.UpdateHeroState();
-				player.CheckPointPosition = _position; // This seemed easier than having on Death find the SavePoint based on ID, then getting its location. - DarkLotus
+				player.CheckPointPosition = _position;
 			}
 		}
 

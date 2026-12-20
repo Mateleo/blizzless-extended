@@ -13,13 +13,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public void Update()
 		{
-			// make copy of keys as the dictionary will be modified during update/cleaning
 			Actor[] keys = _buffs.Keys.ToArray();
 
-			// update buffs and mark finished ones as removed
 			foreach (Actor target in keys)
 			{
-				// A destroyed actor (despawned without dying) keeps no buffs: its permanent ones would tick forever.
 				if (target.World == null && target is not PlayerSystem.Player)
 				{
 					_buffs.Remove(target);
@@ -28,7 +25,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				_RemoveBuffsIf(target, buff => buff.Update());
 			}
 
-			// clean up removed buffs
 			foreach (Actor target in keys)
 			{
 				if (target == null || !_buffs.ContainsKey(target)) continue;
@@ -47,7 +43,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			buff.Target = target;
 			buff.World = target.World;
 
-			// try to load in power sno from class attribute first, then try parent class (if there is one)
 			Type buffType = buff.GetType();
 			int powerSNO = ImplementsPowerSNO.GetPowerSNOForClass(buffType);
 			if (powerSNO != -1)
@@ -184,11 +179,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		private bool _AddBuff(Buff buff)
 		{
-			// look up or create a buff list for the target, then add/stack the buff according to its class type.
 
-			// the logic is a bit more complex that it seems necessary because we ensure the buff appears in the
-			// active buff list before calling Apply(), if Apply() fails we undo adding it. This allows buffs to
-			// recursively add/stack more of their own buff type without worrying about overwriting existing buffs.
 			if (_buffs.ContainsKey(buff.Target))
 			{
 				Type buffType = buff.GetType();
@@ -197,7 +188,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				{
 					if (existingBuff.Stack(buff))
 						return true;
-					// buff is non-stacking, just add normally
 				}
 
 				_buffs[buff.Target].Add(buff);

@@ -17,12 +17,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Hireling
 
         public override void Parse(GameBitBuffer buffer)
         {
-           // NewClass = buffer.ReadInt(32);
         }
 
         public override void Encode(GameBitBuffer buffer)
         {
-            // buffer.WriteInt(32, NewClass);
         }
 
         public override void AsText(StringBuilder b, int pad)

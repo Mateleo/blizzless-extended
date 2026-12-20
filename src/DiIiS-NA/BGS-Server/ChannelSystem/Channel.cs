@@ -14,53 +14,26 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 {
 	public class Channel : RPCObject
 	{
-		/// <summary>
-		/// D3.OnlineService.EntityId encoded channel Id.
-		/// </summary>
 		public D3.OnlineService.EntityId D3EntityId { get; protected set; }
 
-		/// <summary>
-		/// Channel PrivacyLevel.
-		/// </summary>
 		public bgs.protocol.channel.v1.ChannelState.Types.PrivacyLevel PrivacyLevel { get; set; }
 
 		public Dictionary<string, bgs.protocol.Attribute> Attributes = new Dictionary<string, bgs.protocol.Attribute>();
 
-		/// <summary>
-		/// Max number of members.
-		/// </summary>
 		public uint MaxMembers { get; set; }
 
-		/// <summary>
-		/// Minimum number of members.
-		/// </summary>
 		public uint MinMembers { get; set; }
 
-		/// <summary>
-		/// BucketIndex of channel(only for chat)
-		/// </summary>
 		public uint BucketIndex { get; set; }
 
-		/// <summary>
-		/// Name of the channel(for public chats).
-		/// </summary>
 		public string Name { get; set; }
 
-		/// <summary>
-		/// Maximum invitations.
-		/// </summary>
 		public uint MaxInvitations { get; set; }
 
-		/// <summary>
-		/// List of channel members.
-		/// </summary>
 		public readonly ConcurrentDictionary<BattleClient, Member> Members = new ConcurrentDictionary<BattleClient, Member>();
 
 		public readonly Dictionary<ulong, bgs.protocol.Invitation> Invitations = new Dictionary<ulong, bgs.protocol.Invitation>();
 
-		/// <summary>
-		/// Channel owner.
-		/// </summary>
 		public BattleClient Owner { get; protected set; }
 
 		public bool IsGameChannel { get; set; }
@@ -72,11 +45,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 		public Guild Guild { get; set; }
 
-		/// <summary>
-		/// Creates a new channel for given client with supplied remote object-id.
-		/// </summary>
-		/// <param name="client">The client channels is created for</param>
-		/// <param name="remoteObjectId">The remove object-id of the client.</param>
 		public Channel(BattleClient client, bool isGameChannel = false, ulong remoteObjectId = 0, bool isChatChannel = false)
 		{
 			this.BnetEntityId = bgs.protocol.EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.ChannelId).SetLow(0x0000000100000000L + this.DynamicId).Build();
@@ -112,7 +80,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			return this.Members.Any(pair => pair.Key == client);
 		}
 
-		public bool HasMember(GameAccount gameAccount) //check if a given game account is already channels member
+		public bool HasMember(GameAccount gameAccount)
 		{
 			return this.Members.Any(pair => pair.Value.Identity.AccountId.Low == gameAccount.BnetEntityId.Low);
 		}
@@ -159,7 +127,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 		public void NotifyRole(BattleClient client)
 		{
-			//if (this.Members.Count <= 1) return;
 			var channelMember = bgs.protocol.channel.v1.Member.CreateBuilder();
 			var state = bgs.protocol.channel.v1.MemberState.CreateBuilder();
 
@@ -199,7 +166,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 					.AddStateChange(channelMember)
 					.Build();
 
-				//Notify all Channel members
 				foreach (var n_member in this.Members.Keys)
 				{
 					n_member.MakeTargetedRpc(this, (lid) =>
@@ -212,11 +178,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 		#region member functinality
 
-		/// <summary>
-		/// Channel id in the shape the client's channel tracker keys parties by (type 0, host label 1 epoch 0),
-		/// matching GameAccount.PartyChannelId in presence. Notifications carrying any other shape are
-		/// dropped by the client (member added ignored, OnLeave "missing channel id").
-		/// </summary>
 		public bgs.protocol.channel.v1.ChannelId ClientChannelId =>
 			bgs.protocol.channel.v1.ChannelId.CreateBuilder()
 				.SetType(0)
@@ -240,7 +201,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 			bool isOwner = client == this.Owner;
 
-			// Cache the built state and member
 			var channelState = this.State.ToBuilder();
 
 			var addedMember = new Member(this, client.Account.GameAccount, isOwner ? Member.Privilege.Creator : Member.Privilege.JoinedMember);
@@ -262,8 +222,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			client.MakeTargetedRpc(this, (lid) =>
 				bgs.protocol.channel.v1.ChannelListener.CreateStub(client).OnJoin(new HandlerController() { ListenerId = lid }, joinNotification, callback => { }));
 
-
-			//client.SendServerWhisper("!PvpDisable");
 			if (!this.IsChatChannel)
 			{
 				if (this.IsGameChannel)
@@ -274,11 +232,11 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				client.CurrentChannel = this;
 				if (this.Members.Count < 2) return;
 			}
-			
+
 			var addNotification = bgs.protocol.channel.v1.MemberAddedNotification.CreateBuilder()
 				.SetMember(addedMember.BnetMember).SetChannelId(this.ClientChannelId).Build();
 
-			foreach (var pair in this.Members.Where(pair => pair.Value != addedMember)) // only send this to previous members of the channel.
+			foreach (var pair in this.Members.Where(pair => pair.Value != addedMember))
 			{
 				pair.Key.MakeTargetedRpc(this, (lid) =>
 					bgs.protocol.channel.v1.ChannelListener.CreateStub(pair.Key).OnMemberAdded(new HandlerController() { ListenerId = lid }, addNotification, callback => { }));
@@ -337,7 +295,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 					// id shape the client tracks for parties (type 0, host label 1 epoch 0; see GameAccount.PartyChannelId).
 					.SetChannelId(this.ClientChannelId)
 					.SetMemberId(memberId)
-					//.SetReason((uint)reason)
 					.Build();
 
 				var removeMessage = bgs.protocol.channel.v1.MemberRemovedNotification.CreateBuilder()
@@ -363,12 +320,11 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 						pair.Key.MakeTargetedRpc(this, (lid) =>
 							bgs.protocol.channel.v1.ChannelListener.CreateStub(pair.Key).OnMemberRemoved(new HandlerController() { ListenerId = lid }, removeMessage, callback => { }));
 				}
-				client.MakeTargetedRpc(this, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub(client).OnLeave(new HandlerController() { ListenerId = lid }, leaveMessage, callback => 
-					{ 
+				client.MakeTargetedRpc(this, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub(client).OnLeave(new HandlerController() { ListenerId = lid }, leaveMessage, callback =>
+					{
 						client.UnmapLocalObjectId(this.DynamicId); }));
 
 				this.Members.TryRemove(client, out _);
-				//client.UnmapLocalObjectId(this.DynamicId);
 
 				if (!this.IsChatChannel) client.CurrentChannel = null;
 				if (this.IsGameChannel)
@@ -392,27 +348,11 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 		#endregion
 
 		#region invitation functionality
-		/*public void AddInvitation(bgs.protocol.Invitation invitation)
-		{
-			this.Invitations.Add(invitation.Id, invitation);
-		}*/
 
 		public void SetOpen()
 		{
 			this.PrivacyLevel = bgs.protocol.channel.v1.ChannelState.Types.PrivacyLevel.PRIVACY_LEVEL_OPEN;
 		}
-
-		/*public void RemoveInvitation(bgs.protocol.Invitation invitation)
-		{
-			if (this.Invitations.ContainsKey(invitation.Id))
-			{
-				this.Invitations.Remove(invitation.Id);
-			}
-			else
-			{
-				Logger.Warn("Tried to removed unmapped invitation {0} from channel {1}.", invitation.Id, this);
-			}
-		}*/
 
 		#endregion
 
@@ -429,7 +369,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				? message.AttributeList[0].Value.StringValue
 				: string.Empty;
 			if (!string.IsNullOrEmpty(text))
-				GameServer.CommandManager.CommandManager.TryParse(text, client); // try parsing it as a command and respond it if so.
+				GameServer.CommandManager.CommandManager.TryParse(text, client);
 
 			var notificationBuilder =
 				bgs.protocol.channel.v1.SendMessageNotification.CreateBuilder()
@@ -437,7 +377,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 					.SetBattleTag(client.Account.BattleTag)
 					.SetRequiredPrivileges(0)
 					.SetMessage(message);
-			// Party messages are matched to the party tracker by channel id; public chat channels keep the old shape.
 			if (!this.IsChatChannel)
 				notificationBuilder.SetChannelId(this.ClientChannelId);
 			var notification = notificationBuilder.Build();
@@ -447,7 +386,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			else
 				Logger.ChatMessage("[Public][{0}#{1}][{2}]: {3}", this.Name, this.BucketIndex, client.Account.BattleTagName, text);
 
-			foreach (var pair in this.Members) // send to all members of channel even to the actual one that sent the message else he'll not see his own message.
+			foreach (var pair in this.Members)
 			{
 				if (pair.Key.Account.IgnoreIds.Contains(client.Account.PersistentID)) continue;
 				pair.Key.MakeTargetedRpc(this, (lid) =>
@@ -473,9 +412,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 				this.Attributes.Remove(attribute.Name);
 		}
 
-		/// <summary>
-		/// bgs.protocol.channel.v1.ChannelState message.
-		/// </summary>
 		public bgs.protocol.channel.v1.ChannelState State
 		{
 			get
@@ -490,7 +426,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 					.SetChannelType("default")
 					.SetProgram(17459)
 					.SetSubscribeToPresence(true)
-					//.SetName(string.Format("{0}#{1}", this.Name, this.DynamicId))
 					;
 				if (this.IsChatChannel)
 				{
@@ -505,31 +440,25 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			}
 		}
 
-		/// <summary>
-		/// bgs.protocol.channel.v1.ChannelDescription message.
-		/// </summary>
 		public bgs.protocol.channel.v1.ChannelDescription Description
 		{
 			get
 			{
-				var builder = bgs.protocol.channel.v1.ChannelDescription.CreateBuilder() // NOTE: Can have extensions
+				var builder = bgs.protocol.channel.v1.ChannelDescription.CreateBuilder()
 					.SetChannelId(this.BnetEntityId)
 					.SetState(this.State);
 
-				if (this.Members.Count > 0) // No reason to set a value that defaults to 0
+				if (this.Members.Count > 0)
 					builder.SetCurrentMembers((uint)this.Members.Count);
 				return builder.Build();
 			}
 		}
 
-		/// <summary>
-		/// bgs.protocol.channel.v1.ChannelInfo message.
-		/// </summary>
 		public bgs.protocol.channel.v1.ChannelInfo Info
 		{
 			get
 			{
-				var builder = bgs.protocol.channel.v1.ChannelInfo.CreateBuilder() // NOTE: Can have extensions
+				var builder = bgs.protocol.channel.v1.ChannelInfo.CreateBuilder()
 					.SetDescription(this.Description);
 
 				foreach (var pair in this.Members)
@@ -545,21 +474,18 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 		#region remove-reason helpers
 
-		// Reasons the client tries to remove a member - // TODO: Need more data to complete this		
 		public enum RemoveRequestReason : uint
 		{
-			RequestedBySelf = 0x00,   // Default; generally when the client quits or leaves a channel (for example, when switching toons)
+			RequestedBySelf = 0x00,
 			Kicked = 0x01,
 			Dissolved = 0x02,
-			// Kick is probably 0x01 or somesuch
 		}
 
-		// Reasons a member was removed (sent in NotifyRemove)
 		public enum RemoveReason : uint
 		{
 			Left = 0x00,
-			Kicked = 0x01,         // The member was kicked
-			Dissolved = 0x02           // The channel was dissolved
+			Kicked = 0x01,
+			Dissolved = 0x02
 		}
 
 		public static RemoveReason GetRemoveReasonForRequest(RemoveRequestReason reqreason)

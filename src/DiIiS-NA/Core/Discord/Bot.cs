@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Discord;
 using Discord.Commands;
@@ -20,10 +19,10 @@ namespace DiIiS_NA.Core.Discord
     public class Bot
     {
 		private static readonly Logger Logger = LogManager.CreateLogger();
-		
+
         public static void Init()
             => new Bot().MainAsync().GetAwaiter().GetResult();
-			
+
 		public DiscordSocketClient Client = null;
 		private DiscordSocketConfig _config = new DiscordSocketConfig{MessageCacheSize = 100};
 
@@ -36,26 +35,22 @@ namespace DiIiS_NA.Core.Discord
             await this.Client.LoginAsync(TokenType.Bot, Config.Instance.Token);
             await this.Client.StartAsync();
 
-			this.Client.ReactionAdded += HandleReactionAsync;// ReactionAdded;
+			this.Client.ReactionAdded += HandleReactionAsync;
 
-            //await Task.Delay(-1);
         }
 
         private IServiceProvider ConfigureServices()
         {
             return new ServiceCollection()
-                // Base
 				.AddSingleton(new DiscordSocketClient(_config))
                 .AddSingleton<CommandService>()
                 .AddSingleton<CommandHandlingService>()
-                // Add additional services here...
                 .BuildServiceProvider();
         }
 		private async Task HandleReactionAsync(Cacheable<IUserMessage, ulong> message, Cacheable<IMessageChannel, ulong> channel, SocketReaction reaction)
 		{
 			if (this.Client.GetUser(reaction.UserId).IsBot) return;
 
-			// If the message was not in the cache, downloading it will result in getting a copy of it.
 			var msg = await message.GetOrDownloadAsync();
 			if (channel.Id == (ulong)DiIiS_NA.Core.Discord.Config.Instance.EventsChannelId)
 			{
@@ -70,7 +65,7 @@ namespace DiIiS_NA.Core.Discord
 			}
 
 		}
-		
+
 		public async Task AddCollectorRole(ulong userId)
 		{
 			try
@@ -84,7 +79,7 @@ namespace DiIiS_NA.Core.Discord
 				Logger.WarnException(e, "AddCollectorRole() exception: ");
 			}
 		}
-		
+
 		public async Task AddPremiumRole(ulong userId)
 		{
 			try
@@ -98,7 +93,7 @@ namespace DiIiS_NA.Core.Discord
 				Logger.WarnException(e, "AddPremiumRole() exception: ");
 			}
 		}
-		
+
 		public async Task UpdateBattleTag(ulong userId, string btag)
 		{
 			try
@@ -112,7 +107,7 @@ namespace DiIiS_NA.Core.Discord
 				Logger.WarnException(e, "UpdateBattleTag() exception: ");
 			}
 		}
-		
+
 		public async Task ClearPremiumRoles(List<ulong> userIds)
 		{
 			try
@@ -133,7 +128,7 @@ namespace DiIiS_NA.Core.Discord
 				Logger.WarnException(e, "ClearPremiumRoles() exception: ");
 			}
 		}
-		
+
 		public async Task ShowServerStats()
 		{
 			try
@@ -141,20 +136,15 @@ namespace DiIiS_NA.Core.Discord
 				var guild = this.Client.GetGuild((ulong)DiIiS_NA.Core.Discord.Config.Instance.GuildId);
 				var channelId = (ulong)DiIiS_NA.Core.Discord.Config.Instance.StatsChannelId;
 				string opened = DBSessions.SessionQueryWhere<DBGlobalParams>(dbgp => dbgp.Name == "ServerOpened").First().Value > 0 ? "ENABLED" : "DISABLED";
-			//	int gs_count = Program.MooNetServer.MooNetBackend.GameServers.Count;
-			//	int ccu = DiIiS_NA.Core.MooNet.Online.PlayerManager.OnlinePlayers.Count;
-			//	int games = DiIiS_NA.Core.MooNet.Games.GameFactoryManager.GamesOnline;
 				var messages = await guild.GetTextChannel(channelId).GetMessagesAsync(10).FlattenAsync();
 				await guild.GetTextChannel(channelId).DeleteMessagesAsync(messages);
-			//	await guild.GetTextChannel(channelId).SendMessageAsync($"Login availability: **{opened}**\nGame servers available: {gs_count}\nPlayers online: {ccu}\nGames online: {games}");
 			}
 			catch (Exception e)
 			{
 				Logger.WarnException(e, "ShowStats() exception: ");
 			}
 		}
-		
-		
+
 		public async Task StartGiveaway()
 		{
 			try
@@ -171,17 +161,14 @@ namespace DiIiS_NA.Core.Discord
 				{
 					await guild.GetTextChannel(channelId).DeleteMessageAsync(param_message.First().Value);
 				}
-				
+
 				var eb = new EmbedBuilder();
 				eb.WithTitle("Reward: 7 days of Premium");
 				eb.WithDescription("Click <:wolfRNG:607868292979490816> to join.\nEnds at 18:00 UTC");
 				eb.WithFooter("You must bind your D3R account email to be able to join!");
 				eb.WithColor(Color.Blue);
 				var mes = await guild.GetTextChannel(channelId).SendMessageAsync("@here \n <:wolfRNG:607868292979490816> **GIVEAWAY ROULETTE!** <:wolfRNG:607868292979490816>", false, eb.Build());
-				
-				//var giveaway_message = await guild.GetTextChannel(channelId).GetMessagesAsync(1).FlattenAsync();
-				//foreach (var mes in giveaway_message)
-				//{
+
 					var param = DBSessions.SessionQueryWhere<DBGlobalParams>(dbgp => dbgp.Name == "DiscordGiveawayPostId");
 					if (param.Count < 1)
 					{
@@ -198,14 +185,13 @@ namespace DiIiS_NA.Core.Discord
 						DBSessions.SessionUpdate(postId);
 					}
 					await (mes as IUserMessage).AddReactionAsync(Emote.Parse("<:wolfRNG:607868292979490816>"));
-				//}
 			}
 			catch (Exception e)
 			{
 				Logger.WarnException(e, "StartGiveaway() exception: ");
 			}
 		}
-		
+
 		public async Task FinishGiveaway()
 		{
 			try
@@ -233,7 +219,6 @@ namespace DiIiS_NA.Core.Discord
 							await winner.SendMessageAsync("Congratulations! You have won **7 days of D3 Reflection Premium**!.\nYour account has already had its Premium prolonged. Have a nice game!");
 							var acc = AccountManager.GetAccountByDiscordId(winner.Id);
 							if (acc != null) {
-								//acc.UpdatePremiumTime(7);
 							}
 						}
 						else
@@ -242,7 +227,7 @@ namespace DiIiS_NA.Core.Discord
 					else
 						haveWinner = false;
 				}
-				
+
 				if (param.Count < 1)
 				{
 					var messages = await guild.GetTextChannel(channelId).GetMessagesAsync(10).FlattenAsync();
@@ -252,14 +237,14 @@ namespace DiIiS_NA.Core.Discord
 				{
 					await guild.GetTextChannel(channelId).DeleteMessageAsync(param.First().Value);
 				}
-				
+
 				var eb = new EmbedBuilder();
 				eb.WithTitle("Giveaway ended");
 				eb.WithDescription(haveWinner ? string.Format("Winner: {0}", winnerName) : "We have no winner this time :(");
 				eb.WithFooter("Free Premium giveaways - starts every Friday and Saturday!");
 				eb.WithColor(Color.Red);
 				var mes = await guild.GetTextChannel(channelId).SendMessageAsync("<:wolfRNG:607868292979490816> **GIVEAWAY ROULETTE!** <:wolfRNG:607868292979490816>", false, eb.Build());
-				
+
 				var db_param = DBSessions.SessionQueryWhere<DBGlobalParams>(dbgp => dbgp.Name == "DiscordGiveawayPostId");
 				if (db_param.Count < 1)
 				{

@@ -12,7 +12,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 		public LeahTransformation_Line1()
 			: base(0)
 		{
-			
+
 		}
 
 		public override void Execute(MapSystem.World world)
@@ -25,9 +25,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 				plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraCriptedSequenceStartMessage() { Activate = true });
 				plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraFocusMessage() { ActorID = (int)world.GetActorBySNO(Tyrael.SNO).DynamicID(plr), Duration = 1f, Snap = false });
 				plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraZoomMessage() { Zoom = 0.5f, Duration = 1f, Snap = false });
-				//foreach (var actor in world.Actors.Values)
-				//	if (actor! is ActorSystem.Gizmo)
-				//		actor.Reveal(plr);
 			}
 		}
 	}

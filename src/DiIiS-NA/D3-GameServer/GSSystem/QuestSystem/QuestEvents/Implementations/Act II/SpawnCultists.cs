@@ -6,8 +6,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 	class SpawnCultists : QuestEvent
 	{
 
-		//private static readonly Logger Logger = LogManager.CreateLogger();
-
 		public SpawnCultists()
 			: base(0)
 		{
@@ -16,7 +14,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		public override void Execute(MapSystem.World world)
 		{
 			if (world.Game.Empty) return;
-			//Logger.Trace("SpawnCultists event started");
 			StartConversation(world, 169360);
 			var spawner = world.GetActorBySNO(ActorSno._spawner_triune_cultist_c_immediately);
 			while (spawner != null)

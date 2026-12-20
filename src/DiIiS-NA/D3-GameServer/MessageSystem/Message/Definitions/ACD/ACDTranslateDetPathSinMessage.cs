@@ -16,20 +16,17 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
         public int Seed;
         public int Carry;
         public Vector3D TargetPostition;
-        public float /* angle */ Angle;
+        public float  Angle;
         public Vector3D StartPosition;
         public int MoveFlags;
         public int AnimTag;
-        public int /* sno */ PowerSNO;
+        public int  PowerSNO;
         public int Var0Int;
         public float Var0Fl;
         public DPathSinData SinData;
         public float SpeedMulti;
-        
 
         public ACDTranslateDetPathSinMessage() : base(Opcodes.ACDTranslateDetPathSinMessage) { }
-
-
 
         public override void Parse(GameBitBuffer buffer)
         {
@@ -52,14 +49,13 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
             buffer.WriteFloat32(Var0Fl);
             SinData.Encode(buffer);
             buffer.WriteFloat32(SpeedMulti);
-            
+
         }
 
         public override void AsText(StringBuilder b, int pad)
         {
-            
-        }
 
+        }
 
     }
 }

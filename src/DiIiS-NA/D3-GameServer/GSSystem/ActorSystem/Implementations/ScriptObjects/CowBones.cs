@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 {
 	[HandledSNO(
-	ActorSno._caout_oasis_bonepile_a //caOut_Oasis_Bonepile_A
+	ActorSno._caout_oasis_bonepile_a
 	)]
 	class CowBones : DesctructibleLootContainer
 	{

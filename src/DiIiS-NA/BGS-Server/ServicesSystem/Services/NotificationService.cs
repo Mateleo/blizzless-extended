@@ -79,7 +79,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void Subscribe(IRpcController controller, SubscribeRequest request, Action<NoData> done)
         {
-            //throw new NotImplementedException();
             var builder = NoData.CreateBuilder();
             done(builder.Build());
         }
@@ -88,7 +87,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         {
             var builder = NoData.CreateBuilder();
             done(builder.Build());
-            //throw new NotImplementedException();
         }
     }
 }

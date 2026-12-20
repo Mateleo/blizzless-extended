@@ -19,7 +19,8 @@
   <a href="#-system-requirements">Requirements</a> ·
   <a href="#-get-playing">Get playing</a> ·
   <a href="#play-with-friends">Multiplayer</a> ·
-  <a href="CHANGELOG.md">Patch notes</a>
+  <a href="CHANGELOG.md">Patch notes</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
 ---
@@ -303,6 +304,7 @@ The server uses ports 1119 (login), 1345 (game), 8083 and 9800.
 
 ## For tinkerers
 
+- [Contributing guide](CONTRIBUTING.md) covers local setup, code standards, and running the test suites.
 - [HeadlessPlay](tests/HeadlessPlay/README.md) runs the real server with bot players, including the autopilot that plays the campaign.
 - [CombatRegression](tests/CombatRegression/README.md) checks combat and item rules.
 - [2.8.0 compatibility notes](docs/2.8.0-compatibility.md) explain what changed in the client protocol.

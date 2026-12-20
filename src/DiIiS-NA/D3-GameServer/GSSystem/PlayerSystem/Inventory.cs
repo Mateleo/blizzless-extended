@@ -35,10 +35,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		static readonly Logger Logger = LogManager.CreateLogger();
 
-		// Access by ID
-		private readonly Player _owner; // Used, because most information is not in the item class but Actors managed by the world
+		private readonly Player _owner;
 
-		//Values for buying new slots on stash
 		private readonly int[] _stashBuyValue = { 100000, 200000, 300000 };
 
 		public bool Loaded { get; private set; }
@@ -49,11 +47,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private InventoryGrid _stashGrid;
 		private InventoryGrid _buybackGrid;
 		private Item _inventoryGold;
-		private Item inventoryPotion;
 		public int Platinum;
-		// backpack for spellRunes, their Items are kept in equipment
 		private uint[] _skillSocketRunes;
-
 
 		public Inventory(Player owner)
 		{
@@ -101,9 +96,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return _buybackGrid;
 		}
 
-		public bool HaveEnough(int gBid, int count, Player? player = null)
+		public bool HaveEnough(int gBid, int count, Player player = null)
 		{
-            // 2087837753 = Death's Breath -> AKA: CraftItem4 _crafting_looted_reagent_05.
             if (player != null && gBid == 2087837753)
             {
                 var playerAcc = player.InGameClient.BnetClient.Account.GameAccount;
@@ -138,13 +132,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return (int)GetEquippedItems().Select(item => item.ItemDefinition.ItemLevel).Average();
 		}
 
-
-		/// <summary>
-		/// Refreshes the visual appearance of the hero
-		/// </summary>
 		public void SendVisualInventory(Player player)
 		{
-			//player.InGameClient.SendMessage(message);
 			player.World.BroadcastIfRevealed(plr => new VisualInventoryMessage()
 			{
 				ActorID = _owner.DynamicID(plr),
@@ -166,21 +155,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return _inventoryGrid.HasFreeSpace(item);
 		}
 
-		/// <summary>
-		/// Picks an item up after client request
-		/// </summary>
-		/// <returns>true if the item was picked up, or false if the player could not pick up the item.</returns>
 		public bool PickUp(Item item)
 		{
 
 			if (_inventoryGrid.Contains(item) || _equipment.IsItemEquipped(item))
 				return false;
-			// TODO: Autoequip when equipment slot is empty
 
-			// If Item is Stackable try to add the amount
 			if (item.IsStackable())
 			{
-				// Find items of same type (GBID) and try to add it to one of them
 				List<Item> baseItems = FindSameItems(item.GBHandle.GBID);
 				foreach (Item baseItem in baseItems)
 				{
@@ -189,7 +171,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						baseItem.UpdateStackCount(baseItem.Attributes[GameAttributes.ItemStackQuantityLo] + item.Attributes[GameAttributes.ItemStackQuantityLo]);
 						baseItem.Attributes.SendChangedMessage(_owner.InGameClient);
 
-						// Item amount successful added. Don't place item in inventory instead destroy it.
 						item.Destroy();
 						return true;
 					}
@@ -199,7 +180,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			bool success = false;
 			if (!_inventoryGrid.HasFreeSpace(item))
 			{
-				// Inventory full
 				_owner.InGameClient.SendMessage(new ACDPickupFailedMessage()
 				{
 					IsCurrency = false,
@@ -217,7 +197,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					item.World.Leave(item);
 				}
 
-
 				_inventoryGrid.AddItem(item);
 
 				if (_owner.GroundItems.ContainsKey(item.GlobalID))
@@ -231,7 +210,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				AcceptMoveRequest(item);
 			}
 
-			//System.Threading.Thread.Sleep(10000);
 			if (item.ItemType.Name.Contains("TemplarSpecial"))
 				_owner.GrantCriteria(74987243307208);
 			if (item.ItemType.Name.Contains("EnchantressSpecial"))
@@ -243,11 +221,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return success;
 		}
 
-		/// <summary>
-		/// Used for equiping item
-		/// </summary>
-		/// <param name="item"></param>
-		/// <param name="slot"></param>
 		public void EquipItem(Item item, int slot, bool save = true)
 		{
 			_equipment.EquipItem(item, slot, save);
@@ -293,10 +266,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			"Scythe2H"
 		};
 
-		/// <summary>
-		/// The item types one of Kadala's mystery items (PH_Helm, PH_1HWeapon...) covers: a weapon covers every weapon
-		/// type of its hands.
-		/// </summary>
 		public static List<ItemTypeTable> GambleTypes(string placeholderName)
 		{
 			string itemType = placeholderName.Substring(3);
@@ -310,13 +279,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return itemTypes.Select(ItemGroup.FromString).Where(type => type != null).ToList();
 		}
 
-		/// <returns>false when nothing could be given (a gamble with no item to roll); nothing is then charged</returns>
 		public bool BuyItem(ActorSystem.Actor vendor, Item originalItem, bool buyback)
 		{
 			if (originalItem.ItemDefinition.Name.StartsWith("PH_"))
 			{
 				var gambled = ItemGenerator.GetRandomItemOfType(_owner, GambleTypes(originalItem.ItemDefinition.Name));
-				// A second roll that only a legendary wins doubles the chance of one.
 				if (AltarOfRites.Has(_owner, AltarOfRites.KadalaLegendaries) && gambled?.Attributes[GameAttributes.Item_Quality_Level] < 9 &&
 				    ItemGenerator.GetRandomItemOfType(_owner, GambleTypes(originalItem.ItemDefinition.Name)) is { } second &&
 				    second.Attributes[GameAttributes.Item_Quality_Level] >= 9) gambled = second;
@@ -361,22 +328,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public bool CheckItemSlots(Item target_item, int destination_slot)
 		{
-			if (destination_slot == 0 || destination_slot == 15) return true; //bag and stash
+			if (destination_slot == 0 || destination_slot == 15) return true;
 
-			if (Item.IsGem(target_item.ItemType)) return false; //can't equip gem
+			if (Item.IsGem(target_item.ItemType)) return false;
 
-			if (target_item.Attributes[GameAttributes.Requirement, 67] > (_owner.Level + 5) && !AltarOfRites.Has(_owner, AltarOfRites.NoLevelRequirement)) return false; //can't equip too high level
+			if (target_item.Attributes[GameAttributes.Requirement, 67] > (_owner.Level + 5) && !AltarOfRites.Has(_owner, AltarOfRites.NoLevelRequirement)) return false;
 			if (destination_slot == 14 || destination_slot == 16 || destination_slot == 17)
-				return false; //can't equip in utility slots
+				return false;
 
-			if (!(destination_slot == 3 || destination_slot == 4 || destination_slot == 21 || destination_slot == 22) && Item.IsWeapon(target_item.ItemType)) return false; //can't equip weapon in another slots
-			if (destination_slot != 1 && destination_slot != 27 && Item.IsHelm(target_item.ItemType)) return false; //can't equip helm in another slots
-			if (destination_slot != 2 && destination_slot != 28 && Item.IsChestArmor(target_item.ItemType)) return false; //can't equip chest in another slots
-			if (!(destination_slot == 13 || destination_slot == 24) && Item.IsAmulet(target_item.ItemType)) return false; //can't equip amulets in another slots
-			if (!(destination_slot == 11 || destination_slot == 12 || destination_slot == 25 || destination_slot == 26) && Item.IsRing(target_item.ItemType)) return false; //can't equip rings in another slots
+			if (!(destination_slot == 3 || destination_slot == 4 || destination_slot == 21 || destination_slot == 22) && Item.IsWeapon(target_item.ItemType)) return false;
+			if (destination_slot != 1 && destination_slot != 27 && Item.IsHelm(target_item.ItemType)) return false;
+			if (destination_slot != 2 && destination_slot != 28 && Item.IsChestArmor(target_item.ItemType)) return false;
+			if (!(destination_slot == 13 || destination_slot == 24) && Item.IsAmulet(target_item.ItemType)) return false;
+			if (!(destination_slot == 11 || destination_slot == 12 || destination_slot == 25 || destination_slot == 26) && Item.IsRing(target_item.ItemType)) return false;
 
-			// A hero's own slots take only what the item's type names as its body slots in the game data. A move request
-			// put soulshards on the head, a shield on the wrists and a belt on a finger.
 			if (destination_slot is >= 1 and <= 13)
 			{
 				var type = target_item.ItemType;
@@ -388,21 +353,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return true;
 		}
 
-		/// <summary>
-		/// Handles a request to move an item within the inventory.
-		/// This covers moving items within the backpack, from equipment
-		/// slot to backpack and from backpack to equipment slot
-		/// </summary>
-		/// <summary>The equipment slot the real client moves a potion to when it is dropped on the potion button.</summary>
 		public const int PotionButtonSlot = 17;
 
-		/// <summary>The potion on the potion button (equipment slot 17), if one was put there.</summary>
 		public Item GetButtonPotion() => _equipment.GetEquipment(PotionButtonSlot);
 
-		/// <summary>
-		/// Puts a potion from the bag in the potion button's slot; the one there before goes back to the bag, where the
-		/// new one was.
-		/// </summary>
 		public void EquipPotion(Item item)
 		{
 			int x = item.InventoryLocation.X, y = item.InventoryLocation.Y;
@@ -420,7 +374,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.SetPotionButton(item);
 		}
 
-		/// <summary>Takes the potion off the potion button into a free bag slot; false if the bag is full.</summary>
 		public bool UnequipPotion()
 		{
 			var potion = _equipment.GetEquipment(PotionButtonSlot);
@@ -436,7 +389,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void HandleInventoryRequestMoveMessage(InventoryRequestMoveMessage request)
 		{
-			// TODO Normal inventory movement does not require setting of inv loc msg! Just Tick. /fasbat
 			Item item = GetItemByDynId(_owner, request.ItemID);
 
 			if (item == null)
@@ -476,13 +428,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				}
 				return;
 			}
-			// Request to equip item from backpack
 			if (request.Location.EquipmentSlot != 0 && request.Location.EquipmentSlot != (int)EquipmentSlotId.Stash)
 			{
 				var sourceGrid = (item.InvLoc(_owner).EquipmentSlot == 0 ? _inventoryGrid :
 					item.InvLoc(_owner).EquipmentSlot == (int)EquipmentSlotId.Stash ? _stashGrid : null);
-
-				//System.Diagnostics.Debug.Assert((sourceGrid != null && sourceGrid.Contains(request.ItemID)) || _equipment.IsItemEquipped(request.ItemID), "Request to equip unknown item");
 
 				int targetEquipSlot = request.Location.EquipmentSlot;
 				if (Item.Is2H(item.ItemType)) targetEquipSlot = (int)EquipmentSlotId.Main_Hand;
@@ -491,10 +440,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				{
 					Item oldEquipItem = _equipment.GetEquipment(targetEquipSlot);
 
-					// check if equipment slot is empty
 					if (oldEquipItem == null)
 					{
-						// determine if item is in backpack or switching item from position with target originally empty
 						if (sourceGrid == null)
 							_equipment.UnequipItem(item);
 						else
@@ -504,10 +451,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					}
 					else
 					{
-						// check if item is already equipped at another equipmentslot
 						if (_equipment.IsItemEquipped(item))
 						{
-							// switch both items
 							if (!IsValidEquipmentRequest(oldEquipItem, item.EquipmentSlot))
 								return;
 
@@ -518,10 +463,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						}
 						else
 						{
-							// Get original location
 							int x = item.InventoryLocation.X;
 							int y = item.InventoryLocation.Y;
-							// equip item and place other item in the backpack
 							sourceGrid.UnplaceItem(item);
 							int oldEquipmentSlot = item.EquipmentSlot;
 							_equipment.UnequipItem(oldEquipItem);
@@ -539,17 +482,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					SendVisualInventory(_owner);
 				}
 			}
-			// Request to move an item (from backpack or equipmentslot)
 			else
 			{
 				var destGrid = (request.Location.EquipmentSlot == 0 ? _inventoryGrid : _stashGrid);
 				var sourceGrid = (item.EquipmentSlot == 0 ? _inventoryGrid : _stashGrid);
 
-				if (destGrid.HasFreeSpace(item, request.Location.Row, request.Location.Column)) //if cell is free
+				if (destGrid.HasFreeSpace(item, request.Location.Row, request.Location.Column))
 				{
 					if (sourceGrid.GetItemInventorySize(item).Height == 2)
 					{
-						//Item crossitem = sourceGrid.GetItem(request.Location.Column, request.Location.Row + 1);
 						try
 						{
 							Item crossitem = sourceGrid.GetItem(request.Location.Row + 1, request.Location.Column);
@@ -576,8 +517,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 					if (_equipment.IsItemEquipped(item))
 					{
-						if (_equipment.UnequipItem(item) == PotionButtonSlot) // Unequip the item
-							_owner.SetPotionButton(null); // a potion dragged off the button: the bottomless potion again
+						if (_equipment.UnequipItem(item) == PotionButtonSlot)
+							_owner.SetPotionButton(null);
 						SendVisualInventory(_owner);
 					}
 					else
@@ -590,19 +531,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						AcceptMoveRequest(item);
 					destGrid.PlaceItem(item, request.Location.Row, request.Location.Column);
 					Logger.Trace("HandleInventoryRequestMoveMessage, Slot: {0}, x: {1}, y: {2}", request.Location.EquipmentSlot, request.Location.Column, request.Location.Row);
-					//item.SetInventoryLocation(request.Location.EquipmentSlot, request.Location.Column, request.Location.Row);
 				}
 				else
-				{//if item in cell already exists (swaps them)
+				{
 					if (_equipment.IsItemEquipped(item))
 					{
 						SendVisualInventory(_owner);
-						return; //don't allow to swap item from equipped
+						return;
 					}
 
 					Item oldItem = destGrid.GetItem(request.Location.Row, request.Location.Column);
 
-					if (item.IsStackable() && item.GBHandle.GBID == oldItem.GBHandle.GBID && oldItem.Attributes[GameAttributes.ItemStackQuantityLo] < oldItem.ItemDefinition.MaxStackSize) //if it's stackable and same item (merge stacks)
+					if (item.IsStackable() && item.GBHandle.GBID == oldItem.GBHandle.GBID && oldItem.Attributes[GameAttributes.ItemStackQuantityLo] < oldItem.ItemDefinition.MaxStackSize)
 					{
 						if (item.Attributes[GameAttributes.ItemStackQuantityLo] + oldItem.Attributes[GameAttributes.ItemStackQuantityLo] <= oldItem.ItemDefinition.MaxStackSize)
 						{
@@ -625,17 +565,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						bool ReplacedNew = false;
 						if (oldItem == null) oldItem = destGrid.GetItem(request.Location.Row + 1, request.Location.Column);
 						if (oldItem == null) oldItem = destGrid.GetItem(request.Location.Row + 2, request.Location.Column);
-						// Get original location
 						int oldEquipmentSlot = item.EquipmentSlot;
 						int new_x = item.InventoryLocation.X;
 						int new_y = item.InventoryLocation.Y;
 						int old_x = oldItem.InventoryLocation.X;
 						int old_y = oldItem.InventoryLocation.Y;
-						//grab from current positions
 						sourceGrid.UnplaceItem(item);
 						destGrid.UnplaceItem(oldItem);
-						//save to db
-						//InventorySize size = sourceGrid.GetItemInventorySize(item)
 						if (sourceGrid.GetItemInventorySize(item).Height == 2 && destGrid.GetItemInventorySize(oldItem).Height == 1 && new_x == old_x)
 						{
 							if (new_y - old_y < 2 && new_y - old_y > -2)
@@ -662,7 +598,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 									new_y++;
 									old_y++;
 								}
-
 
 							}
 							else
@@ -700,7 +635,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 										{
 											if (!sourceGrid.HasFreeSpace(oldItem))
 											{
-												// Inventory full
 												_owner.InGameClient.SendMessage(new ACDPickupFailedMessage()
 												{
 													IsCurrency = false,
@@ -731,40 +665,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 									new_y--;
 								}
 							}
-							/*
-							if (!sourceGrid.HasFreeSpace(oldItem, item.InvLoc(_owner).Row - 1, item.InvLoc(_owner).Column))
-							{
-								var addedItem = destGrid.GetItem(item.InvLoc(_owner).Row - 1, item.InvLoc(_owner).Column);
-								if (sourceGrid.GetItemInventorySize(addedItem).Height == 2)
-									return;
-								else
-								{
-									if (old_y != 0)
-										old_y--;
-
-									ChangeItemSlotDB(request.Location.EquipmentSlot, addedItem);
-									ChangeItemLocationDB(old_x, old_y, addedItem);
-									destGrid.PlaceItem(addedItem, old_y, old_x);
-								}
-							}
-							//else if (sourceGrid.HasFreeSpace(oldItem, item.InvLoc(_owner).Row + 1, item.InvLoc(_owner).Column))
-							//	new_y--;
-							else
-							{
-								var addedItem = destGrid.GetItem(item.InvLoc(_owner).Row + 1, item.InvLoc(_owner).Column);
-								if (addedItem != null)
-								{
-									if (sourceGrid.GetItemInventorySize(addedItem).Height == 2)
-										;
-									else
-									{
-										ChangeItemSlotDB(request.Location.EquipmentSlot, addedItem);
-										ChangeItemLocationDB(old_x, old_y + 1, addedItem);
-										destGrid.PlaceItem(addedItem, old_y + 1, old_x);
-									}
-								}
-
-							}//*/
 						}
 						else if (sourceGrid.GetItemInventorySize(item).Height == 2 && destGrid.GetItemInventorySize(oldItem).Height == 2)
 						{
@@ -772,7 +672,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							old_y = request.Location.Row;
 							if (!sourceGrid.HasFreeSpace(oldItem))
 							{
-								// Inventory full
 								_owner.InGameClient.SendMessage(new ACDPickupFailedMessage()
 								{
 									IsCurrency = false,
@@ -799,9 +698,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							ChangeItemSlotDB(request.Location.EquipmentSlot, item);
 							ChangeItemLocationDB(old_x, old_y, item);
 						}
-						//changing locations
 						Logger.Trace("HandleInventoryRequestMoveMessage, Slot: {0}, x: {1}, y: {2}", request.Location.EquipmentSlot, request.Location.Row, request.Location.Column);
-						//oldItem.SetInventoryLocation(oldEquipmentSlot, x, y);
 						if (!ReplacedNew)
 							destGrid.PlaceItem(item, old_y, old_x);
 						if (!Replaced)
@@ -836,21 +733,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				_owner.GrantAchievement(74987243307126);
 
 			var items = GetEquippedItems();
-			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "Belt_Barbarian")) && (items.Any(item => ItemGroup.IsSubType(item.ItemType, "MightyWeapon1H")) || items.Any(item => ItemGroup.IsSubType(item.ItemType, "MightyWeapon2H")))) //barb
+			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "Belt_Barbarian")) && (items.Any(item => ItemGroup.IsSubType(item.ItemType, "MightyWeapon1H")) || items.Any(item => ItemGroup.IsSubType(item.ItemType, "MightyWeapon2H"))))
 				_owner.GrantAchievement(74987243307046);
-			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "Cloak")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "HandXbow"))) //dh
+			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "Cloak")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "HandXbow")))
 				_owner.GrantAchievement(74987243307058);
-			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "SpiritStone_Monk")) && (items.Any(item => ItemGroup.IsSubType(item.ItemType, "FistWeapon")) || items.Any(item => ItemGroup.IsSubType(item.ItemType, "CombatStaff")))) //monk
+			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "SpiritStone_Monk")) && (items.Any(item => ItemGroup.IsSubType(item.ItemType, "FistWeapon")) || items.Any(item => ItemGroup.IsSubType(item.ItemType, "CombatStaff"))))
 				_owner.GrantAchievement(74987243307544);
-			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "VoodooMask")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "CeremonialDagger")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "Mojo"))) //wd
+			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "VoodooMask")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "CeremonialDagger")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "Mojo")))
 				_owner.GrantAchievement(74987243307561);
-			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "WizardHat")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "Wand")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "Orb"))) //wiz
+			if (items.Any(item => ItemGroup.IsSubType(item.ItemType, "WizardHat")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "Wand")) && items.Any(item => ItemGroup.IsSubType(item.ItemType, "Orb")))
 				_owner.GrantAchievement(74987243307582);
 		}
 
-		/// <summary>
-		/// Handles a request to move an item from stash the inventory and back
-		/// </summary>
 		public void HandleInventoryRequestQuickMoveMessage(InventoryRequestQuickMoveMessage request)
 		{
 			Item item = GetItemByDynId(_owner, request.ItemID);
@@ -858,7 +752,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				return;
 
 			if (!CheckItemSlots(item, request.DestEquipmentSlot)) return;
-			// Identify source and destination grids
 			var destinationGrid = request.DestEquipmentSlot == 0 ? _inventoryGrid : _stashGrid;
 
 			var sourceGrid = request.DestEquipmentSlot == 0 ? _stashGrid : _inventoryGrid;
@@ -872,7 +765,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				ChangeItemLocationDB(slot.Value.Column, slot.Value.Row, item);
 				destinationGrid.PlaceItem(item, slot.Value.Row, slot.Value.Column);
 				Logger.Trace("HandleInventoryRequestQuickMoveMessage, Slot: {0}, pos: {1}|{2}, DestRow: {3}|{4}", request.DestEquipmentSlot, slot.Value.Row, slot.Value.Column, request.DestRowStart, request.DestRowEnd);
-				//item.SetInventoryLocation(request.DestEquipmentSlot, slot.Value.Column, slot.Value.Row);
 			}
 		}
 
@@ -890,7 +782,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				if (Item.Is2H(itemMainHand.ItemType))
 				{
 					if (Item.IsShield(itemOffHand.ItemType) && !_owner.Attributes[GameAttributes.Allow_2H_And_Shield])
-						bugged = true;      //Crusader - Heavenly Strength
+						bugged = true;
 
 					if (Item.IsBow(itemMainHand.ItemType) && !Item.IsQuiver(itemOffHand.ItemType))
 						bugged = true;
@@ -953,7 +845,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return (mainDmgDelta + offDmgDelta) * 0.5f;
 		}
 
-		/// <summary>A weapon in each hand, both with an attack speed (a shield, quiver or source is not a weapon).</summary>
 		public bool IsDualWielding()
 		{
 			Item main = _equipment.GetEquipment(EquipmentSlotId.Main_Hand);
@@ -1000,16 +891,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			switch (difficulty)
 			{
-				case 0: mult = 0.1f; break;     //Normal
-				case 1: mult = 0.2f; break;     //Hard
-				case 2: mult = 0.3f; break;     //Expert
-				case 3: mult = 0.4f; break;     //Master
-				case 4: mult = 0.5f; break;     //T1
-				case 5: mult = 0.6f; break;     //T2
-				case 6: mult = 0.7f; break;     //T3
-				case 7: mult = 0.8f; break;     //T4
-				case 8: mult = 0.9f; break;     //T5
-				case 9: mult = 1f; break;       //T6
+				case 0: mult = 0.1f; break;
+				case 1: mult = 0.2f; break;
+				case 2: mult = 0.3f; break;
+				case 3: mult = 0.4f; break;
+				case 4: mult = 0.5f; break;
+				case 5: mult = 0.6f; break;
+				case 6: mult = 0.7f; break;
+				case 7: mult = 0.8f; break;
+				case 8: mult = 0.9f; break;
+				case 9: mult = 1f; break;
 				default: mult = 1f; break;
 			}
 
@@ -1026,36 +917,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			switch (difficulty)
 			{
-				case 0: mult = 0.1f; break;     //Normal
-				case 1: mult = 0.2f; break;     //Hard
-				case 2: mult = 0.3f; break;     //Expert
-				case 3: mult = 0.4f; break;     //Master
-				case 4: mult = 0.5f; break;     //T1
-				case 5: mult = 0.6f; break;     //T2
-				case 6: mult = 0.7f; break;     //T3
-				case 7: mult = 0.8f; break;     //T4
-				case 8: mult = 0.9f; break;     //T5
-				case 9: mult = 1f; break;       //T6
+				case 0: mult = 0.1f; break;
+				case 1: mult = 0.2f; break;
+				case 2: mult = 0.3f; break;
+				case 3: mult = 0.4f; break;
+				case 4: mult = 0.5f; break;
+				case 5: mult = 0.6f; break;
+				case 6: mult = 0.7f; break;
+				case 7: mult = 0.8f; break;
+				case 8: mult = 0.9f; break;
+				case 9: mult = 1f; break;
 				default: mult = 1f; break;
 			}
 
 			return GetItemBonus(GameAttributes.Gold_Find) * mult;
 		}
 
-
-		/// <summary>
-		/// Checks if Item can be equipped at that slot. Handels equipment for Two-Handed-Weapons.
-		/// </summary>
-		/// <param name="item"></param>
-		/// <param name="equipmentSlot"></param>
-		/// <returns></returns>
 		private bool IsValidEquipmentRequest(Item item, int equipmentSlot)
 		{
 			ItemTypeTable type = item.ItemType;
 
 			if (equipmentSlot == (int)EquipmentSlotId.Main_Hand)
 			{
-				// useful for 1hand + shield switching, this is to avoid shield to be go to main hand
 				if (!Item.IsWeapon(type))
 					return false;
 
@@ -1075,7 +958,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						RemoveItemFromDB(itemOffHand);
 						if (!_inventoryGrid.AddItem(itemOffHand))
 						{
-							// unequip failed, put back
 							_equipment.EquipItem(itemOffHand, (int)EquipmentSlotId.Off_Hand);
 							return false;
 						}
@@ -1088,8 +970,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				Item itemMainHand = _equipment.GetEquipment(EquipmentSlotId.Main_Hand);
 				if (Item.Is2H(type))
 				{
-					//remove object first to make room for possible unequiped item
-					//_inventoryGrid.RemoveItem(item);
 
 					if (itemMainHand != null)
 					{
@@ -1099,7 +979,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						AcceptMoveRequest(itemMainHand);
 					}
 
-					//_equipment.EquipItem(item, (int)EquipmentSlotId.Main_Hand); //why it's here? it's just a check or not?
 					AcceptMoveRequest(item);
 
 					SendVisualInventory(_owner);
@@ -1123,7 +1002,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						RemoveItemFromDB(itemMainHand);
 						if (!_inventoryGrid.AddItem(itemMainHand))
 						{
-							// unequip failed, put back
 							_equipment.EquipItem(itemMainHand, (int)EquipmentSlotId.Main_Hand);
 							return false;
 						}
@@ -1134,9 +1012,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return true;
 		}
 
-		/// <summary>
-		/// Transfers an amount from one stack to a free space
-		/// </summary>
 		public void OnInventorySplitStackMessage(InventorySplitStackMessage msg)
 		{
 			Logger.Trace("OnInventorySplitStackMessage()");
@@ -1155,9 +1030,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			targetGrid.PlaceItem(item, msg.InvLoc.Row, msg.InvLoc.Column);
 		}
 
-		/// <summary>
-		/// Transfers an amount from one stack to another
-		/// </summary>
 		public void OnInventoryStackTransferMessage(InventoryStackTransferMessage msg)
 		{
 			Item itemFrom = GetItemByDynId(_owner, msg.FromID);
@@ -1176,7 +1048,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (_owner.World != null && _owner.World.IsPvP) return;
 			var item = GetItemByDynId(_owner, msg.ItemID);
 			if (item == null)
-				return; // TODO: Throw smthg? /fasbat
+				return;
 
 			if (_equipment.IsItemEquipped(item))
 			{
@@ -1194,8 +1066,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			item.Unreveal(_owner);
 			item.SetNewWorld(_owner.World);
 			_owner.World.DropItem(_owner, item);
-			//if (item.DBInventory != null)
-			//_dbInventoriesToDelete.Add(item.DBInventory);
 			item.DBInventory = null;
 			item.CurrentState = ItemState.Normal;
 			AcceptMoveRequest(item);
@@ -1265,7 +1135,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			List<Affix> ListWithoutNo = new List<Affix>();
 			Affix ReloadAffix = null;
 
-
 			var Item = GetItemByDynId(_owner, (uint)msg.Field0);
 			if (Item == null) return;
 			// The client is told the affix the item rolled in the enchanted slot (Item.ClientAffixGbids), so it names that
@@ -1288,17 +1157,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				return;
 			}
 
-			// The item's enchant cost, scaled by how often it was already enchanted (#18).
 			var useCount = Item.Attributes[GameAttributes.EnchantedAffixCount];
 			var costScale = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][346698].Data).EnchantItemAffixUseCountCostScalarsTables
 				.Where(t => t.UseCount <= useCount).OrderBy(t => t.UseCount).LastOrDefault()?.CostMultiplier ?? 1f;
 			var enchantGold = (int)(Item.ItemDefinition.EnchantAffixCostX1 * costScale);
 			var enchantIngredients = Item.ItemDefinition.EnchantAffixIngredientsX1;
 			if (!HasIngredients(enchantGold, enchantIngredients, costScale)) return;
-			#region Поиск аффикса
+			#region Affix lookup
 			bool IsUnique = Item.ItemDefinition.Name.Contains("Unique_");
 			List<int> itemTypes = ItemGroup.HierarchyToHashList(Item.ItemType);
-			//itemGroups.Add(ItemGroup.GetRootType(item.ItemType));
 			int levelToFind = (Item.ItemLevel < 5 ? 0 : Math.Min(Item.ItemLevel, 70));
 			if (Item.GBHandle.GBID == -4139386) levelToFind = 10;
 			if (itemTypes[0] == 828360981)
@@ -1310,18 +1177,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			else if (itemTypes[0] == 151398954)
 				itemTypes.Add(140775496);
 
-
-			Class ItemPlayerClass = Class.None;
-			if (Item.ItemType.Usable.HasFlag(ItemFlags.Barbarian)) ItemPlayerClass = Class.Barbarian;
-			if (Item.ItemType.Usable.HasFlag(ItemFlags.Crusader)) ItemPlayerClass = Class.Crusader;
-			if (Item.ItemType.Usable.HasFlag(ItemFlags.Necromancer)) ItemPlayerClass = Class.Necromancer;
-			if (Item.ItemType.Usable.HasFlag(ItemFlags.DemonHunter)) ItemPlayerClass = Class.DemonHunter;
-			if (Item.ItemType.Usable.HasFlag(ItemFlags.Wizard)) ItemPlayerClass = Class.Wizard;
-			if (Item.ItemType.Usable.HasFlag(ItemFlags.WitchDoctor)) ItemPlayerClass = Class.Witchdoctor;
-			if (Item.ItemType.Usable.HasFlag(ItemFlags.Monk)) ItemPlayerClass = Class.Monk;
-
-			// The families of the item's other affixes, which the new one mustn't repeat (Item.AffixFamilies is only
-			// filled for legendary affixes).
 			var takenFamilies = Item.AffixList.Where(a => a != ReloadAffix).Select(a => a.Definition).Where(d => d != null)
 				.SelectMany(d => new[] { d.AffixFamily0, d.AffixFamily1 }).Where(f => f != -1).ToHashSet();
 			takenFamilies.UnionWith(Item.AffixFamilies);
@@ -1351,26 +1206,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				return best;
 			}
 
-			// Affixes of the old one's tier; when none is left (a narrow tier, every alternative's family already on
-			// the item), those that roll at the item's level, as a new item would get.
 			var bestDefinitions = Candidates(a => a.AffixLevelMax <= ReloadAffix.Definition.AffixLevelMax && a.AffixLevelMin >= ReloadAffix.Definition.AffixLevelMin);
 			if (bestDefinitions.Count == 0)
 				bestDefinitions = Candidates(a => a.AffixLevelMin <= levelToFind && levelToFind <= a.AffixLevelMax);
 
 			var SocketsAffixs = AffixGenerator.AllAffix.Where(a => a.Name.ToLower().Contains("1xx_socket") && itemTypes.ContainsAtLeastOne(a.ItemGroup)).ToList();
 
-			//if (bestDefinitions.Values.Where(a => a.Name.Contains("PoisonD")).Count() > 0) Logger.Debug("PoisonD in bestDefinitions");
 			List<AffixTable> selectedGroups = bestDefinitions.Values
-				.OrderBy(_ => FastRandom.Instance.Next()) //random order
+				.OrderBy(_ => FastRandom.Instance.Next())
 				.GroupBy(x => x.AffixFamily1 == -1 ? x.AffixFamily0 : x.AffixFamily1)
-				.Select(x => x.First()) // only one from group
-				.Take(2) // two new properties to choose from, as on live
+				.Select(x => x.First())
+				.Take(2)
 				.ToList();
 			if (selectedGroups.Count == 0)
 				if (ReloadAffix.Definition.Name.ToLower().Contains("socket"))
 				{
 					selectedGroups = SocketsAffixs
-						.Where(x => x.OverrideLevelReq <= ReloadAffix.Definition.AffixLevelMax) //&& x.AffixLevelMin == ReloadAffix.Definition.AffixLevelMin
+						.Where(x => x.OverrideLevelReq <= ReloadAffix.Definition.AffixLevelMax)
 						.OrderBy(_ => FastRandom.Instance.Next())
 						.Take(2)
 						.ToList();
@@ -1379,7 +1231,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					return;
 			#endregion
 			TakeIngredients(enchantGold, enchantIngredients, costScale);
-			// The roll is paid for: the next one costs more even if the player keeps the old property (#18).
 			Item.Attributes[GameAttributes.EnchantedAffixCount] = useCount + 1;
 			if (Item.DBInventory != null)
 			{
@@ -1408,15 +1259,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			});
 		}
 
-		/// <summary>The properties the Mystic offered, which the player has not chosen from yet.</summary>
 		private sealed record PendingEnchant(Item Item, Affix Old, List<Affix> Kept, List<(AffixTable def, int seed)> Choices, bool IsUnique);
 		private PendingEnchant _pendingEnchant;
 
-		/// <summary>
-		/// The player picked one of the offered properties (its index in EnchantAffixChooseMessage's list). Keeping the
-		/// old one changes nothing; a new one replaces it, with the values its seed rolls. The answer names the item
-		/// (ClientChooseEnchantAffix), which the client reselects in the Mystic's window.
-		/// </summary>
 		private void OnChooseEnchantAffix(int index)
 		{
 			var pending = _pendingEnchant;
@@ -1436,15 +1281,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				_equipment.EquipmentChanged = true;
 				if (item.RandomGenerator == null)
 					item.RandomGenerator = new ItemRandomHelper(item.Attributes[GameAttributes.Seed]);
-				// Exactly what the affix added (#148). An item saved before affixes kept their values only has the formulas:
-				// rolling them again gives other values, so take at most what is there rather than going past zero.
 				static float TowardZero(float current, float rolled) =>
 					current == 0 || Math.Sign(current - rolled) == Math.Sign(current) ? current - rolled : 0;
 				if (!old.RemoveFrom(item))
 				{
 					foreach (var effect in old.Definition.AttributeSpecifier)
 					{
-						//if (def.Name.Contains("Sockets")) Logger.Info("socket affix attribute: {0}, {1}", effect.AttributeId, effect.SNOParam);
 						if (effect.AttributeId > 0)
 						{
 							float result;
@@ -1453,8 +1295,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue))
 							{
-								if (effect.AttributeId == 369) continue; //Durability_Max
-								if (effect.AttributeId == 380) //Sockets
+								if (effect.AttributeId == 369) continue;
+								if (effect.AttributeId == 380)
 								{
 									result = Math.Max(result, 1f);
 									if (old.Definition.Name.Contains("Chest"))
@@ -1490,7 +1332,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				List<float> Scores = new List<float>();
 				foreach (var effect in def.AttributeSpecifier)
 				{
-					//if (def.Name.Contains("Sockets")) Logger.Info("socket affix attribute: {0}, {1}", effect.AttributeId, effect.SNOParam);
 					if (effect.AttributeId > 0)
 					{
 						float result;
@@ -1499,8 +1340,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 						if (FormulaScript.Evaluate(effect.Formula.ToArray(), random, out result, out minValue, out maxValue))
 						{
-							if (effect.AttributeId == 369) continue; //Durability_Max
-							if (effect.AttributeId == 380) //Sockets
+							if (effect.AttributeId == 369) continue;
+							if (effect.AttributeId == 380)
 							{
 								result = Math.Max(result, 1f);
 								if (def.Name.Contains("Chest"))
@@ -1510,11 +1351,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							}
 							float score = (minValue == maxValue ? 0.5f : ((result - minValue) / (maxValue - minValue)));
 							Scores.Add(score);
-							//Logger.Debug("Randomized value for attribute " + GameAttribute.Attributes[effect.AttributeId].Name + "(" + minValue + "," + maxValue + ")" + " is " + result + ", score is " + score);
-							//var tmpAttr = GameAttribute.Attributes[effect.AttributeId];
-							//var attrName = tmpAttr.Name;
-							//
-
 
 							if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF)
 							{
@@ -1532,15 +1368,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 								else
 									item.Attributes[attr] += (int)result;
 							}
-							//Logger.Debug("{0} - Str: {1} ({2})", n, result, item.Attributes[GameAttribute.Attributes[effect.AttributeId] as GameAttributeF]);
 						}
 					}
 				}
 				var affix = new Affix(def.Hash);
 				affix.Score = (Scores.Count == 0 ? 0 : Scores.Average());
 				affix.Record(item, valuesBefore);
-				//Logger.Debug("Affix  " + def.Hash + ", final score is" + affix.Score);
-				// The new property takes the old one's place: the client derives displayed values from the affix order.
 				var slot = item.AffixList.IndexOf(old);
 				item.AffixList.Clear();
 				foreach (var kept in pending.Kept)
@@ -1564,7 +1397,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					aAffixGBIDs = item.ClientAffixGbids(),
 				});
 				item.Attributes.BroadcastChangedIfRevealed();
-				// Inventory reloads from the database on every world change, so the reroll must be saved (#18).
 				if (item.DBInventory != null)
 				{
 					ItemGenerator.SaveToDB(item);
@@ -1583,7 +1415,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			switch (msg.SalvageType)
 			{
 
-				// Simple items
 				case 0:
 					foreach (var item in GetBackPackItems())
 						if (!item.ItemDefinition.Name.ToLower().Contains("potion") &&
@@ -1602,7 +1433,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 								count_reward += SalvageItem(item);
 							}
 					break;
-				// Magical items
 				case 1:
 					foreach (var item in GetBackPackItems())
 						if (item.Attributes[GameAttributes.Item_Quality_Level] > 2 &
@@ -1613,7 +1443,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							count_reward += SalvageItem(item);
 						}
 					break;
-				// Rare Items
 				case 2:
 					foreach (var item in GetBackPackItems())
 						if (item.Attributes[GameAttributes.Item_Quality_Level] > 5 &
@@ -1625,9 +1454,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						}
 					break;
 			}
-			//6-8 Rare
-			//3-5 Magic
-			//012
 			_owner.InGameClient.SendMessage(new SalvageResultsMessage()
 			{
 				gbidOriginalItem = last_item_gbid,
@@ -1638,7 +1464,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			});
 		}
 
-		/// <summary>A pet with the Altar of Rites' seal salvages a common, magic or rare item where it lies.</summary>
 		public void SalvageOnGround(Item item)
 		{
 			if (SalvageItem(item) > 0) item.Destroy();
@@ -1661,21 +1486,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (item.ItemLevel >= 60)
 			{
 				if (item.Attributes[GameAttributes.Item_Quality_Level] > 5)
-					rewardName += "Rare_01";                            //Veiled Crystal
+					rewardName += "Rare_01";
 				else
 					if (item.Attributes[GameAttributes.Item_Quality_Level] > 2)
-					rewardName += "Magic_01";                       //Arcane Dust
+					rewardName += "Magic_01";
 				else
-					rewardName += "AssortedParts_01";               //Reusable Parts
+					rewardName += "AssortedParts_01";
 			}
 			else
 				if (item.Attributes[GameAttributes.Item_Quality_Level] > 5)
-				rewardName += "Rare_01";                               //Iridescent Tear
+				rewardName += "Rare_01";
 			else
 					if (item.Attributes[GameAttributes.Item_Quality_Level] > 2)
-				rewardName += "Magic_01";                           //Exquisite Essence
+				rewardName += "Magic_01";
 			else
-				rewardName += "AssortedParts_01";                           //Common Debris
+				rewardName += "AssortedParts_01";
 
 			Item reward = ItemGenerator.Cook(_owner, rewardName);
 			int count_reward = RandomHelper.Next(1, 5) * (10 - item.Attributes[GameAttributes.Item_Quality_Level]);
@@ -1689,10 +1514,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					case "Crafting_Magic_01": playerAcc.CraftItem2++; break;
 					case "Crafting_Rare_01": playerAcc.CraftItem3++; break;
 				}
-				//Item reward1 = ItemGenerator.Cook(_owner, rewardName);
-				//_inventoryGrid.AddItem(reward1);
 			}
-			//reward.Owner = _owner;
 
 			if (item.DBInventory != null && item.DBInventory.FirstGem != -1)
 			{
@@ -1721,14 +1543,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (item.Attributes[GameAttributes.Item_Quality_Level] > 8 || FastRandom.Instance.Next(1, 1000) == 1)
 			{
 				if (item.ItemLevel >= 60)
-					rewardName = "Crafting_Legendary_01";       //Forgotten Soul
+					rewardName = "Crafting_Legendary_01";
 				else
-					rewardName = "Crafting_Legendary_01";           //Fiery Brimstone
+					rewardName = "Crafting_Legendary_01";
 				brimstone = ItemGenerator.Cook(_owner, rewardName);
 				if (brimstone != null)
 				{
 					_owner.Toon.GameAccount.CraftItem5++;
-					//_inventoryGrid.AddItem(brimstone);
 					haveBrimstone = true;
 				}
 			}
@@ -1748,7 +1569,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (Item.IsRing(item.ItemType))
 				_owner.GrantCriteria(74987243309909);
 
-			//DestroyInventoryItem(item);
 			return count_reward;
 		}
 
@@ -1763,7 +1583,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		internal const int IdentifyWithCastPower = 226757;
 		internal const int IdentifyWithCastLegendaryPower = 259848;
 		internal const int IdentifyAllWithCastPower = 293981;
-		internal const int IdentifySuccessEffectGroup = 230762; // soundGroup_identify_success
+		internal const int IdentifySuccessEffectGroup = 230762;
 
 		private void OnInventoryUseIdentifyItemMessage(InventoryUseIdentifyItemMessage msg)
 		{
@@ -1772,7 +1592,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				return;
 
 			int idDuration = 60;
-			// Casting the identify power plays its channel effect; its success sound plays when the item is identified.
 			_owner.StartCasting(idDuration, new Action(() =>
 			{
 				item.Identify();
@@ -1780,10 +1599,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}), item.Quality >= 9 ? IdentifyWithCastLegendaryPower : IdentifyWithCastPower);
 			_owner.PlayChannelAnimation(idDuration);
 		}
-		/// <summary>
-		/// Identifies every unidentified item in the backpack after the identify-all cast: the Book of Cain, and the HUD's
-		/// Identify All button (UseIdentifyAllItemMessagge, #183).
-		/// </summary>
 		public void IdentifyAll()
 		{
 			if (!GetBackPackItems().Any(i => i.Unidentified)) return;
@@ -1797,9 +1612,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.PlayChannelAnimation(idDuration);
 		}
 
-		/// <summary>
-		/// The Mystic's dye list asks which dyes are unlocked (UnlockedDyesRequest); every dye is (#183).
-		/// </summary>
 		private void SendUnlockedDyes()
 		{
 			var dyeType = DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("Dye");
@@ -1809,10 +1621,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.UnlockedDyesResultsMessage) { Data = dyes.Build().ToByteArray() });
 		}
 
-		/// <summary>
-		/// Dropping part of a stack (InventoryDropStackPortion: the cursor holds a split-off part of the stack and the
-		/// player clicks the ground). The rest stays in the backpack; a portion of the whole stack drops all of it (#183).
-		/// </summary>
 		private void OnDropStackPortion(StackPortionMessage msg)
 		{
 			if (_owner.World == null || _owner.World.IsPvP) return;
@@ -1831,16 +1639,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.World.DropItem(_owner, dropped);
 		}
 
-		//*
 		private void OnTrySalvageMessage(TrySalvageMessage msg)
 		{
 
 			var item = GetItemByDynId(_owner, msg.ActorID);
 			if (item == null)
 				return;
-
-			//if (item.Attributes[GameAttribute.IsCrafted] == true)// && item.DBInventory.Version > 1)
-			//	return;
 
 			if (item.Attributes[GameAttributes.Item_Equipped] == true)
 				return;
@@ -1850,21 +1654,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (item.ItemLevel >= 60)
 			{
 				if (item.Attributes[GameAttributes.Item_Quality_Level] > 5)
-					rewardName += "Rare_01";                            //Veiled Crystal
+					rewardName += "Rare_01";
 				else
 					if (item.Attributes[GameAttributes.Item_Quality_Level] > 2)
-					rewardName += "Magic_01";                       //Arcane Dust
+					rewardName += "Magic_01";
 				else
-					rewardName += "AssortedParts_01";               //Reusable Parts
+					rewardName += "AssortedParts_01";
 			}
 			else
 				if (item.Attributes[GameAttributes.Item_Quality_Level] > 5)
-				rewardName += "Rare_01";                               //Iridescent Tear
+				rewardName += "Rare_01";
 			else
 					if (item.Attributes[GameAttributes.Item_Quality_Level] > 2)
-				rewardName += "Magic_01";                           //Exquisite Essence
+				rewardName += "Magic_01";
 			else
-				rewardName += "AssortedParts_01";                           //Common Debris
+				rewardName += "AssortedParts_01";
 
 			Item reward = ItemGenerator.Cook(_owner, rewardName);
 			int count_reward = RandomHelper.Next(1, 5) * (10 - item.Attributes[GameAttributes.Item_Quality_Level]);
@@ -1880,7 +1684,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					case "Crafting_Rare_01": _owner.Toon.GameAccount.CraftItem3++; break;
 				}
 			}
-			//reward.Owner = _owner;
 
 			if (item.DBInventory != null && item.DBInventory.FirstGem != -1)
 			{
@@ -1904,15 +1707,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_inventoryGrid.RemoveItem(item);
 			item.Unreveal(_owner);
 
-
 			bool haveBrimstone = false;
 			Item brimstone = null;
 			if (item.Attributes[GameAttributes.Item_Quality_Level] > 8 || FastRandom.Instance.Next(1, 1000) == 1)
 			{
 				if (item.ItemLevel >= 60)
-					rewardName = "Crafting_Legendary_01";       //Forgotten Soul
+					rewardName = "Crafting_Legendary_01";
 				else
-					rewardName = "Crafting_Legendary_01";           //Fiery Brimstone
+					rewardName = "Crafting_Legendary_01";
 				brimstone = ItemGenerator.Cook(_owner, rewardName);
 				if (brimstone != null)
 				{
@@ -1946,40 +1748,29 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (Item.IsRing(item.ItemType))
 				_owner.GrantCriteria(74987243309909);
 
-			//DestroyInventoryItem(item);
-
 		}
-		//*/
 		private bool _achievementGranted = false;
 		private bool _radiantAchievementGranted = false;
-		//*
-		// Crafting materials that are kept in the currency tab instead of the inventory, by item name.
 		internal static readonly Dictionary<string, (Func<GameAccount, int> Get, Action<GameAccount, int> Set)> CraftingCurrencies = new()
 		{
-			["Crafting_AssortedParts_01"] = (a => a.CraftItem1, (a, v) => a.CraftItem1 = v), // Reusable Parts
-			["Crafting_Magic_01"] = (a => a.CraftItem2, (a, v) => a.CraftItem2 = v), // Arcane Dust
-			["Crafting_Rare_01"] = (a => a.CraftItem3, (a, v) => a.CraftItem3 = v), // Veiled Crystal
-			["Crafting_Looted_Reagent_01"] = (a => a.CraftItem4, (a, v) => a.CraftItem4 = v), // Death's Breath
-			["Crafting_Legendary_01"] = (a => a.CraftItem5, (a, v) => a.CraftItem5 = v), // Forgotten Soul
-			["p2_ActBountyReagent_01"] = (a => a.HoradricA1Res, (a, v) => a.HoradricA1Res = v), // Khanduran Rune
-			["p2_ActBountyReagent_02"] = (a => a.HoradricA2Res, (a, v) => a.HoradricA2Res = v), // Caldeum Nightshade
-			["p2_ActBountyReagent_03"] = (a => a.HoradricA3Res, (a, v) => a.HoradricA3Res = v), // Arreat War Tapestry
-			["p2_ActBountyReagent_04"] = (a => a.HoradricA4Res, (a, v) => a.HoradricA4Res = v), // Corrupted Angel Flesh
-			["p2_ActBountyReagent_05"] = (a => a.HoradricA5Res, (a, v) => a.HoradricA5Res = v), // Westmarch Holy Water
-			["DemonOrgan_SkeletonKing_x1"] = (a => a.LeorikKey, (a, v) => a.LeorikKey = v), // Leoric's Regret
+			["Crafting_AssortedParts_01"] = (a => a.CraftItem1, (a, v) => a.CraftItem1 = v),
+			["Crafting_Magic_01"] = (a => a.CraftItem2, (a, v) => a.CraftItem2 = v),
+			["Crafting_Rare_01"] = (a => a.CraftItem3, (a, v) => a.CraftItem3 = v),
+			["Crafting_Looted_Reagent_01"] = (a => a.CraftItem4, (a, v) => a.CraftItem4 = v),
+			["Crafting_Legendary_01"] = (a => a.CraftItem5, (a, v) => a.CraftItem5 = v),
+			["p2_ActBountyReagent_01"] = (a => a.HoradricA1Res, (a, v) => a.HoradricA1Res = v),
+			["p2_ActBountyReagent_02"] = (a => a.HoradricA2Res, (a, v) => a.HoradricA2Res = v),
+			["p2_ActBountyReagent_03"] = (a => a.HoradricA3Res, (a, v) => a.HoradricA3Res = v),
+			["p2_ActBountyReagent_04"] = (a => a.HoradricA4Res, (a, v) => a.HoradricA4Res = v),
+			["p2_ActBountyReagent_05"] = (a => a.HoradricA5Res, (a, v) => a.HoradricA5Res = v),
+			["DemonOrgan_SkeletonKing_x1"] = (a => a.LeorikKey, (a, v) => a.LeorikKey = v),
 			["DemonOrgan_Ghom_x1"] = (a => a.VialofPutridness, (a, v) => a.VialofPutridness = v),
 			["DemonOrgan_SiegeBreaker_x1"] = (a => a.IdolofTerror, (a, v) => a.IdolofTerror = v),
-			["DemonOrgan_Diablo_x1"] = (a => a.HeartofFright, (a, v) => a.HeartofFright = v), // Heart of Fright
+			["DemonOrgan_Diablo_x1"] = (a => a.HeartofFright, (a, v) => a.HeartofFright = v),
 		};
 
-		// Gems and other stackable rewards are capped by their stack size instead.
 		private const int MaxItemCraftsPerRequest = 100;
 
-		/// <summary>
-		/// Crafts a Blacksmith or Jeweler recipe up to <paramref name="count"/> times. Gold, materials (currency tab) and
-		/// ingredient items (backpack, then stash) are checked before anything is taken, and crafting stops early when
-		/// they run out or the backpack is full.
-		/// </summary>
 		private void CraftRecipe(GameClient client, int recipeGBId, int count)
 		{
 			var recipeDefinition = ItemGenerator.GetRecipeDefinition(recipeGBId);
@@ -2003,7 +1794,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				if (stackable)
 				{
-					TakeIngredients(recipeDefinition); // the stack is created once, after the loop
+					TakeIngredients(recipeDefinition);
 					continue;
 				}
 
@@ -2027,7 +1818,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				result.Attributes[GameAttributes.ItemStackQuantityLo] = crafted;
 				_inventoryGrid.AddItem(result);
 				GrantCraftingCriteria(result);
-				if (!_inventoryGrid.Contains(result)) // merged into a stack the backpack already had
+				if (!_inventoryGrid.Contains(result))
 					result = FindSameItems(result.GBHandle.GBID).FirstOrDefault() ?? result;
 			}
 
@@ -2119,7 +1910,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					if (Int32.Parse(reward.ItemDefinition.Name.Split('_')[2]) >= 7)
 					{
 						_owner.GrantCriteria(74987245885431);
-						//74987245885431
 					}
 
 				if (reward.ItemDefinition.Name.Contains("_06") && !_radiantAchievementGranted)
@@ -2183,26 +1973,25 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				if (reward.Attributes[GameAttributes.Movement_Scalar] > 0)
 					_owner.GrantCriteria(74987243312486);
 
-
-				if (reward.Attributes[GameAttributes.Resistance, 3] > 0) //cold
+				if (reward.Attributes[GameAttributes.Resistance, 3] > 0)
 					_owner.GrantCriteria(74987243308240);
-				if (reward.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] > 0) //spirit
+				if (reward.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] > 0)
 					_owner.GrantCriteria(74987243308954);
-				if (reward.Attributes[GameAttributes.Resource_Max_Bonus, 6] > 0) //discipline
+				if (reward.Attributes[GameAttributes.Resource_Max_Bonus, 6] > 0)
 					_owner.GrantCriteria(74987243308955);
-				if (reward.Attributes[GameAttributes.Resistance, 5] > 0) //arcane
+				if (reward.Attributes[GameAttributes.Resistance, 5] > 0)
 					_owner.GrantCriteria(74987243308956);
-				if (reward.Attributes[GameAttributes.Resistance, 1] > 0) //fire
+				if (reward.Attributes[GameAttributes.Resistance, 1] > 0)
 					_owner.GrantCriteria(74987243308957);
-				if (reward.Attributes[GameAttributes.Resistance, 2] > 0) //lightning
+				if (reward.Attributes[GameAttributes.Resistance, 2] > 0)
 					_owner.GrantCriteria(74987243308958);
-				if (reward.Attributes[GameAttributes.Resistance, 4] > 0) //poison
+				if (reward.Attributes[GameAttributes.Resistance, 4] > 0)
 					_owner.GrantCriteria(74987243308959);
-				if (reward.Attributes[GameAttributes.Resource_Max_Bonus, 2] > 0) //fury
+				if (reward.Attributes[GameAttributes.Resource_Max_Bonus, 2] > 0)
 					_owner.GrantCriteria(74987243308960);
-				if (reward.Attributes[GameAttributes.Resource_Max_Bonus, 1] > 0) //arcane
+				if (reward.Attributes[GameAttributes.Resource_Max_Bonus, 1] > 0)
 					_owner.GrantCriteria(74987243308961);
-				if (reward.Attributes[GameAttributes.Resource_Max_Bonus, 0] > 0) //mana
+				if (reward.Attributes[GameAttributes.Resource_Max_Bonus, 0] > 0)
 					_owner.GrantCriteria(74987243308962);
 				if (reward.Attributes[GameAttributes.Resistance_All] > 0)
 					_owner.GrantCriteria(74987243308963);
@@ -2238,7 +2027,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 			_owner.GrantCriteria(74987253143400);
 		}
-		//*/
 		public void OnBuySharedStashSlots(RequestBuySharedStashSlotsMessage requestBuySharedStashSlotsMessage)
 		{
 			int amount = 0;
@@ -2312,7 +2100,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				_inventoryGrid.RemoveItem(gem);
 			}
-			//this.GrabSomeItems(gem.GBHandle.GBID, 1);
 
 			_owner.SetAttributesByItems();
 			_owner.SetAttributesByItemProcs();
@@ -2334,7 +2121,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.UpdatePercentageHP(_owner.PercHPbeforeChange);
 
 		}
-		//*
 		private void OnGemsExtractMessage(InventoryGemsExtractMessage msg)
 		{
 			Logger.Debug("OnGemsExtractMessage");
@@ -2370,26 +2156,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			item.Attributes[GameAttributes.Sockets_Filled] = 0;
 			item.Attributes.BroadcastChangedIfRevealed();
 
-			// an equipped item loses its gems' bonuses, Legacy of Dreams' too
 			_owner.SetAttributesByItems();
 			_owner.SetAttributesByItemProcs();
 			_owner.SetAttributesByGems();
 
 			_owner.GrantAchievement(74987243307789);
 		}
-		//*/
 		public void RepairAll() => Repair(GetEquippedItems().Concat(GetBackPackItems()));
 
 		public void RepairEquipment() => Repair(GetEquippedItems());
 
-		/// <summary>Repairs one item placed in the repair slot (RepairMessage).</summary>
 		public void RepairItem(uint itemId)
 		{
 			var item = GetItemByDynId(_owner, itemId);
 			if (item != null) Repair(new[] { item });
 		}
 
-		// Charges what the repair dialog shows (Item.RepairCost); the client greys the button out without the gold.
 		private void Repair(IEnumerable<Item> items)
 		{
 			float discount = _owner.Attributes[GameAttributes.Repair_Discount_Percent];
@@ -2407,7 +2189,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void PickUpGold(Item item)
 		{
-			int amount = item.Attributes[GameAttributes.Gold];//item.Attributes[GameAttribute.ItemStackQuantityLo];
+			int amount = item.Attributes[GameAttributes.Gold];
 			AddGoldAmount(amount, false);
 		}
 
@@ -2454,18 +2236,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 			item.Unreveal(_owner);
 			item.Destroy();
-			//_destroyedItems.Add(item);
 		}
-
-		//private List<Item> _destroyedItems = new List<Item>();
 
 		public bool Reveal(Player player)
 		{
 			_equipment.Reveal(player);
 			if (player == _owner)
 			{
-				//_inventoryGrid.Reveal(player);
-				//_stashGrid.Reveal(player);
 			}
 			return true;
 		}
@@ -2475,8 +2252,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_equipment.Unreveal(player);
 			if (player == _owner)
 			{
-				//_inventoryGrid.Unreveal(player);
-				//_stashGrid.Unreveal(player);
 			}
 
 			return true;
@@ -2502,14 +2277,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return null;
 		}
 
-		/// <summary>An item of the backpack (not the stash or equipment) by the id the player's client knows it by.</summary>
 		public Item GetBackpackItemByDynId(Player plr, uint dynId) =>
 			_inventoryGrid.Items.Values.FirstOrDefault(it => it.IsRevealedToPlayer(plr) && it.DynamicID(plr) == dynId);
 
-		/// <summary>Takes an item out of the backpack (and the database) without destroying it, e.g. to hand it over in a trade.</summary>
 		public void RemoveFromBackpack(Item item) => _inventoryGrid.RemoveItem(item);
 
-		/// <summary>Puts an item into a free backpack slot (saved, shown to the owner); false, and nothing done, if it does not fit.</summary>
 		public bool TryAddToBackpack(Item item)
 		{
 			if (_inventoryGrid.FindSlotForItem(-1, -1, item) == null) return false;
@@ -2535,8 +2307,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		{
 			return _equipment.GetOffHand();
 		}
-
-
 
 		public void AddGoldAmount(int amount, bool immediately = true)
 		{
@@ -2577,7 +2347,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			var Moneys = D3.Items.CurrencySavedData.CreateBuilder();
 			D3.Items.CurrencyData GoldData = D3.Items.CurrencyData.CreateBuilder().SetId(0).SetCount((long)GetGoldAmount()).Build();
-			//D3.Items.CurrencyData.CreateBuilder().SetId(1).SetCount(_owner.InGameClient.BnetClient.Account.GameAccount.BloodShards).Build();
 			var BloodShardsElement = D3.Items.CurrencyData.CreateBuilder().SetId(1);
 			if (immediately)
 			{
@@ -2599,24 +2368,24 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			D3.Items.CurrencyData bloodShardData = D3.Items.CurrencyData.CreateBuilder().SetId(1).SetCount(playerAcc.BloodShards).Build();
 			D3.Items.CurrencyData platinumData = D3.Items.CurrencyData.CreateBuilder().SetId(2).SetCount(playerAcc.Platinum).Build();
 
-			D3.Items.CurrencyData craft1Data = D3.Items.CurrencyData.CreateBuilder().SetId(3).SetCount(playerAcc.CraftItem1).Build(); // Reusable Parts.
-			D3.Items.CurrencyData craft2Data = D3.Items.CurrencyData.CreateBuilder().SetId(4).SetCount(playerAcc.CraftItem2).Build(); // Arcanes Dust.
-			D3.Items.CurrencyData craft3Data = D3.Items.CurrencyData.CreateBuilder().SetId(5).SetCount(playerAcc.CraftItem3).Build(); // Veiled Crystal.
-			D3.Items.CurrencyData craft4Data = D3.Items.CurrencyData.CreateBuilder().SetId(6).SetCount(playerAcc.CraftItem4).Build(); // Death's Breath.
-			D3.Items.CurrencyData craft5Data = D3.Items.CurrencyData.CreateBuilder().SetId(7).SetCount(playerAcc.CraftItem5).Build(); // Forgotten Soul.
+			D3.Items.CurrencyData craft1Data = D3.Items.CurrencyData.CreateBuilder().SetId(3).SetCount(playerAcc.CraftItem1).Build();
+			D3.Items.CurrencyData craft2Data = D3.Items.CurrencyData.CreateBuilder().SetId(4).SetCount(playerAcc.CraftItem2).Build();
+			D3.Items.CurrencyData craft3Data = D3.Items.CurrencyData.CreateBuilder().SetId(5).SetCount(playerAcc.CraftItem3).Build();
+			D3.Items.CurrencyData craft4Data = D3.Items.CurrencyData.CreateBuilder().SetId(6).SetCount(playerAcc.CraftItem4).Build();
+			D3.Items.CurrencyData craft5Data = D3.Items.CurrencyData.CreateBuilder().SetId(7).SetCount(playerAcc.CraftItem5).Build();
 
-			D3.Items.CurrencyData horadric1Data = D3.Items.CurrencyData.CreateBuilder().SetId(8).SetCount(playerAcc.HoradricA1Res).Build();  // Khanduran Rune Bounty itens Act I.
-			D3.Items.CurrencyData horadric2Data = D3.Items.CurrencyData.CreateBuilder().SetId(9).SetCount(playerAcc.HoradricA2Res).Build();  // Caldeum Nightshade Bounty itens Act II.
-			D3.Items.CurrencyData horadric3Data = D3.Items.CurrencyData.CreateBuilder().SetId(10).SetCount(playerAcc.HoradricA3Res).Build(); // Arreat War Tapestry Bounty itens Act III.
-			D3.Items.CurrencyData horadric4Data = D3.Items.CurrencyData.CreateBuilder().SetId(11).SetCount(playerAcc.HoradricA4Res).Build(); // Copputed Angel Flesh Bounty itens Act IV.
-			D3.Items.CurrencyData horadric5Data = D3.Items.CurrencyData.CreateBuilder().SetId(12).SetCount(playerAcc.HoradricA5Res).Build(); // Westmarch Holy Water Bounty itens Act V.
+			D3.Items.CurrencyData horadric1Data = D3.Items.CurrencyData.CreateBuilder().SetId(8).SetCount(playerAcc.HoradricA1Res).Build();
+			D3.Items.CurrencyData horadric2Data = D3.Items.CurrencyData.CreateBuilder().SetId(9).SetCount(playerAcc.HoradricA2Res).Build();
+			D3.Items.CurrencyData horadric3Data = D3.Items.CurrencyData.CreateBuilder().SetId(10).SetCount(playerAcc.HoradricA3Res).Build();
+			D3.Items.CurrencyData horadric4Data = D3.Items.CurrencyData.CreateBuilder().SetId(11).SetCount(playerAcc.HoradricA4Res).Build();
+			D3.Items.CurrencyData horadric5Data = D3.Items.CurrencyData.CreateBuilder().SetId(12).SetCount(playerAcc.HoradricA5Res).Build();
 
-			D3.Items.CurrencyData craft8Data = D3.Items.CurrencyData.CreateBuilder().SetId(13).SetCount(playerAcc.HeartofFright).Build();     // Heart of Fright.
-			D3.Items.CurrencyData craft9Data = D3.Items.CurrencyData.CreateBuilder().SetId(14).SetCount(playerAcc.VialofPutridness).Build();  // Idol of Terror.
-			D3.Items.CurrencyData craft10Data = D3.Items.CurrencyData.CreateBuilder().SetId(15).SetCount(playerAcc.IdolofTerror).Build();     // Vail of Putridiness.
-			D3.Items.CurrencyData craft11Data = D3.Items.CurrencyData.CreateBuilder().SetId(16).SetCount(playerAcc.LeorikKey).Build();        // Leorik Regret.
+			D3.Items.CurrencyData craft8Data = D3.Items.CurrencyData.CreateBuilder().SetId(13).SetCount(playerAcc.HeartofFright).Build();
+			D3.Items.CurrencyData craft9Data = D3.Items.CurrencyData.CreateBuilder().SetId(14).SetCount(playerAcc.VialofPutridness).Build();
+			D3.Items.CurrencyData craft10Data = D3.Items.CurrencyData.CreateBuilder().SetId(15).SetCount(playerAcc.IdolofTerror).Build();
+			D3.Items.CurrencyData craft11Data = D3.Items.CurrencyData.CreateBuilder().SetId(16).SetCount(playerAcc.LeorikKey).Build();
 
-			D3.Items.CurrencyData craft7Data = D3.Items.CurrencyData.CreateBuilder().SetId(20).SetCount(playerAcc.BigPortalKey).Build();      // KeyStone Greater Rift.
+			D3.Items.CurrencyData craft7Data = D3.Items.CurrencyData.CreateBuilder().SetId(20).SetCount(playerAcc.BigPortalKey).Build();
 
 			D3.Items.CurrencyData[] consumables = {
 				goldData, bloodShardData, platinumData, craft1Data,
@@ -2648,48 +2417,35 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public int GetBloodShardsAmount()
 		{
-			// Shards picked up are only added to the account every couple of seconds; count those too.
 			return _owner.Toon.GameAccount.BloodShards + _owner.BloodShardsCollectedTempCount;
 		}
 
 		public void LoadFromDB()
 		{
-			//load everything and make a switch on slot_id
 
 			Item item = null;
 			long goldAmount = (long)_owner.World.Game.GameDbSession.SessionGet<DBGameAccount>(_owner.Toon.GameAccount.PersistentID).Gold;
-			// Logger.Warn($"User {this._owner.Toon.PersistentID} has {goldAmount} gold.");
-			// Clear already present items
-			// LoadFromDB is called every time World is changed, even entering a dungeon
 			_inventoryGrid.Clear();
-			// first of all load stash size
 			var slots = _owner.World.Game.GameDbSession.SessionGet<DBGameAccount>(_owner.Toon.GameAccount.PersistentID).StashSize;
 			if (slots > 0)
 			{
 				_owner.Attributes[GameAttributes.Shared_Stash_Slots] = slots;
 				_owner.Attributes.BroadcastChangedIfRevealed();
-				// To be applied before loading items, to have all the space needed
 				_stashGrid.ResizeGrid(_owner.Attributes[GameAttributes.Shared_Stash_Slots] / 7, 7);
 			}
 
-
-			// next read all items
 			var allInventoryItems = _owner.World.Game.GameDbSession.SessionQueryWhere<DBInventory>(
 					dbi =>
 					dbi.DBToon != null &&
 					dbi.HirelingId == 0 &&
 					dbi.DBToon.Id == _owner.Toon.PersistentID).ToList();
 
-			//Task.Run(() =>
-			//{
 			foreach (var inv in allInventoryItems)
 			{
-				//Thread.Sleep(31);
 				var slot = inv.EquipmentSlot;
 				if (slot >= (int)EquipmentSlotId.Inventory && slot <= (int)EquipmentSlotId.Neck || slot == PotionButtonSlot)
 				{
 					item = ItemGenerator.LoadFromDB(_owner, inv);
-					//item.DBInventory = inv;
 					if (slot == (int)EquipmentSlotId.Inventory)
 					{
 						_inventoryGrid.PlaceItem(item, inv.LocationY, inv.LocationX);
@@ -2709,7 +2465,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.SetAttributesByParagon();
 			CheckWeapons();
 			_owner.Attributes.BroadcastChangedIfRevealed();
-			// Finish the account check during inventory load instead of scheduling it after the join.
 			try
 			{
 				_owner.CheckBonusSets();
@@ -2719,19 +2474,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				Logger.WarnException(e, "Couldn't check account bonus sets:");
 			}
 
-			//}).ContinueWith((a) =>{
 			_inventoryGold = ItemGenerator.CreateGold(_owner, (int)Math.Min(goldAmount, int.MaxValue));
 			_inventoryGold.Owner = _owner;
 			_inventoryGold.SetInventoryLocation((int)EquipmentSlotId.Gold, 0, 0);
 			SetGold(goldAmount);
 
-			//this.inventoryPotion = ItemGenerator.CreateItem(this._owner, ItemGenerator.GetItemDefinition(DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("HealthPotionBottomless")));
-			//this.inventoryPotion.Owner = _owner;
-			//this.inventoryPotion.SetInventoryLocation((int)EquipmentSlotId.Inventory, 0, 0);
-			//*/
 			Loaded = true;
 			UpdateCurrencies();
-			//});
 			_owner.UpdatePercentageHP(_owner.PercHPbeforeChange);
 
 		}
@@ -2741,7 +2490,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			Item item = null;
 			_stashGrid.Clear();
 
-			// next load all stash items
 			var stashInventoryItems =
 				_owner.World.Game.GameDbSession.SessionQueryWhere<DBInventory>(
 					dbi =>
@@ -2750,21 +2498,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					dbi.DBToon == null &&
 					dbi.isHardcore == _owner.World.Game.IsHardcore).ToList();
 
-			//Task.Run(() =>
-			//{
 			foreach (var inv in stashInventoryItems)
 			{
-				//Thread.Sleep(15);
 				var slot = inv.EquipmentSlot;
 				if (slot == (int)EquipmentSlotId.Stash)
 				{
-					// load stash
 					item = ItemGenerator.LoadFromDB(_owner, inv);
 					item.DBInventory = inv;
 					_stashGrid.PlaceItem(item, inv.LocationY, inv.LocationX);
 				}
 			}
-			//}).Wait();
 
 			StashLoaded = true;
 		}
@@ -2782,14 +2525,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				itemsToUpdate.AddRange(_stashGrid.Items.Values);
 			itemsToUpdate.AddRange(_buybackGrid.Items.Values);
 			itemsToUpdate.Add(_inventoryGold);
-			//Task.Run(() =>
-			//{
 			foreach (var itm in itemsToUpdate)
 			{
 				if (itm.Owner is Player)
 				{
 					var player = (itm.Owner as Player);
-					//Thread.Sleep(30);
 					if (!itm.Reveal(player))
 					{
 						player.InGameClient.SendMessage(itm.ACDInventoryPositionMessage(player));
@@ -2804,18 +2544,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.SetAttributesByPassives();
 			_owner.SetAttributesByParagon();
 			_owner.Attributes.BroadcastChangedIfRevealed();
-			//});
 			UpdateCurrencies();
 			_owner.UpdatePercentageHP(_owner.PercHPbeforeChange);
 
 		}
 
-		public void SaveItemToDB(DBGameAccount dbGameAccount, DBToon dbToon, EquipmentSlotId slotId, Item item) //public only for Grids
+		public void SaveItemToDB(DBGameAccount dbGameAccount, DBToon dbToon, EquipmentSlotId slotId, Item item)
 		{
-			//Logger.Debug("SaveItemToDB");
 			if (item == null)
 				return;
-			//bool newItem = false;
 			item.DBInventory = new DBInventory();
 
 			item.DBInventory.DBGameAccount = dbGameAccount;
@@ -2850,29 +2587,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			ItemGenerator.SaveToDB(item);
 
-			//Logger.Debug("SaveItemToDB, SessionSave");
 			_owner.World.Game.GameDbSession.SessionSave(item.DBInventory);
-			//Logger.Debug("SaveItemToDB success, item dbid: {0}", item.DBInventory.Id);
 		}
 
-		public void RemoveItemFromDB(Item item) //public only for Grids
+		public void RemoveItemFromDB(Item item)
 		{
-			//Logger.Debug("RemoveItemFromDB");
 			if (item == null)
 				return;
 			if (item.DBInventory == null)
 				return;
-			//var inventory = item.Owner.World.Game.GameDBSession.SessionGet<DBInventory>(item.DBInventory.Id);
 
 			_owner.World.Game.GameDbSession.SessionDelete(item.DBInventory);
 
-			//Logger.Debug("RemoveItemFromDB success, item dbid: {0}", item.DBInventory.Id);
 			item.DBInventory = null;
 		}
 
 		public void ChangeItemSlotDB(int slotId, Item item)
 		{
-			//Logger.Debug("ChangeItemSlotDB");
 			if (item == null)
 				return;
 			if (item.DBInventory == null)
@@ -2888,7 +2619,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				item.DBInventory.DBToon = (_owner as Player).Toon.DbToon;
 
 			item.Owner.World.Game.GameDbSession.SessionUpdate(item.DBInventory);
-			//Logger.Debug("ChangeItemSlotDB success, item dbid: {0}", item.DBInventory.Id);
 		}
 
 		public void SaveSocketedGemRank(Item item, Item gem)
@@ -2903,7 +2633,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_owner.World.Game.GameDbSession.SessionUpdate(item.DBInventory);
 		}
 
-		// Whether an equipped set gives a bonus, as SetItemSetBonuses applies them
 		public bool HasSetBonus()
 		{
 			return GetEquippedItems().Where(i => i.ItemDefinition.SNOSet != -1).GroupBy(i => i.ItemDefinition.SNOSet)
@@ -2912,7 +2641,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void ChangeItemLocationDB(int locX, int locY, Item item)
 		{
-			//Logger.Trace("ChangeItemLocationDB");
 			if (item == null)
 				return;
 			if (item.DBInventory == null)
@@ -2922,11 +2650,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			item.DBInventory.LocationY = locY;
 
 			item.Owner.World.Game.GameDbSession.SessionUpdate(item.DBInventory);
-			//Logger.Debug("ChangeItemLocationDB success, item dbid: {0}", item.DBInventory.Id);
 		}
 
 		#region EqupimentStats
-		/// <summary>A broken item gives no stats.</summary>
 		static bool Counts(Item item) => item.Attributes[GameAttributes.Durability_Cur] > 0 || item.Attributes[GameAttributes.Durability_Max] == 0;
 
 		public float GetItemBonus(GameAttributeF attributeF)
@@ -2952,7 +2678,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		{
 			if (attributeF == GameAttributes.Item_Power_Passive &&
 				_owner.CubedPowerValues != null && _owner.CubedPowerValues.TryGetValue(attributeKey, out var cubed))
-				return cubed; // A cubed power replaces the same equipped effect; it never adds a second copy.
+				return cubed;
 			return Loaded ? GetEquippedItems().Where(Counts).Sum(item => item.Attributes[attributeF, attributeKey]) : _owner.Attributes[attributeF];
 		}
 
@@ -2976,13 +2702,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						if (attr.AttributeId > 0)
 							if (FormulaScript.Evaluate(attr.Formula.ToArray(), new ItemRandomHelper(35674658), out result))
 							{
-								// Leoric's Crown stores its power directly in Gem_Attributes_Multiplier.
-								// It amplifies normal gems in this helm only, never legendary gems.
 								if (equip.EquipGemType == 3851110 && !gem.ItemDefinition.Name.StartsWith("Unique_Gem_", StringComparison.OrdinalIgnoreCase))
 									result *= 1f + equip.Attributes[GameAttributes.Gem_Attributes_Multiplier];
-								//Logger.Info("attr: {0},	{1}	{2}", attr.AttributeId, attr.SNOParam, result);
 								var attrib = GameAttributes.Attributes[attr.AttributeId] as GameAttributeF;
-								//if (attrib == GameAttribute.Dexterity_Item || attrib == GameAttribute.Vitality_Item || attrib == GameAttribute.Strength_Item || attrib == GameAttribute.Intelligence_Item) result /= 1065353216; //dat shit is crazy
 								if (attr.SNOParam != -1)
 									_owner.Attributes[attrib, attr.SNOParam] += result;
 								else
@@ -2990,7 +2712,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							}
 					}
 					_owner.Attributes.BroadcastChangedIfRevealed();
-					//_owner.Attributes[effect.Attribute[0].]
 					countofGems++;
 					if (_owner.InGameClient.Game.IsSeasoned && countofGems >= 5)
 						_owner.GrantCriteria(74987254401623);
@@ -3012,9 +2733,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						if (attr.AttributeId > 0)
 							if (FormulaScript.Evaluate(attr.Formula.ToArray(), new ItemRandomHelper(35674658), out result))
 							{
-								//Logger.Debug("attr: {0},	{1}	{2}", attr.AttributeId, attr.SNOParam, result);
 								var attrib = GameAttributes.Attributes[attr.AttributeId] as GameAttributeF;
-								if (attrib == GameAttributes.Dexterity_Item || attrib == GameAttributes.Vitality_Item || attrib == GameAttributes.Strength_Item || attrib == GameAttributes.Intelligence_Item) result /= 1065353216; //dat shit is crazy
+								if (attrib == GameAttributes.Dexterity_Item || attrib == GameAttributes.Vitality_Item || attrib == GameAttributes.Strength_Item || attrib == GameAttributes.Intelligence_Item) result /= 1065353216;
 								if (attr.SNOParam != -1)
 									_owner.Attributes[attrib, attr.SNOParam] += result;
 								else

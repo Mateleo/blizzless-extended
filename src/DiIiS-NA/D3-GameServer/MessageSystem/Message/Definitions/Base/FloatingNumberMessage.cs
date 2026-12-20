@@ -9,15 +9,12 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
     [Message(Opcodes.FloatingNumberMessage)]
     public class FloatingNumberMessage : GameMessage
     {
-        // Enums members with a color in their name display a colored number
-        // others display a localized string. FloatType.Dodged displays a
-        // floating "Dodge"... crash sending (int)28 as type
         public enum FloatType
         {
             White = 0,
             WhiteCritical,
             Golden,
-            Red2,              // GoldenCritical was expected
+            Red2,
             Red,
             RedCritical,
             Dodge,

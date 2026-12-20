@@ -11,11 +11,6 @@ using Google.ProtocolBuffers.Descriptors;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The game server assumes every player is also logged in to the battle server
-/// (GameClient.BnetClient). The bot gets a real BattleClient whose socket is a null channel that is
-/// never Active. Notifications the server sends it are recorded instead of written to the socket.
-/// </summary>
 public static class OfflineBattleClient
 {
     public static RecordingBattleClient LogIn(Toon toon)
@@ -25,8 +20,6 @@ public static class OfflineBattleClient
         return client;
     }
 
-    /// <param name="active">Report the null socket as open, as a logged-in client's is. Server code skips inactive
-    /// connections (stale subscribers, party invites), so BGS scenarios log in this way.</param>
     public static RecordingBattleClient LogInAccount(Account account, bool active = false)
     {
         var channel = DispatchProxy.Create<ISocketChannel, NullChannel>();
@@ -36,22 +29,18 @@ public static class OfflineBattleClient
         return client;
     }
 
-    /// <summary>A BattleClient that records the notifications sent to it (MakeRpc/MakeTargetedRpc) instead of sending them.</summary>
     public sealed class RecordingBattleClient : BattleClient, IRpcChannel
     {
-        /// <summary>Result codes of every GameRequestListener.OnMatchmakingResult sent to this client.</summary>
         public readonly ConcurrentQueue<uint> MatchmakingResults = new();
 
-        /// <summary>Every server-to-client BGS notification recorded by this client.</summary>
         public readonly ConcurrentQueue<(string Method, IMessage Message)> Notifications = new();
-        /// <summary>Error codes of every AuthenticationListener.OnLogonComplete sent to this client (0: logged in).</summary>
         public readonly ConcurrentQueue<uint> LogonResults = new();
 
         public RecordingBattleClient(ISocketChannel channel) : base(channel, null) { }
 
         public override void MakeRpc(Action<ulong> rpc)
         {
-            try { rpc(0); } catch { } // as BattleClient.MakeRpc, which swallows a failing notification
+            try { rpc(0); } catch { }
         }
 
         public override void MakeTargetedRpc(RPCObject targetObject, Action<ulong> rpc)
@@ -93,7 +82,6 @@ public static class OfflineBattleClient
         }
     }
 
-    /// <summary>A channel handler context whose channel is a <see cref="NullChannel"/>: responses written to it vanish.</summary>
     public class NullContext : DispatchProxy
     {
         static readonly DotNetty.Transport.Channels.IChannel Channel =

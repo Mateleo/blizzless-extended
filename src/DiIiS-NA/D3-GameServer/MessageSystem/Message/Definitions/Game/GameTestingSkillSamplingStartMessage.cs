@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game
     [Message(Opcodes.GameTestingSkillSamplingStartMessage)]
     public class GameTestingSkillSamplingStartMessage : GameMessage
     {
-        public int /* sno */ Field0;
+        public int  Field0;
         public int Field1;
 
         public GameTestingSkillSamplingStartMessage() : base(Opcodes.GameTestingSkillSamplingStartMessage) { }

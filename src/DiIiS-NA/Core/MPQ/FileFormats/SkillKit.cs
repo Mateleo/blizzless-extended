@@ -46,7 +46,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
     {
         public int SNOPower { get; private set; }
         public ActiveSkillCategory Category { get; private set; }
-        public int SkillGroup { get; private set; }  // TODO: possible to make an enum for this, like Category has?
+        public int SkillGroup { get; private set; }
         public int ReqLevel { get; private set; }
         public int RuneNone_ReqLevel { get; private set; }
         public int RuneA_ReqLevel { get; private set; }

@@ -10,7 +10,7 @@ namespace DiIiS_NA.Core.Helpers.Math
 		#region Static Fields
 
 		private static readonly Logger Logger = LogManager.CreateLogger(nameof(FastRandom));
-		
+
 		private static readonly object _seedLock = new();
 		private static readonly FastRandom _seedRng = new(Environment.TickCount);
 
@@ -20,7 +20,6 @@ namespace DiIiS_NA.Core.Helpers.Math
 		private static FastRandom _scoped;
 		public static FastRandom Instance => _scoped ?? (_threadInstance ??= new FastRandom());
 
-		/// <summary>Sets this thread's seeded instance (RandomHelper.Seeded), returning the previous one.</summary>
 		internal static FastRandom SetScoped(FastRandom scoped)
 		{
 			var outer = _scoped;
@@ -112,7 +111,7 @@ namespace DiIiS_NA.Core.Helpers.Math
 
 			int range = upperBound - lowerBound;
 			if (range < 0)
-			{   
+			{
 				return lowerBound + (int)((REAL_UNIT_UINT * (double)(_w = (_w ^ (_w >> 19)) ^ (t ^ (t >> 8)))) * (double)((long)upperBound - (long)lowerBound));
 			}
 
@@ -219,7 +218,7 @@ namespace DiIiS_NA.Core.Helpers.Math
 				_x = _y; _y = _z; _z = _w;
 				_byteBuffer = _w = (_w ^ (_w >> 19)) ^ (t ^ (t >> 8));
 				_byteBufferState = 0x4;
-				return (byte)_byteBuffer; 
+				return (byte)_byteBuffer;
 			}
 			_byteBufferState >>= 1;
 			return (byte)(_byteBuffer >>= 1);
@@ -227,11 +226,6 @@ namespace DiIiS_NA.Core.Helpers.Math
 
 		#endregion
 
-		/// <summary>
-		/// Chance returns true if a random number between 0 and 100 is lesser than the specified value.
-		/// </summary>
-		/// <param name="successPercentage"></param>
-		/// <returns></returns>
 		public bool Chance(float successPercentage) => Next(100) < successPercentage;
 	}
 

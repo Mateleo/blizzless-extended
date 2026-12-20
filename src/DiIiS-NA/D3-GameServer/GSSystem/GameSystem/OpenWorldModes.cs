@@ -15,22 +15,12 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>
-	/// Adventure Mode's game reset, as the 2.8.0.99920 client's "openworldmode" window runs it. The server offers a mode
-	/// (488); the player's Accept asks for it (489). Everyone else then sees who started it, with an Accept button and a
-	/// countdown to <see cref="Change.Tick"/> in the synced game data (490); they cannot refuse, only agree sooner
-	/// (491). When all have agreed or the countdown ends, everybody is back in town and the world, its bosses, the
-	/// bounties and any open rift start over. Cancel only closes the window and sends nothing.
-	/// Everything runs under the game's update lock.
-	/// </summary>
 	public sealed class OpenWorldModes
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>The client's mode numbers (strings X1_OpenWorld). All of them reset the game; a rift mode also opens one.</summary>
 		public const int Bounty = 1, NephalemRift = 2, GameReset = 3;
 
-		/// <summary>The window counts down whole minutes and closes itself at the end.</summary>
 		public static TimeSpan AnswerTime = TimeSpan.FromSeconds(60);
 		private const int TicksPerSecond = 60;
 		private const int OpenWorldQuest = 312429;
@@ -48,13 +38,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public OpenWorldModes(Game game) => _game = game;
 
-		/// <summary>What the synced game data says: the mode about to start, and when. Without one the client wants 0.</summary>
 		public int Mode => _change?.Mode ?? 0;
 		public int Act => _change?.Act ?? -1;
 		public int Param => _change?.Param ?? -1;
 		public int? TransitionTick => _change?.Tick;
 
-		/// <summary>A reset is about to come or rebuilding the world: no rift or Set Dungeon starts meanwhile.</summary>
 		public bool Busy => _change != null || _rebuilding;
 
 		private static void Tell(Player player, string text) =>
@@ -73,10 +61,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return null;
 		}
 
-		/// <summary>
-		/// Shows a player the window that asks for a mode. The client has no button for it (it never sends 492, the
-		/// request for it), so this comes from the !openworld chat command.
-		/// </summary>
 		public string Offer(Player player, int mode)
 		{
 			lock (_game.UpdateLock)
@@ -87,7 +71,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>The player accepted the offered mode.</summary>
 		public void Request(Player player, OpenWorldModeChangeMessage message)
 		{
 			lock (_game.UpdateLock)
@@ -112,7 +95,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				}
 				foreach (var other in change.Pending)
 				{
-					other.SendSyncedData(); // the window reads the mode and the countdown from it
+					other.SendSyncedData();
 					other.InGameClient.SendMessage(new PlayerIndexMessage(Opcodes.OpenWorldModeChangeMessage) { PlayerIndex = player.PlayerIndex });
 				}
 				Task.Delay(AnswerTime).ContinueWith(_ => _game.EnqueueTickAction(() =>
@@ -123,7 +106,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>One of the others agreed to start now.</summary>
 		public void Accept(Player player)
 		{
 			lock (_game.UpdateLock)
@@ -135,7 +117,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			lock (_game.UpdateLock)
 			{
 				if (_change is not { } change) return;
-				// With its starter the reset goes too; the synced data without a mode closes nobody's window, so say so.
 				if (change.Starter == player)
 				{
 					_change = null;
@@ -180,7 +161,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			_game.CurrentQuest = OpenWorldQuest;
 			_game.CurrentStep = -1;
 
-			// The quest's first step works on these two worlds; they are generated off the game tick.
 			Task.WhenAll(_game.PrepareWorldAsync(WorldSno.trout_town), _game.PrepareWorldAsync(WorldSno.a4dun_garden_of_hope_01))
 				.ContinueWith(built => _game.EnqueueTickAction(() =>
 				{
@@ -189,7 +169,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					quests.Quests[OpenWorldQuest].Steps[-1].OnAdvance.Invoke();
 					foreach (var player in _game.Players.Values)
 					{
-						// The client only drops its quests, the old bounties, when the act changes.
 						player.InGameClient.SendMessage(new ActTransitionMessage { Act = 0, OnJoin = true });
 						_game.ShowOpenWorld(player);
 					}

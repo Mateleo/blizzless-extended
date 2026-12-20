@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     public class PlayerEnterKnownMessage : GameMessage
     {
         public int PlayerIndex;
-        public uint ActorId; // Player's DynamicID
+        public uint ActorId;
 
         public PlayerEnterKnownMessage() : base(Opcodes.PlayerEnterKnownMessage) { }
 
@@ -37,7 +37,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

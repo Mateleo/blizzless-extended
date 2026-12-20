@@ -10,11 +10,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
     [Message(Opcodes.FloatingAmountMessage)]
     public class FloatingAmountMessage : GameMessage
     {
-        //Type 29 - Gold
-        //Type 30 - BloodStones
-        //Type 31 - Platinum
-        //Type 33 - Experience
-        //Type 34 - Experience + Gold
         public enum FloatType : int
         {
             Gold = 0x1D,
@@ -28,7 +23,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
         public int Amount;
         public int? OptionalGoldAmount;
         public FloatType Type;
-        //public int Type;
 
         public FloatingAmountMessage() : base(Opcodes.FloatingAmountMessage) { }
 
@@ -42,7 +36,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
                 OptionalGoldAmount = buffer.ReadInt(32);
             }
             Type = (FloatType)buffer.ReadInt(6);
-            //Type = buffer.ReadInt(6);
         }
 
         public override void Encode(GameBitBuffer buffer)

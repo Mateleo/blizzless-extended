@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class PlayerSavedQuest
     {
-        public int /* sno */ QuestSNO;
+        public int  QuestSNO;
         public int CurrentStepUID;
         public int[] ObjectiveState;
         public int[] ConditionState;

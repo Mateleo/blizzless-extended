@@ -22,8 +22,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 {
 	internal static partial class KanaiCube
 	{
-		// 2.8.0.99920: item eligibility 0x755a10, power resolution 0x75ba20,
-		// best-roll direction 0x75bc30. These are item-definition flags, not item-quality flags.
 		private const int CannotExtract = 0x1000000;
 		private const int LowerPowerRollIsBetter = 0x10000000;
 
@@ -46,7 +44,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				var slot = Item.IsWeapon(type) || Item.IsOffhand(type) ? 0 : Item.IsArmor(type) ? 1 : Item.IsAccessory(type) ? 2 : -1;
 				if (slot == -1) continue;
 				var effect = item.Attribute.FirstOrDefault(a => a.AttributeId == GameAttributes.Item_Power_Passive.Id);
-				// Older legendary powers live in a fixed affix instead of the base item.
 				if (effect == null)
 					effect = AffixGenerator.FullAffixList
 						.Where(a => a.AffixFamily0 != -1 && item.LegendaryAffixFamily.Contains(a.AffixFamily0))
@@ -60,7 +57,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				var restriction = tags.ContainsKey(PowerKeys.ClassRestriction) ? tags[PowerKeys.ClassRestriction] : -1;
 				result.Add(item.Hash, new LegendaryPower(item, effect.SNOParam, value, slot, type.Usable, restriction));
 			}
-			// The collection stores the terminal item GBID; old versions resolve to that entry.
 			foreach (var item in items.Values.Where(i => i.LegendaryPowerItemReplacement != -1 && (i.Flags & CannotExtract) == 0))
 			{
 				var replacement = item;
@@ -98,7 +94,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			var result = StoreExtractedPower(player.Toon.GameAccount.PersistentID, item.DBInventory.Id,
 				player.World.Game.IsHardcore, player.Toon.IsSeasoned, Season(player), recipe, power);
 			if (result != Done) return result;
-			item.DBInventory = null; // The transaction already deleted it; remove only the in-memory item now.
+			item.DBInventory = null;
 			player.Inventory.DestroyInventoryItem(item);
 			player.Inventory.UpdateCurrencies();
 			player.InGameClient.SendMessage(new GenericBlobMessage(Opcodes.ExtractedLegendariedDataPartial)
@@ -114,7 +110,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			using (var session = SessionProvider.SessionFactory.OpenStatelessSession())
 			using (var transaction = session.BeginTransaction())
 			{
-				// Serialize extraction for this account, and commit the unlock, costs and item deletion together.
 				var account = session.Get<DBGameAccount>(accountId, LockMode.Upgrade);
 				var source = session.Get<DBInventory>(itemId);
 				if (source == null) return ErrorCannotFindItem;
@@ -206,7 +201,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		{
 			var slot = message.Field1;
 			if (slot < 0 || slot >= 3) return;
-			var gbid = message.SNOSkill; // The wire field is an item GBID, despite the old field name.
+			var gbid = message.SNOSkill;
 			if (gbid != -1)
 			{
 				var power = GetPower(gbid);

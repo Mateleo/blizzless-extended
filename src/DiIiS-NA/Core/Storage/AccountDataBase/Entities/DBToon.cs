@@ -20,7 +20,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int HighestSoloRift { get; set; }
 		public virtual int HighestUnlockedRift { get; set; }
 		public virtual int PvERating { get; set; }
-		public virtual int ChestsOpened { get; set; }                   
+		public virtual int ChestsOpened { get; set; }
 		public virtual int EventsCompleted { get; set; }
 		public virtual int Kills { get; set; }
 		public virtual int Deaths { get; set; }
@@ -39,11 +39,9 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual string Stats { get; set; }
 		public virtual byte[] Lore { get; set; }
 		public virtual byte[] Settings { get; set; }
-		/// <summary>Armory loadouts: a serialized D3.Hero.EquipmentManagerData, null before the first save.</summary>
 		public virtual byte[] EquipmentManager { get; set; }
 		public virtual bool Deleted { get; set; }
 		public virtual bool Archieved { get; set; }
-		/// <summary>The account's hidden Challenge Rift hero: the build of the week is played on it, never listed.</summary>
 		public virtual bool ChallengeHero { get; set; }
 		public virtual int WingsActive { get; set; }
 		public virtual int Cosmetic1 { get; set; }

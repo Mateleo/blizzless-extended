@@ -24,7 +24,7 @@ public class RateConfig
         [12] = 1.0f, [13] = 1.0f, [14] = 1.0f, [15] = 1.0f, [16] = 1.0f,
         [17] = 1.0f, [18] = 1.0f, [19] = 1.0f,
     };
-    
+
     public Dictionary<int, float> DamageByDifficulty { get; set; } = new()
     {
         [0] = 1.0f, [1] = 1.0f, [2] = 1.0f, [3] = 1.0f, [4] = 1.0f, [5] = 1.0f,
@@ -59,14 +59,8 @@ public class MonsterConfig
     public float HealthBonusMultiplier { get; set; } = 1;
     public float DamageMultiplier { get; set; } = 1;
 
-    /// <summary>
-    /// Attack target range
-    /// </summary>
     public float LookupRange { get; set; } = 80f;
 
-    /// <summary>
-    /// Total health bonus multiplier that can be applied to a monster
-    /// </summary>
     public float HealthBonusMultiplierCap { get; set; } = 1.025f;
 }
 
@@ -95,7 +89,6 @@ public class ItemsConfig
 
 public class UnidentifiedDrop
 {
-    // Live: every legendary and set item drops unidentified, magic and rare items never do.
     public float HighQuality { get; set; } = 100f;
     public float NormalQuality { get; set; } = 0f;
 }
@@ -124,7 +117,7 @@ public class GameModsConfig
     public ItemsConfig Items { get; set; } = new();
     public MinimapConfig Minimap { get; set; } = new();
     public NephalemRiftConfig NephalemRift { get; set; } = new();
-    
+
     private static readonly Logger Logger = LogManager.CreateLogger();
 
     public GameModsConfig() {}
@@ -133,7 +126,7 @@ public class GameModsConfig
     {
         CreateInstance();
     }
-    
+
     public static void ReloadSettings()
     {
         CreateInstance();
@@ -194,13 +187,13 @@ public static class JsonExtensions
             value = obj.FromJson<T>();
             return true;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             value = default;
             return false;
         }
     }
-    
+
     public static bool TryFromJson<T>(this string obj, out T value, out Exception exception)
         where T: class, new()
     {
@@ -217,7 +210,7 @@ public static class JsonExtensions
             return false;
         }
     }
-    
+
     public static T FromJson<T>(this string obj)
         where T: class, new()
     {

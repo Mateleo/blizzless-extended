@@ -30,7 +30,6 @@ namespace DiIiS_NA.LoginServer.Helpers
 					field).SetUniqueId(index).Build();
 		}
 
-
 		private HashSet<FieldKey> _changedFields = new HashSet<FieldKey>();
 		private Dictionary<FieldKey, FieldOperation> _FieldValues = new Dictionary<FieldKey, FieldOperation>();
 
@@ -42,7 +41,6 @@ namespace DiIiS_NA.LoginServer.Helpers
 			_FieldValues[key] = operation;
 		}
 
-		//TODO: Use covariance and refactor this
 		public void SetPresenceFieldValue(IPresenceField field)
 		{
 			if (field != null)
@@ -51,7 +49,6 @@ namespace DiIiS_NA.LoginServer.Helpers
 			}
 		}
 
-		//TODO: Use covariance and refactor this
 		public void SetIntPresenceFieldValue(IntPresenceField field)
 		{
 			if (field != null)
@@ -61,7 +58,6 @@ namespace DiIiS_NA.LoginServer.Helpers
 			}
 		}
 
-		//TODO: Use covariance and refactor this
 		public void SetStringPresenceFieldValue(StringPresenceField field)
 		{
 			if (field != null)

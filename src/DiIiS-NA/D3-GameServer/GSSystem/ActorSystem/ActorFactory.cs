@@ -30,7 +30,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				.ToDictionary(x => x.Sno, x => x.Type);
 		}
 
-		/// <summary>Developer test actors that sit in scene marker sets (e.g. "Wardrobe" in the Hidden Camp) and must not spawn.</summary>
 		private static readonly HashSet<ActorSno> DevOnlyActors = new() { ActorSno._wardrobetest };
 
 		public static bool IsDevOnly(ActorSno sno) => DevOnlyActors.Contains(sno);
@@ -46,14 +45,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
             if (sno == ActorSno.__NONE)
             {
-                // SNOSpawn == 0/none → never generates an Actor.
-                Logger.Debug($"[ActorFactory] Ignorando ActorSno.__NONE");
+                Logger.Debug("[ActorFactory] Ignoring ActorSno.__NONE");
                 return null;
             }
 
             if (IsDevOnly(sno))
             {
-                // Test props placed in retail scenes but never shown to players (the client gives them no interaction).
                 return null;
             }
 
@@ -61,15 +58,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
             {
                 string snoName = sno.ToString().ToLower();
 
-                // If the name itself indicates that it is a spawner/marker/symbol → it is not an error, just ignore it.
                 if (snoName.Contains("spawn") || snoName.Contains("spawner") ||
                     snoName.Contains("symbol") || snoName.Contains("marker"))
                 {
-                    Logger.Debug($"[ActorFactory] Ignorando actor lógico {sno} (sem asset renderizável no MPQ)");
+                    Logger.Debug($"[ActorFactory] Ignoring logical actor {sno} (no renderable asset in MPQ)");
                     return null;
                 }
 
-                // Otherwise → it is indeed an expected asset that does not exist → log error.
                 var path = Path.GetFileName(filePath);
                 Logger.Trace("Actor asset not found: {0} ({1}) from {2}() in {3}:{4}", sno, (int)sno, memberName, path, lineNumber);
                 return null;
@@ -94,17 +89,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (world.Game.CurrentAct != 3000 && (
 				(tags.ContainsKey(MarkerKeys.QuestRange) && tags[MarkerKeys.QuestRange].Id == 312431) ||
 				(tags.ContainsKey(MarkerKeys.AdventureModeOnly) && tags[MarkerKeys.AdventureModeOnly] == 1)
-				)) //non-Adventure Mode
+				))
 				return null;
-
 
 			if (world.Game.CurrentAct == 3000 && !world.IsPvP
 				&& tags.ContainsKey(MarkerKeys.StoryModeOnly)
 				&& tags[MarkerKeys.StoryModeOnly] == 1
-				&& sno != ActorSno._waypoint) //only-Adventure Mode
+				&& sno != ActorSno._waypoint)
 				return null;
 
-			if (tags.ContainsKey(MarkerKeys.RiftOnly) && tags[MarkerKeys.RiftOnly] == 1) //Rift Mode
+			if (tags.ContainsKey(MarkerKeys.RiftOnly) && tags[MarkerKeys.RiftOnly] == 1)
 				return null;
 
 			var actorAsset = MPQStorage.Data.Assets[SNOGroup.Actor][(int)sno];
@@ -126,7 +120,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return null;
 			}
 
-			// see if we have an implementation for actor.
 			if (SNOHandlers.ContainsKey(sno))
 				return (Actor)Activator.CreateInstance(SNOHandlers[sno], new object[] { world, sno, tags });
 
@@ -166,7 +159,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						case GizmoGroup.Barricade:
 							return new DesctructibleLootContainer(world, sno, false, tags);
 						case GizmoGroup.Portal:
-							//Prevent Development Hell portal from showing
 							if (tags.ContainsKey(MarkerKeys.DestinationWorld) && tags[MarkerKeys.DestinationWorld].Id == 222591)
 								return null;
 							if (tags.ContainsKey(MarkerKeys.DestinationWorld) && tags[MarkerKeys.DestinationWorld].Id == 443346)
@@ -235,18 +227,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				case ActorType.Player:
 					return new InteractiveNPC(world, sno, tags);
 				default:
-					//Logger.Warn("Unknown Actor type {0}, Id: {1}", actorData.Type, snoId);
 					return null;
 			}
 		}
 
 		private static Actor CreateGizmo(World world, ActorSno sno, TagMap tags)
 		{
-			//if (tags.ContainsKey(MarkerKeys.DestinationWorld)) //trying to spawn all portals
-			//{
-			//if (tags[MarkerKeys.DestinationWorld].Id != 222591)
-			//return new Portal(world, snoId, tags);
-			//}
 
 			return new Gizmo(world, sno, tags);
 		}

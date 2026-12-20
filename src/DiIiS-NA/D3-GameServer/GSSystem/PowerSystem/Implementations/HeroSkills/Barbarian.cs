@@ -17,7 +17,6 @@ using DiIiS_NA.Core.Extensions;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	//Complete
 	#region Bash
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FuryGenerators.Bash)]
 	public class BarbarianBash : Skill
@@ -80,7 +79,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		public override float GetContactDelay()
 		{
-			// seems to need this custom speed for all attacks
 			return 0.5f;
 		}
 
@@ -131,12 +129,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region LeapAttack
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FuryGenerators.LeapAttack)]
 	public class BarbarianLeap : Skill
 	{
-		//there is a changed walking speed multiplier from 8101 patch.
 		public override IEnumerable<TickTimer> Main()
 		{
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Min(PowerMath.Distance2D(User.Position, TargetPosition), 50f));
@@ -156,32 +152,27 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					hitAnything = true;
 				};
 				launch.Apply();
-				User.PlayEffectGroup(165924); //Not sure if this is the only effect to be displayed in this case
+				User.PlayEffectGroup(165924);
 			}
 
 			ActorMover mover = new ActorMover(User);
 			mover.MoveArc(TargetPosition, 10, -0.1f, new ACDTranslateArcMessage
 			{
-				//Field3 = 303110, // used for male barb leap, not needed?
 				FlyingAnimationTagID = AnimationSetKeys.Attack2.ID,
 				LandingAnimationTagID = -1,
 				PowerSNO = PowerSNO
 			});
 
-			// wait for landing
 			while (!mover.Update())
 				yield return WaitTicks(1);
 
-			// extra wait for leap to finish
 			yield return WaitTicks(1);
 
-			// ground smash effect
 			User.PlayEffectGroup(162811);
 			int enemiesHit = 0;
 
 			AttackPayload attack = new AttackPayload(this);
 			attack.Targets = GetEnemiesInRadius(TargetPosition, ScriptFormula(0));
-			//ScriptFormula(1) states "% of willpower Damage", perhaps the damage should be calculated that way instead.
 			attack.AddWeaponDamage(0.70f, DamageType.Physical);
 			attack.OnHit = hitPayload =>
 			{
@@ -205,13 +196,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (hitAnything)
 				GeneratePrimaryResource(EvalTag(PowerKeys.ResourceGainedOnFirstHit));
 
-			//TODO: Eventually att visuals, and check if the current uber-drag is really intended :P
 			if (Rune_A > 0)
 			{
 				TargetList targets = GetEnemiesInRadius(User.Position, ScriptFormula(3));
 				Actor curTarget;
 				int affectedTargets = 0;
-				while (affectedTargets < ScriptFormula(12)) //SF(11) states  "Min number to Knockback", and is 5, what can that mean?
+				while (affectedTargets < ScriptFormula(12))
 				{
 					curTarget = targets.GetClosestTo(User.Position);
 					if (curTarget != null)
@@ -277,7 +267,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region WhirlWind
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FurySpenders.Whirlwind)]
 	public class BarbarianWhirlwind : Skill
@@ -298,9 +287,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			private float _damageMult = 1f;
 			private DamageType _dmgType = DamageType.Physical;
 
-			public override void Init() //resolved all SF for better performance
+			public override void Init()
 			{
-				_damageMult = Rune_A > 0 ? 3.245f : 2.75f;      //Volcanic Eruption
+				_damageMult = Rune_A > 0 ? 3.245f : 2.75f;
 				_dmgType = Rune_A > 0 ? DamageType.Fire : (Rune_D > 0 ? DamageType.Lightning : DamageType.Physical);
 				_damageDelay = Math.Max(1f / (User.Attributes[GameAttributes.Attacks_Per_Second_Total] * 1.3f), 0.3f);
 				Timeout = WaitSeconds(_damageDelay);
@@ -310,7 +299,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				//User.Attributes[GameAttribute.Running_Rate] = User.Attributes[GameAttribute.Running_Rate] * EvalTag(PowerKeys.WalkingSpeedMultiplier);
 				User.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] += 0.35f;
 				User.Attributes.BroadcastChangedIfRevealed();
 				return true;
@@ -320,7 +308,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				base.Remove();
 				User.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= 0.35f;
-				//User.Attributes[GameAttribute.Running_Rate] = User.Attributes[GameAttribute.Running_Rate] / EvalTag(PowerKeys.WalkingSpeedMultiplier);
 				User.Attributes.BroadcastChangedIfRevealed();
 			}
 
@@ -339,17 +326,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					attack.AddWeaponDamage(_damageMult, _dmgType);
 					attack.OnHit = (hitPayload) =>
 					{
-						if (Rune_D > 0 && Rand.NextDouble() < 0.13f)        //Wind Shear
+						if (Rune_D > 0 && Rand.NextDouble() < 0.13f)
 							GeneratePrimaryResource(1f);
 
-						if (Rune_E > 0 && hitPayload.IsCriticalHit)     //Blood Funnel
+						if (Rune_E > 0 && hitPayload.IsCriticalHit)
 							if (User is Player)
 								(User as Player).AddPercentageHP(1);
 					};
 					attack.Apply();
 				}
 
-				if (Rune_B > 0)     //Dust Devils
+				if (Rune_B > 0)
 				{
 					if (_tornadoSpawnTimer == null)
 						_tornadoSpawnTimer = WaitSeconds(0.75f);
@@ -370,7 +357,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					}
 				}
 
-				if (Rune_C > 0)     //Hurricane
+				if (Rune_C > 0)
 				{
 					if (_pullTimer == null)
 						_pullTimer = WaitSeconds(1f);
@@ -391,7 +378,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region AncientSpear
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FurySpenders.AncientSpear)]
 	public class BarbarianAncientSpear : Skill
@@ -407,7 +393,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				for (int i = 0; i < projDestinations.Length; i++)
 				{
-					// TODO: check projectile actor
 					var proj = new Projectile(this, ActorSno._barbarian_ancientspear_projectile, User.Position);
 					proj.Scale = 3f;
 					proj.Timeout = WaitSeconds(0.5f);
@@ -518,8 +503,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						ActorSno._barbarian_ancientspear_projectile,
 						ActorSno.__NONE,
 						ActorSno.__NONE,
-						ActorSno._barbarian_ancientspearrune_health_projectile, 
-						ActorSno._barbarian_ancientspearrune_regen_projectile, 
+						ActorSno._barbarian_ancientspearrune_health_projectile,
+						ActorSno._barbarian_ancientspearrune_regen_projectile,
 						ActorSno.__NONE
 					),
 					User.Position
@@ -537,8 +522,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					attack.AddWeaponDamage(ScriptFormula(0), Rune_C > 0 ? DamageType.Fire : DamageType.Physical);
 					attack.OnHit = (hitPayload) =>
 					{
-						// GET OVER HERE
-						//unknown on magnitude/knockback offset?
 						hitPayload.Target.PlayEffectGroup(79420);
 						Knockback(hitPayload.Target, -25f, ScriptFormula(3), ScriptFormula(4));
 						if (Rune_C > 0)
@@ -546,8 +529,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							float healMe = ScriptFormula(10) * hitPayload.TotalDamage;
 							if (User is Player)
 								(User as Player).AddHP(healMe);
-							//User.Attributes[GameAttribute.Hitpoints_Granted] = healMe;
-							//User.Attributes.BroadcastChangedIfRevealed();
 						}
 					};
 					attack.Apply();
@@ -582,7 +563,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region ThreateningShout
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FurySpenders.ThreateningShout)]
 	public class ThreateningShout : Skill
@@ -608,7 +588,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 				if (Rune_E > 0)
 				{
-					//Script(10) -> Fear Death Effect Duration? what is this for..
 					if (Rand.NextDouble() < ScriptFormula(3))
 					{
 						AddBuff(enemy, new DebuffFeared(WaitSeconds(Rand.Next((int)ScriptFormula(5), (int)ScriptFormula(5) + (int)ScriptFormula(6)))));
@@ -688,7 +667,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region HammerOfTheAncients
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FurySpenders.HammerOfTheAncients)]
 	public class HammerOfTheAncients : Skill
@@ -732,7 +710,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					if (Rune_E > 0)
 					{
-						//if (DeathPayload.Target)? Doesn't above handle this?
 						{
 							if (Rand.NextDouble() < ScriptFormula(16))
 							{
@@ -767,7 +744,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region BattleRage
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FurySpenders.BattleRage)]
 	public class BattleRage : Skill
@@ -801,12 +777,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				//Rune_A
-				//Total Damage Bonus
 				User.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] += ScriptFormula(1);
 				User.Attributes[GameAttributes.Damage_Percent_All_From_Skills] += ScriptFormula(1);
 
-				//Crit Chance Bonus
 				User.Attributes[GameAttributes.Crit_Percent_Bonus_Capped] += (int)ScriptFormula(2);
 				User.Attributes.BroadcastChangedIfRevealed();
 
@@ -843,16 +816,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						{
 							if (Rand.NextDouble() < ScriptFormula(5))
 							{
-								//ScriptFormula(4) -> extends duration 
 								Extend((int)ScriptFormula(4) * 60);
 							}
 						}
 						if (Rune_C > 0)
 						{
-							//or ScriptFormula(15)
 							if (Rand.NextDouble() < ScriptFormula(6))
 							{
-								//drop additional health globes.
 								if (Target is Player)
 									payload.Target.World.SpawnHealthGlobe(payload.Target, (Target as Player), payload.Target.Position);
 							}
@@ -873,11 +843,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public override void Remove()
 			{
 				base.Remove();
-				//Total Damage Bonus
 				User.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] -= ScriptFormula(1);
 				User.Attributes[GameAttributes.Damage_Percent_All_From_Skills] -= ScriptFormula(1);
 
-				//Crit Chance Bonus
 				User.Attributes[GameAttributes.Crit_Percent_Bonus_Capped] -= (int)ScriptFormula(2);
 				User.Attributes[GameAttributes.Weapon_Crit_Chance] -= ChCbonus;
 				User.Attributes.BroadcastChangedIfRevealed();
@@ -886,7 +854,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Cleave
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FuryGenerators.Cleave)]
 	public class Cleave : Skill
@@ -911,7 +878,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						Knockback(hitPayload.Target, ScriptFormula(2), ScriptFormula(3));
 
-						//since its a max number of knockback jumps, but its UP TO that number, we will randomize it.
 						int Jumps = Rand.Next((int)ScriptFormula(25));
 						for (int i = 0; i < Jumps; ++i)
 						{
@@ -946,7 +912,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region IgnorePain
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.Situational.IgnorePain)]
 	public class IgnorePain : Skill
@@ -1006,13 +971,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					}
 				}
 			}
-			//OnPayload -> Rune_E
-			//Calculate Hit Total from mob and
-			//float healMe = ScriptFormula(1) * hitPayload.TotalDamage;
-			//User.Attributes[GameAttribute.Hitpoints_Granted] = healMe;
-			//User.Attributes.BroadcastChangedIfRevealed();
-
-
 
 			public override void Remove()
 			{
@@ -1037,7 +995,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				Target.Attributes[GameAttributes.Damage_Percent_Reduction_From_Ranged] -= Convert.ToInt32(ScriptFormula(10));
 				Target.Attributes.BroadcastChangedIfRevealed();
 
-
 				return true;
 			}
 
@@ -1053,7 +1010,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region WeaponThrow
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FuryGenerators.WeaponThrow)]
 	public class WeaponThrow : Skill
@@ -1066,7 +1022,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			float _resourcePool = User.Attributes[GameAttributes.Resource_Cur, 2];
 
 			var proj = new Projectile(
-				this, 
+				this,
 				RuneSelect(
 					ActorSno._barbarian_weaponthrow_axe_base,
 					ActorSno._barbarian_weaponthrow_axe_crimsonrune,
@@ -1077,7 +1033,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				),
 				User.Position
 			);
-			proj.Position.Z += 5f;  // fix height
+			proj.Position.Z += 5f;
 			proj.OnCollision = (hit) =>
 			{
 				hit.PlayEffectGroup(RuneSelect(18707, 166333, 16634, 166335, -1, 166339));
@@ -1093,7 +1049,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				if (Rune_B > 0)
 				{
-					//once collision with target, RopeEffect up to ScriptFromula(5) times.
 					Actor curSource = hit;
 					var enemies = GetEnemiesInRadius(curSource.Position, ScriptFormula(12)).Actors.Where(actor => actor != curSource).ToList();
 					enemies.TryPickRandom(out var curTarget);
@@ -1115,7 +1070,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 				if (Rune_D > 0)
 				{
-					//Use remaining Fury points. Get Remaining Fury Points, use that to multiply against SF(18), and add that to total damage.
 
 					WeaponDamage(GetEnemiesInRadius(hit.Position, ScriptFormula(19)), (ScriptFormula(18) * _resourcePool), DamageType.Physical);
 				}
@@ -1131,7 +1085,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (Rand.NextDouble() < ScriptFormula(0))
 					{
 						AddBuff(hit, new ConfuseDebuff());
-						//This will cause a buff on the target hit, changing their attack from the User, to other Mobs.
 					}
 				}
 				proj.Destroy();
@@ -1171,7 +1124,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region GroundStomp
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FuryGenerators.GroundStomp)]
 	public class GroundStomp : Skill
@@ -1182,7 +1134,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 
 			User.PlayEffectGroup(RuneSelect(18685, 99685, 159415, 159416, 159397, 18685));
-			//Rune_E -> when stun wears off, use slow.efg
 
 			AttackPayload attack = new AttackPayload(this);
 			attack.Targets = GetEnemiesInRadius(User.Position, ScriptFormula(0));
@@ -1192,12 +1143,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				hitAnything = true;
 				if (Rune_B > 0)
 				{
-					//push em away!
 					Knockback(hitPayload.Target, ScriptFormula(13), ScriptFormula(14));
 				}
 				if (Rune_C > 0)
 				{
-					//bring em in!
 					Knockback(hitPayload.Target, ScriptFormula(11), ScriptFormula(12));
 				}
 				AddBuff(hitPayload.Target, new GroundStompStun());
@@ -1266,7 +1215,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Rend
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FurySpenders.Rend)]
 	public class Rend : Skill
@@ -1283,13 +1231,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (Rune_D > 0)
 				{
 					float healMe = ScriptFormula(8) * hitPayload.TotalDamage;
-					if (User is Player) //not sure about it
+					if (User is Player)
 						(User as Player).AddHP(healMe);
-					//User.Attributes[GameAttribute.Hitpoints_Granted] = healMe;
-					//User.Attributes.BroadcastChangedIfRevealed();
 				}
 			};
-			//this work? if it dies with rend debuff, infect others.
 			attack.Apply();
 			yield break;
 		}
@@ -1311,12 +1256,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					return false;
 				if (Rand.NextDouble() < ScriptFormula(9))
 				{
-					//for rend, would we just stack updates?
 					Update();
 				}
 				return true;
 			}
-
 
 			public override void OnPayload(Payload payload)
 			{
@@ -1364,7 +1307,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Frenzy
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FuryGenerators.Frenzy)]
 	public class Frenzy : Skill
@@ -1389,7 +1331,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						Actor target = GetEnemiesInRadius(User.Position, 15f).GetClosestTo(User.Position);
 
-						// FIXME: possible copy-paste from wizard
 						var proj = new Projectile(
 							this,
 							RuneSelect(
@@ -1398,11 +1339,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 								ActorSno._barbarian_frenzy_indigo_axe_projectile,
 								ActorSno.__NONE,
 								ActorSno._wizard_arcaneorbrune_golden_projectile,
-								ActorSno.__NONE // was 75650
+								ActorSno.__NONE
 							),
 							User.Position
 						);
-						proj.Position.Z += 5f;  // fix height
+						proj.Position.Z += 5f;
 						proj.OnCollision = (hit) =>
 						{
 							WeaponDamage(hit, ScriptFormula(18), DamageType.Physical);
@@ -1423,10 +1364,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (Rune_E > 0)
 				{
-					//User.Attributes[GameAttribute.Hitpoints_Granted_Duration] += (int)ScriptFormula(12);
-					//User.Attributes[GameAttribute.Hitpoints_Granted] += ScriptFormula(10) * User.Attributes[GameAttribute.Hitpoints_Max_Total];
-					if (User is Player) //not sure about it
-						(User as Player).AddHP(ScriptFormula(10) * User.Attributes[GameAttributes.Hitpoints_Max_Total]);  //TODO: regen on 6 seconds
+					if (User is Player)
+						(User as Player).AddHP(ScriptFormula(10) * User.Attributes[GameAttributes.Hitpoints_Max_Total]);
 					User.Attributes.BroadcastChangedIfRevealed();
 				}
 			};
@@ -1486,7 +1425,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				User.Attributes.BroadcastChangedIfRevealed();
 			}
 		}
-		//powerbuff(1) = Healing Over Time buff
 
 		[ImplementsPowerBuff(3)]
 		class ObsidianSpeedEffect : PowerBuff
@@ -1515,14 +1453,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Revenge
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.Situational.Revenge)]
 	public class Revenge : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			// The free cast is granted to the user (BarbarianRevengeBuff); Revenge has no target, so Target is null here.
 			User.Attributes[GameAttributes.Free_Cast, SkillsSystem.Skills.Barbarian.Situational.Revenge] = 0;
 			User.Attributes.BroadcastChangedIfRevealed();
 
@@ -1571,7 +1507,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 		}
 
-		
 	}
 
 	[ImplementsPowerSNO(109344)]
@@ -1609,7 +1544,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region WarCry
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FuryGenerators.WarCry)]
 	public class WarCry : Skill
@@ -1635,7 +1569,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			yield return WaitSeconds(0.5f);
 		}
-		//4 different powerbuffs, figure out which one is which.
 		[ImplementsPowerBuff(0)]
 		class WarCryBuff : PowerBuff
 		{
@@ -1663,7 +1596,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] += ScriptFormula(5);
 					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] += ScriptFormula(6);
 				}
-				//User.Attributes[GameAttribute.Defense_Bonus_Percent] += ScriptFormula(0);
 				User.Attributes.BroadcastChangedIfRevealed();
 
 				return true;
@@ -1687,14 +1619,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] -= ScriptFormula(5);
 					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] -= ScriptFormula(6);
 				}
-				//User.Attributes[GameAttribute.Defense_Bonus_Percent] -= ScriptFormula(0);
 				User.Attributes.BroadcastChangedIfRevealed();
 			}
 		}
 	}
 	#endregion
 
-	//still terrible. needs to be redone.
 	#region FuriousCharge
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FuryGenerators.FuriousCharge)]
 	public class FuriousCharge : Skill
@@ -1709,7 +1639,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			AddBuff(User, dashBuff);
 			yield return dashBuff.Timeout;
 
-			GeneratePrimaryResource(EvalTag(PowerKeys.ResourceGainedOnFirstHit)); //since its furygenerator -> this should be fine without being the first hit.
+			GeneratePrimaryResource(EvalTag(PowerKeys.ResourceGainedOnFirstHit));
 
 			yield return WaitSeconds(0.1f);
 			User.PlayEffectGroup(166193);
@@ -1752,8 +1682,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					AnimationTag = 69808,
 				});
 
-				// make sure buff timeout is big enough otherwise the client will sometimes ignore the visual effects.
-				//TickTimer minDashWait = WaitSeconds(0.15f);
 				Timeout = _mover.ArrivalTime;
 
 				User.Attributes.BroadcastChangedIfRevealed();
@@ -1820,8 +1748,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (base.Update())
 					return true;
 
-
-
 				if (User.Attributes[GameAttributes.Skill_Charges, PowerSNO] < Max)
 				{
 					if (!CoolDownStarted)
@@ -1843,7 +1769,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Overpower
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.Situational.Overpower)]
 	public class Overpower : Skill
@@ -1901,7 +1826,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				foreach (Vector3D position in targetDirs)
 				{
 					var proj = new Projectile(this, ActorSno._barbarianaxe, User.Position);
-					proj.Position.Z += 5f;  // fix height
+					proj.Position.Z += 5f;
 					proj.OnCollision = (hit) =>
 					{
 						WeaponDamage(hit, ScriptFormula(14), DamageType.Physical);
@@ -1931,7 +1856,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				base.OnPayload(payload);
 
-				//reflect 35% of melee damage
 				if (payload.Target == Target && payload is HitPayload)
 				{
 					if (Rune_E > 0)
@@ -1976,7 +1900,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region SeismicSlam
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FurySpenders.SiesmicSlam)]
 	public class SeismicSlam : Skill
@@ -2035,7 +1958,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Earthquake
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.Situational.Earthquake)]
 	public class Earthquake : Skill
@@ -2045,7 +1967,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if ((User as Player).SkillSet.HasPassive(361661)) //Earthen might
+			if ((User as Player).SkillSet.HasPassive(361661))
 				GeneratePrimaryResource(30f);
 
 			User.PlayEffectGroup(RuneSelect(168303, 168470, 55689, 168506, 55689, 55689));
@@ -2069,7 +1991,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						Quake.TriggeredActors.Add(enemy);
 					}
 
-
 				if (Rune_B > 0)
 				{
 					User.PlayEffectGroup(18673);
@@ -2078,17 +1999,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				if (Rune_E > 0)
 				{
-					User.PlayEffectGroup(99550); //barbarian_cleave_land
+					User.PlayEffectGroup(99550);
 					WeaponDamage(GetEnemiesInArcDirection(User.Position, (User.CurrentDestination != null ? User.CurrentDestination : User.Position), 45f, ScriptFormula(10)), ScriptFormula(14), DamageType.Fire);
 				}
 			};
-			//Secondary Tremor stuff..
 			yield break;
 		}
 	}
 	#endregion
 
-	//Complete
 	#region Sprint
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.FurySpenders.Sprint)]
 	public class Sprint : Skill
@@ -2126,7 +2045,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				//nothing seems to be working here for attributes
 				User.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += ScriptFormula(1);
 				User.Attributes.BroadcastChangedIfRevealed();
 				return true;
@@ -2145,7 +2063,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						whirlwind.Timeout = WaitSeconds(ScriptFormula(6));
 						whirlwind.Scale = 1f;
 						whirlwind.Spawn();
-						whirlwind.UpdateDelay = 0.33f; // attack every half-second
+						whirlwind.UpdateDelay = 0.33f;
 						whirlwind.OnUpdate = () =>
 						{
 							WeaponDamage(GetEnemiesInRadius(whirlwind.Position, ScriptFormula(8)), ScriptFormula(5), DamageType.Physical);
@@ -2219,7 +2137,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region WrathOfTheBerserker
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.Situational.WrathOfTheBerserker)]
 	public class WrathOfTheBerserker : Skill
@@ -2316,7 +2233,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Incomplete
 	#region CallOfTheAncients
 	[ImplementsPowerSNO(SkillsSystem.Skills.Barbarian.Situational.CallOfTheAncients)]
 	public class CallOfTheAncients : Skill
@@ -2343,7 +2259,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				var ancient = SpawnAncient(i);
 				ancient.Brain.DeActivate();
-				ancient.Position = RandomDirection(User.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+				ancient.Position = RandomDirection(User.Position, 3f, 8f);
 				ancient.Attributes[GameAttributes.Untargetable] = true;
 				ancient.EnterWorld(ancient.Position);
 				ancient.PlayActionAnimation(ancient.IntroAnimation);

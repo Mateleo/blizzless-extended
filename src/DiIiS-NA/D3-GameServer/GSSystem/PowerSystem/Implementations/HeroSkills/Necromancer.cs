@@ -21,14 +21,12 @@ using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-    //Done
     #region BoneSpikes
 
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.MainSkills.BoneSpikes)]
     public class BoneSpikes : ChanneledSkill
     {
         private static readonly float[] rangeDividers = new float[] { 8, 7, 6, 5, 4, 3, 2, 1.5f, 1.25f };
-        private Actor _beamEnd;
 
         private Vector3D _calcBeamEnd(float length)
         {
@@ -46,22 +44,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
         public override void OnChannelClose()
         {
-            if (_beamEnd != null)
-                _beamEnd.Destroy();
         }
 
         public override void OnChannelUpdated()
         {
             User.TranslateFacing(TargetPosition);
 
-            
-
             AttackPayload attack = new AttackPayload(this);
             var defaultEff = ActorSno._p6_necro_bonespikes;
             if (Rune_B < 1)
             {
                 if (Rune_D == 1)
-                    defaultEff = ActorSno._p6_necro_bonespikes_d_ice_actorparticle; 
+                    defaultEff = ActorSno._p6_necro_bonespikes_d_ice_actorparticle;
                 else if (Rune_E == 1)
                     defaultEff = ActorSno._p6_necro_bonespikes_e_blood_actorparticle;
 
@@ -104,7 +98,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                         }
                         else
                         {
-                            //for (int i = 0; i < 2; i++)
                             {
                                 SpawnEffect(defaultEff, RandomDirection(TargetPosition, 3f, 6f), 0, WaitSeconds(0.4f)).PlayEffect(Effect.PlayEffectGroup, RuneSelect(462185, 470458, 471513, 472538, 472598, 472762));
                             }
@@ -139,7 +132,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 if (regen)
                     GeneratePrimaryResource(30f);
             }
-            //yield return WaitSeconds(1f);
 
         }
 
@@ -151,90 +143,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     }
 
     #endregion
-    //Done
     #region GrimScythe
     #region Content
-    /*
-        [467149] [Actor] P6_necro_GrimScythe_Base_Swipe_Cleave
-        [467152] [Actor] P6_necro_GrimScythe_Base_Swipe_Cleave_02
-        [471736] [Actor] P6_necro_GrimScythe_BLOOD_weapon
-        [471740] [Actor] P6_necro_GrimScythe_BLOOD_Swipe_Cleave
-        [471744] [Actor] P6_necro_GrimScythe_BLOOD_Swipe_Cleave_02
-        [471746] [Actor] P6_necro_GrimScythe_BLOOD_Arch_RightLeft
-        [471750] [Actor] P6_necro_GrimScythe_BLOOD_Arch
-        [471942] [Actor] P6_Necro_GrimScythe_E_SweepFX_A_Cleave
-        [471990] [Actor] P6_necro_GrimScythe_Base_Corona
-        [472181] [Actor] P6_necro_GrimScythe_Blood_Swipe_Right_Left
-        [472192] [Actor] P6_necro_GrimScythe_Blood_Swipe_Left_Right
-        [472258] [Actor] P6_necro_GrimScythe_Blood_Corona
-        [472305] [Actor] P6_necro_GrimScythe_Decay_Swipe_Right_Left
-        [472307] [Actor] P6_necro_GrimScythe_Decay_Swipe_Cleave
-        [472309] [Actor] P6_necro_GrimScythe_Decay_Arch_RightLeft
-        [472312] [Actor] P6_necro_GrimScythe_Decay_Corona
-        [472317] [Actor] P6_necro_GrimScythe_Base_Decay_Left_Right
-        [472319] [Actor] P6_necro_GrimScythe_Decay_Swipe_Cleave_02
-        [472321] [Actor] P6_necro_GrimScythe_Decay_Arch
-        [472323] [Actor] P6_necro_GrimScythe_Decay_weapon
-        [472353] [Actor] P6_necro_GrimScythe_C_weapon
-        [472467] [Actor] P6_necro_GrimScythe_D_Swipe_Right_Left
-        [472469] [Actor] P6_necro_GrimScythe_D_Swipe_Cleave
-        [472472] [Actor] P6_necro_GrimScythe_D_weapon
-        [472479] [Actor] P6_necro_GrimScythe_Base_D_Left_Right
-        [472481] [Actor] P6_necro_GrimScythe_D_Swipe_Cleave_02
-        [472483] [Actor] P6_necro_GrimScythe_D_Arch
-        [472486] [Actor] P6_necro_GrimScythe_D_Corona
-        [472556] [Actor] P6_necro_GrimScythe_D_Arch_RightLeft
-        [472621] [Actor] P6_Necro_GrimScythe_F_Left_Right
-        [472623] [Actor] P6_Necro_GrimScythe_F_Swipe_Cleave_02
-        [472625] [Actor] P6_Necro_GrimScythe_F_weapon
-        [472627] [Actor] P6_Necro_GrimScythe_F_Corona
-        [472633] [Actor] P6_Necro_GrimScythe_F_Swipe_Right_Left
-        [472635] [Actor] P6_Necro_GrimScythe_F_Swipe_Cleave
-        [472637] [Actor] P6_Necro_GrimScythe_F_Arch_RightLeft
-        [472707] [Actor] P6_necro_GrimScythe_F_Arch
-        [472975] [Actor] P6_Necro_GrimScythe_E_Swipe_B
-        [472979] [Actor] P6_Necro_GrimScythe_E_Arch
-        [472981] [Actor] P6_necro_GrimScythe_E_weapon
-        [472988] [Actor] P6_Necro_GrimScythe_E_SweepFX_B_Cleave
-        [473004] [Actor] P6_necro_GrimScythe_E_Corona
-        [462730] [Actor] P6_necro_GrimScythe_Base_weapon
-        [462765] [Actor] P6_necro_GrimScythe_Base_Swipe_Left_Right
-        [462989] [Actor] P6_necro_GrimScythe_Base_Arch
-        [464076] [Actor] P6_necro_GrimScythe_Base_Swipe_Right_Left
-        [465355] [Actor] P6_necro_GrimScythe_Base_Arch_RightLeft
-        [471162] [Anim] p6_Necro_Female_HTH_Cast_GrimScythe_LeftRight
-        [471163] [Anim] p6_Necro_Female_HTH_Cast_GrimScythe_RightLeft
-        [471752] [Anim] p6_Necro_Male_HTH_Cast_GrimScytheDW
-        [473131] [Anim] P6_necro_GrimScythe_E_Arch_idle
-        [475386] [Anim] P6_necro_GrimScythe_Base_Weapon_Dual_idle
-        [462271] [Anim] p6_Necro_Male_HTH_Cast_GrimScythe
-        [462316] [Anim] p6_Necro_Female_HTH_Cast_GrimScythe
-        [462742] [Anim] P6_necro_GrimScythe_Base_weapon_idle
-        [462990] [Anim] P6_necro_GrimScythe_Base_Arch_idle
-        [463800] [Anim] p6_Necro_Male_HTH_Cast_GrimScythe_RightLeft
-        [463801] [Anim] p6_Necro_Male_HTH_Cast_GrimScythe_LeftRight
-        [465357] [Anim] P6_necro_GrimScythe_Base_Arch_RightLeft_idle
-        [475385] [AnimSet] P6_necro_GrimScythe_E_weapon_Dual
-        [462749] [AnimSet] P6_necro_GrimScythe_Base_weapon_A
-        [462991] [AnimSet] P6_necro_GrimScythe_Base_Arch
-        [473132] [AnimSet] P6_Necro_GrimScythe_E_Arch
-        [465356] [AnimSet] P6_necro_GrimScythe_Base_Arch_RightLeft
-        [462199] [EffectGroup] P6_Necro_GrimScythe_SweepFXLeftRight
-        [471730] [EffectGroup] P6_Necro_GrimScythe_BASE_SweepFXLeftRight
-        [471733] [EffectGroup] P6_Necro_GrimScythe_BASE_SweepFX_RightLeft
-        [471734] [EffectGroup] P6_Necro_GrimScythe_BLOOD_SweepFXLeftRight
-        [471735] [EffectGroup] P6_Necro_GrimScythe_BLOOD_SweepFX_RightLeft
-        [471943] [EffectGroup] P6_Necro_GrimScythe_E_SweepFX_A
-        [472303] [EffectGroup] P6_Necro_GrimScythe_Decay_SweepFX_RightLeft
-        [472315] [EffectGroup] P6_Necro_GrimScythe_Decay_SweepFXLeftRight
-        [472465] [EffectGroup] P6_Necro_GrimScythe_D_SweepFX_RightLeft
-        [472477] [EffectGroup] P6_Necro_GrimScythe_D_SweepFXLeftRight
-        [472619] [EffectGroup] P6_Necro_GrimScythe_F_SweepFXLeftRight
-        [472631] [EffectGroup] P6_Necro_GrimScythe_F_SweepFX_RightLeft
-        [472971] [EffectGroup] P6_Necro_GrimScythe_E_SweepFX_B
-        [464069] [EffectGroup] P6_Necro_GrimScythe_SweepFX_RightLeft
-        [462198] [Power] P6_Necro_GrimScythe
-    //*/
     #endregion
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.MainSkills.GrimScythe)]
     public class GrimScythe : Skill
@@ -256,34 +166,29 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             attack.OnHit = hit =>
             {
                 GeneratePrimaryResource(12f);
-                if (Rune_B > 0)//Execution
+                if (Rune_B > 0)
                 {
                     if (hit.Target.Attributes[GameAttributes.Hitpoints_Cur] < (hit.Target.Attributes[GameAttributes.Hitpoints_Max_Total] / 5))
                         if (FastRandom.Instance.Chance(95))
                             WeaponDamage(hit.Target, 99999f, DamageType.Physical);
                 }
-                else if (Rune_D > 0)//Pare 
+                else if (Rune_D > 0)
                 {
                     WeaponDamage(hit.Target, 1.50f, DamageType.Physical);
                 }
-                else if (Rune_E > 0)//Cursed Scythe
+                else if (Rune_E > 0)
                 {
                     if (RandomHelper.Next(1, 100) >= 85)
                     {
-                        //Random debuff
                         AddBuff(Target, new DebuffChilled(0.75f, WaitSeconds(30f)));
                     }
                 }
-                else if (Rune_C > 0) //Frost Harvest
+                else if (Rune_C > 0)
                 {
-                    
+
                     AddBuff(User, new FBuff());
-                    //AddBuff(User, new FBuff());
-                    //AddBuff(User, new SBuff());
-                    //AddBuff(User, new TBuff());
-                    //*/
                 }
-                else if (Rune_A > 0) //Dark Harvest
+                else if (Rune_A > 0)
                 {
                     ((Player) User).AddPercentageHP(1);
                 }
@@ -295,7 +200,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
         public override float GetContactDelay()
         {
-            // seems to need this custom speed for all attacks
             return 0.5f;
         }
         [ImplementsPowerBuff(0, true)]
@@ -458,7 +362,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     }
 
     #endregion
-    //Done
     #region SiphonBlood
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.MainSkills.SiphonBlood)]
     public class SiphonBlood : ChanneledSkill
@@ -487,7 +390,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public override void OnChannelClose()
         {
             if (_channelClosed)
-                return; 
+                return;
             _beamEnd?.Destroy();
             Effect?.Destroy();
             _channelClosed = true;
@@ -515,7 +418,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 {
                     Effect = SpawnProxy(hit.Target.Position);
                     Effect.AddComplexEffect(RuneSelect(467461, 467557, 467500, 467643, 469460, 469275), _beamEnd);
-                    //Effect.AddComplexEffect(baseEffectSkill, _beamEnd); 
                     AddBuff(hit.Target, new DebuffChilled(0.3f, WaitSeconds(0.5f)));
                     ((Player) User).AddPercentageHP(2);
                     if (Rune_C < 1)
@@ -523,31 +425,26 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
                 };
 
-                if (Rune_E > 0)//Bloodsucker
+                if (Rune_E > 0)
                 {
-                    //we are looking for all actors in a radius of 40
                     ((Player) User).VacuumPickupHealthOrb(40f);
                 }
-                else if (Rune_A > 0)//energy shift
+                else if (Rune_A > 0)
                 {
-                    //75% slow on movement
                     AddBuff(Target, new DebuffChilled(0.75f, WaitSeconds(1f)));
                 }
-                else if (Rune_D > 0)//energy shift
+                else if (Rune_D > 0)
                 {
-                    //10 stacks of 10% damage amplification
                     AddBuff(User, new BustBuff());
                 }
-                else if (Rune_B > 0)//Pure Essence
+                else if (Rune_B > 0)
                 {
-                    //If HP is 100% - we restore more essence.
                     if (User.Attributes[GameAttributes.Hitpoints_Cur] == User.Attributes[GameAttributes.Hitpoints_Max_Total])
                         GeneratePrimaryResource(5f);
                 }
-                else if (Rune_C > 0)//Theft of life
+                else if (Rune_C > 0)
                 {
                     ((Player) User).AddPercentageHP(4);
-                    //10 stacks of 10% damage amplification.
                 }
             }
             attack.Apply();
@@ -596,87 +493,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     }
 
     #endregion
-    //Done
     #region BoneSpear
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.SecondrySkills.BoneSpear)]
     public class BoneSpear : Skill
     {
         #region Content
-        /*
-            [468487] [Actor] p6_necro_boneSpear01_blood
-            [468495] [Actor] p6_necro_boneSpear01_blood_cylinderMesh
-            [468568] [Actor] p6_necro_boneSpear_blood_spawn_castMagic
-            [468573] [Actor] p6_necro_boneSpear_blood_spawn
-            [468815] [Actor] p6_necro_boneSpear01_blood_cylinderMesh_dark
-            [469253] [Actor] p6_necro_boneSpear01_decay
-            [469260] [Actor] p6_necro_boneSpear01_decay_cylinderMesh_add
-            [469264] [Actor] p6_necro_boneSpear01_decay_cylinderMesh_blend
-            [469347] [Actor] p6_necro_boneSpear_decay_spawn
-            [469350] [Actor] p6_necro_boneSpear_decay_spawn_castMagic
-            [469502] [Actor] p6_necro_boneSpear_death_runeA
-            [469503] [Actor] p6_necro_boneSpear_death_runeC
-            [469504] [Actor] p6_necro_boneSpear_death_runeD
-            [469505] [Actor] p6_necro_boneSpear_death_runeE
-            [471682] [Actor] p6_necro_boneSpear_e_teeth_death_distortionSphere
-            [471685] [Actor] p6_necro_boneSpear_e_teeth_sphereActor_blood
-            [471692] [Actor] p6_necro_boneSpear_e_teeth_cast_spikeActor
-            [471725] [Actor] p6_necro_boneSpear01_teeth_01
-            [471727] [Actor] p6_necro_boneSpear01_teeth_02
-            [471728] [Actor] p6_necro_boneSpear01_teeth_03
-            [471732] [Actor] p6_necro_boneSpear_e_teeth_fakeProjectile_actorParent
-            [452802] [Actor] p6_necro_boneSpear01
-            [454564] [Actor] p6_necro_boneSpear01_spawn
-            [455955] [Actor] p6_necro_boneSpear_death_base
-            [456021] [Actor] P6_Necro_BoneSpear_Death_distortionSphere
-            [457892] [Actor] p6_necro_boneSpear_wakeLong01
-            [458206] [Actor] p6_necro_boneSpear_castMagic01
-            [460136] [Actor] p6_necro_boneSpear01_ghostly
-            [460145] [Actor] p6_necro_boneSpear_ghostly_cylinderMesh
-            [460156] [Actor] p6_necro_boneSpear_ghostly_spawn
-            [460159] [Actor] p6_necro_boneSpear_ghostly_castMagic01
-            [465211] [Actor] p6_necro_boneSpear01_shatter_explosion
-            [465233] [Actor] P6_Necro_BoneSpear_shatter_explosion_distortionSphere
-            [471569] [Anim] p6_necro_boneSpear_e_teeth_idle_0
-            [452804] [Anim] boneSpear01_RC_idle_0
-            [454575] [Anim] p6_necro_boneSpear01_intro_idle_02
-            [454906] [Anim] p6_Necro_Male_HTH_Cast_BoneSpear
-            [455948] [Anim] p6_necro_boneSpear01_death_idle_0
-            [462323] [Anim] p6_Necro_Female_HTH_Cast_BoneSpear
-            [452807] [AnimSet] p6_nm_boneSpear02
-            [471568] [AnimSet] p6_necro_boneSpear01_teeth
-            [454566] [AnimSet] p6_nm_boneSpear01_spawn
-            [455947] [AnimSet] p6_necro_boneSpear01_death
-            [456994] [EffectGroup] p6_necro_boneSpear_hitEffect
-            [468566] [EffectGroup] p6_necro_boneSpear_blood_castFX
-            [460154] [EffectGroup] P6_Necro_BoneSpear_ghostly_castFX
-            [460173] [EffectGroup] p6_necro_boneSpear_hitEffect_flash_master
-            [469345] [EffectGroup] P6_Necro_BoneSpear_decay_castFX
-            [469550] [EffectGroup] p6_necro_boneSpear_decay_death
-            [469564] [EffectGroup] p6_necro_boneSpear_c_impact_00
-            [469565] [EffectGroup] p6_necro_boneSpear_c_impact_01
-            [469566] [EffectGroup] p6_necro_boneSpear_c_impact_02
-            [469567] [EffectGroup] p6_necro_boneSpear_c_impact_03
-            [469568] [EffectGroup] p6_necro_boneSpear_c_impact_04
-            [469569] [EffectGroup] p6_necro_boneSpear_c_impact_05
-            [469571] [EffectGroup] p6_necro_boneSpear_blood_death
-            [470160] [EffectGroup] p6_necro_boneSpear_c_impact
-            [470162] [EffectGroup] p6_necro_boneSpear_c_impact_XX
-            [470202] [EffectGroup] p6_necro_boneSpear_default_impact
-            [470294] [EffectGroup] p6_necro_boneSpear_ice_death
-            [471567] [EffectGroup] p6_necro_boneSpear_e_teeth_castFx
-            [471674] [EffectGroup] p6_necro_boneSpear_e_teeth_death
-            [454559] [EffectGroup] P6_Necro_BoneSpear_castFX
-            [455943] [EffectGroup] P6_Necro_BoneSpear_Death
-            [465209] [EffectGroup] p6_necro_boneSpear_shatter_explosion
-            [465222] [EffectGroup] p6_necro_boneSpear_castEffect_picker
-            [465271] [EffectGroup] p6_necro_boneSpear_hitEffect_switch
-            [451490] [Power] P6_Necro_BoneSpear
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
             var PowerData = (DiIiS_NA.Core.MPQ.FileFormats.Power)MPQStorage.Data.Assets[SNOGroup.Power][PowerSNO].Data;
-           
+
             UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
             if (Rune_E > 0)
             {
@@ -693,15 +519,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 var actor = ActorSno._p6_necro_bonespear01_ghostly;
                 if (Rune_C > 0)
                     actor = ActorSno._p6_necro_bonespear01_decay;
-                if (Rune_A > 0) //Crystallization
-                    actor = ActorSno._p6_necro_bonespear01;//452802
-                if (Rune_D > 0) //Blood Spear
+                if (Rune_A > 0)
+                    actor = ActorSno._p6_necro_bonespear01;
+                if (Rune_D > 0)
                 {
                     actor = ActorSno._p6_necro_bonespear01_blood;
                     ((Player) User).AddPercentageHP(-10);
                 }
                 var projectile = new Projectile(this, actor, User.Position);
-                projectile.Position.Z += 5f;  // fix height
+                projectile.Position.Z += 5f;
                 float percentExtraDamage = 0;
                 DamageType damageType = DamageType.Physical;
 
@@ -709,7 +535,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 {
                     if (Rune_B > 0)
                     {
-                        //var Targs = GetEnemiesInRadius(hit.Position, 15f);
                         foreach (var target in GetEnemiesInRadius(hit.Position, 15f).Actors)
                         {
                             WeaponDamage(target, 5.0f, DamageType.Physical);
@@ -738,18 +563,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
                 };
 
-
                 projectile.Launch(TargetPosition, 1.8f);
 
                 projectile.OnUpdate = () =>
                 {
-                    //if (!User.World.CheckLocationForFlag(projectile.Position, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowProjectile))
-                        // projectile.Destroy();
                 };
 
                 yield return WaitSeconds(5f);
-                //if (projectile.World != null)
-                //    projectile.Destroy();
             }
             yield break;
         }
@@ -758,7 +578,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class FirstBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -794,7 +613,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             public override bool Stack(Buff buff)
             {
                 bool stacked = StackCount < MaxStackCount;
-               
+
                 if (stacked)
                 {
                     base.Stack(buff);
@@ -854,56 +673,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
     }
     #endregion
-    //WIP: Rune D and Rune E
     #region SummonSkeletalMage
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.SecondrySkills.SkeletalMage)]
     public class SummonSkeletalMage : Skill
     {
         public float Count = 0;
         #region Content
-        /*
-            
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_A_death", 472584);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_A_rangedAttack", 472442);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_A_spawn", 472276);
-
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_B_death", 472595);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_B_rangedAttack", 472754);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_B_spawn", 472596);
-
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_C_death", 472613);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_C_rangedAttack", 472652);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_C_spawn", 472614);
-
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_D_death", 472717);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_D_rangedAttack", 472719);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_D_spawn", 472718);
-
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_E_aoeAttack", 472876);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_E_death", 472780);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_E_spawn", 472781);
-
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_F_death", 472804);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_F_spawn", 472803);
-
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_runeSwitch_attack", 472651);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_runeSwitch_death", 472594);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_runeSwitch_spawn", 472597);
-            DictSNOEffectGroup.Add("p6_necro_skeletonMage_runeSwitch_spawnAttack", 472661);
-
-            DictSNOActor.Add("p6_necro_skeletonMage_A", 472275);
-            DictSNOActor.Add("p6_necro_skeletonMage_B", 472588);
-            DictSNOActor.Add("p6_necro_skeletonMage_C", 472606);
-            DictSNOActor.Add("p6_necro_skeletonMage_D", 472715);
-            DictSNOActor.Add("p6_necro_skeletonMage_E", 472769);
-            DictSNOActor.Add("p6_necro_skeletonMage_F_archer", 472801);
-            DictSNOActor.Add("p6_necro_skeletonMage_F_archer_projectile", 472884);
-
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
-            
+
             if (Rune_B > 0)
             {
                 Count = User.Attributes[GameAttributes.Resource_Cur, (int)((Player) User).Toon.HeroTable.PrimaryResource];
@@ -916,9 +695,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             else
                 UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
-            
+
             var dataOfSkill = MPQStorage.Data.Assets[SNOGroup.Power][PowerSNO].Data;
-            
+
             var mage = new SkeletalMage(
                 World,
                 this,
@@ -933,7 +712,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 )
             );
             mage.Brain.DeActivate();
-            
+
             mage.Scale = 1.2f;
             mage.Position = RandomDirection(TargetPosition, 3f, 8f);
             mage.Attributes[GameAttributes.Untargetable] = true;
@@ -943,9 +722,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             mage.Brain.Activate();
             mage.PlayEffectGroup(RuneSelect(472276, 472596, 472614, 472718, 472781, 472803));
             ((MinionBrain)mage.Brain).PresetPowers.Clear();
-            if (Rune_D > 0)//Infection
+            if (Rune_D > 0)
                 AddBuff(mage, new BustBuff7());
-            else if (Rune_E > 0)//archer frosty
+            else if (Rune_E > 0)
                 ((MinionBrain)mage.Brain).AddPresetPower(30499);
             else
                 ((MinionBrain)mage.Brain).AddPresetPower(466879);
@@ -1087,7 +866,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             private void _AddAmp()
             {
             }
-        } //Вызванный скелет-маг
+        }
 
         [ImplementsPowerBuff(7)]
         public class BustBuff7 : PowerBuff
@@ -1112,7 +891,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             private void _AddAmp()
             {
             }
-        } //Угасающая жизнь - TODO: на него повесить жизнь скелета.
+        }
 
         [ImplementsPowerBuff(8)]
         public class BustBuff8 : PowerBuff
@@ -1139,60 +918,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
         }
 
-
     }
     #endregion
-    //Done
     #region DeathNova
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.SecondrySkills.DeathNova)]
     public class DeathNova : Skill
     {
         #region Content
-        /*
-            [467107] [Actor] p6_necro_bloodNova_B_boneNova
-            [470658] [Actor] p6_necro_bloodNova_tendril_handVeins_01
-            [470690] [Actor] p6_necro_bloodNova_tendril_headVeins01
-            [470790] [Actor] p6_necro_bloodNova_tendril_footVeins
-            [471415] [Actor] p6_necro_bloodNova_d_decay_distortionSphere
-            [474299] [Actor] p6_necro_bloodNova_noRune_decay_distortionSphere
-            [462392] [Actor] p6_necro_bloodNova_wave01
-            [470678] [Anim] p6_necro_bloodNova_tendril_handVeins_idle_0
-            [470692] [Anim] p6_necro_bloodNova_tendril_headVeins01_idle_0
-            [470792] [Anim] p6_necro_bloodNova_tendril_footVeins_idle_0
-            [462237] [Anim] p6_Necro_Male_HTH_Cast_BloodNova
-            [462314] [Anim] p6_Necro_Female_HTH_Cast_BloodNova
-            [462477] [Anim] p6_necro_bloodNova_circleWave_small_idle_0
-            [467108] [AnimSet] p6_necro_bloodNova_B_boneNova
-            [470677] [AnimSet] p6_necro_bloodNova_tendril_handVeins
-            [470691] [AnimSet] p6_necro_bloodNova_tendril_headVeins
-            [470791] [AnimSet] p6_necro_bloodNova_tendril_footVeins
-            [462394] [AnimSet] p6_necro_bloodNova_circleWave
-            [466321] [EffectGroup] p6_necro_bloodNova_aTendril
-            [466324] [EffectGroup] p6_necro_bloodNova_bBone
-            [471115] [EffectGroup] p6_necro_bloodNova_D_groundAoE
-            [462662] [EffectGroup] p6_necro_bloodNova_02
-            [472863] [EffectGroup] p6_necro_bloodNova_d_decay02
-            [474290] [EffectGroup] p6_necro_bloodNova_noRune
-            [474410] [EffectGroup] p6_necro_bloodNova_e_Small
-            [474421] [EffectGroup] p6_necro_bloodNova_e_large
-            [474432] [EffectGroup] p6_necro_bloodNova_e_medium
-            [474457] [EffectGroup] p6_necro_bloodNova_castEffect_picker
-            [474458] [EffectGroup] p6_necro_bloodNova_castEffect_noRune
-            [474459] [EffectGroup] p6_necro_bloodNova_castEffect_a
-            [474460] [EffectGroup] p6_necro_bloodNova_castEffect_b
-            [474461] [EffectGroup] p6_necro_bloodNova_castEffect_c
-            [474462] [EffectGroup] p6_necro_bloodNova_castEffect_d
-            [474463] [EffectGroup] p6_necro_bloodNova_castEffect_e
-            [462243] [Power] P6_Necro_BloodNova
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
 
             UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
-            //462392
-            //var Point = SpawnEffect(462194, TargetPosition, 0, WaitSeconds(0.2f));
-            //Point.PlayEffect(Effect.PlayEffectGroup, 459954);
             float Radius = 25f;
             float Dmg = 3.5f;
             DamageType DType = DamageType.Poison;
@@ -1264,7 +1001,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
     }
     #endregion
-    //Done - testing, apparently Rune_A not working.
     #region CorpseExlosion
 
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.CorpseExlosion)]
@@ -1272,30 +1008,25 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     {
         public override IEnumerable<TickTimer> Main()
         {
-            // Initializing main variables for Bonespikes ability.
             float radius = 20f;
             float damage = 10.5f;
             DamageType damageType = DamageType.Physical;
 
-            // Fetching the data for the respective Power from the MPQ cache.
             var powerData = (DiIiS_NA.Core.MPQ.FileFormats.Power)MPQStorage.Data.Assets[SNOGroup.Power][PowerSNO].Data;
 
-            // Creating a point effect on the target position, playing various effect groups depending on the selected Rune.
             var point = SpawnEffect(ActorSno._p6_necro_bonespikes, TargetPosition, 0, WaitSeconds(0.2f));
             point.PlayEffect(Effect.PlayEffectGroup, RuneSelect(459954, 473926, 459954, 473907, 459954, 473864));
 
-            // Depending on a specific game attribute, either spawn a new monster at the target position, or select up to five existing corpses.
             var actors = User.Attributes[GameAttributes.Necromancer_Corpse_Free_Casting]
                 ? new List<uint> { User.World.SpawnMonster(ActorSno._p6_necro_corpse_flesh, TargetPosition).GlobalID }
                 : User.GetActorsInRange(TargetPosition, 11).Where(x => x.SNO == ActorSno._p6_necro_corpse_flesh)
                     .Select(x => x.GlobalID).Take(5).ToList();
 
-            // Modifying main parameters of the ability depending on the selected Rune.
             if (Rune_D > 0)
             {
                 radius = 25f;
             }
-            else if (Rune_C > 0) // Licking action.
+            else if (Rune_C > 0)
             {
                 damage = 15.75f;
                 damageType = DamageType.Poison;
@@ -1305,7 +1036,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 damageType = DamageType.Poison;
             }
 
-            // Applying the effects of the Bonespikes ability on the selected corpses.
             foreach (var actor in actors)
             {
                 if (Rune_B > 0)
@@ -1316,7 +1046,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                         bomb.Teleport(nearestEnemy.Position);
                 }
 
-                // Spawning explosion effect.
                 var explosionEffect = SpawnEffect(
                     ActorSno._p6_necro_corpseexplosion_projectile_spawn,
                     World.GetActorByGlobalId(actor).Position,
@@ -1329,7 +1058,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
                 explosionEffect.OnUpdate = () =>
                 {
-                    // Creating the attack payload.
                     AttackPayload attack = new(this)
                     {
                         Targets = GetEnemiesInRadius(User.Position, radius)
@@ -1338,17 +1066,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     if (Rune_E > 0)
                         damageType = DamageType.Cold;
 
-                    // Applying weapon damage.
                     attack.AddWeaponDamage(damage, damageType);
                     attack.OnHit = hitPayload =>
                     {
                         if (Rune_E > 0)
                             AddBuff(hitPayload.Target, new DebuffFrozen(WaitSeconds(2f)));
                     };
-                    // Applying the attack.
                     attack.Apply();
                 };
-                // Destroying the selected corpse.
                 World.GetActorByGlobalId(actor).Destroy();
             }
 
@@ -1357,13 +1082,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     }
 
     #endregion
-    //Done
     #region CorpseLance
 
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.CorpseLance)]
     public class CorpseLance : ChanneledSkill
     {
-        private Actor _beamEnd;
 
         private bool WaitTo(TickTimer timer)
         {
@@ -1410,7 +1133,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             var Proxy = SpawnProxy(Flesh.Position, new TickTimer(User.World.Game, 300));
             if (User.Attributes[GameAttributes.Necromancer_Corpse_Free_Casting] == false)
                 Flesh.Destroy();
-            //1, 2, 3, 4
             if (Rune_E > 0 || Rune_A > 0)
                 DType = DamageType.Poison;
             if (Rune_B > 0)
@@ -1420,8 +1142,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
                 plr.InGameClient.SendMessage(new EffectGroupACDToACDMessage()
                 {
-                    //A, D, E?
-                    EffectSNOId = RuneSelect(468032, 468032, 468240, 467966, 468032, 474474),//468032,
+                    EffectSNOId = RuneSelect(468032, 468032, 468240, 467966, 468032, 474474),
                     ActorID = Proxy.DynamicID(plr),
                     TargetID = Target.DynamicID(plr)
                 });
@@ -1436,13 +1157,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             if (Rune_C > 0)
             {
                 var newProxy = SpawnProxy(User.Position, new TickTimer(User.World.Game, 300));
-                
+
                 foreach (var plr in User.World.Players.Values)
                 {
                     plr.InGameClient.SendMessage(new EffectGroupACDToACDMessage()
                     {
-                        //A, D, E?
-                        EffectSNOId = RuneSelect(468032, 468032, 468240, 467966, 468032, 474474),//468032,
+                        EffectSNOId = RuneSelect(468032, 468032, 468240, 467966, 468032, 474474),
                         ActorID = newProxy.DynamicID(plr),
                         TargetID = Target.DynamicID(plr)
                     });
@@ -1471,7 +1191,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 Target.PlayEffect(Effect.PlayEffectGroup, 456994);
                 WeaponDamage(Target, 17.5f, DType);
 
-                if (Rune_A > 0)// && RandomHelper.Next(1,100) > 80) 
+                if (Rune_A > 0)
                 {
                     var NewProxy = SpawnProxy(Target.Position, new TickTimer(User.World.Game, 300));
                     Actor NewTarget = null;
@@ -1485,8 +1205,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                         {
                             plr.InGameClient.SendMessage(new EffectGroupACDToACDMessage()
                             {
-                                //A, D, E?
-                                EffectSNOId = RuneSelect(468032, 468032, 468240, 467966, 468032, 474474),//468032,
+                                EffectSNOId = RuneSelect(468032, 468032, 468240, 467966, 468032, 474474),
                                 ActorID = NewProxy.DynamicID(plr),
                                 TargetID = NewTarget.DynamicID(plr)
                             });
@@ -1528,7 +1247,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             yield break;
         }
 
-        [ImplementsPowerBuff(2)] //Хрупкость
+        [ImplementsPowerBuff(2)]
         public class BustBuff2 : PowerBuff
         {
             public override void Init()
@@ -1554,7 +1273,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
             }
         }
-        [ImplementsPowerBuff(3, true)] //Яд
+        [ImplementsPowerBuff(3, true)]
         public class BustBuff3 : PowerBuff
         {
             public override void Init()
@@ -1598,58 +1317,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
     }
     #endregion
-    //Done
     #region Devour
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.Devour)]
     public class Devour : Skill
     {
         #region Content
-        /*  [461751] [Actor] p6_necro_devour_A_attractor_geo
-            [462752] [Actor] p6_necro_devour_B_attractor_geo
-            [467226] [Actor] p6_necro_devour_C_attractor_geo
-            [470538] [Actor] p6_necro_devour_D_attractor_geo
-            [470565] [Actor] p6_necro_devour_E_attractor_geo
-            
-            [473774] [AmbientSound] P6_Skill_Necro_Devour_Rune_Aura
-
-            [467186] [EffectGroup] p6_necro_devour_attractor_runeSwitch
-            [467188] [EffectGroup] p6_necro_devour_cast_runeSwitch
-            [467190] [EffectGroup] p6_necro_devour_corpseEat_runeSwitch
-
-            [467193] [EffectGroup] p6_necro_devour_A_attractor
-            [467196] [EffectGroup] p6_necro_devour_A_cast
-            [467200] [EffectGroup] p6_necro_devour_A_corpseEat
-
-            [462750] [EffectGroup] p6_necro_devour_B_attractor
-            [462756] [EffectGroup] p6_necro_devour_B_corpseEat
-            [462759] [EffectGroup] p6_necro_devour_B_cast
-
-            [467228] [EffectGroup] p6_necro_devour_C_attractor
-            [467229] [EffectGroup] p6_necro_devour_C_cast
-            [467230] [EffectGroup] p6_necro_devour_C_corpseEat
-
-            [470480] [EffectGroup] p6_necro_devour_D_attractor
-            [470481] [EffectGroup] p6_necro_devour_D_cast
-            [470482] [EffectGroup] p6_necro_devour_D_corpseEat
-            [472217] [EffectGroup] p6_necro_devour_D_Aura
-            
-            [470547] [EffectGroup] p6_necro_devour_E_attractor
-            [470548] [EffectGroup] p6_necro_devour_E_cast
-            [470549] [EffectGroup] p6_necro_devour_E_corpseEat
-
-            [470573] [EffectGroup] p6_necro_devour_F_attractor
-            [470574] [EffectGroup] p6_necro_devour_F_corpseEat
-            [470575] [EffectGroup] p6_necro_devour_F_cast
-
-        
-            [474325] [Power] P6_Necro_Devour_Aura
-            [460757] [Power] P6_Necro_Devour
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
             var DataOfSkill = MPQStorage.Data.Assets[SNOGroup.Power][PowerSNO].Data;
-            //454066
             var Flesh = User.GetActorsInRange<ActorSystem.Implementations.NecromancerFlesh>(60f);
             foreach (var act in Flesh)
             {
@@ -1671,10 +1347,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 if (Rune_A > 0)
                     ((Player) User).AddPercentageHP(3);
                 else if (Rune_E > 0)
-                    AddBuff(User, new SBuff()); //satiety
+                    AddBuff(User, new SBuff());
                 else if (Rune_C > 0)
-                    AddBuff(User, new TBuff()); //Gluttony
-                else if (Rune_B > 0) //Inhumanity
+                    AddBuff(User, new TBuff());
+                else if (Rune_B > 0)
                     foreach (var minion in User.GetActorsInRange<Minion>(60f))
                     {
                         if (((Player) User).FindFollowerIndex(minion.SNO) == 0)
@@ -1731,7 +1407,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
             }
         }
-        [ImplementsPowerBuff(1, true)] //satiety
+        [ImplementsPowerBuff(1, true)]
         public class SBuff : PowerBuff
         {
             public override void Init()
@@ -1758,7 +1434,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] += 0.03f;
                     User.Attributes.BroadcastChangedIfRevealed();
                 }
-                
+
                 return true;
             }
             public override void Remove()
@@ -1771,7 +1447,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
             }
         }
-        [ImplementsPowerBuff(2, true)] //Ненасытность
+        [ImplementsPowerBuff(2, true)]
         public class TBuff : PowerBuff
         {
             public override void Init()
@@ -1811,18 +1487,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
     }
     #endregion
-    //Done
     #region Revive
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.Revive)]
     public class Revive : Skill
     {
         #region Content
-        
+
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
             var skillData = MPQStorage.Data.Assets[SNOGroup.Power][PowerSNO].Data;
-            //454066
             var Proxy = SpawnProxy(TargetPosition, new TickTimer(User.World.Game, 300));
             var Flesh = Proxy.GetActorsInRange<ActorSystem.Implementations.NecromancerFlesh>(20f);
             bool Resurrected = false;
@@ -1878,102 +1552,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
     }
     #endregion
-    //TODO: Rune_E and overall buff check
     #region CommandSkeleton
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.CommandSkeleton)]
     public class CommandSkeleton : Skill
     {
         #region Content
-        /*
-                [473147] [Actor] p6_necro_commandSkeletons_A
-                [473151] [Actor] p6_necro_commandSkeletons_A_buffAttack_02
-                [473158] [Actor] p6_necro_commandSkeletons_A_buffAttack_01
-                [473214] [Actor] p6_necro_commandSkeletons_A_spawnTrail_emitter
-                [473237] [Actor] p6_necro_commandSkeletons_A_attack_01_swipe
-                [473243] [Actor] p6_necro_commandSkeletons_A_attack_02_swipe
-                [473417] [Actor] p6_necro_commandSkeletons_F
-                [473418] [Actor] p6_necro_commandSkeletons_D
-                [473420] [Actor] p6_necro_commandSkeletons_B
-                [473426] [Actor] p6_necro_commandSkeletons_C
-                [473428] [Actor] p6_necro_commandSkeletons_E
-                [473474] [Actor] p6_necro_commandSkeletons_B_spawnTrail_emitter
-                [473525] [Actor] p6_necro_commandSkeletons_F_spawnTrail_emitter
-                [473559] [Actor] p6_necro_commandSkeletons_D_spawnTrail_emitter
-                [473606] [Actor] p6_necro_commandSkeletons_C_spawnTrail_emitter
-                [473763] [Actor] p6_necro_commandSkeletons_E_spawnTrail_emitter
-                [453835] [Actor] p6_necro_commandSkeleton_Base_Melee
-
-                [474750] [EffectGroup] p6_necro_commandSkeletons_B_target_large
-                [474751] [EffectGroup] p6_necro_commandSkeletons_B_target_small
-                [474755] [EffectGroup] p6_necro_commandSkeletons_C_target_large
-                [474756] [EffectGroup] p6_necro_commandSkeletons_D_target_large
-                [474758] [EffectGroup] p6_necro_commandSkeletons_E_target_large
-                [474759] [EffectGroup] p6_necro_commandSkeletons_F_target_large
-                [474760] [EffectGroup] p6_necro_commandSkeletons_C_target_small
-                [474761] [EffectGroup] p6_necro_commandSkeletons_D_target_small
-                [474762] [EffectGroup] p6_necro_commandSkeletons_E_target_small
-                [474763] [EffectGroup] p6_necro_commandSkeletons_F_target_small
-                [474767] [EffectGroup] p6_necro_commandSkeletons_B_target_fat
-                [474768] [EffectGroup] p6_necro_commandSkeletons_B_target_boss
-                [474787] [EffectGroup] p6_necro_commandSkeletons_C_target_fat
-                [474788] [EffectGroup] p6_necro_commandSkeletons_D_target_fat
-                [474789] [EffectGroup] p6_necro_commandSkeletons_E_target_fat
-                [474791] [EffectGroup] p6_necro_commandSkeletons_F_target_fat
-                [474792] [EffectGroup] p6_necro_commandSkeletons_C_target_boss
-                [474793] [EffectGroup] p6_necro_commandSkeletons_D_target_boss
-                [474794] [EffectGroup] p6_necro_commandSkeletons_E_target_boss
-                [474795] [EffectGroup] p6_necro_commandSkeletons_F_target_boss
-                [471423] [EffectGroup] p6_necro_commandSkeleton_D_AOE
-                [473103] [EffectGroup] p6_necro_commandSkeletons_A_buff
-                [473199] [EffectGroup] p6_necro_commandSkeletons_A_spawnTrail
-                [473308] [EffectGroup] p6_necro_commandSkeletons_A_spawn
-                [473309] [EffectGroup] p6_necro_commandSkeletons_runeSwitch_spawn
-                [473365] [EffectGroup] p6_necro_commandSkeletons_runeSwitch_spawnTrail
-                [473445] [EffectGroup] p6_necro_commandSkeletons_B_spawn
-                [473467] [EffectGroup] p6_necro_commandSkeletons_B_spawnTrail
-                [473478] [EffectGroup] p6_necro_commandSkeletons_B_buff
-                [473482] [EffectGroup] p6_necro_commandSkeletons_runeSwitch_buff
-                [473505] [EffectGroup] p6_necro_commandSkeletons_F_buff
-                [473512] [EffectGroup] p6_necro_commandSkeletons_F_spawn
-                [473523] [EffectGroup] p6_necro_commandSkeletons_F_spawnTrail
-                [473537] [EffectGroup] p6_necro_commandSkeletons_D_buff
-                [473542] [EffectGroup] p6_necro_commandSkeletons_D_spawn
-                [473557] [EffectGroup] p6_necro_commandSkeletons_D_spawnTrail
-                [473580] [EffectGroup] p6_necro_commandSkeletons_C_buff
-                [473590] [EffectGroup] p6_necro_commandSkeletons_C_spawn
-                [473604] [EffectGroup] p6_necro_commandSkeletons_C_spawnTrail
-                [473712] [EffectGroup] p6_commandSkeletons_runeSwitch_deathLooks
-                [473742] [EffectGroup] p6_necro_commandSkeletons_E_buff
-                [473750] [EffectGroup] p6_necro_commandSkeletons_E_spawn
-                [473761] [EffectGroup] p6_necro_commandSkeletons_E_spawnTrail
-                [473770] [EffectGroup] p6_commandSkeletons_runeSwitch_deathFlash
-                [473787] [EffectGroup] p6_necro_commandSkeletons_A_death
-                [473802] [EffectGroup] p6_commandSkeletons_runeSwitch_death
-                [473803] [EffectGroup] p6_necro_commandSkeletons_B_death
-                [473810] [EffectGroup] p6_necro_commandSkeletons_C_death
-                [473817] [EffectGroup] p6_necro_commandSkeletons_D_death
-                [473832] [EffectGroup] p6_necro_commandSkeletons_E_death
-                [473842] [EffectGroup] p6_necro_commandSkeletons_F_death
-                [473879] [EffectGroup] p6_necro_commandSkeletons_A_target_meduim
-                [473979] [EffectGroup] p6_necro_commandSkeletons_runeSwitch_target
-                [473980] [EffectGroup] p6_necro_commandSkeletons_A_topoSwitch_target
-                [473981] [EffectGroup] p6_necro_commandSkeletons_B_target_meduim
-                [473988] [EffectGroup] p6_necro_commandSkeletons_B_topoSwitch_target
-                [473994] [EffectGroup] p6_necro_commandSkeletons_E_target_meduim
-                [474003] [EffectGroup] p6_necro_commandSkeletons_E_topoSwitch_target
-                [474043] [EffectGroup] p6_necro_commandSkeletons_C_target_meduim
-                [474053] [EffectGroup] p6_necro_commandSkeletons_C_topoSwitch_target
-                [474140] [EffectGroup] p6_necro_commandSkeletons_F_target_meduim
-                [474161] [EffectGroup] p6_necro_commandSkeletons_F_topoSwitch_target
-                [474162] [EffectGroup] p6_necro_commandSkeletons_D_target_meduim
-                [474171] [EffectGroup] p6_necro_commandSkeletons_D_topoSwitch_target
-                [474172] [EffectGroup] p6_necro_commandSkeletons_A_target_small
-                [474185] [EffectGroup] p6_necro_commandSkeletons_A_target_large
-                [474227] [EffectGroup] p6_necro_commandSkeletons_A_target_fat
-                [474243] [EffectGroup] p6_necro_commandSkeletons_A_target_Boss
-        //*/
         #endregion
-        
 
         public override IEnumerable<TickTimer> Main()
         {
@@ -1982,21 +1566,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
                 DamageType damageType = DamageType.Physical;
                 bool greaterDamage = false;
-                
-                /*
-                 * Enforcer: Reduces the active Essence cost to 25.
-                 * Frenzy: Commanded skeletons go into a frenzy, gaining 25% increased attack speed as long as they attacked the Commanded target (in addition to damage bonus).
-                 * Dark Mending: Skeletal minions will heal the Necromancer for 0.5% of total Life per hit while being Commanded (i.e. as long as the skill is activated).
-                 * Freezing Grasp: Damage type is changed to Cold, and the target of Command is frozen for 3 seconds.
-                 * Kill Command: Damage type changes to Poison, and Command activation will instead make each Skeleton explode, killing them and dealing 215% damage as Poison to enemies within 15 yards each. They will still rush to their target before exploding.
-                 */
+
                 bool enforcer = Rune_A > 0,
                      frenzy = Rune_B > 0,
                      darkMending = Rune_C > 0,
                      freezingGrasp = Rune_D > 0,
                      killCommand = Rune_E > 0;
-                
-                // Enforcer
+
                 if (enforcer)
                 {
                     UsePrimaryResource(25);
@@ -2006,7 +1582,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
                     if (darkMending)
                     {
-                        ((Player)User).AddPercentageHP(25f); // add per hit : TODO: Life per hit while being Commanded (i.e. as long as the skill is activated).
+                        ((Player)User).AddPercentageHP(25f);
                     }
                     else if (freezingGrasp)
                     {
@@ -2015,18 +1591,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     else if (killCommand)
                     {
                         damageType = DamageType.Poison;
-                        greaterDamage = true; // TODO: Implement Kill Command to Explode instead of attacking
+                        greaterDamage = true;
                     }
                 }
-                
 
                 foreach (var skeleton in ((Player)User).NecromancerSkeletons)
                 {
-                    //User.PlayEffectGroup(474172);
                     ActorMover mover = new ActorMover(skeleton);
                     mover.MoveArc(Target.Position, 6, -0.1f, new ACDTranslateArcMessage
                     {
-                        //Field3 = 303110, // used for male barb leap, not needed?
                         FlyingAnimationTagID = AnimationSetKeys.Attack.ID,
                         LandingAnimationTagID = -1,
                         Gravity = 0.6f,
@@ -2036,14 +1609,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     skeleton.SetVisible(true);
                     skeleton.Hidden = false;
                     skeleton.PlayEffectGroup(474172);
-                    
-                    // Commanded skeletons go into a frenzy, gaining 25% increased attack speed as long as they attacked the Commanded target (in addition to damage bonus).
+
                     if (frenzy)
                     {
                         if (!skeleton.Attributes.FixedMap.Contains(FixedAttribute.AttackSpeed))
                         {
                             var originalAttackSpeed = skeleton.Attributes[GameAttributes.Attacks_Per_Second];
-                            skeleton.Attributes.FixedMap.Add(FixedAttribute.AttackSpeed, 
+                            skeleton.Attributes.FixedMap.Add(FixedAttribute.AttackSpeed,
                                 attr => attr[GameAttributes.Attacks_Per_Second] = originalAttackSpeed * 1.25f,
                                 () => skeleton.Attributes[GameAttributes.Attacks_Per_Second] = originalAttackSpeed);
                             skeleton.Attributes.BroadcastChangedIfRevealed();
@@ -2061,7 +1633,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     {
                         Target = Target
                     };
-                    
+
                     attack.AddWeaponDamage(greaterDamage ? 2.15f : 1.0f, damageType);
                     attack.OnHit = hit =>
                     {
@@ -2076,18 +1648,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     };
                     attack.Apply();
 
-
-                    // WeaponDamage(Target, 0.50f, DamageType.Physical);
-                    //AddBuff(Target, new DebuffStunned(WaitSeconds(0.3f)));
                 }
             }
             yield break;
         }
     }
     #endregion
-    //Done
     #region RaiseGolem
-    
+
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.CommandGolem)]
     public class RaiseGolem : Skill
     {
@@ -2109,18 +1677,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
         public override IEnumerable<TickTimer> Main()
         {
-            
-            //AddBuff(User, new ZBuff());
-            //AddBuff(User, new FBuff());
-            //AddBuff(User, new SxBuff());
-            //AddBuff(User, new SvBuff());
-            //AddBuff(User, new TBuff());
-            //AddBuff(User, new FrBuff());
-            //*/
+
             var Golem = ((Player) User).ActiveGolem;
             if (Golem == null) yield break;
-            // Every rune uses the power's own cooldown (45 s in the game data); it starts with the command, and a
-            // spent golem is summoned again only once it's over (Player's Necromancer summons).
             StartDefaultCooldown();
             int countofFlesh = 5;
             if (Rune_D > 0)
@@ -2148,26 +1707,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             else if (Rune_A > 0)
             {
                 (Golem as Minion).Brain.DeActivate();
-                #region Сам вихрь
+                #region Vortex effect
                 Golem.WalkSpeed *= 2;
-                
 
-                //Пыль на голема
                 Golem.PlayEffectGroup(475352);
                 Golem.Move(TargetPosition, ActorSystem.Movement.MovementHelpers.GetFacingAngle(Golem, TargetPosition));
                 yield return WaitSeconds(targetDistance * 0.024f);
-                
-                //Индикация зоны
+
                 ((Player) User).ActiveGolem.PlayActionAnimation(AnimationSno.p6_bonegolem_active_01);
                 var proxy = SpawnProxy(TargetPosition, WaitSeconds(2f));
-                //Рывок
-                proxy.PlayEffectGroup(466735); //[466735] p6_necro_golem_bone_areaIndicator
+                proxy.PlayEffectGroup(466735);
                 foreach (var plr in Golem.World.Players.Values)
                     Golem.Unreveal(plr);
                 Golem.SetVisible(false);
-                //Месиво
                 var proxy1 = SpawnProxy(TargetPosition, WaitSeconds(3f));
-                proxy1.PlayEffectGroup(466557); ////[466557] p6_necro_golem_bone_tornadoStart02 - 0
+                proxy1.PlayEffectGroup(466557);
                 Golem.WalkSpeed /= 2;
                 AttackPayload attack = new AttackPayload(this);
                 attack.Targets = GetEnemiesInRadius(TargetPosition, 15f);
@@ -2180,9 +1734,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 attack.Apply();
                 yield return WaitSeconds(2f);
 
-                //Вовзрат в нормальное состояние
                 var proxy2 = SpawnProxy(Golem.Position, WaitSeconds(2f));
-                proxy2.PlayEffectGroup(466618); //[466618] p6_necro_golem_bone_onGolemRootStart - 0
+                proxy2.PlayEffectGroup(466618);
                 yield return WaitSeconds(2.5f);
                 foreach (var plr in Golem.World.Players.Values)
                     Golem.Reveal(plr);
@@ -2201,7 +1754,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     var baseeffect = SpawnEffect(ActorSno._p6_bloodgolem_b_despawn, Golem.Position, User, WaitSeconds(1f));
                     baseeffect.PlayEffectGroup(463811);
                     Golem.Teleport(TargetPosition);
-                    //var effect = SpawnEffect(351638, TargetPosition, User, WaitSeconds(3f));
                     var proxy = SpawnProxy(TargetPosition, WaitSeconds(1f));
                     proxy.PlayEffectGroup(463891);
                     proxy.UpdateDelay = 0.2f;
@@ -2220,22 +1772,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
                     (Golem as Minion).Brain.Activate();
                 }
-
-
-                //var Explosion = SpawnEffect(475370, Golem.Position, ActorSystem.Movement.MovementHelpers.GetFacingAngle(User, Golem), WaitSeconds(1f));
-                //Explosion.PlayEffect(Effect.PlayEffectGroup, RuneSelect(457183, 471539, 471258, 471249, 471247, 471236));
-                //Explosion.PlayEffectGroup(463891);
-                /*
-                [475371] [EffectGroup] p6_necro_bloodGolem_B_golemDeathFX
-                [475372] [EffectGroup] p6_necro_bloodGolem_D_golemDeathFX
-                [475373] [EffectGroup] p6_necro_bloodGolem_base_golemDeathFX
-                [463712] [EffectGroup] p6_necro_bloodGolem_blood_actorToActor
-                [463811] [EffectGroup] p6_necro_bloodGolem_blood_golemDeath_attractor
-                [463891] [EffectGroup] p6_necro_bloodGolem_blood_ground
-                [464193] [EffectGroup] p6_necro_bloodGolem_blood_actorToActor_redVein
-                [464541] [EffectGroup] p6_necro_bloodGolem_blood_actorToActor_pickOne
-                [465156] [EffectGroup] p6_necro_bloodGolem_blood_actorToActor_blueVein02
-                */
 
             }
             else if (Rune_C > 0)
@@ -2258,7 +1794,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     Golem.WalkSpeed *= 2;
 
                     Golem.Move(TargetPosition, ActorSystem.Movement.MovementHelpers.GetFacingAngle(Golem, TargetPosition));
-                    //Время на обычной скорости targetDistance * 0.012
 
                     var Boom = Task<bool>.Factory.StartNew(() => WaitTo(WaitSeconds(targetDistance * 0.024f)));
                     Boom.ContinueWith(delegate
@@ -2269,7 +1804,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                         (Golem as Minion).Kill(this);
                         Golem.Destroy();
                         ((Player) User).ActiveGolem = null;
-
 
                     });
                 }
@@ -2556,43 +2090,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
         }
     }
-    //*/
     #endregion
-    //Done
     #region ArmyofDead
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.ArmyofDead)]
     public class DeadArmy : Skill
     {
         #region Content
-        /*
-                P6_Necro_SkeleBomb,460358
-        AotD
-                [466460] [Actor] necro_AotD_B_north_emitter
-                [466464] [Actor] necro_AotD_B_south_emitter
-                [466469] [Actor] necro_AotD_B_west_emitter
-                [466472] [Actor] necro_AotD_B_east_emitter
-                [466664] [Actor] necro_AotD_B_northWest_emitter
-                [466665] [Actor] necro_AotD_B_northEast_emitter
-                [466666] [Actor] necro_AotD_B_southWest_emitter
-                [466667] [Actor] necro_AotD_B_southEast_emitter
-                [471764] [Actor] necro_AotD_A_emitter
-                [471848] [Actor] necro_AotD_C_emitter
-                [474357] [Actor] necro_AotD_D_emitter
-                [474842] [Actor] necro_AotD_F_emitter
-                [460322] [Actor] p6_necro_AotD_impact_geo
-                [465663] [Actor] p6_necro_AotD_A_audioProj
-                [471802] [EffectGroup] p6_necro_aotd_c_skeleAttack
-                [472197] [EffectGroup] p6_necro_AotD_e_windup
-                [472198] [EffectGroup] p6_necro_AotD_e_spinning
-                [474400] [EffectGroup] p6_necro_AotD_C_skeleAttack_left
-                [474402] [EffectGroup] p6_necro_AotD_C_skeleAttack_right
-                [474435] [EffectGroup] p6_necro_AotD_C_skeleAttack_top
-                [474437] [EffectGroup] p6_necro_AotD_C_skeleAttack_bottom
-                [474453] [EffectGroup] p6_necro_AotD_C_skeleAttack_bottomLeft
-                [474455] [EffectGroup] p6_necro_AotD_C_skeleAttack_bottomRight
-                [474464] [EffectGroup] p6_necro_AotD_C_skeleAttack_topRight
-                [474466] [EffectGroup] p6_necro_AotD_C_skeleAttack_topLeft
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
@@ -2604,17 +2107,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             float damage = 120.0f;
             var damageType = DamageType.Physical;
             float time = 1.0f;
-            //Морозная шняга
-            /*
-            [466460] [Actor] necro_AotD_B_north_emitter
-            [466464] [Actor] necro_AotD_B_south_emitter
-            [466469] [Actor] necro_AotD_B_west_emitter
-            [466472] [Actor] necro_AotD_B_east_emitter
-            [466664] [Actor] necro_AotD_B_northWest_emitter
-            [466665] [Actor] necro_AotD_B_northEast_emitter
-            [466666] [Actor] necro_AotD_B_southWest_emitter
-            [466667] [Actor] necro_AotD_B_southEast_emitter 
-            */
             if (Rune_B > 0)
             {
                 damageType = DamageType.Cold;
@@ -2638,7 +2130,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             else
             {
-
 
                 if (Rune_C > 0)
                 {
@@ -2697,15 +2188,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
     }
     #endregion
-    //TODO: Rune_E
     #region Land Of Dead
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.LandOfDead)]
     public class LandOfDead : Skill
     {
         #region Content
-        /*
-        
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
@@ -2719,7 +2206,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 AddBuff(enemy, new FBuff());
             else if (Rune_D > 0)
                 AddBuff(User, new DBuff());
-            else if(Rune_C > 0) //Чумные земли 
+            else if(Rune_C > 0)
                 AddBuff(User, new PBuff());
             yield break;
         }
@@ -2771,7 +2258,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
                 if (!base.Apply())
                     return false;
-                //Necromancer_Corpse_Free_Casting
                 User.Attributes.BroadcastChangedIfRevealed();
 
                 return true;
@@ -2891,7 +2377,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
                 if (!base.Apply())
                     return false;
-                
+
                 return true;
             }
             public override bool Update()
@@ -2915,62 +2401,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
     }
     #endregion
-    //TODO: Rune_C
     #region Decrepify
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.Decrepify)]
     public class Decrepify : Skill
     {
         #region Content
-        /*
-            [466156] [Actor] p6_necro_decrepify_B_cast_swipe
-            [470150] [Actor] p6_necro_decrepify_F_cast_swipe
-            [457752] [Actor] p6_necro_decrepify_A_cast_swipe
-            
-            [455738] [Anim] p6_Necro_Male_HTH_Cast_Decrepify
-            [462313] [Anim] p6_Necro_Female_HTH_Cast_Decrepify
-            
-            
-            [472011] [EffectGroup] p6_necro_frailty_A_death
-            [476465] [EffectGroup] p6_necro_frailty_B_death
-            [476468] [EffectGroup] p6_necro_frailty_C_death
-            [476471] [EffectGroup] p6_necro_frailty_E_death
-            
-            
-            [471057] [EffectGroup] p6_necro_frailty_debuff_runeSwitch
-            [461659] [EffectGroup] p6_necro_frailty_A_debuff
-            [470925] [EffectGroup] p6_necro_frailty_B_debuff
-            [470928] [EffectGroup] p6_necro_frailty_C_debuff
-            [470932] [EffectGroup] p6_necro_frailty_D_debuff
-            [470934] [EffectGroup] p6_necro_frailty_E_debuff
-            
-            [471124] [EffectGroup] p6_necro_frailty_F_Aura
-            [471144] [EffectGroup] p6_necro_frailty_C_AOE
-            
-            [470715] [EffectGroup] p6_necro_frailty_cast_runeSwitch
-            [466333] [EffectGroup] p6_necro_frailty_A_cast
-            [473628] [EffectGroup] p6_necro_frailty_C_cast
-            [471394] [EffectGroup] p6_necro_frailty_E_cast
-            [471806] [EffectGroup] p6_necro_frailty_F_cast
-            
-            [451491] [Power] P6_Necro_Decrepify
-            [471738] [Power] P6_Necro_PassiveManager_Decrepify
-
-            [471244] [EffectGroup] p6_necro_frailty_indi_runeSwitch
-            [461651] [EffectGroup] p6_necro_frailty_A_indi
-            [470786] [EffectGroup] p6_necro_frailty_B_indi
-            [470824] [EffectGroup] p6_necro_frailty_C_indi
-            [470838] [EffectGroup] p6_necro_frailty_D_indi
-            [470892] [EffectGroup] p6_necro_frailty_E_indi
-            
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
             var DataOfSkill = MPQStorage.Data.Assets[SNOGroup.Power][451491].Data;
-            
+
             UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
             User.PlayEffect(Effect.PlayEffectGroup, 466026);
-            //457752
             var Explosion = SpawnEffect(ActorSno._p6_necro_decrepify_a_cast_swipe, TargetPosition, 0, WaitSeconds(0.2f));
             Explosion.PlayEffect(Effect.PlayEffectGroup, RuneSelect(470087, 466027, 466107, 470087, 470087, 470147));
 
@@ -2980,7 +2422,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
             foreach (var Target in Targets.Actors)
             {
-                //Target.PlayEffect(Effect.PlayEffectGroup, 466040);
                 if (Rune_E > 0)
                 {
                     AddBuff(Target, new DecrippyStunBuff());
@@ -3002,7 +2443,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class DecrippyBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
             float PercentageSlow = 0.75f;
             float PercentageDamage = 0.3f;
             public override void Init()
@@ -3050,9 +2490,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class DecrippyStunBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
-            float PercentageSlow = 0.75f;
-            float PercentageDamage = 0.3f;
             public override void Init()
             {
                 Timeout = WaitSeconds(30f);
@@ -3086,11 +2523,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 base.Remove();
             }
         }
-        [ImplementsPowerBuff(1)]//0
+        [ImplementsPowerBuff(1)]
         public class DecrippyMaxBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
             float PercentageSlow = 0.75f;
             float PercentageMax = 0.99f;
             float PercentageDamage = 0.3f;
@@ -3120,7 +2556,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 if (Count < 5)
                     if (Ticker.TimedOut)
                     {
-                        //Target.WalkSpeed *= (1f - PercentageSlow);
                         Target.WalkSpeed /= (1f - (PercentageMax - (0.05f * Count)));
                         Count++;
                         Target.WalkSpeed *= (1f - (PercentageMax - (0.05f * Count)));
@@ -3144,8 +2579,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class DecrippyDmgBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
-            float PercentageSlow = 0.75f;
             float PercentageDamage = 0.4f;
             public override void Init()
             {
@@ -3188,9 +2621,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class DecrippySpeedBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
             float PercentageSlow = 0.03f;
-            float PercentageDamage = 0.4f;
             int Count = 0;
 
             public DecrippySpeedBuff(int C)
@@ -3243,7 +2674,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
     }
     #endregion
-    //Done
     #region Leech
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.Leech)]
     public class Leech : Skill
@@ -3252,7 +2682,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         {
             UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-            if (Rune_D > 0) //Проклятая земля
+            if (Rune_D > 0)
             {
                 foreach (var alr in World.GetActorsBySNO(ActorSno._p6_necro_leech_e_proxyactor))
                     if (alr.Attributes[GameAttributes.Summoner_ID] == ((Player) User).PlayerIndex)
@@ -3308,9 +2738,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Base_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
-            SecondsTickTimer Ticker;
-            
+
             public override void Init()
             {
                 Timeout = WaitSeconds(30f);
@@ -3349,8 +2777,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_B_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
-            SecondsTickTimer Ticker;
 
             public override void Init()
             {
@@ -3372,7 +2798,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     payload.Context.User.AddPercentHP(2);
                     if (Target.Attributes[GameAttributes.Hitpoints_Cur] <= Target.Attributes[GameAttributes.Hitpoints_Max_Total] / 100)
                     {
-                        //WeaponDamage(Target, 0.50f, DamageType.Physical);
                         Remove();
 
                         var newms = payload.Target.GetMonstersInRange(40f);
@@ -3400,8 +2825,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_A_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
-            SecondsTickTimer Ticker;
 
             public override void Init()
             {
@@ -3443,8 +2866,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_E_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
-            SecondsTickTimer Ticker;
 
             public override void Init()
             {
@@ -3484,7 +2905,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_DBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
             SecondsTickTimer Ticker;
             Actor Obj = null;
 
@@ -3497,7 +2917,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
                 Timeout = WaitSeconds(30f);
                 Ticker = new SecondsTickTimer(User.World.Game, 1.0f);
-                
+
             }
 
             public override bool Apply()
@@ -3531,8 +2951,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_C_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
-            SecondsTickTimer Ticker;
 
             public override void Init()
             {
@@ -3570,50 +2988,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
     }
     #endregion
-    //Done 
     #region Frailty
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.Frailty)]
     public class Fragile : Skill
     {
         #region Content
-        /*
-            [470810] [Actor] p6_necro_frailty_B_indi_runeLight_actor
-            [470834] [Actor] p6_necro_frailty_C_indi_runeLight_actor
-            [470845] [Actor] p6_necro_frailty_D_indi_runeLight_actor
-            [470906] [Actor] p6_necro_frailty_E_indi_runeLight_actor
-            [470909] [Actor] p6_necro_frailty_E_indi_energyDownward_actor
-            [465439] [Actor] p6_necro_frailty_A_indi_energyDownward_actor
-            [465761] [Actor] p6_necro_frailty_A_indi_runeLight_actor
-            [471792] [AmbientSound] P6_Skill_Necro_Frailty_Rune_Aura
-            [466333] [EffectGroup] p6_necro_frailty_A_cast
-            [476465] [EffectGroup] p6_necro_frailty_B_death
-            [476468] [EffectGroup] p6_necro_frailty_C_death
-            [476471] [EffectGroup] p6_necro_frailty_E_death
-            [461659] [EffectGroup] p6_necro_frailty_A_debuff
-            [470715] [EffectGroup] p6_necro_frailty_cast_runeSwitch
-            [470925] [EffectGroup] p6_necro_frailty_B_debuff
-            [470928] [EffectGroup] p6_necro_frailty_C_debuff
-            [470932] [EffectGroup] p6_necro_frailty_D_debuff
-            [470934] [EffectGroup] p6_necro_frailty_E_debuff
-            [471057] [EffectGroup] p6_necro_frailty_debuff_runeSwitch
-            [471124] [EffectGroup] p6_necro_frailty_F_Aura
-            [471144] [EffectGroup] p6_necro_frailty_C_AOE
-            [471394] [EffectGroup] p6_necro_frailty_E_cast
-            [471806] [EffectGroup] p6_necro_frailty_F_cast
-            [472011] [EffectGroup] p6_necro_frailty_A_death
-            [473628] [EffectGroup] p6_necro_frailty_C_cast
-            [471845] [Power] P6_Necro_PassiveManager_Frailty
-            [473992] [Power] P6_Necro_Frailty_Aura
-            [460870] [Power] P6_Necro_Frailty
-
-            [471244] [EffectGroup] p6_necro_frailty_indi_runeSwitch
-            [461651] [EffectGroup] p6_necro_frailty_A_indi
-            [470786] [EffectGroup] p6_necro_frailty_B_indi
-            [470824] [EffectGroup] p6_necro_frailty_C_indi
-            [470838] [EffectGroup] p6_necro_frailty_D_indi
-            [470892] [EffectGroup] p6_necro_frailty_E_indi
-            
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
@@ -3628,7 +3007,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             var Targets = GetEnemiesInRadius(TargetPosition, 20f);
             foreach (var Target in Targets.Actors)
             {
-                if (Rune_B > 0) //Сбор эссенции //Бафф 4
+                if (Rune_B > 0)
                     AddBuff(Target, new Rune_B_Buff());
                 else if (Rune_A > 0)
                     AddBuff(Target, new Rune_A_Buff());
@@ -3645,7 +3024,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class FrailtyBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -3666,9 +3044,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     {
                         Target.Attributes[GameAttributes.Hitpoints_Cur] = 0;
                         Target.Attributes.BroadcastChangedIfRevealed();
-                        //WeaponDamage(Target, 0.50f, DamageType.Physical);
                         Remove();
-                    } 
+                    }
                 }
             }
             public override bool Update()
@@ -3687,7 +3064,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_B_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -3730,7 +3106,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_A_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -3772,7 +3147,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_C_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -3816,7 +3190,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_D_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -3854,12 +3227,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
         }
 
-
         [ImplementsPowerBuff(1)]
         public class AA_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -3881,7 +3252,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     {
                         Target.Attributes[GameAttributes.Hitpoints_Cur] = 0;
                         Target.Attributes.BroadcastChangedIfRevealed();
-                        //WeaponDamage(Target, 0.50f, DamageType.Physical);
                         Remove();
                     }
                 }
@@ -3902,7 +3272,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class AB_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -3924,7 +3293,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     {
                         Target.Attributes[GameAttributes.Hitpoints_Cur] = 0;
                         Target.Attributes.BroadcastChangedIfRevealed();
-                        //WeaponDamage(Target, 0.50f, DamageType.Physical);
                         Remove();
                     }
                 }
@@ -3945,7 +3313,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class AC_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -3967,7 +3334,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     {
                         Target.Attributes[GameAttributes.Hitpoints_Cur] = 0;
                         Target.Attributes.BroadcastChangedIfRevealed();
-                        //WeaponDamage(Target, 0.50f, DamageType.Physical);
                         Remove();
                     }
                 }
@@ -3988,7 +3354,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class AD_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -4010,7 +3375,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     {
                         Target.Attributes[GameAttributes.Hitpoints_Cur] = 0;
                         Target.Attributes.BroadcastChangedIfRevealed();
-                        //WeaponDamage(Target, 0.50f, DamageType.Physical);
                         Remove();
                     }
                 }
@@ -4031,7 +3395,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class AE_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -4053,7 +3416,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     {
                         Target.Attributes[GameAttributes.Hitpoints_Cur] = 0;
                         Target.Attributes.BroadcastChangedIfRevealed();
-                        //WeaponDamage(Target, 0.50f, DamageType.Physical);
                         Remove();
                     }
                 }
@@ -4074,7 +3436,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class AF_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -4096,7 +3457,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     {
                         Target.Attributes[GameAttributes.Hitpoints_Cur] = 0;
                         Target.Attributes.BroadcastChangedIfRevealed();
-                        //WeaponDamage(Target, 0.50f, DamageType.Physical);
                         Remove();
                     }
                 }
@@ -4115,23 +3475,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
     }
     #endregion
-    // TODO: Effects, Func: Done
     #region BoneArmor
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.BoneArmor)]
     public class ArmorBone : Skill
     {
         #region Content
-        /*
-                [466857] [Power] P6_Necro_BoneArmor
-                [135701] [Power] HoodedNightmare_BoneArmor
-                
-                [474132] [EffectGroup] P6_Necro_BoneArmor_A
-                [474133] [EffectGroup] P6_Necro_BoneArmor_B
-                [474134] [EffectGroup] P6_Necro_BoneArmor_C
-                [474137] [EffectGroup] P6_Necro_BoneArmor_D
-                [474138] [EffectGroup] P6_Necro_BoneArmor_E
-                [474139] [EffectGroup] P6_Necro_BoneArmor_F
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
@@ -4143,7 +3491,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 ((Player) User).AddPercentageHP(-20f);
 
             int Count = 0;
-            
+
             foreach (var Target in User.GetMonstersInRange(20f))
             {
                 if (Count >= 10) break;
@@ -4177,7 +3525,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class BoneArmorNBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -4221,7 +3568,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_B_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -4250,7 +3596,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_D_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -4291,7 +3636,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class Rune_E_Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -4333,7 +3677,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class BoneArmor5Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -4377,7 +3720,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class BoneArmor6Buff : PowerBuff
         {
             const float _damageRate = 1f;
-            TickTimer _damageTimer = null;
 
             public override void Init()
             {
@@ -4418,96 +3760,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
         }
 
-        
     }
     #endregion
-    // 
     #region BoneSpirit
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.BoneSpirit)]
     public class BoneSpirit : Skill
     {
         #region Content
-        /*
-            [466407] [Actor] p6_necro_boneSpirit_none_actor
-            [468486] [Actor] p6_necro_boneSpirit_none_impact_export
-            [469058] [Actor] p6_necro_boneSpirit_none_impact_skull_actor
-            [471952] [Actor] P6_Necro_BoneSpirit_E_Death
-            [473014] [Actor] p6_necro_boneSpirit_A_impact_distortion
-
-            [473056] [Actor] p6_necro_boneSpirit_C_actor
-            [473177] [Actor] p6_necro_boneSpirit_C_impact_skull_actor
-            [473641] [Actor] p6_necro_boneSpirit_B_actor
-            [473693] [Actor] p6_necro_boneSpirit_B_impact_skull_actor
-            [473707] [Actor] p6_necro_boneSpirit_E_actor
-            [473945] [Actor] p6_necro_boneSpirit_E_impact_skull_actor
-            [473947] [Actor] p6_necro_boneSpirit_E_impact_distortion
-            [474064] [Actor] p6_necro_boneSpirit_F_actor
-            [474187] [Actor] p6_necro_boneSpirit_D_actor
-            [474212] [Actor] p6_necro_boneSpirit_D_impact_skull_actor
-            [475943] [Actor] p6_necro_boneSpirit_F_impact_skull_actor
-            [466410] [Anim] p6_necro_boneSpirit_none_projectile_export_idle_0
-            [467302] [Anim] p6_Necro_Male_HTH_Cast_BoneSpirit
-            [468745] [Anim] p6_necro_boneSpirit_none_projectile_export_idle_01_intro
-            [469060] [Anim] p6_necro_boneSpirit_none_impact_skull_export_idle_01
-            [471291] [Anim] p6_Necro_Female_HTH_Cast_BoneSpirit
-            [466409] [AnimSet] p6_necro_boneSpirit_none_projectile
-            [469059] [AnimSet] p6_necro_boneSpirit_none_impact_skull_actor
-            [473648] [AnimSet] p6_necro_boneSpirit_B_projectile
-            [467680] [EffectGroup] p6_necro_boneSpirit_A_impact
-            [469601] [EffectGroup] p6_necro_boneSpirit_cast_runeSwitch
-            [469604] [EffectGroup] p6_necro_boneSpirit_A_cast
-            [470213] [EffectGroup] p6_necro_boneSpirit_A_focus
-            [470214] [EffectGroup] p6_necro_boneSpirit_A_target
-            [472574] [EffectGroup] p6_necro_boneSpirit_lockedOnSFX
-
-            [473025] [EffectGroup] p6_necro_boneSpirit_B_impact
-            [473026] [EffectGroup] p6_necro_boneSpirit_C_impact
-            [473027] [EffectGroup] p6_necro_boneSpirit_D_impact
-            [473028] [EffectGroup] p6_necro_boneSpirit_E_impact
-            [473029] [EffectGroup] p6_necro_boneSpirit_F_impact
-
-            [473031] [EffectGroup] p6_necro_boneSpirit_B_focus
-            [473032] [EffectGroup] p6_necro_boneSpirit_C_focus
-            [473033] [EffectGroup] p6_necro_boneSpirit_D_focus
-            [473034] [EffectGroup] p6_necro_boneSpirit_E_focus
-            [473035] [EffectGroup] p6_necro_boneSpirit_F_focus
-            [473041] [EffectGroup] p6_necro_boneSpirit_B_cast
-            [473042] [EffectGroup] p6_necro_boneSpirit_C_cast
-            [473043] [EffectGroup] p6_necro_boneSpirit_D_cast
-            [473044] [EffectGroup] p6_necro_boneSpirit_E_cast
-            [473045] [EffectGroup] p6_necro_boneSpirit_F_cast
-            [473047] [EffectGroup] p6_necro_boneSpirit_target_runeSwitch
-            [473048] [EffectGroup] p6_necro_boneSpirit_B_target
-            [473050] [EffectGroup] p6_necro_boneSpirit_C_target
-            [473051] [EffectGroup] p6_necro_boneSpirit_D_target
-            [473052] [EffectGroup] p6_necro_boneSpirit_E_target
-            [473053] [EffectGroup] p6_necro_boneSpirit_F_target
-            [473093] [EffectGroup] p6_necro_boneSpirit_C_aoe
-            [473768] [EffectGroup] p6_necro_boneSpirit_E_aoe
-            [464896] [Power] p6_Necro_BoneSpirit
-            [464999] [Power] P6_Necro_BoneSpirit_Passive
-            [473695] [Rope] p6_necro_boneSpirit_B_focus_ropeMain
-            [473696] [Rope] p6_necro_boneSpirit_B_focus_ropeBrightEnd
-            [475947] [Rope] p6_necro_boneSpirit_F_focus_ropeMain
-            [475948] [Rope] p6_necro_boneSpirit_F_focus_ropeBrightEnd
-            [470476] [Rope] p6_necro_boneSpirit_A_focus_ropeMain
-            [473961] [Rope] p6_necro_boneSpirit_E_focus_ropeMain
-            [473962] [Rope] p6_necro_boneSpirit_E_focus_ropeBrightEnd
-            [472946] [Rope] p6_necro_boneSpirit_A_focus_ropeBrightEnd
-            [474224] [Rope] p6_necro_boneSpirit_D_focus_ropeMain
-            [474225] [Rope] p6_necro_boneSpirit_D_focus_ropeBrightEnd
-            [473226] [Rope] p6_necro_boneSpirit_C_focus_ropeMain
-            [473228] [Rope] p6_necro_boneSpirit_C_focus_ropeBrightEnd
-        //*/
         #endregion
         public override IEnumerable<TickTimer> Main()
         {
-            //[466994] [Actor] p6_necro_boneSpirit_A_projectile
-            //[473020] [Actor] p6_necro_boneSpirit_B_projectile
-            //[473021] [Actor] p6_necro_boneSpirit_C_projectile
-            //[473022] [Actor] p6_necro_boneSpirit_D_projectile
-            //[473023] [Actor] p6_necro_boneSpirit_E_projectile
-            //[473024] [Actor] p6_necro_boneSpirit_F_projectile
             User.Attributes[GameAttributes.Skill_Charges, PowerSNO] -= 1;
             User.Attributes.BroadcastChangedIfRevealed();
             var projectile = new Projectile(
@@ -4522,11 +3784,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 ),
                 User.Position
             );
-            projectile.Position.Z += 5f;  // fix height
+            projectile.Position.Z += 5f;
             DamageType NowDamage = DamageType.Physical;
             int countdamagebonus = 0;
             bool Founded = false;
-            
+
             projectile.OnCollision = (hit) =>
             {
 
@@ -4551,16 +3813,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 }
                 else if (Rune_A > 0)
                 {
-                    //TODO:CHARM
-                    //AddBuff(hit, );
                     projectile.Destroy();
                 }
                 else
                     WeaponDamage(hit, 40f, NowDamage);
-                
+
             };
 
-            
             projectile.Launch(TargetPosition, 1f);
 
             projectile.OnUpdate = () =>
@@ -4617,7 +3876,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     }
     #endregion
 
-    //
     #region BloodRush
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.BloodRush)]
     public class BloodRush : Skill
@@ -4626,25 +3884,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public override IEnumerable<TickTimer> Main()
         {
             ActorMover mover = new ActorMover(User);
-            /*while (targetDistance > 15f)
-           {
-               var EquPos = TargetPosition - User.Position;
-               FinalPosition.X = User.Position.X += EquPos.X / 10;
-               FinalPosition.X = User.Position.Y += EquPos.Y / 10;
-           }*/
-            /*
-            mover.MoveArc(TargetPosition, 3, -0.1f, new ACDTranslateArcMessage
-            {
-                //Field3 = 303110, // used for male barb leap, not needed?
-                FlyingAnimationTagID = 474708,
-                LandingAnimationTagID = -1,
-                PowerSNO = PowerSNO
-            });
-           //*/
 
             if (!User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
             {
-                //Logger.Info("Tried to Teleport to unwalkable location");
             }
             else
             {
@@ -4653,7 +3895,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
                 foreach (var plr in User.World.Players.Values)
                 {
-                    //473 637
                     plr.InGameClient.SendMessage(new ACDTranslateSyncMessage()
                     {
                         ActorId = User.DynamicID(plr),
@@ -4678,7 +3919,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                         CameraSmoothingTime = 0x30,
                         Field6 = 0x100
                     });
-                    //*/
                     User.Position = PointTP.Position;
 
                     plr.InGameClient.SendMessage(new ACDTranslateSyncMessage()
@@ -4725,25 +3965,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     });
                 }
 
-                //SpawnProxy(User.Position).PlayEffectGroup(RuneSelect(170231, 205685, 205684, 191913, 192074, 192151));  // alt cast efg: 170231
-                /*
-                User.PlayEffect(Effect.PlayEffectGroup, 456109);
-                //var Explosion = SpawnEffect(473654, User.Position, 0, WaitSeconds(0.5f));
-
-                var FinalPosition = TargetPosition;
-                float targetDistance = PowerMath.Distance2D(FinalPosition, this.User.Position);
-                User.Teleport(TargetPosition);
-
-
-                var Explosion1 = SpawnEffect(473654, User.Position, 0, WaitSeconds(0.5f));
-                //*/
-                //MDZ says this might work just as 191849.
-                //User.PlayEffectGroup(RuneSelect(170232, 170232, 170232, 192053, 192080, 192152));
             }
 
-            // wait for landing
-            //while (!mover.Update())
-            //    yield return WaitTicks(1);
             User.PlayEffect(Effect.PlayEffectGroup, 472922);
             yield break;
         }
@@ -4772,9 +3995,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             public override void Remove()
             {
                 Timeout.Stop();
-                //OrigTele.Destroy();  --   Removes the voidzone effect as though, but also throws an exception. 
-                //                          Perhaps one cannot Destroy() a proxy actor, 
-                //                          but is there any other way to quit the effectgroup early?
                 base.Remove();
                 StartCooldown(WaitSeconds(ScriptFormula(20)));
             }
@@ -4782,7 +4002,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     }
     #endregion
 
-    // TODO: implementation of the power Simalacrum
     #region Simulacrum
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.ExtraSkills.Simulacrum)]
     public class Simulacrum : Skill

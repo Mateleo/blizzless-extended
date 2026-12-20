@@ -13,18 +13,14 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game
     {
         public int FirstHeartBeat;
 
-        //private static readonly Logger Logger = LogManager.CreateLogger();
-
         public GameSetupMessageAck() : base(Opcodes.GameSetupMessageFinished) { }
 
         public override void Parse(GameBitBuffer buffer)
         {
-            //FirstHeartBeat = buffer.ReadInt(32);
         }
 
         public override void Encode(GameBitBuffer buffer)
         {
-            //buffer.WriteInt(32, FirstHeartBeat);
         }
 
         public override void AsText(StringBuilder b, int pad)

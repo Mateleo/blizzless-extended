@@ -18,18 +18,15 @@ using DiIiS_NA.LoginServer.Toons;
 
 namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 {
-	/// <summary>
-	/// The Altar of Rites ("DarkAlchemy" in the 2.8.0 client). Its 26 seals, three potion powers and last power are
-	/// thirty nodes, unlocked one by one and kept for the account (apart for Hardcore). The client keeps the same tables
-	/// as these, read from its static initialisers (0x1400cd000 to 0x1400d3b40): which nodes lead to which, and what
-	/// the next offering costs, which depends on how many seals are unlocked and not on which one is picked. It shows a
-	/// node as paid when the Heros_Unlocked_Dark_Alchemy_Nodes attribute has its bit.
-	/// </summary>
+	// The Altar of Rites ("DarkAlchemy" in the 2.8.0 client). Its 26 seals, three potion powers and last power are
+	// thirty nodes, unlocked one by one and kept for the account (apart for Hardcore). The client keeps the same tables
+	// as these, read from its static initialisers (0x1400cd000 to 0x1400d3b40): which nodes lead to which, and what
+	// the next offering costs, which depends on how many seals are unlocked and not on which one is picked. It shows a
+	// node as paid when the Heros_Unlocked_Dark_Alchemy_Nodes attribute has its bit.
 	public static class AltarOfRites
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		// The seals, by node. Each one's power is P75_ItemPassive_DarkAlchemyMinor_(node + 1).
 		public const int LongerKillStreaks = 0, LastingPools = 1, NoLevelRequirement = 2, Damage = 3, MissileArmor = 4,
 			MoveSpeed = 5, EliteDamage = 6, GlobeShield = 7, MoreDamage = 8, MoreDeathsBreath = 9, CritResource = 10,
 			MoreCaches = 11, OrbPickup = 12, EliteArmor = 13, MeleeArmor = 14, ElementDamage = 15, EliteDamage2 = 16,
@@ -39,7 +36,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		public const int Seals = 26, Nodes = 30;
 		private const int LastNode = 29;
 
-		/// <summary>A node can be paid for once one of these is unlocked; the last node needs them all.</summary>
 		private static readonly int[][] Neighbours =
 		{
 			new int[0], new[] { 0 }, new[] { 0 }, new[] { 1 }, new[] { 1 }, new[] { 2 }, new[] { 2 }, new[] { 3, 4, 5, 6 },
@@ -49,7 +45,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			new[] { 21, 22 }, Enumerable.Range(1, 28).ToArray()
 		};
 
-		// The client's currency numbers (GameBalance.CurrencyType, and 20/21 that it lacks).
 		private const int BloodShards = 1, Parts = 3, Dust = 4, DeathsBreath = 6, Souls = 7, Keystones = 20, PrimordialAshes = 21;
 
 		private static readonly Dictionary<int, (Func<GameAccount, int> Get, Action<GameAccount, int> Set)> Currencies = new()
@@ -69,8 +64,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			[15] = Inventory.CraftingCurrencies["DemonOrgan_SiegeBreaker_x1"],
 			[16] = Inventory.CraftingCurrencies["DemonOrgan_SkeletonKing_x1"],
 			[Keystones] = (a => a.BigPortalKey, (a, v) => a.BigPortalKey = v)
-			// Primordial Ashes come from salvaging primal items, which this server does not drop: without them the potion
-			// powers and the last node stay locked.
 		};
 
 		private sealed record Offering((int Currency, int Count)[] Currencies, Func<Player, Item, bool>[] Items);
@@ -100,7 +93,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			"Unique_VoodooMask_007_x1", "Unique_Helm_Set_09_x1", "Unique_Helm_Set_16_x1", "Unique_Helm_Set_02_p3", "P68_Unique_Helm_Set_04"
 		};
 
-		// The set dungeon pages of the hero's class, all four.
 		private static readonly Dictionary<ToonClass, string[]> SetDungeonPages = new()
 		{
 			[ToonClass.Barbarian] = new[] { "p4_SetDung_Clue_Barb_Kings", "p4_SetDung_Clue_Barb_Might", "p4_SetDung_Clue_Barb_Raekor", "p4_SetDung_Clue_Barb_Wastes" },
@@ -115,17 +107,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private static Func<Player, Item, bool> ClassPage(int index) => (player, item) =>
 			SetDungeonPages.TryGetValue(player.Toon.Class, out var pages) && item.ItemDefinition.Name.Equals(pages[index], StringComparison.OrdinalIgnoreCase);
 
-		// Whisper of Atonement: the item's name carries its rank.
 		private static bool IsHighWhisper(Player player, Item item) =>
 			item.ItemDefinition.Name.StartsWith("P73_Unique_Gem_", StringComparison.OrdinalIgnoreCase) &&
 			int.TryParse(item.ItemDefinition.Name["P73_Unique_Gem_".Length..], out var rank) && rank >= 125;
 
-		// A weapon augmented at Kanai's Cube (Caldesann's Despair).
 		private static bool IsAugmentedWeapon(Player player, Item item) => Item.IsWeapon(item.ItemType) &&
 			item.Attributes[GameAttributes.Cube_Enchanted_Strength_Item] + item.Attributes[GameAttributes.Cube_Enchanted_Dexterity_Item] +
 			item.Attributes[GameAttributes.Cube_Enchanted_Intelligence_Item] + item.Attributes[GameAttributes.Cube_Enchanted_Vitality_Item] > 0;
 
-		/// <summary>What the next seal costs, by the number of seals unlocked.</summary>
 		private static readonly Offering[] SealCosts =
 		{
 			Cost((Parts, 10)),
@@ -156,13 +145,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			Cost((BloodShards, 1600))
 		};
 
-		/// <summary>What the next potion power costs, by the number of potion powers unlocked; the last node is free.</summary>
 		private static readonly Offering[] PowerCosts = { Cost((PrimordialAshes, 55)), Cost((PrimordialAshes, 110)), Cost((PrimordialAshes, 165)) };
 
 		public static bool Has(Player player, int node) =>
 			(player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes] >> node & 1) != 0;
 
-		/// <summary>The unlocked nodes a hero plays with. The borrowed hero of a Challenge Rift has none.</summary>
 		public static void Load(Player player) =>
 			player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes] = player.PlaysChallengeHero ? 0 : player.Toon.GameAccount.AltarNodes;
 
@@ -179,13 +166,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return node < LastNode ? PowerCosts[BitOperations.PopCount((uint)unlocked >> Seals)] : Cost();
 		}
 
-		/// <summary>
-		/// The altar window's Sacrifice button. Everything is checked before anything is taken; the items come from the
-		/// backpack, the one the player picked in the window first. The client greys the button out on its own.
-		/// </summary>
 		public static void Unlock(Player player, ActivateNodeMessage message)
 		{
-			// The window waits for this answer: the node's bit in it says whether the payment went through.
 			void Answer() => player.InGameClient.SendMessage(new DWordDataMessage((int)Opcodes.AltarNodesMessage)
 				{ Field0 = player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes] });
 			void Refuse(string why)
@@ -231,7 +213,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		private static int PowerOf(int node) => node == 0 ? 488006 : 488010 + node;
 
-		/// <summary>The seals that are plain character attributes. Runs last, after gear, skills and Paragon.</summary>
 		public static void Apply(Player player)
 		{
 			var a = player.Attributes;
@@ -260,17 +241,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			RestorePassability(player);
 		}
 
-		/// <summary>Walking through monsters, also after a skill that granted it for a while ends.</summary>
 		public static void RestorePassability(Player player)
 		{
 			if (Has(player, Passability)) player.Attributes[GameAttributes.Walk_Passability_Power_SNO] = PowerOf(Passability);
 		}
 
-		/// <summary>The seals' general and boss damage.</summary>
 		public static float DamageFactor(Player player, bool boss) => 1f + 0.05f *
 			((Has(player, MoreDamage) ? 1 : 0) + (Has(player, MoreDamage2) ? 1 : 0) + (boss && Has(player, BossDamage) ? 1 : 0));
 
-		/// <summary>What a critical hit returns to the hero's primary resource.</summary>
 		public static float ResourceOnCrit(Player player) => !Has(player, CritResource) ? 0 : player.Toon.Class switch
 		{
 			ToonClass.WitchDoctor => 15,
@@ -280,11 +258,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		private const float PickupRange = 60f;
 
-		/// <summary>
-		/// Adds what the seals pick up from further away than the hero's own reach: rift progress orbs, and, with a pet
-		/// along, Death's Breath. The pet also salvages the common, magic and rare gear that dropped for the hero (what a
-		/// player put down is in nobody's GroundItems).
-		/// </summary>
 		public static void AddDistantPickups(Player player, List<Item> near)
 		{
 			var orbs = Has(player, OrbPickup);
@@ -309,7 +282,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
-		/// <summary>A second bounty cache like the one the hero just earned.</summary>
 		public static void GiveExtraCache(Player player, Item cache)
 		{
 			if (!Has(player, MoreCaches)) return;
@@ -320,7 +292,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			player.Inventory.PickUp(second);
 		}
 
-		/// <summary>Where the altar stands in New Tristram, from the scene of the season that brought it.</summary>
 		public static void Place(MapSystem.World hub)
 		{
 			var scene = hub.Scenes.Values.FirstOrDefault(s => s.SceneSNO.Name.Equals("trOut_Tristram_E09_S15", StringComparison.OrdinalIgnoreCase));

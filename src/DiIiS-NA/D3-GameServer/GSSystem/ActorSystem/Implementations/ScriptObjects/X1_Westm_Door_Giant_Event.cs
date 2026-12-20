@@ -19,16 +19,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
         {
             Field2 = 0;
 
-            //hide skeletons.
             foreach (var skeleton in GetActorsInRegion<Monster>(120))
             {
                 switch (skeleton.SNO)
                 {
-                    case ActorSno._x1_shield_skeleton_westmarch_ghost_a: //x1_Shield_Skeleton_Westmarch_Ghost_A
+                    case ActorSno._x1_shield_skeleton_westmarch_ghost_a:
                         shieldpositions.Add(skeleton.Position);
                         skeleton.Destroy();
                         break;
-                    case ActorSno._x1_skeleton_westmarch_ghost_a: //x1_Skeleton_Westmarch_Ghost_A
+                    case ActorSno._x1_skeleton_westmarch_ghost_a:
                         positions.Add(skeleton.Position);
                         skeleton.Destroy();
                         break;
@@ -46,18 +45,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
                     AnimationSNO = AnimationSetKeys.Open.ID
                 }, this);
             }
-            //
             if (positions.Count == 0)
             {
                 foreach (var skeleton in GetActorsInRegion<Monster>(120))
                 {
                     switch (skeleton.SNO)
                     {
-                        case ActorSno._x1_shield_skeleton_westmarch_ghost_a: //x1_Shield_Skeleton_Westmarch_Ghost_A
+                        case ActorSno._x1_shield_skeleton_westmarch_ghost_a:
                             shieldpositions.Add(skeleton.Position);
                             skeleton.Destroy();
                             break;
-                        case ActorSno._x1_skeleton_westmarch_ghost_a: //x1_Skeleton_Westmarch_Ghost_A
+                        case ActorSno._x1_skeleton_westmarch_ghost_a:
                             positions.Add(skeleton.Position);
                             skeleton.Destroy();
                             break;
@@ -72,7 +70,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
             if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale * Scale && !_collapsed)
             {
                 _collapsed = true;
-                #region Анимация больших ворот
+                #region Giant gate animation
                 PlayAnimation(11, AnimationSno.x1_westm_door_giant_clicky_closing_soul, 1);
                 World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
                 {

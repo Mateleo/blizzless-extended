@@ -51,15 +51,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			AffixGbid = gbid;
 		}
 
-		/// <summary>
-		/// What this affix added to each attribute of its item (attribute ID and parameter), so the Mystic can take
-		/// exactly that off again; rolling the formulas a second time gives other values. Null for an item saved
-		/// before the values were kept.
-		/// </summary>
 		public Dictionary<(int Id, int Param), float> Values;
 
 		static IEnumerable<(int Id, int Param)> Keys(AffixTable definition) => definition.AttributeSpecifier
-			.Where(e => e.AttributeId > 0 && e.AttributeId != 369 // Durability_Max
+			.Where(e => e.AttributeId > 0 && e.AttributeId != 369
 				&& GameAttributes.Attributes[e.AttributeId] is GameAttributeF or GameAttributeI)
 			.Select(e => (e.AttributeId, e.SNOParam)).Distinct();
 
@@ -83,18 +78,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 		}
 
-		/// <summary>The item's values of the attributes <paramref name="definition"/> adds to, before it is applied.</summary>
 		public static Dictionary<(int Id, int Param), float> Snapshot(Item item, AffixTable definition) =>
 			definition == null ? null : Keys(definition).ToDictionary(k => k, k => Get(item, k));
 
-		/// <summary>Records what the affix added since <paramref name="before"/> (see <see cref="Snapshot"/>).</summary>
 		public void Record(Item item, Dictionary<(int Id, int Param), float> before)
 		{
 			if (before == null) return;
 			Values = before.ToDictionary(kv => kv.Key, kv => Get(item, kv.Key) - kv.Value);
 		}
 
-		/// <summary>Takes what the affix added off the item. False when the values aren't known.</summary>
 		public bool RemoveFrom(Item item)
 		{
 			if (Values == null) return false;
@@ -103,7 +95,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return true;
 		}
 
-		/// <summary>"id.param=value;..." per affix, '|' between affixes, in the order of the list; empty for unknown.</summary>
 		public static string SerializeValues(IReadOnlyList<Affix> affixes) => affixes.All(a => a.Values == null) ? null :
 			string.Join("|", affixes.Select(a => a.Values == null ? "" : string.Join(";",
 				a.Values.Select(kv => $"{kv.Key.Id}.{kv.Key.Param}={kv.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}"))));
@@ -112,7 +103,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		{
 			if (string.IsNullOrEmpty(serialized)) return;
 			var parts = serialized.Split('|');
-			if (parts.Length != affixes.Count) return; // not the list they were saved with
+			if (parts.Length != affixes.Count) return;
 			for (int n = 0; n < parts.Length; n++)
 			{
 				if (parts[n].Length == 0) continue;

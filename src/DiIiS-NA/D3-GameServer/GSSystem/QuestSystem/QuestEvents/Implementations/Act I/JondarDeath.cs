@@ -21,17 +21,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 {
 	class JondarDeath : QuestEvent
 	{
-		//ActorID: 0x7A3100DD  
-		//ZombieSkinny_A_LeahInn.acr (2050031837)
-		//ActorSNOId: 0x00031971:ZombieSkinny_A_LeahInn.acr
-
-		//private static readonly Logger Logger = LogManager.CreateLogger();
 
 		public JondarDeath()
 			: base(0)
 		{
 		}
-
 
 		public override void Execute(MapSystem.World world)
 		{
@@ -40,13 +34,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 				foreach (var plr in world.Game.Players.Values)
 					plr.InGameClient.SendMessage(new HirelingNoSwapMessage()
 					{
-						NewClass = 1, //Призвать нельзя!
+						NewClass = 1,
 					});
 			else
 				foreach (var plr in world.Game.Players.Values)
 					plr.InGameClient.SendMessage(new HirelingSwapMessage()
 					{
-						NewClass = 1, //Возможность призвать Храмовника
+						NewClass = 1,
 					});
 
 		}

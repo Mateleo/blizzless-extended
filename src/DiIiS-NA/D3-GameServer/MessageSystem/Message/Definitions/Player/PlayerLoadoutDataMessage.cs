@@ -14,8 +14,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
         public LoadoutItemData[] Equipment = new LoadoutItemData[13];
         public LoadoutPotionData EqippedPotion;
         public LoadoutSkillData[] ActiveSkills = new LoadoutSkillData[6];
-        public int[] /* sno */ SnoTraits = new int[4];
-        public int[] /* gbid */ GbidLegendaryPowers = new int[4]; // 2.8.0 has 4 (808-byte message)
+        public int[]  SnoTraits = new int[4];
+        public int[]  GbidLegendaryPowers = new int[4];
         public string Name;
         public int TabIcon;
 

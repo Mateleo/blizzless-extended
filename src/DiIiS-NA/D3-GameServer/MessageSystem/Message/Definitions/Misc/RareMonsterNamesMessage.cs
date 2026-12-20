@@ -10,19 +10,17 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     public class RareMonsterNamesMessage : GameMessage
     {
         public uint ann;
-        // MaxLength = 2
-        public int /* gbid */[] RareNames;
-        // MaxLength = 8
-        public int /* gbid */[] MonsterAffixes;
+        public int [] RareNames;
+        public int [] MonsterAffixes;
 
         public RareMonsterNamesMessage() : base(Opcodes.RareMonsterNamesMessage) { }
 
         public override void Parse(GameBitBuffer buffer)
         {
             ann = buffer.ReadUInt(32);
-            RareNames = new int /* gbid */[2];
+            RareNames = new int [2];
             for (int i = 0; i < RareNames.Length; i++) RareNames[i] = buffer.ReadInt(32);
-            MonsterAffixes = new int /* gbid */[8];
+            MonsterAffixes = new int [8];
             for (int i = 0; i < MonsterAffixes.Length; i++) MonsterAffixes[i] = buffer.ReadInt(32);
         }
 
@@ -51,7 +49,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

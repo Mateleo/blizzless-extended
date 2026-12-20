@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
     [Message(Opcodes.WorldSyncedDataMessage)]
     public class WorldSyncedDataMessage : GameMessage
     {
-        public uint WorldID; // World's DynamicID
+        public uint WorldID;
         public WorldSyncedData SyncedData;
 
         public WorldSyncedDataMessage() : base(Opcodes.WorldSyncedDataMessage) { }
@@ -40,7 +40,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
             b.Append(' ', pad++);
             b.AppendLine("}");
         }
-
 
     }
 }

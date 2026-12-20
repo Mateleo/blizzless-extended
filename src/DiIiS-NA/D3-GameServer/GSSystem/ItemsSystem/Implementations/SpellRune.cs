@@ -6,13 +6,8 @@ using System.Linq;
 
 namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.Implementations
 {
-	//[HandledType("SpellRune")]
 	public class SpellRune : Item
 	{
-		// type of rune is in Name
-		// Attributes[GameAttribute.Rune_<x>] = <rank>; // on attuned runes ONLY
-		// Attributes[GameAttribute.Rune_Rank] = <in spec>; // on unattuned rune ONLY, inititalized in creation
-		// Attributes[GameAttribute.Rune_Attuned_Power] = 0; // need s to be 0 on unattuned or random value from all powers
 
 		public static readonly Logger Logger = LogManager.CreateLogger();
 
@@ -21,7 +16,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.Implementations
 		{
 			if (!definition.Name.Contains("X"))
 			{
-				// attuned rune, randomize power
 				int classRnd = RandomHelper.Next(0, 5);
 				int PowerSNOId = -1;
 				switch (classRnd)
@@ -48,14 +42,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.Implementations
 						PowerSNOId = SkillsSystem.Skills.Necromancer.AllActiveSkillsList.ElementAt(RandomHelper.Next(0, SkillsSystem.Skills.Necromancer.AllActiveSkillsList.Count));
 						break;
 				}
-				//this.Attributes[GameAttribute.Rune_Attuned_Power] = PowerSNOId;
 			}
 		}
 
-		/// <summary>
-		/// Re-attunes rune to player's class. Used for favoring.
-		/// </summary>
-		/// <param name="toonClass"></param>
 		public void ReAttuneToClass(ToonClass toonClass)
 		{
 			int PowerSNOId = -1;
@@ -83,7 +72,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.Implementations
 					PowerSNOId = SkillsSystem.Skills.Wizard.AllActiveSkillsList.ElementAt(RandomHelper.Next(0, SkillsSystem.Skills.Wizard.AllActiveSkillsList.Count));
 					break;
 			}
-			//this.Attributes[GameAttribute.Rune_Attuned_Power] = PowerSNOId;
 		}
 	}
 }

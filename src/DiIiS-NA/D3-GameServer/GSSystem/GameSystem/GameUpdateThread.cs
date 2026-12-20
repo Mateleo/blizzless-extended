@@ -103,23 +103,22 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 				stopwatch.Stop();
 
-				var compensation = (int)(100 - stopwatch.ElapsedMilliseconds); // the compensation value we need to sleep in order to get consistent 100 ms Game.Update().
+				var compensation = (int)(100 - stopwatch.ElapsedMilliseconds);
 
 				if (stopwatch.ElapsedMilliseconds > 100)
 				{
 					Logger.Trace("Game.Update() took [{0}ms] more than Game.UpdateFrequency [{1}ms].", stopwatch.ElapsedMilliseconds, 100);
 					compensation = (int)(100 - (stopwatch.ElapsedMilliseconds % 100));
 					missedTicks = 6 * (int)(stopwatch.ElapsedMilliseconds / 100);
-					Thread.Sleep(Math.Max(0, compensation)); // sleep until next Update().
+					Thread.Sleep(Math.Max(0, compensation));
 				}
 				else
 				{
 					missedTicks = 0;
-					Thread.Sleep(Math.Max(0, compensation)); // sleep until next Update().
+					Thread.Sleep(Math.Max(0, compensation));
 				}
 			}
 
-			//Thread.EndThreadAffinity();
 		}
 
 		public void AddGame(Game game)

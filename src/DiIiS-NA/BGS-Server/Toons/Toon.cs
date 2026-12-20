@@ -78,18 +78,6 @@ namespace DiIiS_NA.LoginServer.Toons
 		public DBToon DbToon
 		{
 			get;
-			/*
-		{
-			if (LoginServer.Config.Instance.Enabled)
-			{
-				if (this.GameAccount.IsOnline)
-					this.CachedDBToon = DBSessions.SessionGet<DBToon>(this.PersistentID);
-				return this.CachedDBToon;
-			}
-			else
-				return DBSessions.SessionGet<DBToon>(this.PersistentID);
-		}
-		//*/
 			set;
 		}
 
@@ -163,21 +151,21 @@ namespace DiIiS_NA.LoginServer.Toons
 				{
 					var visualItems = new[]
 					{
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(), // Head
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(), // Chest
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(), // Feet
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(), // Hands
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(), // Weapon (1)
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(), // Weapon (2)
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(), // Shoulders
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(), // Legs
+						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
 					};
 					var cosmeticItems = new[]
 					{
-						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic1).Build(), // Wings
-						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic2).Build(), // Flag
-						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic3).Build(), // Pet
-						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic4).Build(), // Frame
+						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic1).Build(),
+						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic2).Build(),
+						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic3).Build(),
+						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic4).Build(),
 					};
 					var visibleEquipment = DBSessions.SessionQueryWhere<DBInventory>(inv =>
 						inv.DBToon.Id == PersistentID && inv.EquipmentSlot > 0 && inv.EquipmentSlot < 15 &&
@@ -188,7 +176,6 @@ namespace DiIiS_NA.LoginServer.Toons
 						var slot = inv.EquipmentSlot;
 						if (!_visualToSlotMapping.ContainsKey(slot))
 							continue;
-						// decode vislual slot from equipment slot
 						slot = _visualToSlotMapping[slot];
 						visualItems[slot] = D3.Hero.VisualItem.CreateBuilder()
 							.SetGbid(inv.TransmogGBID == -1 ? inv.GbId : inv.TransmogGBID)
@@ -210,14 +197,8 @@ namespace DiIiS_NA.LoginServer.Toons
 		public IntPresenceField HighestUnlockedDifficulty => new IntPresenceField(FieldKeyHelper.Program.D3,
 			FieldKeyHelper.OriginatingClass.Hero, 7, 0, Level >= 70 ? 19 : 9);
 
-		/// <summary>
-		/// D3 EntityID encoded id.
-		/// </summary>
 		public D3.OnlineService.EntityId D3EntityId { get; private set; }
 
-		/// <summary>
-		/// True if toon has been recently deleted;
-		/// </summary>
 		public bool Deleted
 		{
 			get => DbToon.Deleted;
@@ -276,9 +257,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// True if toon has been recently archieved to Hall of Fallen;
-		/// </summary>
 		public bool Archieved
 		{
 			get => DbToon.Archieved;
@@ -304,19 +282,12 @@ namespace DiIiS_NA.LoginServer.Toons
 			set { }
 		}
 
-		/// <summary>
-		/// Toon handle struct.
-		/// </summary>
 		public ToonHandleHelper ToonHandle { get; private set; }
 
-		/// <summary>
-		/// Toon's name.
-		/// </summary>
 		public string Name
 		{
 			get =>
-				//return this.IsHardcore ? string.Format("{{c_green}}{0}{{/c}}", this._heroName) : this._heroName;
-				_heroName; //this.IsHardcore ? this.isSeassoned ? string.Format("{{c_yellow}}{0}{{/c}}", this._heroName) : string.Format("{{c_red}}{0}{{/c}}", this._heroName) : this.isSeassoned ? string.Format("{{c_green}}{0}{{/c}}", this._heroName) : this._heroName;
+				_heroName;
 			set
 			{
 				_heroName = value;
@@ -333,18 +304,8 @@ namespace DiIiS_NA.LoginServer.Toons
 
 		private string _heroName = "";
 
-		/*
-		/// <summary>
-		/// Toon's hash-code.
-		/// </summary>
-		public int HashCode { get; set; }
-		*/
-
 		public ulong GameAccountId = 0;
 
-		/// <summary>
-		/// Toon's owner account.
-		/// </summary>
 		public GameAccount GameAccount
 		{
 			get => GameAccountManager.GetAccountByPersistentID(GameAccountId);
@@ -360,9 +321,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Toon's class.
-		/// </summary>
 		private ToonClass _toonClass = ToonClass.Unknown;
 
 		public ToonClass Class
@@ -370,9 +328,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => _toonClass;
 			private set
 			{
-				/*var dbToon = this.DBToon;
-				dbToon.Class = value;
-				DBSessions.SessionUpdate(dbToon);*/ //not needed
 
 				_toonClass = value;
 
@@ -397,7 +352,7 @@ namespace DiIiS_NA.LoginServer.Toons
 						HeroClassField.Value = 0x1D4681B1;
 						break;
 					case ToonClass.Necromancer:
-						HeroClassField.Value = 0x8D4D94ED; //unchecked((int)0x8D4D94ED);
+						HeroClassField.Value = 0x8D4D94ED;
 						break;
 					default:
 						HeroClassField.Value = 0x0;
@@ -406,12 +361,9 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Toon's flags.
-		/// </summary>
 		public ToonFlags Flags
 		{
-			get => _flags; // | ToonFlags.AllUnknowns;
+			get => _flags;
 			set
 			{
 				_flags = value;
@@ -421,20 +373,14 @@ namespace DiIiS_NA.LoginServer.Toons
 					dbToon.Flags = value;
 					DBSessions.SessionUpdate(dbToon);
 				}
-				// | ToonFlags.AllUnknowns;
-				//this.HeroFlagsField.Value = (int)(value | ToonFlags.AllUnknowns);
 			}
 		}
 
 		private ToonFlags _flags;
 
-
 		private byte _cachedLevel = 0;
 		private bool _levelChanged = true;
 
-		/// <summary>
-		/// Toon's level.
-		/// </summary>
 		public byte Level
 		{
 			get
@@ -462,9 +408,6 @@ namespace DiIiS_NA.LoginServer.Toons
 		private int _cachedParagonLevel = 0;
 		public bool ParagonLevelChanged = true;
 
-		/// <summary>
-		/// Toon's Paragon level.
-		/// </summary>
 		public int ParagonLevel
 		{
 			get
@@ -493,9 +436,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Experience to next level
-		/// </summary>
 		public long ExperienceNext
 		{
 			get => (Level >= 70 ? ParagonExperienceNext : DbToon.Experience);
@@ -602,9 +542,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Killed monsters(total for account)
-		/// </summary>
 		public ulong TotalKilled
 		{
 			get => GameAccount.DBGameAccount.TotalKilled;
@@ -619,9 +556,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Killed elites(total for account)
-		/// </summary>
 		public ulong ElitesKilled
 		{
 			get => GameAccount.DBGameAccount.ElitesKilled;
@@ -636,9 +570,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Bounties completed(total for account)
-		/// </summary>
 		public int TotalBounties
 		{
 			get
@@ -671,9 +602,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Nephalem and Greater Rifts completed (total for account)
-		/// </summary>
 		public int TotalRifts
 		{
 			get => IsHardcore ? GameAccount.DBGameAccount.TotalRiftsHardcore : GameAccount.DBGameAccount.TotalRifts;
@@ -691,9 +619,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// KDR kills(seasonal)
-		/// </summary>
 		public int SeasonalKills
 		{
 			get => DbToon.Kills;
@@ -708,9 +633,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Total collected Gold(total for account)
-		/// </summary>
 		public ulong CollectedGold
 		{
 			get => IsHardcore ? GameAccount.DBGameAccount.HardTotalGold : GameAccount.DBGameAccount.TotalGold;
@@ -733,9 +655,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Total collected Gold(season)
-		/// </summary>
 		public int CollectedGoldSeasonal
 		{
 			get => DbToon.GoldGained;
@@ -750,9 +669,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Total time played for toon.
-		/// </summary>
 		public int TimePlayed
 		{
 			get => DbToon.TimePlayed;
@@ -767,21 +683,10 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// Last login time for toon.
-		/// </summary>
 		public uint LoginTime { get; set; }
 
-		/// <summary>
-		/// Database handler for this toon
-		/// </summary>
 		public GameDBSession DbSession { get; set; }
 
-		/// <summary>
-		/// Records the mode (0 campaign, 1 adventure) of the game the hero is in, in its settings; returns whether it
-		/// changed. The client's Resume Game starts the hero in that mode, but the client never saves the mode itself:
-		/// a hero with none resumed in the campaign, at Act V's first quest (its HighestUnlockedAct is 3000).
-		/// </summary>
 		public bool SetLastPlayedMode(uint mode)
 		{
 			lock (DbToon)
@@ -793,9 +698,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// The client's settings for this hero, such as the game mode it was last played in.
-		/// </summary>
 		public D3.Client.ToonSettings Settings
 		{
 			get => DbToon.Settings is { Length: > 0 }
@@ -843,11 +745,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		/// <summary>
-		/// The campaign quest the client shows in Game Settings and resumes a campaign game at. A hero saved by an
-		/// adventure game before that stopped carries the open-world quest (312429), which is no campaign quest: the
-		/// client then printed "!!Missing!! - 312430". Such a save starts the campaign at The Fallen Star.
-		/// </summary>
 		public int CampaignQuest => _allQuests.Contains(DbToon.CurrentQuestId) ? DbToon.CurrentQuestId : 87700;
 		public int CampaignQuestStep => _allQuests.Contains(DbToon.CurrentQuestId) ? DbToon.CurrentQuestStepId : -1;
 
@@ -864,10 +761,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			if (completedQuests.Contains(136656)) return 100;
 			return 0;
 		}
-
-		/// <summary>
-		/// Toon digest.
-		/// </summary>
 
 		public void Rename(string newName)
 		{
@@ -907,11 +800,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			GameAccount.NotifyUpdate();
 		}
 
-		/// <summary>
-		/// A reborn hero starts the season like a new one: everything it carried (equipment, backpack, hireling
-		/// gear) is dropped and the class starter gear is given back. The shared stash belongs to the account
-		/// (no toon) and stays.
-		/// </summary>
 		private void ResetGearForRebirth()
 		{
 			foreach (var item in DBSessions.SessionQueryWhere<DBInventory>(inv => inv.DBToon.Id == PersistentID).ToList())
@@ -925,23 +813,19 @@ namespace DiIiS_NA.LoginServer.Toons
 			{
 				var dbToon = DbToon;
 				if (IsHardcore) dbToon.Flags |= ToonFlags.Hardcore;
-				//var isSeason = Convert.ToUInt16(isSeassoned);
 
 				var digest = D3.Hero.Digest.CreateBuilder().SetVersion(905)
 					.SetHeroId(D3EntityId)
 					.SetHeroName(Name)
 					.SetGbidClass((int)ClassId)
 					.SetLevel(Level)
-					//deprecated //.SetAltLevel(dbToon.ParagonLevel)
-					.SetPlayerFlags((uint)dbToon.Flags) // + isSeason)
+					.SetPlayerFlags((uint)dbToon.Flags)
 					.SetSeasonCreated((uint)SeasonCreated)
 
 					.SetVisualEquipment(HeroVisualEquipmentField.Value)
 					.SetLastPlayedAct(dbToon.CurrentAct)
 					.SetHighestUnlockedAct(3000)
-					//deprecated //.SetLastPlayedDifficulty(dbToon.CurrentDifficulty)
 
-					//deprecated //.SetHighestCompletedDifficulty(0)
 					.SetHighestSoloRiftCompleted((uint)dbToon.HighestSoloRift)
 					.SetLastPlayedQuest(CampaignQuest)
 					.SetLastPlayedQuestStep(CampaignQuestStep)
@@ -961,9 +845,6 @@ namespace DiIiS_NA.LoginServer.Toons
 				}
 				else if (!IsHardcore)
 				{
-					// Every campaign quest is listed as completed so any act can be picked, except the hero's
-					// current quest: the client derives its resume point (Resume Game, ResumeFromSave) from this
-					// history, and with all of it completed a fresh hero resumes at Act V's first quest.
 					foreach (var quest in _allQuests)
 					{
 						if (quest == CampaignQuest) continue;
@@ -999,7 +880,6 @@ namespace DiIiS_NA.LoginServer.Toons
 							.SetSnoQuest(72801))
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
 							.SetSnoQuest(136656))
-						//2 act
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
 							.SetSnoQuest(80322))
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
@@ -1020,7 +900,6 @@ namespace DiIiS_NA.LoginServer.Toons
 							.SetSnoQuest(121792))
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
 							.SetSnoQuest(57339))
-						//3 act
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
 							.SetSnoQuest(93595))
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
@@ -1035,7 +914,6 @@ namespace DiIiS_NA.LoginServer.Toons
 							.SetSnoQuest(101750))
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
 							.SetSnoQuest(101758))
-						//4 act
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
 							.SetSnoQuest(112498))
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
@@ -1044,7 +922,6 @@ namespace DiIiS_NA.LoginServer.Toons
 							.SetSnoQuest(114795))
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
 							.SetSnoQuest(114901))
-						//5 act
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
 							.SetSnoQuest(251355))
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
@@ -1065,10 +942,8 @@ namespace DiIiS_NA.LoginServer.Toons
 #else
 										foreach (var inv in dbQuests)
 										{
-											// load quests
 											var quest = D3.Hero.QuestHistoryEntry.CreateBuilder()
 													.SetSnoQuest(inv.QuestId);
-													//deprecated //.SetDifficulty(inv.Difficulty);
 												if (inv.isCompleted != true)
 													quest.SetHighestPlayedQuestStep(inv.QuestStep);
 											digest.AddQuestHistory(quest);
@@ -1085,10 +960,6 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
-		//*/
-		/// <summary>
-		/// Hero Profile.
-		/// </summary>
 		public D3.Profile.HeroProfile Profile
 		{
 			get
@@ -1096,7 +967,6 @@ namespace DiIiS_NA.LoginServer.Toons
 				var itemList = D3.Items.ItemList.CreateBuilder();
 				var heroInventoryItems =
 					DBSessions.SessionQueryWhere<DBInventory>(dbi => dbi.DBToon.Id == PersistentID).ToImmutableArray();
-				//*
 				foreach (var invItem in heroInventoryItems)
 				{
 					if (invItem.EquipmentSlot is 0 or 15) continue;
@@ -1124,7 +994,6 @@ namespace DiIiS_NA.LoginServer.Toons
 						generator.SetRareItemName(D3.Items.RareItemName.ParseFrom(invItem.RareItemName));
 					List<string> affixes = invItem.Affixes.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
 						.ToList();
-					//if (affixes.Count() > 3 ) generator.SetFlags(10633);
 					generator.SetItemQualityLevel(invItem.Quality);
 					foreach (string affix in affixes)
 					{
@@ -1182,21 +1051,15 @@ namespace DiIiS_NA.LoginServer.Toons
 					itemList.AddItems(item.Build());
 				}
 
-				//*/
 				var dbToon = DbToon;
-				// "str;dex;int;vit;armor;damage[;toughness;recovery]", written by Player.SaveStats; older rows lack the last two.
 				string[] stats = (dbToon.Stats ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
 				float Stat(int i) => i < stats.Length && float.TryParse(stats[i], System.Globalization.NumberStyles.Float,
 					System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0f;
 				var profile = D3.Profile.HeroProfile.CreateBuilder()
 					.SetHardcore(IsHardcore)
-					//deprecated //.SetLife(0)
 					.SetHeroId(D3EntityId)
-					//deprecated //.SetHighestDifficulty(0)
 					.SetHighestLevel(dbToon.Level)
-					//.SetMonstersKilled(111)
-					//.SetGoldCollected(999)
-					.SetToughness(MathF.Round(Stat(6))) // the profile truncates, the sheet rounds
+					.SetToughness(MathF.Round(Stat(6)))
 					.SetMonstersKilled((ulong)Math.Max(0, dbToon.Kills))
 					.SetElitesKilled((ulong)Math.Max(0, dbToon.ElitesKilled))
 					.SetHealing(MathF.Round(Stat(7)))
@@ -1205,14 +1068,7 @@ namespace DiIiS_NA.LoginServer.Toons
 					.SetDexterity((uint)Stat(1))
 					.SetIntelligence((uint)Stat(2))
 					.SetVitality((uint)Stat(3))
-					//deprecated //.SetArmor((uint)Stat(4))
 					.SetDps(Stat(5))
-					//.SetResistArcane(106)
-					//.SetResistFire(107)
-					//.SetResistLightning(108)
-					//.SetResistPoison(109)
-					//.SetResistCold(110)
-					//.SetResistPoison(111)
 					.SetEquipment(itemList);
 				if (Dead)
 				{
@@ -1292,7 +1148,6 @@ namespace DiIiS_NA.LoginServer.Toons
 				_ => 0x0
 			};
 
-		// Used for Conversations
 		public int VoiceClassId =>
 			Class switch
 			{
@@ -1392,16 +1247,6 @@ namespace DiIiS_NA.LoginServer.Toons
 
 		#region Notifications
 
-		//hero class generated
-		//D3,Hero,1,0 -> D3.Hero.GbidClass: Hero Class
-		//D3,Hero,2,0 -> D3.Hero.Level: Hero's current level
-		//D3,Hero,3,0 -> D3.Hero.VisualEquipment: VisualEquipment
-		//D3,Hero,4,0 -> D3.Hero.PlayerFlags: Hero's flags
-		//D3,Hero,5,0 -> ?D3.Hero.NameText: Hero's Name
-		//D3,Hero,6,0 -> Int64 - HighestUnlockedAct
-		//D3,Hero,7,0 -> Int64 - HighestUnlockedDifficulty
-		//D3,Hero,8,0 -> Int64 - ParagonLevel
-
 		public override List<bgs.protocol.presence.v1.FieldOperation> GetSubscriptionNotifications()
 		{
 			return new List<bgs.protocol.presence.v1.FieldOperation>
@@ -1441,15 +1286,14 @@ namespace DiIiS_NA.LoginServer.Toons
 
 	#region Definitions and Enums
 
-	//Order is important as actor voices and saved data is based on enum index
-	public enum ToonClass // : uint
+	public enum ToonClass
 	{
-		Barbarian, // = 0x4FB91EE2,
-		Monk, //= 0x3DAC15,
-		DemonHunter, // = 0xC88B9649,
-		WitchDoctor, // = 0x343C22A,
-		Wizard, // = 0x1D4681B1
-		Crusader, // = 0xBE27DC19
+		Barbarian,
+		Monk,
+		DemonHunter,
+		WitchDoctor,
+		Wizard,
+		Crusader,
 		Necromancer,
 		Unknown
 	}
@@ -1463,8 +1307,6 @@ namespace DiIiS_NA.LoginServer.Toons
 		Fallen = 0x08,
 		NeedRename = 0x20000000,
 
-		// TODO: These two need to be figured out still.. /plash
-		//Unknown1 = 0x20,
 		Unknown2 = 0x40,
 		Unknown3 = 0x80000,
 		Unknown4 = 0x2000000,

@@ -24,7 +24,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
             {
                 Field1.Parse(buffer);
             }
-            
+
         }
 
         public override void Encode(GameBitBuffer buffer)
@@ -41,7 +41,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
             b.Append(' ', pad++);
             b.AppendLine("{");
             b.Append(' ', pad); b.AppendLine("Field0: \"" + Field0 + "\"");
-            //Field1.AsText(b, pad);
             b.Append(' ', --pad);
             b.AppendLine("}");
         }

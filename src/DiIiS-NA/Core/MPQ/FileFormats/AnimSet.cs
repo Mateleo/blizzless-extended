@@ -37,7 +37,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public TagMap TagMapAnimDefault { get; private set; }
         public TagMap[] AnimSetTagMaps;
 
-
         private Dictionary<int, AnimationSno> _animations;
         public Dictionary<int, AnimationSno> Animations
         {
@@ -51,7 +50,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         {
             var defaultAnimations = TagMapAnimDefault.TagMapEntries.ToDictionary(x => x.TagID, x => (AnimationSno)x.Int);
 
-            //not sure how better to do this, cant load parents anims on init as they may not be loaded first. - DarkLotus
             if (SNOParentAnimSet != -1)
             {
                 var ani = (AnimSet)MPQStorage.Data.Assets[SNOGroup.AnimSet][SNOParentAnimSet].Data;

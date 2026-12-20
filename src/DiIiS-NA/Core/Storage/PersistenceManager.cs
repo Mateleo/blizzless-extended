@@ -7,13 +7,6 @@ using System.Linq;
 
 namespace DiIiS_NA.Core.Storage
 {
-	/// <summary>
-	/// This attribute is used to tag properties that are persisted by the persistance manager.
-	/// The class is mapped to a table with the same name as the class, and by default, each property is
-	/// mapped to a column with the same name as the property (property, not the type of the property...)
-	/// unless you override it by setting another name. To save and load arrays, you also have to define how
-	/// many elements the array has.
-	/// 
 	public class PersistentPropertyAttribute : Attribute
 	{
 		public string Name { get; private set; }
@@ -24,10 +17,6 @@ namespace DiIiS_NA.Core.Storage
 		public PersistentPropertyAttribute(string name, int count) { Name = name; Count = count; }
 	}
 
-
-	/// <summary>
-	/// Loading classes from and saving classes to the mpq mirror database
-	/// </summary>
 	public class PersistenceManager
 	{
 		private class PersistentProperty
@@ -42,7 +31,6 @@ namespace DiIiS_NA.Core.Storage
 					}
 				}
 			}
-
 
 			private string hierarchy;
 			private Type parent;
@@ -159,15 +147,8 @@ namespace DiIiS_NA.Core.Storage
 			return GetExistingTables().Contains(name);
 		}
 
-
 		#region Loading
 
-		/// <summary>
-		/// Loads a persistent object from the database
-		/// </summary>
-		/// <param name="type">Type of the persisted object</param>
-		/// <param name="id">Id of the persisted object</param>
-		/// <returns></returns>
 		public static object Load(Type type, string id)
 		{
 			var instance = Activator.CreateInstance(type);
@@ -175,15 +156,8 @@ namespace DiIiS_NA.Core.Storage
 			return instance;
 		}
 
-		/// <summary>
-		/// Loads data from the database into an already existing object. This is mainly for mpq filetypes that are still loaded
-		/// from mpq but have some of their properties 'zeroed out' which are now loaded from the database
-		/// </summary>
-		/// <param name="o">Object with tagged properties that are to be loaded from database</param>
-		/// <param name="id">The id of the corresponding entry in the database</param>
 		public static void LoadPartial(object o, string id)
 		{
-			// load the entry and begin reading
 			if (tableExists(o.GetType().Name))
 			{
 				lock (_dbLock)
@@ -200,25 +174,14 @@ namespace DiIiS_NA.Core.Storage
 			}
 		}
 
-		// statement used to query all list entries for a given property
-		// TODO first projection, then join... not the other way around
 		private static string genericListsql = "SELECT * FROM {0} JOIN {1} ON {0}.{1}Id = {1}.Id WHERE {2}Id = {3}";
 
-		/// <summary>
-		/// Loads properties of an object from the passed reader. For inlined properties, the parent reader is passed
-		/// </summary>
-		/// <param name="o">Object to be filled with data</param>
-		/// <param name="parent">Parent type that has the id for inlined classes</param>
-		/// <param name="reader">Reader from which to take the data</param>
-		/// <param name="embeddedPrefix">Prefix for 'inlined' properties (complex types)</param>
 		private static void Load(object o, Type parent, SqliteDataReader reader, string embeddedPrefix = "")
 		{
 			foreach (var property in PersistentProperty.GetPersistentProperties(o.GetType(), embeddedPrefix, parent))
 			{
-				//if (!reader.Read()) continue;
 				string entryId = reader["Id"].ToString();
 
-				// Load generic lists by finding the mn-mapping table and loading every entry recursivly
 				if (property.IsGenericList)
 				{
 					using (var cmd = new SqliteCommand(String.Format(genericListsql, property.RelationTableName, property.ListType.Name, parent == null ? o.GetType().Name : parent.Name, entryId), DBManager.MPQMirror))
@@ -241,7 +204,6 @@ namespace DiIiS_NA.Core.Storage
 					continue;
 				}
 
-				// Load generic dictionaires by finding the mn-mapping table and loading every entry recursivly
 				if (property.IsGenericDictionary)
 				{
 					using (var cmd = new SqliteCommand(String.Format(genericListsql, property.RelationTableName, property.ListType.Name, parent == null ? o.GetType().Name : parent.Name, entryId), DBManager.MPQMirror))
@@ -264,10 +226,8 @@ namespace DiIiS_NA.Core.Storage
 					continue;
 				}
 
-				// load scalar types
 				if (property.Type.Namespace == "System")
 				{
-					// load array of scalar types. The column name of the i-th array entry is "columnName_i"
 					if (property.Type.IsArray)
 					{
 						if (property.ArrayCount == -1)
@@ -293,14 +253,12 @@ namespace DiIiS_NA.Core.Storage
 					continue;
 				}
 
-				// load enums
 				if (property.Type.IsEnum)
 				{
 					property.Property.SetValue(o, Enum.Parse(property.Type, reader[property.ColumnName].ToString(), true), null);
 					continue;
 				}
 
-				// if its none of the earlier types, its a inlined class. class properties
 				if (Convert.ToBoolean(reader[property.ColumnName + "_"]))
 				{
 					var embedded = Activator.CreateInstance(property.Type);
@@ -316,12 +274,10 @@ namespace DiIiS_NA.Core.Storage
 
 		private static void CreateTableForType(Type type, Type parent, Dictionary<string, Type> values, string embeddedPrefix = "")
 		{
-			// Save all scalar and inline types first, so we have the new entry id for our mn-table later
 			foreach (var property in PersistentProperty.GetPersistentProperties(type, embeddedPrefix, parent))
 			{
 				if (property.IsSimpleType)
 				{
-					// save array of basic types
 					if (property.Type.IsArray && property.ArrayCount != -1)
 					{
 						for (int i = 0; i < property.ArrayCount; i++)
@@ -365,7 +321,6 @@ namespace DiIiS_NA.Core.Storage
 				CreateTableForType(property.Type, parent == null ? type : parent, values, property.ColumnName + "_");
 			}
 
-			// Only create tables for parent classes
 			if (parent == null && !tableExists(type.Name))
 			{
 				if (type.Namespace == "System")
@@ -392,11 +347,6 @@ namespace DiIiS_NA.Core.Storage
 
 		#region Saving
 
-		/// <summary>
-		/// Saves an object in the database. Use this for objects that are read from mpq
-		/// </summary>
-		/// <param name="o">Object to save</param>
-		/// <param name="id">Id of the object</param>
 		public static void SavePartial(object o, string id)
 		{
 			if (!tableExists(o.GetType().Name))
@@ -407,13 +357,6 @@ namespace DiIiS_NA.Core.Storage
 			Save(o, id, new Dictionary<string, string>());
 		}
 
-		/// <summary>
-		/// Saves an asset in the database and creates an entry in the db table of contents. Use
-		/// this for assets completly load from the database.
-		/// </summary>
-		/// <param name="o">Object to save</param>
-		/// <param name="name">Descriptive name of the asset</param>
-		/// <param name="id">Id to identify the object with or null to create a new id</param>
 		public static void Save(object o, string name, string id = null)
 		{
 			if (!tableExists(o.GetType().Name))
@@ -436,24 +379,13 @@ namespace DiIiS_NA.Core.Storage
 			return id;
 		}
 
-		/// <summary>
-		/// Save object with all inlined classes to table
-		/// </summary>
-		/// <param name="o">Object to save</param>
-		/// <param name="parent">Parent type (Type of outmost, not inlined object)</param>
-		/// <param name="id">Id to use to save or null to create a new</param>
-		/// <param name="values">Dictionary in wich inlined classes write their property values</param>
-		/// <param name="embeddedPrefix">Prefix to use in inlined classes so all inlined properties have unique column names</param>
-		/// <returns>Id used to save the object</returns>
 		private static string SaveBasic(object o, Type parent, string id, Dictionary<string, string> values, string embeddedPrefix = "")
 		{
 			if (o == null) return "";
 
-			// save scalar types
 			if (o.GetType().Namespace != "System" && !o.GetType().IsEnum)
 			{
 
-				// Save all scalar and inline types first, so we have the new entry id for our mn-table later
 				foreach (var property in PersistentProperty.GetPersistentProperties(o.GetType(), embeddedPrefix, parent))
 				{
 					if (property.IsSimpleType)
@@ -478,7 +410,6 @@ namespace DiIiS_NA.Core.Storage
 						}
 					}
 
-					// save complex object as inlined class
 					if (property.IsInlinedType)
 					{
 						values.Add(property.ColumnName + "_", "'" + (property.Property.GetValue(o, null) != null).ToString() + "'");
@@ -492,7 +423,6 @@ namespace DiIiS_NA.Core.Storage
 				values.Add("Value", o.ToString());
 			}
 
-			// No parent means this class is not inlined. Add a new entry with all saved values in the class table
 			if (parent == null)
 			{
 
@@ -518,18 +448,10 @@ namespace DiIiS_NA.Core.Storage
 			return id;
 		}
 
-		/// <summary>
-		/// Saves all generic lists and dictionaries of the object and all inlined classes. The object already has to have an id!
-		/// </summary>
-		/// <param name="o">Object of which to save lists and dictionaries</param>
-		/// <param name="parent">Parent (not inlined) Type</param>
-		/// <param name="id">Id of the object</param>
-		/// <param name="embeddedPrefix">Prefix used to create unique mn table names for all inlined lists and dictionaries</param>
 		private static void SaveEnumerations(object o, Type parent, string id, string embeddedPrefix = "")
 		{
 			if (o == null) return;
 
-			// Save all scalar and inline types first, so we have the new entry id for our mn-table later
 			foreach (var property in PersistentProperty.GetPersistentProperties(o.GetType(), embeddedPrefix, parent))
 			{
 				if (property.IsInlinedType)

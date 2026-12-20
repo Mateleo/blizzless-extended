@@ -5,7 +5,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
     [Message(Opcodes.JewelUpgradeMessage, Consumers.Player)]
     public class JewelUpgradeMessage : GameMessage
     {
-        public uint ActorID; // Actor's DynamicID
+        public uint ActorID;
 
         public JewelUpgradeMessage() : base(Opcodes.JewelUpgradeMessage) { }
 

@@ -5,7 +5,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-	[HandledSNO(ActorSno._cain)] //Cain
+	[HandledSNO(ActorSno._cain)]
 	public class Cain : InteractiveNPC
 	{
 		public Cain(World world, ActorSno sno, TagMap tags)

@@ -44,7 +44,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem
             }
         }
 
-
         public static IService GetByID(uint serviceID)
         {
             return (from pair in ProvidedServices let serviceInfo = pair.Value where serviceInfo.ServiceID == serviceID select Services[pair.Key]).FirstOrDefault();

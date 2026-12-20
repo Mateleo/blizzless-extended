@@ -9,15 +9,10 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// A rift finished by a party: the guardian spawns beside the party members in the rift (also when the party
-/// leader waits in town), and a two-player Greater Rift ends with one Urshi and one way out, without errors.
-/// </summary>
 internal static class RiftPartyChecks
 {
     internal static readonly FieldInfo UpdateLock = typeof(Game).GetField("_updateLock", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
-    /// <summary>Kill monsters of the world under the game's update lock, as the game loop would see a kill.</summary>
     internal static void KillUntil(Session s, World world, Func<bool> done, Func<Monster, bool> which)
     {
         for (var round = 0; round < 3000 && !done(); round++)
@@ -52,7 +47,6 @@ internal static class RiftPartyChecks
     {
         var ok = true;
 
-        // Normal rift: only the second party member goes in; the leader (player index 0) stays in town.
         using (var s = new Session(o, HostSetup.EnsureToons(o, 2, $"rp{Guid.NewGuid():N}"), act: 3000))
         {
             s.JoinAll(TimeSpan.FromSeconds(90));
@@ -64,7 +58,6 @@ internal static class RiftPartyChecks
                 return false;
             var rift = member.Player.World;
             var errors = BotLogTarget.ErrorCount;
-            // Kills on the second floor count too (its scenes are another level area of the rift)
             var second = s.Game.GetWorld(s.Game.WorldOfPortalNephalemSec);
             void MoveTo(World w)
             {
@@ -83,7 +76,6 @@ internal static class RiftPartyChecks
             KillUntil(s, rift, () => s.Game.ActiveNephalemKilledMobs, m => !m.Attributes[GameAttributes.Is_Loot_Run_Boss]);
             if (!s.Game.ActiveNephalemKilledMobs)
             {
-                // the first floor wasn't enough: on to the second, as a player would
                 Log.Info($"   floor 1 cleared at progress {s.Game.ActiveNephalemProgress}; on to floor 2");
                 var floor2 = second;
                 MoveTo(floor2);
@@ -105,7 +97,6 @@ internal static class RiftPartyChecks
 
                 ok &= Scenarios.Expect(s.WaitUntil(() => s.Bots.All(b => b.Toon.GameAccount.BigPortalKey == 1), TimeSpan.FromSeconds(4)),
                     "the normal guardian grants each level 70 hero a keystone");
-                // Orek's closing words reward every party member with the gold and experience the rift screen shows.
                 var wallets = s.Bots.Select(b => (b.Player.Inventory.GetGoldAmount(), b.Player.Level, b.Player.ExperienceNext)).ToArray();
                 lock (UpdateLock.GetValue(s.Game)!) leader.Player.Conversations.StartConversation(340878);
                 ok &= Scenarios.Expect(s.WaitUntil(() => !s.Game.ActiveNephalemPortal && !s.Game.ActiveNephalemTimer, TimeSpan.FromSeconds(60)),
@@ -119,11 +110,10 @@ internal static class RiftPartyChecks
                         $"normal rift: bot{i} got its reward (gold +{gold}, experience {(xp ? "granted" : "missing")})");
                 }
             }
-            var normalErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray(); // slow ticks are not errors
+            var normalErrors = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
             ok &= Scenarios.Expect(normalErrors.Length == 0, $"normal rift: no errors ({string.Join(" | ", normalErrors.Take(3))})");
         }
 
-        // Greater Rift, both party members inside.
         using (var s = new Session(o, HostSetup.EnsureToons(o, 2, $"gr{Guid.NewGuid():N}"), act: 3000))
         {
             s.JoinAll(TimeSpan.FromSeconds(90));

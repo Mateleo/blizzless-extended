@@ -9,8 +9,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     [Message(Opcodes.ACDInventoryUpdateActorSNO)]
     public class ACDInventoryUpdateActorSNO : GameMessage
     {
-        public uint ItemID; // The item's DynamicID
-        public int /* sno */ ItemSNO;
+        public uint ItemID;
+        public int  ItemSNO;
 
         public ACDInventoryUpdateActorSNO() : base(Opcodes.ACDInventoryUpdateActorSNO) { }
 
@@ -37,7 +37,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

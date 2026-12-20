@@ -13,9 +13,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map
         public int HashedName;
         public WorldPlace Place;
         public int ImageInfo;
-        public int /* sno */ snoStringList;
-        public int /* sno */ snoKnownActorOverride;
-        public int /* sno */ snoQuestSource;
+        public int  snoStringList;
+        public int  snoKnownActorOverride;
+        public int  snoQuestSource;
         public int Label;
         public float MaxDislpayRangeSq;
         public float MinDislpayRangeSq;

@@ -34,17 +34,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			if (Attributes[GameAttributes.Disabled]) return;
 
-			int chance = World.Game.IsHardcore ? 99 : 25; //S4 special
-			/*
-			if (!player.Inventory.HasItem(-110888638) || (!this.World.Game.IsHardcore && !player.Inventory.HasGold(250000)))
+			int chance = World.Game.IsHardcore ? 99 : 25;
 			{
-				player.InGameClient.SendMessage(new BroadcastTextMessage() { Field0 = string.Format("You don't have a Chain Key {0}to open that chest!", (this.World.Game.IsHardcore ? "" : "and/or 250k gold ")) });
-				return;
-			}
-			else
-			//*/
-			{
-				//player.InGameClient.SendMessage(new BroadcastTextMessage() { Field0 = string.Format("Legendary Chest has been opened. 1 Chain Key {0}consumed.", (this.World.Game.IsHardcore ? "" : "and 250k gold ")) });
 
 				player.Inventory.GetBag().GrabSomeItems(-110888638, 1);
 				if (!World.Game.IsHardcore)

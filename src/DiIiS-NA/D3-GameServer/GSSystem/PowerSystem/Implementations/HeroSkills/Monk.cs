@@ -17,7 +17,6 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	//Complete
 	#region DeadlyReach
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritGenerator.DeadlyReach)]
 	public class MonkDeadlyReach : ComboSkill
@@ -28,7 +27,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (Target != null)
 				{
-					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)     //Max distance handled by client
+					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)
 						if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 						{
 							var dashBuff = new EpiphanyDashMoverBuff(MovementHelpers.GetCorrectPosition(User.Position, TargetPosition, User.World));
@@ -69,10 +68,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			bool hitAnything = false;
 			AttackPayload attack = new AttackPayload(this);
-			if (Rune_C > 0 && ComboIndex == 2)      //Scattered blows
+			if (Rune_C > 0 && ComboIndex == 2)
 			{
 				attack.Targets = GetEnemiesInRadius(User.Position, 10f, (int)ScriptFormula(8));
-				//User.PlayEffectGroup(141288);
 			}
 			else
 				attack.Targets = GetEnemiesInArcDirection(User.Position, TargetPosition, reachRadius, reachDegrees);
@@ -85,7 +83,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (!HasBuff<KnockbackBuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new KnockbackBuff(10f));
 
-				if (Rune_D > 0 && hitPayload.IsCriticalHit)         //Strike from Beyond
+				if (Rune_D > 0 && hitPayload.IsCriticalHit)
 					GeneratePrimaryResource(ScriptFormula(7));
 			};
 			attack.Apply();
@@ -96,15 +94,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (HasBuff<BreathOfHeaven.HeavensSpiritBuff>(User))
 					GeneratePrimaryResource(User.World.BuffManager.GetFirstBuff<BreathOfHeaven.HeavensSpiritBuff>(User).SpiritAmount);
 
-				if (Rune_A > 0 && ComboIndex == 2)      //Foresight
+				if (Rune_A > 0 && ComboIndex == 2)
 					if (!HasBuff<ReachForesightBuff>(User))
 						AddBuff(User, new ReachForesightBuff());
 
-				if (Rune_E > 0 && ComboIndex == 2)      //Keen Eye
+				if (Rune_E > 0 && ComboIndex == 2)
 					if (!HasBuff<ReachArmorBuff>(User))
 						AddBuff(User, new ReachArmorBuff());
 
-				if ((User as Player).SkillSet.HasPassive(218415)) //CombinationStrike (Monk)
+				if ((User as Player).SkillSet.HasPassive(218415))
 					if (!HasBuff<CombinationDeadlyReachBuff>(User))
 						AddBuff(User, new CombinationDeadlyReachBuff());
 
@@ -187,7 +185,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region FistsOfThunder
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritGenerator.FistsOfThunder)]
 	public class MonkFistsOfThunder : ComboSkill
@@ -196,11 +193,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (Target != null)
 			{
-				
-				if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)// && PowerMath.Distance2D(User.Position, Target.Position) < 30f)         //max distance handled by client
+
+				if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)
 					if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 					{
-						//User.Teleport(TargetPosition);
 						User.Position = TargetPosition;
 						float facingAngle = MovementHelpers.GetFacingAngle(User, Target);
 
@@ -209,35 +205,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						_mover.Move(Target.Position, 3.5f, new ACDTranslateNormalMessage
 						{
 							SnapFacing = true,
-							MoveFlags = 0x9206, // alt: 0x920e, not sure what this param is for.
-												//AnimationTag = 69808, // dashing strike attack animation
+							MoveFlags = 0x9206,
 							AnimationTag = 69810,
-							WalkInPlaceTicks = 6, // ticks to wait before playing attack animation
+							WalkInPlaceTicks = 6,
 						});
-						/*
-						(User as Player).InGameClient.SendMessage(new ACDTranslateSnappedMessage()
-						{
-							ActorId = (int)User.DynamicID(User as Player),
-							Position = User.Position,
-							Angle = facingAngle,
-							Field3 = true,
-							Field4 = 2304,
-							CameraSmoothingTime = 3000,
-							Field6 = 0xD3C
-
-						});
-						(User as Player).InGameClient.SendMessage(new ACDTranslateSyncMessage()
-						{
-							ActorId = User.DynamicID(User as Player),
-							Position = User.Position,
-							Snap = true,
-							Field3 = 0x15DB
-						});
-						//*/
-						//User.PlayEffectGroup(170232);
 						yield return (WaitSeconds(0.5f));
 					}
-				
+
 			}
 
 			if (ComboIndex == 0 || ComboIndex == 1)
@@ -251,16 +225,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (HasBuff<BreathOfHeaven.HeavensSpiritBuff>(User))
 						GeneratePrimaryResource(User.World.BuffManager.GetFirstBuff<BreathOfHeaven.HeavensSpiritBuff>(User).SpiritAmount);
 
-					if (Rune_A > 0)     //Thunderclap
+					if (Rune_A > 0)
 						WeaponDamage(GetEnemiesInRadius(hitPayload.Target.Position, ScriptFormula(6)), ScriptFormula(7), DamageType.Lightning);
 
-					if (Rune_C > 0 && !HasBuff<StaticChargeDebuff>(hitPayload.Target))      //Static Charge
+					if (Rune_C > 0 && !HasBuff<StaticChargeDebuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new StaticChargeDebuff(ScriptFormula(15), WaitSeconds(ScriptFormula(14))));
 
-					if (Rune_D > 0 && hitPayload.IsCriticalHit)     //Quickening
+					if (Rune_D > 0 && hitPayload.IsCriticalHit)
 						GeneratePrimaryResource(ScriptFormula(16));
 
-					if (Rune_E > 0)     //Lightning Flash
+					if (Rune_E > 0)
 						AddBuff(User, new TFists_LightningBuff());
 				};
 				attack.Apply();
@@ -279,13 +253,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				attack.OnHit = hitPayload =>
 				{
 					hitAnything = true;
-					if (Rune_A > 0)     //Thunderclap
+					if (Rune_A > 0)
 						Knockback(hitPayload.Target, ScriptFormula(21));
 
-					if (Rune_C > 0 && !HasBuff<StaticChargeDebuff>(hitPayload.Target))      //Static Charge
+					if (Rune_C > 0 && !HasBuff<StaticChargeDebuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new StaticChargeDebuff(ScriptFormula(15), WaitSeconds(ScriptFormula(14))));
 
-					if (Rune_D > 0 && hitPayload.IsCriticalHit)     //Quickening
+					if (Rune_D > 0 && hitPayload.IsCriticalHit)
 						GeneratePrimaryResource(ScriptFormula(16));
 				};
 				attack.Apply();
@@ -296,7 +270,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (HasBuff<BreathOfHeaven.HeavensSpiritBuff>(User))
 						GeneratePrimaryResource(User.World.BuffManager.GetFirstBuff<BreathOfHeaven.HeavensSpiritBuff>(User).SpiritAmount);
 
-					if (Rune_B > 0)         //Bounding Light
+					if (Rune_B > 0)
 					{
 						Actor lastTarget = User;
 						for (int i = 0; i < 3; i++)
@@ -315,10 +289,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						}
 					}
 
-					if (Rune_E > 0)     //Lightning Flash
+					if (Rune_E > 0)
 						AddBuff(User, new TFists_LightningBuff());
 
-					if ((User as Player).SkillSet.HasPassive(218415)) //CombinationStrike (Monk)
+					if ((User as Player).SkillSet.HasPassive(218415))
 						if (!HasBuff<CombinationFistsOfThunderBuff>(User))
 							AddBuff(User, new CombinationFistsOfThunderBuff());
 
@@ -431,7 +405,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region SevenSidedStrike
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.SevenSidedStrike)]
 	public class MonkSevenSidedStrike : Skill
@@ -447,7 +420,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			var groundEffect = SpawnProxy(TargetPosition, WaitSeconds(5f));
 			groundEffect.PlayEffectGroup(145041);
 
-			if (Rune_A > 0)     //Sudden Assault
+			if (Rune_A > 0)
 				if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 				{
 					User.PlayEffectGroup(170232);
@@ -467,15 +440,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield return WaitSeconds(0.1f);
 				WeaponDamage(target, ScriptFormula(0), Rune_A > 0 ? DamageType.Lightning : (Rune_E > 0 ? DamageType.Holy : DamageType.Physical));
 
-				if (Rune_C > 0 && Rand.NextDouble() < 0.5f)     //Pandemonium
+				if (Rune_C > 0 && Rand.NextDouble() < 0.5f)
 					if (!HasBuff<DebuffStunned>(target))
 						AddBuff(target, new DebuffStunned(WaitSeconds(ScriptFormula(8))));
 
-				if (Rune_E > 0)     //Fulminating Onslaught
+				if (Rune_E > 0)
 				{
 					target.PlayEffectGroup(99098);
 					var splashTargets = GetEnemiesInRadius(target.Position, 7f);
-					splashTargets.Actors.Remove(target); // don't hit target with splash
+					splashTargets.Actors.Remove(target);
 					WeaponDamage(splashTargets, ScriptFormula(0), DamageType.Holy);
 				}
 			}
@@ -489,7 +462,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region CripplingWave
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritGenerator.CripplingWave)]
 	public class MonkCripplingWave : ComboSkill
@@ -500,7 +472,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (Target != null)
 				{
-					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)     //Max distance handled by client
+					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)
 						if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 						{
 							var dashBuff = new EpiphanyDashMoverBuff(MovementHelpers.GetCorrectPosition(User.Position, TargetPosition, User.World));
@@ -539,10 +511,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				attack.Targets = GetEnemiesInArcDirection(User.Position, TargetPosition, ScriptFormula(5), ScriptFormula(6));
 			else
 				attack.Targets = GetEnemiesInRadius(User.Position, ScriptFormula(8));
-			//dmg all enemies around you, why is there Angle SF(9) - EDIT: oh because it adds them together 180+180=360
-
-			//if (Rune_B > 0 && ComboIndex == 2)
-			//User.PlayEffectGroup(147928);
 
 			attack.AddWeaponDamage(ScriptFormula(0), Rune_A > 0 ? DamageType.Fire : (Rune_B > 0 ? DamageType.Cold : DamageType.Physical));
 			attack.OnHit = hitPayload =>
@@ -552,14 +520,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (!HasBuff<DazeDebuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new DazeDebuff(ScriptFormula(4), WaitSeconds(ScriptFormula(3))));
 
-				if (Rune_C > 0)     //Concussion
+				if (Rune_C > 0)
 					if (!HasBuff<DamageReduceDebuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new DamageReduceDebuff(ScriptFormula(14), WaitSeconds(ScriptFormula(13))));
 
-				if (Rune_D > 0 && hitPayload.IsCriticalHit)     //Rising Tide
+				if (Rune_D > 0 && hitPayload.IsCriticalHit)
 					GeneratePrimaryResource(ScriptFormula(16));
 
-				if (Rune_E > 0)     //Breaking Wave
+				if (Rune_E > 0)
 					if (!HasBuff<BreakingWaveDebuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new BreakingWaveDebuff(ScriptFormula(18), WaitSeconds(ScriptFormula(17))));
 			};
@@ -571,7 +539,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (HasBuff<BreathOfHeaven.HeavensSpiritBuff>(User))
 					GeneratePrimaryResource(User.World.BuffManager.GetFirstBuff<BreathOfHeaven.HeavensSpiritBuff>(User).SpiritAmount);
 
-				if ((User as Player).SkillSet.HasPassive(218415)) //CombinationStrike (Monk)
+				if ((User as Player).SkillSet.HasPassive(218415))
 					if (!HasBuff<CombinationCripplingWaveBuff>(User))
 						AddBuff(User, new CombinationCripplingWaveBuff());
 
@@ -631,7 +599,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region ExplodingPalm
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritGenerator.ExplodingPalm)]
 	public class MonkExplodingPalm : ActionTimedSkill
@@ -642,7 +609,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (Target != null)
 				{
-					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)     //Max distance handled by client
+					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)
 						if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 						{
 							var dashBuff = new EpiphanyDashMoverBuff(MovementHelpers.GetCorrectPosition(User.Position, TargetPosition, User.World));
@@ -665,10 +632,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!HasBuff<MainDebuff>(target.Actors[0]))
 					AddBuff(target.Actors[0], new MainDebuff());
 
-				if (Rune_B > 0 && !HasBuff<DebuffSlowed>(target.Actors[0]))     //Creeping Demise
+				if (Rune_B > 0 && !HasBuff<DebuffSlowed>(target.Actors[0]))
 					AddBuff(target.Actors[0], new DebuffSlowed(ScriptFormula(18), WaitSeconds(ScriptFormula(3))));
 
-				if (Rune_C > 0 && !HasBuff<RuneCDebuff>(target.Actors[0]))          //The Flesh is Weak
+				if (Rune_C > 0 && !HasBuff<RuneCDebuff>(target.Actors[0]))
 					AddBuff(target.Actors[0], new RuneCDebuff());
 			}
 
@@ -710,7 +677,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					return true;
 
 				if (_damageTimer == null)
-					_damageTimer = WaitSeconds(_damageRate);    //first hit only after a second
+					_damageTimer = WaitSeconds(_damageRate);
 
 				if (_damageTimer.TimedOut)
 				{
@@ -729,10 +696,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (payload.Target == Target && payload is DeathPayload)
 				{
-					var targets = GetEnemiesInRadius(Target.Position, 7f);  //yep, the radius was too large
+					var targets = GetEnemiesInRadius(Target.Position, 7f);
 					targets.Actors.Remove(Target);
 
-					if (Rune_E > 0)         //Essence Burn
+					if (Rune_E > 0)
 					{
 						foreach (var tgt in targets.Actors)
 							AddBuff(tgt, new BurnDebuff());
@@ -743,7 +710,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						attack.Targets = targets;
 						attack.AddDamage(ScriptFormula(9) * Target.Attributes[GameAttributes.Hitpoints_Max_Total], 0f, DamageType.Physical);
 
-						if (Rune_D > 0)     //Strong Spirit
+						if (Rune_D > 0)
 						{
 							attack.OnHit = (hitPayload) =>
 							{
@@ -837,12 +804,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region SweepingWind
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritGenerator.SweepingWind)]
 	public class MonkSweepingWind : Skill
 	{
-		//Buff0: Spirit Per second
 		public override IEnumerable<TickTimer> Main()
 		{
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
@@ -899,7 +864,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					AttackPayload attack = new AttackPayload(this);
 					attack.Targets = GetEnemiesInRadius(User.Position, ScriptFormula(13));
 					attack.AddWeaponDamage((ScriptFormula(6) * StackCount) / 4f, Rune_B > 0 ? DamageType.Fire : (Rune_C > 0 ? DamageType.Lightning : (Rune_E > 0 ? DamageType.Cold : DamageType.Physical)));
-					//we divide by four because this is by second, and tick-intervals = 0.25
 					attack.AutomaticHitEffects = false;
 					attack.Apply();
 				}
@@ -957,7 +921,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Rune_D > 0)     //Inner Storm
+				if (Rune_D > 0)
 				{
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] += ScriptFormula(23);
 					Target.Attributes.BroadcastChangedIfRevealed();
@@ -969,7 +933,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (payload.Context.User == Target && payload is HitPayload)
 				{
-					//Cyclone, changed to not create twisters from any of the sweeping wind's effects, only from other skills
 					if (Rune_C > 0 && (payload as HitPayload).AutomaticHitEffects && (payload as HitPayload).IsCriticalHit)
 					{
 						if (_cycloneTimer == null || _cycloneTimer.TimedOut)
@@ -980,7 +943,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							tornado.Timeout = WaitSeconds(ScriptFormula(21));
 							tornado.Scale = 1f;
 							tornado.Spawn();
-							tornado.UpdateDelay = 1f; // attack every half-second
+							tornado.UpdateDelay = 1f;
 							tornado.OnUpdate = () =>
 							{
 								AttackPayload attack = new AttackPayload(this);
@@ -1015,7 +978,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region WayOfTheHundredFists
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritGenerator.WayOfTheHundredFists)]
 	public class MonkWayOfTheHundredFists : ComboSkill
@@ -1027,7 +989,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (Target != null)
 				{
-					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)     //Max distance handled by client
+					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)
 						if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 						{
 							var dashBuff = new EpiphanyDashMoverBuff(MovementHelpers.GetCorrectPosition(User.Position, TargetPosition, User.World));
@@ -1042,9 +1004,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 			}
 
-			if (Rune_A > 0 && Target != null) //Fists of Fury
+			if (Rune_A > 0 && Target != null)
 			{
-				if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)     //Max distance handled by client
+				if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)
 					if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 					{
 						var dashBuff = new DashMoverBuff(MovementHelpers.GetCorrectPosition(User.Position, TargetPosition, User.World));
@@ -1058,7 +1020,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					}
 			}
 
-			if (Rune_D > 0 && Rand.NextDouble() < ScriptFormula(25))    //Spirited Salvo
+			if (Rune_D > 0 && Rand.NextDouble() < ScriptFormula(25))
 				GeneratePrimaryResource(ScriptFormula(24));
 
 			bool hitAnything = false;
@@ -1071,10 +1033,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				attack.OnHit = hitPayload =>
 				{
 					hitAnything = true;
-					if (Rune_A > 0)     //Fists of Fury
+					if (Rune_A > 0)
 						AddBuff(hitPayload.Target, new RuneA_DOT_100Fists());
 
-					if (Rune_C > 0 && hitPayload.IsCriticalHit)     //Blazing Fists
+					if (Rune_C > 0 && hitPayload.IsCriticalHit)
 						AddBuff(User, new RuneCbuff());
 				};
 				attack.Apply();
@@ -1096,7 +1058,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					AttackPayload attack = new AttackPayload(this);
 					attack.Targets = GetBestMeleeEnemy();
 					attack.AddWeaponDamage(ScriptFormula(1), Rune_A > 0 ? DamageType.Holy : (Rune_E > 0 ? DamageType.Cold : DamageType.Physical));
-					attack.AutomaticHitEffects = false;     //no procs from this stage, would be op
+					attack.AutomaticHitEffects = false;
 					attack.OnHit = hitPayload =>
 					{
 						hitAnything = true;
@@ -1111,7 +1073,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (HasBuff<BreathOfHeaven.HeavensSpiritBuff>(User))
 						GeneratePrimaryResource(User.World.BuffManager.GetFirstBuff<BreathOfHeaven.HeavensSpiritBuff>(User).SpiritAmount);
 
-					if (Rune_C > 0 && hitCrit)      //Blazing Fists
+					if (Rune_C > 0 && hitCrit)
 						AddBuff(User, new RuneCbuff());
 				}
 				yield break;
@@ -1125,10 +1087,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				attack.OnHit = hitPayload =>
 				{
 					hitAnything = true;
-					if (Rune_A > 0)     //Fists of Fury
+					if (Rune_A > 0)
 						AddBuff(hitPayload.Target, new RuneA_DOT_100Fists());
 
-					if (Rune_C > 0 && hitPayload.IsCriticalHit)     //Blazing Fists
+					if (Rune_C > 0 && hitPayload.IsCriticalHit)
 						AddBuff(User, new RuneCbuff());
 				};
 				attack.Apply();
@@ -1139,14 +1101,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (HasBuff<BreathOfHeaven.HeavensSpiritBuff>(User))
 						GeneratePrimaryResource(User.World.BuffManager.GetFirstBuff<BreathOfHeaven.HeavensSpiritBuff>(User).SpiritAmount);
 
-					if ((User as Player).SkillSet.HasPassive(218415)) //CombinationStrike (Monk)
+					if ((User as Player).SkillSet.HasPassive(218415))
 						if (!HasBuff<CombinationWayOf100FistBuff>(User))
 							AddBuff(User, new CombinationWayOf100FistBuff());
 
 					(User as Player)._SpiritGeneratorHit++;
 				}
 
-				if (Rune_E > 0)     //Windforce Flurry
+				if (Rune_E > 0)
 				{
 					var startPosition = User.Position;
 					var proj = new Projectile(this, ActorSno._monk_wayofthehundredfists_alabaster_projectile, startPosition);
@@ -1193,7 +1155,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				// dash speed seems to always be actor speed * 10
 				float speed = Target.Attributes[GameAttributes.Running_Rate_Total] * 9f;
 
 				Target.TranslateFacing(_destination, true);
@@ -1201,9 +1162,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				_mover.Move(_destination, speed, new ACDTranslateNormalMessage
 				{
 					SnapFacing = true,
-					MoveFlags = 0x9206, // alt: 0x920e, not sure what this param is for.
+					MoveFlags = 0x9206,
 					AnimationTag = 90544,
-					WalkInPlaceTicks = 6, // ticks to wait before playing attack animation
+					WalkInPlaceTicks = 6,
 				});
 
 				// make sure buff timeout is big enough otherwise the client will sometimes ignore the visual effects.
@@ -1319,7 +1280,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region DashingStrike
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.DashingStrike)]
 	public class MonkDashingStrike : Skill
@@ -1331,7 +1291,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (!User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 				yield break;
 
-			//StartCooldown(1f);
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 			User.Attributes[GameAttributes.Skill_Charges, 312736] = Math.Max(User.Attributes[GameAttributes.Skill_Charges, 312736] - 1, 0);
 
@@ -1340,12 +1299,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			dash.AddWeaponDamage(ScriptFormula(13), Rune_C > 0 ? DamageType.Cold : DamageType.Physical);
 			dash.OnHit = hitPayload =>
 			{
-				if (Rune_E > 0 && Rand.NextDouble() < 0.4f)     //Flying Side Kick
+				if (Rune_E > 0 && Rand.NextDouble() < 0.4f)
 					if (!HasBuff<DebuffStunned>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new DebuffStunned(WaitSeconds(ScriptFormula(33))));
 			};
 
-			if (Rune_A > 0)     //Barrage
+			if (Rune_A > 0)
 			{
 				if (dash.Targets.Actors.Any())
 					AddBuff(dash.Targets.GetClosestTo(TargetPosition), new DashingBarrageDotBuff());
@@ -1357,11 +1316,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			dash.Apply();
 
-			if (Rune_B > 0)         //Way of the Falling Star
+			if (Rune_B > 0)
 				if (!HasBuff<DashingMovementBuff>(User))
 					AddBuff(User, new DashingMovementBuff(ScriptFormula(3), WaitSeconds(ScriptFormula(10))));
 
-			if (Rune_C > 0)         //Blinding Speed
+			if (Rune_C > 0)
 				if (!HasBuff<DodgeBuff>(User))
 					AddBuff(User, new DodgeBuff());
 		}
@@ -1382,7 +1341,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				// dash speed seems to always be actor speed * 10
 				float speed = Target.Attributes[GameAttributes.Running_Rate_Total] * 9f;
 
 				Target.TranslateFacing(_destination, true);
@@ -1390,16 +1348,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				_mover.Move(_destination, speed, new ACDTranslateNormalMessage
 				{
 					SnapFacing = true,
-					MoveFlags = 0x9206, // alt: 0x920e, not sure what this param is for.
-									 //AnimationTag = 69808, // dashing strike attack animation
+					MoveFlags = 0x9206,
 					AnimationTag = 69810,
-					WalkInPlaceTicks = 6, // ticks to wait before playing attack animation
+					WalkInPlaceTicks = 6,
 				});
 
 				// make sure buff timeout is big enough otherwise the client will sometimes ignore the visual effects.
 				Timeout = _mover.ArrivalTime;
 
-				//Target.Attributes[GameAttribute.Hidden] = true;
 				Target.Attributes.BroadcastChangedIfRevealed();
 				return true;
 			}
@@ -1407,7 +1363,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public override void Remove()
 			{
 				base.Remove();
-				//Target.Attributes[GameAttribute.Hidden] = false;
 				Target.Attributes.BroadcastChangedIfRevealed();
 			}
 
@@ -1524,7 +1479,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					return true;
 				Max = (User.Attributes[GameAttributes.Rune_D, 312736] > 0) ? 3 : 2;
 
-
 				if (User.Attributes[GameAttributes.Skill_Charges, PowerSNO] < Max)
 				{
 					if (!CoolDownStarted)
@@ -1567,7 +1521,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					return true;
 				Max = (User.Attributes[GameAttributes.Rune_D, 312736] > 0) ? 3 : 2;
 
-
 				if (User.Attributes[GameAttributes.Skill_Charges, PowerSNO] < Max)
 				{
 					if (!CoolDownStarted)
@@ -1578,7 +1531,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						{
 							CoolDownStarted = false;
 							User.Attributes[GameAttributes.Skill_Charges, PowerSNO] = Math.Min(User.Attributes[GameAttributes.Skill_Charges, PowerSNO] + 1, Max);
-							//User.Attributes[GameAttribute.Next_Charge_Gained_time, 75301] = 0;
 							User.Attributes.BroadcastChangedIfRevealed();
 						});
 					}
@@ -1591,14 +1543,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region MantraOfEvasion
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.Mantras.MantraOfEvasion)]
 	public class MonkMantraOfEvasion : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost) * ((User as Player).SkillSet.HasPassive(156467) ? 0.5f : 1f)); //Chant Of Resonance
+			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost) * ((User as Player).SkillSet.HasPassive(156467) ? 0.5f : 1f));
 
 			AddBuff(User, new DodgeBuff());
 			foreach (Actor ally in GetAlliesInRadius(User.Position, ScriptFormula(0)).Actors)
@@ -1641,9 +1592,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction); //MantraOfConviction
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing); //MantraOfHealing
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution); //MantraOfRetribution
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction);
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing);
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution);
 			AddBuff(User, new MantraOfEvasionBuff());
 			yield break;
 		}
@@ -1662,22 +1613,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				Target.Attributes[GameAttributes.Dodge_Chance_Bonus] += ScriptFormula(2);
 
-				if (Target.Attributes[GameAttributes.Rune_A, 375049] > 0)        //Backlash
+				if (Target.Attributes[GameAttributes.Rune_A, 375049] > 0)
 					Backlash = true;
 
-				if (Target.Attributes[GameAttributes.Rune_B, 375049] > 0)        //Perseverance
+				if (Target.Attributes[GameAttributes.Rune_B, 375049] > 0)
 					Target.Attributes[GameAttributes.CrowdControl_Reduction] += ScriptFormula(4);
 
-				if (Target.Attributes[GameAttributes.Rune_C, 375049] > 0)        //Hard Target
+				if (Target.Attributes[GameAttributes.Rune_C, 375049] > 0)
 					Target.Attributes[GameAttributes.Armor_Bonus_Percent] += ScriptFormula(5);
 
-				if (Target.Attributes[GameAttributes.Rune_D, 375049] > 0)        //Wind through the Reeds
+				if (Target.Attributes[GameAttributes.Rune_D, 375049] > 0)
 					Target.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += ScriptFormula(6);
 
-				if (Target.Attributes[GameAttributes.Rune_E, 375049] > 0)        //Divine Protection
+				if (Target.Attributes[GameAttributes.Rune_E, 375049] > 0)
 					DivineShield = true;
 
-				if ((Target as Player).SkillSet.HasPassive(156467)) //ChantOfResonance (monk)
+				if ((Target as Player).SkillSet.HasPassive(156467))
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] += 2f;
 
 				Target.Attributes.BroadcastChangedIfRevealed();
@@ -1700,7 +1651,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (Target.Attributes[GameAttributes.Rune_D, 375049] > 0)
 					Target.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] -= ScriptFormula(6);
 
-				if ((Target as Player).SkillSet.HasPassive(156467)) //ChantOfResonance (monk)
+				if ((Target as Player).SkillSet.HasPassive(156467))
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] -= 2f;
 
 				if (_unityDamageBonus > 0)
@@ -1710,7 +1661,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					_unityDamageBonus = 0f;
 				}
 				Target.Attributes.BroadcastChangedIfRevealed();
-				// aura fade effect
 				Target.PlayEffectGroup(199677);
 			}
 
@@ -1735,7 +1685,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						else ally.World.BuffManager.GetFirstBuff<EvasionAllyBuff>(ally).Extend(60);
 					}
 
-					if (BacklashTrigger)    //Backlash, done in HitPayload
+					if (BacklashTrigger)
 					{
 						if (Rand.NextDouble() < 0.35f)
 						{
@@ -1754,7 +1704,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						if ((Target as Player).IsInPvPWorld) return false;
 
 					if ((Target as Player).SkillSet.HasPassive(368899) &&
-						 _unityDamageBonus != (0.05f * Target.GetActorsInRange<Player>(ScriptFormula(0)).Count())) //Unity
+						 _unityDamageBonus != (0.05f * Target.GetActorsInRange<Player>(ScriptFormula(0)).Count()))
 					{
 						Target.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] -= _unityDamageBonus;
 						Target.Attributes[GameAttributes.Damage_Percent_All_From_Skills] -= _unityDamageBonus;
@@ -1774,7 +1724,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (payload.Target == Target && payload is HitPayload)
 				{
-					if (DivineShield)       //Divine Protection
+					if (DivineShield)
 						if (Target.Attributes[GameAttributes.Hitpoints_Cur] <
 							Target.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.25f)
 						{
@@ -1815,7 +1765,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if ((Target as Player).IsInPvPWorld) return true;
 
 				if (Caster != null && Caster.World != null)
-					if ((Caster as Player).SkillSet.HasPassive(368899)) //Unity
+					if ((Caster as Player).SkillSet.HasPassive(368899))
 					{
 						_unityBonus = true;
 						Target.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] += 0.05f;
@@ -1842,7 +1792,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					Target.Attributes[GameAttributes.Damage_Percent_All_From_Skills] -= 0.05f;
 				}
 				Target.Attributes.BroadcastChangedIfRevealed();
-				// aura fade effect
 				Target.PlayEffectGroup(199677);
 			}
 		}
@@ -1886,7 +1835,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region BlindingFlash
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.BlindingFlash)]
 	public class MonkBlindingFlash : Skill
@@ -1896,34 +1844,31 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			//var UsedPoint = SpawnProxy(User.Position);
-
 			var targets = GetEnemiesInRadius(User.Position, ScriptFormula(1)).Actors;
 			foreach (var target in targets)
 			{
 				TickTimer waitBuffEnd = WaitSeconds(ScriptFormula(0));
 
-				// add main effect buff only if blind debuff took effect
 				if (AddBuff(target, new DebuffBlind(waitBuffEnd)))
 				{
 					AddBuff(target, new MainEffectBuff(waitBuffEnd));
-					if (Rune_B > 0) GeneratePrimaryResource(ScriptFormula(14));     //Replenishing Light						
+					if (Rune_B > 0) GeneratePrimaryResource(ScriptFormula(14));
 				}
 
-				if (Rune_C > 0)         //Mystifying Light
+				if (Rune_C > 0)
 				{
 					if (!HasBuff<DebuffSlowed>(target))
 						AddBuff(target, new DebuffSlowed(ScriptFormula(20), WaitSeconds(ScriptFormula(19))));
 				}
 			}
 
-			if (Rune_A > 0)     //Faith in the Light
+			if (Rune_A > 0)
 			{
 				if (!HasBuff<FlashingRuneABuff>(User))
 					AddBuff(User, new FlashingRuneABuff(WaitSeconds(ScriptFormula(3))));
 			}
 
-			if (Rune_E > 0)     //Soothing Light
+			if (Rune_E > 0)
 			{
 				var allies = GetAlliesInRadius(User.Position, ScriptFormula(1)).Actors;
 				foreach (var target in allies)
@@ -1997,7 +1942,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				Regen = LifeRegen(Target.Attributes[GameAttributes.Level]);
 				Timeout = timeout;
 			}
-			private float LifeRegen(int level)      //SF is bugged, use our own formula
+			private float LifeRegen(int level)
 			{
 				return (10 + 0.04f * (float)Math.Pow(level, 3));
 			}
@@ -2042,7 +1987,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region LashingTailKick
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.LashingTailKick)]
 	public class LashingTailKick : Skill
@@ -2054,7 +1998,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (Target != null)
 				{
-					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)     //Max distance handled by client
+					if (PowerMath.Distance2D(User.Position, Target.Position) > 12f)
 						if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 						{
 							var dashBuff = new EpiphanyDashMoverBuff(MovementHelpers.GetCorrectPosition(User.Position, TargetPosition, User.World));
@@ -2077,7 +2021,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (Rune_C > 0) dmgType = DamageType.Cold;
 			if (Rune_E > 0) dmgType = DamageType.Lightning;
 
-			if (Rune_B > 0)     //Spinning Flame Kick
+			if (Rune_B > 0)
 			{
 				var startPosition = User.Position;
 				var proj = new Projectile(this, ActorSno._monk_lashingtailkick_indigo_projectile, User.Position);
@@ -2101,7 +2045,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (Rune_C > 0)     //Hand of Ytar
+			if (Rune_C > 0)
 			{
 				TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Min(PowerMath.Distance2D(User.Position, TargetPosition), 40f));
 				SpawnEffect(ActorSno._monk_lashingtailkick_bigfoot, TargetPosition);
@@ -2118,7 +2062,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (Rune_C > 0 && !HasBuff<DebuffChilled>(hitPayload.Target))
 					AddBuff(hitPayload.Target, new DebuffChilled(ScriptFormula(18), WaitSeconds(ScriptFormula(21))));
 
-				if (Rune_D > 0)     //Sweeping Armada
+				if (Rune_D > 0)
 				{
 					if (!HasBuff<KnockbackBuff>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new KnockbackBuff(5f));
@@ -2126,7 +2070,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						AddBuff(hitPayload.Target, new DebuffSlowed(ScriptFormula(14), WaitSeconds(ScriptFormula(15))));
 				}
 
-				if (Rune_E > 0 && Rand.NextDouble() < ScriptFormula(11))        //Scorpion Sting
+				if (Rune_E > 0 && Rand.NextDouble() < ScriptFormula(11))
 					if (!HasBuff<DebuffStunned>(hitPayload.Target))
 						AddBuff(hitPayload.Target, new DebuffStunned(WaitSeconds(ScriptFormula(8))));
 			};
@@ -2136,7 +2080,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region TempestRush
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.TempestRush)]
 	public class TempestRush : Skill
@@ -2157,13 +2100,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public bool _slipStream = false;
 			private DamageType _dmgType = DamageType.Physical;
 
-			public override void Init() //resolved all SF for better performance
+			public override void Init()
 			{
-				_damageMult = Rune_D > 0 ? 4.5f : 2.4f;     //Northern Breeze
+				_damageMult = Rune_D > 0 ? 4.5f : 2.4f;
 				_dmgType = Rune_E > 0 ? DamageType.Cold : (Rune_D > 0 ? DamageType.Holy : (Rune_A > 0 ? DamageType.Fire : DamageType.Physical));
 				_damageDelay = Math.Max(1f / (User.Attributes[GameAttributes.Attacks_Per_Second_Total] * 1.3f), 0.3f);
 				_channelCost = Rune_D > 0 ? 13f : 15f;
-				if (Rune_C > 0) _slipStream = true;     //Slipstream, done in HitPayload
+				if (Rune_C > 0) _slipStream = true;
 				Timeout = WaitSeconds(_damageDelay);
 			}
 
@@ -2172,7 +2115,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Rune_B > 0)     //Tailwind
+				if (Rune_B > 0)
 				{
 					Target.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += 0.25f;
 					Target.Attributes.BroadcastChangedIfRevealed();
@@ -2206,7 +2149,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					attack.AddWeaponDamage(_damageMult, _dmgType);
 					attack.OnHit = (hitPayload) =>
 					{
-						if (Rune_A > 0)     //Bluster
+						if (Rune_A > 0)
 						{
 							if (!HasBuff<KnockbackBuff>(hitPayload.Target))
 								AddBuff(hitPayload.Target, new KnockbackBuff(8f));
@@ -2215,7 +2158,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 								AddBuff(hitPayload.Target, new DamageReduceDebuff(0.2f, WaitSeconds(1f)));
 						}
 
-						if (Rune_E > 0)     //Flurry
+						if (Rune_E > 0)
 							if (!HasBuff<DebuffChilled>(hitPayload.Target))
 								AddBuff(hitPayload.Target, new DebuffChilled(0.8f, WaitSeconds(3f)));
 					};
@@ -2228,7 +2171,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region WaveOfLight
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.WaveOfLight)]
 	public class WaveOfLight : Skill
@@ -2247,12 +2189,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			//projectile distance (50)
-			if (Rune_B > 0)         //Explosive Light
+			if (Rune_B > 0)
 			{
 				Vector3D[] projDestinations = PowerMath.GenerateSpreadPositions(User.Position, User.Position + new Vector3D(30, 0, 0), 45f, 8);
 
-				//yield return WaitSeconds(0.1f);
 				AttackPayload explosion = new AttackPayload(this);
 				explosion.Targets = new TargetList();
 
@@ -2271,12 +2211,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (Rune_C > 0)     //Pillar of the Ancients
+			if (Rune_C > 0)
 			{
 				Vector3D pillarPos = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, 7f);
-				//yield return WaitSeconds(0.1f);
 
-				// TODO: check actor sno
 				var Column = new EffectActor(this, ActorSno._p1_monk_waveoflight_pillar, pillarPos);
 				Column.Timeout = WaitSeconds(2f);
 				Column.Scale = 1f;
@@ -2311,7 +2249,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				bellRing.AddWeaponDamage(ScriptFormula(3), DamageType.Holy);
 				bellRing.OnHit = hitPayload =>
 				{
-					if (Rune_A > 0)     //Wall of Light
+					if (Rune_A > 0)
 						if (!HasBuff<KnockbackBuff>(hitPayload.Target))
 							AddBuff(hitPayload.Target, new KnockbackBuff(8f));
 				};
@@ -2324,7 +2262,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			attack.AddWeaponDamage(ScriptFormula(14), DamageType.Holy);
 			attack.OnHit = hit =>
 			{
-				if (Rune_E > 0 && hit.IsCriticalHit)        //Blinding Light
+				if (Rune_E > 0 && hit.IsCriticalHit)
 					if (!HasBuff<DebuffStunned>(hit.Target))
 						AddBuff(hit.Target, new DebuffStunned(WaitSeconds(ScriptFormula(39))));
 			};
@@ -2335,7 +2273,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region BreathOfHeaven
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.BreathOfHeaven)]
 	public class BreathOfHeaven : Skill
@@ -2356,17 +2293,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				(ally as Player).AddPercentageHP(Rune_B > 0 ? 60 : 40, (User as Player).SkillSet.HasPassive(156492));
 
-				if (Rune_E > 0 && !HasBuff<MovementBuff>(ally as Player))       //Zephyr
+				if (Rune_E > 0 && !HasBuff<MovementBuff>(ally as Player))
 					AddBuff(ally as Player, new MovementBuff(ScriptFormula(14), WaitSeconds(ScriptFormula(13))));
 			}
 
-			if (Rune_A > 0)     //Circle of Scorn
+			if (Rune_A > 0)
 				WeaponDamage(GetEnemiesInRadius(User.Position, ScriptFormula(4)), ScriptFormula(0), DamageType.Holy);
 
-			if (Rune_C > 0 && !HasBuff<HeavensDamageBuff>(User))        //Blazing Wrath
+			if (Rune_C > 0 && !HasBuff<HeavensDamageBuff>(User))
 				AddBuff(User, new HeavensDamageBuff(WaitSeconds(ScriptFormula(8))));
 
-			if (Rune_D > 0 && !HasBuff<HeavensSpiritBuff>(User))        //Infused with Light
+			if (Rune_D > 0 && !HasBuff<HeavensSpiritBuff>(User))
 				AddBuff(User, new HeavensSpiritBuff(ScriptFormula(12), WaitSeconds(ScriptFormula(11))));
 
 			yield break;
@@ -2375,7 +2312,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(0)]
 		class HeavensDamageBuff : PowerBuff
 		{
-			//firedamage
 			public HeavensDamageBuff(TickTimer timeout)
 			{
 				Timeout = timeout;
@@ -2403,7 +2339,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(1)]
 		public class HeavensSpiritBuff : PowerBuff
 		{
-			//Placeholder for generating extra spirit from generator skills
 			public float SpiritAmount = 0f;
 			public HeavensSpiritBuff(float spiritAmount, TickTimer timeout)
 			{
@@ -2414,14 +2349,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region MantraOfRetribution
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution)]
 	public class MantraOfRetribution : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost) * ((User as Player).SkillSet.HasPassive(156467) ? 0.5f : 1f)); //Chant Of Resonance
+			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost) * ((User as Player).SkillSet.HasPassive(156467) ? 0.5f : 1f));
 
 			AddBuff(User, new CastEffect(WaitSeconds(ScriptFormula(1))));
 
@@ -2433,7 +2367,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(1)]
 		class CastEffect : PowerBuff
 		{
-			//masterFX
 			public CastEffect(TickTimer timeout)
 			{
 				Timeout = timeout;
@@ -2455,7 +2388,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					AttackPayload retaliate = new AttackPayload(this);
 					retaliate.SetSingleTarget(payload.Context.User);
 					retaliate.AddWeaponDamage(1.01f, DamageType.Holy);
-					retaliate.AutomaticHitEffects = false;  //no procs and looping
+					retaliate.AutomaticHitEffects = false;
 					retaliate.Apply();
 				}
 			}
@@ -2472,9 +2405,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction); //MantraOfConviction
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing); //MantraOfHealing
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfEvasion); //MantraOfEvasion
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction);
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing);
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfEvasion);
 			AddBuff(User, new MantraOfRetributionBuff());
 			yield break;
 		}
@@ -2488,10 +2421,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply()) return false;
 
-				if ((Target as Player).SkillSet.HasPassive(156467)) //ChantOfResonance (monk)
+				if ((Target as Player).SkillSet.HasPassive(156467))
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] += 2f;
 
-				if (Target.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)  //Transgression
+				if (Target.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
 					Target.Attributes[GameAttributes.Attacks_Per_Second_Percent] += ScriptFormula(22);
 
 				Target.Attributes.BroadcastChangedIfRevealed();
@@ -2503,7 +2436,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				base.Remove();
 
-				if ((Target as Player).SkillSet.HasPassive(156467)) //ChantOfResonance (monk)
+				if ((Target as Player).SkillSet.HasPassive(156467))
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] -= 2f;
 
 				if (Target.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
@@ -2516,7 +2449,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					_unityDamageBonus = 0f;
 				}
 				Target.Attributes.BroadcastChangedIfRevealed();
-				// aura fade effect
 				Target.PlayEffectGroup(199677);
 			}
 			public override bool Update()
@@ -2540,7 +2472,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (Target is Player)
 						if ((Target as Player).IsInPvPWorld) return false;
 
-					if ((Target as Player).SkillSet.HasPassive(368899) && _unityDamageBonus != (0.05f * Target.GetActorsInRange<Player>(ScriptFormula(0)).Count())) //Unity
+					if ((Target as Player).SkillSet.HasPassive(368899) && _unityDamageBonus != (0.05f * Target.GetActorsInRange<Player>(ScriptFormula(0)).Count()))
 					{
 						Target.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] -= _unityDamageBonus;
 						Target.Attributes[GameAttributes.Damage_Percent_All_From_Skills] -= _unityDamageBonus;
@@ -2563,23 +2495,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					AttackPayload retaliate = new AttackPayload(this);
 					retaliate.SetSingleTarget(payload.Context.User);
 
-					if (Target.Attributes[GameAttributes.Rune_A, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0) //Retaliation
+					if (Target.Attributes[GameAttributes.Rune_A, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
 						retaliate.AddWeaponDamage(2.02f, DamageType.Fire);
 					else
 						retaliate.AddWeaponDamage(1.01f, DamageType.Holy);
 
-					retaliate.AutomaticHitEffects = false;  //no procs and looping
+					retaliate.AutomaticHitEffects = false;
 					retaliate.Apply();
 
-					if (Target.Attributes[GameAttributes.Rune_C, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0) //Indignation
+					if (Target.Attributes[GameAttributes.Rune_C, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
 						if (Rand.NextDouble() < 0.2f)
 							AddBuff(payload.Context.User, new DebuffStunned(WaitSeconds(3f)));
 
-					if (Target.Attributes[GameAttributes.Rune_D, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0) //Against All Odds
+					if (Target.Attributes[GameAttributes.Rune_D, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
 						if (Rand.NextDouble() < 0.2f)
 							GeneratePrimaryResource(3f);
 
-					if (Target.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0) //Collateral Damage
+					if (Target.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
 						if (Rand.NextDouble() < 0.75f)
 						{
 							SpawnProxy(payload.Context.User.Position, WaitSeconds(1f)).PlayEffectGroup(193348);
@@ -2588,7 +2520,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							collateral.Targets.Actors.Remove(payload.Context.User);
 
 							collateral.AddWeaponDamage(1.01f, DamageType.Holy);
-							collateral.AutomaticHitEffects = false; //no procs and looping
+							collateral.AutomaticHitEffects = false;
 							collateral.Apply();
 						}
 				}
@@ -2598,7 +2530,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(6)]
 		class CastGroupBuff : PowerBuff
 		{
-			//grantee
 			Actor Caster = null;
 			private bool Retaliation = false;
 			private bool Transgression = false;
@@ -2616,16 +2547,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Caster.Attributes[GameAttributes.Rune_A, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0) //Retaliation
+				if (Caster.Attributes[GameAttributes.Rune_A, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
 					Retaliation = true;
 
-				if (Caster.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0) //Transgression
+				if (Caster.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
 					Transgression = true;
 
-				if (Caster.Attributes[GameAttributes.Rune_C, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0) //Indignation
+				if (Caster.Attributes[GameAttributes.Rune_C, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
 					Indignation = true;
 
-				if (Caster.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0) //Collateral damage
+				if (Caster.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution] > 0)
 					Collateral = true;
 
 				if (Transgression) Target.Attributes[GameAttributes.Attacks_Per_Second_Bonus] += 0.1f;
@@ -2635,7 +2566,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if ((Target as Player).IsInPvPWorld) return true;
 
 				if (Caster != null && Caster.World != null)
-					if ((Caster as Player).SkillSet.HasPassive(368899)) //Unity
+					if ((Caster as Player).SkillSet.HasPassive(368899))
 					{
 						_unityBonus = true;
 						Target.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] += 0.05f;
@@ -2672,7 +2603,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					else
 						retaliate.AddWeaponDamage(1.01f, DamageType.Holy);
 
-					retaliate.AutomaticHitEffects = false;  //no procs and looping
+					retaliate.AutomaticHitEffects = false;
 					retaliate.Apply();
 
 					if (Indignation && Rand.NextDouble() < 0.2f)
@@ -2686,7 +2617,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						collateral.Targets.Actors.Remove(payload.Context.User);
 
 						collateral.AddWeaponDamage(1.01f, DamageType.Holy);
-						collateral.AutomaticHitEffects = false; //no procs and looping
+						collateral.AutomaticHitEffects = false;
 						collateral.Apply();
 					}
 				}
@@ -2695,14 +2626,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region MantraOfHealing
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.Mantras.MantraOfHealing)]
 	public class MantraOfHealing : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost) * ((User as Player).SkillSet.HasPassive(156467) ? 0.5f : 1f)); //Chant Of Resonance
+			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost) * ((User as Player).SkillSet.HasPassive(156467) ? 0.5f : 1f));
 
 			AddBuff(User, new HealingShield(User.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.3f, WaitSeconds(ScriptFormula(12)), (User as Player).SkillSet.HasPassive(156492)));
 
@@ -2721,7 +2651,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			float HPTreshold = 0;
 			bool GuidingLight = false;
 
-			//holyAuraRune_shield.efg
 			public HealingShield(float hpThreshold, TickTimer timeout, bool guidingLight = false)
 			{
 				Timeout = timeout;
@@ -2734,7 +2663,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (GuidingLight)       //Guiding Light passive
+				if (GuidingLight)
 				{
 					float missingHP = (User.Attributes[GameAttributes.Hitpoints_Max_Total] - User.Attributes[GameAttributes.Hitpoints_Cur]) / User.Attributes[GameAttributes.Hitpoints_Max_Total];
 					if (!HasBuff<GuidingLightBuff>(User))
@@ -2767,9 +2696,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution); //MantraOfRetribution
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction); //MantraOfConviction
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfEvasion); //MantraOfEvasion
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution);
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction);
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfEvasion);
 			AddBuff(User, new MantraOfHealingBuff());
 			yield break;
 		}
@@ -2793,24 +2722,24 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (User.Attributes[GameAttributes.Rune_A, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0)  //Sustenance
+				if (User.Attributes[GameAttributes.Rune_A, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0)
 					Regen *= 2f;
 
-				if (User.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0) //Boon of Inspiration
+				if (User.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0)
 					Target.Attributes[GameAttributes.Hitpoints_On_Hit] += LoH;
 
-				if (User.Attributes[GameAttributes.Rune_C, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0) //Heavenly Body
+				if (User.Attributes[GameAttributes.Rune_C, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0)
 					Target.Attributes[GameAttributes.Vitality_Bonus_Percent] += 0.1f;
 
-				if (User.Attributes[GameAttributes.Rune_D, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0) //Circular Breathing
+				if (User.Attributes[GameAttributes.Rune_D, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0)
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] += ScriptFormula(7);
 
-				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0) //Time of Need
+				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0)
 					Target.Attributes[GameAttributes.Resistance_Percent_All] += 0.2f;
 
 				Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += Regen;
 
-				if ((Target as Player).SkillSet.HasPassive(156467)) //ChantOfResonance (monk)
+				if ((Target as Player).SkillSet.HasPassive(156467))
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] += 2f;
 
 				Target.Attributes.BroadcastChangedIfRevealed();
@@ -2842,7 +2771,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (Target is Player)
 						if ((Target as Player).IsInPvPWorld) return false;
 
-					if ((Target as Player).SkillSet.HasPassive(368899) && _unityDamageBonus != (0.05f * Target.GetActorsInRange<Player>(ScriptFormula(0)).Count())) //Unity
+					if ((Target as Player).SkillSet.HasPassive(368899) && _unityDamageBonus != (0.05f * Target.GetActorsInRange<Player>(ScriptFormula(0)).Count()))
 					{
 						Target.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] -= _unityDamageBonus;
 						Target.Attributes[GameAttributes.Damage_Percent_All_From_Skills] -= _unityDamageBonus;
@@ -2873,7 +2802,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing] > 0)
 					Target.Attributes[GameAttributes.Resistance_Percent_All] -= 0.2f;
 
-				if ((Target as Player).SkillSet.HasPassive(156467)) //ChantOfResonance (monk)
+				if ((Target as Player).SkillSet.HasPassive(156467))
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] -= 2f;
 
 				if (_unityDamageBonus > 0)
@@ -2891,7 +2820,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(6)]
 		class CastGroupBuff : PowerBuff
 		{
-			//grantee
 			Actor Caster = null;
 			private bool _unityBonus = false;
 			private bool BoonOfInspiration = false;
@@ -2926,7 +2854,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if ((Target as Player).IsInPvPWorld) return true;
 
 				if (Caster != null && Caster.World != null)
-					if ((Caster as Player).SkillSet.HasPassive(368899)) //Unity
+					if ((Caster as Player).SkillSet.HasPassive(368899))
 					{
 						_unityBonus = true;
 						Target.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] += 0.05f;
@@ -2957,14 +2885,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region MantraOfConviction
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.Mantras.MantraOfConviction)]
 	public class MantraOfConviction : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost) * ((User as Player).SkillSet.HasPassive(156467) ? 0.5f : 1f)); //Chant Of Resonance
+			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost) * ((User as Player).SkillSet.HasPassive(156467) ? 0.5f : 1f));
 			AddBuff(User, new ActiveBuff(WaitSeconds(3f)));
 
 			(User as Player).AddAchievementCounter(74987243307546, 1);
@@ -2978,7 +2905,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			const float _damageRate = 1f;
 			TickTimer _damageTimer = null;
 			float RedAmount = 0f;
-			//AuraBuff
 			public ActiveBuff(TickTimer timeout)
 			{
 				Timeout = timeout;
@@ -2987,7 +2913,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public override void Init()
 			{
 				base.Init();
-				RedAmount = Rune_A > 0 ? 0.16f : 0.1f;      //Overawe
+				RedAmount = Rune_A > 0 ? 0.16f : 0.1f;
 			}
 
 			public override bool Update()
@@ -3014,7 +2940,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 
 		[ImplementsPowerBuff(1)]
-		public class ActiveDeBuff : PowerBuff   //done in HitPayload
+		public class ActiveDeBuff : PowerBuff
 		{
 			public float RedAmount = 0f;
 
@@ -3029,7 +2955,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				//Done in HitPayload
 				return true;
 			}
 			public override void Remove()
@@ -3044,9 +2969,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution); //MantraOfRetribution
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing); //MantraOfHealing
-			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfEvasion); //MantraOfEvasion
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfRetribution);
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfHealing);
+			RemoveBuffs(User, SkillsSystem.Skills.Monk.Mantras.MantraOfEvasion);
 			AddBuff(User, new MantraOfConvictionBuff());
 			yield break;
 		}
@@ -3071,7 +2996,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				if ((User as Player).SkillSet.HasPassive(156467)) //ChantOfResonance (monk)
+				if ((User as Player).SkillSet.HasPassive(156467))
 				{
 					User.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] += 2f;
 					User.Attributes.BroadcastChangedIfRevealed();
@@ -3095,7 +3020,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 							AddBuff(Enemy, new DeBuff(RedAmount, Annihilation, WaitSeconds(1.1f)));
 						else Enemy.World.BuffManager.GetFirstBuff<DeBuff>(Enemy).Extend(60);
 
-						if (User.Attributes[GameAttributes.Rune_C, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction] > 0) //Dishearten
+						if (User.Attributes[GameAttributes.Rune_C, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction] > 0)
 						{
 							if (!HasBuff<DisheartenDebuff>(Enemy))
 								AddBuff(Enemy, new DisheartenDebuff(0.8f, WaitSeconds(1f)));
@@ -3106,7 +3031,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (Target is Player)
 						if ((Target as Player).IsInPvPWorld) return false;
 
-					if ((Target as Player).SkillSet.HasPassive(368899) && _unityDamageBonus != (0.05f * Target.GetActorsInRange<Player>(ScriptFormula(0)).Count())) //Unity
+					if ((Target as Player).SkillSet.HasPassive(368899) && _unityDamageBonus != (0.05f * Target.GetActorsInRange<Player>(ScriptFormula(0)).Count()))
 					{
 						Target.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] -= _unityDamageBonus;
 						Target.Attributes[GameAttributes.Damage_Percent_All_From_Skills] -= _unityDamageBonus;
@@ -3124,7 +3049,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public override void Remove()
 			{
 				base.Remove();
-				if ((Target as Player).SkillSet.HasPassive(156467)) //ChantOfResonance (monk)
+				if ((Target as Player).SkillSet.HasPassive(156467))
 				{
 					Target.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] -= 2f;
 					Target.Attributes.BroadcastChangedIfRevealed();
@@ -3159,10 +3084,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction] > 0) //Intimidation
+				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction] > 0)
 					Target.Attributes[GameAttributes.Damage_Done_Reduction_Percent] += ScriptFormula(10);
 
-				//base effect done in HitPayload
 				Target.Attributes.BroadcastChangedIfRevealed();
 				return true;
 			}
@@ -3171,7 +3095,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (base.Update())
 					return true;
 
-				if (User.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction] > 0) //Submission
+				if (User.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.Monk.Mantras.MantraOfConviction] > 0)
 				{
 					if (_damageTimer == null || _damageTimer.TimedOut)
 					{
@@ -3198,7 +3122,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			public override void OnPayload(Payload payload)
 			{
-				//Rune D Annihilation
 				if (Annihilation && payload.Target == Target && payload is DeathPayload)
 					foreach (var plr in Target.GetPlayersInRange(30f))
 					{
@@ -3229,7 +3152,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				if (Target is Player)
 				{
-					if ((Target as Player).SkillSet.HasPassive(205707)) //Juggernaut (barbarian)
+					if ((Target as Player).SkillSet.HasPassive(205707))
 						if (FastRandom.Instance.Next(100) < 30)
 							(Target as Player).AddPercentageHP(20);
 				}
@@ -3277,7 +3200,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Rune B not complete
 	#region Serenity
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.Serenity)]
 	public class Serenity : Skill
@@ -3287,14 +3209,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			RemoveBuffs(User, 101000); // DebuffStunned.pow
-			RemoveBuffs(User, 101002); // DebuffFeared.pow
-			RemoveBuffs(User, 101003); // DebuffRooted.pow
-			RemoveBuffs(User, 100971); // DebuffSlowed.pow
+			RemoveBuffs(User, 101000);
+			RemoveBuffs(User, 101002);
+			RemoveBuffs(User, 101003);
+			RemoveBuffs(User, 100971);
 
 			AddBuff(User, new SerenityBuff(WaitSeconds(ScriptFormula(0))));
 
-			if (Rune_D > 0)         //Tranquility
+			if (Rune_D > 0)
 				foreach (Actor ally in GetAlliesInRadius(User.Position, ScriptFormula(12)).Actors)
 				{
 					if (!HasBuff<SerenityAlliesBuff>(ally))
@@ -3318,10 +3240,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Rune_A > 0)     //Peaceful Repose
+				if (Rune_A > 0)
 					(Target as Player).AddPercentageHP(30, (User as Player).SkillSet.HasPassive(156492));
 
-				if (Rune_B > 0)     //Instant Karma
+				if (Rune_B > 0)
 				{
 				}
 
@@ -3337,7 +3259,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (base.Update())
 					return true;
 
-				if (Rune_E > 0)     //Unwelcome Disturbance
+				if (Rune_E > 0)
 				{
 					if (_damageTimer == null || _damageTimer.TimedOut)
 					{
@@ -3386,12 +3308,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				RemoveBuffs(Target, 101000); // DebuffStunned.pow
-				RemoveBuffs(Target, 101002); // DebuffFeared.pow
-				RemoveBuffs(Target, 101003); // DebuffRooted.pow
-				RemoveBuffs(Target, 100971); // DebuffSlowed.pow
+				RemoveBuffs(Target, 101000);
+				RemoveBuffs(Target, 101002);
+				RemoveBuffs(Target, 101003);
+				RemoveBuffs(Target, 100971);
 
-				if (GuidingLight)       //Guiding Light passive
+				if (GuidingLight)
 				{
 					float missingHP = (Target.Attributes[GameAttributes.Hitpoints_Max_Total] - User.Attributes[GameAttributes.Hitpoints_Cur]) / Target.Attributes[GameAttributes.Hitpoints_Max_Total];
 					if (!HasBuff<GuidingLightBuff>(Target))
@@ -3405,7 +3327,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!Redirect) return;
 
-				//Tranquility redirecting damage to monk
 				if (payload.Target == Target && payload is HitPayload && (payload as HitPayload).IsWeaponDamage && HPTreshold > 0)
 				{
 					if (!(payload as HitPayload).IsDodged && !(payload as HitPayload).Blocked)
@@ -3434,7 +3355,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region InnerSanctuary
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.InnerSanctuary)]
 	public class InnerSanctuary : Skill
@@ -3443,7 +3363,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 
-			if (Rune_A > 0)         //Intervene
+			if (Rune_A > 0)
 			{
 				PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Min(PowerMath.Distance2D(User.Position, TargetPosition), 40f));
 
@@ -3463,7 +3383,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 			}
 
-			//var Sanctuary = SpawnEffect(RuneSelect(98557, 98823, 149848, 142312, 98559, 142305), GroundSpot.Position, 0, WaitSeconds(ScriptFormula(0)));
 			var Sanctuary = new EffectActor(
 				this,
 				RuneSelect(
@@ -3484,10 +3403,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				foreach (var actor in GetEnemiesInRadius(Sanctuary.Position, ScriptFormula(1)).Actors)
 				{
-					if (Rune_B > 0 && !HasBuff<DirectedKnockbackBuff>(actor))    //Sanctified Ground
+					if (Rune_B > 0 && !HasBuff<DirectedKnockbackBuff>(actor))
 						AddBuff(actor, new DirectedKnockbackBuff(Sanctuary.Position, 10f));
 
-					if (Rune_E > 0)     //Forbidden Palace
+					if (Rune_E > 0)
 					{
 						if (!HasBuff<InnerDebuff>(actor))
 							AddBuff(actor, new InnerDebuff(ScriptFormula(22), ScriptFormula(23), WaitSeconds(1f)));
@@ -3504,12 +3423,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						AddBuff(ally, new SanctuaryBuff(WaitSeconds(1f)));
 					else ally.World.BuffManager.GetFirstBuff<SanctuaryBuff>(ally).Extend(60);
 
-					if (Rune_D > 0 && ally is Player)   //Safe Heaven
+					if (Rune_D > 0 && ally is Player)
 						(ally as Player).AddPercentageHP(15, (User as Player).SkillSet.HasPassive(156492));
 				}
 			};
-			//outer proxy
-			//SpawnEffect(RuneSelect(142719, 142851, 149849, 142788, 142737, 142845), GroundSpot.Position, 0, WaitSeconds(ScriptFormula(7)));
 			yield break;
 		}
 		[ImplementsPowerBuff(6)]
@@ -3529,7 +3446,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (GuidingLight)       //Guiding Light passive
+				if (GuidingLight)
 				{
 					float missingHP = (User.Attributes[GameAttributes.Hitpoints_Max_Total] - User.Attributes[GameAttributes.Hitpoints_Cur]) / User.Attributes[GameAttributes.Hitpoints_Max_Total];
 					if (!HasBuff<GuidingLightBuff>(User))
@@ -3558,7 +3475,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 
 		[ImplementsPowerBuff(4)]
-		public class InnerDebuff : PowerBuff    //increased damage taken is done in HitPayload
+		public class InnerDebuff : PowerBuff
 		{
 			float SlowPercentage = 0f;
 			public float DamagePercentage = 0f;
@@ -3581,7 +3498,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				if (Target is Player)
 				{
-					if ((Target as Player).SkillSet.HasPassive(205707)) //Juggernaut (barbarian)
+					if ((Target as Player).SkillSet.HasPassive(205707))
 						if (FastRandom.Instance.Next(100) < 30)
 							(Target as Player).AddPercentageHP(20);
 				}
@@ -3629,7 +3546,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region MysticAlly
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.MysticAlly)]
 	public class MysticAlly : Skill
@@ -3644,14 +3560,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			StartCooldown(Rune_E > 0 ? 50f : 30f);
 
-			if (Rune_A > 0)     //Fire Ally
+			if (Rune_A > 0)
 			{
 				petAlly.PlayEffectGroup(212532);
 				WeaponDamage(GetEnemiesInRadius(petAlly.Position, 10f), 3f, DamageType.Fire);
 				yield break;
 			}
 
-			if (Rune_B > 0)     //Water Ally
+			if (Rune_B > 0)
 			{
 				var targets = GetEnemiesInRadius(petAlly.Position, 20f, 7).Actors;
 				if (!targets.Any()) yield break;
@@ -3665,7 +3581,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (Rune_C > 0)     //Earth Ally
+			if (Rune_C > 0)
 			{
 				Actor boulderTarget = GetEnemiesInRadius(petAlly.Position, 20f).GetClosestTo(petAlly.Position);
 				if (boulderTarget == null) yield break;
@@ -3700,10 +3616,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (Rune_D > 0)     //Air Ally
+			if (Rune_D > 0)
 				GeneratePrimaryResource(ScriptFormula(6));
 
-			if (Rune_E > 0)     //Enduring Ally
+			if (Rune_E > 0)
 			{
 				if (HasBuff<MysticAllyPassive.MysticAllyBuff>(User))
 					if (User.World.BuffManager.GetFirstBuff<MysticAllyPassive.MysticAllyBuff>(User).ally != null)
@@ -3774,20 +3690,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				var allys = gender == 2 ? femaleAllys : maleAllys;
 				AllyId = allys[0];
-				if (User.Attributes[GameAttributes.Rune_A, 0x00058676] > 0)  //Crimson
+				if (User.Attributes[GameAttributes.Rune_A, 0x00058676] > 0)
 					AllyId = allys[1];
-				if (User.Attributes[GameAttributes.Rune_B, 0x00058676] > 0)  //Alabaster
+				if (User.Attributes[GameAttributes.Rune_B, 0x00058676] > 0)
 					AllyId = allys[2];
-				if (User.Attributes[GameAttributes.Rune_C, 0x00058676] > 0)  //Obsidian
+				if (User.Attributes[GameAttributes.Rune_C, 0x00058676] > 0)
 					AllyId = allys[3];
-				if (User.Attributes[GameAttributes.Rune_D, 0x00058676] > 0)  //Golden
+				if (User.Attributes[GameAttributes.Rune_D, 0x00058676] > 0)
 					AllyId = allys[4];
-				if (User.Attributes[GameAttributes.Rune_E, 0x00058676] > 0)  //Indigo
+				if (User.Attributes[GameAttributes.Rune_E, 0x00058676] > 0)
 					AllyId = allys[5];
 
 				ally = new MysticAllyMinion(World, this, AllyId);
 				ally.Brain.DeActivate();
-				ally.Position = RandomDirection(User.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+				ally.Position = RandomDirection(User.Position, 3f, 8f);
 				ally.Attributes[GameAttributes.Untargetable] = true;
 				ally.EnterWorld(ally.Position);
 				ally.PlayActionAnimation(AnimationSno.mystically_female_spawn2);
@@ -3796,22 +3712,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				ally.Attributes[GameAttributes.Untargetable] = false;
 				ally.Attributes.BroadcastChangedIfRevealed();
 
-				if (User.Attributes[GameAttributes.Rune_A, 0x00058676] > 0)  //Fire Ally
+				if (User.Attributes[GameAttributes.Rune_A, 0x00058676] > 0)
 				{
 					User.Attributes[GameAttributes.Damage_Weapon_Percent_Bonus] += 0.1f;
 					User.Attributes[GameAttributes.Damage_Percent_All_From_Skills] += 0.1f;
 				}
 
-				if (User.Attributes[GameAttributes.Rune_B, 0x00058676] > 0)  //Water Ally
-					WaterAlly = true;   //done in HitPayload
+				if (User.Attributes[GameAttributes.Rune_B, 0x00058676] > 0)
+					WaterAlly = true;
 
-				if (User.Attributes[GameAttributes.Rune_C, 0x00058676] > 0)  //Earth Ally
+				if (User.Attributes[GameAttributes.Rune_C, 0x00058676] > 0)
 					User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] += 0.2f;
 
-				if (User.Attributes[GameAttributes.Rune_D, 0x00058676] > 0)  //Air Ally
+				if (User.Attributes[GameAttributes.Rune_D, 0x00058676] > 0)
 					User.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] += 2f;
 
-				if (User.Attributes[GameAttributes.Rune_E, 0x00058676] > 0)  //Enduring Ally
+				if (User.Attributes[GameAttributes.Rune_E, 0x00058676] > 0)
 					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += RegenValue;
 
 				User.Attributes.BroadcastChangedIfRevealed();
@@ -3857,7 +3773,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						ally = new MysticAllyMinion(World, this, AllyId);
 						ally.Brain.DeActivate();
-						ally.Position = RandomDirection(User.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+						ally.Position = RandomDirection(User.Position, 3f, 8f);
 						ally.Attributes[GameAttributes.Untargetable] = true;
 						ally.EnterWorld(ally.Position);
 						ally.PlayActionAnimation(AnimationSno.mystically_female_spawn2);
@@ -3874,7 +3790,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region CycloneStrike
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritSpenders.CycloneStrike)]
 	public class CycloneStrike : Skill
@@ -3883,7 +3798,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
-			if (Rune_C > 0)     //Soothing Breeze
+			if (Rune_C > 0)
 			{
 				(User as Player).AddPercentageHP(30, (User as Player).SkillSet.HasPassive(156492));
 				foreach (Actor Ally in GetAlliesInRadius(User.Position, ScriptFormula(19)).Actors)
@@ -3905,7 +3820,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			User.PlayEffectGroup(224247);
 			WeaponDamage(GetEnemiesInRadius(User.Position, Rune_B > 0 ? 20f : 10f), ScriptFormula(10), Rune_A > 0 ? DamageType.Fire : (Rune_D > 0 ? DamageType.Lightning : (Rune_E > 0 ? DamageType.Cold : DamageType.Holy)));
 
-			if (Rune_E > 0 && !HasBuff<CycloneDodgeBuff>(User))     //Wall of Wind
+			if (Rune_E > 0 && !HasBuff<CycloneDodgeBuff>(User))
 				AddBuff(User, new CycloneDodgeBuff(WaitSeconds(ScriptFormula(27))));
 
 			yield break;
@@ -3937,7 +3852,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Epiphany
 	[ImplementsPowerSNO(SkillsSystem.Skills.Monk.SpiritGenerator.Epiphany)]
 	public class Epiphany : Skill
@@ -3968,17 +3882,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Rune_A > 0) DesertShroud = true;    //Desert Shroud, done in HitPayload
+				if (Rune_A > 0) DesertShroud = true;
 
-				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017713] = 20f;     //Deadly Reach
-				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017837] = 20f;     //Crippling Wave
-				if (User.Attributes[GameAttributes.Rune_A, 0x00017B56] <= 0)                     //Way of the Hundred Fists				
+				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017713] = 20f;
+				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017837] = 20f;
+				if (User.Attributes[GameAttributes.Rune_A, 0x00017B56] <= 0)
 					User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017B56] = 15f;
 
 				if (User.Attributes[GameAttributes.Rune_B, 0x0001B43C] <= 0 &&
 					User.Attributes[GameAttributes.Rune_C, 0x0001B43C] <= 0)
-					User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x0001B43C] = 20f; //Lashing Tail Kick
-				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017C30] = 20f;     //Exploding Palm
+					User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x0001B43C] = 20f;
+				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017C30] = 20f;
 
 				User.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] += 20f;
 				User.Attributes.BroadcastChangedIfRevealed();
@@ -3994,7 +3908,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					CheckTimer = WaitSeconds(1f);
 
-					if (Rune_B > 0)     //Soothing Mist
+					if (Rune_B > 0)
 					{
 						User.PlayEffectGroup(358055);
 						(User as Player).AddPercentageHP(15);
@@ -4005,7 +3919,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						}
 					}
 
-					if (Rune_D > 0)     //Inner Fire
+					if (Rune_D > 0)
 					{
 						User.PlayEffectGroup(212532);
 						AttackPayload burn = new AttackPayload(this);
@@ -4015,7 +3929,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						burn.Apply();
 					}
 
-					if (Rune_E > 0)     //Ascendance
+					if (Rune_E > 0)
 					{
 						var target = GetEnemiesInRadius(User.Position, 10f).GetClosestTo(User.Position);
 						if (target != null)
@@ -4032,7 +3946,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			public override void OnPayload(Payload payload)
 			{
-				if (Rune_C > 0)     //WindWalker
+				if (Rune_C > 0)
 					if (payload.Context.User == User && payload is DeathPayload)
 					{
 						KillStreakBonus += 0.03f;
@@ -4051,15 +3965,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					KillStreakBonus = 0f;
 				}
 
-				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017713] = 0f;      //Deadly Reach
-				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017837] = 0f;      //Crippling Wave
-				if (User.Attributes[GameAttributes.Rune_A, 0x00017B56] <= 0)                     //Way of the Hundred Fists
+				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017713] = 0f;
+				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017837] = 0f;
+				if (User.Attributes[GameAttributes.Rune_A, 0x00017B56] <= 0)
 					User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017B56] = 0f;
 
 				if (User.Attributes[GameAttributes.Rune_B, 0x0001B43C] <= 0 &&
 					User.Attributes[GameAttributes.Rune_C, 0x0001B43C] <= 0)
-					User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x0001B43C] = 0f;  //Lashing Tail Kick
-				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017C30] = 0f;      //Exploding Palm				
+					User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x0001B43C] = 0f;
+				User.Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017C30] = 0f;
 
 				User.Attributes[GameAttributes.Resource_Regen_Per_Second, 3] -= 20f;
 				User.Attributes.BroadcastChangedIfRevealed();

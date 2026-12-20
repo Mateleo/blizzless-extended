@@ -25,7 +25,7 @@ static class TwistedSwordChecks
             Cast(f, 2);
             Cast(f, 3);
             f.Channel.Run().ToArray();
-            Near(Damage(f, parent), 2406.25f); // 100 * 5.5 * 3.5 * 1.25; equipped copies do not add.
+            Near(Damage(f, parent), 2406.25f);
             f.Items.Clear();
             Near(Damage(f, parent), 2406.25f);
             Assert(Absorb(parent, Cast(f, 4)), "Cubed sword did not grant Raging Storm");
@@ -103,7 +103,7 @@ static class TwistedSwordChecks
             Cast(f, 2);
             Cast(f, 3);
             f.Channel.Run().ToArray();
-            Near(Damage(f, context), 1721.86f); // 100 * (1 + 3 * 1.34) * (1 + 2.43)
+            Near(Damage(f, context), 1721.86f);
             f.Channel.CloseChannel();
             Near(Damage(f, context), 502f);
         });
@@ -202,7 +202,7 @@ static class TwistedSwordChecks
             Assert(!Absorb(parent, sixth), "Full tornado accepted a sixth cast");
             Near(Actor(parent).Timeout.TimeoutTick, 1560);
             Set(f.Game, "_tickCounter", 1560);
-            Near(Damage(f, sixth), 234f); // Only the unmerged sixth cast remains active.
+            Near(Damage(f, sixth), 234f);
         });
 
         check("Raging Storm without the sword still merges only two casts; ordinary twisters do not merge", () =>
@@ -222,10 +222,10 @@ static class TwistedSwordChecks
             var f = SwordFixture();
             var parent = Cast(f, 1);
             Assert(Absorb(parent, Cast(f, 2)), "First pair did not merge");
-            Set(Actor(parent), "_globalID", 100u); // First merge replaces the visual actor.
+            Set(Actor(parent), "_globalID", 100u);
             var next = Cast(f, 3);
             var later = Cast(f, 4);
-            next.TargetPosition.X = 999f; // Wandering must not overwrite its original cast aim (30, 0, 0).
+            next.TargetPosition.X = 999f;
             var find = typeof(EnergyTwister).GetMethod("FindRagingStormPartner", BindingFlags.Static | BindingFlags.NonPublic)!;
             var selected = find.Invoke(null, new object[] { Actor(parent), new[] { Actor(later), Actor(parent), Actor(next) } });
             Assert(ReferenceEquals(selected, Actor(next)), "Replacement actor ID broke cast ordering");

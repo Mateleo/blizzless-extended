@@ -24,8 +24,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		}
 		#endregion
 
-		//524864 == hasinteractionoptions?
-
 		public static TagKeySNO QuestRange = new TagKeySNO(524544);
 		public static TagKeySNO QuestRange2 = new TagKeySNO(544768);
 		public static TagKeyInt AdventureModeOnly = new TagKeyInt(2054);
@@ -34,7 +32,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeySNO ConversationList = new TagKeySNO(526080);
 		public static TagKeyFloat Scale = new TagKeyFloat(524288);
 		public static TagKeySNO OnActorSpawnedScript = new TagKeySNO(524808);
-		//TODO: Thes probably should be under actor keys...
 		public static TagKeyInt Group1Hash = new TagKeyInt(524814);
 		public static TagKeyInt Group2Hash = new TagKeyInt(524815);
 		public static TagKeySNO SpawnActor = new TagKeySNO(532496);
@@ -42,7 +39,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeySNO BossEncounter = new TagKeySNO(66477);
 		public static TagKeySNO BossEncounterSnoLevelArea = new TagKeySNO(60714);
 
-		// Used for portal destination resolution
 		public static TagKeySNO DestinationWorld = new TagKeySNO(526850);
 		public static TagKeyInt DestinationActorTag = new TagKeyInt(526851);
 		public static TagKeyInt ActorTag = new TagKeyInt(526852);
@@ -52,10 +48,10 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 
 		public static TagKeySNO TriggeredConversation = new TagKeySNO(528128);
 		public static TagKeySNO TriggeredConversation1 = new TagKeySNO(528129);
-		public static TagKeyFloat TriggerDistance = new TagKeyFloat(528384); // raven_pecking
+		public static TagKeyFloat TriggerDistance = new TagKeyFloat(528384);
 		public static TagKeySNO TriggeredActor = new TagKeySNO(526592);
-		public static TagKeyInt StartsOperated = new TagKeyInt(527360); // gizmo starts used, e.g. a gate starts open
-		public static TagKeySNO OpenQuestRange = new TagKeySNO(527376); // gate opened by that quest range
+		public static TagKeyInt StartsOperated = new TagKeyInt(527360);
+		public static TagKeySNO OpenQuestRange = new TagKeySNO(527376);
 
 		public static TagKeySNO MinimapTexture = new TagKeySNO(548864);
 	}

@@ -21,16 +21,15 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public QuestTimeEntity[] Enitys { get; private set; }
         public int[] TestMass { get; private set; }
 
-
         public QuestRange(IAssetFile file)
         {
             var stream = file.Open();
-            Header = new Header(stream); //0
-            Pull = stream.ReadValueS32(); //12 + 16 = 28
-            I1 = stream.ReadValueS32(); //12 + 16 = 28
-            I2 = stream.ReadValueS32(); //12 + 16 = 28
-            I3 = stream.ReadValueS32(); //12 + 16 = 28
-            I4 = stream.ReadValueS32(); //12 + 16 = 28
+            Header = new Header(stream);
+            Pull = stream.ReadValueS32();
+            I1 = stream.ReadValueS32();
+            I2 = stream.ReadValueS32();
+            I3 = stream.ReadValueS32();
+            I4 = stream.ReadValueS32();
             Enitys = new QuestTimeEntity[20];
             for (int i = 0; stream.Position < stream.Length; i++)
             {
@@ -50,7 +49,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             End = new QuestTime(stream);
         }
     }
-
 
     public class QuestTime
     {

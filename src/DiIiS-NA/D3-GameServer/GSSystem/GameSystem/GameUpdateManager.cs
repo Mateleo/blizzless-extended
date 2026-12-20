@@ -23,7 +23,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			for (int coreId = 0; coreId < CPUCount; coreId++)
 			{
 				var thread = new GameUpdateThread();
-				//thread.CPUAffinity = (1UL << coreId);
 				_updateWorkers.Add(thread);
 				var loopThread = new Thread(thread.Run) { Name = "UpdateWorkerThread", IsBackground = true };
 				loopThread.Start();

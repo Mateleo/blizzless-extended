@@ -7,7 +7,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-    [HandledSNO(ActorSno._equipmentmanagertest)] //EquipmentManagerTest
+    [HandledSNO(ActorSno._equipmentmanagertest)]
     class EquipmentManager : InteractiveNPC
     {
         protected override bool? AlwaysInteractive => true;
@@ -20,7 +20,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
         public override void OnTargeted(Player player, TargetMessage message)
         {
-            // the loadouts first, with the item ids as they are now, then open the armory window
             player.Armory.SendAll();
             player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.ANNDataMessage45)
             {

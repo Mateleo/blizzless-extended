@@ -4,8 +4,6 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	// P4_ItemPassive_Unique_Ring_039: SF0 = 0.25 in the installed client.
-	// Patch 2.6.10 removed the startup delay. The power defines no standalone buff icon.
 	public sealed class MantleOfChannelingBuff : Buff
 	{
 		public const int ItemPowerSNO = 446640;

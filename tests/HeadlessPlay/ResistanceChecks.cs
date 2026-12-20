@@ -8,10 +8,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The elemental resistances a client is told (#203). They add Intelligence and all-resistance to each element; a change
-/// of either did not reach the elements, so a hero joined a game without them until the next gear change.
-/// </summary>
 internal static class ResistanceChecks
 {
     const float AllResist = 120f, Intelligence = 500f;
@@ -57,7 +53,6 @@ internal static class ResistanceChecks
         var again = Shown(next);
         ok &= Scenarios.Expect(Elements.All(e => Same(again.GetValueOrDefault(e), joined.GetValueOrDefault(e))), "the same as on join");
 
-        // As buffs do, with no change to the elements themselves.
         lock (RiftPartyChecks.UpdateLock.GetValue(next.Game)!)
         {
             hero.Attributes[GameAttributes.Resistance_Percent_All] += 0.2f;
@@ -68,7 +63,6 @@ internal static class ResistanceChecks
 
     static bool Same(float a, float b) => Math.Abs(a - b) < 0.1f;
 
-    /// <summary>The client's number for every element is the server's, the one hits are reduced by.</summary>
     static bool Told(Session s, string when)
     {
         var a = s.Bot0.Player.Attributes;
@@ -78,7 +72,6 @@ internal static class ResistanceChecks
             $", server {string.Join(" ", Elements.Select(e => $"{a[GameAttributes.Resistance_Total, e]:0.#}"))}");
     }
 
-    /// <summary>The last Resistance_Total the client was sent for its own hero, by element.</summary>
     static Dictionary<int, float> Shown(Session s)
     {
         var id = s.Bot0.Player.DynamicID(s.Bot0.Player);

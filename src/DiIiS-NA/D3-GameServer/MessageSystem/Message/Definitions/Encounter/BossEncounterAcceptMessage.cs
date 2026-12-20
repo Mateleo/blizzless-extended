@@ -8,11 +8,10 @@ using System.Threading.Tasks;
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter
 {
     [Message(new[] { Opcodes.BossJoinAcceptMessage, Opcodes.BossStartAcceptMessage }, Consumers.Player)]
-    //[Message(new[] {Opcodes.BossEncounterMessage1, Opcodes.BossEncounterMessage2})]
     public class BossEncounterAcceptMessage : GameMessage, ISelfHandler
     {
         public int Field0;
-        public int /* sno */ snoEncounter;
+        public int  snoEncounter;
         public uint ToWorldID;
 
         public void Handle(GameClient client)
@@ -22,14 +21,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter
 
         public override void Parse(GameBitBuffer buffer)
         {
-            //Field0 = buffer.ReadInt(32);
-            //ToWorldID = buffer.ReadUInt(32);
         }
 
         public override void Encode(GameBitBuffer buffer)
         {
-            //buffer.WriteInt(32, Field0);
-            //buffer.WriteInt(32, snoEncounter);
         }
 
         public override void AsText(StringBuilder b, int pad)
@@ -43,7 +38,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

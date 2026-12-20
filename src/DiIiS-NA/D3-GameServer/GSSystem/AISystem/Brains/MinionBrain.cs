@@ -22,7 +22,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 {
 	public class MinionBrain : Brain
 	{
-		// list of power SNOs that are defined for the monster
 		public Dictionary<int, Cooldown> PresetPowers { get; private set; }
 
 		private TickTimer _powerDelay;
@@ -41,7 +40,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		{
 			PresetPowers = new Dictionary<int, Cooldown>();
 
-			// build list of powers defined in monster mpq data
 			if (body.ActorData.MonsterSNO > 0)
 			{
 				var monsterData = (DiIiS_NA.Core.MPQ.FileFormats.Monster)MPQStorage.Data.Assets[SNOGroup.Monster][body.ActorData.MonsterSNO].Data;
@@ -57,16 +55,12 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 		public override void Think(int tickCounter)
 		{
-			// this needed? /mdz
-			//if (this.Body is NPC) return;
 			if ((Body as Minion).Master == null) return;
 
 			if (Body.World.Game.Paused) return;
 
-			// A follower nobody can see neither fights nor walks.
 			if (!Body.Visible || Body.Hidden) return;
 
-			// check if in disabled state, if so cancel any action then do nothing
 			if (Body.Attributes[GameAttributes.Frozen] ||
 				Body.Attributes[GameAttributes.Stunned] ||
 				Body.Attributes[GameAttributes.Blind] ||
@@ -106,8 +100,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				Feared = false;
 
 			var leash = (Body as Minion).QuestFollower ? 50f : 80f;
-			// A long move to the owner's old position can outlast an entire
-			// encounter. Reconsider the follow destination as the owner moves.
 			if (Body is Minion { QuestFollower: true } escort && escort.Master.World == Body.World)
 			{
 				var goal = escort.Master.Position;
@@ -129,10 +121,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				}
 			}
 
-			// select and start executing a power if no active action
 			if (CurrentAction == null)
 			{
-				// do a little delay so groups of monsters don't all execute at once
 				if (_powerDelay == null)
 					_powerDelay = new SecondsTickTimer(Body.World.Game, (float)RandomHelper.NextDouble());
 
@@ -164,11 +154,10 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 							if (targetDistance < attackRange + _target.ActorData.Cylinder.Ax2)
 							{
 								if (Body.WalkSpeed != 0)
-									Body.TranslateFacing(_target.Position, false); //columns and other non-walkable shit can't turn
+									Body.TranslateFacing(_target.Position, false);
 
 								float cdReduction = (Body as Minion).CooldownReduction;
 
-								//Logger.Trace("PowerAction to target");
 								CurrentAction = new PowerAction(Body, powerToUse, _target);
 
 								if (power is SummoningSkill)
@@ -182,14 +171,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 								Logger.Trace("$[underline white]$MoveToTargetWithPathfindAction$[/]$ to target");
 								CurrentAction = new MoveToTargetWithPathfindAction(
 									Body,
-									//(
-									_target,// + MovementHelpers.GetMovementPosition(
-											//new Vector3D(0, 0, 0), 
-											//this.Body.WalkSpeed, 
-											//MovementHelpers.GetFacingAngle(_target.Position, this.Body.Position),
-											//6
-											//)
-											//)
+									_target,
 									attackRange + _target.ActorData.Cylinder.Ax2
 								);
 							}
@@ -220,18 +202,15 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				_warnedNoPowers = true;
 			}
 
-			// randomly used an implemented power
 			if (PresetPowers.Count > 0)
 			{
-				// int power = this.PresetPowers[RandomHelper.Next(this.PresetPowers.Count)].Key;
 				List<int> availablePowers = PresetPowers.Where(p => (p.Value.CooldownTimer == null || p.Value.CooldownTimer.TimedOut) && PowerLoader.HasImplementationForPowerSNO(p.Key)).Select(p => p.Key).ToList();
 				if (availablePowers.Where(p => p != 30592).TryPickRandom(out var randomItem))
 					return randomItem;
 				if (availablePowers.Contains(30592))
-					return 30592; // melee attack
+					return 30592;
 			}
 
-			// no usable power
 			return -1;
 		}
 
@@ -239,11 +218,9 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		{
 			if (PresetPowers.ContainsKey(powerSNO))
 			{
-				// Logger.MethodTrace("power sno {0} already defined for monster \"{1}\"",
-				//powerSNO, this.Body.ActorSNO.Name);
 				return;
 			}
-			if (PresetPowers.ContainsKey(30592)) //if can cast melee
+			if (PresetPowers.ContainsKey(30592))
 				PresetPowers.Add(powerSNO, new Cooldown { CooldownTimer = null, CooldownTime = 5f });
 			else
 				PresetPowers.Add(powerSNO, new Cooldown { CooldownTimer = null, CooldownTime = 1f + (float)FastRandom.Instance.NextDouble() });

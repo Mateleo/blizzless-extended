@@ -16,7 +16,7 @@ namespace DiIiS_NA.REST.IO.Zlib
             buffer.WriteUInt8(0x78);
             buffer.WriteUInt8(0x9c);
 
-            uint adler32 = ZLib.adler32(1, data, (uint)data.Length);// Adler32(1, data, (uint)data.Length);
+            uint adler32 = ZLib.adler32(1, data, (uint)data.Length);
             var ms = new MemoryStream();
             using (var deflateStream = new DeflateStream(ms, CompressionMode.Compress))
             {

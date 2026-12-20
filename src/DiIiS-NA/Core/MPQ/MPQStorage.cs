@@ -5,12 +5,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-
 namespace DiIiS_NA.Core.MPQ
 {
     public static class MPQStorage
     {
-        //private static readonly Logger Logger = LogManager.CreateLogger();
         private static readonly Logger Logger = LogManager.CreateLogger("DataBaseSystem");
         public static Data Data { get; private set; }
         public static bool Initialized { get; private set; }
@@ -28,10 +26,6 @@ namespace DiIiS_NA.Core.MPQ
             Initialized = true;
         }
 
-        /// <summary>
-        /// The installed game's data, so the server matches the player's client. Storage.GameDataPath picks the
-        /// Diablo III folder; empty finds the installed game (Windows only).
-        /// </summary>
         private static Data OpenInstalledGame()
         {
             var setting = Storage.Config.Instance.GameDataPath;

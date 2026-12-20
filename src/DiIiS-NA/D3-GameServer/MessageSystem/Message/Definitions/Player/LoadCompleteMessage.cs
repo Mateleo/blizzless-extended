@@ -9,8 +9,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     public class LoadCompleteMessage : GameMessage, ISelfHandler
     {
 
-        // The 30 s arrival buff (power 0x20CBE) a load starts. Its ticks used to be the absolute 0xC1..0x7C9 from a
-        // capture of a fresh game, so after any later world change it never ran out and stayed on the hero for good.
         private const int ArrivalBuffTicks = 0x7C9 - 0xC1;
 
         public void Handle(GameClient client)
@@ -38,7 +36,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 
             Task.Delay(TimeSpan.FromSeconds(ArrivalBuffTicks / 60.0)).ContinueWith(_ =>
             {
-                // a later load restarted it
                 if (player.Attributes[GameAttributes.Buff_Icon_Start_Tick0, 0x20CBE] != start) return;
                 player.Attributes[GameAttributes.Buff_Visual_Effect, 0x20CBE] = false;
                 player.Attributes[GameAttributes.Buff_Icon_Count0, 0x20CBE] = 0;

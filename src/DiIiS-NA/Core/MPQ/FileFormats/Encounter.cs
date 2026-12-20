@@ -19,7 +19,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             var stream = file.Open();
             Header = new Header(stream);
             SNOSpawn = stream.ReadValueS32();
-            stream.Position += (2 * 4);// pad 2 int
+            stream.Position += (2 * 4);
             Spawnoptions = stream.ReadSerializedData<EncounterSpawnOptions>();
             stream.Close();
         }

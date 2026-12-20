@@ -60,8 +60,6 @@ static class WizardChannelingChecks
             var target = Enemy(f);
             Near(Hit(enemy, target).TotalDamage, 100);
             f.Channel.Run().ToArray();
-            // An inert target avoids unrelated Player/Toon initialization (which opens CASC).
-            // The actual buff and incoming HitPayload multipliers are still exercised.
             var mantle = (Buff)Activator.CreateInstance(typeof(MantleOfChannelingBuff),
                 BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { f.Channel }, null)!;
             f.Player.World.BuffManager.AddBuff(f.Player, target, mantle);
@@ -159,7 +157,6 @@ static class WizardChannelingChecks
             Set(f.Game, "_tickCounter", 30);
             Cast();
             Near(Shield(f), 80);
-            // No target or hit was required. The shield parent owns no extra Magic Weapon icon.
             Near(f.Player.Attributes[GameAttributes.Buff_Icon_Count2, Skills.Wizard.Utility.MagicWeapon], 0);
         });
 
@@ -203,7 +200,7 @@ static class WizardChannelingChecks
         check("Deflection absorbs oldest capacity first, including non-weapon damage, and keeps the display correct", () =>
         {
             var f = Wizard(Torrent);
-            f.Player.Attributes[GameAttributes.Damage_Shield_Amount] = 100; // Another shield's contribution.
+            f.Player.Attributes[GameAttributes.Damage_Shield_Amount] = 100;
             AddShield(f, 40);
             Set(f.Game, "_tickCounter", 60);
             AddShield(f, 40);
@@ -216,7 +213,7 @@ static class WizardChannelingChecks
             Near(Shield(f), 130);
             Set(f.Game, "_tickCounter", 180);
             f.Player.World.BuffManager.Update();
-            Near(Shield(f), 130); // The consumed first layer cannot remove capacity twice.
+            Near(Shield(f), 130);
             hit.TotalDamage = 50;
             buff.OnPayload(hit);
             Near(hit.TotalDamage, 20);

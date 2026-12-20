@@ -12,54 +12,24 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>
-		/// The referenced player.
-		/// </summary>
 		private Player _player;
 
-		/// <summary>
-		/// The time between two kills to still count as a killstreak.
-		/// </summary>
 		private int _killstreakTickTime;
 
-		/// <summary>
-		/// The player's killcounter in a killstreak.
-		/// </summary>
 		private int _killstreakPlayer;
 
-		/// <summary>
-		/// The environment's killcounter in a killstreak.
-		/// </summary>
 		private int _killstreakEnvironment;
 
-		/// <summary>
-		/// The last tick in which the player killed any monster.
-		/// </summary>
 		private int _lastMonsterKillTick;
 
-		/// <summary>
-		/// The last tick in which the player attacked any monster.
-		/// </summary>
 		private int _lastMonsterAttackTick;
 
-		/// <summary>
-		/// The number of monster-kills of the player's latest monster-attack.
-		/// </summary>
 		private int _lastMonsterAttackKills;
 
-		/// <summary>
-		/// The last tick in which environement got destroyed by the player.
-		/// </summary>
 		private int _lastEnvironmentDestroyTick;
 
-		/// <summary>
-		/// The number of monster-kills of the last environment-destruction.
-		/// </summary>
 		private int _lastEnvironmentDestroyMonsterKills;
 
-		/// <summary>
-		/// The last tick in which destroyed environment killed a monster.
-		/// </summary>
 		private int _lastEnvironmentDestroyMonsterKillTick;
 
 		public ExpBonusData(Player player)
@@ -76,31 +46,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_lastEnvironmentDestroyMonsterKillTick = 0;
 		}
 
-		/// <summary>The Altar of Rites' first seal doubles how long a streak may pause, and its reward.</summary>
 		private int AltarStreak => AltarOfRites.Has(_player, AltarOfRites.LongerKillStreaks) ? 2 : 1;
 
 		public void Update(int attackerActorType, int defeatedActorType)
 		{
-			if (attackerActorType == 7) // Player
+			if (attackerActorType == 7)
 			{
-				if (defeatedActorType == 1) // Monster
+				if (defeatedActorType == 1)
 				{
-					// Massacre
 					if (_lastMonsterKillTick + _killstreakTickTime * AltarStreak > _player.InGameClient.Game.TickCounter)
 					{
 						_killstreakPlayer++;
-						
+
 					}
 					else
 					{
 						_killstreakPlayer = 1;
 					}
 
-					// MightyBlow
 					if (Math.Abs(_lastMonsterAttackTick - _player.InGameClient.Game.TickCounter) <= 20)
 					{
 						_lastMonsterAttackKills++;
-						
+
 					}
 					else
 					{
@@ -109,9 +76,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 					_lastMonsterKillTick = _player.InGameClient.Game.TickCounter;
 				}
-				else if (defeatedActorType == 5) // Environment
+				else if (defeatedActorType == 5)
 				{
-					// Destruction
 					if (_lastEnvironmentDestroyTick + _killstreakTickTime * AltarStreak > _player.InGameClient.Game.TickCounter)
 					{
 						_killstreakEnvironment++;
@@ -124,9 +90,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					_lastEnvironmentDestroyTick = _player.InGameClient.Game.TickCounter;
 				}
 			}
-			else if (attackerActorType == 5) // Environment
+			else if (attackerActorType == 5)
 			{
-				// Pulverized
 				if (Math.Abs(_lastEnvironmentDestroyMonsterKillTick - _player.InGameClient.Game.TickCounter) <= 20)
 				{
 					_lastEnvironmentDestroyMonsterKills++;
@@ -147,7 +112,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			switch (bonusType)
 			{
-				case 0: // Massacre
+				case 0:
 					{
 						if ((_killstreakPlayer > 10) && (_lastMonsterKillTick + _killstreakTickTime * AltarStreak <= _player.InGameClient.Game.TickCounter))
 						{
@@ -158,7 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						}
 						break;
 					}
-				case 1: // Destruction
+				case 1:
 					{
 						if ((_killstreakEnvironment > 5) && (_lastEnvironmentDestroyTick + _killstreakTickTime * AltarStreak <= _player.InGameClient.Game.TickCounter))
 						{
@@ -169,7 +134,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						}
 						break;
 					}
-				case 2: // Mighty Blow
+				case 2:
 					{
 						if (_lastMonsterAttackKills > 10)
 						{
@@ -179,7 +144,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						_lastMonsterAttackKills = 0;
 						break;
 					}
-				case 3: // Pulverized
+				case 3:
 					{
 						if (_lastEnvironmentDestroyMonsterKills > 9)
 						{

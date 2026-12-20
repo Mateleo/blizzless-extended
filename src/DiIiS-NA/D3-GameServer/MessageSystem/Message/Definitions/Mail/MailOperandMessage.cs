@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Mail
 {
-    //[Message(Opcodes.MailOperandMessage, Consumers.Player)]
     public class MailOperandMessage : GameMessage
     {
         public byte[] Data;

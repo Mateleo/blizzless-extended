@@ -2,15 +2,11 @@ using System.Text;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
 {
-    /// <summary>
-    /// Altar of Rites (client "UIDarkAlchemy_PayCost_Click", opcode 556): pays for a seal or potion power. See
-    /// <see cref="GSSystem.PlayerSystem.AltarOfRites"/>.
-    /// </summary>
     [Message(Opcodes.ActivateNodeMessage, Consumers.Player)]
     public class ActivateNodeMessage : GameMessage
     {
-        public int Node; // 0-25 a seal, 26-28 a potion power, 29 the last power
-        public int ItemID; // the item to sacrifice (its dynamic id), -1 when the offering has none to pick
+        public int Node;
+        public int ItemID;
 
         public ActivateNodeMessage() : base(Opcodes.ActivateNodeMessage) { }
 

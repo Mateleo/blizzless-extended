@@ -24,7 +24,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.Implementations
 
 		public override void OnTargeted(PlayerSystem.Player player, TargetMessage message)
 		{
-			//Logger.Trace("OnTargeted");
 			if (LoreSNOId != -1)
 			{
 				player.PlayLore(LoreSNOId, true);

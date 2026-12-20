@@ -2,10 +2,6 @@ using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// A legendary whose fixed affixes include weapon or elemental damage must not roll another damage affix
-/// at random (AffixGenerator's filter for those families, #23).
-/// </summary>
 internal static class AffixChecks
 {
     static readonly int[] DamageFamilies = { 1616088365, -1461069734, 234326220, 1350281776, -812845450, 1791554648, 125900958 };

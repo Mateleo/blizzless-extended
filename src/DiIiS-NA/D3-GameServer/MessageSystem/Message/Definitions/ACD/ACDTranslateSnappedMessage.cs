@@ -13,7 +13,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     {
         public int ActorId;
         public Vector3D Position;
-        public float /* angle */ Angle;
+        public float  Angle;
         public bool Field3;
         public int Field4;
         public int? CameraSmoothingTime;

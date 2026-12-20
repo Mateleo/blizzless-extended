@@ -58,7 +58,6 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public void WriterRaw(byte[] bytes)
         {
             WriterRaw(bytes);
-            //buffer.WriteBytes
         }
 
         public byte[] GetPacketAndReset()
@@ -101,7 +100,6 @@ namespace DiIiS_NA.GameServer.MessageSystem
             Position = 0;
         }
 
-
         public void MakeAvailable(int length)
         {
             if (Position + length > Data.Length * 8)
@@ -126,7 +124,7 @@ namespace DiIiS_NA.GameServer.MessageSystem
         {
             int x = max - min;
             if (x <= 0)
-                return 0; // D3 compat
+                return 0;
             return GetBitCount(x);
         }
 
@@ -147,7 +145,6 @@ namespace DiIiS_NA.GameServer.MessageSystem
             Position = pos;
             return CheckAvailable(packetSize * 8);
         }
-
 
         public int ReadInt(int length)
         {
@@ -299,7 +296,6 @@ namespace DiIiS_NA.GameServer.MessageSystem
             if (Position > Length)
                 Length = Position;
         }
-
 
         public float ReadFloat16()
         {

@@ -16,11 +16,11 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest
         public int Param2;
         public SNOHandle SnoName1;
         public SNOHandle SnoName2;
-        public int /* gbid */ GBIDParam1;
-        public int /* gbid */ GBIDParam2;
+        public int  GBIDParam1;
+        public int  GBIDParam2;
         public int HiddenUntilComplete;
         public int Flags;
-        public int /* gbid */ GBIDItemtoShow;
+        public int  GBIDItemtoShow;
         public int State;
         public int Completed;
         public int Hidden;

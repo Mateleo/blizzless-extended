@@ -10,8 +10,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute
     [Message(Opcodes.AttributesSetValuesMessage)]
     public class AttributesSetValuesMessage : GameMessage
     {
-        public uint ActorID; // Actor's DynamicID        
-        public NetAttributeKeyValue[] atKeyVals; // MaxLength = 15
+        public uint ActorID;
+        public NetAttributeKeyValue[] atKeyVals;
         public int StartPosition = 0;
         public AttributesSetValuesMessage() : base(Opcodes.AttributesSetValuesMessage) { }
 
@@ -21,14 +21,13 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute
             ActorID = buffer.ReadUInt(32);
             atKeyVals = new NetAttributeKeyValue[buffer.ReadInt(4)];
             for (int i = 0; i < atKeyVals.Length; i++) { atKeyVals[i] = new NetAttributeKeyValue(); atKeyVals[i].Parse(buffer);
-                
+
             }
             for (int i = 0; i < atKeyVals.Length; i++) { atKeyVals[i].ParseValue(buffer); }
         }
 
         public override void Encode(GameBitBuffer buffer)
         {
-            //if (ActorID != 0)
             {
                 buffer.WriteUInt(32, ActorID);
                 buffer.WriteInt(4, atKeyVals.Length);
@@ -51,7 +50,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

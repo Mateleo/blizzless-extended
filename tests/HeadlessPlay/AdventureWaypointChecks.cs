@@ -9,11 +9,6 @@ using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Adventure Mode: every waypoint picked on the world map takes the hero to its world (#74). Worlds the server
-/// can't generate (the Necromancer and later-patch adventure worlds), or that come out with nowhere to land, are
-/// listed and skipped.
-/// </summary>
 internal static class AdventureWaypointChecks
 {
     public static bool Run(Options o)

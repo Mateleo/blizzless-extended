@@ -16,11 +16,6 @@ using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace DiIiS_NA.REST
 {
-	/// <summary>
-	/// Test harness aid, off unless [REST] PilotDebug = true: GET /debug/pilot?name=HERO[&amp;tx=X&amp;ty=Y | &amp;actor=GLOBALID]
-	/// returns the hero's position, the current quest triggers, nearby monsters and actors, and a walkable
-	/// route, so a script can play a real client with ordinary mouse input.
-	/// </summary>
 	public static class PilotDebug
 	{
 		public const string Route = "/debug/pilot";
@@ -52,7 +47,6 @@ namespace DiIiS_NA.REST
 			var pos = player.Position;
 			var sb = new StringBuilder("{");
 			sb.Append($"\"quest\":{game.CurrentQuest},\"step\":{game.CurrentStep},\"act\":{game.CurrentAct},");
-			// the game's Nephalem Rift: open, kill progress (out of 650), guardian due / killed
 			sb.Append($"\"rift\":{{\"open\":{B(game.ActiveNephalemPortal)},\"greater\":{B(game.NephalemGreater)},\"progress\":{F(game.ActiveNephalemProgress)}," +
 				$"\"guardian\":{B(game.ActiveNephalemKilledMobs)},\"guardianKilled\":{B(game.ActiveNephalemKilledBoss)}}},");
 			sb.Append("\"triggers\":[");
@@ -70,16 +64,9 @@ namespace DiIiS_NA.REST
 				$"{{\"name\":\"{p.Toon?.Name}\",\"world\":\"{p.World?.SNO}\",{P(p.Position)},\"dead\":{B(p.Dead)}}}")));
 			sb.Append("],");
 
-			// portals stay listed while hidden: a closed door in front of one makes it invisible until the door opens
 			var actors = world.Actors.Values.ToArray().Where(a => (a.Visible || IsExit(a)) && !a.Hidden && a != player).ToArray();
 			float D(Actor a) => MovementHelpers.GetDistance(a.Position, pos);
-			// mr=RADIUS: monsters farther than the default 60 (e.g. the nearest pack of a whole rift level)
 			var monsterRadius = query.TryGetValue("mr", out var mrs) ? float.Parse(mrs, CultureInfo.InvariantCulture) : 60f;
-			// reach=1: order the monsters by walking distance over the navmesh ("pd"), the ones no walk reaches (on a
-			// ledge, behind a wall, past the map's edge) last with "pd":null, so a script doesn't chase them.
-			// reach=CELLS (more than 1) floods only that many cells around the hero (a quick check of the near ones).
-			// block=X:Y:R,...: spots the script found it can't walk through (a gate the client keeps shut, a prop) are left
-			// out of the flood and the route
 			var blocks = query.TryGetValue("block", out var bs) ? ParseBlocks(bs) : null;
 			var reach = query.TryGetValue("reach", out var reachs)
 				? Flood(world, pos, int.TryParse(reachs, out var cells) && cells > 1 ? Math.Min(cells, FloodBudget) : FloodBudget, blocks: blocks)
@@ -110,8 +97,6 @@ namespace DiIiS_NA.REST
 				})));
 			sb.Append("]");
 
-			// find=NAME&all=1: matching actors of every world, hidden ones too, with the quest range that decides
-			// their visibility (start quest/step to end quest/step per entry)
 			if (!string.IsNullOrEmpty(find) && query.ContainsKey("all"))
 			{
 				sb.Append(",\"found\":[");
@@ -130,7 +115,6 @@ namespace DiIiS_NA.REST
 
 			if (query.ContainsKey("scenes"))
 			{
-				// scene instances sharing an SNO and position: their markers spawn every actor more than once
 				var dup = world.Scenes.Values.Concat(world.Scenes.Values.SelectMany(sc => sc.Subscenes)).Distinct()
 					.GroupBy(sc => (sc.SceneSNO.Id, (int)sc.Position.X, (int)sc.Position.Y))
 					.Where(g => g.Count() > 1)
@@ -157,7 +141,6 @@ namespace DiIiS_NA.REST
 			return sb.ToString();
 		}
 
-		/// <summary>One attribute of the hero by name, "Name" or "Name:key" for keyed attributes (e.g. Resistance:1).</summary>
 		static string Attr(Player player, string spec)
 		{
 			var parts = spec.Split(':', 2);
@@ -172,7 +155,6 @@ namespace DiIiS_NA.REST
 			};
 		}
 
-		/// <summary>Actors that can satisfy a quest trigger, the hero's world first.</summary>
 		static IEnumerable<Actor> Targets(Game game, DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType type, int key, Player player)
 		{
 			Func<Actor, bool> match = type switch
@@ -192,7 +174,6 @@ namespace DiIiS_NA.REST
 					.OrderBy(a => w == player.World ? MovementHelpers.GetDistance(a.Position, player.Position) : 0f));
 		}
 
-		/// <summary>Where a portal leads; boss portals (the Spider Queens lair, Leorics chamber) are not <see cref="Portal"/>s.</summary>
 		static ResolvedPortalDestination Dest(Actor a) => a switch
 		{
 			Portal portal => portal.Destination,
@@ -206,10 +187,7 @@ namespace DiIiS_NA.REST
 		static string B(bool v) => v ? "true" : "false";
 		static string P(Vector3D p) => $"\"x\":{F(p.X)},\"y\":{F(p.Y)},\"z\":{F(p.Z)}";
 
-		/// <summary>Cells a reachability flood visits at most: a whole rift floor is well below this.</summary>
 		internal const int FloodBudget = 400000;
-		/// <summary>Height change between two neighbouring cells (2.5 apart) a walk can take; stairs and ramps stay well
-		/// below it, a cliff edge whose top and foot are both walkable cells does not.</summary>
 		const float MaxStep = 5f;
 
 		static (int X, int Y) CellAt(Vector3D point) => ((int)MathF.Floor(point.X / Cell), (int)MathF.Floor(point.Y / Cell));
@@ -219,13 +197,11 @@ namespace DiIiS_NA.REST
 		static bool Walkable(World world, Vector3D p, IReadOnlyList<(float X, float Y, float R)> blocks) => Walkable(world, p) &&
 			(blocks == null || !blocks.Any(b => (p.X - b.X) * (p.X - b.X) + (p.Y - b.Y) * (p.Y - b.Y) <= b.R * b.R));
 
-		/// <summary>"X:Y:R,X:Y:R": circles a walk avoids.</summary>
 		internal static List<(float X, float Y, float R)> ParseBlocks(string spec) => spec.Split(',', StringSplitOptions.RemoveEmptyEntries)
 			.Select(b => b.Split(':')).Where(b => b.Length == 3)
 			.Select(b => (float.Parse(b[0], CultureInfo.InvariantCulture), float.Parse(b[1], CultureInfo.InvariantCulture), float.Parse(b[2], CultureInfo.InvariantCulture)))
 			.ToList();
 
-		/// <summary>The hero's cell, or the nearest walkable one when the hero stands on an unwalkable edge.</summary>
 		static (int X, int Y) Origin(World world, ref Vector3D start)
 		{
 			var origin = CellAt(start);
@@ -241,11 +217,6 @@ namespace DiIiS_NA.REST
 			return origin;
 		}
 
-		/// <summary>
-		/// Breadth-first flood over the same grid and moves as <see cref="FindPath"/>, from the hero's cell: every cell a
-		/// walk reaches, with its walking distance in cells. Neighbours whose ground differs by more than
-		/// <see cref="MaxStep"/> are not connected (the foot and the top of a cliff).
-		/// </summary>
 		internal static Dictionary<(int X, int Y), int> Flood(World world, Vector3D start, int budget, float maxStep = MaxStep,
 			IReadOnlyList<(float X, float Y, float R)> blocks = null)
 		{
@@ -274,11 +245,6 @@ namespace DiIiS_NA.REST
 			return steps;
 		}
 
-		/// <summary>
-		/// Walking distance from the flood's origin to a spot: through the nearest flooded cell within two cells of it
-		/// whose ground is at the spot's height. Null when no walk gets there (a ledge above or below, behind a wall,
-		/// outside the navmesh).
-		/// </summary>
 		internal static float? WalkDistance(World world, Dictionary<(int X, int Y), int> flood, Vector3D at)
 		{
 			var cell = CellAt(at);
@@ -297,7 +263,6 @@ namespace DiIiS_NA.REST
 			return best;
 		}
 
-		/// <summary>Grid A* over the navmesh (as HeadlessPlay's CampaignNavigation); every point of the route.</summary>
 		static List<Vector3D> FindPath(World world, Vector3D start, Vector3D target, float radius, int budget,
 			IReadOnlyList<(float X, float Y, float R)> blocks = null)
 		{

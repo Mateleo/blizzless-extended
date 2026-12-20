@@ -23,7 +23,7 @@ namespace DiIiS_NA.Core.Discord.Modules
 			}
 			set{}
 		}
-		
+
 		private ulong StatsChannelId
 		{
 			get
@@ -32,7 +32,7 @@ namespace DiIiS_NA.Core.Discord.Modules
 			}
 			set{}
 		}
-		
+
         [Command("about")]
         [RequireContext(ContextType.Guild)]
         [RequireUserPermission(GuildPermission.Administrator)]
@@ -40,7 +40,7 @@ namespace DiIiS_NA.Core.Discord.Modules
 		{
             await ReplyAsync($"Hello, I am a bot called {Context.Client.CurrentUser.Username} written for Blizzless Server\nSpecial Thanks to those who want it.");
 		}
-				
+
 		[Command("ping")]
         [RequireContext(ContextType.Guild)]
         [RequireUserPermission(GuildPermission.Administrator)]
@@ -48,7 +48,7 @@ namespace DiIiS_NA.Core.Discord.Modules
 		{
             await ReplyAsync("pong!");
 		}
-			
+
 		[Command("list_online")]
         [RequireContext(ContextType.Guild)]
         [RequireUserPermission(GuildPermission.Administrator)]
@@ -61,10 +61,10 @@ namespace DiIiS_NA.Core.Discord.Modules
 				players += plr.Account.BattleTag;
 				players += "\n";
 			}
-			
+
 			await ReplyAsync(string.Format("Total players online: {0}\n{1}", ccu, players));
 		}
-		
+
 		[Command("lock")]
         [RequireContext(ContextType.Guild)]
         [RequireUserPermission(GuildPermission.Administrator)]
@@ -75,7 +75,7 @@ namespace DiIiS_NA.Core.Discord.Modules
 			DBSessions.SessionUpdate(param);
 			await ReplyAsync("Login availability now **DISABLED**");
 		}
-		
+
 		[Command("unlock")]
         [RequireContext(ContextType.Guild)]
         [RequireUserPermission(GuildPermission.Administrator)]
@@ -86,19 +86,18 @@ namespace DiIiS_NA.Core.Discord.Modules
 			DBSessions.SessionUpdate(param);
 			await ReplyAsync("Login availability now **ENABLED**");
 		}
-		
+
 		[Command("maintenance")]
         [RequireContext(ContextType.Guild)]
         [RequireUserPermission(GuildPermission.Administrator)]
         public async Task MaintenanceAnnounce([Remainder]int minutes)
 		{
-			//notify players maintenance is enabled
 			var messages = await Context.Guild.GetTextChannel(AnnounceChannelId).GetMessagesAsync(10).FlattenAsync();
 			await Context.Guild.GetTextChannel(AnnounceChannelId).DeleteMessagesAsync(messages);
 			await Context.Guild.GetTextChannel(AnnounceChannelId).SendMessageAsync("Servers status: :tools: **PLANNED MAINTENANCE**.");
             await Context.Guild.GetTextChannel(AnnounceChannelId).SendMessageAsync($"@here Servers will be restarted in **{minutes}** minutes for a planned maintenance.");
 		}
-		
+
 		[Command("online")]
         [RequireContext(ContextType.Guild)]
         [RequireUserPermission(GuildPermission.Administrator)]

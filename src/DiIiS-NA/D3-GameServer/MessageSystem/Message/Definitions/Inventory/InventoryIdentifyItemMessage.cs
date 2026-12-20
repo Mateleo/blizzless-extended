@@ -9,9 +9,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
     [Message(Opcodes.IdentifyItemMessage, Consumers.Inventory)]
     public class InventoryIdentifyItemMessage : GameMessage
     {
-        public uint ItemID; // Item's DynamicID
-        //TODO: find out about unknown data
-       
+        public uint ItemID;
+
         public override void Parse(GameBitBuffer buffer)
         {
             ItemID = buffer.ReadUInt(32);
@@ -33,12 +32,11 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
             b.AppendLine("}");
         }
 
-
     }
     [Message(Opcodes.UseIdentifyItemMessage, Consumers.Inventory)]
     public class InventoryUseIdentifyItemMessage : GameMessage
     {
-        public uint ItemID; // Item's DynamicID
+        public uint ItemID;
 
         public override void Parse(GameBitBuffer buffer)
         {
@@ -60,7 +58,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

@@ -39,9 +39,6 @@ namespace DiIiS_NA.LoginServer
 			set => Set(nameof(BindIPv6), value);
 		}
 
-		/// <summary>
-		/// Whether Motd should be displayed on login.
-		/// </summary>
 		public bool MotdEnabled
 		{
 			get => GetBoolean(nameof(MotdEnabled), true);
@@ -53,10 +50,7 @@ namespace DiIiS_NA.LoginServer
 			get => GetBoolean(nameof(MotdEnabledWhenWorldLoads), false);
 			set => Set(nameof(MotdEnabledWhenWorldLoads), value);
 		}
-		
-		/// <summary>
-		///	Motd text
-		/// </summary>
+
 		public string Motd
 		{
 			get => GetString(nameof(Motd),

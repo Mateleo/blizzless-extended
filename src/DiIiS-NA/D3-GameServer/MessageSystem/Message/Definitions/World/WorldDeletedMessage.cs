@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
     [Message(Opcodes.WorldDeletedMessage)]
     public class WorldDeletedMessage : GameMessage
     {
-        public uint WorldID; // World's DynamicID
+        public uint WorldID;
 
         public WorldDeletedMessage() : base(Opcodes.WorldDeletedMessage) { }
 

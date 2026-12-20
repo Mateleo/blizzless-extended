@@ -11,7 +11,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
     [Message(new[] { Opcodes.StackPortionMessage, Opcodes.InventoryDropStackPortion }, Consumers.Inventory)]
     public class StackPortionMessage : GameMessage
     {
-        public uint ItemID; // Item's DynamicID
+        public uint ItemID;
         public long Amount;
 
         public override void Parse(GameBitBuffer buffer)
@@ -37,7 +37,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

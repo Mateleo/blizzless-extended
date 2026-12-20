@@ -10,7 +10,6 @@ using System.Collections.Generic;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
-
 using DotNetty.Buffers;
 using DotNetty.Common.Utilities;
 using System.Threading.Tasks;
@@ -33,7 +32,6 @@ namespace DiIiS_NA.LoginServer.Base
             p.AddLast(new FirstReadLogger());
             p.AddLast(new HttpServerCodec());
             p.AddLast(new HttpObjectAggregator(8192));
-            //p.AddLast(new WebSocketServerProtocolHandler("/", "jsonrpc.aurora.v1.30.battle.net", true));
             p.AddLast(new HandshakeHandler("/", "v1.rpc.battle.net", true));
 
             p.AddLast(new BNetCodec());
@@ -48,10 +46,6 @@ namespace DiIiS_NA.LoginServer.Base
             return bytes;
         }
     }
-    /// <summary>
-    /// Logs the TLS handshake result, connection errors and the start of the first decrypted data,
-    /// to see what a new client version sends.
-    /// </summary>
     internal class FirstReadLogger : ChannelHandlerAdapter
     {
         private static readonly Logger Logger = LogManager.CreateLogger("BlizzLess.Net System");
@@ -186,7 +180,7 @@ namespace DiIiS_NA.LoginServer.Base
         }
 
         public HandshakeHandler(string websocketPath, string subprotocols, bool allowExtensions, int maxFrameSize, bool allowMaskMismatch, bool checkStartsWith, bool dropPongFrames)
-            : base()// : base(dropPongFrames)
+            : base()
         {
             this.websocketPath = websocketPath;
             this.subprotocols = subprotocols;
@@ -297,7 +291,7 @@ namespace DiIiS_NA.LoginServer.Base
     }
     internal class WebSocketServerProtocolHandshakeHandler : ChannelHandlerAdapter
     {
-        
+
         static readonly Logger _logger = LogManager.CreateLogger();
         private readonly string websocketPath;
 
@@ -356,8 +350,6 @@ namespace DiIiS_NA.LoginServer.Base
                     return;
                 }
 
-                //v1.rpc.battle.net
-                //
                 WebSocketServerHandshakerFactory webSocketServerHandshakerFactory =
                     new WebSocketServerHandshakerFactory(GetWebSocketLocation(ctx.Channel.Pipeline, req, websocketPath),
                         subprotocols, allowExtensions, maxFramePayloadSize, allowMaskMismatch);
@@ -418,8 +410,7 @@ namespace DiIiS_NA.LoginServer.Base
         {
             string protocol = cp.Get<TlsHandler>() != null ? "wss" : "ws";
 
-            // Ignore the Host header and default to a placeholder or IP address
-            string host = "192.168.1.100"; // Replace with your desired default host, e.g., the server's IP or DNS.
+            string host = "192.168.1.100";
 
             return $"{protocol}://{host}{path}";
         }

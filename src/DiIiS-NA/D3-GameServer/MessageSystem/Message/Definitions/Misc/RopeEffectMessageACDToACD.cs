@@ -9,11 +9,11 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     [Message(Opcodes.RopeEffectMessageACDToACD)]
     public class RopeEffectMessageACDToACD : GameMessage
     {
-        public int /* sno */ RopeSNO;
+        public int  RopeSNO;
         public int StartSourceActorId;
-        public int Field2;  // always seems to be 4
+        public int Field2;
         public int DestinationActorId;
-        public int Field4;  // always seems to be 1
+        public int Field4;
         public bool Field5;
 
         public RopeEffectMessageACDToACD() : base(Opcodes.RopeEffectMessageACDToACD) { }

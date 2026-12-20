@@ -9,13 +9,11 @@ public static class Log
     public static void Fail(string m) => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] FAIL {m}");
 }
 
-/// <summary>Server log: everything to a file, warnings and worse also to the console.</summary>
 public sealed class BotLogTarget : LogTarget
 {
     readonly StreamWriter _file;
     readonly bool _verbose;
 
-    /// <summary>Warnings, errors and worse logged so far, so a scenario can assert what the server said.</summary>
     static readonly List<string> _warnings = new();
     static readonly List<string> _errors = new();
     public static int ErrorCount { get { lock (_errors) return _errors.Count; } }

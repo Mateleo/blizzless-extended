@@ -19,11 +19,9 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Trade;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The NPC menu, solo and portrait messages of the 2.8.0 client (#184, docs/client-message-coverage.md): clicking an NPC's
-/// portrait to talk (164) or shop (165), travelling to another act (404), ending the game (403), summoning the vanity
-/// pet (478), the solo soft pause (473), dismissing a helper (109) and dropping an item on a portrait (118).
-/// </summary>
+// The NPC menu, solo and portrait messages of the 2.8.0 client (#184, docs/client-message-coverage.md): clicking an NPC's
+// portrait to talk (164) or shop (165), travelling to another act (404), ending the game (403), summoning the vanity
+// pet (478), the solo soft pause (473), dismissing a helper (109) and dropping an item on a portrait (118).
 internal static class NpcSoloChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
@@ -39,7 +37,6 @@ internal static class NpcSoloChecks
         var game = s.Game;
         var ok = true;
 
-        // 164 / 165: a vendor's portrait talks (its menu) and sells (its shop window), only while the hero is near.
         var vendor = player.World.Actors.Values.OfType<Vendor>().FirstOrDefault(v => v is not Kadala && v is not HiddenVendor);
         if (!(ok &= Scenarios.Expect(vendor != null, "a vendor in New Tristram"))) return false;
         player.Teleport(new Vector3D(vendor.Position.X + 5f, vendor.Position.Y, vendor.Position.Z));
@@ -48,7 +45,6 @@ internal static class NpcSoloChecks
         player.SelectedNPC = null;
         var mark = bot.Client.MarkInbox();
         bot.Client.Send(new ANNDataMessage(Opcodes.NPCTalkRequestMessage) { ActorID = vendorId });
-        // as clicking the NPC: its menu, its only conversation, or a vendor's shop
         ok &= Scenarios.Expect(s.WaitUntil(() => player.SelectedNPC == vendor && bot.Client.MessagesAfter(mark).Any(m => m is NPCInteractOptionsMessage menu && menu.ActorID == vendorId || m is PlayConvLineMessage or OpenTradeWindowMessage), Wait),
             $"clicking the portrait of {vendor.Name} talks to it");
         player.SelectedNPC = null;
@@ -65,7 +61,6 @@ internal static class NpcSoloChecks
         ok &= Scenarios.Expect(!bot.Client.MessagesAfter(mark).Any(m => m is OpenTradeWindowMessage || m is NPCInteractOptionsMessage or PlayConvLineMessage) && player.SelectedNPC == null,
             "a vendor 200 yards away neither talks nor sells");
 
-        // 473: solo, a menu is open: the game stands still until it closes, and the client is told.
         var tick = game.TickCounter;
         mark = bot.Client.MarkInbox();
         bot.Client.Send(new BoolDataMessage(Opcodes.RequestSoftPauseStateChangeMessage) { Field0 = true });
@@ -83,7 +78,6 @@ internal static class NpcSoloChecks
                 bot.Client.MessagesAfter(mark).Any(m => m is BoolDataMessage { Id: (int)Opcodes.SoftPauseStateMessage, Field0: false }), Wait),
             "closing the menu resumes the game and is confirmed to the client");
 
-        // 478: the vanity pet comes back to the hero's side; an actor that is not the worn pet changes nothing.
         var gbid = ItemGenerator.Items.Keys.FirstOrDefault(g => Player.CosmeticSlot(g) == 3 && Player.CosmeticPetActor(g) != 0);
         ok &= Scenarios.Expect(gbid != 0, "a cosmetic pet");
         player.SetCosmetic(3, gbid);
@@ -99,7 +93,6 @@ internal static class NpcSoloChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => Pets().Count() == 1 && Pets().First() != first, Wait), "summoning the worn pet brings a fresh one (one pet only)");
         player.SetCosmetic(3, -1);
 
-        // 109: dismissing the follower (a hireling) sends it away; the cosmetic pet is not a helper to dismiss.
         var hireling = new Templar(player.World, ActorSno._hireling_templar, new TagMap());
         hireling.SetUpAttributes(player);
         hireling.GBHandle.Type = 4;
@@ -115,13 +108,11 @@ internal static class NpcSoloChecks
         bot.Client.Send(new HelperDetachMessage(Opcodes.HelperDetachMessage) { annHelper = helperId });
         ok &= Scenarios.Expect(s.WaitUntil(() => player.ActiveHireling == null, Wait), "dismissing the helper sends the hireling away");
 
-        // 404: the Adventure Mode hub has no campaign acts to travel between.
         var actNow = game.CurrentAct;
         bot.Client.Send(new SNODataMessage(Opcodes.ActTransitionRequestMessagge) { Field0 = 100 });
         Thread.Sleep(500);
         ok &= Scenarios.Expect(game.CurrentAct == actNow, $"act travel is ignored in Adventure Mode (act {game.CurrentAct})");
 
-        // 403: end game: this hero is told to leave.
         mark = bot.Client.MarkInbox();
         bot.Client.Send(new SNODataMessage(Opcodes.GameEndRequestMessageg) { Field0 = 0 });
         return ok & Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).Any(m => m is QuitGameMessage { Reason: QuitGameMessage.LeftGame }), Wait),
@@ -157,13 +148,11 @@ internal static class NpcSoloChecks
         var (a, b) = (s.Bots[0], s.Bots[1]);
         var ok = true;
 
-        // 473: with company in the game nothing pauses.
         var mark = a.Client.MarkInbox();
         a.Client.Send(new BoolDataMessage(Opcodes.RequestSoftPauseStateChangeMessage) { Field0 = true });
         ok &= Scenarios.Expect(s.WaitUntil(() => a.Client.MessagesAfter(mark).Any(m => m is BoolDataMessage { Id: (int)Opcodes.SoftPauseStateMessage, Field0: false }), Wait) && !s.Game.SoftPaused,
             "a party game does not soft pause (the answer is off)");
 
-        // 118: an item dropped on a party member's portrait asks that hero to trade.
         s.WaitUntil(() => b.Player.TryGetDynamicID(a.Player, out _), Wait);
         b.Player.TryGetDynamicID(a.Player, out var bId);
         a.Player.Teleport(b.Player.Position);

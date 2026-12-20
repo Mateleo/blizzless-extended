@@ -152,18 +152,6 @@ namespace DiIiS_NA.REST.IO.Zlib
         };
         #endregion
 
-        // =========================================================================
-
-        // Update a running CRC-32 with the bytes buf[0..len-1] and return the
-        // updated CRC-32. If buf is NULL, this function returns the required initial
-        // value for the for the crc. Pre- and post-conditioning (one's complement) is
-        // performed within this function so it shouldn't be done by the application.
-        // Usage example:
-        //
-        //	ulong crc = 0;
-        //	while(read_buffer(buffer, length)!=EOF) crc=crc32(crc, buffer);
-        //	if(crc!=original_crc) error();
-
         public static uint crc32(uint crc, byte[] bytes, long count)
         {
             return crc32(crc, bytes, 0, count);
@@ -184,7 +172,6 @@ namespace DiIiS_NA.REST.IO.Zlib
 			crc=~crc;
 			while(len>=8)
 			{
-				// 8 calculations unrolled
 				crc=crc_table[0, (crc^bytes[ind++])&0xff]^(crc>>8);
 				crc=crc_table[0, (crc^bytes[ind++])&0xff]^(crc>>8);
 				crc=crc_table[0, (crc^bytes[ind++])&0xff]^(crc>>8);
@@ -229,7 +216,6 @@ namespace DiIiS_NA.REST.IO.Zlib
 
                         while (len >= 32)
                         {
-                            // 8 calculations unrolled
                             c ^= *buf4++; c = crc_table[3, c & 0xff] ^ crc_table[2, (c >> 8) & 0xff] ^ crc_table[1, (c >> 16) & 0xff] ^ crc_table[0, c >> 24];
                             c ^= *buf4++; c = crc_table[3, c & 0xff] ^ crc_table[2, (c >> 8) & 0xff] ^ crc_table[1, (c >> 16) & 0xff] ^ crc_table[0, c >> 24];
                             c ^= *buf4++; c = crc_table[3, c & 0xff] ^ crc_table[2, (c >> 8) & 0xff] ^ crc_table[1, (c >> 16) & 0xff] ^ crc_table[0, c >> 24];
@@ -264,11 +250,7 @@ namespace DiIiS_NA.REST.IO.Zlib
         }
 #endif
 
-        // =========================================================================
-
-        private const uint GF2_DIM = 32;    // dimension of GF(2) vectors (length of CRC)
-
-        // =========================================================================
+        private const uint GF2_DIM = 32;
 
         static uint gf2_matrix_times(uint[] mat, uint vec)
         {
@@ -283,65 +265,44 @@ namespace DiIiS_NA.REST.IO.Zlib
             return sum;
         }
 
-        // =========================================================================
-
         static void gf2_matrix_square(uint[] square, uint[] mat)
         {
             for (int n = 0; n < GF2_DIM; n++) square[n] = gf2_matrix_times(mat, mat[n]);
         }
 
-        // =========================================================================
-
-        // Combine two CRC-32 check values into one.  For two sequences of bytes,
-        // seq1 and seq2 with lengths len1 and len2, CRC-32 check values were
-        // calculated for each, crc1 and crc2.  crc32_combine() returns the CRC-32
-        // check value of seq1 and seq2 concatenated, requiring only crc1, crc2, and
-        // len2.
-
         public static uint crc32_combine_(uint crc1, uint crc2, long count)
         {
             if (count < 0) throw new ArgumentOutOfRangeException("count", "<0");
 
-            // degenerate case (also disallow negative lengths)
             if (count <= 0) return crc1;
 
-            uint[] even = new uint[GF2_DIM];        // even-power-of-two zeros operator
-            uint[] odd = new uint[GF2_DIM];     // odd-power-of-two zeros operator
+            uint[] even = new uint[GF2_DIM];
+            uint[] odd = new uint[GF2_DIM];
 
-            // put operator for one zero bit in odd
-            odd[0] = 0xedb88320;                    // CRC-32 polynomial
+            odd[0] = 0xedb88320;
 
             for (uint n = 1, row = 1; n < GF2_DIM; n++, row <<= 1) odd[n] = row;
 
-            // put operator for two zero bits in even
             gf2_matrix_square(even, odd);
 
-            // put operator for four zero bits in odd
             gf2_matrix_square(odd, even);
 
-            // apply len2 zeros to crc1 (first square will put the operator for one
-            // zero byte, eight zero bits, in even)
             do
             {
-                // apply zeros operator for this bit of len2
                 gf2_matrix_square(even, odd);
                 if ((count & 1) != 0) crc1 = gf2_matrix_times(even, crc1);
                 count >>= 1;
 
-                // if no more bits set, then done
                 if (count == 0) break;
 
-                // another iteration of the loop with odd and even swapped
                 gf2_matrix_square(odd, even);
                 if ((count & 1) != 0) crc1 = gf2_matrix_times(odd, crc1);
                 count >>= 1;
-            } while (count != 0); // if no more bits set, then done
+            } while (count != 0);
 
-            // return combined crc
             return crc1 ^ crc2;
         }
 
-        // =========================================================================
         public static uint crc32_combine(uint crc1, uint crc2, long count)
         {
             return crc32_combine_(crc1, crc2, count);

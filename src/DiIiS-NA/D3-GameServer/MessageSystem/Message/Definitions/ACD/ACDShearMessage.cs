@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     public class ACDShearMessage : GameMessage
     {
         public int ActorID;
-        public float Amount;    // 0 = no shearing
+        public float Amount;
         public ACDShearMessage() : base(Opcodes.ACDShearMessage) { }
 
         public override void Parse(GameBitBuffer buffer)
@@ -36,7 +36,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

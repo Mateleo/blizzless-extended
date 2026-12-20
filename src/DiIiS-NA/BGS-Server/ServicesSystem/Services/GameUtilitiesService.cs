@@ -38,8 +38,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             Init.SetOutstandingOrder(D3.Store.Order.CreateBuilder().SetAcknowledged(true).SetErrorCode(0).SetStatus(0)
                 .SetTransactionId(0));
 
-            // Start from the settings the client saved, so its choices carry over between logins, and fill in only what
-            // it hasn't saved.
             var savedSettings = Client.Account.GameAccount.Settings;
             var GAS = savedSettings.ToBuilder()
                     .ClearHeroListOrder()
@@ -55,8 +53,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 GAS.SetAchievementsTimeLastViewed(DateTimeExtensions.ToUnixTime(DateTime.UtcNow));
             if (!savedSettings.HasViewedWhatsNewVersion) GAS.SetViewedWhatsNewVersion(20);
             if (!savedSettings.HasViewedWhatsNewSeason) GAS.SetViewedWhatsNewSeason(20);
-
-            //Client.Account.GameAccount.DBGameAccount.ViewedNewVersion = 8;
 
             Init.SetChatRestrictionContentLicenseId(0);
 
@@ -78,24 +74,22 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             const int anniversaryEventStatus = 1;
             var challengeRiftNumber = GameServer.GSSystem.GameSystem.ChallengeRiftWeek.Current.Number;
             const bool freeToPlay = true;
-            const bool storeStatus = true; // false (true - disabled, false - enabled)
+            const bool storeStatus = true;
             const string catalogDigest = "C42DC6117A7008EDA2006542D6C07EAD096DAD90";
             const string catalogVersion = "633565800390338000";
             const int regionId = 1;
 
             Init.SetSyncedVars(
-                $" OnlineService.Season.Num={seasonNumber}" + //Season number
-                $" OnlineService.Season.State={seasonState}" + //Season status, 1 - Activated, 0 - Deactivated
+                $" OnlineService.Season.Num={seasonNumber}" +
+                $" OnlineService.Season.State={seasonState}" +
                 $" OnlineService.Leaderboard.Era={leaderboardEra}" +
-                $" OnlineService.AnniversaryEvent.Status={anniversaryEventStatus}" + //Anniversary Event, 1st Old Tristam
-                $" ChallengeRift.ChallengeNumber={challengeRiftNumber}" + //Rift portal number.
-                $" OnlineService.FreeToPlay={freeToPlay}" + //Shop for Platinum
-                $" OnlineService.Store.Status={(storeStatus ? "1" : "0")}" + //Store Status, 0 - Enabled, 1 - Disabled
-                $" OnlineService.Store.ProductCatalogDigest={catalogDigest}" + //China
-                $" OnlineService.Store.ProductCatalogVersion={catalogVersion}" + //Chinese Catalog
-                                                                                 //" OnlineService.Store.ProductCatalogDigest=79162283AFACCBA5DA989BD341F7B782860AC1F4" + //Euro
-                                                                                 //" OnlineService.Store.ProductCatalogVersion=635984100169931000" + //Euro
-                $" OnlineService.Region.Id={regionId}"); //Region
+                $" OnlineService.AnniversaryEvent.Status={anniversaryEventStatus}" +
+                $" ChallengeRift.ChallengeNumber={challengeRiftNumber}" +
+                $" OnlineService.FreeToPlay={freeToPlay}" +
+                $" OnlineService.Store.Status={(storeStatus ? "1" : "0")}" +
+                $" OnlineService.Store.ProductCatalogDigest={catalogDigest}" +
+                $" OnlineService.Store.ProductCatalogVersion={catalogVersion}" +
+                $" OnlineService.Region.Id={regionId}");
 
             Init.SetSeenTutorials(ByteString.CopyFrom(Client.Account.GameAccount.DBGameAccount.SeenTutorials ?? Array.Empty<byte>()));
             Init.SetMatchmakingPool("Default");
@@ -103,7 +97,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var guildInfo = D3.Guild.GuildInfoList.CreateBuilder();
             if (Client.Account.GameAccount.Clan != null || Client.Account.GameAccount.Communities.Length > 0)
             {
-                //*
                 if (Client.Account.GameAccount.Clan != null)
                 {
                     var clan = Client.Account.GameAccount.Clan;
@@ -134,7 +127,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         .SetTotalMembers((uint)community.Members.Count);
                     guildInfo.AddGuilds(communityInfo);
                 }
-                //*/
             }
 
             Init.SetGuilds(guildInfo);
@@ -142,44 +134,32 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             Init.SetGuildInvites(D3.Guild.InviteInfoList.CreateBuilder()
                 .AddRangeInvites(Client.Account.GameAccount.GuildInvites));
 
-
             Init.AddEras(EraInfo.CreateBuilder().SetId(0).SetNameDeprecated("TestEra"));
             Init.SetLogonTime(DateTime.UtcNow.ToUnixTime());
             Init.SetMissingEntitlements(D3.Store.MissingEntitlements.CreateBuilder()
                 .AddEntitlement(D3.Store.MissingEntitlement.CreateBuilder()));
 
             ContentLicenses.Builder licences = ContentLicenses.CreateBuilder();
-            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(0).SetQuantity(1)); // Diablo III
+            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(0).SetQuantity(1));
             licences.AddLicenses(ContentLicense.CreateBuilder().SetId(1)
-                .SetQuantity(1)); // Diablo III Reaper Of Souls - MENU
-            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(2).SetQuantity(1)); // Crusader
-            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(3).SetQuantity(1)); // ?
+                .SetQuantity(1));
+            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(2).SetQuantity(1));
+            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(3).SetQuantity(1));
             licences.AddLicenses(ContentLicense.CreateBuilder().SetId(4)
-                .SetQuantity(1)); // Diablo III Reaper Of Souls - ACT V
-            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(5).SetQuantity(1)); // ?
-            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(6).SetQuantity(1)); // ?
-            //licences.AddLicenses(ContentLicense.CreateBuilder().SetId(7).SetQuantity(1));  // + 6 Heroes Slots
-            //licences.AddLicenses(ContentLicense.CreateBuilder().SetId(8).SetQuantity(1));  // + 2 Heroes Slots
-            //licences.AddLicenses(ContentLicense.CreateBuilder().SetId(9).SetQuantity(1));  // + 3 Heroes Slots
-            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(10).SetQuantity(1)); // + 8 Heroes Slots
-            //licences.AddLicenses(ContentLicense.CreateBuilder().SetId(11).SetQuantity(1));  // + 1 Heroes Slots
-            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(15).SetQuantity(1)); // Elite Edition
-            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(20).SetQuantity(1)); // Necromancer
-
-            //licences.AddLicenses(ContentLicense.CreateBuilder().SetId(16).SetQuantity(1));  // Blue Booster
-            //licences.AddLicenses(ContentLicense.CreateBuilder().SetId(17).SetQuantity(1));  // Gold Booster
-            //licences.AddLicenses(ContentLicense.CreateBuilder().SetId(18).SetQuantity(5));  // Red Booster
-            //.SetExpireTime(900000) - Delay in milliseconds)
+                .SetQuantity(1));
+            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(5).SetQuantity(1));
+            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(6).SetQuantity(1));
+            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(10).SetQuantity(1));
+            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(15).SetQuantity(1));
+            licences.AddLicenses(ContentLicense.CreateBuilder().SetId(20).SetQuantity(1));
 
             Init.SetContentLicenses(licences);
 
-            // Build response
             InitialLoginDataResponse.Builder res = InitialLoginDataResponse.CreateBuilder();
             res.SetErrorCode(0U)
                 .SetServiceId(Client.GuildChannelsRevealed ? 0U : 1U)
                 .SetLoginData(Init);
 
-            // Build notification
             bgs.protocol.notification.v1.Notification.Builder builder =
                 bgs.protocol.notification.v1.Notification.CreateBuilder();
             builder.SetSenderId(bgs.protocol.EntityId.CreateBuilder().SetHigh(0).SetLow(0));
@@ -189,7 +169,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             builder.SetType("D3.NotificationMessage");
             bgs.protocol.Attribute.Builder messageId = bgs.protocol.Attribute.CreateBuilder();
             messageId.SetName("D3.NotificationMessage.MessageId")
-                .SetValue(Variant.CreateBuilder().SetIntValue(1)); // InitialLoginDataResponse
+                .SetValue(Variant.CreateBuilder().SetIntValue(1));
             bgs.protocol.Attribute.Builder payload = bgs.protocol.Attribute.CreateBuilder();
             payload.SetName("D3.NotificationMessage.Payload")
                 .SetValue(Variant.CreateBuilder().SetMessageValue(res.Build().ToByteString()));
@@ -209,7 +189,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         }
     }
 
-
     [Service(serviceID: 0x38, serviceName: "bnet.protocol.game_utilities.GameUtilities"),]
     public class GameUtilitiesService : bgs.protocol.game_utilities.v1.GameUtilitiesService, IServerService
     {
@@ -223,7 +202,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var attr = bgs.protocol.Attribute.CreateBuilder();
             int messageId = (int)request.GetAttribute(1).Value.IntValue;
 
-
 #if DEBUG
             if (messageId != 270)
                 Logger.Debug($"$[olive]$ProcessClientRequest({messageId})$[/]$");
@@ -233,12 +211,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 case "D3":
                     switch (messageId)
                     {
-                        case 0: // HeroDigestListRequest
+                        case 0:
                             ByteString digest = OnHeroDigestListRequest(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(digest));
                             break;
-                        case 1: // CreateHero
+                        case 1:
                             ByteString hero = OnHeroCreateParams(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             if (hero != null)
@@ -246,7 +224,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             else
                                 ((HandlerController)controller).Status = 17;
                             break;
-                        case 2: // DeleteHero
+                        case 2:
                             ByteString hero1 = OnHeroDeleteParams(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             if (hero1 != null)
@@ -254,7 +232,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             else
                                 ((HandlerController)controller).Status = 300001;
                             break;
-                        case 3: // Hero Select
+                        case 3:
                             ByteString switchHero = SwitchCharRequest(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             if (switchHero != null)
@@ -262,7 +240,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             else
                                 ((HandlerController)controller).Status = 300001;
                             break;
-                        case 4: //D3.GameMessages.SaveBannerConfiguration -> return MessageId with no Message
+                        case 4:
                             SaveBanner(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             var attrId = bgs.protocol.Attribute.CreateBuilder()
@@ -271,17 +249,17 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 .Build();
                             builder.AddAttribute(attrId);
                             break;
-                        case 5: // RenameHero
+                        case 5:
                             if (!OnRenameHero(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue))
                                 ((HandlerController)controller).Status = 300001;
                             break;
-                        case 6: // InitialLoginDataRequest -> InitialLoginDataQueuedResponse
+                        case 6:
                             ByteString loginData = OnInitialLoginDataRequest(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(loginData));
                             break;
-                        case 7: // CancelLoginDataRequest (no payload); the client ignores what comes back
+                        case 7:
                             var getAccountSettings = GetGameAccountSettings(((HandlerController)controller).Client);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(getAccountSettings)
                                 .Build());
@@ -293,53 +271,51 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(setAccountSettings)
                                 .Build());
                             break;
-                        case 9: // GetToonSettings -> ToonSettings
+                        case 9:
                             ByteString toonSettings = OnGetToonSettings(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(toonSettings));
                             break;
-                        case 10: // SetToonSettings -> Empty Message
+                        case 10:
                             ByteString setToonSettings = OnSetToonSettings(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(setToonSettings));
                             break;
-                        case 11: // GetAccountDigest
+                        case 11:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(
                                 ((HandlerController)controller).Client.Account.GameAccount.Digest.ToByteString()));
                             break;
-                        case 14: //D3.GameMessage.GetAccountProfiles
+                        case 14:
                             var getprofile1 = CollectProfiles(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(getprofile1));
-                            //CollectHeroesProfiles
                             break;
-                        case 15: //D3.GameMessage.GetHeroProfiles -> D3.Profile.HeroProfileList
-                            //var gettoon = SelectToon(Client.Connect, request.GetAttribute(2).Value.MessageValue);
+                        case 15:
                             var heroprofs = GetHeroProfs(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(heroprofs));
                             break;
-                        case 16: // GetAccountPrefs -> (D3.Client.)Preferences
+                        case 16:
                             ByteString prefs = OnGetAccountPrefs(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(prefs));
                             break;
-                        case 17: // SetAccountPrefs -> Empty Message
+                        case 17:
                             ByteString setPrefs = OnSetAccountPrefs(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(setPrefs));
                             break;
-                        case 18: // SaveTutorialFlags
+                        case 18:
                             OnSaveTutorialFlags(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
-                        case 19: // Getting all cosmetics
+                        case 19:
                             ByteString CurrentToon = GetCollectionAccout(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(CurrentToon));
                             break;
-                        case 22: // UndeleteHero
+                        case 22:
                             // The 2.8 client adds the restored hero to its list from this answer, the hero's digest,
                             // and asks for nothing else: an empty answer listed it as "Invalid", no answer not at all.
                             ByteString restored = OnUndeleteHero(((HandlerController)controller).Client,
@@ -349,7 +325,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             else
                                 ((HandlerController)controller).Status = 300001;
                             break;
-                        case 23: //Information about dead characters
+                        case 23:
                             var herodeadprofs = GetDeadedHeroProfs(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(herodeadprofs));
@@ -361,7 +337,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             attr2.SetName("CustomMessage2");
                             builder.AddAttribute(attr2);
                             break;
-                        case 24: // ArchiveHardcore
+                        case 24:
                             ByteString archived = OnArchiveHardcore(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             if (archived != null)
@@ -369,44 +345,44 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             else
                                 ((HandlerController)controller).Status = 300001;
                             break;
-                        case 25: // GetDeletedHero
+                        case 25:
                             ByteString deletedDigest = OnGetDeletedHero(((HandlerController)controller).Client);
                             if (deletedDigest != null)
                                 attr.SetValue(Variant.CreateBuilder().SetMessageValue(deletedDigest));
                             break;
-                        case 26: // DeleteFallenHero
+                        case 26:
                             if (!OnDeleteFallenHero(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue))
                                 ((HandlerController)controller).Status = 300001;
                             break;
-                        case 27: // ResetHeroStoryProgress
+                        case 27:
                             var reset = ResetStoryProgress(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             if (reset != null)
                                 attr.SetValue(Variant.CreateBuilder().SetMessageValue(reset));
                             break;
-                        case 28: // ForceAccountMigration (ignored offline)
+                        case 28:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
-                        case 29: //Set Cosmetic
+                        case 29:
                             ByteString Current1 = SetCollection(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(Current1));
                             break;
-                        case 30: // NumPlayersRequest
+                        case 30:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(OnGetNumPlayers()));
                             break;
-                        case 31: // GetHeroAttributesRequest
+                        case 31:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(
                                 OnGetHeroAttributes(((HandlerController)controller).Client,
                                     request.GetAttribute(2).Value.MessageValue)));
                             break;
-                        case 32: //ChallengeRift Fetch HeroData
+                        case 32:
                             ByteString ChallengeRift = GetChallengeRift(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ChallengeRift));
                             break;
-                        case 33: //Rebirth
+                        case 33:
                             ByteString RebirthResponse = RebirthMethod(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             if (RebirthResponse != null)
@@ -414,7 +390,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             else
                                 ((HandlerController)controller).Status = 300001;
                             break;
-                        case 41: // ClientAccountTransferRequest: region transfers don't exist offline, refuse it
+                        case 41:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(TransferAccountResponse.CreateBuilder()
                                 .SetLocalAccountId(D3.OnlineService.GameAccountHandle.CreateBuilder()
                                     .SetId((uint)((HandlerController)controller).Client.Account.GameAccount.PersistentID)
@@ -423,101 +399,101 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 .SetStatus(1)
                                 .Build().ToByteString()));
                             break;
-                        case 120: //Creation of a guild
+                        case 120:
                             ByteString CreatedGuild = CreateGuild(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(CreatedGuild));
                             break;
-                        case 121: //TODO: Clan invitation
+                        case 121:
                             ByteString GSuggest = GuildInvit(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(GSuggest).Build());
                             break;
-                        case 122: //Joining a Guild
+                        case 122:
                             ByteString InvitedToGuild = AcceptInviteToGuild(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(InvitedToGuild));
                             break;
-                        case 124: //TODO: Clan message of the day
+                        case 124:
                             GuildSetMOTD(((HandlerController)controller).Client,
                                 GuildSetMotd.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 125: //TODO: Add clan news
+                        case 125:
                             GuildSetNews(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildSetNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 127: // Rank changes
+                        case 127:
                             GuildModifyRankHandler(((HandlerController)controller).Client,
                                 GuildModifyRank.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 129: // Rank promotion
+                        case 129:
                             var promote = GuildPromoteMember(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildPromoteMember.ParseFrom(request.GetAttribute(2).Value
                                     .MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(promote).Build());
                             break;
-                        case 130: // Rank demotion
+                        case 130:
                             var demote = GuildDemoteMember(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildDemoteMember.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(demote).Build());
                             break;
-                        case 131: // Set member note
+                        case 131:
                             GuildSetMemberNoteHandler(((HandlerController)controller).Client,
                                 GuildSetPlayerNote.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 132: // Leave guild / community
+                        case 132:
                             ByteString ExitFrGuild = ExitFromGuild(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ExitFrGuild));
                             break;
-                        case 133: // Kick from the clan
+                        case 133:
                             GuildKickMemberP(((HandlerController)controller).Client,
                                 GuildKickMember.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 134: // Disbanding a clan
+                        case 134:
                             GuildDisband(((HandlerController)controller).Client,
                                 GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 136: // Resolve guild summaries
+                        case 136:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(
                                 GetGuildSummaries(GuildIds.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
                             break;
-                        case 138: // Community creation
+                        case 138:
                             ByteString createCommunity = CreateCommunity(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(createCommunity));
                             break;
-                        case 139: // Guild extended info
+                        case 139:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(
                                 GetGuildExtendedInfo(GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
                             break;
-                        case 140: // Enter group chat
+                        case 140:
                             GroupEnterChat(((HandlerController)controller).Client,
                                 GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 141: // Exit group chat
+                        case 141:
                             GroupExitChat(((HandlerController)controller).Client,
                                 GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 144: // Guild description
+                        case 144:
                             GuildSetDescription(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildSetDescription.ParseFrom(request.GetAttribute(2).Value
                                     .MessageValue));
                             break;
-                        case 145: // Set guild leader
+                        case 145:
                             GuildSetLeaderHandler(((HandlerController)controller).Client,
                                 GuildSetLeader.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 146: // Invite list
+                        case 146:
                             var inviteList = GetInviteList(((HandlerController)controller).Client,
                                 GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(inviteList).Build());
                             break;
-                        case 147: // Revoke guild invite
+                        case 147:
                             GuildCancelInvite(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildCancelInvite.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 148: // Request to join the guild
+                        case 148:
                             ByteString guildSuggest = GuildSuggest(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildSuggest.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(guildSuggest));
@@ -527,59 +503,59 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 D3.GameMessage.GuildSuggestionResponse.ParseFrom(request.GetAttribute(2).Value
                                     .MessageValue));
                             break;
-                        case 150: // Clan news
+                        case 150:
                             ByteString news = GuildFetchNews(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildFetchNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(news).Build());
                             break;
-                        case 152: // Cancel request to join the guild
+                        case 152:
                             GuildCancelInvite(((HandlerController)controller).Client,
                                 D3.GameMessage.GuildCancelInvite.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 153: // Guild search settings (category/language)
+                        case 153:
                             GuildSetSearchSettingsHandler(((HandlerController)controller).Client,
                                 GuildSetSearchSettings.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 154: // Edit guild news
+                        case 154:
                             GuildEditNewsHandler(((HandlerController)controller).Client,
                                 GuildEditNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 155: // Delete guild news
+                        case 155:
                             GuildDeleteNewsHandler(((HandlerController)controller).Client,
                                 GuildDeleteNews.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 156: // Guild LFM setting
+                        case 156:
                             GuildLFM(((HandlerController)controller).Client,
                                 GuildSetLFM.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 157: // Group privacy level
+                        case 157:
                             GroupSetPrivacyHandler(((HandlerController)controller).Client,
                                 GroupSetPrivacyLevel.ParseFrom(request.GetAttribute(2).Value.MessageValue));
                             break;
-                        case 158: // Get player's guilds
+                        case 158:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(
                                 GetPlayerGuildsHandler(GetPlayerGuilds.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
                             break;
-                        case 159: // Fetch guild roster
+                        case 159:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(
                                 GuildFetchRosterHandler(GuildId.ParseFrom(request.GetAttribute(2).Value.MessageValue))));
                             break;
-                        case 190: //Search Guild
+                        case 190:
                             ByteString guildSearch = SearchGuilds(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(guildSearch));
                             break;
-                        case 200: //Rating
+                        case 200:
                             ByteString rating = GetRating(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(rating));
                             break;
-                        case 201: //Rating1
+                        case 201:
                             ByteString ratingAlt = GetRatingAlt(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ratingAlt));
                             break;
-                        case 202: //personal rating
+                        case 202:
                             ByteString personalRating = GetRatingPersonal(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(personalRating));
@@ -594,45 +570,45 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(storeResponse1));
                             break;
-                        case 212: //Purchase
+                        case 212:
                             ByteString currentWalletResponse = CurrentWallet(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(currentWalletResponse));
                             break;
-                        case 213: //Real currency
+                        case 213:
                             ByteString currentPrimaryWalletResponse = CurrentPrimaryWallet(
                                 ((HandlerController)controller).Client, request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(currentPrimaryWalletResponse));
                             break;
-                        case 214: // Store request (store disabled offline)
-                        case 215: // D3.Store.GetProduct (store disabled offline)
-                        case 217: // Store request (store disabled offline)
+                        case 214:
+                        case 215:
+                        case 217:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
-                        case 216: // D3.Store.AcknowledgeMissingLicenses at login; answered with a CS snapshot, which 2.8.0 accepts
+                        case 216:
                             ByteString test = TestRequest(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(test));
                             break;
-                        case 230: //GetAchievementSnapshot
+                        case 230:
                             var GetAchievementsSnapshot = CollectAchivementsSnapshot(
                                 ((HandlerController)controller).Client, request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(GetAchievementsSnapshot));
                             break;
-                        case 250: // MatchmakingGetStats (Create Game, public game counts)
+                        case 250:
                             ByteString SwitchParams = SwitchParameters(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(SwitchParams));
                             break;
-                        case 270: // Warden3 ServiceInit
+                        case 270:
                             ByteString TestResponse = SendWarden3Custom(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(TestResponse));
                             break;
-                        case 271: // Warden3 ServiceSendData (ignored offline)
+                        case 271:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
-                        case 290: // HttpProxyRequest (disabled offline; no real client has sent it)
+                        case 290:
                             attr.SetValue(Variant.CreateBuilder().SetMessageValue(ByteString.Empty));
                             break;
                         default:
@@ -731,39 +707,39 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     break;
                 case 2:
                     neededClass = ToonClass.Barbarian;
-                    break; // Barbarian
+                    break;
                 case 3:
                     neededClass = ToonClass.Crusader;
-                    break; // Crusader
+                    break;
                 case 4:
                     neededClass = ToonClass.DemonHunter;
-                    break; // Demon Hunter
+                    break;
                 case 5:
                     neededClass = ToonClass.Monk;
-                    break; // Monk
+                    break;
                 case 6:
                     neededClass = ToonClass.WitchDoctor;
-                    break; // Witch Doctor
+                    break;
                 case 7:
                     neededClass = ToonClass.Wizard;
-                    break; // Wizard
+                    break;
                 case 8:
                     neededClass = ToonClass.Necromancer;
-                    break; // Necromancer
+                    break;
 
-                case 10: // deuces
+                case 10:
                     break;
-                case 11: // threes
+                case 11:
                     break;
-                case 12: // Fours
+                case 12:
                     break;
-                case 30: //Portal of Daring - 1 Player
+                case 30:
                     break;
-                case 31: //Portal of Daring - 2 Players
+                case 31:
                     break;
-                case 32: //Portal of Daring - 3 Players
+                case 32:
                     break;
-                case 33: //Portal of Daring - 4 Players
+                case 33:
                     break;
                 default:
                     break;
@@ -771,17 +747,17 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
             switch (request.ScopeId)
             {
-                case 3: break; //Normal
+                case 3: break;
                 case 2:
                     hardcore = true;
-                    break; //Hardcore
+                    break;
                 case 5:
                     season = true;
-                    break; //Seasonal
+                    break;
                 case 4:
                     season = true;
                     hardcore = true;
-                    break; //Hardcore and Seasonal
+                    break;
             }
 
             var gameAccount = GameAccountManager.GetAccountByPersistentID(request.GameAccountId);
@@ -841,29 +817,28 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     {
                         case 1:
                             pos = 0;
-                            break; //0 - Helmet
+                            break;
                         case 2:
                             pos = 1;
-                            break; //1 - Armor
+                            break;
                         case 3:
                             pos = 5;
-                            break; //5 - Shield
+                            break;
                         case 4:
                             pos = 4;
-                            break; //4 - Main hand
+                            break;
                         case 5:
                             pos = 3;
-                            break; //3 - Gloves
-                        //case 6: pos = 8; break; // - belt
+                            break;
                         case 7:
                             pos = 2;
-                            break; //2 - Boots
+                            break;
                         case 8:
                             pos = 6;
-                            break; //6 - Shoulders
+                            break;
                         case 9:
                             pos = 7;
-                            break; //7 - Pants
+                            break;
                         default:
                             int s = (item.ItemSlot - 272) / 16;
                             pos = 9;
@@ -877,7 +852,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 }
 
                 ;
-                //Snapshot.AddEquippedItems(D3.Leaderboard.HeroEquippedItem.CreateBuilder());
 
                 response.SetSnapshot(Snapshot);
             }
@@ -898,57 +872,55 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     break;
                 case 2:
                     neededClass = ToonClass.Barbarian;
-                    break; // Barbarian.
+                    break;
                 case 3:
                     neededClass = ToonClass.Crusader;
-                    break; // Crusader.
+                    break;
                 case 4:
                     neededClass = ToonClass.DemonHunter;
-                    break; // Demon Hunter.
+                    break;
                 case 5:
                     neededClass = ToonClass.Monk;
-                    break; // Monk.
+                    break;
                 case 6:
                     neededClass = ToonClass.WitchDoctor;
-                    break; // Warlock.
+                    break;
                 case 7:
                     neededClass = ToonClass.Wizard;
-                    break; // Wizard.
+                    break;
                 case 8:
                     neededClass = ToonClass.Necromancer;
-                    break; // Necromancer.
+                    break;
 
-                case 10: // ToonClass.
+                case 10:
                     break;
-                case 11: // Fours.
+                case 11:
                     break;
-                case 12: // Fours.
+                case 12:
                     break;
-                case 30: //Daring Portal - 1 Player
-                case 31: //Daring Portal - 2 Players
-                case 32: //Daring Portal - 3 Players
-                case 33: //Daring Portal - 4 Players
+                case 30:
+                case 31:
+                case 32:
+                case 33:
                 default:
                     break;
             }
 
             switch (request.ScopeId)
             {
-                case 3: break; //Normal
+                case 3: break;
                 case 2:
                     hardcore = true;
-                    break; //Hardcore
+                    break;
                 case 5:
                     season = true;
-                    break; //Seasonal
+                    break;
                 case 4:
                     season = true;
                     hardcore = true;
-                    break; //Seasonal Hardcore
+                    break;
             }
-            //foreach (var gameaccount in request.GameAccountIdsList)
 
-            //var DBGA = DBSessions.SessionQuery<DBGameAccount>().Where(a => a.Id == gameaccount).First();
             foreach (var gameAccountId in request.GameAccountIdsList)
             {
                 GameAccount gameAccount2 = GameAccountManager.GetAccountByPersistentID(gameAccountId);
@@ -1000,7 +972,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             .AddEntry(D3.Leaderboard.Score.CreateBuilder()
                                 .SetGameAccountId(gameAccount2.AccountId)
                                 .SetScore_((ulong)Hero.Level +
-                                           (ushort)gameAccount2.DBGameAccount.ParagonLevel) // Temporary Separation.
+                                           (ushort)gameAccount2.DBGameAccount.ParagonLevel)
                                 .SetScoreBand(5)
                                 .SetLeaderboardId(request.LeaderboardId)
                                 .SetScopeId(request.ScopeId)
@@ -1054,53 +1026,53 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     break;
                 case 2:
                     neededClass = ToonClass.Barbarian;
-                    break; // Barbarian
+                    break;
                 case 3:
                     neededClass = ToonClass.Crusader;
-                    break; // Crusader
+                    break;
                 case 4:
                     neededClass = ToonClass.DemonHunter;
-                    break; // Demon Hunter
+                    break;
                 case 5:
                     neededClass = ToonClass.Monk;
-                    break; // Monk
+                    break;
                 case 6:
                     neededClass = ToonClass.WitchDoctor;
-                    break; // Witch Doctor
+                    break;
                 case 7:
                     neededClass = ToonClass.Wizard;
-                    break; // Wizard
+                    break;
                 case 8:
                     neededClass = ToonClass.Necromancer;
-                    break; // Necromancer
+                    break;
 
-                case 10: // Duples
+                case 10:
                     break;
-                case 11: // Tripples
+                case 11:
                     break;
-                case 12: // Quads
+                case 12:
                     break;
-                case 30: //Daring portal - 1 Player
-                case 31: //Daring portal - 2 Players
-                case 32: //Daring portal - 3 Players
-                case 33: //Daring portal - 4 Players
+                case 30:
+                case 31:
+                case 32:
+                case 33:
                 default:
                     break;
             }
 
             switch (request.ScopeId)
             {
-                case 3: break; //Normal
+                case 3: break;
                 case 2:
                     hardcore = true;
-                    break; //Hardcore
+                    break;
                 case 5:
                     season = true;
-                    break; //Seasonal
+                    break;
                 case 4:
                     season = true;
                     hardcore = true;
-                    break; //Seasonal + Harcore
+                    break;
             }
 
             var result = LeaderboardListResponse.CreateBuilder()
@@ -1158,9 +1130,8 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         result
                             .AddEntry(D3.Leaderboard.Slot.CreateBuilder()
                                 .SetGameAccountId(gameAccount.AccountId)
-                                //TODO: Need to implement the calculation from the time of passage of the portal!
                                 .SetScore((ulong)hero.Level +
-                                          (ulong)gameAccount.DBGameAccount.ParagonLevel) //temporary separation
+                                          (ulong)gameAccount.DBGameAccount.ParagonLevel)
                                 .SetTimestamp(DateTime.UtcNow.ToUnixTime())
                                 .SetMetadata(D3.Leaderboard.Metadata.CreateBuilder()
                                     .SetAct1TimeMs(0)
@@ -1192,7 +1163,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                                 .SetPopulationHash(10))
                                         )
                                     )
-                                    //*/
                                     .SetCheated(false)
                                     .AddTeamMember(member)
                                 ));
@@ -1201,7 +1171,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     {
                     }
             }
-
 
             result.SetLimit(request.HasLimit ? request.Limit : 1004).SetTotalLeaderboardEntries((uint)result.EntryCount);
             return result.Build().ToByteString();
@@ -1390,7 +1359,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         private bool SaveBanner(BattleClient client, ByteString data)
         {
             Logger.Debug("SaveBannerConfiguration()");
-            //var bannerConfig = HeroDigestBanner.ParseFrom(data);
             var bannerConfig = SaveBannerConfiguration.ParseFrom(data);
 
             if (client.Account.GameAccount.BannerConfigurationField.Value == bannerConfig.Banner)
@@ -1717,17 +1685,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             Logger.MethodTrace(request.ToString());
             var builder = D3.Guild.NewsList.CreateBuilder();
 
-            /* news types:
-			0 - item looted + D3.Items.Generator
-			1 - achievement + D3.Guild.AchievementNews
-			2 - joined
-			3 - left
-			4 - promoted
-			5 - changed MOTD
-			6 - changed info
-			7 - changed leader
-			8 - manual post + D3.Guild.NewsPost
-			*/
             var guild = GuildManager.GetGuildById(request.GuildId);
             if (guild != null)
             {
@@ -1740,7 +1697,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     if (news.Type < 2 || news.Type == 8)
                         post.SetNewsData(ByteString.CopyFrom(news.Data));
                     builder.AddNewsProp(post);
-                    //builder.AddPosts(post);
                 }
 
                 return builder.Build().ToByteString();
@@ -1966,7 +1922,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             return account.Profile.ToByteString();
         }
 
-        /// <summary>Also answers the in-game request (game message 450 -> 451).</summary>
         internal static ByteString CollectAchivementsSnapshot(BattleClient client, ByteString data)
         {
             var request = AchievementsGetSnapshot.ParseFrom(data);
@@ -1991,10 +1946,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         private ByteString GetCollectionAccout(BattleClient client, ByteString data) => CosmeticCollection().ToByteString();
 
-        /// <summary>
-        /// Every cosmetic the account owns (offline: all of them). The lobby asks for it (GetCosmeticItems, 19); in a
-        /// game the client lists Appearance / the Collection from CosmeticItemsBlobMessage instead.
-        /// </summary>
         public static D3.CosmeticItems.CosmeticItems CosmeticCollection()
         {
             var C = D3.CosmeticItems.CosmeticItems.CreateBuilder();
@@ -2002,574 +1953,568 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             #region All items
 
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587061))); // Angelic
+                .SetGbid(unchecked((int)2431587061)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587101))); // Aranea
+                .SetGbid(unchecked((int)2431587101)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2586361111))); // Barbarian
+                .SetGbid(unchecked((int)2586361111)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2350702305))); // Base Frame
+                .SetGbid(unchecked((int)2350702305)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2608693639))); // Blood Shard
+                .SetGbid(unchecked((int)2608693639)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2608693641))); // Blood Shard))); // Champion
+                .SetGbid(unchecked((int)2608693641)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2608693643))); // Blood Shard))); // Conqueror
+                .SetGbid(unchecked((int)2608693643)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2608693642))); // Blood Shard))); // Destroyer
+                .SetGbid(unchecked((int)2608693642)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2608693644))); // Blood Shard))); // Guardian
+                .SetGbid(unchecked((int)2608693644)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2608693640))); // Blood Shard))); // Slayer
+                .SetGbid(unchecked((int)2608693640)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587063))); // Bone
+                .SetGbid(unchecked((int)2431587063)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587102))); // Caldeum
+                .SetGbid(unchecked((int)2431587102)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)789315589))); // Call to Adventure
+                .SetGbid(unchecked((int)789315589)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)789315590))); // Call to Adventure))); // Slayer
+                .SetGbid(unchecked((int)789315590)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)789315591))); // Call to Adventure))); // Champion
+                .SetGbid(unchecked((int)789315591)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)789315593))); // Call to Adventure))); // Conqueror
+                .SetGbid(unchecked((int)789315593)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)789315592))); // Call to Adventure))); // Destroyer
+                .SetGbid(unchecked((int)789315592)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)789315594))); // Call to Adventure))); // Guardian
+                .SetGbid(unchecked((int)789315594)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3111787208))); // Classic Angel
+                .SetGbid(unchecked((int)3111787208)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3115028404))); // Classic Demon
+                .SetGbid(unchecked((int)3115028404)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1666320302))); // Crusader
+                .SetGbid(unchecked((int)1666320302)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587062))); // Deathshead
+                .SetGbid(unchecked((int)2431587062)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1834718654))); // Demon Hunter
+                .SetGbid(unchecked((int)1834718654)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)949147387))); // Eternal Conflict
+                .SetGbid(unchecked((int)949147387)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)949147388))); // Eternal Conflict))); // Slayer
+                .SetGbid(unchecked((int)949147388)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)949147389))); // Eternal Conflict))); // Champion
+                .SetGbid(unchecked((int)949147389)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)949147391))); // Eternal Conflict))); // Conqueror
+                .SetGbid(unchecked((int)949147391)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)949147390))); // Eternal Conflict))); // Destroyer
+                .SetGbid(unchecked((int)949147390)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)949147392))); // Eternal Conflict))); // Guardian
+                .SetGbid(unchecked((int)949147392)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)466824271))); // Eternal Woods
+                .SetGbid(unchecked((int)466824271)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)466824272))); // Eternal Woods))); // Slayer
+                .SetGbid(unchecked((int)466824272)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)466824273))); // Eternal Woods))); // Champion
+                .SetGbid(unchecked((int)466824273)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)466824275))); // Eternal Woods))); // Conqueror
+                .SetGbid(unchecked((int)466824275)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)466824274))); // Eternal Woods))); // Destroyer
+                .SetGbid(unchecked((int)466824274)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)466824276))); // Eternal Woods))); // Guardian
+                .SetGbid(unchecked((int)466824276)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914281823))); // Greyhollow
+                .SetGbid(unchecked((int)2914281823)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914281824))); // Greyhollow))); // Slayer
+                .SetGbid(unchecked((int)2914281824)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914281825))); // Greyhollow))); // Champion
+                .SetGbid(unchecked((int)2914281825)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914281827))); // Greyhollow))); // Conqueror
+                .SetGbid(unchecked((int)2914281827)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914281826))); // Greyhollow))); // Destroyer
+                .SetGbid(unchecked((int)2914281826)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914281828))); // Greyhollow))); // Guardian
+                .SetGbid(unchecked((int)2914281828)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587099))); // Heart of Darkness
+                .SetGbid(unchecked((int)2431587099)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)409592463))); // Heaven
+                .SetGbid(unchecked((int)409592463)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)409592464))); // Heaven))); // Slayer
+                .SetGbid(unchecked((int)409592464)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)409592465))); // Heaven))); // Champion
+                .SetGbid(unchecked((int)409592465)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)409592467))); // Heaven))); // Conqueror
+                .SetGbid(unchecked((int)409592467)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)409592466))); // Heaven))); // Destroyer
+                .SetGbid(unchecked((int)409592466)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)409592468))); // Heaven))); // Guardian
+                .SetGbid(unchecked((int)409592468)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)586020310))); // Hell
+                .SetGbid(unchecked((int)586020310)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)586020311))); // Hell))); // Slayer
+                .SetGbid(unchecked((int)586020311)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)586020312))); // Hell))); // Champion
+                .SetGbid(unchecked((int)586020312)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)586020313))); // Hell))); // Destroyer
+                .SetGbid(unchecked((int)586020313)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)586020314))); // Hell))); // Conqueror
+                .SetGbid(unchecked((int)586020314)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)586020315))); // Hell))); // Guardian
+                .SetGbid(unchecked((int)586020315)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2174954790))); // Imperius
+                .SetGbid(unchecked((int)2174954790)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2174954791))); // Imperius))); // Slayer
+                .SetGbid(unchecked((int)2174954791)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2174954792))); // Imperius))); // Champion
+                .SetGbid(unchecked((int)2174954792)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2174954794))); // Imperius))); // Conqueror
+                .SetGbid(unchecked((int)2174954794)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2174954793))); // Imperius))); // Destroyer
+                .SetGbid(unchecked((int)2174954793)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2174954795))); // Imperius))); // Guardian
+                .SetGbid(unchecked((int)2174954795)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)4111980878))); // Industrial
+                .SetGbid(unchecked((int)4111980878)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587128))); // Jade Serpent
+                .SetGbid(unchecked((int)2431587128)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587066))); // Molten
+                .SetGbid(unchecked((int)2431587066)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)423580970))); // Monk
+                .SetGbid(unchecked((int)423580970)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1094085036))); // Necromancer
+                .SetGbid(unchecked((int)1094085036)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)604200072))); // Overwatch
+                .SetGbid(unchecked((int)604200072)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2129557709))); // Pandemonium
+                .SetGbid(unchecked((int)2129557709)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2129557710))); // Pandemonium))); // Slayer
+                .SetGbid(unchecked((int)2129557710)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2129557711))); // Pandemonium))); // Champion
+                .SetGbid(unchecked((int)2129557711)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2129557713))); // Pandemonium))); // Conqueror
+                .SetGbid(unchecked((int)2129557713)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2129557712))); // Pandemonium))); // Destroyer
+                .SetGbid(unchecked((int)2129557712)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2129557714))); // Pandemonium))); // Guardian
+                .SetGbid(unchecked((int)2129557714)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2350702306))); // Paragon 1
+                .SetGbid(unchecked((int)2350702306)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)263764818))); // Paragon 10
+                .SetGbid(unchecked((int)263764818)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)114304450))); // Paragon 100
+                .SetGbid(unchecked((int)114304450)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)263764851))); // Paragon 20
+                .SetGbid(unchecked((int)263764851)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)114305539))); // Paragon 200
+                .SetGbid(unchecked((int)114305539)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)263764884))); // Paragon 30
+                .SetGbid(unchecked((int)263764884)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)114306628))); // Paragon 300
+                .SetGbid(unchecked((int)114306628)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)263764917))); // Paragon 40
+                .SetGbid(unchecked((int)263764917)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)114307717))); // Paragon 400
+                .SetGbid(unchecked((int)114307717)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)263764950))); // Paragon 50
+                .SetGbid(unchecked((int)263764950)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)114308806))); // Paragon 500
+                .SetGbid(unchecked((int)114308806)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)263764983))); // Paragon 60
+                .SetGbid(unchecked((int)263764983)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)114309895))); // Paragon 600
+                .SetGbid(unchecked((int)114309895)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)263765016))); // Paragon 70
+                .SetGbid(unchecked((int)263765016)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)114310984))); // Paragon 700
+                .SetGbid(unchecked((int)114310984)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)263765049))); // Paragon 80
+                .SetGbid(unchecked((int)263765049)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)114312073))); // Paragon 800
+                .SetGbid(unchecked((int)114312073)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)263765082))); // Paragon 90
+                .SetGbid(unchecked((int)263765082)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1103438361))); // Portrait of Valor
+                .SetGbid(unchecked((int)1103438361)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587097))); // Season 3
+                .SetGbid(unchecked((int)2431587097)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914245886))); // Season 4
+                .SetGbid(unchecked((int)2914245886)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914245888))); // Season 4))); // Champion
+                .SetGbid(unchecked((int)2914245888)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914245890))); // Season 4))); // Conqueror
+                .SetGbid(unchecked((int)2914245890)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914245889))); // Season 4))); // Destroyer
+                .SetGbid(unchecked((int)2914245889)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914245891))); // Season 4))); // Guardian
+                .SetGbid(unchecked((int)2914245891)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2914245887))); // Season 4))); // Slayer
+                .SetGbid(unchecked((int)2914245887)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587127))); // Sescheron
+                .SetGbid(unchecked((int)2431587127)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)360887075))); // Soulstone
+                .SetGbid(unchecked((int)360887075)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)360887077))); // Soulstone))); // Champion
+                .SetGbid(unchecked((int)360887077)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)360887079))); // Soulstone))); // Conqueror
+                .SetGbid(unchecked((int)360887079)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)360887078))); // Soulstone))); // Destroyer
+                .SetGbid(unchecked((int)360887078)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)360887080))); // Soulstone))); // Guardian
+                .SetGbid(unchecked((int)360887080)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)360887076))); // Soulstone))); // Slayer
+                .SetGbid(unchecked((int)360887076)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587068))); // Stained Glass))); // Azure
+                .SetGbid(unchecked((int)2431587068)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587094))); // Stained Glass))); // Orange
+                .SetGbid(unchecked((int)2431587094)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587095))); // Stained Glass))); // Purple
+                .SetGbid(unchecked((int)2431587095)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587069))); // Stained Glass))); // Red
+                .SetGbid(unchecked((int)2431587069)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587067))); // Stained Glass))); // Teal
+                .SetGbid(unchecked((int)2431587067)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587093))); // Stained Glass))); // Yellow
+                .SetGbid(unchecked((int)2431587093)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587098))); // Storm
+                .SetGbid(unchecked((int)2431587098)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1898911879))); // Tal Rasha
+                .SetGbid(unchecked((int)1898911879)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1898911880))); // Tal Rasha))); // Slayer
+                .SetGbid(unchecked((int)1898911880)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1898911881))); // Tal Rasha))); // Champion
+                .SetGbid(unchecked((int)1898911881)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1898911883))); // Tal Rasha))); // Conqueror
+                .SetGbid(unchecked((int)1898911883)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1898911882))); // Tal Rasha))); // Destroyer
+                .SetGbid(unchecked((int)1898911882)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1898911884))); // Tal Rasha))); // Guardian
+                .SetGbid(unchecked((int)1898911884)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1079851844))); // Teganze Warrior
+                .SetGbid(unchecked((int)1079851844)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587126))); // The Sign of Rakkis
+                .SetGbid(unchecked((int)2431587126)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587064))); // Thorns
+                .SetGbid(unchecked((int)2431587064)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3661137118))); // Treasure Goblin
+                .SetGbid(unchecked((int)3661137118)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3661137119))); // Treasure Goblin))); // Slayer
+                .SetGbid(unchecked((int)3661137119)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3661137120))); // Treasure Goblin))); // Champion
+                .SetGbid(unchecked((int)3661137120)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3661137122))); // Treasure Goblin))); // Conqueror
+                .SetGbid(unchecked((int)3661137122)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3661137121))); // Treasure Goblin))); // Destroyer
+                .SetGbid(unchecked((int)3661137121)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3661137123))); // Treasure Goblin))); // Guardian
+                .SetGbid(unchecked((int)3661137123)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)4140821779))); // Triforce
+                .SetGbid(unchecked((int)4140821779)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2001444264))); // Twitch
+                .SetGbid(unchecked((int)2001444264)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587100))); // Viper's Seal
+                .SetGbid(unchecked((int)2431587100)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587096))); // Whimsyshire Portrait Frame
+                .SetGbid(unchecked((int)2431587096)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2819867039))); // Witch Doctor
+                .SetGbid(unchecked((int)2819867039)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2102838278))); // Wizard
+                .SetGbid(unchecked((int)2102838278)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3526887646))); // Zandalari
-            //Pets
+                .SetGbid(unchecked((int)3526887646)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2923223637))); // Bat
+                .SetGbid(unchecked((int)2923223637)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)567166426))); // Angelic Goblin
+                .SetGbid(unchecked((int)567166426)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3358761128))); // Az-Lo
+                .SetGbid(unchecked((int)3358761128)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3620943091))); // Belphegor
+                .SetGbid(unchecked((int)3620943091)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)291388178))); // Bile Boy
+                .SetGbid(unchecked((int)291388178)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2767458423))); // Blaine's Bear
+                .SetGbid(unchecked((int)2767458423)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1336361309))); // Blaze
+                .SetGbid(unchecked((int)1336361309)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)988742338))); // Bones
+                .SetGbid(unchecked((int)988742338)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)291388177))); // Buddy
+                .SetGbid(unchecked((int)291388177)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)167459531))); // Butcher
+                .SetGbid(unchecked((int)167459531)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1497375554))); // Captain Maraca
+                .SetGbid(unchecked((int)1497375554)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1209305989))); // Charlotte
+                .SetGbid(unchecked((int)1209305989)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)937125523))); // Cucco
+                .SetGbid(unchecked((int)937125523)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1369935753))); // Diablo
+                .SetGbid(unchecked((int)1369935753)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3922872439))); // Dominion's Revenge
+                .SetGbid(unchecked((int)3922872439)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)471039389))); // Dream of Piers
+                .SetGbid(unchecked((int)471039389)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1404174869))); // Emerald Serpent
+                .SetGbid(unchecked((int)1404174869)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3620943090))); // Friendly Gauntlet
+                .SetGbid(unchecked((int)3620943090)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)291388175))); // Frost Hound
+                .SetGbid(unchecked((int)291388175)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2327409917))); // Galthrak the Unhinged
+                .SetGbid(unchecked((int)2327409917)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3153829279))); // Garluth, Destroyer of Kneecaps
+                .SetGbid(unchecked((int)3153829279)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)909568905))); // Grunkk
+                .SetGbid(unchecked((int)909568905)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3258626648))); // Half-formed Golem
+                .SetGbid(unchecked((int)3258626648)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)4084520547))); // Haunting Hannah
+                .SetGbid(unchecked((int)4084520547)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1336361310))); // Humbart Wessel
+                .SetGbid(unchecked((int)1336361310)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1404174868))); // Iron Serpent
+                .SetGbid(unchecked((int)1404174868)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1404174867))); // Jade Serpent
+                .SetGbid(unchecked((int)1404174867)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3620943089))); // Knight Hand
+                .SetGbid(unchecked((int)3620943089)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1508058349))); // Lady Morthanlu
+                .SetGbid(unchecked((int)1508058349)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1967180567))); // Lamb
+                .SetGbid(unchecked((int)1967180567)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3132731524))); // Liv Moore
+                .SetGbid(unchecked((int)3132731524)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2767458419))); // Lord Kek La Mort
+                .SetGbid(unchecked((int)2767458419)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1508058348))); // Lord Nedly
+                .SetGbid(unchecked((int)1508058348)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)347688656))); // Malfeasance
+                .SetGbid(unchecked((int)347688656)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1514497706))); // Mal'Ganis
+                .SetGbid(unchecked((int)1514497706)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1377380860))); // Minaca the Feared
+                .SetGbid(unchecked((int)1377380860)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2767458418))); // Mr. Bear
+                .SetGbid(unchecked((int)2767458418)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3430307999))); // Ms. Madeleine
+                .SetGbid(unchecked((int)3430307999)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2401672920))); // Murkgoblin
+                .SetGbid(unchecked((int)2401672920)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3870322527))); // Old Growth
+                .SetGbid(unchecked((int)3870322527)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2767458421))); // Overseer Lady Josephine
+                .SetGbid(unchecked((int)2767458421)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)517654224))); // Probe
+                .SetGbid(unchecked((int)517654224)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3094528011))); // Queen of the Succubi
+                .SetGbid(unchecked((int)3094528011)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1168709051))); // Rocky
+                .SetGbid(unchecked((int)1168709051)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1729774130))); // Royal Calf
+                .SetGbid(unchecked((int)1729774130)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3919201454))); // Shadow Diablo
+                .SetGbid(unchecked((int)3919201454)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)291388174))); // Spike
+                .SetGbid(unchecked((int)291388174)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2431587065))); // Steadfast
+                .SetGbid(unchecked((int)2431587065)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1920516661))); // Stupendous Contraption
+                .SetGbid(unchecked((int)1920516661)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3536793764))); // Tal'darim Probe
+                .SetGbid(unchecked((int)3536793764)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2647152737))); // Ten Pounder
+                .SetGbid(unchecked((int)2647152737)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2768450096))); // That Which Must Not be Named
+                .SetGbid(unchecked((int)2768450096)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)291388179))); // The Black Dog
+                .SetGbid(unchecked((int)291388179)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3475456761))); // The Bumble
+                .SetGbid(unchecked((int)3475456761)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)95923716))); // The Stomach
+                .SetGbid(unchecked((int)95923716)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)291388176))); // Tiger Hound
+                .SetGbid(unchecked((int)291388176)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)471039390))); // Unihorn
+                .SetGbid(unchecked((int)471039390)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2767458422))); // Xiansai Bear
+                .SetGbid(unchecked((int)2767458422)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3620943088))); // Zayl's Loss
-            //Wings
+                .SetGbid(unchecked((int)3620943088)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3372877841))); // Knights of Westmarch
+                .SetGbid(unchecked((int)3372877841)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1464422747))); // Blade Wings
+                .SetGbid(unchecked((int)1464422747)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)567892925))); // Anguish's Grasp        
+                .SetGbid(unchecked((int)567892925)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2222542490))); // Auriel's Favor
+                .SetGbid(unchecked((int)2222542490)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)702834904))); // Blue Horror
+                .SetGbid(unchecked((int)702834904)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)702834901))); // Brimstone Ascendant
+                .SetGbid(unchecked((int)702834901)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1905890384))); // Cosmic Wings
+                .SetGbid(unchecked((int)1905890384)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)702834903))); // Dark Bat
+                .SetGbid(unchecked((int)702834903)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1464422100))); // Demon Soaring
+                .SetGbid(unchecked((int)1464422100)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)702834905))); // Dread
+                .SetGbid(unchecked((int)702834905)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2653514096))); // Echoes of the Mask
+                .SetGbid(unchecked((int)2653514096)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)208405024))); // Eldritch Embrace
+                .SetGbid(unchecked((int)208405024)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3890992984))); // Embrace of the Pure One
+                .SetGbid(unchecked((int)3890992984)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1464439640))); // Eternal Flame
+                .SetGbid(unchecked((int)1464439640)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1081301157))); // Eternal Light
+                .SetGbid(unchecked((int)1081301157)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1081297790))); // Falcon's Wings
+                .SetGbid(unchecked((int)1081297790)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)550271606))); // Fiacla-Géar
+                .SetGbid(unchecked((int)550271606)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)262300867))); // Fingers of Flame
+                .SetGbid(unchecked((int)262300867)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2479192435))); // Fingers of Terror
+                .SetGbid(unchecked((int)2479192435)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)546207131))); // Galactic
+                .SetGbid(unchecked((int)546207131)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)211305012))); // Harbinger of Destruction
+                .SetGbid(unchecked((int)211305012)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1905890379))); // Lady Gaki's Wings
+                .SetGbid(unchecked((int)1905890379)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3273442495))); // Lilith's Embrace
+                .SetGbid(unchecked((int)3273442495)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1905890378))); // Lord Culsu's Wings
+                .SetGbid(unchecked((int)1905890378)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1335990173))); // Mercy's Gaze
+                .SetGbid(unchecked((int)1335990173)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)702834906))); // Osseous Grasp
+                .SetGbid(unchecked((int)702834906)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)208454467))); // Pieces of Hatred
+                .SetGbid(unchecked((int)208454467)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2552747379))); // Prime Evil Wings
+                .SetGbid(unchecked((int)2552747379)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2764892181))); // Skeletal Wings
+                .SetGbid(unchecked((int)2764892181)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2029657407))); // Star Wings
+                .SetGbid(unchecked((int)2029657407)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)702834902))); // Sulfuric Tide
+                .SetGbid(unchecked((int)702834902)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2840660586))); // The Light of Heaven
+                .SetGbid(unchecked((int)2840660586)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3297867693))); // The Mimic
+                .SetGbid(unchecked((int)3297867693)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2222725144))); // The Pillars of Heaven
+                .SetGbid(unchecked((int)2222725144)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)721772994))); // Trag'Oul Wings
+                .SetGbid(unchecked((int)721772994)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1905890383))); // Winds of Aldinach
+                .SetGbid(unchecked((int)1905890383)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1905890380))); // Wings of Kokabiel
+                .SetGbid(unchecked((int)1905890380)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1905890381))); // Wings of Lempo
+                .SetGbid(unchecked((int)1905890381)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2036418836))); // Wings of Mastery
+                .SetGbid(unchecked((int)2036418836)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)550271607))); // Wings of Northern Skies
+                .SetGbid(unchecked((int)550271607)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1905890382))); // Wings of Semyaz
+                .SetGbid(unchecked((int)1905890382)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1185806158))); // Wings of Terror
+                .SetGbid(unchecked((int)1185806158)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2590476058))); // Wings of the Betrayer
+                .SetGbid(unchecked((int)2590476058)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)726768249))); // Wings of the Crypt Guardian
+                .SetGbid(unchecked((int)726768249)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)671128753))); // Wings of the Dedicated
+                .SetGbid(unchecked((int)671128753)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)4188235898))); // Wings of the Ghost Queen
+                .SetGbid(unchecked((int)4188235898)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1030142027))); // Wings of Valor
+                .SetGbid(unchecked((int)1030142027)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2015178386))); // Heaven's Might
+                .SetGbid(unchecked((int)2015178386)));
 
-            //1514497706
-
-            //Flags
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1428615110))); // Barbarian
+                .SetGbid(unchecked((int)1428615110)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)895083523))); // Barbarian Ascendant
+                .SetGbid(unchecked((int)895083523)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3194995136))); // BlizzCon 2015
+                .SetGbid(unchecked((int)3194995136)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3484863475))); // Blood Master
+                .SetGbid(unchecked((int)3484863475)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)522011784))); // Crusader
+                .SetGbid(unchecked((int)522011784)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)938178597))); // Crusader Ascendant
+                .SetGbid(unchecked((int)938178597)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)566077307))); // Demon Hunter
+                .SetGbid(unchecked((int)566077307)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)28429688))); // Demon Hunter Ascendant
+                .SetGbid(unchecked((int)28429688)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)177825848))); // Diablo
+                .SetGbid(unchecked((int)177825848)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)177825849))); // Diablo II
+                .SetGbid(unchecked((int)177825849)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)177825850))); // Diablo III
+                .SetGbid(unchecked((int)177825850)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2113242414))); // Dog
+                .SetGbid(unchecked((int)2113242414)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)218434287))); // Dragon
+                .SetGbid(unchecked((int)218434287)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)590649887))); // Goat
+                .SetGbid(unchecked((int)590649887)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)4211285172))); // Harvest
+                .SetGbid(unchecked((int)4211285172)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)127020830))); // Heroes of the Storm
+                .SetGbid(unchecked((int)127020830)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2644729685))); // Horse
+                .SetGbid(unchecked((int)2644729685)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)177825852))); // Lord of Destruction
+                .SetGbid(unchecked((int)177825852)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1156357301))); // Loremaster
+                .SetGbid(unchecked((int)1156357301)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3269693700))); // Monk
+                .SetGbid(unchecked((int)3269693700)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)895493953))); // Monk Ascendant
+                .SetGbid(unchecked((int)895493953)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1375359175))); // Monkey
+                .SetGbid(unchecked((int)1375359175)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3829241798))); // Necromancer
+                .SetGbid(unchecked((int)3829241798)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)671111717))); // Necromancer Ascendant
+                .SetGbid(unchecked((int)671111717)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1769352763))); // Ox
+                .SetGbid(unchecked((int)1769352763)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2575751604))); // Pig
+                .SetGbid(unchecked((int)2575751604)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)4233838312))); // Rabbit
+                .SetGbid(unchecked((int)4233838312)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2645002203))); // Rat
+                .SetGbid(unchecked((int)2645002203)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)177825851))); // Reaper of Souls
+                .SetGbid(unchecked((int)177825851)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)455845058))); // Rooster
+                .SetGbid(unchecked((int)455845058)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3124785508))); // Samhain
+                .SetGbid(unchecked((int)3124785508)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2732665546))); // Season 3
+                .SetGbid(unchecked((int)2732665546)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1329910150))); // Snake
+                .SetGbid(unchecked((int)1329910150)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3359438927))); // Tiger
+                .SetGbid(unchecked((int)3359438927)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2885511819))); // Tyrael's Justice
+                .SetGbid(unchecked((int)2885511819)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)3532272868))); // Warsong Pennant
+                .SetGbid(unchecked((int)3532272868)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)2626988266))); // Witch Doctor
+                .SetGbid(unchecked((int)2626988266)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)28430311))); // Witch Doctor Ascendant
+                .SetGbid(unchecked((int)28430311)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)1114884937))); // Wizard
+                .SetGbid(unchecked((int)1114884937)));
             C.AddCosmeticItems_(D3.CosmeticItems.CosmeticItem.CreateBuilder()
-                .SetGbid(unchecked((int)938200550))); // Wizard Ascendant
-            //*/
+                .SetGbid(unchecked((int)938200550)));
 
             #endregion
 
@@ -2585,27 +2530,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var testresp2 = D3.Store.GetPaymentMethodsResponse.CreateBuilder()
                     .AddWallets(D3.Store.Wallet.CreateBuilder().SetPrimary(true).SetWalletId(840)
                         .SetWalletName("US Dollar").SetFixedPointBalance(50))
-                //.AddWallets(D3.Store.Wallet.CreateBuilder().SetPrimary(true).SetWalletId(826).SetWalletName("Pound Streling").SetFixedPointBalance(50))
                 ;
-            /*
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("GBP").SetId(826).SetSymbol("GBP").SetName("Pound Sterling"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("NZD").SetId(554).SetSymbol("NZD").SetName("New Zealand Dollar"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("CLP").SetId(152).SetSymbol("CLP").SetName("Chilean Peso"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("TPT").SetId(16).SetSymbol("NT$").SetName("TPT"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("CAD").SetId(124).SetSymbol("CAD").SetName("Canadian Dollar"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("KRW").SetId(410).SetSymbol("KRW").SetName("Won"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("USD").SetId(840).SetSymbol("USD").SetName("US Dollar"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("JPY").SetId(392).SetSymbol("JPY").SetName("Yen"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("MXN").SetId(484).SetSymbol("MXN").SetName("Mexican Peso"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("BRL").SetId(986).SetSymbol("BRL").SetName("Brazilian Real"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("AUD").SetId(36).SetSymbol("AUD").SetName("Australian Dollar"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("CAD").SetId(124).SetSymbol("CAD").SetName("Canadian Dollar"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("EUR").SetId(978).SetSymbol("EUR").SetName("Euro"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("ARS").SetId(32).SetSymbol("ARS").SetName("Argentine Peso"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("RUB").SetId(643).SetSymbol("RUB").SetName("Russian Ruble"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("CPT").SetId(15).SetSymbol("¥").SetName("CPT"))
-            .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("XDC").SetId(26).SetSymbol("$").SetName("D3 Platinum"))
-            //*/
             return testresp2.Build().ToByteString();
         }
 
@@ -2624,30 +2549,21 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var test = D3.Store.GetProductCategories.ParseFrom(data);
             var responseCategoriese = D3.Store.GetProductCategoriesResponse.CreateBuilder();
             responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(0)
-                .SetNewestProductTime(0x6E1199DE92C0000)); //Popular
-            //responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(1).SetNewestProductTime(0)); //Platinum
-            //responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(2).SetNewestProductTime(0)); //?
-            //responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(3).SetNewestProductTime(0)); //Addition
-            //responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(4).SetNewestProductTime(0x72A0D8B7AD90000)); //Necromancer
-            //responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(5).SetNewestProductTime(0)); //?
-            //responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(6).SetNewestProductTime(0)); //?
-            //responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(7).SetNewestProductTime(0)); //Elite kits
-            //responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(8).SetNewestProductTime(0)); //Crusader
-            //responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(9).SetNewestProductTime(0)); //Adventurer's Pass
+                .SetNewestProductTime(0x6E1199DE92C0000));
             responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(10)
-                .SetNewestProductTime(0x72A0D8B7AD90000)); //Wings
+                .SetNewestProductTime(0x72A0D8B7AD90000));
             responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(11)
-                .SetNewestProductTime(0x725C16B88870000)); //Pets
+                .SetNewestProductTime(0x725C16B88870000));
             responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(12)
-                .SetNewestProductTime(0)); //Framework
+                .SetNewestProductTime(0));
             responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(13)
-                .SetNewestProductTime(0)); //Flags
+                .SetNewestProductTime(0));
             responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(14)
-                .SetNewestProductTime(0)); //Strengthening the Hero
+                .SetNewestProductTime(0));
             responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(15)
-                .SetNewestProductTime(0)); //Hero Cells
+                .SetNewestProductTime(0));
             responseCategoriese.AddCategories(D3.Store.ProductCategory.CreateBuilder().SetCategory(16)
-                .SetNewestProductTime(0)); //Stash Tabs
+                .SetNewestProductTime(0));
 
             return responseCategoriese.Build().ToByteString();
         }
@@ -2662,31 +2578,31 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
                             D3.Store.ProductEntitlement.CreateBuilder()
-                                .SetGbid(unchecked((int)2036418836))) // Wings of Mastery
+                                .SetGbid(unchecked((int)2036418836)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(50000000)
-                            .SetFixedPointRetailPrice(50000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(50000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(4))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
                             D3.Store.ProductEntitlement.CreateBuilder()
-                                .SetGbid(unchecked((int)3194995136))) // Blizzcon 2015
+                                .SetGbid(unchecked((int)3194995136)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(1).SetBundleLabel("")
                         .SetProductId(130002))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1514497706))) // MalGanis
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1514497706)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(70000000)
-                            .SetFixedPointRetailPrice(80000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(80000000))
                         .SetCategory(11).SetFeatured(2).SetBundleLabel("")
                         .SetProductId(11000))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2431587061))) // Angelic
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2431587061)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(2000000)
-                            .SetFixedPointRetailPrice(5000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(5000000))
                         .SetCategory(12).SetFeatured(3).SetBundleLabel("")
                         .SetProductId(12000))
                     ;
@@ -2700,31 +2616,31 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetPlatinumAmount(500))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(15).SetFixedPointCost(50000)
-                            .SetFixedPointRetailPrice(50000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(50000))
                         .SetCategory(1).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(11383))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetPlatinumAmount(1000))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(15).SetFixedPointCost(80000)
-                            .SetFixedPointRetailPrice(80000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(80000))
                         .SetCategory(1).SetFeatured(1).SetBundleLabel("")
                         .SetProductId(11384))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetPlatinumAmount(5000))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(15).SetFixedPointCost(299900)
-                            .SetFixedPointRetailPrice(350000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(350000))
                         .SetCategory(1).SetFeatured(1).SetBundleLabel("")
                         .SetProductId(11385))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetPlatinumAmount(10000))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(15).SetFixedPointCost(499900)
-                            .SetFixedPointRetailPrice(499900)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(499900))
                         .SetCategory(1).SetFeatured(1).SetBundleLabel("")
                         .SetProductId(11386))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetPlatinumAmount(50000))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(15).SetFixedPointCost(0)
-                            .SetFixedPointRetailPrice(990000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(990000))
                         .SetCategory(1).SetFeatured(1).SetBundleLabel("")
                         .SetProductId(11387))
                     ;
@@ -2740,126 +2656,126 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1905890383))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(1))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1905890380))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(20000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(2))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1905890381))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(20000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(3))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder()
-                            .SetGbid(2036418836)) // Wings of Mastery
+                            .SetGbid(2036418836))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(50000000)
-                            .SetFixedPointRetailPrice(50000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(50000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(4))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(550271607))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(20000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(5))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1185806158))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(20000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(1).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(6))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
                             D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2590476058)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(7))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(671128753))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(8))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
                             D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)4188235898)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(9))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
                             D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1030142027)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(10))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(721772994))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(11))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(567892925))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(12))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1464422747))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(13))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1905890384))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(14))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1081297790))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(15))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1905890379))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(16))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1905890378))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(17))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
                             D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2764892181)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(18))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(2029657407))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(19))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(721772994))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(10).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(20));
             }
@@ -2873,9 +2789,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 store
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1514497706))) // MalGanis
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1514497706)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(70000000)
-                            .SetFixedPointRetailPrice(80000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(80000000))
                         .SetCategory(11).SetBundleLabel("")
                         .SetProductId(11000));
             }
@@ -2889,16 +2805,16 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 store
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2431587061))) // Angelic
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2431587061)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(2000000)
-                            .SetFixedPointRetailPrice(5000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(5000000))
                         .SetCategory(12).SetBundleLabel("")
                         .SetProductId(12000))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder()
-                            .SetGbid(unchecked((int)604200072))) // OverWatch
+                            .SetGbid(unchecked((int)604200072)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(3000000)
-                            .SetFixedPointRetailPrice(5000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(5000000))
                         .SetCategory(12).SetBundleLabel("")
                         .SetProductId(12001))
                     ;
@@ -2912,279 +2828,279 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             {
                 store
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1428615110)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1428615110))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130000))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(895083523)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(895083523))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130001))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3194995136))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3194995136)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130002))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3484863475))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3484863475)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130003))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(522011784)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(522011784))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130004))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(938178597)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(938178597))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130005))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(566077307)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(566077307))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130006))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(28429688)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(28429688))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130007))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(177825848)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(177825848))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130008))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(177825849)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(177825849))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130009))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(177825850)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(177825850))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130010))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(2113242414)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(2113242414))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130011))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(218434287)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(218434287))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130012))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(590649887)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(590649887))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130013))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(895083523)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(895083523))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130014))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)4211285172))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)4211285172)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130015))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(127020830)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(127020830))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130016))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2644729685))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2644729685)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130017))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(177825852)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(177825852))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130018))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1156357301)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1156357301))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130019))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3269693700))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3269693700)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130020))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(895493953)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(895493953))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130021))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1375359175)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetGbid(1375359175))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130022))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3269693700))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3269693700)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130023))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3829241798))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3829241798)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130024))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder()
-                            .SetGbid(unchecked((int)671111717))) // 
+                            .SetGbid(unchecked((int)671111717)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130025))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1769352763))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1769352763)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130026))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2575751604))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2575751604)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130027))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)4233838312))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)4233838312)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130028))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2645002203))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2645002203)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130029))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder()
-                            .SetGbid(unchecked((int)177825851))) // 
+                            .SetGbid(unchecked((int)177825851)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130030))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder()
-                            .SetGbid(unchecked((int)455845058))) // 
+                            .SetGbid(unchecked((int)455845058)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130031))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3124785508))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3124785508)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130032))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2732665546))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2732665546)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130033))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1329910150))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1329910150)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130034))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3359438927))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3359438927)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130035))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2885511819))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2885511819)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130036))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3532272868))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)3532272868)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130037))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2626988266))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)2626988266)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130038))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder()
-                            .SetGbid(unchecked((int)28430311))) // 
+                            .SetGbid(unchecked((int)28430311)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130039))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(
-                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1114884937))) // 
+                            D3.Store.ProductEntitlement.CreateBuilder().SetGbid(unchecked((int)1114884937)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130040))
                     .AddProducts(D3.Store.Product.CreateBuilder()
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder()
-                            .SetGbid(unchecked((int)938200550))) // 
+                            .SetGbid(unchecked((int)938200550)))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(15000000)
-                            .SetFixedPointRetailPrice(15000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(15000000))
                         .SetCategory(13).SetFeatured(0).SetBundleLabel("")
                         .SetProductId(130041))
                     ;
@@ -3198,39 +3114,39 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             {
                 store
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(16)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(16))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(60000000)
-                            .SetFixedPointRetailPrice(60000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(60000000))
                         .SetCategory(14).SetDurationSecs(2592000)
                         .SetProductId(12101))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(16)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(16))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(0)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(14).SetDurationSecs(604800)
                         .SetProductId(12102))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(17)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(17))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(60000000)
-                            .SetFixedPointRetailPrice(60000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(60000000))
                         .SetCategory(14).SetDurationSecs(2592000)
                         .SetProductId(12103))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(17)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(17))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(20000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(14).SetDurationSecs(604800)
                         .SetProductId(12104))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(18)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(18))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(60000000)
-                            .SetFixedPointRetailPrice(60000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(60000000))
                         .SetCategory(14).SetDurationSecs(2592000)
                         .SetProductId(12105))
                     .AddProducts(D3.Store.Product.CreateBuilder()
-                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(18)) // 
+                        .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(18))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(20000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(14).SetDurationSecs(604800)
                         .SetProductId(12106))
                     ;
@@ -3247,7 +3163,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(11)
                             .SetMaxStackCount(10))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(100000000)
-                            .SetFixedPointRetailPrice(100000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(100000000))
                         .SetCategory(15)
                         .SetProductId(15000))
                     ;
@@ -3265,7 +3181,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                             .SetMaxStackCount(5))
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetPlatinumAmount(0))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(20000000)
-                            .SetFixedPointRetailPrice(20000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(20000000))
                         .SetCategory(16)
                         .AddMaxContentlicensesAllowed(D3.Store.ContentLicenseRestriction.CreateBuilder()
                             .SetContentLicenseId(14).SetCount(0))
@@ -3274,7 +3190,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(14)
                             .SetMaxStackCount(5))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(40000000)
-                            .SetFixedPointRetailPrice(40000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(40000000))
                         .SetCategory(16)
                         .AddMaxContentlicensesAllowed(D3.Store.ContentLicenseRestriction.CreateBuilder()
                             .SetContentLicenseId(14).SetCount(1))
@@ -3285,7 +3201,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         .AddEntitlements(D3.Store.ProductEntitlement.CreateBuilder().SetContentLicenseId(14)
                             .SetMaxStackCount(5))
                         .AddPrices(D3.Store.ProductPrice.CreateBuilder().SetCurrency(26).SetFixedPointCost(80000000)
-                            .SetFixedPointRetailPrice(80000000)) //Value Type, Discount Price, Regular Price
+                            .SetFixedPointRetailPrice(80000000))
                         .SetCategory(16)
                         .AddMinContentlicensesRequired(D3.Store.ContentLicenseRestriction.CreateBuilder()
                             .SetContentLicenseId(14).SetCount(2))
@@ -3295,7 +3211,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
             #endregion
 
-            //Currencies
             store
                 .AddCurrencies(D3.Store.Currency.CreateBuilder().SetCode("GBP").SetId(826).SetSymbol("GBP")
                     .SetName("Pound Sterling"))
@@ -3338,7 +3253,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         {
             var request = EquipCosmeticItem.ParseFrom(data);
 
-
             switch (request.CosmeticItemType)
             {
                 case 1:
@@ -3358,13 +3272,13 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var RangeCosmetic = new[]
             {
                 D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(client.Account.GameAccount.CurrentToon.Cosmetic1)
-                    .Build(), // Wings
+                    .Build(),
                 D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(client.Account.GameAccount.CurrentToon.Cosmetic2)
-                    .Build(), // Flag
+                    .Build(),
                 D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(client.Account.GameAccount.CurrentToon.Cosmetic3)
-                    .Build(), // Pet
+                    .Build(),
                 D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(client.Account.GameAccount.CurrentToon.Cosmetic4)
-                    .Build(), // Frame
+                    .Build(),
             };
 
             client.Account.GameAccount.CurrentToon.StateChanged();
@@ -3426,9 +3340,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             return toon.Settings.ToByteString();
         }
 
-        /// <summary>
-        /// Saves the client's settings for a hero, which include the game mode it was last played in.
-        /// </summary>
         private ByteString OnSetToonSettings(BattleClient client, ByteString data)
         {
             var request = SetToonSettings.ParseFrom(data);
@@ -3436,8 +3347,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             if (toon == null || toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
                 return ByteString.Empty;
 
-            // The client saves the mode only when a game starts. Its other saves (one at every login) leave it out,
-            // so keep the saved one.
             var settings = request.Settings;
             if (!settings.HasLastPlayedMode && toon.Settings.HasLastPlayedMode)
                 settings = settings.ToBuilder().SetLastPlayedMode(toon.Settings.LastPlayedMode).Build();
@@ -3555,10 +3464,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             return RebirthHeroResponse.CreateBuilder().SetHeroDigest(toon.Digest).Build().ToByteString();
         }
 
-        /// <summary>
-        /// Challenge Rifts lobby (ChallengeRiftFetchHeroData): the week's challenge hero (class, level, worn items,
-        /// skills, passives, cube powers), the cache it rewards, the time to beat and when the week ends (#186).
-        /// </summary>
         private ByteString GetChallengeRift(BattleClient client, ByteString data)
         {
             ChallengeRiftFetchHeroData.ParseFrom(data);
@@ -3577,7 +3482,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             };
             int Gbid(GameServer.GSSystem.PlayerSystem.EquipmentSlotId slot) => build.ItemGbid(slot);
 
-            // The digest's visual order: head, chest, feet, hands, main hand, off hand, shoulders, legs.
             var visual = D3.Hero.VisualEquipment.CreateBuilder();
             foreach (var slot in new[]
                      {
@@ -3654,1320 +3558,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 .SetLegendaryPowers(powers));
 
             #region Etalon
-
-            /*
-             alt_level: 446
-hero_digest {
-  version: 905
-  hero_id {
-    id_high: 0
-    id_low: 68056897
-  }
-  hero_name: "\350\275\273\346\205\242\350\200\214\350\265\267\350\210\236\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000"
-  gbid_class: -1104684007
-  level: 70
-  player_flags: 1585446930
-  visual_equipment {
-    visual_item {
-      gbid: -1992164625
-    }
-    visual_item {
-      gbid: 259933632
-    }
-    visual_item {
-      gbid: -800755056
-    }
-    visual_item {
-      gbid: 2059399737
-    }
-    visual_item {
-      gbid: 237815937
-    }
-    visual_item {
-      gbid: 841509030
-    }
-    visual_item {
-      gbid: -1980761457
-    }
-    visual_item {
-      gbid: -774345512
-    }
-    cosmetic_item {
-      gbid: 1030142027
-    }
-    cosmetic_item {
-    }
-    cosmetic_item {
-    }
-    cosmetic_item {
-      gbid: 114305539
-    }
-  }
-  last_played_act: 400
-  highest_unlocked_act: 3000
-  last_played_quest: -1
-  last_played_quest_step: -1
-  time_played: 527881
-  pvp_rank: 1
-  season_created: 0
-  highest_solo_rift_completed: 54
-}
-hero_profile {
-  equipment {
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591459005
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 288
-      square_index: 0
-      used_socket_count: 1
-      generator {
-        seed: 860017891
-        gb_handle {
-          game_balance_type: 2
-          gbid: -1993314873
-        }
-        base_affixes: -260600975
-        base_affixes: 2066794450
-        base_affixes: -1900569383
-        base_affixes: -889190756
-        base_affixes: 1342579558
-        base_affixes: -993623678
-        flags: 3339
-        durability: 347
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 347
-        contents {
-          id {
-            id_high: 0
-            id_low: 2395915002591459006
-          }
-          generator {
-            seed: 3676334038
-            gb_handle {
-              game_balance_type: 2
-              gbid: -848028873
-            }
-            flags: 2319
-            durability: 0
-            stack_size: 1
-            item_binding_level: 2
-            season_created: 0
-          }
-        }
-        legendary_item_level: 70
-        transmog_gbid: -1992164625
-        season_created: 0
-        enchanted_affix_old: -1900569383
-        enchanted_affix_new: 432187391
-        legendary_base_item_gbid: 1565456767
-        enchanted_affix_seed: 3177548108
-        enchanted_affix_count: 22
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 3152519740255919235
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 304
-      square_index: 0
-      used_socket_count: 3
-      generator {
-        seed: 813905168
-        gb_handle {
-          game_balance_type: 2
-          gbid: 258783384
-        }
-        base_affixes: -997350627
-        base_affixes: -522962331
-        base_affixes: 1444204450
-        base_affixes: 82091320
-        base_affixes: 1342579571
-        base_affixes: -1170857815
-        flags: 2315
-        durability: 332
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 332
-        contents {
-          id {
-            id_high: 0
-            id_low: 2089670228029338625
-          }
-          generator {
-            seed: 3610959166
-            gb_handle {
-              game_balance_type: 2
-              gbid: 1019190666
-            }
-            flags: 43275
-            durability: 0
-            stack_size: 1
-            item_binding_level: 2
-            season_created: 0
-          }
-        }
-        contents {
-          id {
-            id_high: 0
-            id_low: 2089670228029338632
-          }
-          generator {
-            seed: 3588885479
-            gb_handle {
-              game_balance_type: 2
-              gbid: 1019190666
-            }
-            flags: 43275
-            durability: 0
-            stack_size: 1
-            item_binding_level: 2
-            season_created: 0
-          }
-        }
-        contents {
-          id {
-            id_high: 0
-            id_low: 2089670228029338633
-          }
-          generator {
-            seed: 3132810486
-            gb_handle {
-              game_balance_type: 2
-              gbid: 1019190666
-            }
-            flags: 43275
-            durability: 0
-            stack_size: 1
-            item_binding_level: 2
-            season_created: 0
-          }
-        }
-        legendary_item_level: 70
-        transmog_gbid: 259933632
-        season_created: 0
-        enchanted_affix_old: 1444204450
-        enchanted_affix_new: -454279577
-        legendary_base_item_gbid: 1612259889
-        enchanted_affix_seed: 2592320242
-        enchanted_affix_count: 82
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458988
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 320
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 2119670951
-        gb_handle {
-          game_balance_type: 2
-          gbid: 841509030
-        }
-        base_affixes: -708791752
-        base_affixes: 82091320
-        base_affixes: 1444204450
-        base_affixes: -454279577
-        base_affixes: -993623679
-        flags: 2315
-        durability: 263
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 263
-        legendary_item_level: 70
-        season_created: 0
-        enchanted_affix_old: 1444204450
-        enchanted_affix_new: 783505022
-        legendary_base_item_gbid: 1815809043
-        enchanted_affix_seed: 2984547919
-        enchanted_affix_count: 37
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2089670228029332721
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 336
-      square_index: 0
-      used_socket_count: 1
-      generator {
-        seed: 1999325384
-        gb_handle {
-          game_balance_type: 2
-          gbid: 237815937
-        }
-        base_affixes: 955554965
-        base_affixes: -620982138
-        base_affixes: -415821016
-        base_affixes: 1646833580
-        base_affixes: -303435822
-        flags: 43275
-        durability: 300
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 300
-        contents {
-          id {
-            id_high: 0
-            id_low: 2395915002591459002
-          }
-          generator {
-            seed: 2512707236
-            gb_handle {
-              game_balance_type: 2
-              gbid: -1456001726
-            }
-            flags: 2315
-            durability: 0
-            stack_size: 1
-            item_binding_level: 2
-            season_created: 0
-          }
-        }
-        legendary_item_level: 70
-        season_created: 0
-        enchanted_affix_old: -415821016
-        enchanted_affix_new: 1342579558
-        legendary_base_item_gbid: -873319305
-        enchanted_affix_seed: 1612936527
-        enchanted_affix_count: 1
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591459007
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 352
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 2545353357
-        gb_handle {
-          game_balance_type: 2
-          gbid: 2058249489
-        }
-        base_affixes: -993623679
-        base_affixes: 783505022
-        base_affixes: -889190757
-        base_affixes: 611264315
-        base_affixes: 1406385324
-        base_affixes: 555585138
-        flags: 2315
-        durability: 309
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 309
-        legendary_item_level: 70
-        transmog_gbid: 2059399737
-        season_created: 0
-        enchanted_affix_old: 611264315
-        enchanted_affix_new: -1064392808
-        legendary_base_item_gbid: -1533912119
-        enchanted_affix_seed: 2967401546
-        enchanted_affix_count: 37
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2485986995225715174
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 368
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 2285458808
-        gb_handle {
-          game_balance_type: 2
-          gbid: 924103246
-        }
-        base_affixes: -1170857815
-        base_affixes: 1363430979
-        base_affixes: -1650911650
-        flags: 43275
-        durability: 308
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 308
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: 2112157589
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458975
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 384
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 2064410481
-        gb_handle {
-          game_balance_type: 2
-          gbid: -801905304
-        }
-        base_affixes: -1170857815
-        base_affixes: 1363430979
-        base_affixes: 1936411023
-        base_affixes: 98886379
-        base_affixes: 966382508
-        base_affixes: -708791752
-        flags: 2315
-        durability: 433
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 433
-        legendary_item_level: 70
-        transmog_gbid: -800755056
-        season_created: 0
-        enchanted_affix_old: 1936411023
-        enchanted_affix_new: 432187391
-        legendary_base_item_gbid: 2140882336
-        enchanted_affix_seed: 543031971
-        enchanted_affix_count: 39
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458973
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 400
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 3768965997
-        gb_handle {
-          game_balance_type: 2
-          gbid: -1981911705
-        }
-        base_affixes: -1170857815
-        base_affixes: 611264315
-        base_affixes: 1363430979
-        base_affixes: 1889120614
-        base_affixes: -670436801
-        base_affixes: 555585138
-        flags: 2315
-        durability: 389
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 389
-        legendary_item_level: 70
-        transmog_gbid: -1980761457
-        season_created: 0
-        enchanted_affix_old: 1889120614
-        enchanted_affix_new: -454279577
-        legendary_base_item_gbid: 365492434
-        enchanted_affix_seed: 3942732396
-        enchanted_affix_count: 14
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458984
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 416
-      square_index: 0
-      used_socket_count: 2
-      generator {
-        seed: 2359142568
-        gb_handle {
-          game_balance_type: 2
-          gbid: 825865639
-        }
-        base_affixes: -1170857815
-        base_affixes: 1355452559
-        base_affixes: 611264315
-        base_affixes: 1444204450
-        base_affixes: 555585138
-        base_affixes: -1613479975
-        flags: 2315
-        durability: 444
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 444
-        contents {
-          id {
-            id_high: 0
-            id_low: 2089670228029338466
-          }
-          generator {
-            seed: 1542136307
-            gb_handle {
-              game_balance_type: 2
-              gbid: 1019190666
-            }
-            flags: 43275
-            durability: 0
-            stack_size: 1
-            item_binding_level: 2
-            season_created: 0
-          }
-        }
-        contents {
-          id {
-            id_high: 0
-            id_low: 2089670228029338437
-          }
-          generator {
-            seed: 3259546689
-            gb_handle {
-              game_balance_type: 2
-              gbid: 1019190666
-            }
-            flags: 43279
-            durability: 0
-            stack_size: 1
-            item_binding_level: 2
-            season_created: 0
-          }
-        }
-        legendary_item_level: 70
-        transmog_gbid: -774345512
-        season_created: 0
-        enchanted_affix_old: 1444204450
-        enchanted_affix_new: 1363430979
-        legendary_base_item_gbid: -1512729953
-        enchanted_affix_seed: 2578006689
-        enchanted_affix_count: 9
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591459004
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 432
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 2557074620
-        gb_handle {
-          game_balance_type: 2
-          gbid: 962282719
-        }
-        base_affixes: -574194875
-        base_affixes: 1363430979
-        base_affixes: 1412926752
-        base_affixes: -1428872617
-        base_affixes: -1170857815
-        flags: 2315
-        durability: 360
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 360
-        legendary_item_level: 70
-        season_created: 0
-        enchanted_affix_old: -1428872617
-        enchanted_affix_new: 91845950
-        legendary_base_item_gbid: -875942693
-        enchanted_affix_seed: 1610014882
-        enchanted_affix_count: 3
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458960
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 448
-      square_index: 0
-      used_socket_count: 1
-      generator {
-        seed: 858994610
-        gb_handle {
-          game_balance_type: 2
-          gbid: 1978116233
-        }
-        base_affixes: -1613479975
-        base_affixes: 966382508
-        base_affixes: -1064392808
-        base_affixes: -1588234626
-        base_affixes: -1170857815
-        base_affixes: 1342579558
-        flags: 67851
-        durability: 350
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 350
-        contents {
-          id {
-            id_high: 0
-            id_low: 2395915002591458961
-          }
-          generator {
-            seed: 1974443180
-            gb_handle {
-              game_balance_type: 2
-              gbid: -1046348118
-            }
-            flags: 67851
-            durability: 0
-            stack_size: 0
-            item_quality_level: 9
-            item_binding_level: 2
-            season_created: 0
-            jewel_rank: 50
-          }
-        }
-        legendary_item_level: 70
-        season_created: 0
-        enchanted_affix_old: -1588234626
-        enchanted_affix_new: 232461798
-        legendary_base_item_gbid: 1146967350
-        enchanted_affix_seed: 944591465
-        enchanted_affix_count: 15
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458826
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 464
-      square_index: 0
-      used_socket_count: 1
-      generator {
-        seed: 3351932141
-        gb_handle {
-          game_balance_type: 2
-          gbid: 1978152170
-        }
-        base_affixes: -670436801
-        base_affixes: -1322426367
-        base_affixes: 1363430979
-        base_affixes: 232461798
-        base_affixes: -1170857815
-        base_affixes: 1342579558
-        flags: 67851
-        durability: 269
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 269
-        contents {
-          id {
-            id_high: 0
-            id_low: 2395915002591458827
-          }
-          generator {
-            seed: 1498634001
-            gb_handle {
-              game_balance_type: 2
-              gbid: -1045090323
-            }
-            flags: 67851
-            durability: 0
-            stack_size: 0
-            item_quality_level: 9
-            item_binding_level: 2
-            season_created: 0
-            jewel_rank: 50
-          }
-        }
-        legendary_item_level: 70
-        season_created: 0
-        enchanted_affix_old: 1363430979
-        enchanted_affix_new: -1064392808
-        legendary_base_item_gbid: 1146967350
-        enchanted_affix_seed: 2940133443
-        enchanted_affix_count: 32
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458802
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 480
-      square_index: 0
-      used_socket_count: 1
-      generator {
-        seed: 1872323009
-        gb_handle {
-          game_balance_type: 2
-          gbid: 1528310934
-        }
-        base_affixes: -1254226428
-        base_affixes: 1342579558
-        base_affixes: -889190756
-        base_affixes: 1913242032
-        base_affixes: -993623678
-        base_affixes: -627228777
-        flags: 68875
-        durability: 337
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 337
-        contents {
-          id {
-            id_high: 0
-            id_low: 2395915002591458817
-          }
-          generator {
-            seed: 1439668742
-            gb_handle {
-              game_balance_type: 2
-              gbid: -1046204370
-            }
-            flags: 67851
-            durability: 0
-            stack_size: 0
-            item_quality_level: 9
-            item_binding_level: 2
-            season_created: 0
-            jewel_rank: 34
-          }
-        }
-        legendary_item_level: 70
-        season_created: 0
-        enchanted_affix_old: -889190756
-        enchanted_affix_new: 783505022
-        legendary_base_item_gbid: 1682228656
-        enchanted_affix_seed: 2536073229
-        enchanted_affix_count: 3
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 738590339582893671
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 592
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 3927525989
-        gb_handle {
-          game_balance_type: 2
-          gbid: -2018707798
-        }
-        flags: 43275
-        durability: 357
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 357
-        season_created: 0
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458974
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 1
-      item_slot: 1296
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 3413238101
-        gb_handle {
-          game_balance_type: 2
-          gbid: 161312714
-        }
-        base_affixes: -744661497
-        base_affixes: -436436258
-        base_affixes: -746302019
-        base_affixes: -889190756
-        base_affixes: -993623678
-        flags: 3339
-        durability: 365
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 365
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: 1815809043
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458998
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 1
-      item_slot: 1312
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 1990428352
-        gb_handle {
-          game_balance_type: 2
-          gbid: 1350507102
-        }
-        base_affixes: 1154440475
-        base_affixes: 996645142
-        base_affixes: -889190756
-        base_affixes: -993623678
-        base_affixes: -1034448274
-        flags: 3339
-        durability: 444
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 444
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: -270935653
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591459003
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 1
-      item_slot: 1328
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 3638447227
-        gb_handle {
-          game_balance_type: 2
-          gbid: -765770609
-        }
-        base_affixes: -708791752
-        base_affixes: -362198678
-        base_affixes: 1014533493
-        base_affixes: 1913242032
-        base_affixes: -993623679
-        flags: 2315
-        durability: 307
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 307
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: 1147341804
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 1423137484191371416
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 1
-      item_slot: 1344
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 168474578
-        gb_handle {
-          game_balance_type: 2
-          gbid: 1566296343
-        }
-        base_affixes: -993623678
-        base_affixes: 783505022
-        base_affixes: -942168372
-        base_affixes: -1985526412
-        base_affixes: -522962331
-        flags: 44299
-        durability: 286
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 286
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: 1682228656
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458996
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 1
-      item_slot: 1360
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 1448599879
-        gb_handle {
-          game_balance_type: 2
-          gbid: 1978152170
-        }
-        base_affixes: -670436801
-        base_affixes: -1322426367
-        base_affixes: 717893392
-        base_affixes: -1064392808
-        base_affixes: -1170857815
-        base_affixes: 1342579558
-        flags: 2315
-        durability: 351
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 351
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: 1146967350
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458987
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 1
-      item_slot: 1376
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 840216012
-        gb_handle {
-          game_balance_type: 2
-          gbid: -1187794594
-        }
-        base_affixes: 966382508
-        base_affixes: 1363430979
-        base_affixes: 232461798
-        base_affixes: -1170857815
-        flags: 2315
-        durability: 384
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 384
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: 1146967350
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458972
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 0
-      }
-      hireling_class: 2
-      item_slot: 1312
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 1960495955
-        gb_handle {
-          game_balance_type: 2
-          gbid: -2091504069
-        }
-        base_affixes: -2113755303
-        base_affixes: 1656971390
-        flags: 2313
-        durability: 499
-        stack_size: 0
-        item_quality_level: 4
-        max_durability: 499
-        season_created: 0
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591459008
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 0
-      }
-      hireling_class: 2
-      item_slot: 1328
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 554456963
-        gb_handle {
-          game_balance_type: 2
-          gbid: 978821514
-        }
-        base_affixes: 555585138
-        base_affixes: -362198678
-        base_affixes: 611264315
-        base_affixes: -889190757
-        base_affixes: -1598227767
-        flags: 2315
-        durability: 443
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 443
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: -229899866
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458980
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 0
-      }
-      hireling_class: 3
-      item_slot: 1312
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 1372590090
-        gb_handle {
-          game_balance_type: 2
-          gbid: -1170762813
-        }
-        base_affixes: 1661455571
-        base_affixes: -595374178
-        base_affixes: -1765925748
-        base_affixes: 1342579558
-        base_affixes: -303435822
-        flags: 2315
-        durability: 374
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 374
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: -2115688088
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458997
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 0
-      }
-      hireling_class: 3
-      item_slot: 1328
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 2470846102
-        gb_handle {
-          game_balance_type: 2
-          gbid: -450681608
-        }
-        base_affixes: -863531393
-        base_affixes: -889190757
-        base_affixes: -362198678
-        base_affixes: 1913242032
-        base_affixes: -1392021261
-        flags: 2315
-        durability: 402
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 402
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: 761439029
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458981
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 0
-      }
-      hireling_class: 3
-      item_slot: 1344
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 3934740857
-        gb_handle {
-          game_balance_type: 2
-          gbid: 1682228656
-        }
-        base_affixes: -993623680
-        base_affixes: -889190758
-        base_affixes: -1519552049
-        base_affixes: 71995443
-        base_affixes: 512347501
-        rare_item_name {
-          item_name_is_prefix: false
-          sno_affix_string_list: 130729
-          affix_string_list_index: 2
-          item_string_list_index: 5
-        }
-        flags: 2313
-        durability: 405
-        stack_size: 0
-        item_quality_level: 7
-        max_durability: 405
-        season_created: 0
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458993
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 0
-      }
-      hireling_class: 3
-      item_slot: 1360
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 1165105980
-        gb_handle {
-          game_balance_type: 2
-          gbid: -1188729220
-        }
-        base_affixes: -1307815087
-        base_affixes: -1588234626
-        base_affixes: 1311365575
-        base_affixes: -1985526412
-        base_affixes: 886664040
-        flags: 2315
-        durability: 368
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 368
-        legendary_item_level: 67
-        season_created: 0
-        legendary_base_item_gbid: 1146967349
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 2395915002591458994
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 0
-      }
-      hireling_class: 3
-      item_slot: 1376
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 3751822759
-        gb_handle {
-          game_balance_type: 2
-          gbid: -1149737311
-        }
-        base_affixes: 966382508
-        base_affixes: 1363430979
-        base_affixes: 611264315
-        base_affixes: 1151246290
-        base_affixes: -1170857815
-        flags: 2315
-        durability: 303
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 303
-        legendary_item_level: 70
-        season_created: 0
-        legendary_base_item_gbid: 1146967350
-      }
-    }
-    items {
-      id {
-        id_high: 0
-        id_low: 738590339582893671
-      }
-      owner_entity_id {
-        id_high: 0
-        id_low: 68056897
-      }
-      hireling_class: 0
-      item_slot: 592
-      square_index: 0
-      used_socket_count: 0
-      generator {
-        seed: 3927525989
-        gb_handle {
-          game_balance_type: 2
-          gbid: -2018707798
-        }
-        flags: 43275
-        durability: 357
-        stack_size: 0
-        item_quality_level: 9
-        item_binding_level: 2
-        max_durability: 357
-        season_created: 0
-      }
-    }
-  }
-  sno_active_skills {
-    runes {
-      skill: 286510
-      rune_type: 4
-    }
-    runes {
-      skill: 239042
-      rune_type: 3
-    }
-    runes {
-      skill: 291804
-      rune_type: 1
-    }
-    runes {
-      skill: 243853
-      rune_type: 1
-    }
-    runes {
-      skill: 342281
-      rune_type: 2
-    }
-    runes {
-      skill: 269032
-      rune_type: 4
-    }
-  }
-  sno_traits {
-    sno_traits: 286177
-    sno_traits: 311629
-    sno_traits: 310804
-    sno_traits: 309830
-  }
-  legendary_powers {
-    gbid_legendary_powers: -990363367
-    gbid_legendary_powers: -1046338483
-    gbid_legendary_powers: 417069418
-  }
-}
-reward_gbid: 456652071
-target_millisecond: 362116
-challenge_end_time_unix_seconds: 1583200800
-
-             */
 
             #endregion
 
@@ -5054,10 +3644,6 @@ challenge_end_time_unix_seconds: 1583200800
             return new BNetPacket(header, payload);
         }
 
-        /// <summary>
-        /// The client's options (Show Tutorials, item labels, key bindings and so on), as it last saved them. Until it
-        /// has saved any, nothing is sent and the client uses its defaults.
-        /// </summary>
         private ByteString OnGetAccountPrefs(BattleClient client, ByteString data)
         {
             var prefs = client.Account.GameAccount.DBGameAccount.UIPrefs;

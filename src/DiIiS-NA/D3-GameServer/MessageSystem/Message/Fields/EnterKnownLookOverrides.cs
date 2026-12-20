@@ -8,13 +8,11 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class EnterKnownLookOverrides
     {
-        // MaxLength = 6
-        public int /* sno */[] Field0;
-     
+        public int [] Field0;
 
         public void Parse(GameBitBuffer buffer)
         {
-            Field0 = new int /* sno */[6];
+            Field0 = new int [6];
             for (int i = 0; i < Field0.Length; i++) Field0[i] = buffer.ReadInt(32);
         }
 
@@ -33,7 +31,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.AppendLine("Field0:");
             b.Append(' ', pad);
             b.AppendLine("{");
-            
+
             b.AppendLine("}");
             b.AppendLine();
             b.Append(' ', --pad);

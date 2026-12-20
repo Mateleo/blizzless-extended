@@ -19,12 +19,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		public override void Execute(MapSystem.World world)
 		{
 			var Leah = world.GetActorBySNO(ActorSno._leah_event47);
-			var BPortal = world.GetActorBySNO(ActorSno._event47_bigportal);//event47_BigPortal - 188441
+			var BPortal = world.GetActorBySNO(ActorSno._event47_bigportal);
 			StartConversation(world, 195776);
 			float facingAngle = MovementHelpers.GetFacingAngle(Leah, BPortal);
 			Leah.Move(BPortal.Position, facingAngle);
 
-			Task.Delay(7000).ContinueWith(delegate 
+			Task.Delay(7000).ContinueWith(delegate
 			{
 				Leah.PlayActionAnimation(AnimationSno.leah_bss_event_lvlup);
 				BPortal.Hidden = false;
@@ -37,9 +37,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 					Leah.PlayActionAnimation(AnimationSno.leah_bss_event_open_portal_out);
 					Task.Delay(3000).ContinueWith(delegate
 					{
-						
+
 						world.Game.QuestManager.Advance();
-						foreach (var actor in world.GetActorsBySNO(ActorSno._leah_event47)) actor.Destroy(); //Лея
+						foreach (var actor in world.GetActorsBySNO(ActorSno._leah_event47)) actor.Destroy();
 						foreach (var plr in world.Players.Values)
 						{
 							plr.InGameClient.SendMessage(new BoolDataMessage(Opcodes.CameraTriggerFadeToBlackMessage) { Field0 = true });
@@ -49,7 +49,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 				});
 			});
 
-			
 		}
 
 		private bool StartConversation(MapSystem.World world, Int32 conversationId)

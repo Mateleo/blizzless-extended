@@ -16,7 +16,6 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 
 		public static void PreLoadGuilds()
 		{
-			//Logger.Info("Loading Diablo III guilds system...");
 			List<DBGuild> all_guilds = DBSessions.SessionQuery<DBGuild>();
 			List<DBGuildMember> all_guild_members = DBSessions.SessionQuery<DBGuildMember>();
 			List<DBGuildNews> all_guild_news = DBSessions.SessionQuery<DBGuildNews>();

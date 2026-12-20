@@ -28,7 +28,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 
         public override void AsText(StringBuilder b, int pad)
         {
-            //throw new NotImplementedException();
         }
     }
 }

@@ -28,8 +28,7 @@ namespace DiIiS_NA.REST
         public static int b = 0;
         private static readonly Core.Logging.Logger Logger = Core.Logging.LogManager.CreateLogger();
         private readonly GameBitBuffer _incomingBuffer = new GameBitBuffer(ushort.MaxValue);
-        private object _bufferLock = new object(); 
-
+        private object _bufferLock = new object();
 
         public RestSession(Socket socket) : base(socket) { }
 
@@ -118,7 +117,7 @@ namespace DiIiS_NA.REST
 
         void HandleInfoRequest(HttpHeader request)
         {
-            SendResponseHtml(HttpCode.OK, "Welcome to BlizzLess.Net" + 
+            SendResponseHtml(HttpCode.OK, "Welcome to BlizzLess.Net" +
                                           "\nBuild " + Program.BUILD +
                                           "\nSupport: 2.7.4");
         }
@@ -184,7 +183,7 @@ namespace DiIiS_NA.REST
                 if (!string.IsNullOrEmpty(login) && !string.IsNullOrEmpty(password) &&
                     AccountManager.GetAccountBySaltTicket(password + " asa " + login.ToLower()) != null)
                 {
-                    loginResult.LoginTicket = password + " asa " + login.ToLower();// "AiDiE";
+                    loginResult.LoginTicket = password + " asa " + login.ToLower();
                     result = true;
                 }
             }
@@ -208,7 +207,7 @@ namespace DiIiS_NA.REST
                 Logger.Error("Authentication failed: Login - {0}.", login);
             }
             CloseSocket();
-            
+
         }
     }
 }

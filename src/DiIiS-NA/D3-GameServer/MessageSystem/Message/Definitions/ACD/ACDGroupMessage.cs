@@ -9,9 +9,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     [Message(Opcodes.ACDGroupMessage)]
     public class ACDGroupMessage : GameMessage
     {
-        public uint ActorID; // Actor's DynamicID
-        public int Group1Hash; //Primary
-        public int Group2Hash; //Secondary
+        public uint ActorID;
+        public int Group1Hash;
+        public int Group2Hash;
 
         public ACDGroupMessage() : base(Opcodes.ACDGroupMessage) { }
 
@@ -41,7 +41,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

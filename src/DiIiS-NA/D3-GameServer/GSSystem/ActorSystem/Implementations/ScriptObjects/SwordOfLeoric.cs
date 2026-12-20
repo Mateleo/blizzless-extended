@@ -18,15 +18,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		public SwordOfLeoric(World world, ActorSno sno, TagMap tags) :
 			base(world, sno, tags)
 		{
-			//163449 - Sword Leoric
-			//220219 - Point to Spawn Ghost Leoric 
-			//220218 - Point to Spawn Ghost Knight
-			//4182 - Ghost Knight
-			//4183 - Lachdanan's Ghost
-			//5365 - King Leoric's Ghost
-			//139823  Event_DoK_Kill.cnv
-			//139825  Event_DoK_Death.cnv
-
 
 		}
 
@@ -34,9 +25,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		{
 			var GhostLeoricPoint = player.World.GetActorBySNO(ActorSno._spawner_leoric_dokevent).Position;
 			var GhostKingtsSpawners = player.World.GetActorsBySNO(ActorSno._spawner_ghostknight_dokevent);
-			//Спауним Дух Леорика
 			List<Actor> GhostKnights = new List<Actor>() { };
-			//Спауним Духов Рыцарей
 			for (int i = 0; i < 4; i++)
 				GhostKnights.Add(player.World.SpawnMonster(ActorSno._ghostknight2, GhostKingtsSpawners[i].Position));
 
@@ -55,7 +44,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 				(GKnight as Monster).Brain.DeActivate();
 				GKnight.Move(Position, MovementHelpers.GetFacingAngle(GKnight, Position));
 			}
-			//Запуск сцены
 			StartConversation(player.World, 139823);
 
 			World.BroadcastIfRevealed(plr => new PlayAnimationMessage

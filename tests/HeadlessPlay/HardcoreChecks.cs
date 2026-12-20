@@ -6,11 +6,6 @@ using DiIiS_NA.LoginServer.Toons;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// A hardcore hero that dies in a game is saved as dead (#162): the hero is flagged dead with a time of death and its
-/// death counted, so the client can archive it (ArchiveHardcore needs a dead hero) and the Hall of Fallen Heroes lists
-/// it. Softcore deaths leave the hero alive.
-/// </summary>
 internal static class HardcoreChecks
 {
     public static bool Run(Options o)
@@ -42,7 +37,6 @@ internal static class HardcoreChecks
             ok &= Scenarios.Expect(hard.Profile.HasDeathTime && hard.Profile.DeathTime == (uint)db.TimeDeadHarcode,
                 $"the hero profile carries the saved time of death ({(hard.Profile.HasDeathTime ? hard.Profile.DeathTime.ToString() : "none")})");
 
-            // The client archives a fallen hero (Hall of Fallen Heroes); the account lists it there.
             ok &= Scenarios.Expect(ToonManager.GetFallenToonsForGameAccount(hard.GameAccount).Count == 0,
                 "the hero is not in the Hall of Fallen Heroes before it is archived");
             hard.Archieved = true;

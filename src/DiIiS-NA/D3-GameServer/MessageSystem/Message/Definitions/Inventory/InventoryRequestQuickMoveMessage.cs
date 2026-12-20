@@ -19,8 +19,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
         {
             ItemID = buffer.ReadUInt(32);
             Field1 = buffer.ReadInt(32);
-            //DestEquipmentSlot = buffer.ReadInt(5) + (-1); //2.6.10
-            DestEquipmentSlot = buffer.ReadInt(6) + (-1); //2.7.0
+            DestEquipmentSlot = buffer.ReadInt(6) + (-1);
             DestRowStart = buffer.ReadInt(32);
             DestRowEnd = buffer.ReadInt(32);
         }
@@ -29,8 +28,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
         {
             buffer.WriteUInt(32, ItemID);
             buffer.WriteInt(32, Field1);
-            //buffer.WriteInt(5, DestEquipmentSlot - (-1)); //2.6.10
-            buffer.WriteInt(6, DestEquipmentSlot - (-1)); //2.7.0
+            buffer.WriteInt(6, DestEquipmentSlot - (-1));
             buffer.WriteInt(32, DestRowStart);
             buffer.WriteInt(32, DestRowEnd);
         }
@@ -49,7 +47,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

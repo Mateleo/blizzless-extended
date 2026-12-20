@@ -70,33 +70,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 {
     private static readonly Logger Logger = LogManager.CreateLogger();
 
-    /// <summary>
-    /// The ingame-client for player.
-    /// </summary>
     public GameClient InGameClient { get; set; }
 
-    /// <summary>
-    /// The player index.
-    /// </summary>
     public int PlayerIndex { get; private set; }
 
-    /// <summary>
-    /// The player index.
-    /// </summary>
     public int PlayerGroupIndex { get; private set; }
 
-    /// <summary>
-    /// Current crafting NPC type(for learning recipes)
-    /// </summary>
     public ArtisanType? CurrentArtisan { get; set; }
 
-    /// <summary>
-    /// The player's toon.
-    /// We need a better name /raist.
-    /// </summary>
     public Toon Toon { get; private set; }
 
-    /// <summary>Identifies the hero for as long as the game runs, also after they leave and rejoin.</summary>
     public ulong HeroKey => Toon?.PersistentID ?? (ulong)PlayerIndex;
 
     public float DecreaseUseResourcePercent = 0;
@@ -122,16 +105,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         set { }
     }
 
-    /// <summary>
-    /// Skillset for the player (or actually for player's toons class).
-    /// </summary>
     public SkillSet SkillSet { get; private set; }
-    /// <summary>The armory's saved loadouts.</summary>
     public Armory Armory { get; private set; }
 
-    /// <summary>
-    /// The inventory of player's toon.
-    /// </summary>
     public Inventory Inventory { get; private set; }
 
     public int GearScore
@@ -142,10 +118,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public Actor PlayerDirectBanner = null;
 
-    /// <summary>
-    /// The lowest dynamic id no revealed object uses. The id is only taken once it is added to
-    /// RevealedObjects, so the caller must hold RevealSync from here until it adds it.
-    /// </summary>
     public uint NewDynamicID(uint globalId, int pIndex = -1)
     {
         lock (RevealSync)
@@ -160,16 +132,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    /// <summary>
-    /// ActorType = Player.
-    /// </summary>
     public override ActorType ActorType => ActorType.Player;
 
-    /// <summary>
-    /// Revealed objects to player: global id to the id the client knows the object by. Reveal and unreveal
-    /// run on several threads; reads need no lock, but every write (and a dynamic id allocation with the
-    /// write that takes it) happens under the game's RevealSync gate.
-    /// </summary>
     public System.Collections.Concurrent.ConcurrentDictionary<uint, uint> RevealedObjects = new();
 
     internal object RevealSync => InGameClient.Game.RevealSync;
@@ -178,16 +142,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public int SpecialComboIndex = 0;
 
-    // Collection of items that only the player can see. This is only used when items drop from killing an actor
-    // TODO: Might want to just have a field on the item itself to indicate whether it is visible to only one player
-    /// <summary>
-    /// Dropped items for the player
-    /// </summary>
     public Dictionary<uint, Item> GroundItems { get; private set; }
 
-    /// <summary>
-    /// Everything connected to ExpBonuses.
-    /// </summary>
     public ExpBonusData ExpBonusData { get; private set; }
 
     public bool EventWeatherEnabled { get; set; }
@@ -208,8 +164,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public int LastMovementTick = 0;
 
-    /// <summary>Last tick the player used a skill or targeted something; with LastMovementTick it keeps a fighting
-    /// player from the AFK kick. (LastMovementTick alone drives the stand-still passives.)</summary>
     public int LastActionTick = 0;
 
     public int _spiritGenHit = 0;
@@ -221,7 +175,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         set
         {
             _spiritGenHit = value;
-            if (SkillSet.HasPassive(315271) && _spiritGenHit >= 3) //Mythic Rhythm
+            if (SkillSet.HasPassive(315271) && _spiritGenHit >= 3)
             {
                 World.BuffManager.AddBuff(this, this, new MythicRhythmBuff());
                 _spiritGenHit = 0;
@@ -229,9 +183,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    /// <summary>
-    /// NPC currently interacted with
-    /// </summary>
     public InteractiveNPC SelectedNPC { get; set; }
 
     public Dictionary<uint, ActorSno> Followers { get; private set; }
@@ -289,10 +240,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private float _CurrentResourceValue = -1f;
     public int GoldCollectedTempCount = 0;
     public int BloodShardsCollectedTempCount = 0;
-    /// <summary>Armor of the equipped items (sum of their Armor_Item_Total), before passives.</summary>
     float _armorFromItems;
 
-    /// <summary>The trade this hero is in (asked, asking or open), null otherwise.</summary>
     public PlayerTrade Trade { get; set; }
 
     public int KilledMonstersTempCount = 0;
@@ -306,12 +255,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private Action ConfirmationResult = null;
     private const float SkillChangeCooldownLength = 10f;
 
-    /// <summary>
-    /// Creates a new player.
-    /// </summary>
-    /// <param name="world">The initial world player joins in.</param>
-    /// <param name="client">The gameclient for the player.</param>
-    /// <param name="bnetToon">Toon of the player.</param>
     public Player(World world, GameClient client, Toon bnetToon)
         : base(world,
             bnetToon.Gender == 0
@@ -319,7 +262,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 : (ActorSno)bnetToon.HeroTable.SNOFemaleActor)
     {
         InGameClient = client;
-        // Take the lowest free slot; ClientManager refuses a fifth player before a Player is built.
         PlayerIndex = InGameClient.Game.TakeFreePlayerIndex();
         PlayerGroupIndex = InGameClient.Game.PlayerGroupIndexCounter;
         Toon = bnetToon;
@@ -373,16 +315,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         _lastResourceUpdateTick = 0;
         SavePointData = new SavePointData() { snoWorld = -1, SavepointId = -1 };
 
-        // Attributes
         if (World.Game.PvP)
             Attributes[GameAttributes.TeamID] = PlayerIndex + 2;
         else
             Attributes[GameAttributes.TeamID] = 2;
 
-        //make sure if greater is not active enable banner.
         if (!World.Game.NephalemGreater) Attributes[GameAttributes.Banner_Usable] = true;
         SetAllStatsInCorrectOrder();
-        // Enabled stone of recall
         if (!World.Game.PvP & Toon.StoneOfPortal)
             EnableStoneOfRecall();
         else if (InGameClient.Game.CurrentAct == 3000)
@@ -418,11 +357,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Inventory ??= new Inventory(this);
         SkillSet ??= new SkillSet(this, Toon.Class, Toon);
         KanaiCube.ApplyPowers(this);
-        SetAttributesByItems(); //needs the Inventory
+        SetAttributesByItems();
         SetAttributesByItemProcs();
         SetAttributesByGems();
         SetAttributesByItemSets();
-        SetAttributesByPassives(); //needs the SkillSet
+        SetAttributesByPassives();
         SetAttributesByParagon();
         SetNewAttributes();
         UpdatePercentageHP(PercHPbeforeChange);
@@ -430,7 +369,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void SetAttributesSkills()
     {
-        //Skills
         Attributes[GameAttributes.SkillKit] = Toon.HeroTable.SNOSKillKit0;
 
         Attributes[GameAttributes.Buff_Icon_Start_Tick0, 0x00033C40] = 153;
@@ -444,17 +382,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Skill, 30592] = 1;
         Attributes[GameAttributes.Resource_Degeneration_Prevented] = false;
         Attributes[GameAttributes.Resource_Degeneration_Stop_Point] = 0;
-        //scripted //this.Attributes[GameAttribute.Skill_Total, 0x7545] = 1; //Axe Operate Gizmo
-        //scripted //this.Attributes[GameAttribute.Skill_Total, 0x76B7] = 1; //Punch!
-        //scripted //this.Attributes[GameAttribute.Skill_Total, 0x6DF] = 1; //Use Item
-        //scripted //this.Attributes[GameAttribute.Skill_Total, 0x7780] = 1; //Basic Attack
-        //scripted //this.Attributes[GameAttribute.Skill_Total, 0xFFFFF] = 1;
-        //this.Attributes[GameAttribute.Skill, 0xFFFFF] = 1;
     }
 
     public void SetAttributesBuffs()
     {
-        //Buffs
         Attributes[GameAttributes.Buff_Exclusive_Type_Active, 0x33C40] = true;
         Attributes[GameAttributes.Buff_Icon_End_Tick0, 0x00033C40] = 0x000003FB;
         Attributes[GameAttributes.Buff_Icon_Start_Tick0, 0x00033C40] = 0x00000077;
@@ -462,7 +393,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Buff_Exclusive_Type_Active, 0xCE11] = true;
         Attributes[GameAttributes.Buff_Icon_Count0, 0x0000CE11] = 1;
         Attributes[GameAttributes.Buff_Visual_Effect, 0xFFFFF] = true;
-        //Wings
         if (CurrentWingsPowerId != -1)
         {
             Attributes[GameAttributes.Buff_Exclusive_Type_Active, CurrentWingsPowerId] = true;
@@ -491,10 +421,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Resource_Cur, (int)Attributes[GameAttributes.Resource_Type_Primary]] =
             GetMaxResource((int)Attributes[GameAttributes.Resource_Type_Primary] - 1);
 
-
         var max = Attributes[GameAttributes.Resource_Max, (int)Attributes[GameAttributes.Resource_Type_Primary] - 1];
         var cur = Attributes[GameAttributes.Resource_Cur, (int)Attributes[GameAttributes.Resource_Type_Primary] - 1];
-
 
         Attributes[GameAttributes.Resource_Regen_Per_Second, (int)Attributes[GameAttributes.Resource_Type_Primary] - 1] =
             Toon.HeroTable.PrimaryResourceRegen;
@@ -530,11 +458,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void SetAttributesClassSpecific()
     {
-        // Class specific
         switch (Toon.Class)
         {
             case ToonClass.Barbarian:
-                //scripted //this.Attributes[GameAttribute.Skill_Total, 30078] = 1;  //Fury Trait
                 Attributes[GameAttributes.Skill, 30078] = 1;
                 Attributes[GameAttributes.Trait, 30078] = 1;
                 Attributes[GameAttributes.Buff_Exclusive_Type_Active, 30078] = true;
@@ -549,7 +475,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 break;
             case ToonClass.Monk:
-                //scripted //this.Attributes[GameAttribute.Skill_Total, 0x0000CE11] = 1;  //Spirit Trait
                 Attributes[GameAttributes.Skill, 0x0000CE11] = 1;
                 Attributes[GameAttributes.Trait, 0x0000CE11] = 1;
                 Attributes[GameAttributes.Buff_Exclusive_Type_Active, 0xCE11] = true;
@@ -575,23 +500,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void SetAttributesMisc()
     {
-        //Miscellaneous
-        /*
-        this.Attributes[GameAttribute.Disabled] = false; // we should be making use of these ones too /raist.
-        this.Attributes[GameAttribute.Loading] = true;
-        this.Attributes[GameAttribute.Loading_Player_ACD] = this.PlayerIndex;
-        this.Attributes[GameAttribute.Invulnerable] = true;
-        this.Attributes[GameAttribute.Hidden] = false;
-        this.Attributes[GameAttribute.Immobolize] = true;
-        this.Attributes[GameAttribute.Untargetable] = true;
-        this.Attributes[GameAttribute.CantStartDisplayedPowers] = true;
-        this.Attributes[GameAttribute.IsContentRestrictedActor] = true;
-        this.Attributes[GameAttribute.Cannot_Dodge] = false;
-        this.Attributes[GameAttribute.Trait, 0x0000CE11] = 1;
-        this.Attributes[GameAttribute.Backpack_Slots] = 60;
-        this.Attributes[GameAttribute.General_Cooldown] = 0;
-        //*/
-        Attributes[GameAttributes.Disabled] = true; // we should be making use of these ones too /raist.
+        Attributes[GameAttributes.Disabled] = true;
         Attributes[GameAttributes.Loading] = true;
         Attributes[GameAttributes.Loading_Player_ACD] = PlayerIndex;
         Attributes[GameAttributes.Invulnerable] = true;
@@ -603,13 +512,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Cannot_Dodge] = false;
         Attributes[GameAttributes.Trait, 0x0000CE11] = 1;
         Attributes[GameAttributes.TeamID] = 2;
-        Attributes[GameAttributes.Stash_Tabs_Purchased_With_Gold] = 5; // what do these do?
+        Attributes[GameAttributes.Stash_Tabs_Purchased_With_Gold] = 5;
         Attributes[GameAttributes.Stash_Tabs_Rewarded_By_Achievements] = 5;
         Attributes[GameAttributes.Backpack_Slots] = 60;
         Attributes[GameAttributes.General_Cooldown] = 0;
     }
 
-    /// <summary>Works out the hero's attributes again and shows them, after something other than gear changed them.</summary>
     public void RefreshAttributes()
     {
         SetAttributesByItems();
@@ -624,19 +532,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void SetAttributesByParagon()
     {
-        // Until the Paragon 800 should be distributed on the 4 tabs,
-        // after that only in the first Core tab.
         var paragon = PlaysChallengeHero ? ChallengeRifts.HeroParagon : Toon.ParagonLevel;
         var baseParagonPoints = Math.Min(paragon, 800);
         var extraParagonPoints = Math.Max(0, paragon - 800);
         for (var i = 0; i < 4; i++)
         {
             Attributes[GameAttributes.Paragon_Bonus_Points_Available, i] = baseParagonPoints / 4;
-            // Process remainder only for base points.
             if (i < baseParagonPoints % 4) Attributes[GameAttributes.Paragon_Bonus_Points_Available, i]++;
         }
 
-        // First tab of Paragon (Core) - pos 0.
         Attributes[GameAttributes.Paragon_Bonus_Points_Available, 0] += extraParagonPoints;
 
         var assigned_bonuses = ParagonBonuses;
@@ -655,7 +559,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             if (FormulaScript.Evaluate(bonus.AttributeSpecifiers[0].Formula.ToArray(), new ItemRandomHelper(0),
                     out result))
             {
-                if (bonus.AttributeSpecifiers[0].AttributeId == 104) //Resistance_All
+                if (bonus.AttributeSpecifiers[0].AttributeId == 104)
                 {
                     foreach (var damageType in DamageType.AllTypes)
                         Attributes[GameAttributes.Resistance, damageType.AttributeKey] +=
@@ -663,9 +567,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 }
                 else
                 {
-                    if (bonus.AttributeSpecifiers[0].AttributeId == 133) result = 33f; //Hitpoints_Regen_Per_Second
+                    if (bonus.AttributeSpecifiers[0].AttributeId == 133) result = 33f;
 
-                    if (bonus.AttributeSpecifiers[0].AttributeId == 342) result = 16.5f; //Hitpoints_On_Hit
+                    if (bonus.AttributeSpecifiers[0].AttributeId == 342) result = 16.5f;
 
                     if (GameAttributes.Attributes[bonus.AttributeSpecifiers[0].AttributeId] is GameAttributeF)
                     {
@@ -687,7 +591,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     }
                 }
             }
-            //Logger.Debug("Paragon attribute {0} - value {1}", bonus.Attribute[0].AttributeId, (result * assigned_bonuses[slot_index]));
         }
 
         AltarOfRites.Apply(this);
@@ -695,11 +598,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public float PercHPbeforeChange = 0;
 
-    private float _apsPercentFromItems, _apsBonusFromItems; // the gear's last share of these attributes
+    private float _apsPercentFromItems, _apsBonusFromItems;
 
     public void SetAttributesByItems()
     {
-        const float nonPhysDefault = 0f; //was 3.051758E-05f
+        const float nonPhysDefault = 0f;
         var MaxHPOld = Attributes[GameAttributes.Hitpoints_Max_Total];
         var PercentOfOld = Attributes[GameAttributes.Hitpoints_Max_Total] / 100;
         PercHPbeforeChange = Attributes[GameAttributes.Hitpoints_Cur] /
@@ -717,24 +620,21 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             { DamageType.Poison, new[] { nonPhysDefault, nonPhysDefault } }
         };
 
-
         foreach (var damageType in DamageType.AllTypes)
         {
-            //var weaponDamageMin = damageType.AttributeKey == 0 ? this.Inventory.GetItemBonus(GameAttribute.Damage_Weapon_Min, 0) : (this.Inventory.GetItemBonus(GameAttribute.Damage_Weapon_Min, 0) + Math.Max(this.Inventory.GetItemBonus(GameAttribute.Damage_Weapon_Min, damageType.AttributeKey), damageAttributeMinValues[damageType][0]));
-            //var weaponDamageDelta = damageType.AttributeKey == 0 ? this.Inventory.GetItemBonus(GameAttribute.Damage_Weapon_Min, 0) : (this.Inventory.GetItemBonus(GameAttribute.Damage_Weapon_Delta, 0) + Math.Max(this.Inventory.GetItemBonus(GameAttribute.Damage_Weapon_Delta, damageType.AttributeKey), damageAttributeMinValues[damageType][1]));
 
             Attributes[GameAttributes.Damage_Weapon_Min, damageType.AttributeKey] =
                 Math.Max(Inventory.GetItemBonus(GameAttributes.Damage_Weapon_Min_Total, damageType.AttributeKey),
                     damageAttributeMinValues[damageType][0]) +
                 Inventory.GetItemBonus(GameAttributes.Damage_Min, damageType.AttributeKey);
             Attributes[GameAttributes.Damage_Weapon_Min, damageType.AttributeKey] -=
-                Inventory.AdjustDualWieldMin(damageType); //Damage on weapons should not add when dual-wielding
+                Inventory.AdjustDualWieldMin(damageType);
             Attributes[GameAttributes.Damage_Weapon_Delta, damageType.AttributeKey] =
                 Math.Max(Inventory.GetItemBonus(GameAttributes.Damage_Weapon_Delta_Total, damageType.AttributeKey),
                     damageAttributeMinValues[damageType][1]) +
                 Inventory.GetItemBonus(GameAttributes.Damage_Delta, damageType.AttributeKey);
             Attributes[GameAttributes.Damage_Weapon_Delta, damageType.AttributeKey] -=
-                Inventory.AdjustDualWieldDelta(damageType); //Damage on weapons should not add when dual-wielding
+                Inventory.AdjustDualWieldDelta(damageType);
 
             Attributes[GameAttributes.Damage_Weapon_Bonus_Min, damageType.AttributeKey] = 0f;
             Attributes[GameAttributes.Damage_Weapon_Bonus_Min_X1, damageType.AttributeKey] = 0f;
@@ -759,7 +659,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Attributes[GameAttributes.Damage_Percent_Bonus_Vs_Monster_Type, i] =
                 Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Vs_Monster_Type, i);
 
-
         Attributes[GameAttributes.Resistance_All] = Inventory.GetItemBonus(GameAttributes.Resistance_All);
         Attributes[GameAttributes.Resistance_Percent_All] = Inventory.GetItemBonus(GameAttributes.Resistance_Percent_All);
         Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee] =
@@ -769,40 +668,23 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Attributes[GameAttributes.Thorns_Fixed, 0] = Inventory.GetItemBonus(GameAttributes.Thorns_Fixed, 0);
 
-        // Each piece's armor (base, "+N Armor" affixes and percent) is its Armor_Item_Total; the hero's Armor_Total
-        // adds Armor_Item_Total, so the gear's sum goes into Armor_Item. Passives modify it from this base.
         _armorFromItems = Inventory.GetItemBonus(GameAttributes.Armor_Item_Total);
         Attributes[GameAttributes.Armor_Item] = _armorFromItems;
         Attributes[GameAttributes.Armor_Bonus_Item] = 0;
         Attributes[GameAttributes.Armor_Item_Percent] = 0;
-        var allStatsBonus = Inventory.GetItemBonus(GameAttributes.Stats_All_Bonus); // / 1065353216;
-        /*
-        this.Attributes[GameAttribute.Armor_Item] = this.Inventory.GetItemBonus(GameAttribute.Armor_Item_Total);
-        this.Attributes[GameAttribute.Strength_Item] = this.Inventory.GetItemBonus(GameAttribute.Dexterity_Item);// / 1065353216;
-        this.Attributes[GameAttribute.Strength_Item] += allStatsBonus;
-        this.Attributes[GameAttribute.Dexterity_Item] = this.Inventory.GetItemBonus(GameAttribute.Intelligence_Item);// / 1065353216;
-        this.Attributes[GameAttribute.Dexterity_Item] += allStatsBonus;
-        this.Attributes[GameAttribute.Intelligence_Item] = this.Inventory.GetItemBonus(GameAttribute.Vitality_Item);// / 1065353216; //I know that's wild, but client can't display it properly...
-        this.Attributes[GameAttribute.Intelligence_Item] += allStatsBonus;
-        this.Attributes[GameAttribute.Vitality_Item] = this.Inventory.GetItemBonus(GameAttribute.Item_Level_Requirement_Reduction);// / 1065353216;
-        this.Attributes[GameAttribute.Vitality_Item] += allStatsBonus;
-        //*/
-        //*
-        Attributes[GameAttributes.Strength_Item] = Inventory.GetItemBonus(GameAttributes.Strength_Item); // / 1065353216;
+        var allStatsBonus = Inventory.GetItemBonus(GameAttributes.Stats_All_Bonus);
+        Attributes[GameAttributes.Strength_Item] = Inventory.GetItemBonus(GameAttributes.Strength_Item);
         Attributes[GameAttributes.Strength_Item] += allStatsBonus;
-        Attributes[GameAttributes.Vitality_Item] = Inventory.GetItemBonus(GameAttributes.Vitality_Item); // / 1065353216;
+        Attributes[GameAttributes.Vitality_Item] = Inventory.GetItemBonus(GameAttributes.Vitality_Item);
         Attributes[GameAttributes.Vitality_Item] += allStatsBonus;
         Attributes[GameAttributes.Dexterity_Item] =
-            Inventory.GetItemBonus(GameAttributes.Dexterity_Item); // / 1065353216;
+            Inventory.GetItemBonus(GameAttributes.Dexterity_Item);
         Attributes[GameAttributes.Dexterity_Item] += allStatsBonus;
         Attributes[GameAttributes.Intelligence_Item] =
-            Inventory.GetItemBonus(GameAttributes.Intelligence_Item); // / 1065353216; //I know that's wild, but client can't display it properly...
+            Inventory.GetItemBonus(GameAttributes.Intelligence_Item);
         Attributes[GameAttributes.Intelligence_Item] += allStatsBonus;
-        //*/
 
-        //this.Attributes[GameAttribute.Cube_Enchanted_Strength_Item] = 0;
         Attributes[GameAttributes.Core_Attributes_From_Item_Bonus_Multiplier] = 1;
-
 
         Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] =
             Inventory.GetItemBonus(GameAttributes.Hitpoints_Max_Percent_Bonus);
@@ -810,14 +692,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Inventory.GetItemBonus(GameAttributes.Hitpoints_Max_Percent_Bonus_Item);
         Attributes[GameAttributes.Hitpoints_Max_Bonus] = Inventory.GetItemBonus(GameAttributes.Hitpoints_Max_Bonus);
 
-
         Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource] =
             Inventory.GetItemBonus(GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource);
 
         Attributes[GameAttributes.Attacks_Per_Second] = Inventory.GetAPS();
 
-        // Buffs (Frenzy, auras, passives) add to these two and take it back on Remove: replace only the
-        // gear's share, or a refresh mid-buff wipes the buff and its Remove leaves the hero below base speed.
         var apsPercentItems = Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item_Percent) +
             Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Percent);
         Attributes[GameAttributes.Attacks_Per_Second_Percent] += apsPercentItems - _apsPercentFromItems;
@@ -825,8 +704,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var apsBonusItems = Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item_Bonus);
         Attributes[GameAttributes.Attacks_Per_Second_Bonus] += apsBonusItems - _apsBonusFromItems;
         _apsBonusFromItems = apsBonusItems;
-        // Two weapons swing one at a time: the hero's item speed is the dual-wield speed (GetAPS: 15% bonus,
-        // alternating hands), not the two weapons' sum, which the MainHand script would report as one hand's speed.
         Attributes[GameAttributes.Attacks_Per_Second_Item] = Inventory.IsDualWielding()
             ? Inventory.GetAPS()
             : Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item);
@@ -847,10 +724,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Crit_Percent_Bonus_Capped] =
             Inventory.GetItemBonus(GameAttributes.Crit_Percent_Bonus_Capped);
         Attributes[GameAttributes.Weapon_Crit_Chance] = 0.05f + Inventory.GetItemBonus(GameAttributes.Weapon_Crit_Chance);
-        // The client's sheet reads the per-hand weapon crit chance (and shows 0% without it)...
         Attributes[GameAttributes.Weapon_Crit_Chance_MainHand] = Attributes[GameAttributes.Weapon_Crit_Chance];
         Attributes[GameAttributes.Weapon_Crit_Chance_OffHand] = Attributes[GameAttributes.Weapon_Crit_Chance];
-        // ...and adds the base +50% critical hit damage itself; a hit adds it back (HitPayload.CritDamageBase).
         Attributes[GameAttributes.Crit_Damage_Percent] = Inventory.GetItemBonus(GameAttributes.Crit_Damage_Percent);
 
         Attributes[GameAttributes.Splash_Damage_Effect_Percent] =
@@ -890,9 +765,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Inventory.GetItemBonus(GameAttributes.Movement_Scalar_Uncapped_Bonus);
         Attributes[GameAttributes.Movement_Scalar] = Inventory.GetItemBonus(GameAttributes.Movement_Scalar) + 1.0f;
 
-        //this.Attributes[GameAttribute.Magic_Find] = this.Inventory.GetItemBonus(GameAttribute.Magic_Find);
         Attributes[GameAttributes.Magic_Find] = Inventory.GetMagicFind();
-        //this.Attributes[GameAttribute.Gold_Find] = this.Inventory.GetItemBonus(GameAttribute.Gold_Find);
         Attributes[GameAttributes.Gold_Find] = Inventory.GetGoldFind();
 
         Attributes[GameAttributes.Gold_PickUp_Radius] = 5f + Inventory.GetItemBonus(GameAttributes.Gold_PickUp_Radius);
@@ -957,15 +830,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Inventory.GetItemBonus(GameAttributes.Damage_Weapon_Percent_Bonus);
         Attributes[GameAttributes.Damage_Percent_Bonus_Vs_Elites] =
             Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Vs_Elites);
-        //this.Attributes[GameAttribute.Power_Cooldown_Reduction_Percent_All_Capped] = 0.5f;
-        //this.Attributes[GameAttribute.Power_Cooldown_Reduction_Percent_Cap] = 0.5f;
         Attributes[GameAttributes.Power_Cooldown_Reduction_Percent] = 0.5f;
         Attributes[GameAttributes.Power_Cooldown_Reduction_Percent_All] =
             Inventory.GetItemBonus(GameAttributes.Power_Cooldown_Reduction_Percent_All);
         Attributes[GameAttributes.Crit_Percent_Bonus_Uncapped] =
             Inventory.GetItemBonus(GameAttributes.Crit_Percent_Bonus_Uncapped);
-
-        //this.Attributes[GameAttribute.Projectile_Speed] = 0.3f;
 
         switch (Toon.Class)
         {
@@ -1133,7 +1002,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private static readonly int LegacyOfDreamsGbid = StringHashHelper.HashItemName("Unique_Gem_023_x1");
 
-    // What Legacy of Dreams multiplies the damage you (and your pets) deal and the damage you take by
     public float LegacyOfDreamsDamage { get; private set; } = 1f;
     public float LegacyOfDreamsDamageTaken { get; private set; } = 1f;
     public int? LegacyOfDreamsRank { get; private set; }
@@ -1141,10 +1009,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public int LegacyOfDreamsAncientItems { get; private set; }
     public bool LegacyOfDreamsSetBonusActive { get; private set; }
 
-    // Legacy of Dreams, socketed in equipped jewelry: while no set bonus is active, every equipped legendary or set item
-    // adds 3.75% damage dealt per rank + 1 (375% at rank 99, its max) and 2% damage reduction. From rank 25, an ancient
-    // item adds twice that. The items add up, so 13 ancients at rank 99 give 9750% more damage and 52% less damage taken.
-    // The gem's base and per-rank Item_Power_Passive are both 0.0375; its power supplies the 2% reduction.
     private void UpdateLegacyOfDreams()
     {
         LegacyOfDreamsDamage = LegacyOfDreamsDamageTaken = 1f;
@@ -1174,21 +1038,21 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         EquippedLegendaryPowers.ApplyStoneOfJordan(this, EquippedLegendaryPowers.Elements(Toon.Class));
         Attributes[GameAttributes.Item_Power_Passive, 248776] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 248776); //cluck
+            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 248776);
         Attributes[GameAttributes.Item_Power_Passive, 248629] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 248629); //death laugh
+            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 248629);
         Attributes[GameAttributes.Item_Power_Passive, 247640] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 247640); //gore1
+            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 247640);
         Attributes[GameAttributes.Item_Power_Passive, 249963] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 249963); //gore2
+            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 249963);
         Attributes[GameAttributes.Item_Power_Passive, 249954] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 249954); //gore3
+            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 249954);
         Attributes[GameAttributes.Item_Power_Passive, 246116] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 246116); //butcher
+            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 246116);
         Attributes[GameAttributes.Item_Power_Passive, 247724] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 247724); //plum!
+            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 247724);
         Attributes[GameAttributes.Item_Power_Passive, 245741] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 245741); //weee!
+            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 245741);
     }
 
     public void SetAttributesByItemSets()
@@ -1202,11 +1066,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Inventory.SetItemSetBonuses();
     }
 
-    public void SetAttributesByPassives() //also reapplies synergy buffs
+    public void SetAttributesByPassives()
     {
-        // Class specific
         Attributes[GameAttributes.Damage_Percent_All_From_Skills] = 0;
-        Attributes[GameAttributes.Armor_Item] = _armorFromItems; // armor passives scale the gear's armor, once
+        Attributes[GameAttributes.Armor_Item] = _armorFromItems;
         Attributes[GameAttributes.Allow_2H_And_Shield] = false;
         Attributes[GameAttributes.Cannot_Dodge] = false;
 
@@ -1216,10 +1079,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 case ToonClass.Barbarian:
                     switch (passiveId)
                     {
-                        case 217819: //NervesOfSteel
+                        case 217819:
                             Attributes[GameAttributes.Armor_Item] += Attributes[GameAttributes.Vitality_Total] * 0.50f;
                             break;
-                        case 205228: //Animosity
+                        case 205228:
                             Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource] += 20;
                             Attributes[GameAttributes.Resource_Regen_Per_Second, (int)Toon.HeroTable.PrimaryResource] =
                                 Attributes[GameAttributes.Resource_Regen_Per_Second,
@@ -1228,13 +1091,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                 Toon.HeroTable.PrimaryResourceBase + Attributes[GameAttributes.Resource_Max_Bonus,
                                     (int)Toon.HeroTable.PrimaryResource];
                             break;
-                        case 205848: //ToughAsNails
+                        case 205848:
                             Attributes[GameAttributes.Armor_Item] *= 1.25f;
                             break;
-                        case 205707: //Juggernaut
+                        case 205707:
                             Attributes[GameAttributes.CrowdControl_Reduction] += 0.3f;
                             break;
-                        case 206147: //WeaponsMaster
+                        case 206147:
                             var weapon = Inventory.GetEquippedWeapon();
                             if (weapon != null)
                             {
@@ -1256,25 +1119,25 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 case ToonClass.DemonHunter:
                     switch (passiveId)
                     {
-                        case 155714: //Blood Vengeance
+                        case 155714:
                             Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource] += 25;
                             Attributes[GameAttributes.Resource_Cur, (int)Toon.HeroTable.PrimaryResource] =
                                 Toon.HeroTable.PrimaryResourceBase + Attributes[GameAttributes.Resource_Max_Bonus,
                                     (int)Toon.HeroTable.PrimaryResource];
                             break;
-                        case 210801: //Brooding
+                        case 210801:
                             Attributes[GameAttributes.Hitpoints_Regen_Per_Second] +=
                                 Attributes[GameAttributes.Hitpoints_Max_Total] / 100;
                             break;
-                        case 155715: //Sharpshooter
+                        case 155715:
                             World.BuffManager.RemoveBuffs(this, 155715);
                             World.BuffManager.AddBuff(this, this, new SharpshooterBuff());
                             break;
-                        case 324770: //Awareness
+                        case 324770:
                             World.BuffManager.RemoveBuffs(this, 324770);
                             World.BuffManager.AddBuff(this, this, new AwarenessBuff());
                             break;
-                        case 209734: //Archery
+                        case 209734:
                             var weapon = Inventory.GetEquippedWeapon();
                             if (weapon != null)
                             {
@@ -1298,7 +1161,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             }
 
                             break;
-                        case 155722: //Perfectionist
+                        case 155722:
                             Attributes[GameAttributes.Armor_Item] *= 1.1f;
                             Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] += 0.1f;
                             Attributes[GameAttributes.Resistance_Percent_All] += 0.1f;
@@ -1309,27 +1172,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 case ToonClass.Monk:
                     switch (passiveId)
                     {
-                        case 209029: //FleetFooted
+                        case 209029:
                             Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += 0.1f;
                             break;
-                        case 209027: //ExaltedSoul
+                        case 209027:
                             Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource] += 100;
-                            //this.Attributes[GameAttribute.Resource_Cur, (int)Toon.HeroTable.PrimaryResource] = Toon.HeroTable.PrimaryResourceMax + this.Attributes[GameAttribute.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource];
                             Attributes[GameAttributes.Resource_Regen_Per_Second, 3] += 2f;
                             break;
-                        case 209628: //SeizeTheInitiative
+                        case 209628:
                             Attributes[GameAttributes.Armor_Item] += Attributes[GameAttributes.Dexterity_Total] * 0.3f;
                             break;
-                        case 209622: //SixthSense
+                        case 209622:
                             Attributes[GameAttributes.Dodge_Chance_Bonus] += Math.Min(
                                 (Attributes[GameAttributes.Weapon_Crit_Chance] +
                                  Attributes[GameAttributes.Crit_Percent_Bonus_Capped] +
                                  Attributes[GameAttributes.Crit_Percent_Bonus_Uncapped]) * 0.425f, 0.15f);
                             break;
-                        case 209104: //BeaconOfYtar
+                        case 209104:
                             Attributes[GameAttributes.Power_Cooldown_Reduction_Percent_All] += 0.20f;
                             break;
-                        case 209656: //OneWithEverything
+                        case 209656:
                             var maxResist = Math.Max(
                                 Math.Max(
                                     Math.Max(Attributes[GameAttributes.Resistance, DamageType.Physical.AttributeKey],
@@ -1344,16 +1206,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             foreach (var damageType in DamageType.AllTypes)
                                 Attributes[GameAttributes.Resistance, damageType.AttributeKey] = maxResist;
                             break;
-                        case 209812: // The Guardian's Path
+                        case 209812:
                             if (Item.IsWeapon(Inventory.GetEquippedWeapon()?.ItemType) &&
                                 Item.IsWeapon(Inventory.GetEquippedOffHand()?.ItemType))
                                 Attributes[GameAttributes.Dodge_Chance_Bonus] += 0.35f;
                             break;
-                        case 341559: //Momentum
+                        case 341559:
                             World.BuffManager.RemoveBuffs(this, 341559);
                             World.BuffManager.AddBuff(this, this, new MomentumCheckBuff());
                             break;
-                        case 209813: //Provocation
+                        case 209813:
                             Attributes[GameAttributes.CrowdControl_Reduction] += 0.25f;
                             break;
                     }
@@ -1362,7 +1224,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 case ToonClass.WitchDoctor:
                     switch (passiveId)
                     {
-                        case 208569: //SpiritualAttunement
+                        case 208569:
                             Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource] +=
                                 Attributes[GameAttributes.Resource_Max, (int)Toon.HeroTable.PrimaryResource] * 0.2f;
                             Attributes[GameAttributes.Resource_Regen_Per_Second, (int)Toon.HeroTable.PrimaryResource] =
@@ -1373,15 +1235,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                 Toon.HeroTable.PrimaryResourceBase + Attributes[GameAttributes.Resource_Max_Bonus,
                                     (int)Toon.HeroTable.PrimaryResource];
                             break;
-                        case 340910: //PhysicalAttunement
+                        case 340910:
                             World.BuffManager.RemoveBuffs(this, 340910);
                             World.BuffManager.AddBuff(this, this, new PhysicalAttunementBuff());
                             break;
-                        case 208568: //BloodRitual
+                        case 208568:
                             Attributes[GameAttributes.Hitpoints_Regen_Per_Second] +=
                                 Attributes[GameAttributes.Hitpoints_Max_Total] / 100;
                             break;
-                        case 208639: //FierceLoyalty
+                        case 208639:
                             foreach (var minionId in Followers.Keys)
                             {
                                 var minion = World.GetActorByGlobalId(minionId);
@@ -1397,14 +1259,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 case ToonClass.Wizard:
                     switch (passiveId)
                     {
-                        case 208541: //Galvanizing Ward
+                        case 208541:
                             World.BuffManager.RemoveBuffs(this, 208541);
                             World.BuffManager.AddBuff(this, this, new GalvanizingBuff());
                             break;
-                        case 208473: //Evocation
+                        case 208473:
                             Attributes[GameAttributes.Power_Cooldown_Reduction_Percent_All] += 0.20f;
                             break;
-                        case 208472: //AstralPresence
+                        case 208472:
                             Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource] += 20;
                             Attributes[GameAttributes.Resource_Regen_Per_Second, (int)Toon.HeroTable.PrimaryResource] =
                                 Toon.HeroTable.PrimaryResourceRegen + 2.5f;
@@ -1412,7 +1274,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                 Toon.HeroTable.PrimaryResourceBase + Attributes[GameAttributes.Resource_Max_Bonus,
                                     (int)Toon.HeroTable.PrimaryResource];
                             break;
-                        case 208468: //Blur (Wizard)
+                        case 208468:
                             Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee] += 0.17f;
                             break;
                     }
@@ -1421,48 +1283,48 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 case ToonClass.Crusader:
                     switch (passiveId)
                     {
-                        case 286177: //HeavenlyStrength
+                        case 286177:
                             Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] -= 0.15f;
                             Attributes[GameAttributes.Allow_2H_And_Shield] = true;
                             break;
-                        case 310626: //Vigilant
+                        case 310626:
                             Attributes[GameAttributes.Hitpoints_Regen_Per_Second] +=
                                 10 + 0.008f * (float)Math.Pow(Attributes[GameAttributes.Level], 3);
                             break;
-                        case 356147: //Righteousness
+                        case 356147:
                             Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource] += 30;
                             break;
-                        case 310804: //HolyCause
+                        case 310804:
                             Attributes[GameAttributes.Damage_Weapon_Min, 6] *= 1.1f;
                             break;
-                        case 356176: //DivineFortress
+                        case 356176:
                             World.BuffManager.RemoveBuffs(this, 356176);
                             World.BuffManager.AddBuff(this, this, new DivineFortressBuff());
                             break;
-                        case 302500: //HoldYourGround
+                        case 302500:
                             Attributes[GameAttributes.Cannot_Dodge] = true;
                             Attributes[GameAttributes.Block_Chance] += 0.15f;
                             break;
-                        case 310783: //IronMaiden
+                        case 310783:
                             Attributes[GameAttributes.Thorns_Fixed, 0] += 87.17f * Attributes[GameAttributes.Level];
                             break;
-                        case 311629: //Finery
+                        case 311629:
                             World.BuffManager.RemoveBuffs(this, 311629);
                             World.BuffManager.AddBuff(this, this, new FineryBuff());
                             break;
-                        case 310640: //Insurmountable
+                        case 310640:
                             World.BuffManager.RemoveBuffs(this, 310640);
                             World.BuffManager.AddBuff(this, this, new InsurmountableBuff());
                             break;
-                        case 309830: //Indesctructible
+                        case 309830:
                             World.BuffManager.RemoveBuffs(this, 309830);
                             World.BuffManager.AddBuff(this, this, new IndestructibleBuff());
                             break;
-                        case 356173: //Renewal
+                        case 356173:
                             World.BuffManager.RemoveBuffs(this, 356173);
                             World.BuffManager.AddBuff(this, this, new RenewalBuff());
                             break;
-                        case 356052: //Towering Shield
+                        case 356052:
                             World.BuffManager.RemoveBuffs(this, 356052);
                             World.BuffManager.AddBuff(this, this, new ToweringShieldBuff());
                             break;
@@ -1472,7 +1334,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 case ToonClass.Necromancer:
                     switch (passiveId)
                     {
-                        case 470764: //HugeEssense
+                        case 470764:
                             Attributes[GameAttributes.Resource_Max_Bonus,
                                 Attributes[GameAttributes.Resource_Type_Primary] - 1] += 40;
                             break;
@@ -1485,18 +1347,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     break;
             }
 
-        SetAttributesSkillSets(); //reapply synergy passives (laws, mantras, summons)
+        SetAttributesSkillSets();
     }
 
     public void SetAttributesSkillSets()
     {
-        // unlocking assigned skills
         for (var i = 0; i < SkillSet.ActiveSkills.Length; i++)
             if (SkillSet.ActiveSkills[i].snoSkill != -1)
             {
                 Attributes[GameAttributes.Skill, SkillSet.ActiveSkills[i].snoSkill] = 1;
-                //scripted //this.Attributes[GameAttribute.Skill_Total, this.SkillSet.ActiveSkills[i].snoSkill] = 1;
-                // update rune attributes for new skill
                 Attributes[GameAttributes.Rune_A, SkillSet.ActiveSkills[i].snoSkill] =
                     SkillSet.ActiveSkills[i].snoRune == 0 ? 1 : 0;
                 Attributes[GameAttributes.Rune_B, SkillSet.ActiveSkills[i].snoSkill] =
@@ -1510,38 +1369,32 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 var power = PowerLoader.CreateImplementationForPowerSNO(SkillSet.ActiveSkills[i].snoSkill);
                 if (power != null && power.EvalTag(PowerKeys.SynergyPower) != -1)
-                    World.PowerManager.RunPower(this, power.EvalTag(PowerKeys.SynergyPower)); //SynergyPower buff
+                    World.PowerManager.RunPower(this, power.EvalTag(PowerKeys.SynergyPower));
             }
 
         for (var i = 0; i < SkillSet.PassiveSkills.Length; ++i)
             if (SkillSet.PassiveSkills[i] != -1)
             {
-                // switch on passive skill
                 Attributes[GameAttributes.Trait, SkillSet.PassiveSkills[i]] = 1;
                 Attributes[GameAttributes.Skill, SkillSet.PassiveSkills[i]] = 1;
-                //scripted //this.Attributes[GameAttribute.Skill_Total, this.SkillSet.PassiveSkills[i]] = 1;
             }
 
-        if (Toon.Class == ToonClass.Monk) //Setting power range override
+        if (Toon.Class == ToonClass.Monk)
         {
-            Attributes[GameAttributes.PowerBonusAttackRadius, 0x000176C4] = 20f; //Fists of Thunder
-            if (Attributes[GameAttributes.Rune_A, 0x00017B56] > 0) //Way of the Hundred Fists -> Fists of Fury
+            Attributes[GameAttributes.PowerBonusAttackRadius, 0x000176C4] = 20f;
+            if (Attributes[GameAttributes.Rune_A, 0x00017B56] > 0)
                 Attributes[GameAttributes.PowerBonusAttackRadius, 0x00017B56] = 15f;
         }
     }
 
     public void SetAttributesOther()
     {
-        //Bonus stats
         Attributes[GameAttributes.Hit_Chance] = 1f;
 
         Attributes[GameAttributes.Attacks_Per_Second] = 1.2f;
-        //this.Attributes[GameAttribute.Attacks_Per_Second_Item] = 1.199219f;
         Attributes[GameAttributes.Crit_Percent_Cap] = Toon.HeroTable.CritPercentCap;
-        //scripted //this.Attributes[GameAttribute.Casting_Speed_Total] = 1f;
         Attributes[GameAttributes.Casting_Speed] = 1f;
 
-        //Basic stats
         Attributes[GameAttributes.Level_Cap] = Program.MAX_LEVEL;
         Attributes[GameAttributes.Level] = Level;
         Attributes[GameAttributes.Alt_Level] = ParagonLevel;
@@ -1556,14 +1409,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         {
             Attributes[GameAttributes.Experience_Next_Lo] = (int)(ExperienceNext % uint.MaxValue);
             Attributes[GameAttributes.Experience_Next_Hi] = (int)(ExperienceNext / uint.MaxValue);
-            //this.Attributes[GameAttribute.Alt_Experience_Next] = 0;
         }
 
         Attributes[GameAttributes.Experience_Granted_Low] = 1000;
         Attributes[GameAttributes.Armor] = Toon.HeroTable.Armor;
         Attributes[GameAttributes.Damage_Min, 0] = Toon.HeroTable.Dmg;
-        //scripted //this.Attributes[GameAttribute.Armor_Total]
-
 
         Attributes[GameAttributes.Strength] = (int)Strength;
         Attributes[GameAttributes.Dexterity] = (int)Dexterity;
@@ -1571,20 +1421,17 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Intelligence] = (int)Intelligence;
         Attributes[GameAttributes.Core_Attributes_From_Item_Bonus_Multiplier] = 1;
 
-        //Hitpoints have to be calculated after Vitality
         Attributes[GameAttributes.Hitpoints_Factor_Level] = Toon.HeroTable.HitpointsFactorLevel;
         Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Level - 35, 0);
-        //this.Attributes[GameAttribute.Hitpoints_Max] = 276f;
 
         Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = (int)1;
         Attributes[GameAttributes.Hitpoints_Factor_Level] = (int)Toon.HeroTable.HitpointsFactorLevel;
-        Attributes[GameAttributes.Hitpoints_Factor_Vitality] = PlaysChallengeHero ? ChallengeRifts.HeroLifePerVitality : 10f; // + Math.Max(this.Level - 35, 0);
+        Attributes[GameAttributes.Hitpoints_Factor_Vitality] = PlaysChallengeHero ? ChallengeRifts.HeroLifePerVitality : 10f;
         Attributes[GameAttributes.Hitpoints_Max] = (int)Toon.HeroTable.HitpointsMax;
 
         Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
 
         Attributes[GameAttributes.Corpse_Resurrection_Charges] = 3;
-        //TestOutPutItemAttributes(); //Activate this only for finding item stats.
         Attributes.BroadcastChangedIfRevealed();
     }
 
@@ -1592,11 +1439,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     #region game-message handling & consumers
 
-    /// <summary>
-    /// Consumes the given game-message.
-    /// </summary>
-    /// <param name="client">The client.</param>
-    /// <param name="message">The GameMessage.</param>
     public void Consume(GameClient client, GameMessage message)
     {
         if (message is AssignSkillMessage skillMessage) OnAssignActiveSkill(client, skillMessage);
@@ -1608,12 +1450,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is TryWaypointMessage waypointMessage) TeleportToWaypoint(waypointMessage.nWaypoint);
         else if (message is DWordDataMessage { Id: (int)Opcodes.CancelLoopingSkillMessage })
         {
-            // The client stops a cast with a looping animation (town portal, banner, ...) when the player clicks
-            // elsewhere before it ends; without this the cast still finished and, e.g., the portal still opened.
             if (IsCasting) StopCasting();
         }
         else if (message is DWordDataMessage { Id: (int)Opcodes.TeleportToWaypoint } mapWaypointMessage)
-            TeleportToWaypoint(mapWaypointMessage.Field0); // picked on the map rather than at a waypoint
+            TeleportToWaypoint(mapWaypointMessage.Field0);
         else if (message is TradeMessage tradeMessage) PlayerTrade.Handle(this, tradeMessage);
         else if (message is RequestBuyItemMessage itemMessage) OnRequestBuyItem(client, itemMessage);
         else if (message is RequestSellItemMessage sellItemMessage) OnRequestSellItem(client, sellItemMessage);
@@ -1677,7 +1517,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is BoolDataMessage { Id: (int)Opcodes.ClientVoteKickVote } kickVote) InGameClient.Game.Votes.VoteKick(this, kickVote.Field0);
         else if (message is ANNDataMessage { Id: (int)Opcodes.RequestPromoteToPartyGuide } promote) InGameClient.Game.Votes.PromoteGuide(this, promote.ActorID);
         else if (message is ANNDataMessage { Id: (int)Opcodes.RepairMessage } repair) Inventory.RepairItem(repair.ActorID);
-        else if (message is SimpleMessage { Id: (int)Opcodes.TriedSalvage }) { } // sent when salvaging; nothing to answer
+        else if (message is SimpleMessage { Id: (int)Opcodes.TriedSalvage }) { }
         else if (message is DeActivateCameraCutsceneMode mode)
             DeactivateCamera(client, mode);
         else if (message is JewelUpgradeMessage upgradeMessage) JewelUpgrade(client, upgradeMessage);
@@ -1685,10 +1525,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (message is IntDataMessage { Id: (int)Opcodes.RemoveCosmeticMessage } removeCosmetic) SetCosmetic(removeCosmetic.Field0, -1);
         else if (message is PlayerIndexMessage { Id: (int)Opcodes.TeleportToPlayerMessage } teleportToPlayer)
             TeleportToPlayer(teleportToPlayer.PlayerIndex);
-        else if (message is PlayerIndexMessage { Id: (int)Opcodes.InspectStartMessage }) { } // the client reads the profile over bnet
+        else if (message is PlayerIndexMessage { Id: (int)Opcodes.InspectStartMessage }) { }
         else if (message is BoolDataMessage { Id: (int)Opcodes.PlayerBusyMessage } busy)
         {
-            // Inventory, skills, map... open: the other players' portraits show this player as busy.
             Attributes[GameAttributes.Busy] = busy.Field0;
             Attributes.BroadcastChangedIfRevealed();
         }
@@ -1697,7 +1536,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Attributes[GameAttributes.LorePlaying] = lore.Field0;
             Attributes.BroadcastChangedIfRevealed();
         }
-        else if (message is SimpleMessage { Id: (int)Opcodes.NPCInteractCancel }) { } // the client closed an NPC dialog itself
+        else if (message is SimpleMessage { Id: (int)Opcodes.NPCInteractCancel }) { }
         else if (message is GenericBlobMessage { Id: (int)Opcodes.AchievementsGetSnapshot } achievementsRequest)
             client.SendMessage(new GenericBlobMessage(Opcodes.AchievementsSnapshot)
             {
@@ -1718,10 +1557,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else Logger.Warn("Player {0}: no handler for {1} (opcode {2}).", Toon?.Name, message.GetType().Name, message.Id);
     }
 
-    /// <summary>
-    /// Customize Banner -> Save in game (opcode 447): keep the new banner on the account, as the lobby's
-    /// SaveBannerConfiguration does, and show it to everyone in the game.
-    /// </summary>
     private void UpdateBanner(byte[] data)
     {
         D3.Account.BannerConfiguration banner;
@@ -1745,10 +1580,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             plr.InGameClient?.SendMessage(GetPlayerBanner());
     }
 
-    /// <summary>
-    /// Co-op portrait menu -> Teleport to Player (opcode 476). Same rules as the player's banner: a short
-    /// cast, then a jump to the other player (or to their banner override), across worlds if needed (#120).
-    /// </summary>
     public void TeleportToPlayer(int playerIndex)
     {
         var target = World?.Game?.Players.Values.FirstOrDefault(p => p.PlayerIndex == playerIndex);
@@ -1757,10 +1588,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Logger.Warn("TeleportToPlayer: no player with index {0} for {1}.", playerIndex, Toon?.Name);
             return;
         }
-        // A Greater Rift belongs to those who paid for it. Paying turns the banner off, but still brings this player in.
         var game = World.Game;
         if (game.InGreaterRift(target.World) && game.Votes.AskRiftPayment(this, null, playerIndex)) return;
-        if (SetDungeonRun.In(target.World) is { } run && !run.Has(this)) return; // a Set Dungeon belongs to those who accepted
+        if (SetDungeonRun.In(target.World) is { } run && !run.Has(this)) return;
         if (!Attributes[GameAttributes.Banner_Usable] && !RiftTeleportPaid) return;
         RiftTeleportPaid = false;
 
@@ -1774,9 +1604,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
     }
 
-    /// <summary>
-    /// Inventory -> Appearance: picking wings, a pennant, a pet or a portrait frame (opcode 518, the cosmetic's GBID).
-    /// </summary>
     public void SwitchCosmetic(GameClient client, SwitchCosmeticMessage message)
     {
         var slot = CosmeticSlot(message.Field0);
@@ -1788,7 +1615,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         SetCosmetic(slot, message.Field0);
     }
 
-    /// <summary>The hero's cosmetic slot for a cosmetic item: 1 wings, 2 pennant, 3 pet, 4 portrait frame, 0 none.</summary>
     public static int CosmeticSlot(int gbid)
     {
         var definition = ItemGenerator.GetItemDefinition(gbid);
@@ -1803,11 +1629,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         };
     }
 
-    /// <summary>
-    /// Wears a cosmetic in <paramref name="slot"/> (1-4, see <see cref="CosmeticSlot"/>), or takes it off with -1
-    /// (opcode 519 sends the slot when the worn cosmetic is clicked again). Saved on the hero, shown to everyone in
-    /// the game and in the hero's battle.net presence.
-    /// </summary>
     public void SetCosmetic(int slot, int gbid)
     {
         switch (slot)
@@ -1833,11 +1654,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (slot >= 3) ApplyCosmetics();
     }
 
-    /// <summary>
-    /// Updates the player's trickle with their portrait frame for everyone in the game. The 2.8 client's in-game HUD
-    /// portrait reads VisualEquipment cosmetic slot 3 and then overwrites it with the player's trickle portrait frame
-    /// (defaulting to -1 when omitted), so changing slot 4 must send a fresh trickle too.
-    /// </summary>
+    // Updates the player's trickle with their portrait frame for everyone in the game. The 2.8 client's in-game HUD
+    // portrait reads VisualEquipment cosmetic slot 3 and then overwrites it with the player's trickle portrait frame
+    // (defaulting to -1 when omitted), so changing slot 4 must send a fresh trickle too.
     public void BroadcastPortraitFrame()
     {
         if (World?.Game == null) return;
@@ -1863,7 +1682,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    /// <summary>The actor a cosmetic pet item summons (its Cosmetic_Pet_Actor), or 0 if <paramref name="gbid"/> is no pet.</summary>
     public static ActorSno CosmeticPetActor(int gbid)
     {
         var definition = ItemGenerator.GetItemDefinition(gbid);
@@ -1871,11 +1689,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return actor != null && actor.SNOParam > 0 ? (ActorSno)actor.SNOParam : 0;
     }
 
-    /// <summary>
-    /// The cosmetics the client doesn't draw from the visual equipment: the portrait frame is an attribute of the
-    /// hero, and the pet an actor of the server's that follows the hero. Applied when the hero joins a game and
-    /// whenever the pet or frame changes.
-    /// </summary>
     public void ApplyCosmetics()
     {
         var petActor = CosmeticPetActor(Toon.Cosmetic3);
@@ -1899,8 +1712,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
     }
 
-    // Displayed rift tier minus the current rank, before the attempt.
-    // https://diablo.fandom.com/wiki/Legendary_Gems
     public static int JewelUpgradeChance(int tier, int rank) => (tier - rank) switch
     {
         >= 10 => 100,
@@ -1923,7 +1734,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Attributes[GameAttributes.Jewel_Upgrades_Used] >= Attributes[GameAttributes.Jewel_Upgrades_Max] + Attributes[GameAttributes.Jewel_Upgrades_Bonus])
             return;
 
-        // Urshi upgrades a gem in the bags or stash, or one socketed in equipped jewelry.
         bool Matches(Item item) => item.TryGetDynamicID(this, out var id) && id == message.ActorID;
         var socketedIn = Inventory.GetEquippedItems().FirstOrDefault(item => item.Gems.Any(Matches));
         var gem = socketedIn?.Gems.First(Matches) ?? Inventory.GetItemByDynId(this, message.ActorID);
@@ -1947,7 +1757,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
         }
 
-        // Failed rolls spend an attempt too. Keep Used at the limit until Orek closes the rift.
         Attributes[GameAttributes.Jewel_Upgrades_Used]++;
         Attributes.BroadcastChangedIfRevealed();
         InGameClient.SendMessage(new JewelUpgradeResultsMessage
@@ -1963,24 +1772,20 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         DiIiS_NA.Core.MPQ.FileFormats.ActorData Data = null;
         if (World.Game.Players.Count > 1) return;
 
-
         switch (InGameClient.Game.CurrentQuest)
         {
             case 72061:
-                //Templar
                 Data = (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][52693].Data;
                 hireling = new Templar(World, ActorSno._hireling_templar, Data.TagMap);
                 hireling.GBHandle.GBID = StringHashHelper.HashItemName("Templar");
 
                 break;
             case 72738:
-                //Scoundrel
                 Data = (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][52694].Data;
                 hireling = new Scoundrel(World, ActorSno._hireling_scoundrel, Data.TagMap);
                 hireling.GBHandle.GBID = StringHashHelper.HashItemName("Scoundrel");
                 break;
             case 0:
-                //Enchantress
                 Data = (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][4482].Data;
                 hireling = new Enchantress(World, ActorSno._hireling_enchantress, Data.TagMap);
                 hireling.GBHandle.GBID = StringHashHelper.HashItemName("Enchantress");
@@ -1995,7 +1800,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         hireling.Attributes[GameAttributes.Untargetable] = false;
         hireling.Attributes[GameAttributes.NPC_Is_Escorting] = true;
 
-        hireling.EnterWorld(RandomDirection(Position, 3, 10)); //Random
+        hireling.EnterWorld(RandomDirection(Position, 3, 10));
         hireling.Brain = new HirelingBrain(hireling, this);
         ActiveHireling = hireling;
         SelectedNPC = null;
@@ -2016,23 +1821,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void DeactivateCamera(GameClient client, DeActivateCameraCutsceneMode message)
     {
-        // A skipped story cinematic still has to leave the world as it would have ended, and gives every camera back.
         if (World != null && World.Game.SkipCinematic(World)) return;
 
         InGameClient.SendMessage(new BoolDataMessage(Opcodes.CameraTriggerFadeToBlackMessage) { Field0 = true });
         InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage) { });
-        //this.InGameClient.SendMessage(new ActivateCameraCutsceneMode() { Activate = true });
     }
 
     public void TransmuteItemsPlayer(GameClient client, TransmuteItemsMessage message) =>
         KanaiCube.Transmute(this, message);
 
-    /// <summary>
-    /// The start point a rift portal enters <paramref name="world"/> at: 172 when the layout has one. Some layouts of
-    /// the crypt tileset have none, and a portal to a missing start point does nothing (#19); use the start point in
-    /// the entrance scene, or any, instead.
-    /// </summary>
-    /// <summary>For tests: the tileset of the next normal rift's first floor, instead of a random one.</summary>
     public static WorldSno NextRiftFirstFloor = WorldSno.__NONE;
 
     public static int RiftEntryPoint(World world)
@@ -2043,7 +1840,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return (entrance ?? points.FirstOrDefault())?.TargetId ?? 172;
     }
 
-    // Keep progression local to the hero. A party clear unlocks tiers without setting a solo record.
     public bool RecordGreaterRift()
     {
         var game = World.Game;
@@ -2088,7 +1884,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
     }
 
-    /// <summary>Tells this player the game's state again, after the party guide changed.</summary>
     public void SendSyncedData()
     {
         if (InGameClient?.Game is not { } game || World == null) return;
@@ -2098,18 +1893,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public bool EmpoweredRift { get; private set; }
 
-    /// <summary>This player just paid their way into the party's Greater Rift and teleports to a member next.</summary>
     public bool RiftTeleportPaid { get; set; }
 
-    /// <summary>In a Challenge Rift game: the hero the player chose (and gets the cache mail), 0 elsewhere.</summary>
     public ulong ChallengeEnteredAs { get; set; }
 
     private int _travel;
 
-    /// <summary>
-    /// Starts a trip through a portal or waypoint whose destination may still be generated: the arrival runs a few
-    /// ticks later, and only if the player has not left or started another trip by then.
-    /// </summary>
     public int BeginTravel() => Interlocked.Increment(ref _travel);
 
     public bool IsTravelling(int travel) =>
@@ -2122,18 +1911,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             World.GetActorBySNO(ActorSno._x1_openworld_lootrunobelisk_b) == null) return;
 
         var party = game.Players.Values.ToArray();
-        // Field0 is the zero-based tier (-1 a Nephalem Rift, which asks nobody), Field1 the Empowered Rift checkbox.
         if (message.Field0 >= 0 && party.Length > 1 && GreaterRiftRefusal(message.Field0, party, message.Field1) == null)
             game.Votes.AskRift(this, World, message.Field0, message.Field1);
         else
             OpenRift(World, message.Field0, party, message.Field1 ? new[] { this } : Array.Empty<Player>(), new[] { this });
     }
 
-    /// <summary>Opens a Nephalem Rift for the party, as the obelisk does.</summary>
     public void OpenNephalemRift() =>
         OpenNephalem(InGameClient, new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = -1 });
 
-    /// <summary>Opens the Greater Rift the party agreed on, for those who accepted.</summary>
     public void OpenGreaterRift(World townWorld, int tier, Player[] party, ICollection<Player> empowering, Player[] asked) =>
         OpenRift(townWorld, tier, party, empowering, asked);
 
@@ -2152,7 +1938,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private bool CanEmpower(int tier) =>
         Game.GreaterRiftLevels[tier].EmpowerCost is var cost && cost <= Inventory.GetGoldAmount() && (ulong)cost <= Toon.GameAccount.Gold;
 
-    /// <summary>Takes this player into the open Greater Rift for a keystone, and the gold if they empower their run.</summary>
     public void JoinGreaterRift(bool empowered = false)
     {
         var game = InGameClient.Game;
@@ -2169,7 +1954,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (EmpoweredRift) Inventory.RemoveGoldAmount(checked((int)Game.GreaterRiftLevels[tier].EmpowerCost));
     }
 
-    /// <summary>The Greater Rift's quest, tier and progress bar for a player who takes part in it.</summary>
     public void ShowGreaterRift(int partySize)
     {
         if (InGameClient == null) return;
@@ -2217,7 +2001,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
     }
 
-    /// <param name="asked">Everyone who hears of it if the rift cannot be opened after all.</param>
     private void OpenRift(World townWorld, int riftTier, Player[] party, ICollection<Player> empowering, Player[] asked)
     {
         var game = townWorld.Game;
@@ -2226,32 +2009,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var map = WorldSno.__NONE;
         var maps = new WorldSno[]
         {
-            WorldSno.x1_lr_tileset_westmarch, //x1_lr_tileset_Westmarch
-            WorldSno.x1_lr_tileset_fortress_large, //_x1_lr_tileset_fortress_large
-            WorldSno.x1_lr_tileset_zoltruins, //x1_lr_tileset_zoltruins
-            WorldSno.x1_lr_tileset_hexmaze, //x1_lr_tileset_hexmaze
-            WorldSno.x1_lr_tileset_icecave, //x1_lr_tileset_icecave
+            WorldSno.x1_lr_tileset_westmarch,
+            WorldSno.x1_lr_tileset_fortress_large,
+            WorldSno.x1_lr_tileset_zoltruins,
+            WorldSno.x1_lr_tileset_hexmaze,
+            WorldSno.x1_lr_tileset_icecave,
 
-            WorldSno.x1_lr_tileset_crypt, //x1_lr_tileset_crypt
-            WorldSno.x1_lr_tileset_corruptspire //x1_lr_tileset_corruptspire
+            WorldSno.x1_lr_tileset_crypt,
+            WorldSno.x1_lr_tileset_corruptspire
 
-            //288843, //x1_lr_tileset_sewers
         };
 
-        // A tileset may still contain the last run's dead monsters and its guardian exit.
-        // Leave occupied floors alone until everyone has returned to town.
         maps = maps.Except(game.Players.Values.Select(p => p.World.SNO)).ToArray();
-        // The floors are generated off the game tick (a rift floor takes 100-400 ms to build).
         System.Threading.Tasks.Task<World> FreshFloor(WorldSno sno)
         {
             if (game.WorldExists(sno)) game.RemoveWorld(game.GetWorld(sno));
             return game.PrepareWorldAsync(sno);
         }
-        // Runs on the game tick once every floor is built; null floors if one failed.
         void WhenBuilt(Action<World[]> ready, params System.Threading.Tasks.Task<World>[] floors) =>
             System.Threading.Tasks.Task.WhenAll(floors).ContinueWith(t =>
                 game.EnqueueTickAction(() => ready(t.IsCompletedSuccessfully ? t.Result : new World[floors.Length])));
-        // The portal opens 3.5 seconds after the obelisk lights up.
         void AfterObelisk(Action spawn) =>
             System.Threading.Tasks.Task.Delay(3500).ContinueWith(_ => game.EnqueueTickAction(() =>
             {
@@ -2282,7 +2059,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         game.RiftOpening = true;
         switch (riftTier)
         {
-            #region Нефалемский портал
+            #region Nephalem Rift
 
             case -1:
                 Logger.Debug("Calling Nephalem Portal (Normal)");
@@ -2292,8 +2069,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 map = NextRiftFirstFloor != WorldSno.__NONE ? NextRiftFirstFloor : maps.PickRandom();
                 NextRiftFirstFloor = WorldSno.__NONE;
-                newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0)); //World
-                newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
+                newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0));
+                newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0));
                 game.WorldOfPortalNephalem = map;
 
                 while (true)
@@ -2314,12 +2091,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         game.RiftOpening = false;
                         return;
                     }
-                    newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
+                    newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0));
 
                     var exitSetted = false;
 
-                    // Leaves the second floor one way out (its entrance, to town), and returns the starting point to
-                    // arrive at: the wanted one if the floor has it, else its entry point.
                     int PrepareSecondFloor(int wantedTag)
                     {
                         foreach (var atr in nephalemPWorldS2.Actors.Values)
@@ -2376,8 +2151,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             actor.Destroy();
                         }
 
-                    // Some tilesets (ice caves, crypt, corrupted spire) end in a dungeon stone instead of a portal:
-                    // it leads to the second floor, or the rift could not be finished there.
                     if (!exitSetted)
                     {
                         var stone = nephalemPWorld.Actors.Values.OfType<DungeonStonePortal>()
@@ -2402,8 +2175,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     AfterObelisk(() =>
                     {
                         portal.EnterWorld(lootRunObelisk.Position);
-                        //Quest - 382695 - The Great Nephalem
-                        //Quest - 337492 - Just Nephalem
                         foreach (var plr in game.Players.Values)
                         {
                             plr.InGameClient.SendMessage(new QuestUpdateMessage()
@@ -2445,7 +2216,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
             #endregion
 
-            #region Великий портал
+            #region Greater Rift
 
             default:
                 var tier = riftTier;
@@ -2473,14 +2244,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 game.ActiveNephalemPortal = true;
                 game.NephalemGreater = true;
                 map = maps.PickRandom();
-                newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0)); //World
-                newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0)); //Zone
+                newTagMap.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)map, 0));
+                newTagMap.Add(new TagKeySNO(526853), new TagMapEntry(526853, 288482, 0));
                 game.WorldOfPortalNephalem = map;
 
                 WhenBuilt(floors =>
                 {
                     var nephalemPWorld = floors[0];
-                    // The party, the keys and the gold are checked again: they can change while the floor is built.
                     party = party.Where(p => p.InGameClient != null && game.Players.ContainsKey(p.InGameClient)).ToArray();
                     var buildRefusal = nephalemPWorld == null || !nephalemPWorld.StartingPoints.Any() || party.Length == 0
                         ? "The Greater Rift could not be opened."
@@ -2493,7 +2263,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         return;
                     }
                     foreach (var member in party) member.JoinGreaterRift(empowering.Contains(member));
-                    newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0)); //Entry-Point
+                    newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0));
                     foreach (var actor in nephalemPWorld.Actors.Values)
                         if (actor is Portal portal1)
                         {
@@ -2518,9 +2288,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     AfterObelisk(() =>
                     {
                         portal.EnterWorld(lootRunObelisk.Position);
-                        //Quest - 382695 - Великий Нефалемский
-                        //Quest - 337492 - Просто Нефалемский
-                        // Those who declined too: it takes the vote's marks off the portraits.
                         foreach (var plr in asked.Except(party)) plr.InGameClient?.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
                         foreach (var plr in party) plr.ShowGreaterRift(party.Length);
                     });
@@ -2534,11 +2301,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void OnTutorialShown(GameClient client, TutorialShownMessage message)
     {
-        // Server has to save what tutorials are shown, so the player
-        // does not have to see them over and over...
         var index = ItemGenerator.Tutorials.IndexOf(message.SNOTutorial);
         if (index == -1) return;
-        // One bit per tutorial. Grow the saved bits when needed, keeping the ones already set.
         var savedTutorials = Toon.GameAccount.DBGameAccount.SeenTutorials ?? Array.Empty<byte>();
         var seenTutorials = new byte[Math.Max(savedTutorials.Length, Math.Max(34, ItemGenerator.Tutorials.Count / 8 + 1))];
         savedTutorials.CopyTo(seenTutorials, 0);
@@ -2550,7 +2314,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             gameAccount.SeenTutorials = seenTutorials;
             DBSessions.SessionUpdate(gameAccount);
         }
-        //*/
     }
 
     private void OnConfirm(GameClient client, AcceptConfirmMessage message)
@@ -2568,9 +2331,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (bonus == null) return;
         if (message.Amount > Attributes[GameAttributes.Paragon_Bonus_Points_Available, bonus.Category]) return;
-        //if (this.ParagonBonuses[(bonus.Category * 4) + bonus.Index - 1] + (byte)message.Amount > bonus.Limit) return;
 
-        // message.Amount have the value send to add on attr of Paragon tabs.
         ParagonBonuses[bonus.Category * 4 + bonus.Index - 1] += (ushort)message.Amount;
 
         var dbToon = Toon.DbToon;
@@ -2587,10 +2348,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         UpdatePercentageHP(PercHPbeforeChange);
     }
 
-    /// <summary>
-    /// Paragon panel -> Reset (opcode 461). The client sends the tab it shows (0 Core, 1 Offense, 2 Defense,
-    /// 3 Utility) and clears only that tab's points on its side, so only that category is refunded.
-    /// </summary>
     private void OnResetParagonPointsMessage(GameClient client, ResetParagonPointsMessage message)
     {
         var category = message.Field0;
@@ -2611,11 +2368,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         UpdatePercentageHP(PercHPbeforeChange);
     }
 
-    /// <summary>
-    /// Puts the items of the hero's unclaimed mail (the Challenge Rift cache) in its backpack, as claiming the mail
-    /// does. The 2.8.0 client closes on a MailDigestMessage, so the mail itself is never shown. What does not fit
-    /// stays in the mail for the next game.
-    /// </summary>
+    // Puts the items of the hero's unclaimed mail (the Challenge Rift cache) in its backpack, as claiming the mail
+    // does. The 2.8.0 client closes on a MailDigestMessage, so the mail itself is never shown. What does not fit
+    // stays in the mail for the next game.
     public void DeliverMailedItems()
     {
         if (World == null) return;
@@ -2640,7 +2395,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void OnMailRead(GameClient client, MailReadMessage message)
     {
-        //does it make sense?
     }
 
     private void OnMailRetrieve(GameClient client, MailRetrieveMessage message)
@@ -2666,7 +2420,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             dbGAcc.StashIcons = message.StashIcons;
             DBSessions.SessionUpdate(dbGAcc);
         }
-        //LoadStashIconsData();
     }
 
     public void PlayCutscene(int cutsceneId)
@@ -2707,7 +2460,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 World.BuffManager.RemoveBuffs(this, power.EvalTag(PowerKeys.SynergyPower));
         }
 
-        var oldSNOSkill = SkillSet.ActiveSkills[message.SkillIndex].snoSkill; // find replaced skills SNO.
+        var oldSNOSkill = SkillSet.ActiveSkills[message.SkillIndex].snoSkill;
         if (oldSNOSkill != -1 && oldSNOSkill != message.SNOSkill)
         {
             Attributes[GameAttributes.Skill, oldSNOSkill] = 0;
@@ -2722,7 +2475,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
 
         Attributes[GameAttributes.Skill, message.SNOSkill] = 1;
-        //scripted //this.Attributes[GameAttribute.Skill_Total, message.SNOSkill] = 1;
         SkillSet.ActiveSkills[message.SkillIndex].snoSkill = message.SNOSkill;
         SkillSet.ActiveSkills[message.SkillIndex].snoRune = message.RuneIndex;
         SkillSet.SwitchUpdateSkills(message.SkillIndex, message.SNOSkill, message.RuneIndex, Toon);
@@ -2749,32 +2501,26 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     else
                         World.BuffManager.RemoveBuffs(this, 473992);
 
-
-        //_StartSkillCooldown((cooldownskill as ActiveSkillSavedData).snoSkill, SkillChangeCooldownLength);
     }
 
     private void OnAssignPassiveSkills(GameClient client, AssignTraitsMessage message)
     {
         for (var i = 0; i < message.SNOPowers.Length; ++i)
         {
-            var oldSNOSkill = SkillSet.PassiveSkills[i]; // find replaced skills SNO.
+            var oldSNOSkill = SkillSet.PassiveSkills[i];
             if (message.SNOPowers[i] != oldSNOSkill)
             {
                 if (oldSNOSkill != -1)
                 {
                     World.BuffManager.RemoveAllBuffs(this);
-                    // switch off old passive skill
                     Attributes[GameAttributes.Trait, oldSNOSkill] = 0;
                     Attributes[GameAttributes.Skill, oldSNOSkill] = 0;
-                    //scripted //this.Attributes[GameAttribute.Skill_Total, oldSNOSkill] = 0;
                 }
 
                 if (message.SNOPowers[i] != -1)
                 {
-                    // switch on new passive skill
                     Attributes[GameAttributes.Trait, message.SNOPowers[i]] = 1;
                     Attributes[GameAttributes.Skill, message.SNOPowers[i]] = 1;
-                    //scripted //this.Attributes[GameAttribute.Skill_Total, message.SNOPowers[i]] = 1;
                 }
 
                 SkillSet.PassiveSkills[i] = message.SNOPowers[i];
@@ -2793,16 +2539,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         SetAttributesByPassives();
         SetAttributesByParagon();
         SetAttributesSkillSets();
-        Inventory.CheckWeapons(); //Handles removal of Heavenly Strength
+        Inventory.CheckWeapons();
         Attributes.BroadcastChangedIfRevealed();
         UpdateHeroState();
         UpdatePercentageHP(PercHPbeforeChange);
     }
 
-    /// <summary>
-    /// Skills panel: dragging a skill onto another button (left/right mouse or bar 1-4) swaps the two (opcode 542).
-    /// The client already shows the swap; keep the skills, runes and hotbar in the same order and save them.
-    /// </summary>
     public void OnSwapSkills(int first, int second)
     {
         var skills = SkillSet.ActiveSkills;
@@ -2821,7 +2563,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void OnUnassignActiveSkill(GameClient client, UnassignSkillMessage message)
     {
-        var oldSNOSkill = SkillSet.ActiveSkills[message.SkillIndex].snoSkill; // find replaced skills SNO.
+        var oldSNOSkill = SkillSet.ActiveSkills[message.SkillIndex].snoSkill;
         if (oldSNOSkill != -1)
         {
             Attributes[GameAttributes.Skill, oldSNOSkill] = 0;
@@ -2847,32 +2589,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void SetNewAttributes()
     {
-        //this.Attributes[GameAttribute.Attacks_Per_Second] = 1.0f;
-        //this.Attributes[GameAttribute.Attacks_Per_Second_Bonus] = 1.0f;
-        //this.Attributes[GameAttribute.Gold] = 1;
-        //[GameAttribute.Damage_Weapon_Min_Total, 0]
         Attributes[GameAttributes.Attacks_Per_Second_Percent] = 0;
         _apsPercentFromItems = 0;
         Attributes[GameAttributes.Attacks_Per_Second_Percent_Uncapped] = 0;
         Attributes[GameAttributes.Attacks_Per_Second_Percent_Reduction] = 0;
         Attributes[GameAttributes.Attacks_Per_Second_Percent_Cap] = 0;
-        //this.Attributes[GameAttribute.Gold_PickUp_Radius] = 5f;
-        /*
-        this.Attributes[GameAttribute.Experience_Bonus_Percent_Anniversary_Buff] = 100;
-        this.Attributes[GameAttribute.Experience_Bonus_Percent_Community_Buff] = 100;
-        this.Attributes[GameAttribute.Experience_Bonus_Percent_Handicap] = 100;
-        this.Attributes[GameAttribute.Experience_Bonus_Percent_IGR_Buff] = 100;
-        this.Attributes[GameAttribute.Experience_Bonus_Percent_Potion_Buff] = 1;
-        //*/
-        /*
-        this.InGameClient.SendMessage(new PlayerSkillsMessage()
-        {
-            PlayerIndex = this.PlayerIndex,
-            ActiveSkills = this.SkillSet.ActiveSkills,
-            Traits = new int[4] { 0x00032E5E, -1, -1, -1 },
-            LegendaryPowers = new int[4] { -1, -1, -1, -1 }
-        });
-        //*/
     }
 
     private void _StartSkillCooldown(int snoPower, float seconds)
@@ -2881,11 +2602,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             new CooldownBuff(snoPower, seconds));
     }
 
-    //private void OnPlayerChangeHotbarButtonMessage(GameClient client, PlayerChangeHotbarButtonMessage message)
-    //{
-    //	this.SkillSet.HotBarSkills[message.BarIndex] = message.ButtonData;
-    //}
-
     private void OnObjectTargeted(GameClient client, TargetMessage message)
     {
         LastActionTick = World.Game.TickCounter;
@@ -2893,7 +2609,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             message.TargetID = World.GetGlobalId(this, message.TargetID);
 
         if (Toon.Class == ToonClass.Crusader)
-            if (World.BuffManager.HasBuff<CrusaderSteedCharge.PonyBuff>(this)) //Crusader -> cancel Steed Charge
+            if (World.BuffManager.HasBuff<CrusaderSteedCharge.PonyBuff>(this))
                 World.BuffManager.RemoveBuffs(this, 243853);
 
         var powerHandled =
@@ -2903,7 +2619,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         {
             var actor = World.GetActorByGlobalId(message.TargetID);
             if (actor == null) return;
-
 
 #if DEBUG
             Logger.Warn("OnTargetedActor ID: {0}, Name: {1}, NumInWorld: {2}", actor.SNO, actor.Name,
@@ -2953,62 +2668,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var a = GetActorsInRange(15f);
 
         #region
-
-        //UpdateExp(5000000);
-        /*
-        this.Attributes[GameAttribute.Jewel_Upgrades_Max] = 3;
-        this.Attributes[GameAttribute.Jewel_Upgrades_Bonus] = 2;
-        this.Attributes[GameAttribute.Jewel_Upgrades_Used] = 0;
-        Attributes[GameAttribute.Currencies_Discovered] = 20;
-        this.Attributes.BroadcastChangedIfRevealed();
-        var Quest = DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[Core.Types.SNO.SNOGroup.Quest][337492].Data;
-        //*/
-        //this.Toon.BigPortalKey++;
-        //this.Toon.CraftItem4++;
-        /*
-        //Приглашение на великий портал
-        InGameClient.SendMessage(new MessageSystem.Message.Definitions.Encounter.RiftJoinMessage()
-        {
-            PlayerIndex = 0,
-            RiftStartServerTime = this.InGameClient.Game.TickCounter,
-            RiftTier = 0
-        });
-        /*
-        //Результаты прохождения подземелья
-        InGameClient.SendMessage(new MessageSystem.Message.Definitions.Dungeon.SetDungeonResultsMessage()
-        {
-            SNOQuestKill = -1,
-            QuestKillMonsterCounter = 0,
-            SNOQuestBonus1 = -1,
-            QuestBonus1Success = false,
-            SNOQuestBonus2 = -1,
-            QuestBonus2Success = false,
-            SNOQuestMastery = -1,
-            QuestMasterySuccess = false,
-            QuestKillSuccess = false,
-            ShowTotalTime = true,
-            TimeTaken = 120,
-            TargetTime = 200
-        });
-        /*
-        //Приглашение в комплектное подземелье
-        InGameClient.SendMessage(new MessageSystem.Message.Definitions.Dungeon.SetDungeonDialogMessage()
-        {
-            PlayerIndex = 0,
-            LabelDescription = 1,
-            LabelTitle = 1
-        }) ;
-        /*
-        InGameClient.SendMessage(new BroadcastTextMessage()
-        {
-            Field0 = "Тест"
-        });
-        /*
-        this.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
-        {
-            Message = "Пампам"
-        });
-        //*/
 
         #endregion
 
@@ -3090,8 +2749,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
         }
 
-        // Right after a teleport the position can lie outside every scene of the new world
-        // (or a world action can move the player); the scene checks wait for the next move.
         if (World?.Game == null) return;
         var scene = CurrentScene;
         if (scene == null)
@@ -3127,14 +2784,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         {
             PreSceneId = scene.SceneSNO.Id;
             var levelArea = scene.Specification.SNOLevelAreas[0];
-            if (World.Game.QuestProgress.QuestTriggers.ContainsKey(levelArea)) //EnterLevelArea
+            if (World.Game.QuestProgress.QuestTriggers.ContainsKey(levelArea))
             {
                 var trigger = World.Game.QuestProgress.QuestTriggers[levelArea];
                 if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
                     try
                     {
                         Logger.MethodTrace($"EnterLevelArea: {levelArea}");
-                        trigger.QuestEvent.Execute(World); // launch a questEvent
+                        trigger.QuestEvent.Execute(World);
                     }
                     catch (Exception e)
                     {
@@ -3146,8 +2803,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 _trickleLevelArea = levelArea;
                 SendOwnTrickle();
             }
-            // Reset resurrection charges on zone change
-            // TODO: do not reset charges on reentering the same zone
             Attributes[GameAttributes.Corpse_Resurrection_Charges] = GameModsConfig.Instance.Health.ResurrectionCharges;
 
 #if DEBUG
@@ -3158,11 +2813,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         LastMovementTick = World.Game.TickCounter;
     }
 
-    /// <summary>
-    /// The player's own trickle (map info) for the level area they are in. In Adventure Mode the client sets
-    /// its rich presence from it: in town, in adventure, in a rift, or the greater rift level (#107). Its handler
-    /// takes only trickle types 1, 3 and 6 and only the local player's own (matched by player index).
-    /// </summary>
     public void SendOwnTrickle()
     {
         var levelArea = CurrentScene?.Specification.SNOLevelAreas[0] ?? -1;
@@ -3228,7 +2878,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             return;
         }
 
-        // A waypoint into a world not loaded yet waits for it to be generated off the game tick.
         var travel = BeginTravel();
         game.RunWithWorld((WorldSno)info.SNOWorld, wpWorld =>
         {
@@ -3242,11 +2891,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Logger.Debug("---Waypoint Debug---");
             var proximity = new RectangleF(destination.X - 1f, destination.Y - 1f, 2f, 2f);
             var scenes = wpWorld.QuadTree.Query<Scene>(proximity);
-            if (scenes.Count == 0) return; // cork (is it real?)
+            if (scenes.Count == 0) return;
 
-            var scene = scenes[0]; // Parent scene /fasbat
+            var scene = scenes[0];
 
-            if (scenes.Count == 2) // What if it's a subscene?
+            if (scenes.Count == 2)
                 if (scenes[1].ParentChunkID != 0xFFFFFFFF)
                     scene = scenes[1];
 
@@ -3259,14 +2908,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             else
                 ChangeWorld(wpWorld, destination);
 
-            //handling quest triggers
-            if (World.Game.QuestProgress.QuestTriggers.ContainsKey(levelArea)) //EnterLevelArea
+            if (World.Game.QuestProgress.QuestTriggers.ContainsKey(levelArea))
             {
                 var trigger = World.Game.QuestProgress.QuestTriggers[levelArea];
                 if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
                     try
                     {
-                        trigger.QuestEvent.Execute(World); // launch a questEvent
+                        trigger.QuestEvent.Execute(World);
                     }
                     catch (Exception e)
                     {
@@ -3287,10 +2935,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
     }
 
-    /// <summary>
-    /// Where a map waypoint lands. Adventure Mode lists Bastion's Keep twice, and puts some waypoints in level areas
-    /// whose generated layout has no waypoint actor (random dungeons, the Howling Plateau canyon) (#74).
-    /// </summary>
     private static Vector3D WaypointDestination(World world, int waypointId, int levelArea)
     {
         var waypoints = world.GetAllWaypoints();
@@ -3303,11 +2947,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return start?.Position ?? waypoints.FirstOrDefault(wp => wp.WaypointId == -1)?.Position;
     }
 
-    /// <summary>
-    /// Tells the client which level area the player last used a waypoint in. The map picks its act from this
-    /// level area's name, and the 2.8.0 client crashes opening the map if it was never sent.
-    /// </summary>
-    /// <param name="levelArea">The level area, or -1 for the waypoint in the player's current world.</param>
+    // Tells the client which level area the player last used a waypoint in. The map picks its act from this
+    // level area's name, and the 2.8.0 client crashes opening the map if it was never sent.
+    // The level area, or -1 for the waypoint in the player's current world.
     public void SendLastWaypointLevelArea(int levelArea = -1)
     {
         if (levelArea == -1)
@@ -3372,11 +3014,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    //*
-    /// <summary>
-    /// The NPC portrait in a conversation (opcodes 164, 165): Talk opens the NPC's menu or conversation as clicking the
-    /// NPC does, and the shop button of a vendor's menu opens its shop. Only an NPC the hero stands near (#184).
-    /// </summary>
     private void OnNpcPortrait(uint dynamicId, bool shop)
     {
         var actor = World?.GetActorByGlobalId(World.GetGlobalId(this, dynamicId));
@@ -3398,10 +3035,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Logger.Debug("NpcPortrait: {0} asked for the shop of {1}, which sells nothing.", Toon?.Name, npc.Name);
     }
 
-    /// <summary>How far from an NPC its portrait still talks and sells (the client shows it for nearby NPCs).</summary>
     private const float NpcPortraitRange = 60f;
 
-    /// <summary>The act an NPC menu's travel entry names: an act id (0, 100 ... 400), the act's number (1 ... 5) or its first world.</summary>
     private static int CampaignActOf(int sno)
     {
         if (sno is 0 or 100 or 200 or 300 or 400) return sno;
@@ -3417,10 +3052,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         };
     }
 
-    /// <summary>
-    /// Travel to another act from an NPC's menu (opcode 404, "ActSwitchConfirm"): the party guide (or a lone hero)
-    /// restarts the campaign at that act's first quest, as finishing the previous act does (#184).
-    /// </summary>
     private void OnActTransitionRequest(int sno)
     {
         var game = World?.Game;
@@ -3446,13 +3077,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         game.ChangeAct(act);
     }
 
-    /// <summary>The NPC menu's "end game" (opcode 403): this hero goes back to the menus; the others stay.</summary>
     private void OnGameEndRequest() => InGameClient?.SendMessage(new QuitGameMessage { Reason = QuitGameMessage.LeftGame });
 
-    /// <summary>
-    /// "Summon vanity pet" (opcode 478) names the pet's actor: the worn pet comes back to the hero's side, so a pet
-    /// left behind or stuck is never lost. Any other actor is no pet of this hero's and is ignored (#184).
-    /// </summary>
     private void OnSummonVanityPet(int sno)
     {
         var petActor = CosmeticPetActor(Toon.Cosmetic3);
@@ -3466,13 +3092,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         new CosmeticPet(World, this, petActor).EnterWorld(Position);
     }
 
-    /// <summary>
-    /// The challenge dialog's Ok (opcode 467) names the challenge SNO the server offered with ChallengeStartMessage
-    /// (464); its Cancel only closes the dialog and sends nothing. The 2.8.0 client opens that dialog for no Challenge
-    /// Rift (its mode starts from Game Settings and the hub's obelisk, and the game data has no Challenge SNO), so an
-    /// accept is taken as the obelisk's click: in the Challenge Hub it starts the week's run (#186); anywhere else
-    /// there is nothing to accept.
-    /// </summary>
+    // The challenge dialog's Ok (opcode 467) names the challenge SNO the server offered with ChallengeStartMessage
+    // (464); its Cancel only closes the dialog and sends nothing. The 2.8.0 client opens that dialog for no Challenge
+    // Rift (its mode starts from Game Settings and the hub's obelisk, and the game data has no Challenge SNO), so an
+    // accept is taken as the obelisk's click: in the Challenge Hub it starts the week's run (#186); anywhere else
+    // there is nothing to accept.
     private void OnChallengeAccept(int sno)
     {
         var game = World?.Game;
@@ -3486,7 +3110,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Logger.Debug("ChallengeAccept: {0} has no challenge to accept (sno {1}).", Toon?.Name, sno);
     }
 
-    /// <summary>Dismiss a helper (opcode 109): a hireling is sent away, a summoned follower goes away; the cosmetic pet stays.</summary>
     private void DismissHelper(uint dynamicId)
     {
         var helper = World?.GetActorByGlobalId(World.GetGlobalId(this, dynamicId));
@@ -3533,7 +3156,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    //*/
     private void OnResurrectOption(GameClient client, RessurectionPlayerMessage message)
     {
         Logger.Trace("Resurrect option: {0}", message.Choice);
@@ -3560,11 +3182,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    //*/
-    /// <summary>
-    /// Dragging a potion onto the potion button (opcode 119: the potion's ann and GBID). Only a potion the hero
-    /// carries is kept; it is saved and shown on the button again when the hero comes back.
-    /// </summary>
     private void OnEquipPotion(GameClient client, ChangeUsableItemMessage message)
     {
         var potion = Inventory.GetItemByDynId(this, message.ItemID);
@@ -3576,11 +3193,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         SetPotionButton(potion);
     }
 
-    /// <summary>
-    /// Changes the hero's saved skills row (skills, runes, passives, cube powers, potion) on the game's database
-    /// queue, re-reading it there after the changes queued before. Reading it on the game thread and writing it in the
-    /// background let two quick changes overwrite each other: a skill swap saved only one of its two buttons.
-    /// </summary>
     public void UpdateSavedSkills(Action<DBActiveSkills> change, Action then = null)
     {
         var id = Toon.PersistentID;
@@ -3590,23 +3202,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             var row = session.Query<DBActiveSkills>().Single(s => s.DBToon.Id == id);
             change(row);
             session.Update(row);
-            if (then != null) game.EnqueueTickAction(then); // back on the game thread, once the row is written
+            if (then != null) game.EnqueueTickAction(then);
         });
     }
 
-    /// <summary>
-    /// Puts a potion the hero carries on the potion button: saved, then shown (the hero state carries the button).
-    /// </summary>
     public void SetPotionButton(Item potion)
     {
-        var gbid = potion?.GBHandle.GBID ?? -1; // none: the bottomless health potion
+        var gbid = potion?.GBHandle.GBID ?? -1;
         UpdateSavedSkills(row => row.PotionGBID = gbid, () => { if (InGameClient != null && World != null) UpdateHeroState(); });
     }
 
-    /// <summary>
-    /// The potion button: the saved potion while the hero still carries one, else the bottomless health potion (the
-    /// backpack item when the hero carries it, so an armory loadout pointing at that item matches the button).
-    /// </summary>
     private HotbarButtonData PotionButton()
     {
         var bottomless = StringHashHelper.HashItemName("HealthPotionBottomless");
@@ -3640,10 +3245,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         CurrentArtisan = null;
     }
 
-    /// <summary>
-    /// Sets the Blacksmith, Jeweler and Mystic to <paramref name="level"/> for this game's mode, skipping training
-    /// (<c>!unlockart [level]</c>). Call <see cref="LoadCrafterData"/> afterwards to send the new levels.
-    /// </summary>
     public void SetArtisanLevel(int level)
     {
         if (_artisanTrainHelpers.Count == 0)
@@ -3656,7 +3257,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    /// <summary>The level of a trainable artisan in this game's mode, or 0 if it has none.</summary>
     internal int GetArtisanLevel(ArtisanType type)
     {
         if (_artisanTrainHelpers.Count == 0)
@@ -3664,10 +3264,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return _artisanTrainHelpers.TryGetValue(type, out var trainHelper) ? trainHelper.DbRef.Level : 0;
     }
 
-    /// <summary>
-    /// The idle animation tag that shows <paramref name="type"/>'s workshop at this player's artisan level,
-    /// or null while that artisan is locked.
-    /// </summary>
     internal int? GetArtisanWorkshopIdleTag(ArtisanType type)
     {
         var unlocked = InGameClient.Game.CurrentAct == 3000 || type switch
@@ -3682,17 +3278,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return trainHelper.IdleAnimationTag;
     }
 
-    /// <summary>
-    /// Shows the artisans' workshops this player can see at their current levels, after the levels changed
-    /// without training (training sends <see cref="CrafterLevelUpMessage"/>, which does this itself).
-    /// </summary>
     public void UpdateArtisanWorkshops()
     {
         foreach (var workshop in World.Actors.Values.OfType<ArtisanWorkshop>())
             workshop.UpdateLook(this);
     }
 
-    //*
     private void TrainArtisan(GameClient client, RequestTrainArtisanMessage message)
     {
         if (CurrentArtisan == null || !_artisanTrainHelpers.ContainsKey(CurrentArtisan.Value))
@@ -3707,16 +3298,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         var recipeDefinition = ItemGenerator.GetRecipeDefinition(trainHelper.TrainRecipeName);
 
-        // 1) Validade the Gold.
         if (Inventory.GetGoldAmount() < recipeDefinition.Gold)
             return;
 
-        // 2) Extract only valid ingredients (actual items).
         var requiredIngredients = recipeDefinition.Ingredients
             .Where(x => x.ItemsGBID > 0 && x.Count > 0)
             .ToList();
 
-        // 3) If the recipe requires items, validate whether they exist in the Inventory.
         if (requiredIngredients.Any())
         {
 
@@ -3728,19 +3316,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
             var playerAcc = this.InGameClient.BnetClient.Account.GameAccount;
 
-            // We already know that Artisan training is just consume Death's breath.
             playerAcc.CraftItem4--;
 
         }
 
-        // 4) Always discount Gold (all recipes have a gold cost).
         Inventory.RemoveGoldAmount(recipeDefinition.Gold);
 
-        // 5) Advance the artisan's level.
         trainHelper.DbRef.Level++;
         World.Game.GameDbSession.SessionUpdate(trainHelper.DbRef);
 
-        // 6) Related achievements & criteria.
         if (trainHelper.Achievement is not null)
             GrantAchievement(trainHelper.Achievement.Value);
 
@@ -3750,7 +3334,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (_artisanTrainHelpers.All(x => x.Value.HasMaxLevel))
             GrantCriteria(74987249993545);
 
-        // 7) Notify the Client.
         client.SendMessage(new CrafterLevelUpMessage
         {
             Type = trainHelper.Type,
@@ -3791,7 +3374,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         TimedActions.Add(TickTimer.WaitSeconds(World.Game, seconds, onTimeout));
     }
 
-    /// <summary>The player asked the server for something: they are not AFK.</summary>
     public void MarkActive()
     {
         var game = World?.Game;
@@ -3800,12 +3382,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private bool _afkDisconnected;
 
-    /// <summary>Ticks since the player last moved or asked the server for something.</summary>
     private int IdleTicks(Game game) => game.TickCounter - Math.Max(LastMovementTick, LastActionTick);
 
     private bool DisconnectIdle()
     {
-        // AfkTimeoutSeconds = 0 (or less) turns the kick off, like AfkDisconnect = false.
         var timeout = GameServerConfig.Instance.AfkTimeoutSeconds;
         var game = InGameClient.Game;
         if (!GameServerConfig.Instance.AfkDisconnect || timeout <= 0 || IdleTicks(game) <= timeout * 60)
@@ -3816,10 +3396,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (_afkDisconnected)
             return true;
 
-        // An open Nephalem Rift belongs to the whole game: while another member is still playing it, a member waiting
-        // (in town, at the obelisk, or done with their part of the floor) stays, instead of being removed and having to
-        // rejoin a game whose rift they then return to from town. Outside a rift, or once nobody is playing, an idle
-        // player is removed as usual.
         if (game.ActiveNephalemPortal && game.Players.Values.Any(p =>
                 p != this && !p._afkDisconnected && p.IdleTicks(game) <= timeout * 60))
             return false;
@@ -3833,9 +3409,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return true;
     }
 
-    /// <summary>
-    /// Adds the blood shards picked up since the last save to the account.
-    /// </summary>
     public void SaveCollectedBloodShards()
     {
         if (BloodShardsCollectedTempCount <= 0) return;
@@ -3851,7 +3424,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         EquippedLegendaryPowers.Update(this);
 
-        // Check the gold
         if (InGameClient.Game.TickCounter % 120 == 0 && World != null && GoldCollectedTempCount > 0)
         {
             Toon.GameAccount.Gold += (ulong)GoldCollectedTempCount;
@@ -3865,7 +3437,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             GoldCollectedTempCount = 0;
         }
 
-        // Check the blood shards
         if (InGameClient.Game.TickCounter % 120 == 0 && World != null)
             SaveCollectedBloodShards();
 
@@ -3881,7 +3452,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (World != null && SkillSet.HasPassive(298038) && InGameClient.Game.TickCounter - LastMovementTick > 90)
             World.BuffManager.AddBuff(this, this, new UnwaveringWillBuff());
-
 
         if (World != null && SkillSet.HasSkill(312736) && InGameClient.Game.TickCounter - LastMovementTick > 90)
             World.BuffManager.AddBuff(this, this, new MonkDashingStrike.DashingStrikeCountBuff());
@@ -3918,23 +3488,20 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         foreach (var timed_out in TimedActions.Where(t => t.TimedOut).ToList())
             TimedActions.Remove(timed_out);
 
-        // Check the kill streaks
         ExpBonusData.Check(0);
         ExpBonusData.Check(1);
 
-        // Check if there is an conversation to close in this tick
         Conversations.Update(World.Game.TickCounter);
 
         foreach (var proximityGizmo in GetObjectsInRange<Actor>(20f, true).Where(proximityGizmo => proximityGizmo != null && proximityGizmo.SNO != ActorSno.__NONE))
         {
-            if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)proximityGizmo.SNO) && proximityGizmo.Visible) //EnterTrigger
+            if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)proximityGizmo.SNO) && proximityGizmo.Visible)
             {
                 var trigger = World.Game.QuestProgress.QuestTriggers[(int)proximityGizmo.SNO];
                 if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger)
-                    //this.World.Game.Quests.NotifyQuest(this.World.Game.CurrentQuest, Mooege.Common.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger, proximityGizmo.ActorSNO.Id);
                     try
                     {
-                        trigger.QuestEvent.Execute(World); // launch a questEvent
+                        trigger.QuestEvent.Execute(World);
                     }
                     catch (Exception e)
                     {
@@ -3948,19 +3515,18 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 {
                     World.Game.SideQuestProgress.UpdateSideCounter((int)proximityGizmo.SNO);
                     if (trigger.Count == World.Game.SideQuestProgress.QuestTriggers[(int)proximityGizmo.SNO].Counter)
-                        trigger.QuestEvent.Execute(World); // launch a questEvent
+                        trigger.QuestEvent.Execute(World);
                 }
             }
 
             if (World.Game.SideQuestProgress.GlobalQuestTriggers.ContainsKey((int)proximityGizmo.SNO) &&
-                proximityGizmo.Visible) //EnterTrigger
+                proximityGizmo.Visible)
             {
                 var trigger = World.Game.SideQuestProgress.GlobalQuestTriggers[(int)proximityGizmo.SNO];
                 if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger)
-                    //this.World.Game.Quests.NotifyQuest(this.World.Game.CurrentQuest, Mooege.Common.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger, proximityGizmo.ActorSNO.Id);
                     try
                     {
-                        trigger.QuestEvent.Execute(World); // launch a questEvent
+                        trigger.QuestEvent.Execute(World);
                         World.Game.SideQuestProgress.GlobalQuestTriggers.Remove((int)proximityGizmo.SNO);
                     }
                     catch (Exception e)
@@ -3994,7 +3560,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             if (KilledMonstersTempCount != 0)
             {
                 Toon.TotalKilled += (ulong)KilledMonstersTempCount;
-                // the hero's own counters, shown on its profile next to the account totals
                 var heroKills = Toon.DbToon;
                 heroKills.Kills += KilledMonstersTempCount;
                 heroKills.ElitesKilled += KilledElitesTempCount;
@@ -4018,7 +3583,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
 
         #region Necromancer summons
-        // ActiveSkillSavedData nowSkillGolen = null; - removed by @iamdroppy - not used in any path; written once, never read
         var hasActiveSkeletons = false;
         var hasActiveGolem = false;
         foreach (var skill in SkillSet.ActiveSkills)
@@ -4028,12 +3592,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             if (skill.snoSkill == 451537)
             {
                 hasActiveGolem = true;
-                // nowSkillGolen = skill; - removed by @iamdroppy - not used in any path; written once, never read
             }
 
         ActiveSkeletons = hasActiveSkeletons;
         EnableGolem = hasActiveGolem;
-
 
         var killer = new PowerContext
         {
@@ -4069,15 +3631,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
                 necromancerSkeleton.EnterWorld(PowerContext.RandomDirection(Position, 3f, 8f));
                 NecromancerSkeletons.Add(necromancerSkeleton);
-                /*
-                this.InGameClient.SendMessage(new PetMessage()
-                {
-                    Owner = this.PlayerIndex,
-                    Index = this.CountFollowers(473147),
-                    PetId = Skeleton.DynamicID(this),
-                    Type = 70,
-                });
-                //*/
                 necromancerSkeleton.Brain.Activate();
             }
         }
@@ -4132,12 +3685,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             NGolem.Brain.DeActivate();
                             NGolem.Position =
                                 RandomDirection(Position, 3f,
-                                    8f); //Kind of hacky until we get proper collisiondetection
+                                    8f);
                             NGolem.Attributes[GameAttributes.Untargetable] = true;
                             NGolem.EnterWorld(NGolem.Position);
 
-
-                            //(NGolem as BaseGolem).Brain.Activate();
                             NGolem.Attributes[GameAttributes.Untargetable] = false;
                             NGolem.Attributes.BroadcastChangedIfRevealed();
                             ActiveGolem = NGolem;
@@ -4147,12 +3698,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             CFGolem.Brain.DeActivate();
                             CFGolem.Position =
                                 RandomDirection(Position, 3f,
-                                    8f); //Kind of hacky until we get proper collisiondetection
+                                    8f);
                             CFGolem.Attributes[GameAttributes.Untargetable] = true;
                             CFGolem.EnterWorld(CFGolem.Position);
 
-
-                            //(CFGolem as ConsumeFleshGolem).Brain.Activate();
                             CFGolem.Attributes[GameAttributes.Untargetable] = false;
                             CFGolem.Attributes.BroadcastChangedIfRevealed();
                             ActiveGolem = CFGolem;
@@ -4163,12 +3712,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             IGolem.Brain.DeActivate();
                             IGolem.Position =
                                 RandomDirection(Position, 3f,
-                                    8f); //Kind of hacky until we get proper collisiondetection
+                                    8f);
                             IGolem.Attributes[GameAttributes.Untargetable] = true;
                             IGolem.EnterWorld(IGolem.Position);
 
-
-                            //(IGolem as IceGolem).Brain.Activate();
                             IGolem.Attributes[GameAttributes.Untargetable] = false;
                             IGolem.Attributes.BroadcastChangedIfRevealed();
                             ActiveGolem = IGolem;
@@ -4178,12 +3725,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             BGolem.Brain.DeActivate();
                             BGolem.Position =
                                 RandomDirection(Position, 3f,
-                                    8f); //Kind of hacky until we get proper collisiondetection
+                                    8f);
                             BGolem.Attributes[GameAttributes.Untargetable] = true;
                             BGolem.EnterWorld(BGolem.Position);
 
-
-                            //(BGolem as BoneGolem).Brain.Activate();
                             BGolem.Attributes[GameAttributes.Untargetable] = false;
                             BGolem.Attributes.BroadcastChangedIfRevealed();
                             ActiveGolem = BGolem;
@@ -4193,12 +3738,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             DGolem.Brain.DeActivate();
                             DGolem.Position =
                                 RandomDirection(Position, 3f,
-                                    8f); //Kind of hacky until we get proper collisiondetection
+                                    8f);
                             DGolem.Attributes[GameAttributes.Untargetable] = true;
                             DGolem.EnterWorld(DGolem.Position);
 
-
-                            //(DGolem as DecayGolem).Brain.Activate();
                             DGolem.Attributes[GameAttributes.Untargetable] = false;
                             DGolem.Attributes.BroadcastChangedIfRevealed();
                             ActiveGolem = DGolem;
@@ -4208,12 +3751,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             BlGolem.Brain.DeActivate();
                             BlGolem.Position =
                                 RandomDirection(Position, 3f,
-                                    8f); //Kind of hacky until we get proper collisiondetection
+                                    8f);
                             BlGolem.Attributes[GameAttributes.Untargetable] = true;
                             BlGolem.EnterWorld(BlGolem.Position);
 
-
-                            //(BlGolem as BloodGolem).Brain.Activate();
                             BlGolem.Attributes[GameAttributes.Untargetable] = false;
                             BlGolem.Attributes.BroadcastChangedIfRevealed();
                             ActiveGolem = BlGolem;
@@ -4254,9 +3795,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     #region enter, leave, reveal handling
 
-    /// <summary>
-    /// Revals scenes in player's proximity.
-    /// </summary>
     public void RevealScenesToPlayer()
     {
         var scenesAround = World.worldData.DynamicWorld
@@ -4266,19 +3804,19 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         foreach (var scene in scenesAround)
             aroundIds.Add(scene.GlobalID);
 
-        foreach (var scene in scenesAround) // reveal scenes in player's proximity.
+        foreach (var scene in scenesAround)
         {
-            if (scene.IsRevealedToPlayer(this)) // if the actors is already revealed skip it.
-                continue; // if the scene is already revealed, skip it.
+            if (scene.IsRevealedToPlayer(this))
+                continue;
 
             if (scene.Parent !=
-                null) // if it's a subscene, always make sure it's parent get reveals first and then it reveals his childs.
+                null)
                 scene.Parent.Reveal(this);
             else
                 scene.Reveal(this);
         }
 
-        foreach (var revealedId in RevealedObjects.Keys.ToArray()) // unreveal far scenes
+        foreach (var revealedId in RevealedObjects.Keys.ToArray())
         {
             if (aroundIds.Contains(revealedId)) continue;
             if (!World.Scenes.TryGetValue(revealedId, out var scene)) continue;
@@ -4289,7 +3827,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    /// <summary>Worlds small enough to show whole, whatever the distance.</summary>
     private static readonly WorldSno[] WholeWorldReveals =
     {
         WorldSno.x1_pand_batteringram,
@@ -4299,10 +3836,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         WorldSno.a1trdun_level05_templar
     };
 
-    /// <summary>How far from the player actors are shown; an encounter's arena is shown from further away.</summary>
     private float RevealRange => InGameClient.Game.CurrentEncounter.Activated ? 360f : 200f;
 
-    /// <summary>Whether <see cref="RevealActorsToPlayer"/> would show this player an actor where it stands.</summary>
     public bool IsInRevealRange(Actor actor) =>
         actor is not Player && actor.ActorType != ActorType.ClientEffect && actor.ActorType != ActorType.AxeSymbol &&
         actor.ActorType != ActorType.CustomBrain && !IsHubPortalToItself(actor) && World == actor.World && World != null &&
@@ -4311,9 +3846,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private bool IsHubPortalToItself(Actor actor) => World?.SNO == WorldSno.x1_tristram_adventure_mode_hub &&
         actor is Portal { Destination.WorldSNO: (int)WorldSno.x1_tristram_adventure_mode_hub };
 
-    /// <summary>
-    /// Reveals actors in player's proximity.
-    /// </summary>
     public void RevealActorsToPlayer()
     {
         var actorsAround = WholeWorldReveals.Contains(World.SNO) ? World.Actors.LiveValues().ToList() : GetActorsInRange(RevealRange);
@@ -4321,9 +3853,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         foreach (var actor in actorsAround)
             aroundIds.Add(actor.GlobalID);
 
-        foreach (var actor in actorsAround) // reveal actors in player's proximity.
+        foreach (var actor in actorsAround)
         {
-            if (actor is Player) // if the actors is already revealed, skip it.
+            if (actor is Player)
                 continue;
 
             if (IsHubPortalToItself(actor)) continue;
@@ -4339,7 +3871,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 actor.ActorType != ActorType.CustomBrain) actor.Reveal(this);
         }
 
-        foreach (var revealedId in RevealedObjects.Keys.ToArray()) // unreveal far actors
+        foreach (var revealedId in RevealedObjects.Keys.ToArray())
         {
             if (aroundIds.Contains(revealedId)) continue;
             var actor = World.GetActorByGlobalId(revealedId);
@@ -4351,16 +3883,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    /// <summary>
-    /// Reveals other players in player's proximity.
-    /// </summary>
     public void RevealPlayersToPlayer()
     {
         var actors = GetActorsInRange<Player>(100f);
 
-        foreach (var actor in actors) // reveal actors in player's proximity.
+        foreach (var actor in actors)
         {
-            if (actor.IsRevealedToPlayer(this)) // if the actors is already revealed, skip it.
+            if (actor.IsRevealedToPlayer(this))
                 continue;
 
             actor.Reveal(this);
@@ -4374,9 +3903,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         var actors = GetActorsInRange<Player>(100f);
 
-        foreach (var actor in actors) // reveal actors in player's proximity.
+        foreach (var actor in actors)
         {
-            if (actor.IsRevealedToPlayer(this)) // if the actors is already revealed, skip it.
+            if (actor.IsRevealedToPlayer(this))
                 actor.Unreveal(this);
 
             actor.Reveal(this);
@@ -4455,10 +3984,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         RevealScenesToPlayer();
         RevealPlayersToPlayer();
 
-        // load all inventory items
         if (!Inventory.Loaded)
         {
-            //why reload if already loaded?
             Inventory.LoadFromDB();
             Inventory.LoadStashFromDB();
         }
@@ -4467,8 +3994,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Inventory.RefreshInventoryToClient();
         }
 
-        // generate visual update message
-        //this.Inventory.SendVisualInventory(this);
         SetAllStatsInCorrectOrder();
         SetAttributesSkillSets();
         if (World.IsPvP)
@@ -4488,23 +4013,19 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 _motdSent = true;
             InGameClient.BnetClient.SendMotd();
         }
-        //
     }
 
     public override void OnTeleport()
     {
         Unreveal(this);
         BeforeChangeWorld();
-        RevealScenesToPlayer(); // reveal scenes in players proximity.
+        RevealScenesToPlayer();
         RevealPlayersToPlayer();
-        RevealActorsToPlayer(); // reveal actors in players proximity.
-        //TickTimer.WaitSeconds(this.World.Game, 5.0f, new Action<int>((x) => Logger.Debug("Timer")));
+        RevealActorsToPlayer();
         Reveal(this);
         AfterChangeWorld();
-        // load all inventory items
         if (!Inventory.Loaded)
         {
-            //why reload if already loaded?
             Inventory.LoadFromDB();
             Inventory.LoadStashFromDB();
         }
@@ -4518,9 +4039,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         Conversations.StopAll();
 
-        // save visual equipment
         Toon.HeroVisualEquipmentField.Value = Inventory.GetVisualEquipment();
-        //this.Toon.HeroLevelField.Value = this.Attributes[GameAttribute.Level];
         Toon.GameAccount.ChangedFields.SetPresenceFieldValue(Toon.HeroVisualEquipmentField);
         Toon.GameAccount.ChangedFields.SetPresenceFieldValue(Toon.HeroLevelField);
         Toon.GameAccount.ChangedFields.SetPresenceFieldValue(Toon.HeroParagonLevelField);
@@ -4541,7 +4060,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Inventory.SendVisualInventory(player);
 
-        if (this == player) // only send this to player itself. Warning: don't remove this check or you'll make the game start crashing! /raist.
+        if (this == player)
             player.InGameClient.SendMessage(new PlayerActorSetInitialMessage()
             {
                 ActorId = DynamicID(player),
@@ -4551,16 +4070,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (!base.OnReveal(player))
             Inventory.Reveal(player);
 
-        if (this == player) // only send this when player's own actor being is revealed. /raist.
+        if (this == player)
             player.InGameClient.SendMessage(new PlayerWarpedMessage()
             {
                 WarpReason = 9,
                 WarpFadeInSecods = 0f
             });
 
-        if (SkillSet.HasSkill(460757)) // P6_Necro_Devour
+        if (SkillSet.HasSkill(460757))
             foreach (var skill in SkillSet.ActiveSkills)
-                if (skill.snoSkill == 460757) // P6_Necro_Devour
+                if (skill.snoSkill == 460757)
                     if (skill.snoRune == 3)
                         World.BuffManager.AddBuff(this, this, new P6_Necro_Devour_Aura());
                     else
@@ -4585,18 +4104,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public override void BeforeChangeWorld()
     {
-        Trade?.Cancel(this); // the partner's client keeps no window open across worlds
+        Trade?.Cancel(this);
         ClearDoorAnimations();
         World.Game.QuestManager.UnsetBountyMarker(this);
         BetweenWorlds = true;
         AllBuffs = World.BuffManager.GetAllBuffs(this);
         World.BuffManager.RemoveAllBuffs(this);
-        //this.Inventory.Unreveal(this);
-        //this.InGameClient.TickingEnabled = false;
-        /*this.InGameClient.SendMessage(new FreezeGameMessage
-        {
-            Field0 = true
-        });*/
 
         InGameClient.SendMessage(new ACDTranslateSyncMessage()
         {
@@ -4610,13 +4123,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public override void AfterChangeWorld()
     {
-        //this.InGameClient.TickingEnabled = true;
-        /*
-        this.InGameClient.SendMessage(new FreezeGameMessage
-        {
-            Field0 = false
-        });
-        */
         Inventory.Reveal(this);
 
         foreach (var buff in AllBuffs)
@@ -4635,98 +4141,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         World.Game.QuestManager.SetBountyMarker(this);
         World.Game.QuestManager.SetQuestMarkers(this);
 
-
-        //System.Threading.Tasks.Task.Delay(1000).ContinueWith(a => {this.BetweenWorlds = false;});
     }
 
     #endregion
 
     #region hero-state
 
-    /*[Obsolete("Does this make sense?")]
-    private void WTF()
-    {
-        Attributes[GameAttribute.Power_Buff_0_Visual_Effect_None, 208468] = true;
-        Attributes[GameAttribute.Thorns_Fixed_Total, 0] = 0;
-        Attributes[GameAttribute.Damage_Delta_Total, 0] = 0;
-        Attributes[GameAttribute.UnequippedTime, 4] = 0;
-        Attributes[GameAttribute.Experience_Next_Lo] = 717;
-        Attributes[GameAttribute.Skill_Total, 93395] = 1;
-        Attributes[GameAttribute.Strength] = 0;
-        Attributes[GameAttribute.Attacks_Per_Second_Percent_Cap] = 0;
-        Attributes[GameAttribute.Invulnerable] = true;
-        Attributes[GameAttribute.UnequippedTime, 7] = 0;
-        Attributes[GameAttribute.Damage_Min, 0] = 0;
-        Attributes[GameAttribute.Damage_Weapon_Min_Total_All] = 0;
-        Attributes[GameAttribute.Damage_Delta_Total, 3] = 0;
-        Attributes[GameAttribute.General_Cooldown] = 0;
-        Attributes[GameAttribute.Attacks_Per_Second_Total] = 0;
-        Attributes[GameAttribute.Resource_Cur, 1] = 0;
-        Attributes[GameAttribute.UnequippedTime, 6] = 0;
-        Attributes[GameAttribute.Backpack_Slots] = 60;
-        Attributes[GameAttribute.Corpse_Resurrection_Charges] = 3;
-        Attributes[GameAttribute.Skill, 93395] = 1;
-        Attributes[GameAttribute.Trait, 451242] = 2;
-        Attributes[GameAttribute.UnequippedTime, 9] = 0;
-        Attributes[GameAttribute.Attacks_Per_Second] = 0;
-        Attributes[GameAttribute.TeamID] = 2;
-        Attributes[GameAttribute.Resource_Degeneration_Stop_Point, 1048575] = 0;
-        Attributes[GameAttribute.Resource_Max_Bonus, 1] = 0;
-        Attributes[GameAttribute.Armor_Total] = 0;
-        Attributes[GameAttribute.Skill_Total, 1759] = 1;
-        Attributes[GameAttribute.SkillKit] = 35584;
-        Attributes[GameAttribute.Armor_Item_Total] = 0;
-        Attributes[GameAttribute.Resistance_Total, 5] = 0;
-        Attributes[GameAttribute.Skill, 30718] = 1;
-        Attributes[GameAttribute.CantStartDisplayedPowers] = true;
-        Attributes[GameAttribute.Seasononlyitemsunlocked] = true;
-        Attributes[GameAttribute.UnequippedTime, 10] = 0;
-        Attributes[GameAttribute.Damage_Weapon_Delta_Total_All] = 0;
-        Attributes[GameAttribute.Damage_Min_Total, 3] = 0;
-        Attributes[GameAttribute.Resource_Cost_Reduction_Percent_All] = 0;
-        Attributes[GameAttribute.Get_Hit_Recovery] = 0;
-        Attributes[GameAttribute.Skill, 1759] = 1;
-        Attributes[GameAttribute.Buff_Icon_Start_Tick0, 439438] = 155;
-        Attributes[GameAttribute.Buff_Icon_End_Tick0, 439438] = 3755;
-        Attributes[GameAttribute.Skill, 30744] = 1;
-        Attributes[GameAttribute.Get_Hit_Recovery_Per_Level] = 0;
-        Attributes[GameAttribute.Requirement, 57] = 0;
-        Attributes[GameAttribute.Damage_Weapon_Delta, 3] = 0;
-        Attributes[GameAttribute.Attacks_Per_Second_Item_CurrentHand] = 0;
-        Attributes[GameAttribute.Get_Hit_Recovery_Base] = 0;
-        Attributes[GameAttribute.Resistance_From_Intelligence] = 0;
-        Attributes[GameAttribute.Damage_Weapon_Delta, 0] = 0;
-        Attributes[GameAttribute.Get_Hit_Max] = 0;
-        Attributes[GameAttribute.Crit_Damage_Cap] = 0;
-        Attributes[GameAttribute.Class_Damage_Reduction_Percent_PVP] = 0;
-        Attributes[GameAttribute.Buff_Icon_Count0, 212032] = 1;
-        Attributes[GameAttribute.Hit_Chance] = 0;
-        Attributes[GameAttribute.Crit_Percent_Cap] = 0;
-        Attributes[GameAttribute.Get_Hit_Max_Per_Level] = 0;
-        Attributes[GameAttribute.Resource_Regen_Per_Second, 1] = 0;
-        Attributes[GameAttribute.Buff_Icon_Count0, 134334] = 1;
-        Attributes[GameAttribute.Buff_Icon_End_Tick0, 134334] = 2101;
-        Attributes[GameAttribute.Buff_Icon_Start_Tick0, 134334] = 301;
-        Attributes[GameAttribute.Banter_Cooldown, 1048575] = 0;
-        Attributes[GameAttribute.Hidden] = false;
-        Attributes[GameAttribute.Buff_Icon_Count0, 439438] = 0;
-        Attributes[GameAttribute.Buff_Icon_Start_Tick0, 212032] = 0;
-        Attributes[GameAttribute.Buff_Icon_End_Tick0, 212032] = 0;
-        Attributes[GameAttribute.Immobolize] = false;
-        Attributes[GameAttribute.Untargetable] = false;
-        Attributes[GameAttribute.Loading] = false;
-        Attributes[GameAttribute.Invulnerable] = false;
-        Attributes[GameAttribute.Resource_Degeneration_Stop_Point, 1048575] = 0;
-        Attributes[GameAttribute.CantStartDisplayedPowers] = false;
-        Attributes[GameAttribute.Buff_Icon_Start_Tick0, 439438] = 0;
-        Attributes[GameAttribute.Buff_Icon_End_Tick0, 439438] = 0;
-        Attributes[GameAttribute.Buff_Icon_Count0, 212032] = 0;
-        Attributes.BroadcastChangedIfRevealed();
-    }*/
-
-    /// <summary>
-    /// Allows hero state message to be sent when hero's some property gets updated.
-    /// </summary>
     public void UpdateHeroState()
     {
         InGameClient.SendMessage(new HeroStateMessage
@@ -4740,11 +4160,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         return new HeroStateData()
         {
-            LastPlayedAct = 400, //LastPlayedAct
-            HighestUnlockedAct = 400, //HighestUnlockedAct
+            LastPlayedAct = 400,
+            HighestUnlockedAct = 400,
             PlayedFlags = (int)Toon.Flags,
             PlayerSavedData = GetSavedData(),
-            //QuestRewardHistoryEntriesCount = QuestRewardHistory.Count,
             tQuestRewardHistory = QuestRewardHistory.ToArray()
         };
     }
@@ -4755,7 +4174,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void QueueDeath(bool state)
     {
-        //this.World.BroadcastIfRevealed(this.ACDWorldPositionMessage, this);
         InGameClient.SendMessage(new ACDTranslateSyncMessage()
         {
             ActorId = DynamicID(this),
@@ -4765,7 +4183,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Disabled] = state;
         Attributes[GameAttributes.Waiting_To_Accept_Resurrection] = false;
         Attributes[GameAttributes.Invulnerable] = state;
-        //this.Attributes[GameAttribute.Stunned] = state;
         Attributes[GameAttributes.Immobolize] = state;
         Attributes[GameAttributes.Hidden] = state;
         Attributes[GameAttributes.Untargetable] = state;
@@ -4780,9 +4197,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Attributes.BroadcastChangedIfRevealed();
         if (World.Game.PvP) Attributes[GameAttributes.Resurrect_As_Observer] = state;
-        //this.Attributes[GameAttribute.Observer] = !state;
-        //this.Attributes[GameAttribute.Corpse_Resurrection_Charges] = 1;	// Enable this to allow unlimited resurrection at corpse
-        //this.Attributes[GameAttribute.Corpse_Resurrection_Allowed_Game_Time] = this.World.Game.TickCounter + 300; // Timer for auto-revive (seems to be broken?)
         Attributes.BroadcastChangedIfRevealed();
     }
 
@@ -4795,16 +4209,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public void Revive(Vector3D spawnPosition)
     {
         if (World == null) return;
-        /*if (this.World.Game.IsHardcore)
-        {
-            this.InGameClient.SendMessage(new LogoutTickTimeMessage()
-            {
-                Field0 = false, // true - logout with party?
-                Ticks = 0, // delay 1, make this equal to 0 for instant logout
-                Field2 = 0, // delay 2
-            });
-        } else
-        {*/
         QueueDeath(false);
         Dead = false;
         AddPercentageHP(100);
@@ -4815,7 +4219,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             AnimationSNO = AnimationSetKeys.IdleDefault.ID
         }, this);
 
-        //removing tomb
         try
         {
             GetObjectsInRange<Headstone>(100.0f).First(h => h.playerIndex == PlayerIndex).Destroy();
@@ -4869,7 +4272,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Inventory.RefreshInventoryToClient();
         UpdatePercentageHP(PercHPbeforeChange);
     }
-
 
     public float Strength
     {
@@ -4959,7 +4361,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         {
             HotBarButtons = SkillSet.HotBarSkills,
             HotBarButton = PotionButton(),
-            SkillSlotEverAssigned = 0x0F, //0xB4,
+            SkillSlotEverAssigned = 0x0F,
             PlaytimeTotal = Toon.TimePlayed,
             WaypointFlags = GameModsConfig.Instance.Quest.UnlockAllWaypoints ? 0x0000ffff : World.Game.WaypointFlags,
             HirelingData = new HirelingSavedData()
@@ -5055,11 +4457,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     };
 
-    /// <summary>Saves the stats the hero profile shows (Strength, Dexterity, Intelligence, Vitality, Armor, Damage, Toughness, Recovery).</summary>
     public void SaveStats()
     {
-        // The profile shows these as the character sheet does: totals, not just the item bonuses,
-        // and the sheet's own Damage / Toughness / Recovery (see CharacterSheet).
         var sheet = CharacterSheet.For(this);
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var serialized = string.Join(";",
@@ -5154,12 +4553,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 if (bonusSet.Claimed) continue;
             }
 
-            //if (!BonusSetsList.CollectionEditions.ContainsKey(bonusSet.SetId)) continue;
-
             if (bonusSet.SetId == 6 && World.Game.IsHardcore) continue;
-
-            //if (!(bonusSet.Claimed || bonusSet.ClaimedHardcore))
-            //	BonusSetsList.CollectionEditions[bonusSet.SetId].ClaimOnce(this);
 
             if (World.Game.IsHardcore)
             {
@@ -5171,9 +4565,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 bonusSet.ClaimedToon = Toon.DbToon;
             }
 
-            //BonusSetsList.CollectionEditions[bonusSet.SetId].Claim(this);
             session.Update(bonusSet);
-            //this.InGameClient.SendMessage(new BroadcastTextMessage() { Field0 = "You have been granted with gifts from bonus pack!" });
         }
     }
 
@@ -5183,7 +4575,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             .SessionQueryWhere<DBHireling>(dbh => dbh.DBToon.Id == Toon.PersistentID && dbh.Class == type).ToList();
         if (query.Count == 0)
         {
-            //returns empty data
             var emptyHireling = new HirelingInfo
             {
                 HirelingIndex = type,
@@ -5245,11 +4636,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         Logger.Trace("Learning recipe #{0}, Artisan type: {1}", recipe, artisan);
 
-        /*var query = this.World.Game.GameDBSession.SessionQuerySingle<DBCraft>(
-            dbi =>
-            dbi.DBGameAccount.Id == this.Toon.GameAccount.PersistentID &&
-            dbi.Artisan == artisan &&
-            dbi.isHardcore == this.World.Game.IsHardcore);*/
         switch (artisan)
         {
             case ArtisanType.Blacksmith:
@@ -5318,7 +4704,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             _artisanTrainHelpers[ArtisanType.Mystic] = new ArtisanTrainHelper(_mysticData, ArtisanType.Mystic);
         }
 
-
         var blacksmith = D3.ItemCrafting.CrafterData.CreateBuilder()
             .SetLevel(InGameClient.Game.CurrentAct == 3000
                 ? BlacksmithUnlocked == false && _blacksmithData.Level < 1 ? 1 : _blacksmithData.Level
@@ -5345,7 +4730,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var transmog = D3.ItemCrafting.CrafterSavedData.CreateBuilder()
             .SetTransmogData(D3.GameBalance.BitPackedGbidArray.CreateBuilder()
                 .SetBitfield(ByteString.CopyFrom(_mysticData.LearnedRecipes)))
-            //.AddRangeUnlockedTransmogs(this.UnserializeBytes(mystic_data.LearnedRecipes))
             .Build();
         _learnedTransmogs = UnserializeBytes(_mysticData.LearnedRecipes);
 
@@ -5368,7 +4752,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void LoadCurrencyData()
     {
-        // var bloodShards = Toon.GameAccount.BloodShards; // Removed by @iamdroppy @ 12/02/2023
         Inventory.UpdateCurrencies();
         KanaiCube.LoadPowers(this);
     }
@@ -5419,13 +4802,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
     }
 
-    //*/
     public void LoadStashIconsData()
     {
         var dbGAcc = Toon.GameAccount.DBGameAccount;
         if (dbGAcc.StashIcons == null) return;
 
-        //this.InGameClient.SendMessage(new StashIconStateMessage() { StashIcons = dbGAcc.StashIcons });
     }
 
     public void NotifyMaintenance()
@@ -5434,20 +4815,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             GameServer.ClientSystem.GameServer.MaintenanceTime > (int)DateTime.Now.ToUnixTime())
             InGameClient.SendMessage(new LogoutTickTimeMessage()
             {
-                Field0 = false, // true - logout with party?
-                Ticks = 0, // delay 1, make this equal to 0 for instant logout
-                Field2 = 10000, // delay 2
+                Field0 = false,
+                Ticks = 0,
+                Field2 = 10000,
                 Field3 = (GameServer.ClientSystem.GameServer.MaintenanceTime - (int)DateTime.Now.ToUnixTime()) *
-                         60 //maintenance counter
+                         60
             });
     }
 
     public void LoadShownTutorials()
     {
-        // var tutorials = new List<byte>();
-        // tutorials.Add(64);
-        // for (var i = 0; i < 15; i++)
-        //     tutorials.Add(0);
         var seenTutorials = Toon.GameAccount.DBGameAccount.SeenTutorials;
 
         var state = D3.GameMessage.TutorialState.CreateBuilder()
@@ -5456,7 +4833,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         InGameClient.SendMessage(new GenericBlobMessage(Opcodes.TutorialStateMessage) { Data = state.ToByteArray() });
     }
 
-    /// <summary>Playing the Challenge Rift's preset hero: its gear, level and kills earn the account no achievements.</summary>
     public bool PlaysChallengeHero => Toon.DbToon.ChallengeHero;
 
     private readonly List<ulong> _unlockedAchievements = new();
@@ -5724,12 +5100,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes.BroadcastChangedIfRevealed();
     }
 
-    private const int ChannelAnimationTag = 0x68500; // the identify powers' animation; heroes' "recall_channel"
+    private const int ChannelAnimationTag = 0x68500;
 
-    /// <summary>
-    /// Plays the hero's channel animation (the one town portal uses) for a cast the client doesn't start itself, such
-    /// as identifying an item.
-    /// </summary>
     public void PlayChannelAnimation(int durationTicks)
     {
         if (AnimationSet != null && AnimationSet.Animations.TryGetValue(ChannelAnimationTag, out var animation))
@@ -5816,7 +5188,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
             var scene = scenes[0];
 
-            if (scenes.Count == 2) // What if it's a subscene?
+            if (scenes.Count == 2)
                 if (scenes[1].ParentChunkID != 0xFFFFFFFF)
                     scene = scenes[1];
 
@@ -5828,7 +5200,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     #region experience handling
 
-    //Max((Resource_Max + ((Level#NONE - 1) * Resource_Factor_Level) + Resource_Max_Bonus) * (Resource_Max_Percent_Bonus + 1), 0)
     private float GetMaxResource(int resourceId)
     {
         if (resourceId == 2) return 0;
@@ -5841,23 +5212,19 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public static readonly List<long> LevelBorders = new()
     {
-        0, 280, 2700, 4500, 6600, 9000, 11700, 14000, 16500, 19200, 22100, /* Level 0-10 */
-        25200, 28500, 32000, 35700, 39600, 43700, 48000, 52500, 57200, 62100, /* Level 11-20 */
-        67200, 72500, 78000, 83700, 89600, 95700, 102000, 108500, 115200, 122100, /* Level 21-30 */
-        150000, 157500, 180000, 203500, 228000, 273000, 320000, 369000, 420000, 473000, /* Level 31-40 */
-        528000, 585000, 644000, 705000, 768000, 833000, 900000, 1453500, 2080000, 3180000, /* Level 41-50 */
+        0, 280, 2700, 4500, 6600, 9000, 11700, 14000, 16500, 19200, 22100,
+        25200, 28500, 32000, 35700, 39600, 43700, 48000, 52500, 57200, 62100,
+        67200, 72500, 78000, 83700, 89600, 95700, 102000, 108500, 115200, 122100,
+        150000, 157500, 180000, 203500, 228000, 273000, 320000, 369000, 420000, 473000,
+        528000, 585000, 644000, 705000, 768000, 833000, 900000, 1453500, 2080000, 3180000,
         4050000, 5005000, 6048000, 7980000, 10092000, 12390000, 14880000, 17019000, 20150000,
-        24586000, /* Level 51-60 */
+        24586000,
         27000000, 29400000, 31900000, 39100000, 46800000, 55000000, 63700000, 72900000, 82600000,
-        100000000 /* Level 61-70 */
+        100000000
     };
 
     public static readonly List<long> ParagonLevelBorders = new()
     {
-        //7200000,8640000,10800000,11520000,12960000,14400000,15840000,17280000,18720000,20160000,21600000,23040000,24480000,25920000,27360000,
-        //28800000,30240000,31680000,33120000,34560000,36000000,37440000,38880000,40320,41760000,43200000,41760000,43200000,44640000,46080000,
-        //47520000,48960000,50400000,51840000,53280000,54720000,56160000,57600000,59040000,60480000,61920000,63360000,64800000,66240000,67680000,
-        //69120000,70560000,72000000,73440000,76320000,77760000,79200000,80640000,82080000,83520000,84960000,86400000,87840000
     };
 
     public static void GeneratePLB()
@@ -5958,17 +5325,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             ParagonLevelBorders.Add(previousExp);
         }
     }
-    //public static List<long> ParagonLevelBorders = ((GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.GameBalance][252616].Data).Experience.Select(row => row.DeltaXP).ToList();
 
     public static int[] LevelUpEffects =
     {
-        85186, 85186, 85186, 85186, 85186, 85190, 85190, 85190, 85190, 85190, /* Level 1-10 */
-        85187, 85187, 85187, 85187, 85187, 85187, 85187, 85187, 85187, 85187, /* Level 11-20 */
-        85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, /* Level 21-30 */
-        85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, /* Level 31-40 */
-        85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, /* Level 41-50 */
-        85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194, /* Level 51-60 */
-        85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194 /* Level 61-70 */
+        85186, 85186, 85186, 85186, 85186, 85190, 85190, 85190, 85190, 85190,
+        85187, 85187, 85187, 85187, 85187, 85187, 85187, 85187, 85187, 85187,
+        85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192,
+        85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192,
+        85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192, 85192,
+        85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194,
+        85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194, 85194
     };
 
     public void AddRestExperience()
@@ -5987,7 +5353,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private object _XPlock = new();
 
-    // The client receives two 32-bit words. A single Paragon level can take more than 2^32 XP.
     private void SetParagonExperience(long remaining)
     {
         ExperienceNext = remaining;
@@ -6048,10 +5413,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Level++;
                 Attributes[GameAttributes.Level]++;
                 Toon.LevelUp();
-                if (World.Game.MonsterLevel + 1 == Attributes[GameAttributes.Level]) //if this is suitable level to update
+                if (World.Game.MonsterLevel + 1 == Attributes[GameAttributes.Level])
                     World.Game.UpdateLevel(Attributes[GameAttributes.Level]);
 
-                // Everyone in the game, so party portraits show the new level too.
                 foreach (var plr in World.Game.Players.Values)
                     plr.InGameClient?.SendMessage(new PlayerLevel()
                     {
@@ -6059,8 +5423,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         Level = Level
                     });
 
-
-                //Test Update Monster Level
                 if (PlayerIndex == 0)
                 {
                     InGameClient.Game.InitialMonsterLevel = Level;
@@ -6070,66 +5432,61 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         {
                             GameSyncedFlags = InGameClient.Game.IsSeasoned ? InGameClient.Game.IsHardcore ? 3 : 2 :
                                 InGameClient.Game.IsHardcore ? 1 : 0,
-                            Act = Math.Min(InGameClient.Game.CurrentAct, 3000), //act id
-                            InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-                            RandomWeatherSeed = InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-                            OpenWorldMode = InGameClient.Game.Modes.Mode, //OpenWorldMode
-                            OpenWorldModeAct = InGameClient.Game.Modes.Act, //OpenWorldModeAct
-                            OpenWorldModeParam = InGameClient.Game.Modes.Param, //OpenWorldModeParam
-                            OpenWorldTransitionTime = InGameClient.Game.Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
-                            OpenWorldDefaultAct = 100, //OpenWorldDefaultAct
-                            OpenWorldBonusAct = -1, //OpenWorldBonusAct
-                            RiftOpen = 1, //RiftOpen
+                            Act = Math.Min(InGameClient.Game.CurrentAct, 3000),
+                            InitialMonsterLevel = InGameClient.Game.InitialMonsterLevel,
+                            RandomWeatherSeed = InGameClient.Game.WeatherSeed,
+                            OpenWorldMode = InGameClient.Game.Modes.Mode,
+                            OpenWorldModeAct = InGameClient.Game.Modes.Act,
+                            OpenWorldModeParam = InGameClient.Game.Modes.Param,
+                            OpenWorldTransitionTime = InGameClient.Game.Modes.TransitionTick ?? 0,
+                            OpenWorldDefaultAct = 100,
+                            OpenWorldBonusAct = -1,
+                            RiftOpen = 1,
                             LootRunOpen =
                                 InGameClient.Game.GameMode == Game.Mode.ChallengeRift
                                     ? 0
-                                    : -1, //LootRunOpen //0 - Великий Портал
-                            OpenLootRunLevel = 1, //OpenLootRunLevel
-                            LootRunBossDead = 0, //LootRunBossDead
-                            HunterPlayerIdx = 0, //HunterPlayerIdx
-                            LootRunBossActive = -1, //LootRunBossActive
-                            TieredLootRunFailed = -1, //TieredLootRunFailed
-                            LootRunChallengeCompleted = -1, //LootRunChallengeCompleted
-                            SetDungeonActive = -1, //SetDungeonActive
-                            Pregame = 0, //Pregame
-                            PregameEnd = 0, //PregameEnd
-                            RoundStart = 0, //RoundStart
-                            RoundEnd = 0, //RoundEnd
-                            PVPGameOver = 0x0, //PVPGameOver
+                                    : -1,
+                            OpenLootRunLevel = 1,
+                            LootRunBossDead = 0,
+                            HunterPlayerIdx = 0,
+                            LootRunBossActive = -1,
+                            TieredLootRunFailed = -1,
+                            LootRunChallengeCompleted = -1,
+                            SetDungeonActive = -1,
+                            Pregame = 0,
+                            PregameEnd = 0,
+                            RoundStart = 0,
+                            RoundEnd = 0,
+                            PVPGameOver = 0x0,
                             field_v273 = 0x0,
-                            TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-                            TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-                            PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
+                            TeamWins = new[] { 0x0, 0x0 },
+                            TeamScore = new[] { 0x0, 0x0 },
+                            PVPGameResult = new[] { 0x0, 0x0 },
                             PartyGuideHeroId = InGameClient.Game.Votes.GuideHeroId,
                             TiredRiftPaticipatingHeroID =
-                                new long[] { 0x0, 0x0, 0x0, 0x0 } //TiredRiftPaticipatingHeroID
+                                new long[] { 0x0, 0x0, 0x0, 0x0 }
                         }
                     });
                 }
 
-                Conversations.StartConversation(0x0002A777); //LevelUp Conversation
+                Conversations.StartConversation(0x0002A777);
 
-                // At the cap, join the account's existing Paragon progress and carry any surplus XP.
                 remaining += Level == Program.MAX_LEVEL ? Toon.ParagonExperienceNext : LevelBorders[Level];
                 if (Level < Program.MAX_LEVEL && remaining > 0)
                     Toon.ExperienceNext = remaining;
 
-                // 4 main attributes are incremented according to class
                 Attributes[GameAttributes.Strength] = Strength;
                 Attributes[GameAttributes.Intelligence] = Intelligence;
                 Attributes[GameAttributes.Vitality] = Vitality;
                 Attributes[GameAttributes.Dexterity] = Dexterity;
 
-                // On level up, health is set to max
                 Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
 
-                // force GameAttributeMap to re-calc resources for the active resource types
                 Attributes[GameAttributes.Resource_Max, Attributes[GameAttributes.Resource_Type_Primary] - 1] =
                     Attributes[GameAttributes.Resource_Max, Attributes[GameAttributes.Resource_Type_Primary] - 1];
                 Attributes[GameAttributes.Resource_Max, Attributes[GameAttributes.Resource_Type_Secondary] - 1] =
                     Attributes[GameAttributes.Resource_Max, Attributes[GameAttributes.Resource_Type_Secondary] - 1];
 
-                // set resources to max as well
                 Attributes[GameAttributes.Resource_Cur, Attributes[GameAttributes.Resource_Type_Primary] - 1] =
                     Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Primary] - 1];
                 Attributes[GameAttributes.Resource_Cur, Attributes[GameAttributes.Resource_Type_Secondary] - 1] =
@@ -6141,8 +5498,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 SaveStats();
 
                 PlayEffect(Effect.LevelUp, null, false);
-                World.PowerManager.RunPower(this, 85954); //g_LevelUp.pow 85954
-
+                World.PowerManager.RunPower(this, 85954);
 
                 switch (Level)
                 {
@@ -6197,7 +5553,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Attributes.BroadcastChangedIfRevealed();
             Toon.GameAccount.NotifyUpdate();
 
-            //this.Attributes.SendMessage(this.InGameClient, this.DynamicID); kills the player atm
         }
     }
 
@@ -6223,23 +5578,21 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             Effect = Effect.HealthOrbPickup
                         });
 
-                    //every summon and mercenary owned by you must broadcast their green text to you /H_DANILO
                     player.AddPercentageHP((int)item.Attributes[GameAttributes.Health_Globe_Bonus_Health]);
                     if (AltarOfRites.Has(player, AltarOfRites.GlobeShield))
                         player.World.BuffManager.AddBuff(player, player, new PowerSystem.Implementations.AltarGlobeShieldBuff());
-                    //passive abilities
-                    if (player.SkillSet.HasPassive(208478)) //wizard PowerHungry
+                    if (player.SkillSet.HasPassive(208478))
                         player.World.BuffManager.AddBuff(this, this, new HungryBuff());
-                    if (player.SkillSet.HasPassive(208594)) //wd GruesomeFeast
+                    if (player.SkillSet.HasPassive(208594))
                     {
                         player.GeneratePrimaryResource(player.Attributes[GameAttributes.Resource_Max_Total,
                             (int)player.Toon.HeroTable.PrimaryResource + 1] * 0.1f);
                         player.World.BuffManager.AddBuff(player, player, new GruesomeFeastIntBuff());
                     }
 
-                    if (player.SkillSet.HasPassive(205205)) //barbarian PoundOfFlesh
+                    if (player.SkillSet.HasPassive(205205))
                         player.AddPercentageHP((int)(item.Attributes[GameAttributes.Health_Globe_Bonus_Health] * 0.5f));
-                    if (player.SkillSet.HasPassive(155714)) //dh Vengeance
+                    if (player.SkillSet.HasPassive(155714))
                     {
                         player.GeneratePrimaryResource(20f);
                         player.GenerateSecondaryResource(2f);
@@ -6325,19 +5678,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
             else if (item.ItemDefinition.Name == "Crafting_Looted_Reagent_01")
             {
-                /*
-                this.InGameClient.SendMessage(new FloatingAmountMessage()
-                {
-                    Place = new WorldPlace()
-                    {
-                        Position = this.Position,
-                        WorldID = this.World.DynamicID(this),
-                    },
-
-                    Amount = item.Attributes[GameAttribute.ItemStackQuantityLo],
-                    Type = (FloatingAmountMessage.FloatType)22,
-                });
-                //*/
                 Toon.GameAccount.CraftItem4++;
                 Inventory.UpdateCurrencies();
                 item.Destroy();
@@ -6355,23 +5695,21 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             Effect = Effect.HealthOrbPickup
                         });
 
-                    //every summon and mercenary owned by you must broadcast their green text to you /H_DANILO
                     player.AddPercentageHP((int)item.Attributes[GameAttributes.Health_Globe_Bonus_Health]);
                     if (AltarOfRites.Has(player, AltarOfRites.GlobeShield))
                         player.World.BuffManager.AddBuff(player, player, new PowerSystem.Implementations.AltarGlobeShieldBuff());
-                    //passive abilities
-                    if (player.SkillSet.HasPassive(208478)) //wizard PowerHungry
+                    if (player.SkillSet.HasPassive(208478))
                         player.World.BuffManager.AddBuff(this, this, new HungryBuff());
-                    if (player.SkillSet.HasPassive(208594)) //wd GruesomeFeast
+                    if (player.SkillSet.HasPassive(208594))
                     {
                         player.GeneratePrimaryResource(player.Attributes[GameAttributes.Resource_Max_Total,
                             (int)player.Toon.HeroTable.PrimaryResource + 1] * 0.1f);
                         player.World.BuffManager.AddBuff(player, player, new GruesomeFeastIntBuff());
                     }
 
-                    if (player.SkillSet.HasPassive(205205)) //barbarian PoundOfFlesh
+                    if (player.SkillSet.HasPassive(205205))
                         player.AddPercentageHP((int)(item.Attributes[GameAttributes.Health_Globe_Bonus_Health] * 0.5f));
-                    if (player.SkillSet.HasPassive(155714)) //dh Vengeance
+                    if (player.SkillSet.HasPassive(155714))
                     {
                         player.GeneratePrimaryResource(20f);
                         player.GenerateSecondaryResource(2f);
@@ -6427,15 +5765,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Inventory.PickUp(item);
             }
 
-        //
         foreach (var skill in SkillSet.ActiveSkills)
             if (skill.snoSkill == 460757 && skill.snoRune == 3)
             {
-                //Play Aura - 472217
-                //this.PlayEffectGroup(472217);
                 var Fleshes =
                     GetActorsInRange<NecromancerFlesh>(15f + Attributes[GameAttributes.Gold_PickUp_Radius] *
-                        0.5f); //454066
+                        0.5f);
                 foreach (var flesh in Fleshes)
                 {
                     InGameClient.SendMessage(new EffectGroupACDToACDMessage()
@@ -6454,7 +5789,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public Actor SpawnNephalemBoss(World world) => SpawnNephalemBoss(world, Position);
 
-    /// <summary>A rift guardian at the given spot of the rift world.</summary>
     public static Actor SpawnNephalemBoss(World world, Vector3D position)
     {
         var boss = world.SpawnMonster(ActorSnoExtensions.NephalemPortalBosses.PickRandom(), position);
@@ -6473,7 +5807,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     WeatherIntensityOverrideEnd = 0
                 }
             });
-
 
         return boss;
     }
@@ -6512,7 +5845,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             if (SkillSet.HasPassive(205217))
                                 quantity += 0.01f * Attributes[GameAttributes.Health_Globe_Bonus_Health];
 
-                        if (guidingLight) //Monk -> Guiding Light
+                        if (guidingLight)
                         {
                             var missingHP =
                                 (Attributes[GameAttributes.Hitpoints_Max_Total] - Attributes[GameAttributes.Hitpoints_Cur]) /
@@ -6552,7 +5885,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    //only for WD passive
     public void RestoreMana(float quantity, int secs)
     {
         Attributes[GameAttributes.Resource_Regen_Per_Second, 0] += quantity / secs;
@@ -6596,15 +5928,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (Toon.Class == ToonClass.Crusader)
         {
             _wrathSpent += (int)amount;
-            if (!tick && SkillSet.HasPassive(310775)) //Wrathful passive
+            if (!tick && SkillSet.HasPassive(310775))
                 AddHP(_wrathSpent * 15f * Attributes[GameAttributes.Level]);
 
-            //Laws of Hope -> Faith's reward
             if (!tick && World.BuffManager.HasBuff<CrusaderLawsOfHope.LawsShieldBuff>(this))
                 if (World.BuffManager.GetFirstBuff<CrusaderLawsOfHope.LawsShieldBuff>(this).HealPerWrath)
                     AddHP(_wrathSpent * 15f * Attributes[GameAttributes.Level]);
 
-            if (_wrathSpent >= 20) //Akarat Champion -> Fire Starter
+            if (_wrathSpent >= 20)
                 if (!tick && World.BuffManager.HasBuff<CrusaderAkaratChampion.AkaratBuff>(this))
                     World.BuffManager.GetFirstBuff<CrusaderAkaratChampion.AkaratBuff>(this).wrathBlast = true;
         }
@@ -6621,35 +5952,35 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (Toon.Class == ToonClass.Barbarian)
         {
-            if (SkillSet.HasPassive(105217) && !tick) //Bloodthirst (Burb)
+            if (SkillSet.HasPassive(105217) && !tick)
                 AddHP(amount * 1.93f * Attributes[GameAttributes.Level]);
 
             if (!tick && World.BuffManager.HasBuff<IgnorePain.IgnorePainBuff>(this))
-                if (Attributes[GameAttributes.Rune_E, 79528] > 0) //IgnorePain
+                if (Attributes[GameAttributes.Rune_E, 79528] > 0)
                     AddHP(amount * 13.76f * Attributes[GameAttributes.Level]);
         }
 
         if (Toon.Class == ToonClass.Wizard)
-            if (World.BuffManager.HasBuff<HungryBuff>(this)) //Power Hungry
+            if (World.BuffManager.HasBuff<HungryBuff>(this))
             {
                 amount = 0f;
                 World.BuffManager.RemoveStackFromBuff(this, World.BuffManager.GetFirstBuff<HungryBuff>(this));
             }
 
         if (Toon.Class == ToonClass.Monk)
-            if (SkillSet.HasPassive(209250)) //Transcendence (Monk)
+            if (SkillSet.HasPassive(209250))
                 AddHP(amount * (50f + Attributes[GameAttributes.Health_Globe_Bonus_Health] * 0.004f));
 
-        if (SkillSet.HasPassive(208628)) //PierceTheVeil (WD)
+        if (SkillSet.HasPassive(208628))
             amount *= 1.3f;
-        if (SkillSet.HasPassive(208568)) //BloodRitual (WD)
+        if (SkillSet.HasPassive(208568))
         {
             amount *= 0.9f;
             AddHP(amount * -0.1f);
         }
 
         if (SkillSet.HasPassive(205398) && Attributes[GameAttributes.Hitpoints_Cur] <
-            Attributes[GameAttributes.Hitpoints_Max_Total] * 0.35f) //Relentless (Barbarian)
+            Attributes[GameAttributes.Hitpoints_Max_Total] * 0.35f)
             amount *= 0.25f;
         SetDungeonRun.OnSpend(this, amount);
         ModifyResourceAttribute(PrimaryResourceID, -amount);
@@ -6667,7 +5998,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Attributes[GameAttributes.Resource_Cost_Reduction_Percent_Total, (int)Toon.HeroTable.SecondaryResource]),
             0);
 
-        if (SkillSet.HasPassive(155722)) //dh - Perfectionist
+        if (SkillSet.HasPassive(155722))
             amount *= 0.9f;
 
         if (Toon.Class == ToonClass.DemonHunter)
@@ -6700,7 +6031,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Attributes.BroadcastChangedIfRevealed();
     }
-
 
     private int _fullFuryFirstTick = 0;
     private int _ArmorFirstTick = 0;
@@ -6737,7 +6067,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 GrantAchievement(74987243307588);
         }
 
-        // 1 tick = 1/60s, so multiply ticks in seconds against resource regen per-second to get the amount to update
         var tickSeconds = 1f / 60f * (InGameClient.Game.TickCounter - _lastResourceUpdateTick);
         _lastResourceUpdateTick = InGameClient.Game.TickCounter;
 
@@ -6748,13 +6077,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             tickSeconds * Attributes[GameAttributes.Resource_Regen_Total,
                 Attributes[GameAttributes.Resource_Type_Secondary] - 1], 0));
 
-        var totalHPregen = //(this.Attributes[GameAttribute.Hitpoints_Regen_Per_Second] +
-            Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] //)
+        var totalHPregen =
+            Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus]
             * (1 + Attributes[GameAttributes.Hitpoints_Regen_Bonus_Percent]);
         if (!Dead && !World.Game.PvP) AddHP(Math.Max(tickSeconds * totalHPregen, 0));
 
         if (Toon.Class == ToonClass.Barbarian)
-            if (SkillSet.HasPassive(205300)) //barbarian fury
+            if (SkillSet.HasPassive(205300))
                 GeneratePrimaryResource(tickSeconds * 1.80f);
             else
                 UsePrimaryResource(tickSeconds * 0.90f, true);
@@ -6764,24 +6093,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     #region lore
 
-    /// <summary>
-    /// Checks if player has lore
-    /// </summary>
-    /// <param name="loreSNOId"></param>
-    /// <returns></returns>
     public bool HasLore(int loreSNOId)
     {
         return LearnedLore.m_snoLoreLearned.Contains(loreSNOId);
     }
 
-    /// <summary>
-    /// Plays lore to player
-    /// </summary>
-    /// <param name="loreSNOId"></param>
-    /// <param name="immediately">if false, lore will have new lore button</param>
     public void PlayLore(int loreSNOId, bool immediately)
     {
-        // play lore to player
         InGameClient.SendMessage(new LoreMessage
         {
             LoreSNOId = loreSNOId
@@ -6796,16 +6114,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    /// <summary>
-    /// Adds lore to player's state
-    /// </summary>
-    /// <param name="loreSNOId"></param>
     public void AddLore(int loreSNOId)
     {
         if (LearnedLore.Count < LearnedLore.m_snoLoreLearned.Length)
         {
             LearnedLore.m_snoLoreLearned[LearnedLore.Count] = loreSNOId;
-            LearnedLore.Count++; // Count
+            LearnedLore.Count++;
             UpdateHeroState();
             Logger.Trace("Learning lore #{0}", loreSNOId);
             var dbToon = Toon.DbToon;
@@ -6836,11 +6150,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void AddFollower(Actor source)
     {
-        //Rangged Power - 30599
         if (source == null) return;
 
-        // The follower goes where the hero goes: the quest range of the marker it was made from would hide it
-        // again at the next quest step.
         var minion = new Minion(World, source.SNO, this, source.Tags?.Without(MarkerKeys.QuestRange), true);
         minion.SetBrain(new MinionBrain(minion));
         minion.Brain.DeActivate();
@@ -6856,7 +6167,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         minion.Attributes[GameAttributes.Pet_Owner] = PlayerIndex + 1;
         minion.Attributes[GameAttributes.Pet_Type] = 25;
 
-        //*/
         minion.Attributes[GameAttributes.Effect_Owner_ANN] = (int)DynamicID(this);
         minion.EnterWorld(minion.Position);
         (minion as Minion).Brain.Activate();
@@ -6867,7 +6177,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         minion.Hidden = false;
         minion.SetVisible(true);
 
-        if (minion.SNO is ActorSno._leah or ActorSno._leah_adriacellar) // Act I Leah, in town and in Adria's cellar
+        if (minion.SNO is ActorSno._leah or ActorSno._leah_adriacellar)
         {
             (minion.Brain as MinionBrain).PresetPowers.Clear();
             (minion.Brain as MinionBrain).AddPresetPower(30599);

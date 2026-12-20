@@ -17,10 +17,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 
 		public Vector2D() { }
 
-		/// <summary>
-		/// Reads Vector2D from given MPQFileStream.
-		/// </summary>
-		/// <param name="stream">The MPQFileStream to read from.</param>
 		public Vector2D(Stream stream)
 		{
 			X = stream.ReadValueS32();
@@ -33,20 +29,12 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			Y = y;
 		}
 
-		/// <summary>
-		/// Parses Vector2D from given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to parse from.</param>
 		public void Parse(GameBitBuffer buffer)
 		{
 			X = buffer.ReadInt(32);
 			Y = buffer.ReadInt(32);
 		}
 
-		/// <summary>
-		/// Encodes Vector2D to given GameBitBuffer.
-		/// </summary>		
-		/// <param name="buffer">The GameBitBuffer to write.</param>
 		public void Encode(GameBitBuffer buffer)
 		{
 			buffer.WriteInt(32, X);

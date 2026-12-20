@@ -7,10 +7,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 {
 	public class TargetList
 	{
-		// list of actors that are the primary targets
 		public List<Actor> Actors { get; set; }
 
-		// list of extra actors that are near the targets, i.e. destructables like barrels, tombstones etc.
 		public List<Actor> ExtraActors { get; private set; }
 
 		public TargetList()

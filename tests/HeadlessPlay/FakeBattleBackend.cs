@@ -4,11 +4,6 @@ using WatsonTcp;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Stands in for BattleBackend (the battle server's side of the game-server link) on a private port.
-/// The game server registers with it, and games are created by sending the same "diiiscg" message the
-/// battle server sends after matchmaking. Everything the game server reports back is recorded.
-/// </summary>
 public sealed class FakeBattleBackend
 {
     readonly WatsonTcpServer _server;

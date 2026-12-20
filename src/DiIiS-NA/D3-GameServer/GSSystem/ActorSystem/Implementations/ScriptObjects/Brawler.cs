@@ -20,20 +20,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 
 		protected override bool OnReveal(Player player)
 		{
-			return false; //disabled until fixed
-			/*
-			if (this.World.Game.CurrentAct != 3000 || this.World.WorldSNO.Id != 332336 || this.World.Game.IsHardcore || player.Level < 70 || this.World.Game.Players.Count > 1)
-				return false;
-
-			if (!base.OnReveal(player))
-				return false;
-
-			this.NotifyConversation(2);
-
-			return true;
-			//*/
+			return false;
 		}
-
 
 		public override void OnTargeted(Player player, TargetMessage message)
 		{

@@ -34,8 +34,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		public static readonly ConcurrentDictionary<int, ItemTable> AllowedUniqueItems = new();
 
-		// Each item's level in the game data: legendaries are scaled by overwriting ItemTable.ItemLevel with the level
-		// they're rolled at (see CreateLegendary).
 		private static readonly ConcurrentDictionary<int, int> DataLevels = new();
 
 		private static readonly ConcurrentDictionary<int, RecipeTable> Recipes = new();
@@ -72,8 +70,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		static ItemGenerator()
 		{
 			Player.GeneratePLB();
-			// Pre-parse GameBalance and Quest assets in parallel before sequential indexing so startup uses all cores
-			// while keeping insertion order and results deterministic.
 			Parallel.ForEach(MPQStorage.Data.Assets[SNOGroup.GameBalance].Values, asset => _ = asset.Data);
 			Logger.Info("Loading $[underline]$Recipes$[/]$...");
 			Logger.Info("Loading $[underline]$Items$[/]$...");
@@ -82,9 +78,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			AddCurrentLegendaries();
 			Logger.Info("Loading $[underline]$Paragons$[/]$...");
 			LoadParagonBonuses();
-			//LoadAffixes(); //just for checking values
-			//LoadPowers();
-			//LoadQuests();
 			Logger.Info("Loading $[underline]$Tutorials$[/]$...");
 			Tutorials = MPQStorage.Data.Assets[SNOGroup.Tutorial].Keys.OrderBy(i => i).ToList();
 			Logger.Info("Loading $[underline]$Bonuses$[/]$...");
@@ -96,16 +89,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			LoadLore();
 			Logger.Info("Loading $[underline]$Bounties$[/]$...");
 			LoadBounties();
-			//LoadConversations();
-			//if (Net.GS.Config.Instance.Enabled)
 
 			Logger.Info("Loading $[underline]$Worlds$[/]$...");
 			Scene.PreCacheMarkers();
 
 			SetAllowedTypes();
 			StringPool.Clear();
-			// Reclaim startup-only buffers/tables (CascStorage._files, Data._toc, StringPool, PreCacheMarkers temps)
-			// so Gen2/LOH settle to the actual live set right after boot.
 			System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
 			GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
 			System.Threading.Thread.CurrentThread.Name = "ItemGenerator";
@@ -135,7 +124,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							data.BountyData0.ActData = BountyData.ActT.A5;
 					}
 
-					//fixes for bugged bounties
 					if (data.BountyData0.Type != BountyData.BountyType.CompleteEvent && data.QuestSteps
 						    .SelectMany(s => s.StepObjectiveSets).SelectMany(s => s.StepObjectives).Any(o =>
 							    o.ObjectiveType == QuestStepObjectiveType.CompleteQuest))
@@ -185,19 +173,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 		}
 
-		/// <summary>
-		/// Gives base stats to the legendaries that drop (<see cref="DropWeight"/>) but aren't in DiIiS's own table of
-		/// them (<see cref="UniqueItems.UniqueItemStats"/>), which lacks many current ones. Armor comes from the base
-		/// item, as that table has it. The table's weapon damage doesn't follow from the base items, so a weapon takes
-		/// the stats of an older version of itself (the same actor and item type).
-		/// </summary>
 		private static void AddCurrentLegendaries()
 		{
 			int armor = 0, weapons = 0;
 			var noStats = new List<string>();
-			// Index items that already have UniqueItemStats by (SNOActor, ItemTypesGBID) once instead of scanning all items per weapon.
 			var statsByActorAndType = new Dictionary<(int SNOActor, int ItemTypesGBID), List<ItemTable>>();
-			// Candidates stay in item table order, as the full scan this replaces found them (the first match wins).
 			var tableOrder = new Dictionary<int, int>();
 			foreach (var d in Items.Values)
 				tableOrder[d.Hash] = tableOrder.Count;
@@ -262,7 +242,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static void LoadItems()
 		{
-			//Logger.Info("LoadItems()");
 			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.GameBalance].Values)
 			{
 				GameBalance data = asset.Data as GameBalance;
@@ -288,7 +267,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						if (name.EndsWith("_1xx", StringComparison.Ordinal))
 						{
 							ObsoleteItems.Add(itemDefinition.Hash);
-							//Logger.Debug("flagged as obsolete _1xx: {0}, {1}", itemDefinition.Name, itemDefinition.Hash);
 						}
 
 						bool isUnique = lower.Contains("unique", StringComparison.Ordinal);
@@ -296,30 +274,29 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						    !name.EndsWith("_104", StringComparison.Ordinal) && !name.EndsWith("_1xx", StringComparison.Ordinal))
 						{
 							ObsoleteItems.Add(itemDefinition.Hash);
-							//Logger.Debug("flagged as obsolete 1.0.3: {0}, {1}", itemDefinition.Name, itemDefinition.Hash);
 						}
 
 						if (
-							itemDefinition.SNOActor != 4812 //orb_norm_base_03
+							itemDefinition.SNOActor != 4812
 							&& !(lower.Contains("stone", StringComparison.Ordinal) &&
-							     !lower.Contains("spiritstone", StringComparison.Ordinal)) //StoneOfRecall
-							&& !lower.StartsWith("ph_", StringComparison.Ordinal) //Kadala items
-							&& !(lower.Contains("talisman", StringComparison.Ordinal) && !lower.StartsWith("necromancertalisman", StringComparison.Ordinal)) //TalismanUnlock, art tests; not the Necromancer's phylactery bases
-							&& !lower.Contains("console", StringComparison.Ordinal) //bugged console items
-							&& !lower.Contains("scroll", StringComparison.Ordinal) //any kind of scrolls
-							&& !lower.Contains("powerpotion", StringComparison.Ordinal) //PowerPotion
-							&& !lower.Contains("cow", StringComparison.Ordinal) //StaffOfCow
-							&& !lower.Contains("wings", StringComparison.Ordinal) //AngelWings
-							&& !lower.Contains("wodflag", StringComparison.Ordinal) //WoDFlag
-							&& !lower.Contains("ptr", StringComparison.Ordinal) //WoDFlag
-							&& !lower.Contains("crafting", StringComparison.Ordinal) //recipes and reagents
-							&& !lower.Contains("nephalemcube", StringComparison.Ordinal) //NephalemCube
-							&& !lower.Contains("oftheancients", StringComparison.Ordinal) //BladeoftheAncients
-							&& !lower.Contains("giyuasfang", StringComparison.Ordinal) //Set_001_GiyuasFang
-							&& !lower.Contains("thortest", StringComparison.Ordinal) //ThorTest items
-							&& !lower.Contains("promo", StringComparison.Ordinal) //Promo items
-							&& !lower.Contains("shadowclone", StringComparison.Ordinal) //shadowClone OP weapon
-							&& !(isUnique && CraftOnlyItems.Contains(itemDefinition.Hash)) //crafted
+							     !lower.Contains("spiritstone", StringComparison.Ordinal))
+							&& !lower.StartsWith("ph_", StringComparison.Ordinal)
+							&& !(lower.Contains("talisman", StringComparison.Ordinal) && !lower.StartsWith("necromancertalisman", StringComparison.Ordinal))
+							&& !lower.Contains("console", StringComparison.Ordinal)
+							&& !lower.Contains("scroll", StringComparison.Ordinal)
+							&& !lower.Contains("powerpotion", StringComparison.Ordinal)
+							&& !lower.Contains("cow", StringComparison.Ordinal)
+							&& !lower.Contains("wings", StringComparison.Ordinal)
+							&& !lower.Contains("wodflag", StringComparison.Ordinal)
+							&& !lower.Contains("ptr", StringComparison.Ordinal)
+							&& !lower.Contains("crafting", StringComparison.Ordinal)
+							&& !lower.Contains("nephalemcube", StringComparison.Ordinal)
+							&& !lower.Contains("oftheancients", StringComparison.Ordinal)
+							&& !lower.Contains("giyuasfang", StringComparison.Ordinal)
+							&& !lower.Contains("thortest", StringComparison.Ordinal)
+							&& !lower.Contains("promo", StringComparison.Ordinal)
+							&& !lower.Contains("shadowclone", StringComparison.Ordinal)
+							&& !(isUnique && CraftOnlyItems.Contains(itemDefinition.Hash))
 							&& itemDefinition.ItemTypesGBID != HashBook
 							&& itemDefinition.ItemTypesGBID != HashTreasureBag
 							&& itemDefinition.ItemTypesGBID != HashJournal
@@ -344,7 +321,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 								}
 								else
 									AllowedItems.TryAdd(itemDefinition.Hash, itemDefinition);
-								//Logger.Debug("flagged as allowed item: {0}, {1}", itemDefinition.Name, itemDefinition.Hash);
 
 							}
 						}
@@ -426,7 +402,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static void LoadQuests()
 		{
-			//Logger.Info("LoadItems()");
 			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Quest].Values)
 			{
 				Quest data = asset.Data as Quest;
@@ -454,7 +429,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static void LoadRecipes()
 		{
-			// Pre-load referenced Recipe assets in parallel.
 			var recipeAssets = MPQStorage.Data.Assets[SNOGroup.Recipe];
 			var recipeToLoad = new List<Asset>();
 			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.GameBalance].Values)
@@ -488,7 +462,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					foreach (var gemBonusDefinition in data.SocketedEffects)
 					{
 						GemEffects.Add(gemBonusDefinition);
-						//Logger.Info("gemBonusDefinition: {0} {1} {2} {3}", gemBonusDefinition.Item, gemBonusDefinition.ItemType, gemBonusDefinition.Attribute[0].AttributeId, gemBonusDefinition.S0);
 					}
 				}
 			}
@@ -519,9 +492,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					foreach (var itemSetBonusDefinition in data.SetItemBonus)
 					{
 						ItemSetsEffects.Add(itemSetBonusDefinition);
-						/*Logger.Info("ItemSetsEffectDefinition: {0}, set {1}, {2} bonuses:", itemSetBonusDefinition.Name, itemSetBonusDefinition.Set, itemSetBonusDefinition.Count);
-						for (int i = 0; i < itemSetBonusDefinition.Count; i++)
-							Logger.Info("{0}, {1}", itemSetBonusDefinition.Attribute[i].AttributeId, itemSetBonusDefinition.Attribute[i].SNOParam);*/
 					}
 				}
 			}
@@ -529,8 +499,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static void LoadLore()
 		{
-			// Only actors referenced as an ItemTable.SNOActor can ever produce a Lore entry; scanning all ~19,177
-			// Actor assets eagerly parsed and pinned ~17,000+ unrelated actors in memory.
 			var firstItemByActor = new Dictionary<int, ItemTable>();
 			foreach (var kv in Items)
 			{
@@ -562,164 +530,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static void LoadPowers()
 		{
-			/*foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Actor].Values)
-			{
-				Mooege.Common.MPQ.FileFormats.Actor data = asset.Data as Mooege.Common.MPQ.FileFormats.Actor;
-				Logger.Info("---------------------------------------------------------");
-				Logger.Info("asset id: {0}", asset.SNOId);
-				Logger.Info("asset name: {0}", asset.Name);
-				Logger.Info("asset type: {0}", data.Type);
-				if (data.TagMap.ContainsKey(ActorKeys.GizmoGroup))
-					Logger.Info("asset group: {0}", (GizmoGroup)data.TagMap[ActorKeys.GizmoGroup]);
-				Logger.Info("MonsterSNO: {0}", data.MonsterSNO);
-				Logger.Info("I0: {0}, I1: {1}, I2: {2}, I3: {3}, I4: {4}", data.Int0, data.Int1, data.Int2, data.Int3, data.Int4);
-				Logger.Info("Type: {0}", data.Type);
-				foreach (var tag in data.TagMap)
-					Logger.Info("TagMap tag: {0}", tag.ToString());
-			}*/
-			/*foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Worlds].Values)
-			{
-				Mooege.Common.MPQ.FileFormats.World data = asset.Data as Mooege.Common.MPQ.FileFormats.World;
-				if (asset.Name.ToLower().StartsWith("x1_") && data.IsGenerated && !asset.Name.ToLower().Contains("_lr_"))
-				{
-					Logger.Info("World {0} - {1}", asset.SNOId, asset.Name);
-					foreach (var scene_asset in MPQStorage.Data.Assets[SNOGroup.LevelArea].Values)
-						if (scene_asset.Name.ToLower().Contains(asset.Name.ToLower()))
-							Logger.Info("LevelArea {0} - {1}", scene_asset.SNOId, scene_asset.Name);
-					foreach (var scene_asset in MPQStorage.Data.Assets[SNOGroup.Weather].Values)
-						if (scene_asset.Name.ToLower().Contains(asset.Name.ToLower()))
-							Logger.Info("Weather {0} - {1}", scene_asset.SNOId, scene_asset.Name);
-					foreach (var scene_asset in MPQStorage.Data.Assets[SNOGroup.Scene].Values)
-						if (scene_asset.Name.ToLower().StartsWith("x1_" + asset.Name.ToLower().Split("_")[1]))
-						{
-							if (LookupCommand.GetExitBits(scene_asset) == 0 && !scene_asset.Name.ToLower().Contains("filler")) continue;
-							//Logger.Info("Scene {0} - {1}", scene_asset.SNOId, scene_asset.Name);
-							int type = scene_asset.Name.Contains("Filler") ? 401 : (scene_asset.Name.Contains("Entrance") ? 200 : (scene_asset.Name.Contains("Exit") ? 300 : 100));
-							Logger.Info("INSERT INTO \"TileInfo\" VALUES ({0}, {1}, {2}, 100, 'True','True',0,0,0,'True',0,0,NULL); // {3}", LookupCommand.GetExitBits(scene_asset), type, scene_asset.SNOId, scene_asset.Name);
-						}
-					Logger.Info("----------------");
-				}
-				
-				//Logger.Info("INSERT OR IGNORE INTO \"TOC\" VALUES ('Worlds',{0},'{1}');", asset.SNOId, asset.Name);
-				/*Logger.Info("---------------------------------------------------------");
-				Logger.Info("asset id: {0}", asset.SNOId);
-				Logger.Info("asset name: {0}", asset.Name);
-				Logger.Info("Int1: {0}, Int2: {1}", data.Int1, data.Int2);
-				Logger.Info("Int4: {0}, Int5: {1}", data.Int4, data.Int5);
-				Logger.Info("IsGenerated: {0}", data.IsGenerated);*/
-			//}
-			/*foreach (var asset in MPQStorage.Data.Assets[SNOGroup.QuestRange].Values)
-			{
-				Mooege.Common.MPQ.FileFormats.QuestRange data = asset.Data as Mooege.Common.MPQ.FileFormats.QuestRange;
-				Logger.Info("---------------------------------------------------------");
-				Logger.Info("asset id: {0}", asset.SNOId);
-				Logger.Info("asset name: {0}", asset.Name);
-				Logger.Info("I0: {0}", data.I0);
-				foreach (var range in data.Entries)
-				{
-					Logger.Info("---Entry---");
-					Logger.Info("Start: quest {0}, step: {1}", range.Start.SNOQuest, range.Start.StepID);
-					Logger.Info("End: quest {0}, step: {1}", range.End.SNOQuest, range.End.StepID);
-				}
-			}*/
-			/*foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Act].Values)
-			{
-				Mooege.Common.MPQ.FileFormats.Act data = asset.Data as Mooege.Common.MPQ.FileFormats.Act;
-				Logger.Info("---------------------------------------------------------");
-				Logger.Info("asset id: {0}", asset.SNOId);
-				Logger.Info("asset name: {0}", asset.Name);
-				foreach (var waypoint in data.WayPointInfo)
-				{
-					Logger.Info("---Waypoint---");
-					Logger.Info("GameModeFlags: {0}", waypoint.GameModeFlags);
-					Logger.Info("World: {0}", waypoint.SNOWorld);
-					Logger.Info("LevelArea: {0}", waypoint.SNOLevelArea);
-					Logger.Info("I0: {0}", waypoint.I0);
-					Logger.Info("I1: {0}", waypoint.I1);
-					Logger.Info("I2: {0}", waypoint.I2);
-					Logger.Info("QuestRange: {0}", waypoint.SNOQuestRange);
-					Logger.Info("I3: {0}", waypoint.I3);
-					Logger.Info("V0: X {0}, Y {1}", waypoint.V0.X, waypoint.V0.Y);
-				}
-			}*/
-			/*foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Scene].Values)
-			{
-				Mooege.Common.MPQ.FileFormats.Scene data = asset.Data as Mooege.Common.MPQ.FileFormats.Scene;
-				Logger.Info("---------------------------------------------------------");
-				Logger.Info("asset id: {0}", asset.SNOId);
-				Logger.Info("asset name: {0}", asset.Name);
-				Logger.Info("squaresCount: X {0}, Y {1}, NavMesh {2}", data.NavMesh.SquaresCountX, data.NavMesh.SquaresCountY, data.NavMesh.NavMeshSquareCount);
-				Logger.Info("Int0: {0}, Int1: {1}", data.Int0, data.Int1);
-				Logger.Info("HasGeodata: {0}", data.NavMesh.HasGeodata);
-				Logger.Info("AABB Min: {0} {1} {2}", data.AABBBounds.Min.X, data.AABBBounds.Min.Y, data.AABBBounds.Min.Z);
-				Logger.Info("AABB Max: {0} {1} {2}", data.AABBBounds.Max.X, data.AABBBounds.Max.Y, data.AABBBounds.Max.Z);
-			}*/
-			/*foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Monster].Values)
-			{
-				Mooege.Common.MPQ.FileFormats.Monster data = asset.Data as Mooege.Common.MPQ.FileFormats.Monster;
-				Logger.Info("---------------------------------------------------------");
-				Logger.Info("asset name: {0}", asset.Name);
-				Logger.Info("ActorSNO: {0}", data.ActorSNO);
-				Logger.Info("I0: {0}, I1: {1}, I2: {2}, I3: {3}, I4: {4}, I5: {5}, I6: {6}, I7: {7}, I8: {8}, I9: {9}, I10: {10}, I11: {11}", data.I0, data.I1, data.I2, data.I3, data.I4, data.I5, data.I6, data.I7, data.I8, data.I9, data.I10, data.I11);
-				Logger.Info("Type: {0}", data.Type);
-				Logger.Info("MonsterDef: {0} - {1} - {2} - {3} - {4}", data.Monsterdef.F0, data.Monsterdef.F1, data.Monsterdef.F2, data.Monsterdef.F3, data.Monsterdef.I0);
-				foreach (var skill in data.SkillDeclarations)
-					Logger.Info("SkillDeclaration: {0} - {1}", skill.SNOPower, skill.I0);
-				foreach (var mskill in data.MonsterSkillDeclarations)
-					Logger.Info("MonsterSkillDeclaration: {0} - {1} - {2} - {3}", mskill.F0, mskill.F1, mskill.I0, mskill.F2);
-				foreach (var summon in data.SNOSummonActor)
-					Logger.Info("SNOSummonActor: {0}", summon);
-				foreach (var tag in data.TagMap)
-				Logger.Info("TagMap tag: {0}", tag.ToString());
-			for (int i = 0; i<138; i++)
-				Logger.Info("Float{0}: {1}", i, data.Floats[i]);
-			}*/
 			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Power].Values)
 			{
 				Power data = asset.Data as Power;
 				Logger.Info("{0} => array(\"name\" => \"{1}\", \"desc\" => \"{2}\"),", data.Header.SNOId, asset.Name,
 					data.LuaName);
-				/*Logger.Info("---------------------------------------------------------");
-				Logger.Info("asset name: {0}", asset.Name);
-				Logger.Info("SNOID: {0}", data.Header.SNOId);
-				Logger.Info("LuaName: {0}", data.LuaName);
-				Logger.Info("I0: {0}, I1: {1}, I3: {2}", data.I0, data.I1, data.i3);
-				Logger.Info("String1: {0}", data.Chararray2);
-				Logger.Info("SNOQuestMetaData: {0}", data.SNOQuestMetaData);
-				Logger.Info("CompiledScript: {0}", data.CompiledScript);
-				Logger.Info("Power Definition I0: {0}", data.Powerdef.I0);
-				foreach (var anim in data.Powerdef.PVPGeneralTagMap)
-					Logger.Info("PVPGeneralTagMap tag: {0}", anim.ToString());
-				foreach (var anim in data.Powerdef.GeneralTagMap)
-					Logger.Info("GeneralTagMap tag: {0}", anim.ToString());
-				foreach (var anim in data.Powerdef.ContactTagMap0)
-					Logger.Info("ContactTagMap0 tag: {0}", anim.ToString());
-				foreach (var anim in data.Powerdef.ContactTagMap1)
-					Logger.Info("ContactTagMap1 tag: {0}", anim.ToString());
-				foreach (var anim in data.Powerdef.ContactTagMap2)
-					Logger.Info("ContactTagMap2 tag: {0}", anim.ToString());
-				foreach (var anim in data.Powerdef.ContactTagMap3)
-					Logger.Info("ContactTagMap3 tag: {0}", anim.ToString());
-				Logger.Info("Power Scripts:");
-				foreach (var script in data.ScriptFormulaDetails)
-				{
-					Logger.Info("---------");
-					Logger.Info("Script CharArray1: {0}", script.CharArray1);
-					Logger.Info("Script CharArray2: {0}", script.CharArray2);
-					Logger.Info("Script I0: {0}", script.I0);
-					Logger.Info("Script I1: {0}", script.I1);
-				}*/
 			}
 
-			/*foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Tutorial].Values)
-			{
-				Mooege.Common.MPQ.FileFormats.Tutorial data = asset.Data as Mooege.Common.MPQ.FileFormats.Tutorial;
-				Logger.Info("---------------------------------------------------------");
-				Logger.Info("asset id: {0}", asset.SNOId);
-				Logger.Info("asset name: {0}", asset.Name);
-				Logger.Info("Int0: {0}, Int1: {1}", data.I0, data.I1);
-				Logger.Info("Int2: {0}, Int3: {1}", data.I2, data.I3);
-			}*/
 		}
 
 		private static void LoadAffixes()
@@ -727,315 +544,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			foreach (var asset in MPQStorage.Data.Assets[SNOGroup.GameBalance].Values)
 			{
 				GameBalance data = asset.Data as GameBalance;
-				/*if (data != null && data.Type == BalanceType.AffixList)
-				{
-					foreach (var affixDefinition in data.Affixes)
-					{
-						Logger.Info("---------------------------------------------------------");
-						Logger.Info("affix GBid: {0}", affixDefinition.Hash);
-						Logger.Info("affix name: {0}", affixDefinition.Name);
-						Logger.Info("affix Level: {0}, item Level: {1}, level min: {2}, level max: {3}", affixDefinition.AffixLevel, affixDefinition.ItemLevel, affixDefinition.MinLevel, affixDefinition.MaxLevel);
-						Logger.Info("I201: {0}", affixDefinition.I201);
-						Logger.Info("I202: {0}", affixDefinition.I202);
-						Logger.Info("I203: {0}", affixDefinition.I203);
-						Logger.Info("I204: {0}", affixDefinition.I204);
-						Logger.Info("I205: {0}", affixDefinition.I205);
-						Logger.Info("I206: {0}", affixDefinition.I206);
-						Logger.Info("I207: {0}", affixDefinition.I207);
-						Logger.Info("I208: {0}", affixDefinition.I208);
-						Logger.Info("I209: {0}", affixDefinition.I209);
-						Logger.Info("I210: {0}", affixDefinition.I210);
-						Logger.Info("I211: {0}", affixDefinition.I211);
-						Logger.Info("I212: {0}", affixDefinition.I212);
-						Logger.Info("Type-1: {0}, Type-2: {1}, Class: {2}, QualityMask: {3}, SupMask: {4}", affixDefinition.AffixType1, affixDefinition.AffixType2, affixDefinition.Class, affixDefinition.QualityMask, affixDefinition.SupMask);
-						Logger.Info("I0: {0}, I3: {1}, I6: {2}", affixDefinition.I0, affixDefinition.I3, affixDefinition.I6);
-						Logger.Info("ItemGroups: {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}", affixDefinition.ItemGroup[0], affixDefinition.ItemGroup[1], affixDefinition.ItemGroup[2], affixDefinition.ItemGroup[3], affixDefinition.ItemGroup[4], affixDefinition.ItemGroup[5], affixDefinition.ItemGroup[6], affixDefinition.ItemGroup[7], affixDefinition.ItemGroup[8], affixDefinition.ItemGroup[9], affixDefinition.ItemGroup[10], affixDefinition.ItemGroup[11], affixDefinition.ItemGroup[12], affixDefinition.ItemGroup[13], affixDefinition.ItemGroup[14], affixDefinition.ItemGroup[15]);
-						Logger.Info("I10: {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}", affixDefinition.I10[0], affixDefinition.I10[1], affixDefinition.I10[2], affixDefinition.I10[3], affixDefinition.I10[4], affixDefinition.I10[5], affixDefinition.I10[6], affixDefinition.I10[7], affixDefinition.I10[8], affixDefinition.I10[9], affixDefinition.I10[10], affixDefinition.I10[11], affixDefinition.I10[12], affixDefinition.I10[13], affixDefinition.I10[14], affixDefinition.I10[15]);
-						Logger.Info("AffixFamily0: {0}", affixDefinition.AffixFamily0);
-						Logger.Info("AffixFamily1: {0}", affixDefinition.AffixFamily1);
-						Logger.Info("AssociatedAffix: {0}", affixDefinition.AssociatedAffix);
-						Logger.Info("ExclusionCategory: {0}", affixDefinition.ExclusionCategory);
-						Logger.Info("Price: {0}", affixDefinition.Price);
-						foreach (var attribute in affixDefinition.AttributeSpecifier)
-						{
-							float result;
-							float minValue;
-							float maxValue;
-							if (FormulaScript.Evaluate(attribute.Formula.ToArray(), new ItemRandomHelper(35674658), out result, out minValue, out maxValue))
-								Logger.Info("AttributeSpecifier - attribute {0}, param {1}, value {2}-{3}", GameAttribute.Attributes[attribute.AttributeId].Name, attribute.SNOParam, minValue, maxValue);
-						}
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.SocketedEffects)
-				{
-					foreach (var affixDefinition in data.SocketedEffects)
-					{
-						Logger.Info("affix: {1},	{2}	{3},	AffixName: {0}", affixDefinition.Name, affixDefinition.S0, affixDefinition.Item, affixDefinition.ItemType);
-						foreach(var attr in affixDefinition.Attribute)
-						{
-							float result;
-							if (attr.AttributeId > 0)
-								if (FormulaScript.Evaluate(attr.Formula.ToArray(), new ItemRandomHelper(35674658), out result))
-									Logger.Info("attr: {0},	{1}	{2}", attr.AttributeId, attr.SNOParam, result);
-						}
-						foreach(var attr in affixDefinition.ReqAttribute)
-						{
-							float result;
-							if (attr.AttributeId > 0)
-								if (FormulaScript.Evaluate(attr.Formula.ToArray(), new ItemRandomHelper(35674658), out result))
-									Logger.Info("reqAttr: {0},	{1}	{2}", attr.AttributeId, attr.SNOParam, result);
-						}
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.ItemTypes)
-				{
-					foreach (var itemType in data.ItemType)
-					{
-						Logger.Info("item type: {1},	parent {2},	I0: {3},	Flags {4},	Type0 {5},	Type1{6},	Type2 {7},	Type3 {8},	array: {9} {10} {11} {12},	TypeName: {0}", itemType.Name, itemType.Hash, itemType.ParentType, itemType.I0, itemType.Flags, itemType.Type0, itemType.Type1, itemType.Type2, itemType.Type3, itemType.Array[0], itemType.Array[1], itemType.Array[2], itemType.Array[3]);
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.MonsterAffixes)
-				{
-					foreach (var affixDefinition in data.MonsterAffixes)
-					{
-						Logger.Info("monster affix: {1},	{2}	{3}	{4}	{5}	{6}	A1: {7}	A2:{8}	Type: {9},	I4: {10},	I5: {11},	SNOPower: {12},	AffixName: {0}", affixDefinition.Name, affixDefinition.Hash, affixDefinition.I0, affixDefinition.I1, affixDefinition.I2, affixDefinition.I3, affixDefinition.Attributes[0].AttributeId, affixDefinition.Attributes[1].AttributeId, affixDefinition.MonsterAffix, affixDefinition.AffixType, affixDefinition.I4, affixDefinition.I5, affixDefinition.SNOOnSpawnPowerChampion);
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.ExperienceTable)
-				{
-					Logger.Info("---------------------------------------------------------");
-					Logger.Info("asset name: {0}", asset.Name);
-					Logger.Info("SNOID: {0}", data.Header.SNOId);
-					foreach (var row in data.Experience)
-					{
-						Logger.Info("Experience: {0}", row.Exp);
-						Logger.Info("I201: {0}", row.I201);
-						Logger.Info("Multiplier: {0}", row.Multiplier);
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.ParagonBonuses)
-				{
-					Logger.Info("---------------------------------------------------------");
-					Logger.Info("asset name: {0}", asset.Name);
-					Logger.Info("SNOID: {0}", data.Header.SNOId);
-					foreach (var row in data.ParagonBonuses)
-					{
-						Logger.Info("Name: {0}", row.Name);
-						Logger.Info("Hash: {0}", row.Hash);
-						Logger.Info("IconName: {0}", row.IconName);
-						Logger.Info("I1: {0}", row.I1);
-						Logger.Info("I2: {0}", row.I2);
-						Logger.Info("Limit: {0}", row.Limit);
-						Logger.Info("Category: {0}", row.Category);
-						Logger.Info("Index: {0}", row.Index);
-						Logger.Info("Class: {0}", row.Class);
-						foreach(var attr in row.Attribute)
-						{
-							if (attr.AttributeId > 0)
-								Logger.Info("Attr: {0},	{1}	- {2}", attr.AttributeId, attr.SNOParam, FormulaScript.ToString(attr.Formula.ToArray()));
-						}
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.MonsterLevels)
-				{
-					Logger.Info("---------------------------------------------------------");
-					Logger.Info("asset name: {0}", asset.Name);
-					Logger.Info("SNOID: {0}", data.Header.SNOId);
-					foreach (var row in data.MonsterLevel)
-					{
-						Logger.Info("I0: {0}", row.I0);
-						Logger.Info("F0: {0}", row.F0);
-						Logger.Info("F1: {0}", row.F1);
-						Logger.Info("F2: {0}", row.F2);
-						Logger.Info("F3: {0}", row.F3);
-						Logger.Info("F4: {0}", row.F4);
-						Logger.Info("F5: {0}", row.F5);
-						Logger.Info("F6: {0}", row.F6);
-						Logger.Info("F7: {0}", row.F7);
-						Logger.Info("F8: {0}", row.F8);
-						Logger.Info("F9: {0}", row.F9);
-						Logger.Info("F10: {0}", row.F10);
-						Logger.Info("F11: {0}", row.F11);
-						Logger.Info("F12: {0}", row.F12);
-						Logger.Info("F13: {0}", row.F13);
-						Logger.Info("F14: {0}", row.F14);
-						Logger.Info("F15: {0}", row.F15);
-						Logger.Info("F16: {0}", row.F16);
-						Logger.Info("F17: {0}", row.F17);
-						Logger.Info("F18: {0}", row.F18);
-						Logger.Info("F19: {0}", row.F19);
-						Logger.Info("F20: {0}", row.F20);
-						Logger.Info("F21: {0}", row.F21);
-						Logger.Info("F22: {0}", row.F22);
-						Logger.Info("F23: {0}", row.F23);
-						Logger.Info("F24: {0}", row.F24);
-						Logger.Info("F25: {0}", row.F25);
-						Logger.Info("F26: {0}", row.F26);
-						Logger.Info("F27: {0}", row.F27);
-						Logger.Info("F28: {0}", row.F28);
-						Logger.Info("F29: {0}", row.F29);
-						Logger.Info("F30: {0}", row.F30);
-						Logger.Info("F31: {0}", row.F31);
-						Logger.Info("F32: {0}", row.F32);
-						Logger.Info("F33: {0}", row.F33);
-						Logger.Info("F34: {0}", row.F34);
-						Logger.Info("F35: {0}", row.F35);
-						Logger.Info("F36: {0}", row.F36);
-						Logger.Info("F37: {0}", row.F37);
-						Logger.Info("F38: {0}", row.F38);
-						Logger.Info("F39: {0}", row.F39);
-						Logger.Info("F40: {0}", row.F40);
-						Logger.Info("F41: {0}", row.F41);
-						Logger.Info("F42: {0}", row.F42);
-						Logger.Info("F43: {0}", row.F43);
-						Logger.Info("F44: {0}", row.F44);
-						Logger.Info("F45: {0}", row.F45);
-						Logger.Info("F46: {0}", row.F46);
-						Logger.Info("F47: {0}", row.F47);
-						Logger.Info("F48: {0}", row.F48);
-						Logger.Info("F49: {0}", row.F49);
-						Logger.Info("F50: {0}", row.F50);
-						Logger.Info("F51: {0}", row.F51);
-					}
-				}*/
 				if (data != null && data.Type == BalanceType.Heros)
 				{
 					Logger.Info("---------------------------------------------------------");
 					Logger.Info("asset name: {0}", asset.Name);
 					Logger.Info("SNOID: {0}", data.Header.SNOId);
-					/*
-					foreach (var row in data.Heros)
-					{
-						Logger.Info("Name: {0}", row.Name);
-						Logger.Info("Hash: {0}", row.Hash);
-						Logger.Info("I20: {0}", row.I20);
-						Logger.Info("I21: {0}", row.I21);
-						Logger.Info("SNOMaleActor: {0}", row.SNOMaleActor);
-						Logger.Info("SNOFemaleActor: {0}", row.SNOFemaleActor);
-						Logger.Info("SNOInventory: {0}", row.SNOInventory);
-						Logger.Info("I0: {0}", row.I0);
-						Logger.Info("SNOStartingLMBSkill: {0}", row.SNOStartingLMBSkill);
-						Logger.Info("SNOStartingRMBSkill: {0}", row.SNOStartingRMBSkill);
-						Logger.Info("SNOSKillKit0: {0}", row.SNOSKillKit0);
-						Logger.Info("SNOSKillKit1: {0}", row.SNOSKillKit1);
-						Logger.Info("SNOSKillKit2: {0}", row.SNOSKillKit2);
-						Logger.Info("SNOSKillKit3: {0}", row.SNOSKillKit3);
-						Logger.Info("PrimaryResource: {0}", row.PrimaryResource);
-						Logger.Info("SecondaryResource: {0}", row.SecondaryResource);
-						Logger.Info("CoreAttribute: {0}", row.CoreAttribute);
-						Logger.Info("F0: {0}", row.F0);
-						Logger.Info("I1: {0}", row.I1);
-						Logger.Info("HitpointsMax: {0}", row.HitpointsMax);
-						Logger.Info("HitpointsFactorLevel: {0}", row.HitpointsFactorLevel);
-						Logger.Info("F3: {0}", row.F3);
-						Logger.Info("PrimaryResourceMax: {0}", row.PrimaryResourceMax);
-						Logger.Info("PrimaryResourceFactorLevel: {0}", row.PrimaryResourceFactorLevel);
-						Logger.Info("PrimaryResourceRegenPerSecond: {0}", row.PrimaryResourceRegenPerSecond);
-						Logger.Info("SecondaryResourceMax: {0}", row.SecondaryResourceMax);
-						Logger.Info("SecondaryResourceFactorLevel: {0}", row.SecondaryResourceFactorLevel);
-						Logger.Info("SecondaryResourceRegenPerSecond: {0}", row.SecondaryResourceRegenPerSecond);
-						Logger.Info("F10: {0}", row.F10);
-						Logger.Info("F201: {0}", row.F201);
-						Logger.Info("F11: {0}", row.F11);
-						Logger.Info("CritPercentCap: {0}", row.CritPercentCap);
-						Logger.Info("F13: {0}", row.F13);
-						Logger.Info("F14: {0}", row.F14);
-						Logger.Info("WalkingRate: {0}", row.WalkingRate);
-						Logger.Info("RunningRate: {0}", row.RunningRate);
-						Logger.Info("F17: {0}", row.F17);
-						Logger.Info("F18: {0}", row.F18);
-						Logger.Info("F19: {0}", row.F19);
-						Logger.Info("F20: {0}", row.F20);
-						Logger.Info("F21: {0}", row.F21);
-						Logger.Info("F22: {0}", row.F22);
-						Logger.Info("F23: {0}", row.F23);
-						Logger.Info("F24: {0}", row.F24);
-						Logger.Info("F25: {0}", row.F25);
-						Logger.Info("F26: {0}", row.F26);
-						Logger.Info("F27: {0}", row.F27);
-						Logger.Info("F28: {0}", row.F28);
-						Logger.Info("F29: {0}", row.F29);
-						Logger.Info("F30: {0}", row.F30);
-						Logger.Info("F31: {0}", row.F31);
-						Logger.Info("F32: {0}", row.F32);
-						Logger.Info("F33: {0}", row.F33);
-						Logger.Info("F34: {0}", row.F34);
-						Logger.Info("Strength: {0}", row.Strength);
-						Logger.Info("Dexterity: {0}", row.Dexterity);
-						Logger.Info("Vitality: {0}", row.Vitality);
-						Logger.Info("Intelligence: {0}", row.Intelligence);
-						Logger.Info("GetHitMaxBase: {0}", row.GetHitMaxBase);
-						Logger.Info("GetHitMaxPerLevel: {0}", row.GetHitMaxPerLevel);
-						Logger.Info("GetHitRecoveryBase: {0}", row.GetHitRecoveryBase);
-						Logger.Info("GetHitRecoveryPerLevel: {0}", row.GetHitRecoveryPerLevel);
-						Logger.Info("F35: {0}", row.F35);
-						Logger.Info("F201: {0}", row.F201);
-						Logger.Info("I203: {0}", row.I203);
-					}
-					//*/
 				}
-				/*if (data != null && data.Type == BalanceType.MonsterNames)
-				{
-					foreach (var affixDefinition in data.RareMonsterNames)
-					{
-						Logger.Info("affix: {1},	{2}	{3},	AffixName: {0}", affixDefinition.Name, affixDefinition.Hash, affixDefinition.AffixType, affixDefinition.S0);
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.HandicapLevels)
-				{
-					foreach (var diffDefinition in data.HandicapLevels)
-					{
-						Logger.Info("Difficulty:	{1},	{2},	{3},	{4},	{5},	{6},	{7},	{8}, Name: {0}", 
-							diffDefinition.Name,
-							diffDefinition.I0,
-							diffDefinition.I1,
-							diffDefinition.HPMod,
-							diffDefinition.DmgMod,
-							diffDefinition.F2,
-							diffDefinition.XPMod,
-							diffDefinition.GoldMod,
-							diffDefinition.F5 );
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.RareItemNames)
-				{
-					foreach (var affixDefinition in data.RareItemNames)
-					{
-						Logger.Info("RareItemName: {1},	{2}	{3},	AffixName: {0}", affixDefinition.Name, affixDefinition.Hash, affixDefinition.Type, affixDefinition.AffixType);
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.SetItemBonuses)
-				{
-					foreach (var affixDefinition in data.SetItemBonus)
-					{
-						Logger.Info("SetItemBonus: {1},	{2}	{3},	SetItemBonusName: {0}", affixDefinition.Name, affixDefinition.Count, affixDefinition.Set, affixDefinition.Attribute[0].AttributeId);
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.Heros)
-				{
-					foreach (var affixDefinition in data.Heros)
-					{
-						Logger.Info("Heros: {1},	{2}	{3},	HeroName: {0}", affixDefinition.Name, affixDefinition.SNOMaleActor, affixDefinition.I0, affixDefinition.F0);
-					}
-				}*/
-				/*if (data != null && data.Type == BalanceType.ItemEnhancements)
-				{
-					foreach (var enchantDefinition in data.ItemEnhancement)
-					{
-						Logger.Info("Enchant: {1},	{2}	{3}	{4}	{5}	{6}	ItemEnhancement: {0}", enchantDefinition.Name, enchantDefinition.Hash, enchantDefinition.I0, enchantDefinition.I1, enchantDefinition.I2, enchantDefinition.I3, enchantDefinition.Attribute[0].AttributeId);
-					}
-				}*/
 			}
-			/*foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Lore].Values)
-			{
-				Mooege.Common.MPQ.FileFormats.Lore data = asset.Data as Mooege.Common.MPQ.FileFormats.Lore;
-				Logger.Info("Lore: snoid {1},	Type: {2},	I0 {3},	I1 {4}	I2 {5}	I3 {6}, ConvId {7},	SNOName: {0}", asset.Name, data.Header.SNOId, data.Category, data.I0, data.I1, data.I2, data.I3, data.SNOConversation);
-			}*/
-			/*foreach (var asset in MPQStorage.Data.Assets[SNOGroup.Condition].Values)
-			{
-				Mooege.Common.MPQ.FileFormats.Condition data = asset.Data as Mooege.Common.MPQ.FileFormats.Condition;
-				Logger.Info("Condition: snoid {1},	I0 {2},	I1 {3},	LoreCond1 {4}-{5},	LoreCond2 {6}-{7},	LoreCond3 {8}-{9},	SNOName: {0}", asset.Name, data.Header.SNOId, data.I0, data.I1, data.LoreCondition[0].SNOLore, data.LoreCondition[0].I0, data.LoreCondition[1].SNOLore, data.LoreCondition[1].I0, data.LoreCondition[2].SNOLore, data.LoreCondition[2].I0);
-			}*/
 		}
 
 		private static void LoadConversations()
@@ -1044,18 +559,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			{
 				DiIiS_NA.Core.MPQ.FileFormats.Conversation data =
 					asset.Data as DiIiS_NA.Core.MPQ.FileFormats.Conversation;
-				/*Logger.Info("Conversation: [{8}]{0} I4: {1},	Type {9}, NPC {10}	Act {2}, SNOConvUnlocks {3}, {4}, {5}, I5: {6}, I6: {7}", 
-					asset.Name, 
-					data.I4, 
-					data.I201, 
-					data.SNOConvUnlocks[0], 
-					data.SNOConvUnlocks[1], 
-					data.SNOConvUnlocks[2], 
-					data.I5, 
-					data.I6, 
-					data.Header.SNOId, 
-					data.ConversationType, 
-					data.SNOPrimaryNpc);*/
 			}
 		}
 
@@ -1079,7 +582,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			{
 				if (AllowedItemTypes.Contains(hash))
 				{
-					// already added structure
 					continue;
 				}
 
@@ -1087,7 +589,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				{
 					if (AllowedItemTypes.Contains(subhash))
 					{
-						// already added structure
 						continue;
 					}
 
@@ -1101,7 +602,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		#region generating items
 
-		// generates a random item.
 		public static Item GenerateRandom(ActorSystem.Actor owner)
 		{
 			var itemDefinition = GetRandom(Items.Values
@@ -1121,24 +621,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		private const ItemFlags AnyClass = ItemFlags.Barbarian | ItemFlags.Wizard | ItemFlags.WitchDoctor | ItemFlags.DemonHunter |
 			ItemFlags.Monk | ItemFlags.Crusader | ItemFlags.Necromancer;
 
-		// ItemTable.Massive0 is the game's legendary drop table: the item's weight (0 if it doesn't drop at random), then
-		// whether it drops for each of these classes.
 		private static readonly ToonClass[] DropTableClasses =
 		{
 			ToonClass.DemonHunter, ToonClass.Barbarian, ToonClass.Wizard, ToonClass.WitchDoctor, ToonClass.Monk,
 			ToonClass.Crusader, ToonClass.Necromancer
 		};
 
-		// Class sets, legendary potions and follower relics in Items_Legendary.gam.
 		private const int TormentOnlyItemFlag = 0x100000;
-		private const int HardcoreOnlyItemFlag = 0x40000; // ItemTable.Flags (Ancestors' Grace)
+		private const int HardcoreOnlyItemFlag = 0x40000;
 
-		// ItemTable.Flags of season theme items, which drop only during their season: soul shards, ethereals, Hellforge
-		// Embers and Angelic Crucibles. The server runs no season themes.
 		private const int SeasonThemeItemFlag = 0x4000000;
 
-		// ItemTable.Flags of cosmetic rewards, which never drop or come from gambling: season rewards (Conqueror's
-		// Shako), promo and anniversary items, transmogs.
 		private const int CosmeticItemFlag = 0x800000;
 
 		internal static int DropWeight(ItemTable definition) => definition.Massive0[0];
@@ -1152,15 +645,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return pool.FirstOrDefault(definition => (roll -= DropWeight(definition)) < 0);
 		}
 
-		// generates a random equip item (for vendors)
 		public static Item GenerateRandomEquip(ActorSystem.Actor owner, int level, int minQuality = 1,
 			int maxQuality = -1, ItemTypeTable type = null, ToonClass ownerClass = ToonClass.Unknown,
 			bool crafted = false, bool canBeUnidentified = true, bool torment = true)
 		{
 			if (level < 0) level = owner.Attributes[GameAttributes.Level];
 			int quality = minQuality;
-			//if (quality > 7)
-			//	quality -= 5;
 			if (maxQuality > -1)
 				quality = RandomHelper.Next(minQuality, maxQuality);
 
@@ -1168,12 +658,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				return CreateLegendary(owner, PickByDropWeight(LegendaryPool(level, type, ownerClass, (owner as Player)?.Toon.IsHardcore ?? false, torment: torment)),
 					level, ownerClass, quality, crafted, canBeUnidentified, torment);
 
-			// at 70 only level-70 bases, as on live (Ascended Crown, not Zischagge); every type has one
 			var minLevel = level >= 70 ? 70 : Math.Max(Math.Min(level - 3, 60), 1);
 			var maxLevel = Math.Min(level + 3, 73);
 			var pool = EquipPool(minLevel, maxLevel, type, quality, ownerClass);
-			// Some types have no base in a low level's window (the first shoulders are level 7, the first phylactery
-			// level 8): take the closest higher bases rather than nothing.
 			while (pool.Count == 0 && maxLevel < 73)
 			{
 				maxLevel = Math.Min(maxLevel + 3, 73);
@@ -1186,16 +673,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static List<ItemTable> EquipPool(int minLevel, int maxLevel, ItemTypeTable type, int quality, ToonClass ownerClass)
 		{
-			// The candidate list depends only on these inputs and the item tables loaded at startup; filtering every
-			// item definition again for each item cost a vendor ~100 ms of stock and stalled world generation.
 			return EquipPools.GetOrAdd((minLevel, maxLevel, type?.Hash, quality > 2, ownerClass), _ => FilterRandomPool(AllowedItems.Values
 					.Where(def =>
 						def.ItemLevel >= minLevel
 						&& def.ItemLevel <= maxLevel
 
-						&& !ObsoleteItems.Contains(def.Hash) //obsolete 1.0.3 items
+						&& !ObsoleteItems.Contains(def.Hash)
 						&& (type == null || ItemGroup.HierarchyToHashList(ItemGroup.FromHash(def.ItemTypesGBID)).Contains(type.Hash))
-						&& (quality > 2 || !ItemGroup.HierarchyToHashList(ItemGroup.FromHash(def.ItemTypesGBID)).Contains(-740765630)) //not jewelry
+						&& (quality > 2 || !ItemGroup.HierarchyToHashList(ItemGroup.FromHash(def.ItemTypesGBID)).Contains(-740765630))
 						&& (ownerClass == ToonClass.Unknown || (ownerClass switch
 						{
 							ToonClass.Barbarian => ItemGroup.FromHash(def.ItemTypesGBID).Usable.HasFlag(ItemFlags.Barbarian),
@@ -1211,16 +696,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							_ => true
 						}))
 					).ToList()
-				, false //(quality > 8)
+				, false
 			));
 		}
 
-		// A legendary of a definition from LegendaryPool (none if it's null), scaled to level.
 		private static Item CreateLegendary(ActorSystem.Actor owner, ItemTable legaDefinition, int level, ToonClass ownerClass,
 			int quality, bool crafted = false, bool canBeUnidentified = true, bool torment = true)
 		{
 			if (legaDefinition == null)
-				return null; // no legendary matched (e.g. of the requested type)
+				return null;
 
 			legaDefinition.ItemLevel = level;
 			legaDefinition.RequiredLevel = level;
@@ -1239,12 +723,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 		}
 
-		/// <summary>
-		/// The legendaries a level <paramref name="level"/> item of <paramref name="type"/> (any type if null) can roll
-		/// for <paramref name="ownerClass"/> (any class if Unknown), from the game's drop table as on live: what drops,
-		/// gambling and the cube choose from, by <see cref="DropWeight"/>. A <paramref name="gambled"/> legendary can be
-		/// of the player's level or below, or of level 16 or below at any level, as maxroll's gamble calculator has it.
-		/// </summary>
 		public static List<ItemTable> LegendaryPool(int level, ItemTypeTable type, ToonClass ownerClass, bool hardcore = false,
 			bool gambled = false, bool torment = true) =>
 			Items.Values
@@ -1265,10 +743,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			ToonClass.WitchDoctor, ToonClass.Wizard
 		};
 
-		/// <summary>
-		/// The class an equipment drop rolls for (Smart Loot, as on live): the player's class 85% of the time, otherwise
-		/// one of the other six at random.
-		/// </summary>
 		public static ToonClass SmartLootClass(Player player)
 		{
 			if (RandomHelper.NextDouble() < 0.85)
@@ -1277,11 +751,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return others[RandomHelper.Next(others.Count)];
 		}
 
-		/// <summary>
-		/// The class an item of <paramref name="type"/> rolls for when <paramref name="player"/> gets it with no chance of
-		/// another class (gambling, Kanai's Cube): theirs, unless only other classes can use the type (a Mojo for a
-		/// Wizard), in which case one of those.
-		/// </summary>
 		public static ToonClass ClassFor(Player player, ItemTypeTable type) => ClassFor(player.Toon.Class, type);
 
 		public static ToonClass ClassFor(ToonClass toonClass, ItemTypeTable type)
@@ -1291,12 +760,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return PlayableClasses.FirstOrDefault(c => type.Usable.HasFlag(ClassFlag(c)), toonClass);
 		}
 
-		/// <summary>
-		/// The class a level <paramref name="level"/> legendary of <paramref name="type"/> rolls for when
-		/// <paramref name="player"/> gets one with no chance of another class (Kanai's Cube): <see cref="ClassFor"/>,
-		/// unless no legendary of the type drops for that class (a crossbow for a Wizard), in which case one of the
-		/// classes that can use the type and that one drops for, at random.
-		/// </summary>
 		public static ToonClass LegendaryClassFor(Player player, ItemTypeTable type, int level)
 		{
 			var toonClass = ClassFor(player, type);
@@ -1322,10 +785,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			_ => AnyClass
 		};
 
-		/// <summary>
-		/// Creates an item whose affixes are <paramref name="ownerClass"/>'s (its primary stat, resource and skill
-		/// bonuses), as Smart Loot does. With no class, the primary stat is random and there are no class affixes.
-		/// </summary>
 		public static Item CreateItemForClass(ActorSystem.Actor owner, ItemTable definition, ToonClass ownerClass,
 			int forceQuality = -1, bool crafted = false, bool canBeUnidentified = true)
 		{
@@ -1340,9 +799,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 		}
 
-		private static List<ItemTable> _dyePool; // filtered once: the item tables don't change after startup
+		private static List<ItemTable> _dyePool;
 
-		// generates a random dye (for vendors)
 		public static Item GenerateRandomDye(ActorSystem.Actor owner)
 		{
 			_dyePool ??= FilterRandomPool(Items.Values
@@ -1354,7 +812,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return CreateItem(owner, itemDefinition);
 		}
 
-		// generates a random potion (for innkeepers)
 		public static Item GenerateRandomPotion(ActorSystem.Actor owner)
 		{
 			return Cook((owner as Player), "HealthPotionBottomless");
@@ -1393,7 +850,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				.Concat(player.Inventory.GetEquippedItems()).ToArray();
 			var owned = storage.Concat(storage.SelectMany(item => item.Gems))
 				.Select(item => item.ItemDefinition.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-			// Boon of the Hoarder (Greed) and the Red Soul Shard (anniversary event) have their own sources.
 			var missing = Enumerable.Range(1, 23).Where(n => n is not (14 or 22))
 				.Select(n => $"Unique_Gem_{n:000}_x1")
 				.Where(name => !owned.Contains(name) && Items.ContainsKey(StringHashHelper.HashItemName(name))).ToList();
@@ -1414,8 +870,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return Cook((player as Player), gemName);
 		}
 
-		// generates a random item from given type category.
-		// we can also set a difficulty mode parameter here, but it seems current db doesnt have nightmare or hell-mode items with valid snoId's /raist.
 		public static Item GenerateRandom(ActorSystem.Actor player, ItemTypeTable type)
 		{
 			var itemDefinition = GetRandom(Items.Values
@@ -1432,7 +886,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return filtered.Count == 0 ? null : filtered.PickRandom();
 		}
 
-		// The definitions of a pool that may drop as a random item.
 		private static List<ItemTable> FilterRandomPool(List<ItemTable> pool, bool isUnique)
 		{
 			if (pool.Count == 0) return pool;
@@ -1440,7 +893,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				it.SNOActor != -1 &&
 				it.WeaponDamageMin != 100.0f &&
 				(it.Flags & CosmeticItemFlag) == 0 &&
-				!it.Name.ToLower().Contains("lootrun") && //TieredLootrunKey
+				!it.Name.ToLower().Contains("lootrun") &&
 				!it.Name.ToLower().Contains("gold") &&
 				!it.Name.ToLower().Contains("Retro") &&
 				!it.Name.ToLower().Contains("healthglobe") &&
@@ -1461,47 +914,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				!it.Name.ToLower().Contains("promo") &&
 				!it.Name.ToLower().Contains("powerpotion") &&
 				!((it.ItemTypesGBID == StringHashHelper.HashItemName("Book")) &&
-				  (it.Cost == 0)) && // i hope it catches all lore with npc spawned /xsochor
+				  (it.Cost == 0)) &&
 				!(!GBIDHandlers.ContainsKey(it.Hash) && !AllowedItemTypes.Contains(it.ItemTypesGBID)) &&
-				!SoulShardTypes.Contains(it.ItemTypesGBID) // a seasonal reward (Jewel types), not random loot
+				!SoulShardTypes.Contains(it.ItemTypesGBID)
 			).ToList();
-			/*
-			List<ItemTable> pool_filtered = pool.Where(it =>
-				it.SNOActor != -1 &&
-				it.WeaponDamageMin != 100.0f &&
-				!it.Name.ToLower().Contains("lootrun") &&  //TieredLootrunKey
-				!it.Name.ToLower().Contains("gold") &&
-				!it.Name.ToLower().Contains("healthglobe") &&
-				!it.Name.ToLower().Contains("consumable") &&
-				!it.Name.ToLower().Contains("pvp") &&
-				!it.Name.ToLower().Contains("test") &&
-				!it.Name.ToLower().Contains("cosmetic") &&
-				!it.Name.ToLower().Contains("pet") &&
-				!it.Name.ToLower().Contains("set") &&
-				!it.Name.ToLower().Contains("norm") &&
-				!it.Name.ToLower().Contains("unique") &&
-				//(!isUnique) &&
-				!it.Name.ToLower().Contains("crafted") &&
-				!it.Name.ToLower().Contains("debug") &&
-				!it.Name.ToLower().Contains("promo") &&
-				!it.Name.ToLower().Contains("powerpotion") &&
-				!((it.ItemTypesGBID == StringHashHelper.HashItemName("Book")) && (it.Cost == 0)) && // i hope it catches all lore with npc spawned /xsochor
-				!(//!GBIDHandlers.ContainsKey(it.Hash) &&
-				!AllowedItemTypes.Contains(it.ItemTypesGBID))
-				).ToList();
-			//*/
 		}
 
 		private static ItemTable GetLegOrSetRandom(List<ItemTable> pool, bool isUnique = false)
 		{
-			//var found = false;
-			//ItemTable itemDefinition = null;
 
 			if (pool.Count == 0) return null;
 			List<ItemTable> pool_filtered = pool.Where(it =>
 				it.SNOActor != -1 &&
 				it.WeaponDamageMin != 100.0f &&
-				!it.Name.ToLower().Contains("lootrun") && //TieredLootrunKey
+				!it.Name.ToLower().Contains("lootrun") &&
 				!it.Name.ToLower().Contains("gold") &&
 				!it.Name.ToLower().Contains("Retro") &&
 				!it.Name.ToLower().Contains("healthglobe") &&
@@ -1522,7 +948,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				!it.Name.ToLower().Contains("promo") &&
 				!it.Name.ToLower().Contains("powerpotion") &&
 				!((it.ItemTypesGBID == StringHashHelper.HashItemName("Book")) &&
-				  (it.Cost == 0)) && // i hope it catches all lore with npc spawned /xsochor
+				  (it.Cost == 0)) &&
 				!(!GBIDHandlers.ContainsKey(it.Hash) && !AllowedItemTypes.Contains(it.ItemTypesGBID))
 			).ToList();
 			if (pool_filtered.Count == 0) return null;
@@ -1569,8 +995,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			Item clonedItem = CreateItem(originalItem.Owner, originalItem.ItemDefinition,
 				originalItem.Attributes[GameAttributes.Item_Quality_Level],
 				originalItem.Attributes[GameAttributes.IsCrafted], originalItem.Attributes[GameAttributes.Seed]);
-			//clonedItem.AffixList = originalItem.AffixList;
-			//clonedItem.Attributes = originalItem.Attributes;
 
 			AffixGenerator.CloneIntoItem(originalItem, clonedItem);
 			clonedItem.Attributes[GameAttributes.ItemStackQuantityLo] =
@@ -1580,13 +1004,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return clonedItem;
 		}
 
-		/// <summary>
-		/// A gambled item (Kadala) of one of <paramref name="itemTypes"/>, the types a mystery item covers (every
-		/// one-handed weapon type, or just Helm), as on live: legendary 10% of the time, picked by drop weight from all
-		/// the types' legendaries for the player's class together, so a type with none for it (a crossbow for a Wizard)
-		/// doesn't take the roll; otherwise magic or rare, of one of the types the class can use at random. Always for
-		/// the player's class, unless only other classes can use the types (see <see cref="ClassFor"/>).
-		/// </summary>
 		public static Item GetRandomItemOfType(Player player, IReadOnlyList<ItemTypeTable> itemTypes, bool canBeUnidentified = true) =>
 			GetRandomItemOfType(player, itemTypes, player.Level, player.Toon.Class, canBeUnidentified);
 
@@ -1616,13 +1033,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return item;
 		}
 
-		// Creates an item based on supplied definition.
 		public static Item CreateItem(ActorSystem.Actor owner, ItemTable definition, int forceQuality = -1,
 			bool crafted = false, int seed = -1, bool canBeUnidentified = true)
 		{
 			if (definition == null)
 			{
-				// e.g. no item matched a random-equip filter; a null here used to abort whole world generation
 				Logger.Warn("No item definition to create (owner {0}).", owner?.SNO);
 				return null;
 			}
@@ -1642,27 +1057,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				RandomSetUnidentified(item);
 			return item;
 		}
-		
-		/// <summary>
-		/// Randomly sets unidentified flag on item, by the quality it rolled: a legendary or set item has
-		/// <see cref="UnidentifiedDrop.HighQuality"/>% chance to be unidentified (100 by default: live's always are),
-		/// any other <see cref="UnidentifiedDrop.NormalQuality"/>% (0 by default: on live magic and rare items are
-		/// identified, since patch 2.0.1).
-		/// </summary>
-		/// <param name="item">The item to set the flag</param>
+
 		private static void RandomSetUnidentified(Item item) => item.Unidentified =
 			FastRandom.Instance.Chance(item.Attributes[GameAttributes.Item_Quality_Level] >= 9
 			? GameModsConfig.Instance.Items.UnidentifiedDropChances.HighQuality
 			: GameModsConfig.Instance.Items.UnidentifiedDropChances.NormalQuality);
 
-		// Allows cooking a custom item, with its random affixes for the player's class (see ClassFor), as !item gives.
-		// A level-70 legendary is ancient if ancientRank is 1, not if it's 0, and 10% of the time if it's null.
 		public static Item Cook(Player player, string name, int? ancientRank = null)
 		{
 			int hash = StringHashHelper.HashItemName(name);
 			ItemTable definition = Items[hash];
 
-			//Unique items level scaling
 			if (definition.Name.ToLower().Contains("unique") ||
 			    definition.Quality is ItemTable.ItemQuality.Legendary or ItemTable.ItemQuality.Special or ItemTable.ItemQuality.Set)
 			{
@@ -1686,7 +1091,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 		}
 
-		// Allows cooking a custom item.
 		public static Item CookFromDefinition(World world, ItemTable definition, int forceQuality = -1,
 			bool binded = false, bool crafted = false, int seed = -1)
 		{
@@ -1704,7 +1108,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return item;
 		}
 
-		// A socketed gem, or one coming out of its socket: a legendary gem keeps the rank (Jewel_Rank) it was saved with.
 		public static Item CookGem(World world, int gbid, int rank)
 		{
 			var gem = CookFromDefinition(world, GetItemDefinition(gbid), 1);
@@ -1822,7 +1225,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		public static void SaveToDB(Item item)
 		{
-			//var timestart = DateTime.Now;
 
 			var affixSer = SerializeAffixList(item.AffixList);
 			var attributesSer = item.Attributes.Serialize();
@@ -1841,16 +1243,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			item.DBInventory.Version = 2;
 			item.DBInventory.TransmogGBID = (int)item.Attributes[GameAttributes.TransmogGBID];
 
-			//Logger.Info("ItemFlags: {0}", (int)item.ItemType.Flags);
-
-			//var timeTaken = DateTime.Now - timestart;
-			//Logger.Debug("Save item instance #{0}, took {1} msec", item.DBInventory.Id, timeTaken.TotalMilliseconds);
-
 		}
 
 		public static Item
 			LoadFromDB(Player owner,
-				DBInventory instance) //  int dbID, int gbid, string attributesSer, string affixesSer)
+				DBInventory instance)
 		{
 			var table = Items[instance.GbId];
 			var itm = new Item(owner.World, table, DeSerializeAffixList(instance.Affixes), instance.Attributes,
@@ -1934,7 +1331,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					{
 						continue;
 					}
-
 
 					var values = pairParts[1].Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
 

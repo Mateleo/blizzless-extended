@@ -49,7 +49,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         {
             using var stream = file.Open();
             Header = new Header(stream);
-            //+16
             Flags = stream.ReadValueS32();
             Type = (ActorType)stream.ReadValueS32();
             ApperanceSNO = stream.ReadValueS32();
@@ -63,19 +62,15 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             AnimSetSNO = stream.ReadValueS32();
             MonsterSNO = stream.ReadValueS32();
-            //stream.Position += 8;
-            stream.Position += 8; // MsgTriggeredEvents (unread)
+            stream.Position += 8;
             MsgTriggeredEvents = EmptyMsgTriggeredEvents;
             AniimTreeSno = stream.ReadValueS32();
-            //stream.Position += 4;
-            //this.IntNew = stream.ReadValueS32();
-            //stream.Position += 8;
 
             MsgTriggeredEventCount = 0;
             stream.Position += 12;
             LocationPowerSrc = new Vector3D(stream.ReadValueF32(), stream.ReadValueF32(), stream.ReadValueF32());
 
-            stream.Position += 8 * 68; // 8 * WeightedLook (64-byte string + 4-byte int, unread)
+            stream.Position += 8 * 68;
             Looks = EmptyLooks;
 
             PhysicsSNO = stream.ReadValueS32();
@@ -87,7 +82,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             ActorCollisionData = new ActorCollisionData(stream);
 
-            InventoryImages = new int[7]; //Was 5*8/4 - Darklotus
+            InventoryImages = new int[7];
             for (int i = 0; i < InventoryImages.Length; i++)
             {
                 InventoryImages[i] = stream.ReadValueS32();
@@ -95,7 +90,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             stream.Position += (4 * 7);
             SocketedImage = stream.ReadValueS32();
             stream.Position += (4 * 5);
-            stream.Position += 16; // CastingNotes + VoiceOverRole (unread)
+            stream.Position += 16;
             CastingNotes = string.Empty;
             VoiceOverRole = string.Empty;
         }
@@ -115,7 +110,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             Cylinder = new AxialCylinder(stream);
             AABBCollision = new AABB(stream);
             MovingRadiusScalar = stream.ReadValueF32();
-            //stream.ReadValueS32();// Testing - DarkLotus
         }
     }
 

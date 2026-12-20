@@ -17,11 +17,6 @@ using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The blacksmith's salvage tab and Kadala, through the messages the client sends: salvaging an item takes it
-/// out of the backpack for good (it is not back after a world change) and adds crafting materials; a gamble
-/// takes the item's blood shard price and puts a new item in the backpack.
-/// </summary>
 internal static class CraftingChecks
 {
     static readonly System.Reflection.FieldInfo UpdateLock = typeof(DiIiS_NA.GameServer.GSSystem.GameSystem.Game).GetField("_updateLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
@@ -36,7 +31,6 @@ internal static class CraftingChecks
         var account = player.Toon.GameAccount;
         var errors = BotLogTarget.ErrorCount;
 
-        // Salvage
         var item = ItemGenerator.GenerateRandomEquip(player, player.Level, 3, 6, ownerClass: player.Toon.Class, canBeUnidentified: false);
         if (!Scenarios.Expect(item != null, "a magic item to salvage")) return false;
         inv.PickUp(item);
@@ -65,7 +59,6 @@ internal static class CraftingChecks
         var back = inv.GetBackPackItems().Where(i => i.ItemDefinition.Name == name).ToList();
         ok &= Scenarios.Expect(back.Count == 0, $"{name} is not back in the backpack after the world change ({back.Count})");
 
-        // Kadala, in the town hub
         MoveTo(town);
         ok &= Scenarios.Expect(player.World == town, $"the hero is back in {town.SNO}");
         var kadala = player.World.Actors.Values.OfType<Kadala>().FirstOrDefault();
@@ -78,7 +71,6 @@ internal static class CraftingChecks
         var soulShards = Enumerable.Range(0, 400).Select(_ => ItemGenerator.GenerateRandomEquip(player, 1, 3, 8, canBeUnidentified: false))
             .Count(i => i != null && i.ItemDefinition.Name.Contains("Soulshard", StringComparison.OrdinalIgnoreCase));
         ok &= Scenarios.Expect(soulShards == 0, $"no soul shard among 400 random level-1 items ({soulShards})");
-        // Every mystery item, at every level and with every class, must give an item.
         var missing = new List<string>();
         foreach (var level in new[] { 1, 5, 10, 20, 30, 40, 50, 60, 61, 65, 70 })
         foreach (var cls in Enum.GetValues<ToonClass>().Where(c => c != ToonClass.Unknown))
@@ -120,11 +112,6 @@ internal static class CraftingChecks
         return ok;
     }
 
-    /// <summary>
-    /// The Mystic: an enchant offers the old property and new ones; the chosen one replaces it, taking exactly the old
-    /// affix's stats off the item (nothing left over) and adding the new one's; it charges, and the item keeps the result
-    /// after a world change. Keeping the old property changes nothing but the cost.
-    /// </summary>
     static bool Enchant(Session s, Bot bot, Action travel)
     {
         var player = bot.Player;
@@ -142,14 +129,11 @@ internal static class CraftingChecks
             _ => float.NaN,
         };
 
-        // an affix whose stats nothing else on the item gives, so they must be 0 once it is gone; once a property was
-        // enchanted, only that one can be enchanted again (#202)
         Affix Target(Item item) => item.AffixList.FirstOrDefault(a => a.Definition != null && !a.Definition.Name.ToLower().Contains("socket") && Keys(a.Definition).Any() &&
             (item.Attributes[GameAttributes.EnchantedAffixNew] == -1 || item.Attributes[GameAttributes.EnchantedAffixNew] == a.AffixGbid) &&
             Keys(a.Definition).All(k => item.AffixList.Where(o => o != a && o.Definition != null).All(o => !Keys(o.Definition).Contains(k)) && Value(item, k) != 0));
         // the affix the client names: it is told the one the item rolled in the enchanted slot (#202)
         int Named(Item item, Affix affix) => item.ClientAffixGbids()[item.AffixList.IndexOf(affix)];
-        // what the client was told about the item's attributes since mark
         IEnumerable<NetAttributeKeyValue> Told(GameMessage mark, uint item) => bot.Client.MessagesAfter(mark).SelectMany(m => m switch
         {
             AttributeSetValueMessage one when one.ActorID == item => new[] { one.Attribute },
@@ -166,7 +150,6 @@ internal static class CraftingChecks
             if (item == null)
             {
                 if (tried < 5 || enchanted.Count == 0) continue;
-                // the second round: the items enchanted once, after a world change reloaded them from the database
                 if (tried == 5) { travel(); tried++; }
                 var ids = enchanted.Select(i => i.GlobalID).ToHashSet();
                 item = inv.GetBackPackItems().FirstOrDefault(i => ids.Contains(i.GlobalID) && Target(i) != null);
@@ -189,7 +172,6 @@ internal static class CraftingChecks
             var oldBefore = item.Attributes[GameAttributes.EnchantedAffixOld];
             var mark = bot.Client.MarkInbox();
             bot.Client.Send(new EnchantAffixMessage { Id = (int)Opcodes.EnchantAffixMessage, Field0 = (int)id, GBIDAffixToReroll = Named(item, target) });
-            // The Mystic offers the old property (-1) and new ones; the player picks one by its index (346, #183).
             var offer = Offer(bot, mark, id);
             var count = offer?.EnchantAffixChoicesCount ?? 0;
             var offered = offer?.EnchantAffixChoices.Take(count).Select(c => c.GbId).ToArray() ?? Array.Empty<int>();
@@ -224,25 +206,19 @@ internal static class CraftingChecks
             ok &= Scenarios.Expect(inv.GetGoldAmount() < gold, $"the enchant costs gold ({gold} -> {inv.GetGoldAmount()})");
             var families = item.AffixList.Where(a => a.Definition != null).Select(a => a.Definition.AffixFamily0).ToList();
             ok &= Scenarios.Expect(families.Distinct().Count() == families.Count, $"no affix family twice on {item.ItemDefinition.Name} ({string.Join(", ", item.AffixList.Select(a => a.Definition?.Name))})");
-            // The tooltip rolls the enchanted property from EnchantedAffixSeed, so the client is told the chosen property
-            // and the seed it was offered with, and which property the item rolled there (kept through re-enchants).
             var seed = offer.EnchantAffixChoices[pick].Seed;
             var wantOld = oldBefore == -1 ? target.AffixGbid : oldBefore;
             bool Has(GameAttributeI a, int v) => Told(mark, id).Any(kv => kv.Attribute == a && kv.Int == v);
-            // (a re-enchant leaves Old as the client already has it, so it isn't sent again)
             var told = s.WaitUntil(() => (oldBefore != -1 || Has(GameAttributes.EnchantedAffixOld, wantOld)) && Has(GameAttributes.EnchantedAffixCount, item.Attributes[GameAttributes.EnchantedAffixCount]) && Has(GameAttributes.EnchantedAffixNew, offered[pick]) && Has(GameAttributes.EnchantedAffixSeed, seed), TimeSpan.FromSeconds(3));
             ok &= Scenarios.Expect(told && item.Attributes[GameAttributes.EnchantedAffixOld] == wantOld && item.Attributes[GameAttributes.EnchantedAffixNew] == offered[pick]
                 && item.Attributes[GameAttributes.EnchantedAffixSeed] == seed,
                 $"the client is told the enchant (old {item.Attributes[GameAttributes.EnchantedAffixOld]}, want {wantOld}; new {item.Attributes[GameAttributes.EnchantedAffixNew]}, want {offered[pick]}; " +
                 $"seed {item.Attributes[GameAttributes.EnchantedAffixSeed]}, want {seed}; told {told}: " +
                 string.Join(" ", Told(mark, id).Where(kv => kv.Attribute.Id is >= 423 and <= 426).Select(kv => $"{kv.Attribute.Id}={kv.Int}")) + $", {Told(mark, id).Count()} values in all)");
-            // The client is told the property the item rolled in the enchanted slot: it rolls it from the item's seed, then
-            // replaces it with the enchant (told the new one, the tooltip added both rolls up).
             var affixMessage = bot.Client.WaitFor<AffixMessage>(m => m.ActorID == id && bot.Client.MessagesAfter(mark).Contains(m), TimeSpan.FromSeconds(3));
             ok &= Scenarios.Expect(affixMessage != null && affixMessage.aAffixGBIDs.Length == item.AffixList.Count && affixMessage.aAffixGBIDs[slot] == wantOld
                 && affixMessage.aAffixGBIDs.Where((g, i) => i != slot).SequenceEqual(item.AffixList.Where((a, i) => i != slot).Select(a => a.AffixGbid)),
                 $"the client is told the affix list with the old property {wantOld} in slot {slot} ({(affixMessage == null ? "none" : string.Join(", ", affixMessage.aAffixGBIDs))})");
-            // another property of an enchanted item can't be enchanted
             var other = item.AffixList.FirstOrDefault(a => a.Definition != null && a.AffixGbid != offered[pick]);
             if (other != null)
             {
@@ -254,15 +230,12 @@ internal static class CraftingChecks
             if (tried <= 5) enchanted.Add(item);
         }
         ok &= Scenarios.Expect(tried > 0, $"{tried} enchants tried");
-        // The enchant count was saved as a float (the client reads an integer): an item saved then still loads 2 uses.
         var saved = inv.GetBackPackItems().First();
         var legacy = new Item(player.World, saved.ItemDefinition, Enumerable.Empty<Affix>(),
             string.Join(";", saved.Attributes.Serialize().Split(';').Where(p => !p.StartsWith("426,"))) + $";426,:{BitConverter.SingleToInt32Bits(2f)}|2");
         ok &= Scenarios.Expect(legacy.Attributes[GameAttributes.EnchantedAffixCount] == 2, $"an enchant count saved as a float loads as {legacy.Attributes[GameAttributes.EnchantedAffixCount]}, want 2");
         legacy.Destroy();
 
-        // Keeping the old property: the roll is paid and counted, the item doesn't change. A choice without an offer
-        // changes nothing either.
         var kept = inv.GetBackPackItems().Where(i => Target(i) != null).OrderBy(i => i.Attributes[GameAttributes.EnchantedAffixNew] == -1).FirstOrDefault();
         if (Scenarios.Expect(kept != null, "an item to enchant and keep"))
         {
@@ -294,10 +267,6 @@ internal static class CraftingChecks
     static EnchantAffixChooseMessage Offer(Bot bot, GameMessage mark, uint item) =>
         bot.Client.WaitFor<EnchantAffixChooseMessage>(m => m.Field0 == (int)item && bot.Client.MessagesAfter(mark).Contains(m), TimeSpan.FromSeconds(5));
 
-    /// <summary>
-    /// The Jeweler: a gem from a stack of two goes into a socket (one left in the backpack), stays after a world change
-    /// reloaded the item, and comes back out with the extraction, leaving the socket empty.
-    /// </summary>
     static bool Jeweler(Session s, Bot bot, Action travel)
     {
         var player = bot.Player;
@@ -343,10 +312,6 @@ internal static class CraftingChecks
         return ok;
     }
 
-    /// <summary>
-    /// A Horadric Cache of each act, opened from the backpack: the cache is used up, Death's Breath and the act's bounty
-    /// material are added, items, gold and blood shards drop, and the client is sent the new currency counts.
-    /// </summary>
     static bool HoradricCaches(Session s, Bot bot)
     {
         var player = bot.Player;
@@ -373,7 +338,6 @@ internal static class CraftingChecks
             ok &= Scenarios.Expect(account.CraftItem4 > deathsBreath && materials[act - 1]() > material,
                 $"it adds Death's Breath ({deathsBreath} -> {account.CraftItem4}) and the act's material ({material} -> {materials[act - 1]()})");
             ok &= Scenarios.Expect(player.GroundItems.Count >= ground + 4, $"items drop for the hero ({player.GroundItems.Count - ground} new)");
-            // the last currency message the client got must carry the new Death's Breath count (currency 6)
             var blob = bot.Client.MessagesAfter(mark).OfType<GenericBlobMessage>().LastOrDefault(m => m.Id == (int)Opcodes.CurrencyDataFull);
             var sent = blob == null ? null : D3.Items.CurrencySavedData.ParseFrom(blob.Data).CurrencyList.LastOrDefault(c => c.Id == 6);
             ok &= Scenarios.Expect(sent != null && sent.Count == account.CraftItem4, $"the client is told the new Death's Breath count ({sent?.Count} sent, {account.CraftItem4})");
@@ -381,10 +345,6 @@ internal static class CraftingChecks
         return ok;
     }
 
-    /// <summary>
-    /// Urshi: a legendary gem goes up one rank per attempt a Greater Rift gave (Jewel_Upgrades_Max + Bonus), and not
-    /// without one.
-    /// </summary>
     static bool Urshi(Session s, Bot bot)
     {
         var player = bot.Player;
@@ -399,7 +359,7 @@ internal static class CraftingChecks
         var rank = Rank();
         Upgrade();
         var ok = Scenarios.Expect(Rank() == rank, $"no upgrade without a Greater Rift's attempts (rank {rank} -> {Rank()})");
-        s.Game.NephalemGreaterLevel = 12; // GR13 guarantees each of the first three upgrades.
+        s.Game.NephalemGreaterLevel = 12;
         player.Attributes[GameAttributes.Jewel_Upgrades_Max] = 3;
         player.Attributes[GameAttributes.Jewel_Upgrades_Bonus] = 0;
         player.Attributes[GameAttributes.Jewel_Upgrades_Used] = 0;

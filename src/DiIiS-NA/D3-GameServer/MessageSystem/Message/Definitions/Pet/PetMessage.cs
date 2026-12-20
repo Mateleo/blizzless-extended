@@ -21,14 +21,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Pet
 
         public override void Parse(GameBitBuffer buffer)
         {
-            //Field0 = buffer.ReadInt(3);
-            //Field1 = buffer.ReadInt(5);
-            //PetId = buffer.ReadUInt(32);
-            //Field3 = buffer.ReadInt(5) + (-1);
             Owner = buffer.ReadInt(3);
             Index = buffer.ReadInt(6);
             PetId = buffer.ReadUInt(32);
-            Type = buffer.ReadInt(7) + (-1); 
+            Type = buffer.ReadInt(7) + (-1);
         }
 
         public override void Encode(GameBitBuffer buffer)

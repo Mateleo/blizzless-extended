@@ -11,7 +11,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public Environment(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			Field2 = 0x10;//16;
+			Field2 = 0x10;
 			Field7 = 0x00000000;
 			CollFlags = 1;
 		}

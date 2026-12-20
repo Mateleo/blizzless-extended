@@ -19,7 +19,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 {
 	public class LooterBrain : Brain
 	{
-		// list of power SNOs that are defined for the monster
 		public Dictionary<int, Cooldown> PresetPowers { get; private set; }
 
 		private TickTimer _powerDelay;
@@ -38,7 +37,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			LootLegendaries = lootsLegs;
 			PresetPowers = new Dictionary<int, Cooldown>();
 
-			// build list of powers defined in monster mpq data
 			if (body.ActorData.MonsterSNO > 0)
 			{
 				var monsterData = (DiIiS_NA.Core.MPQ.FileFormats.Monster)MPQStorage.Data.Assets[SNOGroup.Monster][body.ActorData.MonsterSNO].Data;
@@ -108,16 +106,12 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 		public override void Think(int tickCounter)
 		{
-			// this needed? /mdz
-			//if (this.Body is NPC) return;
 			if ((Body as Minion).Master == null) return;
 
 			if (Body.World.Game.Paused) return;
 
-			// select and start executing a power if no active action
 			if (CurrentAction == null)
 			{
-				// do a little delay so groups of monsters don't all execute at once
 				if (_powerDelay == null)
 					_powerDelay = new SecondsTickTimer(Body.World.Game, (float)RandomHelper.NextDouble());
 
@@ -129,7 +123,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) < 80f)
 					{
 						_target = targets.First();
-						//Logger.Trace("MoveToTargetWithPathfindAction to target");
 						CurrentAction = new MoveToPointAction(Body, _target.Position);
 					}
 					else

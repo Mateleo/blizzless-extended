@@ -10,9 +10,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     [Message(Opcodes.RopeEffectMessageACDToPlace)]
     public class RopeEffectMessageACDToPlace : GameMessage
     {
-        public int /* sno */ RopeSNO;
+        public int  RopeSNO;
         public int StartSourceActorId;
-        public int Field2;  // always seem to be 4
+        public int Field2;
         public WorldPlace EndPosition;
         public bool Field4;
 
