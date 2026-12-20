@@ -34,6 +34,7 @@ QA polish and stability fixes following Patch 1.6.0.
 - The game no longer slows down the longer you play in New Tristram's fields: Electrified, Molten and Missile Dampening elites far from any hero no longer leave thousands of bolts, fire trails and bubbles behind (#204).
 - In public games, a party member who followed the leader in and is promoted to guide now gets Promote to Party Guide, Join Game no longer fails with code 300005 after leaving one, and a third player joining Adventure Mode no longer reshuffles the crypt portals (#205).
 - Earning achievements no longer causes a rare error when the game or your profile reads them at the same moment (#207).
+- The people of New Tristram talk as on live: each has their own conversations (the villagers outside gossip, the one in the inn tells of Tristram's families), they call out once when you come near, a click plays their line or opens a menu with only titled topics, and the icon over them shows for each hero only what that hero hasn't heard (#216).
 
 # Patch 1.6.0
 
