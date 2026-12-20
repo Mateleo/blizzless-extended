@@ -2013,6 +2013,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void DeactivateCamera(GameClient client, DeActivateCameraCutsceneMode message)
     {
+        // A skipped story cinematic still has to leave the world as it would have ended, and gives every camera back.
+        if (World != null && World.Game.SkipCinematic(World)) return;
+
         InGameClient.SendMessage(new BoolDataMessage(Opcodes.CameraTriggerFadeToBlackMessage) { Field0 = true });
         InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage) { });
         //this.InGameClient.SendMessage(new ActivateCameraCutsceneMode() { Activate = true });
