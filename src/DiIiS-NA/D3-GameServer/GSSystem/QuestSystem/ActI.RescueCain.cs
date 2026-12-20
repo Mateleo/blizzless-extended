@@ -190,6 +190,19 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		#region Cain leads the way out
 
+		static Actor RescuedCain(World passage) =>
+			passage.GetActorsBySNO(ActorSno._cain_intro).FirstOrDefault(cain => cain.Position.Y > 140f);
+
+		/// <summary>Hides the post-rescue Cain before the cinematic starts so a hero who stands still never sees two.</summary>
+		void PrepareCainsPassage()
+		{
+			if (IsRescuing(11)) RescuedCain(Game.GetWorld(WorldSno.trdun_cain_intro))?.SetScriptVisibility(false);
+			Game.AddOnLoadWorldAction(WorldSno.trdun_cain_intro, () =>
+			{
+				if (IsRescuing(11)) RescuedCain(Game.GetWorld(WorldSno.trdun_cain_intro))?.SetScriptVisibility(false);
+			});
+		}
+
 		/// <summary>The skeleton guarding Cain, for the heroes the ledge scene left behind.</summary>
 		void SpawnCainsGuard()
 		{
@@ -220,6 +233,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Leave(cain);
 				})
 				.Wait(0.3f)
+				.Then(() => Say(cain, 72496)) // "It is wonderful to hear that Leah is well! ... I learned of this secret passage..."
 				.ThenWait(() => cain.MoveScripted(CainBookshelf, 0.12f))
 				.Then(OpenBookshelf)
 				.Wait(2f)
@@ -244,18 +258,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				{
 					Leave(cain); // first, so that cutting his line short finds nobody to play the next one
 					foreach (var player in Game.Players.Values)
-					{
-						player.Conversations.Stop(72496);
 						player.Conversations.Stop(72498);
-					}
 				})
 				.WaitUntil(() => town.Players.Values.Any(player => cain.IsRevealedToPlayer(player)), 10f)
-				.Wait(0.5f)
-				.Then(() => Say(cain, 72496)) // "It is wonderful to hear that Leah is well!"
-				.WaitUntil(() => Said(72496), 15f)
+				.Wait(0.3f)
 				.Then(() => Say(cain, 72498)) // "We must discuss the fallen star. Follow me to Tristram."
-				.WaitUntil(() => Said(72498), 10f)
-				.ThenWait(() => cain.MoveScripted(MovementHelpers.OnGround(town, waypoint.Position), 0.15f)));
+				.ThenWait(() => cain.MoveScripted(MovementHelpers.OnGround(town, waypoint.Position), 0.095f))
+				.WaitUntil(() => Said(72498), 8f)
+				.Wait(0.5f));
 		}
 
 		/// <summary>Takes someone out of the world for good, for every hero.</summary>

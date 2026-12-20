@@ -20,7 +20,7 @@ namespace HeadlessPlay;
 internal static class ActOneStory
 {
     const int OldRuinsWaypoint = 1;
-    const int GateLine = 166678, CainRunning = 80920, LeoricTaunt = 17692, GardenLine = 72496, FollowLine = 72498;
+    const int GateLine = 166678, CainRunning = 80920, LeoricTaunt = 17692, PassageLine = 72496, FollowLine = 72498;
     static readonly Vector3D CellarLadder = new(149.85f, 60.33f, 0f), BookLocation = new(71.57f, 67.17f, 0f);
     static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f), CainRunTo = new(120.68f, 164.23f, 0.24f);
     static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
@@ -106,7 +106,7 @@ internal static class ActOneStory
     {
         var leah = Follower(gate.World, ActorSno._leah);
         if (leah == null || !leah.TryGetDynamicID(bot.Player, out var id)) return "Leah is not in sight when the gate opens";
-        var walk = Walks(bot, since, id).LastOrDefault(w => Distance(w.Move.Position, gate.Position) <= 5f);
+        var walk = Walks(bot, since, id).FirstOrDefault(w => Distance(w.Move.Position, gate.Position) <= 5f);
         if (walk.Move == null) return "Leah never walked up to the gate";
         if (!IsSmooth(walk.Move)) return $"Leah jumped to the gate (speed {walk.Move.MovementSpeed}, flags {walk.Move.MoveFlags:X})";
         if (Spoken(bot, since, GateLine, id) is not { } line) return "Leah did not say that she opens the gate";
@@ -292,6 +292,7 @@ internal static class ActOneStory
             var opening = When(bot, walk.At, m => m is PlayAnimationMessage play && passage.GetAllDoors(ActorSno._trdun_cath_bookcaseshelf_door_reverse)
                 .Any(d => d.TryGetDynamicID(bot.Player, out var id) && id == play.ActorID));
             if (opening == null) return "The bookshelf did not swing open";
+            if (Spoken(bot, since, PassageLine, walk.Move.ActorId) == null) return "Cain did not speak about the secret passage";
             return Vanished(bot, walk.At, walk.Move.ActorId) > opening ? null : "Cain was gone before the bookshelf opened";
         });
     }
@@ -310,13 +311,13 @@ internal static class ActOneStory
             var seen = Appeared(bot, since, ActorSno._caindungeon);
             if (seen.Count == 0) return "did not see Cain in the garden";
             var id = seen[^1].Id;
-            var heard = new[] { GardenLine, FollowLine }.Select(c => Spoken(bot, since, c)).ToArray();
-            if (heard.Any(h => h == null)) return $"heard \"{GardenLine}\" at {heard[0]} and \"{FollowLine}\" at {heard[1]}";
-            if (Spoken(bot, since, GardenLine, id) == null || Spoken(bot, since, FollowLine, id) == null) return "somebody else spoke Cain's lines";
-            var lines = bot.Client.Since(since).Count(e => e.Message is PlayConvLineMessage line && line.PlayLineParams.SNOConversation == FollowLine);
+            var line = Spoken(bot, since, FollowLine, id);
+            if (line == null) return $"did not hear Cain say \"{FollowLine}\" in the garden";
+            var lines = bot.Client.Since(since).Count(e => e.Message is PlayConvLineMessage msg && msg.PlayLineParams.SNOConversation == FollowLine);
             if (lines != 1) return $"heard \"Follow me to Tristram\" {lines} times";
             var walks = Walks(bot, since, id);
             if (walks.Count == 0 || walks.Any(w => !IsSmooth(w.Move)) || Distance(walks[^1].Move.Position, waypoint.Position) > 3f) return "Cain did not walk to the waypoint";
+            if (walks[0].At > line + TimeSpan.FromSeconds(2)) return $"Cain waited {(walks[0].At - line.Value).TotalSeconds:0.0} s before walking to the waypoint";
             return Vanished(bot, walks[^1].At, id) is { } gone && gone > walks[^1].At + TimeSpan.FromSeconds(1) ? null : "Cain did not leave at the waypoint";
         });
     }

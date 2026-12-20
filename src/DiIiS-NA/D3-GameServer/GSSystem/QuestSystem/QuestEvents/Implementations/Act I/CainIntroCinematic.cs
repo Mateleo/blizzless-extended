@@ -31,6 +31,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f);
 		static readonly Vector3D PastTheBridge = new(119.26f, 151.13f, 0.66f);
 		static readonly Vector3D CainRunTo = new(120.68f, 164.23f, 0.24f);
+		static readonly Vector3D CameraProxy = new(116.98f, 134.07f, -0.23f);
 		static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
 
 		// From the left to the right of the passage, so that the skeletons' paths never cross.
@@ -120,7 +121,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 
 		void FocusCamera()
 		{
-			var proxy = _world.GetActorBySNO(ActorSno._generic_proxy);
+			var proxy = _world.GetActorsBySNO(ActorSno._generic_proxy)
+				.Where(a => MovementHelpers.GetDistance(a.Position, CameraProxy) <= 5f)
+				.OrderBy(a => MovementHelpers.GetDistance(a.Position, CameraProxy))
+				.FirstOrDefault();
 			foreach (var player in _watching.Where(p => p.World == _world))
 			{
 				var target = new[] { proxy, _bridge }.FirstOrDefault(a => a != null && (a.IsRevealedToPlayer(player) || a.Reveal(player)));

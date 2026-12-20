@@ -127,6 +127,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				return SearchFunc(ActorSno._templarnpc_imprisoned);
 			}
+			else if (sno == ActorSno._caindungeon && SearchFunc(ActorSno._cain_intro) is { } cainIntro)
+			{
+				return cainIntro;
+			}
 			else
 			{
 				result = SearchFunc(sno);

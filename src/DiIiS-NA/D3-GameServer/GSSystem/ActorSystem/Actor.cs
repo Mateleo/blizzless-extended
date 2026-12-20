@@ -155,6 +155,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		/// The QuestRange specifies the visibility of an actor, depending on quest progress
 		/// </summary>
 		public DiIiS_NA.Core.MPQ.FileFormats.QuestRange _questRange;
+		private AnimationSno _idleAnimation = AnimationSno._NONE;
 
 		protected DiIiS_NA.Core.MPQ.FileFormats.ConversationList ConversationList;
 		public Vector3D CheckPointPosition { get; set; }
@@ -489,11 +490,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (World.GetActorByGlobalId(fol.Key) is Minion minion)
 					{
 						minion.Brain.DeActivate();
-						// The clients that know the follower are never told about the jump: let them forget it, then show
-						// it at its new place, as a change of world does.
-						foreach (var other in World.Players.Values) minion.Unreveal(other);
-						minion.Position = position;
-						minion.RefreshRevealState();
+						if (minion.QuestFollower)
+						{
+							// The clients that know the follower are never told about the jump: let them forget it, then show
+							// it at its new place, as a change of world does.
+							foreach (var other in World.Players.Values) minion.Unreveal(other);
+							minion.Position = position;
+							minion.RefreshRevealState();
+						}
+						else
+							minion.Position = position;
 						minion.Brain.Activate();
 					}
 				}
@@ -663,6 +669,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public void SetIdleAnimation(AnimationSno animationSNO)
 		{
 			if (this.World == null || animationSNO == AnimationSno._NONE) return;
+			_idleAnimation = animationSNO;
 
 			World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
 			{
@@ -1108,6 +1115,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				//Logger.Trace("Reveal actor [{2}]{0} as {1}", this.GlobalID, objId, this.ActorSNO.Name);
 
 
+
+				if (_idleAnimation != AnimationSno._NONE)
+					player.InGameClient.SendMessage(new SetIdleAnimationMessage
+					{
+						ActorID = DynamicID(player),
+						AnimationSNO = (int)_idleAnimation
+					});
 
 				return true;
 			}

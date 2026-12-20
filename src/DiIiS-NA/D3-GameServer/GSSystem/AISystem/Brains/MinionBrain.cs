@@ -109,7 +109,10 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			var leash = (Body as Minion).QuestFollower ? 50f : 80f;
 			if ((Body as Minion).QuestFollower && CurrentAction is MoveToTargetWithPathfindAction &&
 				PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) > leash)
+			{
+				CurrentAction.Cancel(tickCounter);
 				CurrentAction = null;
+			}
 
 			// select and start executing a power if no active action
 			if (CurrentAction == null)

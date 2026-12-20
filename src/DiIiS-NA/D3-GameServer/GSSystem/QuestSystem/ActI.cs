@@ -392,6 +392,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 15,
                 OnAdvance = () =>
                 { //find Cain in 1st floor
+                    PrepareCainsPassage();
                     ListenTeleport(60714, new RunScript(() => CainIntroCinematic.Play(Game.GetWorld(WorldSno.trdun_cain_intro))));
                 }
             });
@@ -405,7 +406,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 { //kill skeletons //115403 elite
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cain_intro, () =>
                     {
-                        SetActorOperable(Game.GetWorld(WorldSno.trdun_cain_intro), ActorSno._trdun_skeletonking_intro_sealed_door, false);
+                        var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
+                        SetActorOperable(passage, ActorSno._trdun_skeletonking_intro_sealed_door, false);
+                        RescuedCain(passage)?.SetScriptVisibility(null);
                         SpawnCainsGuard();
                     });
                     ListenKill(ActorSno._skeleton_a_cain_unique, 1, new Advance());
