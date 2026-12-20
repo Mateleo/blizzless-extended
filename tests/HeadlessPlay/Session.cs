@@ -92,10 +92,32 @@ public sealed class Session : IDisposable
     public readonly Options Options;
     public readonly Game Game;
     public readonly List<Bot> Bots = new();
+    internal bool FastTravelSteps { get; set; }
     public Bot Bot0 => Bots[0];
 
+    readonly CancellationTokenSource stopTrace = new();
+    Task trace;
+
+    internal void StartCampaignTrace()
+    {
+        if (Runner.CampaignTrace != null) trace ??= SampleCampaign();
+    }
+
+    async Task SampleCampaign()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stopTrace.Token))
+                foreach (var bot in Bots)
+                    if (bot.Player is { } player && DiIiS_NA.REST.CampaignSnapshot.Capture(player) is { } frame)
+                        Runner.CampaignTrace.WriteLine(frame);
+        }
+        catch (OperationCanceledException) when (stopTrace.IsCancellationRequested) { }
+    }
+
     public Session(Options o, IReadOnlyList<Toon> toons, int? act = null, int? quest = null, int? step = null, int? level = null, int? difficulty = null, bool hardcore = false,
-        Game.Mode mode = Game.Mode.Campaign)
+        Game.Mode mode = Game.Mode.Campaign, bool deferCampaignTrace = false)
     {
         Options = o;
         var id = Interlocked.Increment(ref _nextGameId);
@@ -113,6 +135,7 @@ public sealed class Session : IDisposable
         lock (game.Players) { } // the diiiscg handler configures the game under this lock
         Game = game;
         for (var i = 0; i < toons.Count; i++) Bots.Add(new Bot(i, toons[i], game));
+        if (!deferCampaignTrace) StartCampaignTrace();
     }
 
     /// <summary>Joins every bot that is not connected yet, one after another, and waits until each is in the world.</summary>
@@ -154,7 +177,10 @@ public sealed class Session : IDisposable
 
     public void Dispose()
     {
+        stopTrace.Cancel();
         foreach (var b in Bots) b.Leave();
+        trace?.GetAwaiter().GetResult();
+        stopTrace.Dispose();
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (!Game.Players.IsEmpty && DateTime.UtcNow < deadline) Thread.Sleep(50);
     }

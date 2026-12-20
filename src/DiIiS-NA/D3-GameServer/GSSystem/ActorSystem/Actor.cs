@@ -842,6 +842,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes.BroadcastChangedIfRevealed();
 		}
 
+		public void HideFromPlayers()
+		{
+			Hidden = true;
+			SetVisible(false);
+		}
+
 		public void SetVisible(bool visibility)
 		{
 			Visible = visibility;
@@ -1387,7 +1393,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region movement
 
-		public void Move(Vector3D point, float facingAngle)
+		public void Move(Vector3D point, float facingAngle, float? speed = null)
 		{
 			CurrentDestination = point;
 			if (point == Position) return;
@@ -1409,7 +1415,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Position = point,
 				Angle = facingAngle,
 				SnapFacing = false,
-				MovementSpeed = WalkSpeed,
+				MovementSpeed = speed ?? WalkSpeed,
 				MoveFlags = 0,
 				AnimationTag = aniTag
 			}, this);

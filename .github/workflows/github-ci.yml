@@ -46,6 +46,8 @@ jobs:
           for t in HeadlessPlay CombatRegression CubeRegression; do
             dotnet build "tests/$t" -c Release
           done
+      - name: Campaign trace regressions
+        run: python3 -m unittest discover -s tools/client-harness
       - name: Logging
         run: dotnet run --project tests/LoggingRegression -c Release
       - name: CascLib struct layout

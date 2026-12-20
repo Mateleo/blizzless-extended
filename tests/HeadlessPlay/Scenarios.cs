@@ -31,6 +31,8 @@ public static class Scenarios
     public static readonly Dictionary<string, Scenario> All = new()
     {
         ["smoke"] = Smoke,
+        ["escorts"] = EscortChecks.Run,
+        ["adria"] = EscortChecks.Adria,
         ["waypoints"] = Waypoints,
         ["party"] = Party,
         ["rejoin"] = Rejoin,

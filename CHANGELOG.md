@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.8.0](#patch-180)** improves quest follower movement, fixes duplicate Mystic appearances in Westmarch and adds campaign regression checks across all five acts.
 - **[Patch 1.7.0](#patch-170)**: New Tristram villagers and Act I NPCs use their own per-marker conversation lists, barks, gossip bubbles and per-hero icons; Leah and Deckard Cain follow Act I's story as on live, with the ledge scene, Leoric's ghost, Adria's cellar and town NPC visibility fixed.
 - **[Patch 1.6.1](#patch-161)**: Mystic enchant tooltips show the chosen value, full elemental resistances apply on game join, far Electrified/Molten elites no longer slow down the game, public-game party edge cases and Challenge Hub / Set Dungeon UI polish are fixed, and achievement updates stay thread-safe.
 - **[Patch 1.6.0](#patch-160)**: Set Dungeons (all 28), Challenge Rifts, the Altar of Rites, every remaining 2.8.0 client game message answered (party votes, Mystic property choice, Identify All, dyes, stack split drop, NPC menu travel/pause/trade, Dungeon Finder & Open World reset), plus Reflects Damage, script-only doors, hexmaze layouts and movement-index thread safety.
@@ -20,6 +21,25 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 1.8.0
+
+*December 20, 2026*
+
+### Campaign
+
+- Quest followers catch up in short movement steps and adjust course as the hero moves. They can resume following when a combat target dies or leaves the world.
+- In Act V, the Westmarch quest now hides both Mystic variants when the scene ends. Previously it hid the same variant twice.
+
+### Testing
+
+- HeadlessPlay and the local client harness can record what each hero sees. The campaign audit checks for duplicate or missing NPCs, stuck followers, abrupt movement and missing story actions.
+- Two-player checks cover follower replacement, movement and dismissal across Acts I–V, plus Adria's appearances in the Act III armory.
+- The new solo Act I runner records each quest transition and checks the Rescue Cain scenes. Autoplay recognizes completed one-time triggers, so it can leave the Cathedral Garden after Cain's walk.
+
+A fresh assisted solo hero completed all ten Act I quests and reached Act II in 27.4 minutes. The audit found no issues in 6,564 samples. Testing in Acts II–V covered selected scenarios.
 
 ---
 

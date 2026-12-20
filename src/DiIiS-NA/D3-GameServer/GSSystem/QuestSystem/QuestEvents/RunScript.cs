@@ -10,6 +10,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 	class RunScript : QuestEvent
 	{
 		private Action _script;
+		public override bool IsConsumed => _script == null;
 
 		public RunScript(Action script) : base(0)
 		{

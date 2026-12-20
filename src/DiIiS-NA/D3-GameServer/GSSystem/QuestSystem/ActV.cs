@@ -159,8 +159,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						ActorSno._x1_westmhub_grieving_temp
 					)) 
 					{
-						general.SetVisible(false);
-						general.Hidden = true;
+						general.HideFromPlayers();
 					}
 					var Lorath = world.ShowOnlyNumNPC(ActorSno._x1_npc_lorathnahr, 0) as InteractiveNPC;
 
@@ -293,17 +292,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     //Enter Westmarch Commons
                     ListenTeleport(261758, new BackToCath());
                     var world = Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt);
-					// FIXME: incorrect snoId or possible code duplicate
-                    foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_enhanceevent)) //Mystic
-					{
-						Myst.Hidden = true;
-						Myst.SetVisible(false);
-					}
-					foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_enhanceevent)) //Mystic_EnchanceEvent
-					{
-						Myst.Hidden = true;
-						Myst.SetVisible(false);
-					}
+					foreach (var mystic in world.GetActorsBySNO(ActorSno._pt_mystic_novendor_nonglobalfollower,
+						ActorSno._pt_mystic_enhanceevent))
+						mystic.HideFromPlayers();
 				})
 			});
 
@@ -333,13 +324,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					UnlockTeleport(1);
 					foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_novendor_nonglobalfollower)) //Mystic_NonGlobalFollower
 					{
-						Myst.Hidden = true;
-						Myst.SetVisible(false);
+						Myst.HideFromPlayers();
 					}
 					foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_enhanceevent)) //Mystic_EnchanceEvent
 					{
-						Myst.Hidden = true;
-						Myst.SetVisible(false);
+						Myst.HideFromPlayers();
 					}
 					ListenKill(ActorSno._x1_deathorb_bodypile, 4, new Advance());
 					Game.AddOnLoadWorldAction(WorldSno.x1_westm_deathorb_gideonscourt, () =>
@@ -395,8 +384,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					foreach (var act in world.GetActorsBySNO(ActorSno._x1_westmarch_cath_int_debriscenter_orbscenes, ActorSno._x1_death_orb_hp_proxy)) act.Destroy();
 					foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_novendor_nonglobalfollower, ActorSno._pt_mystic_enhanceevent))
 					{
-						Myst.Hidden = true;
-						Myst.SetVisible(false);
+						Myst.HideFromPlayers();
 					}
 
 
@@ -453,18 +441,15 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						var world = Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt);
 						foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_novendor_nonglobalfollower)) //Mystic_NonGlobalFollower
 						{
-							Myst.Hidden = true;
-							Myst.SetVisible(false);
+							Myst.HideFromPlayers();
 						} 
 						foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_enhanceevent)) //Mystic_EnchanceEvent
 						{
-							Myst.Hidden = true;
-							Myst.SetVisible(false);
+							Myst.HideFromPlayers();
 						}
 						foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_novendor)) //PT_Mystic_NoVendor
 						{
-							Myst.Hidden = true;
-							Myst.SetVisible(false);
+							Myst.HideFromPlayers();
 						}
 						foreach (var Malt in world.GetActorsBySNO(ActorSno._x1_malthael_deathorbevent))
 						{

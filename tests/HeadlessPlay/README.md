@@ -31,10 +31,15 @@ or `./d3off bot [scenario ...]` from the workspace. Exit code 0 means every scen
 log goes to `publish/logs/headless.log`; `-v` also echoes it. `HEADLESS_FIRST_CHANCE=1` prints every
 first-chance exception thrown in server code, which finds exceptions swallowed by background tasks.
 
+See [campaign regression checks](../../docs/campaign-audit.md) for the all-act gate,
+`--campaign-trace`, per-hero checks and native client recordings.
+
 ## Scenarios
 
 | Name | Bots | Checks |
 | --- | --- | --- |
+| `escorts` | 2 | Exercise NPC replacement, lost targets, catch-up and dismissal in each act, comparing the pilot with both clients |
+| `adria` | 2 | Verify the two Act III armory quest ranges reveal the right Adria to both clients |
 | `smoke` | 1 | Join over TCP, enter the world, receive ticks and actors, hero has HP |
 | `waypoints` | 1 | Every waypoint of the act through `TryWaypointMessage` lands in the waypoint's world and level area |
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster HP scales with party size and keeps injuries; leaving is clean |
@@ -123,6 +128,28 @@ Their levels and gear persist in the harness database. For a clean Act I compari
 This does not reset the harness database or affect the other scenarios.
 
 ## Autoplay
+
+### Solo Act I with compact output
+
+From the repository root, use a new results directory, an unused game port and
+a dedicated test database. The database is retained after the run.
+
+```sh
+tests/HeadlessPlay/solo-act1.sh /tmp/solo-01 --publish publish --game ../game --db diiis_solo01 --port 21925
+```
+
+This starts a single assisted hero at The Fallen Star and plays through the Act II
+handoff (80322). Assistance grants invulnerability and boosted damage. The runner
+keeps detailed logs and a per-hero trace on disk. Follow `report.md` for one line
+per transition. Check `audit.log` for missing story coverage or suspicious NPC
+behavior. A stalled run, missing handoff or audit failure returns a nonzero exit.
+
+The optional `--autoplay-fast` switch used by this runner combines up to four
+straight walkable cells into one movement request. Turns, approaches, steep terrain
+and travel with followers keep the smaller steps. Use ordinary autoplay for
+movement timing comparisons and for reproducing proximity-trigger failures.
+
+### General autoplay
 
 `autoplay` plays the campaign without a script. Each step it reads the current quest triggers and does
 what they wait for: kill, use, approach, talk or enter an area. It travels over portals, waypoints and

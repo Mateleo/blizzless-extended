@@ -49,6 +49,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 				return;
 			}
 
+			// A target can die or change worlds between selection and the attack.
+			if (Owner is Minion { QuestFollower: true } && _target != null &&
+				(_target.Dead || _target.World != Owner.World))
+			{
+				Done = true;
+				return;
+			}
+
 			// try to get nearest target if no target yet acquired
 			if (_target == null)
 			{
@@ -114,9 +122,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 									//this.Target.World.BroadcastIfRevealed(plr => new MessageSystem.Message.Definitions.ACD.ACDTranslateSyncMessage() { ActorId = this.Target.DynamicID(plr), Position = this.Target.Position, Snap = false }, this.Target);
 									
 					//*/
-					Owner.World.PowerManager.RunPower(Owner, _power, _target, _target.Position);
+					var accepted = Owner.World.PowerManager.RunPower(Owner, _power, _target, _target.Position);
 					_powerFinishTimer = new SecondsTickTimer(Owner.World.Game,
 						_power.EvalTag(PowerKeys.AttackSpeed));// + _power.EvalTag(PowerKeys.CooldownTime));
+					if (accepted && Owner is Minion { QuestFollower: true } escort) escort.LastAttackTick = tickCounter;
 					_powerRan = true;
 				}
 				else
