@@ -1,7 +1,7 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using DiIiS_NA.Core.Extensions;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
@@ -10,7 +10,6 @@ using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
-using DiIiS_NA.Core.Helpers.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC;
@@ -30,23 +29,45 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public static Logger Logger = new Logger("InteractiveNPC");
 
 
+		/// <summary>How close a hero comes before the NPC calls out, unless its marker says otherwise.</summary>
+		private const float BarkDistance = 15f;
+		/// <summary>NPCInteractOptionsMessage holds no more entries than this.</summary>
+		private const int MaxMenuEntries = 20;
+		private const int PlayerSlots = 8;
+
+		/// <summary>Server values of Conversation_Icon; the client shows value - 1.</summary>
+		private static class Icons
+		{
+			public const int None = 0, Quest = 2, QuestTurnIn = 3, Topic = 4, Event = 6;
+			/// <summary>Best first.</summary>
+			public static readonly int[] ByPriority = { Quest, Event, QuestTurnIn, Topic };
+		}
+
 		public List<IInteraction> Interactions { get; private set; }
+		/// <summary>Quest conversations and menu topics.</summary>
 		public List<ConversationInteraction> Conversations { get; private set; }
+		/// <summary>Lines said out loud when a hero talks to an NPC that has nothing for a menu.</summary>
+		public List<ConversationInteraction> AmbientGossips { get; private set; } = new();
+		/// <summary>Lines called out, once per hero, to a hero who comes near.</summary>
+		public List<ConversationInteraction> AmbientFloats { get; private set; } = new();
+		/// <summary>A script set <see cref="Conversations"/>: the next click uses them as they are.</summary>
 		public bool OverridedConv = false;
+		/// <summary>The conversation the current quest step waits for.</summary>
 		public int ImportantConversationSNO = -1;
-		public int SideQuestSNOConv = -1;
+		/// <summary>The conversation a script wants started by the next click.</summary>
 		public int ForceConversationSNO = -1;
+
+		private int _questTargetIcon = Icons.Quest;
+
+		/// <summary>Whether heroes can always click the NPC, e.g. for its shop. Null: only when it has something to say or offer.</summary>
+		protected virtual bool? AlwaysInteractive => null;
+
+		/// <summary>The icon over the NPC for <paramref name="player"/>, given the one its conversations call for.</summary>
+		protected virtual int ConversationIconFor(Player player, int icon) => icon;
+
 		public InteractiveNPC(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			Attributes[GameAttributes.NPC_Has_Interact_Options, 0] = true; //second param - playerIndex
-			Attributes[GameAttributes.NPC_Has_Interact_Options, 1] = true;
-			Attributes[GameAttributes.NPC_Has_Interact_Options, 2] = true;
-			Attributes[GameAttributes.NPC_Has_Interact_Options, 3] = true;
-			Attributes[GameAttributes.NPC_Has_Interact_Options, 4] = true;
-			Attributes[GameAttributes.NPC_Has_Interact_Options, 5] = true;
-			Attributes[GameAttributes.NPC_Has_Interact_Options, 6] = true;
-			Attributes[GameAttributes.NPC_Has_Interact_Options, 7] = true;
 			Attributes[GameAttributes.NPC_Is_Operatable] = true;
 			Attributes[GameAttributes.MinimapActive] = true;
 			Interactions = new List<IInteraction>();
@@ -67,181 +88,240 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				UpdateQuestRangeVisibility();
 				UpdateConversationList();
 			}
-			catch { }
-			// Logger.Debug(" (quesy_OnQuestProgress) has been called -> updatin conversaton list ");
+			catch (Exception e)
+			{
+				Logger.WarnException(e, "QuestProgress()");
+			}
 		}
-
-		
 
 		protected override bool OnReveal(Player player)
 		{
 			if (SNO == ActorSno._a1_uniquevendor_armorer) return false;
 			if (SNO == ActorSno._tyrael_heaven && World.SNO == WorldSno.trout_town && World.Game.CurrentAct != 3000) return false;
+			UpdateConversationIcons(); // for a hero who just joined
 			return base.OnReveal(player);
 		}
 
+		#region conversation list
+
+		const int HealerBlessing = 181330;
 		const int WorthamFerryConversation = 72817;
 		static readonly int[] WorthamFerrySteps = { 20, 59, 11, 16, 63, 65, 67 };
 
-		private void UpdateConversationList()
+		/// <summary>Whether the current quest or side quest step waits for this conversation.</summary>
+		private bool IsQuestTrigger(int snoConversation) =>
+			IsTrigger(World.Game.QuestProgress, snoConversation, QuestStepObjectiveType.HadConversation) ||
+			IsTrigger(World.Game.SideQuestProgress, snoConversation, QuestStepObjectiveType.HadConversation);
+
+		/// <summary>Whether the current quest or side quest step asks to click this NPC.</summary>
+		private bool IsQuestTarget =>
+			IsTrigger(World.Game.QuestProgress, (int)SNO, QuestStepObjectiveType.InteractWithActor) ||
+			IsTrigger(World.Game.SideQuestProgress, (int)SNO, QuestStepObjectiveType.InteractWithActor);
+
+		private static bool IsTrigger(QuestSystem.QuestRegistry quests, int sno, QuestStepObjectiveType type) =>
+			quests != null && quests.QuestTriggers.TryGetValue(sno, out var trigger) && trigger.TriggerType == type;
+
+		/// <summary>
+		/// Whether the NPC has this conversation now. The list's step numbers are unreliable, so only its quest counts;
+		/// conversations that belong to one step (ConditionReqs 1) wait until that step listens for them.
+		/// </summary>
+		private bool IsEligible(ConversationListEntry entry)
+		{
+			var game = World.Game;
+			if (entry.SNOConversation == HealerBlessing) return true;
+			if (entry.SpecialEventFlag != -1 && entry.SpecialEventFlag != game.CurrentAct) return false;
+
+			// The Tristram ferryman's crossing is the only way into Wortham while it is under attack (trout_townattack,
+			// The Doom in Wortham steps 20 to 67; its waypoint opens at step 9). The game data offers it at step 34 only,
+			// so a hero who left Wortham mid-fight, or rejoined, could never get back.
+			if (entry.SNOConversation == WorthamFerryConversation && game.CurrentQuest == 73236 &&
+				WorthamFerrySteps.Contains(game.CurrentStep))
+				return true;
+
+			if (entry.SNOQuestRange > 0 &&
+				DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(entry.SNOQuestRange, out var range) &&
+				!game.QuestManager.IsInQuestRange(range.Data as QuestRange))
+				return false;
+
+			if (IsQuestTrigger(entry.SNOConversation)) return true;
+			if (entry.SNOQuestRange == -3 && game.CurrentSideQuest == -1 && game.CurrentSideStep == -1) return true;
+			if (entry.SNOQuestActive == -1) return true;
+			if (entry.ConditionReqs == 1) return false;
+			return entry.SNOQuestActive == game.CurrentQuest || entry.SNOQuestActive == game.CurrentSideQuest;
+		}
+
+		/// <summary>Brings the NPC's conversations in line with the quest state. Those a script added stay until their quest step is over.</summary>
+		public void UpdateConversationList()
 		{
 			ImportantConversationSNO = -1;
 			OverridedConv = false;
-			bool withames = false;
+			if (World == null) return;
 
-			if (ConversationList != null) // this is from Actor
-			{
-				var ConversationsNew = new List<int>();
-				foreach (var entry in ConversationList.ConversationListEntries) // again on actor
+			var topics = new List<int>();
+			var gossips = new List<int>();
+			var floats = new List<int>();
+			if (ConversationList != null)
+				foreach (var entry in ConversationList.ConversationListEntries)
 				{
-					//190178
-					if (!DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.Conversation].ContainsKey(entry.SNOConversation)) continue; //save from incorrent SNO Ids
-					if (entry.SNOConversation == 181330)
-						ConversationsNew.Add(entry.SNOConversation);
-					if (World == null) return;
-					if (entry.SpecialEventFlag != World.Game.CurrentAct && entry.SpecialEventFlag != -1) continue;
-
-					if (entry.SNOQuestActive == -1)
-						ConversationsNew.Add(entry.SNOConversation);
-
-					if (entry.Type != ConversationTypes.GlobalFloat)
-						withames = true;
-
-					// The Tristram ferryman's crossing is the only way into Wortham while it is under attack (trout_townattack,
-					// The Doom in Wortham steps 20 to 67; its waypoint opens at step 9). The game data offers it at step 34 only,
-					// so a hero who left Wortham mid-fight, or rejoined, could never get back.
-					if (entry.SNOConversation == WorthamFerryConversation && World.Game.CurrentQuest == 73236 &&
-						WorthamFerrySteps.Contains(World.Game.CurrentStep))
-						ConversationsNew.Add(entry.SNOConversation);
-
-					if (World.Game.QuestManager.HasCurrentQuest(entry.SNOQuestActive, entry.SNOQuestRange, (entry.ConditionReqs == 1)) || World.Game.QuestProgress.QuestTriggers.ContainsKey(entry.SNOConversation))
-					{
-						ConversationsNew.Add(entry.SNOConversation);
-						if (entry.ConditionReqs == 1)
-							ImportantConversationSNO = entry.SNOConversation;
-					}
-					else if (World.Game.CurrentSideStep == -1 & World.Game.CurrentSideQuest == -1)
-						if (entry.SNOQuestRange == -3)
-						{
-							ConversationsNew.Add(entry.SNOConversation);
-							ImportantConversationSNO = entry.SNOConversation;
-							SideQuestSNOConv = entry.SNOConversation;
-						}
+					if (!IsEligible(entry)) continue;
+					var type = ConversationMetadata.Get(entry.SNOConversation)?.ConversationType;
+					if (type == null) continue; // an id the game doesn't have
+					if (type == ConversationTypes.AmbientFloat) floats.Add(entry.SNOConversation);
+					else if (type == ConversationTypes.AmbientGossip) gossips.Add(entry.SNOConversation);
+					else if (ConversationMetadata.IsMenuType(type.Value)) topics.Add(entry.SNOConversation);
 				}
+			AmbientFloats = Renew(AmbientFloats, floats);
+			AmbientGossips = Renew(AmbientGossips, gossips);
 
-				// remove outdates conversation options and add new ones
-				Conversations = Conversations.Where(x => ConversationsNew.Contains(x.ConversationSNO)).ToList(); // this is in the InteractiveNPC
-				foreach (var sno in ConversationsNew)
-					if (!Conversations.Select(x => x.ConversationSNO).Contains(sno))
-						Conversations.Add(new ConversationInteraction(sno, withames));
+			var scripted = Conversations.Where(c => !c.FromList && !IsOver(c)).GroupBy(c => c.ConversationSNO).Select(g => g.Last()).ToList();
+			if (ForceConversationSNO > 0 && scripted.All(c => c.ConversationSNO != ForceConversationSNO))
+				scripted.Add(new ConversationInteraction(ForceConversationSNO));
+			Conversations = scripted.Concat(Renew(Conversations, topics.Where(sno => scripted.All(c => c.ConversationSNO != sno)))).ToList();
 
-				
+			UpdateImportantConversation();
+			UpdateConversationIcons();
+		}
 
-				// search for an unread questconversation
-				bool questConversation = false;
-				bool sideConversation = false;
+		/// <summary>The list's interactions for <paramref name="conversations"/>; one the NPC already had remembers who heard it.</summary>
+		private static List<ConversationInteraction> Renew(List<ConversationInteraction> current, IEnumerable<int> conversations) =>
+			conversations.Distinct().Select(sno => current.FirstOrDefault(c => c.FromList && c.ConversationSNO == sno)
+				?? new ConversationInteraction(sno) { FromList = true }).ToList();
 
-				foreach (var conversation in Conversations) // this is in the InteractiveNPC
-					if (conversation.ConversationSNO == ImportantConversationSNO)
-					{
-						if (conversation.Read == false) questConversation = true;
-					}
-					else
-						sideConversation = true;
+		/// <summary>Whether a conversation a script added has had its time.</summary>
+		private bool IsOver(ConversationInteraction conversation) =>
+			conversation.ConversationSNO != ForceConversationSNO && !IsQuestTrigger(conversation.ConversationSNO) &&
+			(conversation.WasQuestTrigger || ConversationList != null && conversation.Read);
 
-				ConversationInteraction ToDeleteSide = null;
-				if (SideQuestSNOConv > -1)
-					foreach (var conv in Conversations)
-						if (conv.Read == true & conv.ConversationSNO == SideQuestSNOConv)
-							ToDeleteSide = conv;
-				if (ToDeleteSide != null)
-					Conversations.Remove(ToDeleteSide);
-
-				if (this is Healer) return;
-				
-				Attributes[GameAttributes.Conversation_Icon, 0] = questConversation ? 2 : (sideConversation ? 4 : 0);
-				
-				if (ForceConversationSNO != -1)
+		private void UpdateImportantConversation()
+		{
+			ImportantConversationSNO = -1;
+			foreach (var conversation in Conversations)
+				if (IsQuestTrigger(conversation.ConversationSNO))
 				{
-					questConversation = true;
-					Attributes[GameAttributes.Conversation_Icon, 0] = questConversation ? 2 : (sideConversation ? 4 : 0);
-					Conversations.Add(new ConversationInteraction(ForceConversationSNO));
+					conversation.WasQuestTrigger = true;
+					ImportantConversationSNO = conversation.ConversationSNO;
 				}
+		}
 
-				Attributes.BroadcastChangedIfRevealed();
-			}
-			if (SNO == ActorSno._tyrael_heaven && Tags.ContainsKey(MarkerKeys.QuestRange) && Tags[MarkerKeys.QuestRange].Id == 312431) //TyraelBountyTurnin
+		/// <summary>Makes a quest conversation the NPC's only one, until its quest step is over.</summary>
+		/// <param name="force">Whether the next click starts it, whatever else the NPC offers.</param>
+		public void OfferConversation(int snoConversation, bool force = false)
+		{
+			Conversations = new List<ConversationInteraction> { new(snoConversation) };
+			ForceConversationSNO = force ? snoConversation : -1;
+			UpdateConversationIcons();
+		}
+
+		/// <summary>Takes the NPC's quest conversations away. Those of its list come back with the next quest progress or click.</summary>
+		public void WithdrawConversations()
+		{
+			Conversations = new List<ConversationInteraction>();
+			ForceConversationSNO = -1;
+			ImportantConversationSNO = -1;
+			UpdateConversationIcons();
+		}
+
+		#endregion
+
+		#region icon
+
+		/// <summary>Icon for when the quest asks to click this NPC (1: "!", 2: "?"); without such a quest step it has none.</summary>
+		public override void NotifyConversation(int status)
+		{
+			_questTargetIcon = status > 0 ? status + 1 : Icons.Quest;
+			UpdateConversationIcons();
+		}
+
+		/// <summary>Sets, for each hero, the icon over the NPC and whether the client lets them click it.</summary>
+		public void UpdateConversationIcons()
+		{
+			if (World == null || this is Hireling { IsHireling: true }) return;
+
+			var players = World.Game.Players.Values.ToArray();
+			for (var slot = 0; slot < PlayerSlots; slot++)
 			{
-				bool active =
-					World.Game.CurrentSideQuest == 356988 ||
-					World.Game.CurrentSideQuest == 356994 ||
-					World.Game.CurrentSideQuest == 356996 ||
-					World.Game.CurrentSideQuest == 356999 ||
-					World.Game.CurrentSideQuest == 357001;
-				Attributes[GameAttributes.Conversation_Icon, 0] = active ? 1 : 3;
-				Attributes.BroadcastChangedIfRevealed();
+				var player = players.FirstOrDefault(p => p.PlayerIndex == slot);
+				var icon = ConversationIconFor(player, IconOfConversations(player));
+				if (Attributes[GameAttributes.Conversation_Icon, slot] != icon)
+					Attributes[GameAttributes.Conversation_Icon, slot] = icon;
+				var interactive = AlwaysInteractive ?? (icon != Icons.None || Conversations.Count > 0 || AmbientGossips.Count > 0 ||
+					IsQuestTarget || Interactions.Any(i => player == null || i.IsOffered(player)));
+				if (Attributes[GameAttributes.NPC_Has_Interact_Options, slot] != interactive)
+					Attributes[GameAttributes.NPC_Has_Interact_Options, slot] = interactive;
 			}
-
-			bool HasReaded = false;
-			foreach (var conv in Conversations)
-				if (conv.Read == false)
-					HasReaded = true;
-			if (!HasReaded && Attributes[GameAttributes.Conversation_Icon, 0] != 2)
-			{
-				Attributes[GameAttributes.Conversation_Icon, 0] = 1;
-
-				//if (entry.Type == ConversationTypes.GlobalFloat)
-				
-			}
-			
 			Attributes.BroadcastChangedIfRevealed();
 		}
 
-		private bool _ambientPlayed = false;
+		private int IconOfConversations(Player player)
+		{
+			if (SNO == ActorSno._tyrael_heaven && Tags != null && Tags.ContainsKey(MarkerKeys.QuestRange) && Tags[MarkerKeys.QuestRange].Id == 312431) //TyraelBountyTurnin
+				return World.Game.CurrentSideQuest is 356988 or 356994 or 356996 or 356999 or 357001 ? 1 : Icons.QuestTurnIn;
 
+			var best = Icons.ByPriority.Length;
+			foreach (var conversation in Conversations)
+			{
+				var waitedFor = conversation.ConversationSNO == ForceConversationSNO;
+				if (!waitedFor && conversation.IsReadBy(player)) continue;
+				var icon = (conversation.Conversation?.ConversationIcon ?? 0) + 1;
+				if ((waitedFor || conversation.ConversationSNO == ImportantConversationSNO) && icon != Icons.Event) icon = Icons.Quest;
+				Consider(icon);
+			}
+			if (World.Game.QuestProgress != null && World.Game.QuestProgress.QuestTriggers.TryGetValue((int)SNO, out var trigger) &&
+				trigger.TriggerType == QuestStepObjectiveType.InteractWithActor && trigger.Counter < trigger.Count)
+				Consider(_questTargetIcon);
+			return best < Icons.ByPriority.Length ? Icons.ByPriority[best] : Icons.None;
+
+			void Consider(int icon)
+			{
+				var priority = Array.IndexOf(Icons.ByPriority, icon);
+				if (priority >= 0 && priority < best) best = priority;
+			}
+		}
+
+		#endregion
+
+		private readonly ConcurrentDictionary<(ulong Hero, int Conversation), bool> _barked = new();
+
+		/// <summary>Calls out to a hero who comes near: each line once per hero, heard by that hero alone.</summary>
 		public override void OnPlayerApproaching(Player player)
 		{
 			if (this is Hireling && (this as Hireling).IsHireling) return;
 			base.OnPlayerApproaching(player);
 
+			if (AmbientFloats.Count == 0 || !Visible || Hidden) return;
+			var distance = Tags != null && Tags.ContainsKey(MarkerKeys.TriggerDistance) && Tags[MarkerKeys.TriggerDistance] > 0
+				? Tags[MarkerKeys.TriggerDistance] : BarkDistance;
+			if (player.Position.DistanceSquared(ref _position) > distance * distance) return;
 			if (!IsRevealedToPlayer(player)) return;
-			
-			try
-			{
-				if (player.Position.DistanceSquared(ref _position) < 121f && !_ambientPlayed && Attributes[GameAttributes.Conversation_Icon, 0] != 2)
+			if (player.PlayerIndex is >= 0 and < PlayerSlots && Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex] == Icons.Quest) return;
+
+			var floats = AmbientFloats;
+			if (floats.Any(f => player.Conversations.IsOpen(f.ConversationSNO))) return; // one line at a time
+			foreach (var line in floats)
+				if (_barked.TryAdd((player.HeroKey, line.ConversationSNO), true))
 				{
-					_ambientPlayed = true;
-					if (FastRandom.Instance.Next(100) < 50)
-					{
-						if (ConversationList != null)
-						{
-							var suitableEntries = ConversationList.AmbientConversationListEntries.Where(entry => entry.SpecialEventFlag == World.Game.CurrentAct).ToList();
-							if (suitableEntries.Count > 0)
-							{
-								var random_conv = suitableEntries.PickRandom();
-								player.Conversations.StartConversation(random_conv.SNOConversation);
-								if (ForceConversationSNO == Conversations[0].ConversationSNO) ForceConversationSNO = -1;
-							}
-						}
-					}
+					player.Conversations.StartConversation(line.ConversationSNO, this);
+					return;
 				}
-			}
-			//*/
-			catch { }
 		}
 
 
+		/// <summary>Whether the conversation can be a row of the NPC's menu.</summary>
+		private static bool IsTopic(ConversationInteraction conversation) =>
+			conversation.Conversation != null && ConversationMetadata.IsMenuType(conversation.Conversation.ConversationType) &&
+			ConversationMetadata.HasMenuLabel(conversation.ConversationSNO);
+
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
-			if (ConversationList != null)
-				Logger.Trace(" (OnTargeted) the npc has dynID {0} and Actor snoId {1}, ConversationList - {2} ", DynamicID(player), SNO, Tags[MarkerKeys.ConversationList].Id);
-			else
-				Logger.Trace(" (OnTargeted) the npc has dynID {0} and Actor snoId {1}, ", DynamicID(player), SNO);
+			Logger.Trace(" (OnTargeted) the npc has dynID {0} and Actor snoId {1}", DynamicID(player), SNO);
 
 			player.SelectedNPC = this;
-			if (!OverridedConv)
+			if (OverridedConv)
+				UpdateImportantConversation();
+			else
 				UpdateConversationList();
 
+			var questEvent = false;
 			if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)SNO))
 			{
 				var trigger = World.Game.QuestProgress.QuestTriggers[(int)SNO];
@@ -251,66 +331,46 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
 						try
 						{
+							questEvent = true;
 							trigger.QuestEvent.Execute(World); // launch a questEvent
 						}
 						catch (Exception e)
 						{
 							Logger.WarnException(e, "questEvent()");
 						}
+					UpdateConversationIcons();
 				}
 			}
+			if (World == null) return;
 
 			var interactions = Interactions.Where(i => i.IsOffered(player)).ToList();
-			var count = interactions.Count + Conversations.Count;
-			if (count == 0)
-				return;
 
-			// If there is only one conversation option, immediatly select it without showing menu
-			if (interactions.Count == 0 && Conversations.Count == 1)
+			// A quest conversation starts without a menu. One that has no menu text can't start any other way.
+			var important = Conversations.FirstOrDefault(c => c.ConversationSNO == (ForceConversationSNO > 0 ? ForceConversationSNO : ImportantConversationSNO));
+			if (important != null)
 			{
-				player.Conversations.StartConversation(Conversations[0].ConversationSNO);
-				if (ForceConversationSNO == Conversations[0].ConversationSNO) ForceConversationSNO = -1;
-				Conversations[0].MarkAsRead();
-				UpdateConversationList();
-				return;
-			}
-			if (interactions.Count == 0 && ImportantConversationSNO > 0)
-			{
-				player.Conversations.StartConversation(ImportantConversationSNO);
-				if (ForceConversationSNO == Conversations[0].ConversationSNO) ForceConversationSNO = -1;
-				ImportantConversationSNO = -1;
-				UpdateConversationList();
-				return;
-			}
-
-
-			var npcInters = new List<NPCInteraction>(count);
-
-			//bool HaveWithTitles = false;
-			foreach (var conv in Conversations)
-			{
-				//if (entry.Type == ConversationTypes.GlobalFloat)
-				//var Type = ConversationList.ConversationListEntries.Where(x => x.SNOConversation == conv.ConversationSNO);
-				var Data = (DiIiS_NA.Core.MPQ.FileFormats.Conversation)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.Conversation][conv.ConversationSNO].Data;
-
-				if (Data.ConversationType != ConversationTypes.GlobalFloat)
+				var topic = IsTopic(important);
+				if (!topic || interactions.Count == 0 && (ForceConversationSNO > 0 || !important.IsReadBy(player)))
 				{
-					npcInters.Add(conv.AsNPCInteraction(this, player));
-					//HaveWithTitles = true;
+					Talk(player, important);
+					return;
 				}
 			}
-			
 
-			foreach (var inter in interactions)
+			var topics = Conversations.Where(IsTopic).Take(MaxMenuEntries - interactions.Count).ToList();
+			if (topics.Count == 0 && interactions.Count == 0)
 			{
-				npcInters.Add(inter.AsNPCInteraction(this, player));
+				if (Conversations.Count > 0)
+					Talk(player, Conversations.MinBy(c => c.PlaysFor(player)));
+				else if (!questEvent && !AmbientGossips.Any(c => player.Conversations.IsOpen(c.ConversationSNO)) && AmbientGossips.Count > 0)
+					Talk(player, AmbientGossips.MinBy(c => c.PlaysFor(player))); // the ones they haven't heard first, then round again
+				return;
 			}
-
 
 			player.InGameClient.SendMessage(new NPCInteractOptionsMessage()
 			{
 				ActorID = DynamicID(player),
-				tNPCInteraction = npcInters.ToArray(),
+				tNPCInteraction = topics.Concat(interactions).Select(i => i.AsNPCInteraction(this, player)).ToArray(),
 				Type = NPCInteractOptionsType.Normal
 			});
 
@@ -324,6 +384,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (OverridedConv)
 				UpdateConversationList();
 		}
+
+		/// <summary>Starts a conversation between the hero and this NPC.</summary>
+		private void Talk(Player player, ConversationInteraction conversation)
+		{
+			player.Conversations.StartConversation(conversation.ConversationSNO, this);
+			conversation.MarkAsRead(player);
+			if (ForceConversationSNO == conversation.ConversationSNO) ForceConversationSNO = -1;
+			UpdateConversationList();
+		}
+
 		public void Consume(GameClient client, GameMessage message)
 		{
 			if (message is NPCSelectConversationMessage) OnSelectConversation(client.Player, message as NPCSelectConversationMessage);
@@ -351,15 +421,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private void OnSelectConversation(Player player, NPCSelectConversationMessage message)
 		{
 			var conversation = Conversations.FirstOrDefault(conv => conv.ConversationSNO == message.ConversationSNO);
-			if (conversation == null)
-				return;
-
-			player.Conversations.StartConversation(conversation.ConversationSNO);
-			if (ForceConversationSNO == Conversations[0].ConversationSNO) ForceConversationSNO = -1;
-			conversation.MarkAsRead();
-
-			UpdateConversationList(); // erekose now the dialogs shit are updated properly :D yay !
-
+			if (conversation != null)
+				Talk(player, conversation);
 		}
 	}
 }

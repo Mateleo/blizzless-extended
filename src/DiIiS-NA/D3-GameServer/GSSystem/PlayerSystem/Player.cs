@@ -96,6 +96,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     /// </summary>
     public Toon Toon { get; private set; }
 
+    /// <summary>Identifies the hero for as long as the game runs, also after they leave and rejoin.</summary>
+    public ulong HeroKey => Toon?.PersistentID ?? (ulong)PlayerIndex;
+
     public float DecreaseUseResourcePercent = 0;
     public int Level { get; private set; }
     public int ParagonLevel { get; private set; }

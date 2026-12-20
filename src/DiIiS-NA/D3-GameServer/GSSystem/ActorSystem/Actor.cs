@@ -728,7 +728,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			PlayAnimation(3, animationSNO, speed, ticksToPlay);
 		}
 
-		public void NotifyConversation(int status)
+		public virtual void NotifyConversation(int status)
 		{
 			//0 - turn off, 1 - yellow "!", 2 - yellow "?", 3 - "*", 4 - bubble, 5 - silver "!", 6 - none (spams errors)
 			Attributes[GameAttributes.Conversation_Icon, 0] = status + 1;

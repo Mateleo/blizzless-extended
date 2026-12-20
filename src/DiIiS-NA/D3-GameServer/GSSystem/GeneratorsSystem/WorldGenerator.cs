@@ -638,18 +638,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
                 #endregion
 				case WorldSno.a4dun_spire_level_00:
 					var leahGhost = world.SpawnMonster(ActorSno._a4dun_aspect_ghost_07, new Vector3D(570f, 570f, 0.1f)) as InteractiveNPC;
-					leahGhost.Conversations.Clear();
-					leahGhost.Conversations.Add(new ConversationInteraction(198600));
-					leahGhost.Attributes[GameAttributes.Conversation_Icon, 0] = 6;
-					leahGhost.Attributes.BroadcastChangedIfRevealed();
+					leahGhost.OfferConversation(198600);
 					break;
 					//428f, 836f, -20.3f
 				case WorldSno.a4dun_spire_level_01:
 					var zoltunGhost = world.SpawnMonster(ActorSno._a4dun_aspect_ghost_02, new Vector3D(428f, 836f, -2f)) as InteractiveNPC;
-					zoltunGhost.Conversations.Clear();
-					zoltunGhost.Conversations.Add(new ConversationInteraction(198402));
-					zoltunGhost.Attributes[GameAttributes.Conversation_Icon, 0] = 6;
-					zoltunGhost.Attributes.BroadcastChangedIfRevealed();
+					zoltunGhost.OfferConversation(198402);
 					break;
 				case WorldSno.a3dun_ruins_frost_city_a_02:
 					foreach (var waypoint in world.GetActorsBySNO(ActorSno._waypoint)) 
