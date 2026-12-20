@@ -209,6 +209,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			Conversations = new List<ConversationInteraction> { new(snoConversation) };
 			ForceConversationSNO = force ? snoConversation : -1;
+			UpdateImportantConversation();
 			UpdateConversationIcons();
 		}
 
@@ -262,8 +263,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			{
 				var waitedFor = conversation.ConversationSNO == ForceConversationSNO;
 				if (!waitedFor && conversation.IsReadBy(player)) continue;
+				var activeQuest = waitedFor || conversation.ConversationSNO == ImportantConversationSNO;
 				var icon = (conversation.Conversation?.ConversationIcon ?? 0) + 1;
-				if ((waitedFor || conversation.ConversationSNO == ImportantConversationSNO) && icon != Icons.Event) icon = Icons.Quest;
+				if (activeQuest && icon != Icons.Event) icon = Icons.Quest;
+				else if (!activeQuest && conversation.FromList && icon is Icons.Quest or Icons.Event) icon = Icons.None;
 				Consider(icon);
 			}
 			if (World.Game.QuestProgress != null && World.Game.QuestProgress.QuestTriggers.TryGetValue((int)SNO, out var trigger) &&

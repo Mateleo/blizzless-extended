@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Text;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.MPQ;
@@ -40,13 +41,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 			if (!MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(snoConversation, out var asset)) return false;
 			foreach (var locale in Locales)
 			{
-				var strings = MPQStorage.Data.ReadFile($@"{locale}\StringList\Conv_{asset.Name}.stl");
-				if (strings == null) continue;
 				try
 				{
+					var strings = MPQStorage.Data.ReadFile($@"{locale}\StringList\Conv_{asset.Name}.stl");
+					if (strings == null) continue;
 					return HasText(strings, "MenuLabel");
 				}
-				catch (ArgumentException e)
+				catch (Exception e) when (e is ArgumentException or IOException)
 				{
 					Logger.WarnException(e, $"Unreadable string list of conversation {snoConversation} ({locale}):");
 				}
