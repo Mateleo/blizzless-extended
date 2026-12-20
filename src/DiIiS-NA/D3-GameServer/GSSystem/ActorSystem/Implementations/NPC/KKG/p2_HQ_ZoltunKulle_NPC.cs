@@ -17,13 +17,5 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			Hidden = true;
 		}
-
-		protected override void ReadTags()
-		{
-			if (!Tags.ContainsKey(MarkerKeys.ConversationList))
-				Tags.Add(MarkerKeys.ConversationList, new TagMapEntry(MarkerKeys.ConversationList.ID, 108832, 2));
-
-			base.ReadTags();
-		}
 	}
 }

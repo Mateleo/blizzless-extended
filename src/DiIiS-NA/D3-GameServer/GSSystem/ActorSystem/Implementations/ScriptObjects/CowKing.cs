@@ -11,6 +11,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 	{
 		private bool Available = false;
 
+		protected override bool? AlwaysInteractive => true;
+		protected override int ConversationIconFor(Player player, int icon) => 3; // "?"
+
 		public CowKing(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
@@ -40,9 +43,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 					break;
 			}
 
-			if (Available)
-				NotifyConversation(2);
-			else
+			if (!Available)
 				return false;
 
 			if (!base.OnReveal(player))

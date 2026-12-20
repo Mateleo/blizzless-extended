@@ -509,7 +509,7 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeB Is_NPC = new(487, "Is_NPC", u4: 1, u5: 1, flags: (ReplicationFlags)222); // FIXME: incorrect flags
         public static readonly GameAttributeB NPC_Is_Operatable = new(488, "NPC_Is_Operatable", u4: 1, u5: 1, flags: (ReplicationFlags)222); // FIXME: incorrect flags
         public static readonly GameAttributeB NPC_Is_Escorting = new(489, "NPC_Is_Escorting", u4: 1, u5: 1, flags: (ReplicationFlags)222); // FIXME: incorrect flags
-        public static readonly GameAttributeB NPC_Has_Interact_Options = new(490, "NPC_Has_Interact_Options, u3: 12, u4: 1, u5: 1", flags: (ReplicationFlags)222); // FIXME: incorrect flags
+        public static readonly GameAttributeB NPC_Has_Interact_Options = new(490, "NPC_Has_Interact_Options", u3: 12, u4: 1, u5: 1, flags: (ReplicationFlags)222); // FIXME: incorrect flags
         public static readonly GameAttributeI Conversation_Icon = new(491, "Conversation_Icon", defaultValue: 0, min: -1, max: 6, flags: (ReplicationFlags)222, bitCount: 3, storesRawValue: true); // FIXME: incorrect flags
         public static readonly GameAttributeI Conversation_Icon_Override = new(492, "Conversation_Icon_Override", defaultValue: 0, min: -1, max: 6, flags: (ReplicationFlags)222, bitCount: 3, storesRawValue: true); // FIXME: incorrect flags
         public static readonly GameAttributeF Callout_Cooldown = new(493, "Callout_Cooldown", defaultValue: -1);

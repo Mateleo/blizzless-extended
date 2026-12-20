@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 1.6.2](#patch-162)**: New Tristram villagers and Act I NPCs use their own per-marker conversation lists, call out on approach, play gossip as floating bubbles, open menus with only titled topics, and show per-hero icons accurately.
 - **[Patch 1.6.1](#patch-161)**: Mystic enchant tooltips show the chosen value, full elemental resistances apply on game join, far Electrified/Molten elites no longer slow down the game, public-game party edge cases and Challenge Hub / Set Dungeon UI polish are fixed, and achievement updates stay thread-safe.
 - **[Patch 1.6.0](#patch-160)**: Set Dungeons (all 28), Challenge Rifts, the Altar of Rites, every remaining 2.8.0 client game message answered (party votes, Mystic property choice, Identify All, dyes, stack split drop, NPC menu travel/pause/trade, Dungeon Finder & Open World reset), plus Reflects Damage, script-only doors, hexmaze layouts and movement-index thread safety.
 - **[Patch 1.5.2](#patch-152)**: Adventure Mode Gardens of Hope tiers and Greater Rift floor numbers fixed, Westmarch gates open, hardcore deaths and social notes saved, season rebirth clears gear, and friend presence stays accurate.
@@ -21,6 +22,10 @@ For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) a
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
 
 ---
+
+# Patch 1.6.2
+
+- The people of New Tristram talk as on live: each has their own conversations (the villagers outside gossip, the one in the inn tells of Tristram's families), they call out once when you come near, a click plays their line or opens a menu with only titled topics, and the icon over them shows for each hero only what that hero hasn't heard (#216).
 
 # Patch 1.6.1
 

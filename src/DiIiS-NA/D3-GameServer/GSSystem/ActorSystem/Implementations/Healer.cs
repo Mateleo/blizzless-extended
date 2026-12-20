@@ -1,6 +1,7 @@
 ﻿using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
@@ -14,6 +15,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	)]
 	public sealed class Healer : InteractiveNPC
 	{
+		protected override bool? AlwaysInteractive => true;
+		protected override int ConversationIconFor(Player player, int icon) => 0;
+
 		public Healer(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
@@ -21,7 +25,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.MinimapActive] = true;
 		}
 
-		public override void OnTargeted(PlayerSystem.Player player, TargetMessage message)
+		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			player.AddPercentageHP(100);
 			base.OnTargeted(player, message);

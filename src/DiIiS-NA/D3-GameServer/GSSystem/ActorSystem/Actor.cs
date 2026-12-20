@@ -728,7 +728,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			PlayAnimation(3, animationSNO, speed, ticksToPlay);
 		}
 
-		public void NotifyConversation(int status)
+		public virtual void NotifyConversation(int status)
 		{
 			//0 - turn off, 1 - yellow "!", 2 - yellow "?", 3 - "*", 4 - bubble, 5 - silver "!", 6 - none (spams errors)
 			Attributes[GameAttributes.Conversation_Icon, 0] = status + 1;
@@ -1298,6 +1298,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region tag-readers
 
+		/// <summary>The conversation list of an actor whose marker names none (-1: it has no conversations).</summary>
+		protected virtual int UntaggedConversationList => -1;
+
 		/// <summary>
 		/// Reads known tags from TagMapEntry and set the proper values.
 		/// </summary>
@@ -1318,16 +1321,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				else Logger.Debug("Actor {0}  GlobalID {1} is tagged with unknown QuestRange {2}", NameSNO, GlobalID, snoQuestRange);
 			}
 
-			if (Tags.ContainsKey(MarkerKeys.ConversationList) && WorldGenerator.DefaultConversationLists.ContainsKey((int)SNO))
+			int snoConversationList = Tags.ContainsKey(MarkerKeys.ConversationList) ? Tags[MarkerKeys.ConversationList].Id : UntaggedConversationList;
+			if (snoConversationList > 0)
 			{
-				int snoConversationList = WorldGenerator.DefaultConversationLists[(int)SNO];//Tags[MarkerKeys.ConversationList].Id;
-
 				Logger.Debug(" (ReadTags) actor {0} GlobalID {2} has a conversation list {1}", NameSNO, snoConversationList, GlobalID);
 
 				if (MPQStorage.Data.Assets[SNOGroup.ConversationList].ContainsKey(snoConversationList))
 					ConversationList = MPQStorage.Data.Assets[SNOGroup.ConversationList][snoConversationList].Data as DiIiS_NA.Core.MPQ.FileFormats.ConversationList;
 				else
-					if (snoConversationList != -1)
 					Logger.Warn("Actor {0} - Conversation list {1} not found!", NameSNO, snoConversationList);
 			}
 

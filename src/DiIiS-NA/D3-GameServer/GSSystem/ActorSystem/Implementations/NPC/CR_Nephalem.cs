@@ -9,6 +9,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
     [HandledSNO(ActorSno._p6_challengerift_nephalem)] //SNO - 470782, Name - P6_ChallengeRift_Nephalem
     class CR_Nephalem : InteractiveNPC
     {
+        protected override bool? AlwaysInteractive => true;
+
         public CR_Nephalem(MapSystem.World world, ActorSno sno, TagMap tags)
             : base(world, sno, tags)
         {

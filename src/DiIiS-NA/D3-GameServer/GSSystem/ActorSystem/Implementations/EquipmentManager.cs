@@ -10,6 +10,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
     [HandledSNO(ActorSno._equipmentmanagertest)] //EquipmentManagerTest
     class EquipmentManager : InteractiveNPC
     {
+        protected override bool? AlwaysInteractive => true;
+
         public EquipmentManager(MapSystem.World world, ActorSno sno, TagMap tags)
             : base(world, sno, tags)
         {

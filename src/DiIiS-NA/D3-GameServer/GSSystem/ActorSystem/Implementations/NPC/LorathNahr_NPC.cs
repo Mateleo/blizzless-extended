@@ -42,16 +42,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			WalkSpeed = 0.3f * monsterData.AttributeModifiers[129];  // TODO: this is probably multiplied by something erekose the 0.3 is because he is way too fast otherwise
 		}
 
-		protected override void ReadTags()
-		{
-			if (!Tags.ContainsKey(MarkerKeys.ConversationList) && World.Game.CurrentQuest == 87700)
-			{
-				Tags.Add(MarkerKeys.ConversationList, new TagMapEntry(MarkerKeys.ConversationList.ID, 108832, 2));
-			}
-
-			base.ReadTags();
-		}
-
 		public void Update(int tickCounter)
 		{
 			if (Brain == null)
