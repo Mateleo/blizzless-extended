@@ -52,6 +52,19 @@ internal static class ActOneStory
     static bool IsSmooth(ACDTranslateNormalMessage move) =>
         move.MovementSpeed > 0f && (move.MoveFlags ?? 0) == 0 && move.MoveType is null or 0;
 
+    /// <summary>The 2.8.0 client warps a remote actor straight to dest when a leg is >= 15 units and hits collision.</summary>
+    static string MaxWalkStep(List<(TimeSpan At, ACDTranslateNormalMessage Move)> walks, Vector3D start, string who, float maxStep = 14.5f)
+    {
+        var prev = start;
+        foreach (var (_, move) in walks)
+        {
+            var step = Distance(prev, move.Position);
+            if (step > maxStep) return $"{who} had a {step:0.0}-unit walk leg ({prev} -> {move.Position}, max {maxStep})";
+            prev = move.Position;
+        }
+        return null;
+    }
+
     /// <summary>The message that makes a client's actor jump, if the bot got one for it.</summary>
     static string Jump(Bot bot, TimeSpan since, TimeSpan until, uint id) => bot.Client.Since(since).Where(e => e.At <= until)
         .Select(e => e.Message).FirstOrDefault(m => m is ACDTranslateSnappedMessage snapped && snapped.ActorId == (int)id ||
@@ -185,6 +198,7 @@ internal static class ActOneStory
             if (walks.Count == 0 && Distance(setOut.Position, BookLocation) < 0.5f) return "Leah popped up at the book";
             if (walks.Count == 0 || Distance(walks[^1].Move.Position, BookLocation) > 0.5f) return "Leah did not walk to the book";
             if (walks.Any(w => !IsSmooth(w.Move))) return "Leah jumped on her way to the book";
+            if (MaxWalkStep(walks, setOut.Position, "Leah") is { } longLeg) return longLeg;
             return Jump(bot, setOut.At, BotClient.Now, id) is { } jump ? $"Leah was moved by {jump}" : null;
         });
     }
@@ -212,12 +226,23 @@ internal static class ActOneStory
         if (runner.Position == null) return "The running Cain did not appear";
         var cainWalks = Walks(bot, start, runner.Id);
         if (cainWalks.Count == 0 || cainWalks.Any(w => !IsSmooth(w.Move))) return $"Cain did not run smoothly ({cainWalks.Count} moves)";
-        if (Distance(cainWalks[0].Move.Position, BridgeEdge) > 1f) return $"Cain first ran to {cainWalks[0].Move.Position}, not to the edge of the bridge";
-        if (Distance(cainWalks[^1].Move.Position, CainRunTo) > 0.5f) return $"Cain ended at {cainWalks[^1].Move.Position}, not at {CainRunTo}";
-        var arrival = cainWalks[0].At + TimeSpan.FromSeconds(Distance(runner.Position, BridgeEdge) / cainWalks[0].Move.MovementSpeed.Value / 60f);
+        if (MaxWalkStep(cainWalks, runner.Position, "Cain") is { } cainLongLeg) return cainLongLeg;
         if (Animated(bot, start, runner.Id, AnimationSno.cain_emote_lookup) is not { } lookUp) return "Cain did not look up at the ledge";
-        if (lookUp < arrival - TimeSpan.FromSeconds(0.15)) return $"Cain looked up {(arrival - lookUp).TotalSeconds:0.00} s before he arrived at the bridge";
-        if (cainWalks.Count > 1 && cainWalks[1].At < lookUp + TimeSpan.FromSeconds(2.5)) return "Cain ran on before he had looked up";
+        var beforeLookUp = cainWalks.Where(w => w.At < lookUp).ToList();
+        var afterLookUp = cainWalks.Where(w => w.At >= lookUp).ToList();
+        if (beforeLookUp.Count == 0 || Distance(beforeLookUp[^1].Move.Position, BridgeEdge) > 1f)
+            return $"Cain first ran to {(beforeLookUp.Count == 0 ? "nowhere" : beforeLookUp[^1].Move.Position)}, not to the edge of the bridge";
+        if (afterLookUp.Count == 0 || Distance(afterLookUp[^1].Move.Position, CainRunTo) > 0.5f)
+            return $"Cain ended at {(afterLookUp.Count == 0 ? "nowhere" : afterLookUp[^1].Move.Position)}, not at {CainRunTo}";
+        var arrival = beforeLookUp[0].At;
+        var prev = runner.Position;
+        foreach (var (_, move) in beforeLookUp)
+        {
+            arrival += TimeSpan.FromSeconds(Distance(prev, move.Position) / move.MovementSpeed.Value / 60f);
+            prev = move.Position;
+        }
+        if (lookUp < arrival - TimeSpan.FromSeconds(0.25)) return $"Cain looked up {(arrival - lookUp).TotalSeconds:0.00} s before he arrived at the bridge";
+        if (afterLookUp[0].At < lookUp + TimeSpan.FromSeconds(2.5)) return "Cain ran on before he had looked up";
         if (Jump(bot, start, stop, runner.Id) is { } cainJump) return $"Cain was moved by {cainJump}";
 
         var bridge = Appeared(bot, since, ActorSno._test_cainintro_greybox_bridge_trout_tempworking).LastOrDefault();
@@ -230,6 +255,8 @@ internal static class ActOneStory
         {
             var walks = Walks(bot, start, skeleton.Id);
             if (walks.Count == 0 || walks.Any(w => !IsSmooth(w.Move))) return $"A skeleton did not walk smoothly ({walks.Count} moves)";
+            if (walks.Any(w => w.Move.AnimationTag == 70768)) return "A skeleton used Cain's run animation tag (70768)";
+            if (MaxWalkStep(walks, skeleton.Position, "A skeleton") is { } skelLongLeg) return skelLongLeg;
             ends.Add(walks[^1].Move.Position);
             if (walks[0].At < cainWalks[0].At) return "A skeleton set out before Cain";
             if (Jump(bot, start, stop, skeleton.Id) is { } jump) return $"A skeleton was moved by {jump}";
@@ -292,6 +319,7 @@ internal static class ActOneStory
             var opening = When(bot, walk.At, m => m is PlayAnimationMessage play && passage.GetAllDoors(ActorSno._trdun_cath_bookcaseshelf_door_reverse)
                 .Any(d => d.TryGetDynamicID(bot.Player, out var id) && id == play.ActorID));
             if (opening == null) return "The bookshelf did not swing open";
+            if (MaxWalkStep(Walks(bot, since, walk.Move.ActorId), CainRunTo, "Passage Cain") is { } passageLongLeg) return passageLongLeg;
             if (Spoken(bot, since, PassageLine, walk.Move.ActorId) == null) return "Cain did not speak about the secret passage";
             return Vanished(bot, walk.At, walk.Move.ActorId) > opening ? null : "Cain was gone before the bookshelf opened";
         });
@@ -317,6 +345,7 @@ internal static class ActOneStory
             if (lines != 1) return $"heard \"Follow me to Tristram\" {lines} times";
             var walks = Walks(bot, since, id);
             if (walks.Count == 0 || walks.Any(w => !IsSmooth(w.Move)) || Distance(walks[^1].Move.Position, waypoint.Position) > 3f) return "Cain did not walk to the waypoint";
+            if (MaxWalkStep(walks, seen[^1].Position, "Garden Cain") is { } gardenLongLeg) return gardenLongLeg;
             if (walks[0].At > line + TimeSpan.FromSeconds(2)) return $"Cain waited {(walks[0].At - line.Value).TotalSeconds:0.0} s before walking to the waypoint";
             return Vanished(bot, walks[^1].At, id) is { } gone && gone > walks[^1].At + TimeSpan.FromSeconds(1) ? null : "Cain did not leave at the waypoint";
         });

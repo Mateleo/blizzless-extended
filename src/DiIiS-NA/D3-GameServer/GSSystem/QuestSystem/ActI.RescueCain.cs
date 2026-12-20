@@ -78,14 +78,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (gate.World != null && !gate.isOpened) gate.Open();
 					leah?.Brain?.Activate();
 				})
-				.Wait(0.5f)
+				.WaitUntil(() => town.Players.Values.Any(p => MovementHelpers.GetDistance(p.Position, gate.Position) <= 30f), 4f)
 				.WaitUntil(LeahCanWalkThere)
-				.ThenWait(() =>
-				{
-					if (leah?.World != town) return 0;
-					leah.Brain.DeActivate();
-					return leah.MoveScripted(besideTheGate, Math.Min(leah.WalkSpeed, 0.35f));
-				})
+				.Then(() => leah?.Brain?.DeActivate())
+				.Walk(() => leah, () => besideTheGate, () => leah != null ? Math.Min(leah.WalkSpeed, 0.35f) : 0.35f)
 				.Then(() =>
 				{
 					if (leah?.World == town) leah.TranslateFacing(gate.Position);
@@ -172,7 +168,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				if (leah.Position != LeahBookLocation) leah.Position = LeahBookLocation;
 			}).Wait(0.3f);
 			foreach (var point in MovementHelpers.WalkablePath(leah.World, from, LeahBookLocation))
-				scene.ThenWait(() => leah.MoveScripted(point, 0.2f));
+				scene.Walk(leah, point, 0.2f);
 			scene.Wait(0.2f)
 				.Then(() =>
 				{
@@ -234,10 +230,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				})
 				.Wait(0.3f)
 				.Then(() => Say(cain, 72496)) // "It is wonderful to hear that Leah is well! ... I learned of this secret passage..."
-				.ThenWait(() => cain.MoveScripted(CainBookshelf, 0.12f))
+				.Walk(cain, CainBookshelf, 0.12f)
 				.Then(OpenBookshelf)
 				.Wait(2f)
-				.ThenWait(() => cain.MoveScripted(CainExitPortal, 0.12f)));
+				.Walk(cain, CainExitPortal, 0.12f));
 		}
 
 		/// <summary>Cain waits outside, in the Cathedral garden, and walks on to the waypoint that leads to New Tristram.</summary>
@@ -263,7 +259,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				.WaitUntil(() => town.Players.Values.Any(player => cain.IsRevealedToPlayer(player)), 10f)
 				.Wait(0.3f)
 				.Then(() => Say(cain, 72498)) // "We must discuss the fallen star. Follow me to Tristram."
-				.ThenWait(() => cain.MoveScripted(MovementHelpers.OnGround(town, waypoint.Position), 0.095f))
+				.Walk(cain, MovementHelpers.OnGround(town, waypoint.Position), 0.095f)
 				.WaitUntil(() => Said(72498), 8f)
 				.Wait(0.5f));
 		}

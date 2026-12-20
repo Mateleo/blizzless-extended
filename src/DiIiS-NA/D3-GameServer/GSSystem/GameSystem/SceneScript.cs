@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using DiIiS_NA.Core.Logging;
+using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
@@ -15,8 +18,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
+		// The 2.8.0 client (FUN_1407eb7f0) warps a remote actor straight to dest whenever its remaining distance
+		// is >= 15 units and client collision triggers. Keep every scripted leg comfortably below that threshold.
+		public const float MaxClientStep = 12f;
+
 		// A step returns how many ticks to wait before the next one, or null to be asked again on the next update.
-		private readonly Queue<Func<int?>> _steps = new();
+		private readonly LinkedList<Func<int?>> _steps = new();
 		private readonly Func<bool> _goesOn;
 		private readonly Action _closing;
 		private int _tick;
@@ -49,6 +56,69 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		/// <summary>Runs an action that returns how many ticks it takes, such as a walk, and waits for it.</summary>
 		public SceneScript ThenWait(Func<int> action) => Add(() => action());
 
+		/// <summary>Walks an actor in sub-legs of at most <see cref="MaxClientStep"/> units at <paramref name="speed"/> units/tick.</summary>
+		public SceneScript Walk(Actor actor, Vector3D to, float speed, int animationTag = -1) =>
+			Walk(() => actor, () => to, () => speed, animationTag);
+
+		/// <summary>Walks an actor (resolved at step time) in sub-legs of at most <see cref="MaxClientStep"/> units.</summary>
+		public SceneScript Walk(Func<Actor> actor, Func<Vector3D> to, Func<float> speed, int animationTag = -1) =>
+			AddWalk(actor, to, dist =>
+			{
+				var s = speed();
+				return s > 0f ? Math.Max(1, (int)Math.Ceiling(dist / s)) : 0;
+			}, animationTag);
+
+		/// <summary>Walks an actor to <paramref name="to"/> over <paramref name="totalTicks"/>, split into sub-legs of at most <see cref="MaxClientStep"/> units.</summary>
+		public SceneScript WalkTimed(Actor actor, Vector3D to, int totalTicks, int animationTag = -1) =>
+			AddWalk(() => actor, () => to, _ => Math.Max(1, totalTicks), animationTag);
+
+		private SceneScript AddWalk(Func<Actor> getActor, Func<Vector3D> getDest, Func<float, int> getTicks, int animationTag)
+		{
+			return Add(() =>
+			{
+				var actor = getActor();
+				var dest = getDest();
+				if (actor?.World == null || dest == null) return 0;
+				var start = actor.Position;
+				var dist = MovementHelpers.GetDistance(start, dest);
+				if (dist < 0.1f) return 0;
+				var totalTicks = getTicks(dist);
+				if (totalTicks <= 0) return 0;
+
+				var segments = Math.Max(1, (int)Math.Ceiling(dist / MaxClientStep));
+				var remaining = totalTicks;
+				var firstTicks = 0;
+				LinkedListNode<Func<int?>> after = _steps.First;
+				for (var i = 1; i <= segments; i++)
+				{
+					var t = (float)i / segments;
+					var segEnd = i == segments
+						? dest
+						: new Vector3D(start.X + (dest.X - start.X) * t, start.Y + (dest.Y - start.Y) * t, start.Z + (dest.Z - start.Z) * t);
+					var segTicks = i == segments ? Math.Max(1, remaining) : Math.Max(1, (int)Math.Round((float)remaining / (segments - i + 1)));
+					remaining -= segTicks;
+					if (i == 1)
+					{
+						var segSpeed = MovementHelpers.GetDistance(actor.Position, segEnd) / segTicks;
+						firstTicks = actor.MoveScripted(segEnd, segSpeed, animationTag);
+					}
+					else
+					{
+						var capturedEnd = segEnd;
+						var capturedTicks = segTicks;
+						after = _steps.AddAfter(after, () =>
+						{
+							if (actor.World == null) return 0;
+							var segDist = MovementHelpers.GetDistance(actor.Position, capturedEnd);
+							if (segDist < 0.1f) return 0;
+							return actor.MoveScripted(capturedEnd, segDist / capturedTicks, animationTag);
+						});
+					}
+				}
+				return firstTicks;
+			});
+		}
+
 		/// <summary>Waits until the condition holds, at most <paramref name="maxSeconds"/> when given.</summary>
 		public SceneScript WaitUntil(Func<bool> condition, float? maxSeconds = null)
 		{
@@ -62,7 +132,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private SceneScript Add(Func<int?> step)
 		{
-			_steps.Enqueue(step);
+			_steps.AddLast(step);
 			return this;
 		}
 
@@ -89,14 +159,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						return;
 					}
 
-					var wait = _steps.Peek()();
+					var wait = _steps.First.Value();
 					if (Finished) return; // the step itself may end the scene
 					if (wait == null)
 					{
 						_resumeAt = tick + 1;
 						return;
 					}
-					_steps.Dequeue();
+					_steps.RemoveFirst();
 					// From the planned time rather than from now, so that late updates don't add up.
 					_resumeAt += wait.Value;
 				}

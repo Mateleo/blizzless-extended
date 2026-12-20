@@ -34,6 +34,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		static readonly Vector3D CameraProxy = new(116.98f, 134.07f, -0.23f);
 		static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
 
+		// Separate lanes through the archway so skeletons never clip the pillars or cross paths.
+		static readonly Vector3D[] ArchwayPoints =
+		{
+			new(118.4f, 114f, 0.9f), new(119.7f, 114f, 0.9f), new(120.9f, 114f, 0.9f)
+		};
+
 		// From the left to the right of the passage, so that the skeletons' paths never cross.
 		static readonly Vector3D[] SkeletonsStopAt =
 		{
@@ -78,13 +84,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 				.Wait(1.5f)
 				.Then(() => Say(CainRunning))
 				// "Foul minions! Stay back! Back!!" lasts as long as the run to the ledge.
-				.ThenWait(() => Walk(_cainRunning, BridgeEdge, 246))
+				.WalkTimed(_cainRunning, BridgeEdge, 246, RunTag)
 				.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookup)) // "May this ledge hold..."
-				.Wait(0.3f)
-				.Then(() => Chase(7.4f))
-				.Wait(2.9f)
-				.ThenWait(() => Walk(_cainRunning, PastTheBridge, 162))
-				.ThenWait(() => Walk(_cainRunning, CainRunTo, 83))
+				.Wait(1.3f)
+				.Then(() => Chase(scene, 6.0f))
+				.Wait(1.9f)
+				.WalkTimed(_cainRunning, PastTheBridge, 162, RunTag)
+				.WalkTimed(_cainRunning, CainRunTo, 83, RunTag)
 				.Wait(0.4f)
 				.Then(Collapse)
 				.Wait(LedgeGoneSeconds)
@@ -138,18 +144,24 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			}
 		}
 
-		/// <summary>Walks an actor to a point at the pace that takes this many ticks.</summary>
-		static int Walk(Actor actor, Vector3D to, int ticks)
+		/// <summary>Each skeleton exits through its own archway lane to its own spot on the ledge, trailing behind Cain.</summary>
+		void Chase(SceneScript parent, float seconds)
 		{
-			if (actor?.World == null) return 0;
-			return actor.MoveScripted(to, MovementHelpers.GetDistance(actor.Position, to) / ticks, RunTag);
-		}
-
-		/// <summary>Each skeleton has its own spot on the ledge, and stays behind Cain all the way.</summary>
-		void Chase(float seconds)
-		{
+			var totalTicks = (int)(seconds * 60f);
 			for (var i = 0; i < _skeletons.Length && i < SkeletonsStopAt.Length; i++)
-				if (!_skeletons[i].Dead) Walk(_skeletons[i], SkeletonsStopAt[i], (int)(seconds * 60f));
+			{
+				var skeleton = _skeletons[i];
+				if (skeleton.Dead) continue;
+				var archway = ArchwayPoints[i];
+				var stop = SkeletonsStopAt[i];
+				var d1 = MovementHelpers.GetDistance(skeleton.Position, archway);
+				var d2 = MovementHelpers.GetDistance(archway, stop);
+				var t1 = System.Math.Max(1, (int)System.Math.Round(totalTicks * d1 / System.Math.Max(0.1f, d1 + d2)));
+				var t2 = System.Math.Max(1, totalTicks - t1);
+				_world.Game.Play(new SceneScript(_world, () => !parent.Finished && !skeleton.Dead && skeleton.World != null)
+					.WalkTimed(skeleton, archway, t1)
+					.WalkTimed(skeleton, stop, t2));
+			}
 		}
 
 		void Collapse()
