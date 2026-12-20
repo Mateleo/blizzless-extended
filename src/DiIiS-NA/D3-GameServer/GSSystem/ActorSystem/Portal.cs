@@ -1210,7 +1210,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				if (Destination.DestLevelAreaSNO == 81178) return false;
 				if (Destination.DestLevelAreaSNO == 210451 && !(World.Game.CurrentQuest == 121792 || World.Game.CurrentQuest == 57339)) return false;
 				if (Destination.DestLevelAreaSNO == 19789 && World.SNO == WorldSno.a1trdun_level07) return false;
-				if (Destination.WorldSNO == (int)WorldSno.x1_tristram_adventure_mode_hub && Destination.StartingPointActorTag == 483 && World.SNO == WorldSno.trout_town)
+				if (World.Game.CurrentAct != 3000 &&
+				    Destination.WorldSNO == (int)WorldSno.x1_tristram_adventure_mode_hub &&
+				    Destination.StartingPointActorTag == 483 &&
+				    World.SNO == WorldSno.trout_town)
 				{
 					Destination.WorldSNO = (int)WorldSno.trout_town;
 					Destination.StartingPointActorTag = 338;
