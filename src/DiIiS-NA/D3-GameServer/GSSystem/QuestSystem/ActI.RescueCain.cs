@@ -228,7 +228,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				{ MarkerKeys.TriggeredConversation, new TagMapEntry(MarkerKeys.TriggeredConversation.ID, DyingGuardLine, 2) }
 			});
 			guard.EnterWorld(spot);
-			guard.SetIdleAnimation(AnimationSno.omninpc_male_hth_injured_02);
 		});
 
 		#endregion
