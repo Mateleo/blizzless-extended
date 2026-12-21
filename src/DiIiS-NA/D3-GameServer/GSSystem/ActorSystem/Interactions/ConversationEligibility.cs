@@ -23,9 +23,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 		int CurrentStep,
 		int CurrentSideQuest,
 		int CurrentSideStep,
+		int PreviousQuest,
 		Func<int, int, bool> HasReachedStep,
 		Func<int, bool> IsInQuestRange,
-		Func<int, bool> IsQuestTrigger);
+		Func<int, bool> IsQuestTrigger,
+		Func<int, bool> IsRecentQuestConversation);
 
 	public static class ConversationEligibility
 	{
@@ -40,6 +42,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 			[(18151, 86674)] = new(18151, 86674, 87700, 46),
 			// Malachi's first prophecy must not follow Last Rites (108743) during 87700 step 42.
 			[(181329, 137270)] = new(181329, 137270, 87700, 46),
+
+			// Leah, on the testers' retail menus (#236, #248, #250): only the quest row at 87700#50, "Tristram" and
+			// "Adria's Death" in Adria's cellar (72095#47), "Life with Cain" and "Adria" once Cain is home.
+			[(-1, 72416)] = new(-1, 72416, 72095, -1),
+			[(-1, 167540)] = new(-1, 167540, 72095, 49),
+			[(-1, 155050)] = new(-1, 155050, 72095, 32),
+			[(-1, 152219)] = new(-1, 152219, 72095, 32),
+			// Callouts the server does not play unlock these two. Retail does not offer them up to 72221#-1; "About the Temple"
+			// is about the Drowned Temple.
+			[(-1, 129872)] = new(-1, 129872, 72221, 43),
+			[(-1, 129904)] = new(-1, 129904, 72738, 38),
+			// Cain, not offered yet at 72221#41. The step at which retail adds them is not known.
+			[(-1, 179303)] = new(-1, 179303, 72221, 43),
+			[(-1, 154420)] = new(-1, 154420, 72221, 43),
+			[(-1, 175194)] = new(-1, 175194, 72221, 43),
 		};
 
 		public static ConversationSlot Classify(ConversationTypes type) => type switch
@@ -75,7 +92,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 
 			if (entry.SNOQuestRange == -3 && state.CurrentSideQuest == -1 && state.CurrentSideStep == -1) return true;
 			if (entry.SNOQuestActive == -1) return true;
-			if (entry.ConditionReqs == 1) return false;
+			if (entry.ConditionReqs == 1) return state.IsRecentQuestConversation(entry.SNOConversation);
+			// A quest's topics stay on the menu during the next quest.
+			if (entry.Type == ConversationTypes.TalkMenuGossip && entry.SNOQuestActive == state.PreviousQuest) return true;
 			return entry.SNOQuestActive == state.CurrentQuest || entry.SNOQuestActive == state.CurrentSideQuest;
 		}
 	}
