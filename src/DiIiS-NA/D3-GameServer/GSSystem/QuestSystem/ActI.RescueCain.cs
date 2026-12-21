@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
@@ -23,6 +24,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		static readonly Vector3D CainBookshelf = new(85.64f, 158.13f, 0.26f);
 		static readonly Vector3D SecondWaveTrigger = new(113.85f, 217.74f, 6.54f);
 		const float SecondWaveRange = 35f;
+		const float OutOfTheArrivalRoom = 160f;
+		const int DyingGuardLine = 157896;
 		const string CainFight = "cain-fight", CainWaitsForLeah = "cain-waits-for-leah";
 
 		SceneScript _gateScene, _daltynFight, _gardenScene;
@@ -201,6 +204,32 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			Game.Play(scene);
 		}
+
+		#endregion
+
+		#region The dying guard
+
+		// A militiaman lies wounded on the first level and speaks as a hero comes near ("We thought we could keep the
+		// dead trapped here..."). The data has him in marker set 157889 (event A1_Cathedral_TreasureSeeker_A) but nothing
+		// that places it, so he lies at the first object location out of the arrival room.
+		void PlaceDyingGuard() => Game.AddOnLoadWorldAction(WorldSno.a1trdun_level01, () =>
+		{
+			var level = Game.GetWorld(WorldSno.a1trdun_level01);
+			var arrival = level.StartingPoints.FirstOrDefault(start => start.ArrivalAnimationTag > 0)?.Position;
+			if (arrival == null || level.GetActorBySNO(ActorSno._tristramguard_c_unarmed) != null) return;
+			var spot = level.Scenes.Values.SelectMany(scene => scene.GizmoSpawningLocations ?? []).Where(places => places != null)
+				.SelectMany(places => places).Select(place => place.Vector3D)
+				.Where(place => MovementHelpers.GetDistance(place, arrival) > OutOfTheArrivalRoom && level.CheckLocationForFlag(place, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
+				.MinBy(place => MovementHelpers.GetDistance(place, arrival));
+			if (spot == null) return;
+
+			var guard = ActorFactory.Create(level, ActorSno._tristramguard_c_unarmed, new TagMap
+			{
+				{ MarkerKeys.TriggeredConversation, new TagMapEntry(MarkerKeys.TriggeredConversation.ID, DyingGuardLine, 2) },
+				{ ActorKeys.TriggerOneShot, new TagMapEntry(ActorKeys.TriggerOneShot.ID, 1, 0) }
+			});
+			guard.EnterWorld(spot);
+		});
 
 		#endregion
 
