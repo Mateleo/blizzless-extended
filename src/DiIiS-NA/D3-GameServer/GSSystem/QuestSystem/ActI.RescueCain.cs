@@ -24,7 +24,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		static readonly Vector3D CainBookshelf = new(85.64f, 158.13f, 0.26f);
 		static readonly Vector3D SecondWaveTrigger = new(113.85f, 217.74f, 6.54f);
 		const float SecondWaveRange = 35f;
-		const float OutOfTheArrivalRoom = 90f;
+		const float OutOfTheArrivalRoom = 160f;
 		const int DyingGuardLine = 157896;
 		const string CainFight = "cain-fight", CainWaitsForLeah = "cain-waits-for-leah";
 
@@ -215,7 +215,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		void PlaceDyingGuard() => Game.AddOnLoadWorldAction(WorldSno.a1trdun_level01, () =>
 		{
 			var level = Game.GetWorld(WorldSno.a1trdun_level01);
-			var arrival = level.Players.Values.FirstOrDefault()?.Position;
+			var arrival = level.StartingPoints.FirstOrDefault(start => start.ArrivalAnimationTag > 0)?.Position;
 			if (arrival == null || level.GetActorBySNO(ActorSno._tristramguard_c_unarmed) != null) return;
 			var spot = level.Scenes.Values.SelectMany(scene => scene.GizmoSpawningLocations ?? []).Where(places => places != null)
 				.SelectMany(places => places).Select(place => place.Vector3D)
