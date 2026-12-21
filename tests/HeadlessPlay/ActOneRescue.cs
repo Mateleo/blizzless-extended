@@ -68,14 +68,15 @@ internal static class ActOneRescue
         return ExpectStep(s, 39);
     }
 
-    public static string InspectHouse(Session s) => ExpectStep(s, 41) ?? ActOneStory.LeahCameAlong(s);
+    public static string InspectHouse(Session s) => ExpectStep(s, 41) ?? ActOneStory.LeahGoesDownFirst(s);
 
     static TimeSpan _enteredCellar;
 
     public static string EnterCellar(Session s)
     {
         _enteredCellar = BotClient.Now;
-        return ActOneFallen.Travel(s, WorldSno.trout_adriascellar) ?? ExpectStep(s, 51) ?? ActOneStory.LeahIsInTheCellar(s);
+        return ActOneFallen.Travel(s, WorldSno.trout_adriascellar) ?? ExpectStep(s, 51) ?? ActOneStory.LeahIsInTheCellar(s) ??
+            ActOneStory.LeahSays(s, _enteredCellar, 167088);
     }
 
     public static string InspectCauldron(Session s)
@@ -89,8 +90,7 @@ internal static class ActOneRescue
             return $"{bot.Name} could not walk from {player.Position} to the cauldron at {cauldron.Position}: {pathFailure}";
         if (!s.WaitUntil(() => cauldron.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
             return "Adria's cauldron was not revealed";
-        bot.Use(-1, cauldron);
-        return ExpectStep(s, 43) ?? ActOneStory.DaltynAndTheRisenAttack(s);
+        return ExpectStep(s, 43) ?? ActOneStory.LeahSays(s, _enteredCellar, 167115) ?? ActOneStory.DaltynAndTheRisenAttack(s);
     }
 
     public static string TalkToLeah(Session s) =>

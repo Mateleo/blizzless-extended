@@ -135,6 +135,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				return cainIntro;
 			}
+			else if (sno == ActorSno._leah && SearchFunc(ActorSno._leah_adriacellar) is { } cellarLeah)
+			{
+				return cellarLeah;
+			}
 			else
 			{
 				if (requirePresentSpeakers) return null;

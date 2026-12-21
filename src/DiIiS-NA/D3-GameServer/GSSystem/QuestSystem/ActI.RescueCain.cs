@@ -36,8 +36,33 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		void BringLeahAlong() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
 		{
-			if (!IsRescuing(7, 28, 49, 39, 41)) return;
+			if (!IsRescuing(7, 28, 49, 39)) return;
 			EnsureFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah, LeahGoesToAdriasHut);
+		});
+
+		// "Look, a hidden cellar! Follow me!": she climbs down ahead of the heroes.
+		void LeahGoesDownFirst() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
+		{
+			if (!IsRescuing(41)) return;
+			var town = Game.GetWorld(WorldSno.trout_town);
+			var cellar = town.Portals.FirstOrDefault(p => p.Destination?.WorldSNO == (int)WorldSno.trout_adriascellar);
+			if (cellar == null) return;
+			EnsureFollower(town, ActorSno._leah, LeahGoesToAdriasHut);
+
+			Minion leah = null;
+			var scene = new SceneScript(town, () => IsRescuing(41))
+				.WaitUntil(() => (leah = Follower(ActorSno._leah))?.World == town &&
+					MovementHelpers.GetDistance(leah.Position, cellar.Position) < 60f && town.Players.Values.Any(leah.IsRevealedToPlayer))
+				.Then(() => Say(leah, 167051))
+				.Wait(1.5f)
+				.Then(() => leah.Brain?.DeActivate());
+			scene.Then(() =>
+			{
+				var walk = new SceneScript(town, () => IsRescuing(41));
+				foreach (var point in MovementHelpers.WalkablePath(town, leah.Position, cellar.Position)) walk.Walk(leah, point, 0.35f);
+				Game.Play(walk.Then(() => DestroyFollower(ActorSno._leah)));
+			});
+			Game.Play(scene);
 		});
 
 		void LeahOpensTheGate()
@@ -84,7 +109,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				})
 				.Wait(1.4f)
 				.Then(() => gate.Open())
-				.Wait(1f));
+				.Wait(1f)
+				.Then(() => Say(leah, 167034)));
 		}
 
 		#endregion
@@ -107,6 +133,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 		}
 
+		void ExploreCellar() => Game.AddOnLoadWorldAction(WorldSno.trout_adriascellar, () =>
+		{
+			if (!IsRescuing(51)) return;
+			var cellar = Game.GetWorld(WorldSno.trout_adriascellar);
+			Game.Play(new SceneScript(cellar, () => IsRescuing(51))
+				.WaitUntil(() => Follower(ActorSno._leah_adriacellar) is { } leah && cellar.Players.Values.Any(leah.IsRevealedToPlayer))
+				.Wait(1f)
+				.Then(() => Say(Follower(ActorSno._leah_adriacellar), 167088)));
+		});
+
 		void SpawnDaltyn()
 		{
 			var cellar = Game.GetWorld(WorldSno.trout_adriascellar);
@@ -128,6 +164,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				enemy.PlayAnimation(5, AnimationSno.zombie_male_skinny_spawn);
 			}
 
+			Say(Follower(ActorSno._leah_adriacellar), 167115);
 			_daltynFight = Game.Play(new SceneScript(cellar, () => IsRescuing(43))
 				.WaitUntil(() => enemies.All(enemy => enemy.Dead || enemy.World == null))
 				.Then(() => Game.QuestManager.Advance()));
@@ -153,16 +190,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			}).Wait(0.3f);
 			foreach (var point in MovementHelpers.WalkablePath(leah.World, from, LeahBookLocation))
 				scene.Walk(leah, point, 0.2f);
-			scene.Wait(0.2f)
-				.Then(() =>
-				{
-					if (IsRescuing(45)) leah.PlayActionAnimation(AnimationSno.leah_read_stand_to_kneel_01);
-				})
-				.Wait(1.5f)
-				.Then(() =>
-				{
-					if (IsRescuing(45)) leah.SetIdleAnimation(AnimationSno.leah_read_kneel_idle_01);
-				});
+			scene.Wait(0.2f).Then(() =>
+			{
+				if (leah.World.Players.Values.OrderBy(p => MovementHelpers.GetDistance(p.Position, leah.Position)).FirstOrDefault() is { } hero)
+					leah.TranslateFacing(hero.Position);
+			});
 			Game.Play(scene);
 		}
 
