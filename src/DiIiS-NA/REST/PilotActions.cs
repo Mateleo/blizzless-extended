@@ -16,6 +16,7 @@ using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
@@ -500,6 +501,16 @@ namespace DiIiS_NA.REST
 					throw new Failure($"cannot interact with {a.SNO} {a.GlobalID}: {why}", "actors shows visible/revealed/blocked_by for every actor");
 				var (from, at) = (player.World, new Vector3D(player.Position));
 				game.Route(player.InGameClient, Click(player, a, -1));
+				// conv: the row the player picks in the NPC's menu. An urgent quest conversation starts on the click itself.
+				if ((int)Num(q, "conv", 0) is var conv and not 0 && !player.Conversations.IsOpen(conv))
+				{
+					if (a is not InteractiveNPC npc || npc.Conversations.All(c => c.ConversationSNO != conv))
+						throw new Failure($"{a.SNO} does not offer conversation {conv}", a is InteractiveNPC n
+							? "it offers " + string.Join(", ", n.Conversations.Select(c => c.ConversationSNO)) : "not an NPC");
+					var pick = GameMessage.Allocate<NPCSelectConversationMessage>(Opcodes.NPCSelectConversationMessage);
+					pick.ConversationSNO = conv;
+					game.Route(player.InGameClient, pick);
+				}
 				var result = Ok(new() { ["actor"] = Describe(a, player), ["world"] = player.World.SNO.ToString() });
 				// The client loads the new world (or the trip starts on a later tick) before the hero can act again.
 				if (a is Portal or BossPortal && (player.World != from || PowerMath.Distance2D(player.Position, at) < 1f))

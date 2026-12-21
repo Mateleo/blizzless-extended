@@ -36,6 +36,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 		public static readonly Dictionary<int, List<Marker>> PreCachedMarkers = new Dictionary<int, List<Marker>>();
 
+		/// <summary>
+		/// Markers the Darkening of Tristram event adds to scenes it shares with other worlds (marker sets labelled
+		/// "p43_..."): its portals, start points and lava pools belong to its own worlds only (#245).
+		/// </summary>
+		private static readonly Dictionary<int, List<Marker>> EventMarkers = new();
+		private const string EventLabel = "p43_", EventWorlds = "p43_ad_";
+
 		public SNOHandle SceneSNO { get; private set; }
 
 		public int SceneGroupSNO { get; set; }
@@ -177,9 +184,11 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		{
 			GizmoSpawningLocations = new List<PRTransform>[26];
 
-			if (!PreCachedMarkers.ContainsKey(SceneSNO.Id)) return;
+			if (!PreCachedMarkers.TryGetValue(SceneSNO.Id, out var markers)) return;
+			if (World.SNO.ToString().StartsWith(EventWorlds) && EventMarkers.TryGetValue(SceneSNO.Id, out var eventMarkers))
+				markers = markers.Concat(eventMarkers).ToList();
 
-			foreach (var marker in PreCachedMarkers[SceneSNO.Id])
+			foreach (var marker in markers)
 			{
 				switch (marker.Type)
 				{
@@ -336,6 +345,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					PreCachedMarkers.Add(snoId, sceneMarkers);
 				}
 
+				List<Marker> eventMarkers = null;
 				seen.Clear();
 				seenSets.Clear();
 				for (int j = 0; j < sets.Count; j++)
@@ -343,14 +353,18 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					int markerSet = sets[j];
 					if (!seenSets.Add(markerSet)) continue;
 					if (!parsedMarkerSets.TryGetValue(markerSet, out var markers)) continue;
+					var target = sceneMarkers;
+					if (markerSetAssets[markerSet].Name.Contains(EventLabel, StringComparison.OrdinalIgnoreCase))
+						target = eventMarkers ??= new List<Marker>();
 
 					for (int k = 0; k < markers.Count; k++)
 					{
 						var marker = markers[k];
 						if (!seen.Add(new MarkerDedupKey(marker))) { duplicates++; continue; }
-						sceneMarkers.Add(marker);
+						target.Add(marker);
 					}
 				}
+				if (eventMarkers != null) EventMarkers[snoId] = eventMarkers;
 				if (sceneMarkers.Capacity != sceneMarkers.Count)
 					sceneMarkers.TrimExcess();
 			}

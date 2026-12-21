@@ -224,7 +224,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 7,
                 OnAdvance = () =>
                 {
-                    StartConversation(Game.GetWorld(WorldSno.trout_town), 198541);
+                    ListenConversation(198541, new Advance());
                 }
             });
 
@@ -470,14 +470,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 41,
                 OnAdvance = () =>
                 {
-                    Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
-                    {
-                        if (Game.CurrentQuest == 72221)
-                            if (Game.CurrentStep == -1 || Game.CurrentStep == 41)
-                            {
-                                StartConversation(Game.GetWorld(WorldSno.trout_town), 198691);
-                            }
-                    });
+                    ListenConversation(198691, new Advance());
                 }
             });
 
@@ -490,11 +483,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     ActiveArrow(world, ActorSno._pt_blacksmith_nonvendor);
-                    var Cain = world.GetActorBySNO(ActorSno._cain, true) as ActorSystem.InteractiveNPC;
-                    Cain.WithdrawConversations();
-
                     ListenConversation(198292, new Advance());
-
                 }
             });
 
@@ -677,7 +666,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 30,
                 OnAdvance = () =>
                 {
-                    StartConversation(Game.GetWorld(WorldSno.trout_town), 80681);
+                    ListenConversation(80681, new Advance());
                 }
             });
 
@@ -1039,7 +1028,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    StartConversation(world, 198706);
+                    ListenConversation(198706, new Advance());
                     world.GetActorBySNO(ActorSno._cemetary_gate_trout_wilderness_static).Hidden = true;
                 }
             });
@@ -1139,7 +1128,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = -1,
                 OnAdvance = () =>
                 {
-                    StartConversation(Game.GetWorld(WorldSno.trout_town), 198713);
                 }
             });
             #endregion
@@ -1153,11 +1141,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 86,
                 OnAdvance = () =>
                 {
-                    var world = Game.GetWorld(WorldSno.trout_town);
-                    var leah = world.GetActorBySNO(ActorSno._leah, true);
-                    LeahTempId = leah.GlobalID;
-                    leah.Hidden = true;
-                    StartConversation(world, 198713);
+                    ListenConversation(198713, new Advance());
                 }
             });
 
@@ -1168,7 +1152,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 88,
                 OnAdvance = () =>
                 {
-                    AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
+                    var world = Game.GetWorld(WorldSno.trout_town);
+                    var leah = world.GetActorBySNO(ActorSno._leah, true);
+                    LeahTempId = leah.GlobalID;
+                    leah.Hidden = true;
+                    AddFollower(world, ActorSno._leah);
                     ListenProximity(ActorSno._scoundrelnpc, new LaunchConversation(111893));
                     ListenConversation(111893, new Advance());
                 }
@@ -1489,7 +1477,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 34,
                 OnAdvance = () =>
                 {
-                    StartConversation(Game.GetWorld(WorldSno.trout_town), 120357);
+                    ListenConversation(120357, new Advance());
                 }
             });
 

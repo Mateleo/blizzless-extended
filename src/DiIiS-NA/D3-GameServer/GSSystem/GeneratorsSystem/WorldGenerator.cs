@@ -502,10 +502,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				case WorldSno.trdun_leoric_level03:
 					Vector3D sceneOfPos = world.GetSceneBySnoId(78824).Position;
 					world.SpawnMonster(ActorSno._waypoint, new Vector3D(sceneOfPos.X + 149.0907f, sceneOfPos.Y + 106.7075f, sceneOfPos.Z));
-					RemoveRedTownPortals(world);
-					break;
-				case WorldSno.trdun_leoric_level02:
-					RemoveRedTownPortals(world);
 					break;
 				case WorldSno.x1_westm_graveyard_deathorb:
 					FilterWaypoints(world);
@@ -551,20 +547,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						townDoor.Attributes.BroadcastChangedIfRevealed();
 					}
 					break;
-				case WorldSno.a1trdun_level04:
-					foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
-					{
-						foreach (var sp in actor.GetActorsInRange<StartingPoint>(20f)) sp.Destroy();
-						actor.Destroy();
-					}
-					break;
-				case WorldSno.a1trdun_level06:
-					foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
-					{
-						foreach (var sp in actor.GetActorsInRange<StartingPoint>(20f)) sp.Destroy();
-						actor.Destroy();
-					}
-					break;
 				case WorldSno.a1trdun_level05_templar:
 					foreach (var actor in world.GetActorsBySNO(
 						ActorSno._x1_mysticintro_npc,
@@ -573,11 +555,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						ActorSno._x1_lore_mysticnotes,
 						ActorSno._a1_uniquevendor_armorer
 						)) actor.Destroy();
-					foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
-					{
-						foreach (var sp in actor.GetActorsInRange<StartingPoint>(20f)) sp.Destroy();
-						actor.Destroy();
-					}
 					break;
 
 				case WorldSno.a2dun_swr_swr_to_oasis_level01:
@@ -693,15 +670,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					break;
 			}
 			world.SpawnMonster(monsterSno, startingPoint);
-		}
-
-		private static void RemoveRedTownPortals(World world)
-		{
-			foreach (var actor in world.GetActorsBySNO(ActorSno._g_portal_townportal_red))
-			{
-				foreach (var sp in actor.GetActorsInRange<StartingPoint>(20f)) sp.Destroy();
-				actor.Destroy();
-			}
 		}
 
 		public void FilterWaypoints(World world, int sceneSno = -1)
