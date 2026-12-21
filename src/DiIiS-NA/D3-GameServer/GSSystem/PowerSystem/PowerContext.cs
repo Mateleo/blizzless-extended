@@ -279,7 +279,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				{
 					if (User is Player || User is Minion || User is Hireling || (User is Monster && User.Attributes[GameAttributes.Team_Override] == 1) || User.SNO == ActorSno._pt_blacksmith_nonvendor || (User is Monster && User.Attributes[GameAttributes.Team_Override] == 1))
 						return (actor) => (actor is Monster || actor is DesctructibleLootContainer) && actor.Visible && !(actor is ActorSystem.Implementations.ScriptObjects.ButcherFloorPanel) && !(actor is ActorSystem.Implementations.ScriptObjects.LeorFireGrate);
-					else if (User is TownLeah || User is CaptainRumford || User is ArrowGuardian || User is LorathNahr_NPC)
+					else if (User is TownLeah || User is CaptainRumford || User is GateGuard || User is LorathNahr_NPC)
 						return (actor) => actor is Monster && actor.Visible;
 					else if (User is CathedralLamp || User is ProximityTriggeredGizmo)
 						return (actor) => (actor is Player || actor is Minion || actor is Hireling || actor is Monster) && actor.Visible;

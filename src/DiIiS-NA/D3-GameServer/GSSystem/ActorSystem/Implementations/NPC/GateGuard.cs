@@ -11,10 +11,10 @@ using MonsterFF = DiIiS_NA.Core.MPQ.FileFormats.Monster;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 {
-    [HandledSNO(ActorSno._tristramgateguardr)]
-    class ArrowGuardian : NPC, IUpdateable
+    [HandledSNO(ActorSno._tristramgateguardr, ActorSno._tristramguard_c, ActorSno._tristramguard_c_gateattack)]
+    class GateGuard : NPC, IUpdateable
     {
-        public ArrowGuardian(MapSystem.World world, ActorSno sno, TagMap tags)
+        public GateGuard(MapSystem.World world, ActorSno sno, TagMap tags)
             : base(world, sno, tags)
         {
             Brain = new AggressiveNPCBrain(this);
@@ -27,8 +27,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
             Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
             Attributes[GameAttributes.Damage_Weapon_Min, 0] = 5f;
             Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 5f;
-            WalkSpeed = 0f;
-
+            WalkSpeed = sno == ActorSno._tristramgateguardr ? 0f : 0.3f * monsterData.AttributeModifiers[129];
         }
 
         protected override bool OnReveal(Player player)
@@ -42,8 +41,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
         public void Update(int tickCounter)
         {
-            if (Brain == null)
-                return;
+            Brain?.Update(tickCounter);
         }
     }
 }

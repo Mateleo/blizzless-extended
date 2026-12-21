@@ -175,8 +175,30 @@ internal static class ActOne
         var player = bot.Player;
         if (s.Game.CurrentQuest != FallenStar || s.Game.CurrentStep != -1)
             return $"Unexpected start: {s.Game.CurrentQuest}/{s.Game.CurrentStep}";
-        var rumford = player.World.GetActorBySNO(ActorSno._captainrumfoord);
+        var rumford = player.World.GetActorBySNO(ActorSno._captainrumfoord) as InteractiveNPC;
         if (rumford == null) return "Captain Rumford is missing";
+
+        // The guards are already fighting; Rumford has no icon and can't be talked to until the last Risen is dead.
+        bot.MoveTo(new DiIiS_NA.GameServer.Core.Types.Math.Vector3D(player.Position.X + 3f, player.Position.Y, player.Position.Z));
+        if (!s.WaitUntil(() => player.World.EncounterLocks.IsLocked((int)rumford.SNO) && !Offers(rumford), TimeSpan.FromSeconds(5)))
+            return $"Captain Rumford can be talked to during the fight (locked: {player.World.EncounterLocks.IsLocked((int)rumford.SNO)}, interactive: {Offers(rumford)})";
+        var risen = player.World.GetActorsBySNO(ActorSno._zombieskinny_a).OfType<Monster>()
+            .Where(m => !m.Dead && MovementHelpers.GetDistance(m.Position, rumford.Position) < 40f).ToArray();
+        if (risen.Length != 2) return $"{risen.Length} Risen attack the gate when the hero arrives, not 2";
+        var fight = Stopwatch.StartNew();
+        while (!s.Game.QuestProgress.QuestTriggers.ContainsKey(GateIntro))
+        {
+            if (fight.Elapsed > TimeSpan.FromSeconds(60)) return $"The Risen at the gate outlive the guards ({risen.Count(m => !m.Dead)} left)";
+            if (risen.FirstOrDefault(m => !m.Dead) is { } next)
+            {
+                CampaignNavigation.Approach(s, bot, next.Position, 5f);
+                if (next.TryGetDynamicID(player, out _)) bot.Use(player.Toon.Class == DiIiS_NA.LoginServer.Toons.ToonClass.Monk ? 95940 : 30592, next);
+            }
+            Thread.Sleep(200);
+        }
+        if (risen.Any(m => !m.Dead)) return "Captain Rumford has time to talk while a Risen is still at the gate";
+        if (!s.WaitUntil(() => Offers(rumford) && rumford.Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex] == 2, TimeSpan.FromSeconds(5)))
+            return "Captain Rumford has no quest icon after the fight";
         if (!CampaignNavigation.Approach(s, bot, rumford.Position, 8f)) return "No walkable route to Captain Rumford";
         if (!s.WaitUntil(() => rumford.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)))
             return "Captain Rumford is not revealed";
@@ -205,6 +227,8 @@ internal static class ActOne
         return answered ? "Rumford replied, but the quest did not advance" : "Captain Rumford did not start the gate conversation";
     }
 
+    static bool Offers(InteractiveNPC npc) => npc.Attributes[GameAttributes.NPC_Has_Interact_Options, 0];
+
     static string DefendGate(Session s)
     {
         if (s.Game.CurrentQuest != FallenStar || s.Game.CurrentStep != 66)
@@ -217,7 +241,17 @@ internal static class ActOne
             if (rumford == null || !CampaignNavigation.Approach(s, s.Bot0, rumford.Position, 8f))
                 return "Could not walk to the New Tristram gate from the checkpoint";
         }
-        return Fight(s, 42, null, true, TimeSpan.FromSeconds(75), false, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
+        var failure = Fight(s, 42, null, true, TimeSpan.FromSeconds(75), false, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
+        if (failure != null) return failure;
+
+        var captain = (InteractiveNPC)world.GetActorBySNO(ActorSno._captainrumfoord);
+        if (Offers(captain)) return "Captain Rumford can be talked to right after the gate order";
+        var post = captain.CurrentScene.Position + new DiIiS_NA.GameServer.Core.Types.Math.Vector3D(20.85f, 173.82f, 23.95f);
+        if (!s.WaitUntil(() => MovementHelpers.GetDistance(captain.Position, post) < 1.5f, TimeSpan.FromSeconds(15)))
+            return $"Captain Rumford did not return to his post ({captain.Position}, wanted {post})";
+        return s.WaitUntil(() => Math.Abs(captain.FacingAngle - MovementHelpers.GetFacingAngle(post, captain.CurrentScene.Position +
+                new DiIiS_NA.GameServer.Core.Types.Math.Vector3D(26.1f, 196.33f, 24.49f))) < 0.1f, TimeSpan.FromSeconds(3))
+            ? null : $"Captain Rumford does not face the forest ({captain.FacingAngle})";
     }
 
     internal static string Fight(Session s, int nextStep, Action update, params ActorSno[] targets) =>

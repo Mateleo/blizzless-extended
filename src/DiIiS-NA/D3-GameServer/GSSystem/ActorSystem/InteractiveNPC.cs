@@ -204,15 +204,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			if (World == null || this is Hireling { IsHireling: true }) return;
 
+			var locked = World.EncounterLocks.IsLocked((int)SNO);
 			var players = World.Game.Players.Values.ToArray();
 			for (var slot = 0; slot < PlayerSlots; slot++)
 			{
 				var player = players.FirstOrDefault(p => p.PlayerIndex == slot);
-				var icon = ConversationIconFor(player, IconOfConversations(player));
+				var icon = locked ? Icons.None : ConversationIconFor(player, IconOfConversations(player));
 				if (Attributes[GameAttributes.Conversation_Icon, slot] != icon)
 					Attributes[GameAttributes.Conversation_Icon, slot] = icon;
-				var interactive = AlwaysInteractive ?? (icon != Icons.None || Conversations.Count > 0 || AmbientGossips.Count > 0 ||
-					IsQuestTarget || Interactions.Any(i => player == null || i.IsOffered(player)));
+				var interactive = !locked && (AlwaysInteractive ?? (icon != Icons.None || Conversations.Count > 0 || AmbientGossips.Count > 0 ||
+					IsQuestTarget || Interactions.Any(i => player == null || i.IsOffered(player))));
 				if (Attributes[GameAttributes.NPC_Has_Interact_Options, slot] != interactive)
 					Attributes[GameAttributes.NPC_Has_Interact_Options, slot] = interactive;
 			}
@@ -228,8 +229,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			foreach (var conversation in Conversations)
 			{
 				var waitedFor = conversation.ConversationSNO == ForceConversationSNO;
-				if (!waitedFor && conversation.IsReadBy(player)) continue;
 				var activeQuest = waitedFor || conversation.ConversationSNO == ImportantConversationSNO;
+				if (!activeQuest && conversation.IsReadBy(player)) continue;
 				var icon = (conversation.Conversation?.ConversationIcon ?? 0) + 1;
 				if (activeQuest && icon != Icons.Event) icon = Icons.Quest;
 				else if (!activeQuest && conversation.FromList && icon is Icons.Quest or Icons.Event) icon = Icons.None;
@@ -286,9 +287,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			Logger.Trace(" (OnTargeted) the npc has dynID {0} and Actor snoId {1}", DynamicID(player), SNO);
-			if (World != null && World.EncounterLocks.IsLocked((int)SNO))
-				return;
-
 			player.SelectedNPC = this;
 			if (OverridedConv)
 				UpdateImportantConversation();

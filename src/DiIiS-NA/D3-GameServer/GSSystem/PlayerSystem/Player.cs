@@ -2629,7 +2629,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (!powerHandled)
         {
             var actor = World.GetActorByGlobalId(message.TargetID);
-            if (actor == null) return;
+            if (actor == null || actor is InteractiveNPC && World.EncounterLocks.IsLocked((int)actor.SNO)) return;
 
 #if DEBUG
             Logger.Warn("OnTargetedActor ID: {0}, Name: {1}, NumInWorld: {2}", actor.SNO, actor.Name,
@@ -2673,6 +2673,31 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     }
 
     public int i = 0;
+
+    // What quest scripts left for the first hero to walk in this world (Game.AddOnLoadWorldAction).
+    public void RunWorldArrivalActions()
+    {
+        if (World.Game.OnLoadWorldActions.ContainsKey(World.SNO))
+        {
+            Logger.MethodTrace($"OnLoadWorldActions: {World.SNO}");
+            lock (World.Game.OnLoadWorldActions[World.SNO])
+            {
+                foreach (var action in World.Game.OnLoadWorldActions[World.SNO])
+                {
+                    try
+                    {
+                        action();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.WarnException(ex, "OnLoadWorldActions");
+                    }
+                }
+
+                World.Game.OnLoadWorldActions[World.SNO].Clear();
+            }
+        }
+    }
 
     private void OnPlayerMovement(GameClient client, ACDClientTranslateMessage message)
     {
@@ -2752,26 +2777,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
 
         VacuumPickup();
-        if (World.Game.OnLoadWorldActions.ContainsKey(World.SNO))
-        {
-            Logger.MethodTrace($"OnLoadWorldActions: {World.SNO}");
-            lock (World.Game.OnLoadWorldActions[World.SNO])
-            {
-                foreach (var action in World.Game.OnLoadWorldActions[World.SNO])
-                {
-                    try
-                    {
-                        action();
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.WarnException(ex, "OnLoadWorldActions");
-                    }
-                }
-
-                World.Game.OnLoadWorldActions[World.SNO].Clear();
-            }
-        }
+        RunWorldArrivalActions();
 
         if (World?.Game == null) return;
         var scene = CurrentScene;

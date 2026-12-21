@@ -892,6 +892,26 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 			return matchingActors;
 		}
+		// While an encounter or a scripted beat runs, these NPCs can't be talked to or traded with and show no icon.
+		public void LockNpcs(string encounter, params ActorSno[] npcs)
+		{
+			if (EncounterLocks.BeginEncounter(encounter, npcs.Select(sno => (int)sno))) RefreshNpcs();
+		}
+
+		public void LockAllNpcs(string encounter) =>
+			LockNpcs(encounter, Actors.LiveValues().OfType<InteractiveNPC>().Select(npc => npc.SNO).Distinct().ToArray());
+
+		public void UnlockNpcs(string encounter)
+		{
+			if (EncounterLocks.EndEncounter(encounter)) RefreshNpcs();
+		}
+
+		private void RefreshNpcs()
+		{
+			foreach (var npc in Actors.LiveValues().OfType<InteractiveNPC>())
+				npc.UpdateConversationList();
+		}
+
 		public void SpawnHealthGlobe(Actor source, Player player, Vector3D position)
 		{
 			var item = ItemGenerator.CreateHealthGlobe(player, RandomHelper.Next(10, 15));

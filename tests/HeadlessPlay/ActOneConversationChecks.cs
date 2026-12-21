@@ -266,7 +266,8 @@ internal static class ActOneConversationChecks
         var clicked = 0;
         var bad = new List<string>();
         foreach (var npc in bot.Player.World.Actors.Values.OfType<InteractiveNPC>()
-                     .Where(n => n.Visible && !n.Hidden && n is not Hireling { IsHireling: true } && n.ImportantConversationSNO <= 0).ToArray())
+                     .Where(n => n.Visible && !n.Hidden && n is not Hireling { IsHireling: true } && n.ImportantConversationSNO <= 0 &&
+                         !n.World.EncounterLocks.IsLocked((int)n.SNO)).ToArray())
         {
             foreach (var conversation in npc.Conversations.Concat(npc.AmbientGossips).Concat(npc.AmbientFloats))
                 if (conversation.Conversation == null) bad.Add($"{npc.SNO}: {conversation.ConversationSNO} doesn't exist");
