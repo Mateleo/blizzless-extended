@@ -122,6 +122,12 @@ public static class PilotTrace
         if (Enabled && p.World != null) Add(p, "loaded", new() { ["world"] = p.World.SNO.ToString() });
     }
 
+    public static void OnConversation(Player p, int snoConversation, string type, string source)
+    {
+        if (!Enabled || p == null) return;
+        Add(p, "conv", new() { ["sno"] = snoConversation, ["type"] = type, ["source"] = source });
+    }
+
     public static string PowerName(int power) => PowerLoader.NameOf(power);
 
     // Events after `since`, optionally of one hero and of some kinds; waits up to `waitMs` for the first match.

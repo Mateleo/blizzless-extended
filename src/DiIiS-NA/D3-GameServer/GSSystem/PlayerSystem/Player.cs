@@ -2734,6 +2734,18 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         foreach (var actor in GetActorsInRange())
             actor.OnPlayerApproaching(this);
 
+        // Act I arrival bark (100913 Player_EnteredGame_Float) has no data reference and fires after the
+        // intro cutscene finishes once the hero steps forward on Overlook Road (retail clip 0l4i4s t=3.0 s).
+        if (World.SNO == WorldSno.trout_town &&
+            World.Game is { CurrentAct: 0, CurrentQuest: 87700, CurrentStep: -1 } arrivalGame &&
+            arrivalGame.TryMarkHeroCallout(HeroKey, 100913))
+        {
+            Conversations.Schedule(100913, 60, () =>
+                World?.SNO == WorldSno.trout_town &&
+                World.Game is { CurrentQuest: 87700, CurrentStep: -1 },
+                source: "code:act1-arrival");
+        }
+
         VacuumPickup();
         if (World.Game.OnLoadWorldActions.ContainsKey(World.SNO))
         {

@@ -318,6 +318,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public override void OnPlayerApproaching(Player player)
 		{
+			base.OnPlayerApproaching(player);
 			try
 			{
 				if (Visible)

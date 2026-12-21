@@ -55,6 +55,9 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeyGizmoGroup GizmoGroup = new TagKeyGizmoGroup(66305);
 		public static TagKeyInt ClientTargetable = new TagKeyInt(66317);
 		public static TagKeyInt DeathAnimationTag = new TagKeyInt(66308);
+		public static TagKeyInt TriggerOneShot = new TagKeyInt(65840);
+		public static TagKeyInt TriggerShape = new TagKeyInt(65868);
+		public static TagKeyInt TriggerCooldown = new TagKeyInt(65822);
 
 		public static TagKeySNO LootTreasureClass = new TagKeySNO(66384);
 		public static TagKeySNO ActivationPower = new TagKeySNO(66400);

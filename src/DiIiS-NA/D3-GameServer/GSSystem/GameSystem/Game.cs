@@ -267,6 +267,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public int CurrentSideStep = -1;
 
+		private readonly System.Collections.Concurrent.ConcurrentDictionary<(ulong HeroKey, int Conversation), bool> _playedHeroCallouts = new();
+
+		public bool TryMarkHeroCallout(ulong heroKey, int snoConversation) =>
+			_playedHeroCallouts.TryAdd((heroKey, snoConversation), true);
+
 		public int[] QuestsOrder;
 
 		public QuestRegistry QuestProgress;
