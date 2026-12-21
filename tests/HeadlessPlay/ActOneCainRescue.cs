@@ -106,9 +106,13 @@ internal static class ActOneCainRescue
         var failure = ActOneStory.OneLeahAndOneCain(s) ?? ActOneFallen.Talk(s, ActorSno._leah, 198617, talkToHaedrig, shatteredCrown);
         if (failure != null) return failure;
         foreach (var bot in s.Bots)
-            if (!s.WaitUntil(() => bot.Client.MessagesAfter(marks[bot]).OfType<QuestUpdateMessage>().Any(m =>
-                    m.snoQuest == shatteredCrown && m.StepID == talkToHaedrig && !m.Failed), TimeSpan.FromSeconds(5)))
+        {
+            int Updates() => bot.Client.MessagesAfter(marks[bot]).OfType<QuestUpdateMessage>().Count(m =>
+                m.snoQuest == shatteredCrown && m.StepID == talkToHaedrig && !m.Failed);
+            if (!s.WaitUntil(() => Updates() > 0, TimeSpan.FromSeconds(5)))
                 return $"{bot.Name} did not decode the A Shattered Crown objective";
+            if (Updates() != 1) return $"{bot.Name} received duplicate Shattered Crown objectives";
+        }
         return ActOneStory.OneLeahAndOneCain(s);
     }
 }

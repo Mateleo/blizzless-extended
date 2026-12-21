@@ -53,6 +53,7 @@ public static class Scenarios
         ["hardcore"] = HardcoreChecks.Run,
         ["act1"] = ActOne.Run,
         ["act1cain"] = ActOneCainParty.Run,
+        ["act1handoff"] = ActOneCainParty.Handoff,
         ["act1conv"] = ActOneConversationChecks.Run,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,

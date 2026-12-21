@@ -102,20 +102,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes[GameAttributes.Level] = World.Game.MonsterLevel;
 			int monsterLevel = HealthLevel();
 
-            var connectedPlayers = World.Game.ConnectedPlayers.ToArray();
-			double maxUsersHealth = 1f;
-			double deltaDamageUsers = 1f;
-			int userLevelAverage = 1;
-
-			if (connectedPlayers.Any())
-			{
-				maxUsersHealth = connectedPlayers.Average(x => x.Attributes[GameAttributes.Hitpoints_Max]);
-				deltaDamageUsers = connectedPlayers.Average(x => x.Attributes[GameAttributes.Damage_Delta]);
-				userLevelAverage = (int)connectedPlayers.Average(x => x.Level);
-			}
-
-            var difficulty = World.Game.Difficulty;
-			var bonus = CalculateLevelAdjustment(LevelAdjustmentEnum.LinearScaling, difficulty, connectedPlayers);
+			var players = World.Game.ConnectedPlayers;
+			var averageLevel = players.IsEmpty ? 1f : players.Average(p => p.Level + p.ParagonLevel * 1.05f);
+			var bonus = 1f + 0.1f * MathF.Log10(averageLevel + 1f);
 
 			lock (_adjustLock)
 			{
@@ -146,92 +135,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			Attributes.BroadcastChangedIfRevealed();
 		}
-
-		enum LevelAdjustmentEnum { LinearScaling, DiminishedReturns, CurveScaling, LinearScalingAndDiminishedReturnsAfterThreshold }
-
-		private float CalculateLevelAdjustment(LevelAdjustmentEnum levelAdjustment, int difficulty = 0, params Player[] players)
-		{
-			var playersStats = players.Select(s =>
-				new
-				{
-					s.Attributes,
-					TotalLevel = s.Level + s.ParagonLevel * 1.05f,
-					Health = s.Attributes[GameAttributes.Hitpoints_Max],
-					Damage = s.Attributes[GameAttributes.Damage_Weapon_Min, 0],
-					Toughness = s.Attributes[GameAttributes.Armor_Total],
-					DPS = s.Attributes[GameAttributes.DPS]
-				}
-			).ToArray();
-			var monstersNearbyStats = players.WhereNearbyOf(World.Monsters.ToArray(), s => s.Visible && s.Alive && s.Attributes[GameAttributes.Hitpoints_Max] * 0.8 > Attributes[GameAttributes.Hitpoints_Cur], 120f, 1f).ToArray();
-			var monsterStats = monstersNearbyStats.Select(s =>
-					new
-					{
-						s.Attributes,
-						Health = s.Attributes[GameAttributes.Hitpoints_Max],
-						Damage = s.Attributes[GameAttributes.Damage_Weapon_Min, 0],
-						Toughness = s.Attributes[GameAttributes.Armor_Total],
-						DPS = s.Attributes[GameAttributes.DPS]
-					}
-			).ToArray();
-
-			const float diminishedMultiplierConfig = 0.1f;
-
-			const float diminishedBaseConfig = 1.0f;
-
-			const float curveMultiplierConfig = 0.1f;
-
-			const float curveBaseConfig = 30.0f;
-
-			const float curveExponentConfig = 0.1f;
-
-			// This is the multiplier for linear scaling after a certain threshold. It determines how much the monster's level increases for each player level
-			// after the player level has reached a certain threshold. If you increase this value, monsters will become stronger faster after player levels reach the threshold.
-			const float linearMultiplierThresholdConfig = 0.005f;
-
-			const float logMultiplierConfig = 0.1f;
-
-			const float thresholdConfig = 40.0f;
-
-			float avgUserLevel = 1f, avgUserDPS = 1f, avgUserToughness = 1f, avgMonsterDPS = 1f, avgMonsterToughness = 1f, tierMultiplier = 1f;
-
-			if (playersStats.Any())
-			{
-				avgUserLevel = playersStats.Average(s => s.TotalLevel);
-				avgUserDPS = playersStats.Average(s => s.DPS);
-				avgUserToughness = playersStats.Average(s => s.Toughness);
-			}
-			if (monsterStats.Any())
-			{
-                avgMonsterDPS = playersStats.Average(s => s.DPS);
-                avgMonsterToughness = monsterStats.Average(s => s.Toughness);
-                tierMultiplier = GetMonsterTierMultiplier();
-            }
-            float LevelScaling() => 1.0f + 0.1f * MathF.Log10(avgUserLevel + 1) * tierMultiplier;
-            float DiminishedReturns() => diminishedBaseConfig + diminishedMultiplierConfig * avgUserLevel;
-            float CurveScaling() => curveBaseConfig * MathF.Pow(avgUserLevel, curveExponentConfig) * curveMultiplierConfig;
-            float LinearScalingAndDiminishedReturnsAfterThreshold() => MathF.Max(1.0f, MathF.Min(1.5f, logMultiplierConfig * MathF.Log10(avgUserLevel + 1) + (avgUserLevel - thresholdConfig) * linearMultiplierThresholdConfig) * tierMultiplier);
-
-            return levelAdjustment switch
-            {
-                LevelAdjustmentEnum.LinearScaling => LevelScaling(),
-                LevelAdjustmentEnum.DiminishedReturns => DiminishedReturns(),
-                LevelAdjustmentEnum.CurveScaling => CurveScaling(),
-                LevelAdjustmentEnum.LinearScalingAndDiminishedReturnsAfterThreshold => LinearScalingAndDiminishedReturnsAfterThreshold(),
-                _ => LinearScalingAndDiminishedReturnsAfterThreshold()
-            };
-        }
-
-        private float GetMonsterTierMultiplier()
-		{
-            return MonsterType switch
-            {
-                MonsterType.Beast => 1.1f,
-                MonsterType.Demon => 1.15f,
-                MonsterType.Human => 1.25f,
-                MonsterType.Undead => 1.4f,
-                _ => 1.0f,
-            };
-        }
 
         int _bleedFirstTick = 0;
 		int _caltropsFirstTick = 0;

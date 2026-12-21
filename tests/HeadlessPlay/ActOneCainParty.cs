@@ -9,6 +9,13 @@ namespace HeadlessPlay;
 
 internal static class ActOneCainParty
 {
+    public static bool Handoff(Options o)
+    {
+        using var s = Party(o, 32);
+        var failure = ActOneCainRescue.Finish(s);
+        return Scenarios.Expect(failure == null, failure ?? "both heroes received the next quest once");
+    }
+
     public static bool Run(Options o)
     {
         var passed = true;

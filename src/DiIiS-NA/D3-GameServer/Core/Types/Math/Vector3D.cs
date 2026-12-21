@@ -6,9 +6,6 @@ using DiIiS_NA.Core.Storage;
 using System;
 using System.Numerics;
 using DiIiS_NA.Core.Helpers.Math;
-using System.Collections.Generic;
-using System.Linq;
-using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 
 namespace DiIiS_NA.GameServer.Core.Types.Math
 {
@@ -184,24 +181,5 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 		public bool IsNear(Vector3D other, float distance) => DistanceSquared(ref other) < distance;
 
         public override int GetHashCode() => HashCode.Combine(X.ToDouble(decimals: 6), Y.ToDouble(decimals: 6), Z.ToDouble(decimals: 6));
-    }
-
-	public static class VectorExtensions
-	{
-        public static TSearch[] WhereNearbyOf<TActor, TSearch>(
-			this IEnumerable<TActor> actors,
-			TSearch[] referenceActors,
-            Func<TSearch, bool> query,
-            double maxDistance = 50f,
-            double minDistance = 1f)
-		where TActor : Actor
-        where TSearch : Actor
-        {
-            return actors.OfType<TSearch>()
-                    .Where(actor => query(actor))
-                    .Where((actor, dist) =>
-                        referenceActors.Any(refActor => refActor.GlobalID != actor.GlobalID && Vector3D.IsInDistanceSquared(refActor.Position, actor.Position, maxDistance, minDistance)))
-                    .ToArray();
-        }
     }
 }

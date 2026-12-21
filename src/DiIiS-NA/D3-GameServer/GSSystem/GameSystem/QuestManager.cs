@@ -277,6 +277,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				}
 
 				Advance();
+				return; // The nested advance already published and saved the new objective.
 			}
 
 			if (!Game.Empty)
