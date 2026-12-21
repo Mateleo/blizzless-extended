@@ -232,12 +232,13 @@ namespace DiIiS_NA.REST
 					return Ok(new() { ["world"] = player.World.SNO.ToString(), ["at"] = Pos(player.Position), ["d"] = R(PowerMath.Distance2D(a.Position, player.Position)) });
 				});
 			}
-			var sno = Get(q, "world") is { } w ? EnumArg<WorldSno>(w, "world") : player.World.SNO;
+			WorldSno? named = Get(q, "world") is { } w ? EnumArg<WorldSno>(w, "world") : null;
 			float? x = Get(q, "x") != null ? Num(q, "x", 0) : null, y = Get(q, "y") != null ? Num(q, "y", 0) : null;
-			if (sno == player.World.SNO && (x == null || y == null))
-				throw new Failure("tp needs world=<name>, x= and y=, or actor=<id>", "e.g. tp world=x1_westmarch_overlook_d, or tp x=100 y=200");
 			return OnTick(game, () =>
 			{
+				var sno = named ?? player.World.SNO;
+				if (sno == player.World.SNO && (x == null || y == null))
+					throw new Failure("tp needs world=<name>, x= and y=, or actor=<id>", "e.g. tp world=x1_westmarch_overlook_d, or tp x=100 y=200");
 				Dictionary<string, object> result = null;
 				var from = player.World;
 				game.RunWithWorld(sno, world =>
@@ -520,7 +521,7 @@ namespace DiIiS_NA.REST
 			if (Get(q, "stop") != null)
 			{
 				var stopped = Jobs.Values.Where(j => j.Player == player).ToList();
-				foreach (var j in stopped) j.Ended ??= "stopped";
+				foreach (var j in stopped) End(j, "stopped");
 				return Ok(new() { ["stopped"] = stopped.Select(j => j.Id).ToList() });
 			}
 			var secs = Math.Clamp(Num(q, "secs", 3f), 0.1f, 30f);
@@ -554,6 +555,9 @@ namespace DiIiS_NA.REST
 				["since"] = PilotTrace.Last, ["hint"] = "the job ends with a 'job' event: events kind=job wait=10" });
 		}
 
+		// The first reason a job ends wins, whichever thread sees it.
+		static void End(CastJob job, string reason) => Interlocked.CompareExchange(ref job.Ended, reason, null);
+
 		static async Task RunCast(CastJob job, Game game, World world, float secs, float rate)
 		{
 			var clock = Stopwatch.StartNew();
@@ -563,21 +567,21 @@ namespace DiIiS_NA.REST
 				game.EnqueueTickAction(() =>
 				{
 					if (job.Ended != null) return;
-					if (!game.Players.Values.Contains(job.Player)) { job.Ended = "hero left the game"; return; }
-					if (job.Player.World != world) { job.Ended = "hero changed world"; return; }
-					if (job.Player.Dead) { job.Ended = "hero died"; return; }
+					if (!game.Players.Values.Contains(job.Player)) { End(job, "hero left the game"); return; }
+					if (job.Player.World != world) { End(job, "hero changed world"); return; }
+					if (job.Player.Dead) { End(job, "hero died"); return; }
 					Actor target = null;
 					if (job.Target is { } id)
 					{
 						target = world.GetActorByGlobalId(id);
-						if (target == null || target.Dead) { job.Ended = "target gone or dead"; return; }
+						if (target == null || target.Dead) { End(job, "target gone or dead"); return; }
 					}
 					game.Route(job.Player.InGameClient, Click(job.Player, target, job.Power, job.At));
 					job.Sent++;
 				});
 				await Task.Delay(period);
 			}
-			job.Ended ??= "done";
+			End(job, "done");
 			Jobs.TryRemove(job.Id, out _);
 			PilotTrace.Add(job.Player, "job", new() { ["job"] = job.Id, ["power"] = job.Power, ["sent"] = job.Sent, ["ended"] = job.Ended,
 				["secs"] = Math.Round(clock.Elapsed.TotalSeconds, 2) });

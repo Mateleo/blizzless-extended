@@ -31,7 +31,12 @@ public static class PilotTrace
         get
         {
             var v = Volatile.Read(ref _enabled);
-            if (v < 0) Volatile.Write(ref _enabled, v = RestConfig.Instance.PilotDebug ? 1 : 0);
+            if (v < 0)
+            {
+                var read = RestConfig.Instance.PilotDebug ? 1 : 0;
+                var was = Interlocked.CompareExchange(ref _enabled, read, -1);   // a setter that ran first wins
+                v = was < 0 ? read : was;
+            }
             return v == 1;
         }
         set => Volatile.Write(ref _enabled, value ? 1 : 0);
