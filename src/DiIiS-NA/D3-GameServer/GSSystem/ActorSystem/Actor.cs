@@ -103,6 +103,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private AnimationSno _idleAnimation = AnimationSno._NONE;
 
 		protected DiIiS_NA.Core.MPQ.FileFormats.ConversationList ConversationList;
+		protected int ConversationListSno = -1;
 		public Vector3D CheckPointPosition { get; set; }
 		public Vector3D CurrentDestination { get; set; }
 
@@ -1173,7 +1174,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Logger.Debug(" (ReadTags) actor {0} GlobalID {2} has a conversation list {1}", NameSNO, snoConversationList, GlobalID);
 
 				if (MPQStorage.Data.Assets[SNOGroup.ConversationList].ContainsKey(snoConversationList))
+				{
+					ConversationListSno = snoConversationList;
 					ConversationList = MPQStorage.Data.Assets[SNOGroup.ConversationList][snoConversationList].Data as DiIiS_NA.Core.MPQ.FileFormats.ConversationList;
+				}
 				else
 					Logger.Warn("Actor {0} - Conversation list {1} not found!", NameSNO, snoConversationList);
 			}
