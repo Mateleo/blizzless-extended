@@ -64,13 +64,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          awk -v h="# Patch $version" '
-            index($0, h) == 1 { on = 1; next }
-            on && /^# Patch / { exit }
-            on && $0 != "---" { print }' CHANGELOG.md > notes.md
+          extract_notes() {
+            awk -v h="# Patch $1" '
+              index($0, h) == 1 { on = 1; next }
+              on && /^# Patch / { exit }
+              on && $0 != "---" { print }' CHANGELOG.md
+          }
+          extract_notes "$version" > notes.md
+          prerelease_args=()
+          if [[ "$version" == *-* ]]; then
+            prerelease_args=(--prerelease)
+            if [ ! -s notes.md ]; then
+              extract_notes "${version%%-*}" > notes.md
+            fi
+          fi
           [ -s notes.md ] || { echo "no '# Patch $version' section in CHANGELOG.md"; exit 1; }
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "Blizzless Extended $version" --notes-file notes.md
+            gh release create "$GITHUB_REF_NAME" dist/* --title "Blizzless Extended $version" --notes-file notes.md "${prerelease_args[@]}"
           fi

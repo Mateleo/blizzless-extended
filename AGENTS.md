@@ -66,6 +66,14 @@ For model changes, run `tools/tla-check.sh`, review generated `specs/tla/`
 diffs, state bounds and fairness assumptions, and pair model fixes with a
 production regression when possible.
 
+## PR review
+
+Use `tools/review-pr.sh <PR_NUMBER> [--tlc] [--mode fast|ci|play] [-- SCENARIOS...]`
+to fetch a PR into a disposable worktree, test-merge it onto `dev`, run
+`tools/check.sh` (with `CHECK_TRACES=1 CHECK_TIMINGS=1` in `play` mode), and
+print a Markdown verification report without touching the current checkout. Pass
+`--keep-worktree` for manual inspection or `--post-comment` to post the report.
+
 ## Real-client checks
 
 Headless bot scenarios verify protocol, gameplay logic, and timing, but cannot
