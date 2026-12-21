@@ -3338,7 +3338,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         var unlocked = InGameClient.Game.CurrentAct == 3000 || type switch
         {
-            ArtisanType.Blacksmith => BlacksmithUnlocked,
+            ArtisanType.Blacksmith => HasBlacksmith,
             ArtisanType.Jeweler => JewelerUnlocked,
             ArtisanType.Mystic => MysticUnlocked,
             _ => false
