@@ -160,7 +160,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			UpdateConversationIcons();
 		}
 
-		private static bool LeadsTo(int topic, int next) => topic != next && ConversationMetadata.Get(topic).snoConvUnlocks.Contains(next);
+		private static bool LeadsTo(int topic, int next) => topic != next &&
+			ConversationMetadata.Get(topic) is { ConversationType: ConversationTypes.TalkMenuGossip } metadata && metadata.snoConvUnlocks.Contains(next);
 
 		private bool WasHeard(int snoConversation) => Conversations.Any(c => c.ConversationSNO == snoConversation && c.Read);
 
