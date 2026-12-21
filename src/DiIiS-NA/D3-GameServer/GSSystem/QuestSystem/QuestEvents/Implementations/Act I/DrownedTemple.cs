@@ -22,7 +22,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		public override void Execute(MapSystem.World world)
 		{
 			var DrownedTempleWorld = world.Game.GetWorld(WorldSno.trdun_cave_nephalem_03);
-            
+
             List<uint> SkeletonsList = new List<uint> { };
             List<uint> Skeletons2List = new List<uint> { };
 
@@ -31,76 +31,25 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			var AllSkeletons5 = DrownedTempleWorld.GetActorsBySNO(ActorSno._nephalem_ghost_a_drownedtemple_martyr_skeleton);
             Vector3D PositionBoss = null;
 
-            #region Варим солянку
-            //Кидаем в солянку
+            #region Spawn encounter wave
             foreach (var Skelet in AllSkeletons1)
             {
-                //SkeletonsList.Add(Skelet.GlobalID);
                 DrownedTempleWorld.SpawnMonster(ActorSno._skeleton_b, Skelet.Position);
                 Skelet.Destroy();
             }
             foreach (var Skelet in AllSkeletons3)
             {
-                //SkeletonsList.Add(Skelet.GlobalID);
-                
+
             }
-            //PositionBoss = AllSkeletons5[0].Position;
             foreach (var Skelet in AllSkeletons5)
             {
                 Skelet.Destroy();
             }
-            //to5276
-
 
             #endregion
 
             PositionBoss = new Vector3D(292f, 275f, -76f);
 
-            /*
-            var ListenerSkeletons = Task<bool>.Factory.StartNew(() => OnKillListener(SkeletonsList, DrownedTempleWorld));
-            
-            //Ждём пока убьют
-            ListenerSkeletons.ContinueWith(delegate
-            {
-                var AllTablets = DrownedTempleWorld.GetActorsBySNO(92387);
-                foreach (var Tablet in AllTablets)
-                {
-                    Tablet.PlayAnimation(5, Tablet.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening]);
-                    DrownedTempleWorld.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
-                    {
-                        ActorID = Tablet.DynamicID(plr),
-                        AnimationSNO = AnimationSetKeys.Open.ID,
-                    }, Tablet);
-                }
-                
-                DrownedTempleWorld.SpawnMonster(139713, AllTablets[0].Position);
-                Skeletons2List.Add(DrownedTempleWorld.GetActorBySNO(139713).GlobalID);
-                DrownedTempleWorld.GetActorBySNO(139713).Attributes[GameAttribute.Quest_Monster] = true;
-
-                DrownedTempleWorld.SpawnMonster(139715, AllTablets[1].Position);
-                Skeletons2List.Add(DrownedTempleWorld.GetActorBySNO(139715).GlobalID);
-                DrownedTempleWorld.GetActorBySNO(139715).Attributes[GameAttribute.Quest_Monster] = true;
-
-                DrownedTempleWorld.SpawnMonster(139756, AllTablets[2].Position);
-                Skeletons2List.Add(DrownedTempleWorld.GetActorBySNO(139756).GlobalID);
-                DrownedTempleWorld.GetActorBySNO(139756).Attributes[GameAttribute.Quest_Monster] = true;
-
-                StartConversation(DrownedTempleWorld, 133356);
-
-                var ListenerSecondSkeletons = Task<bool>.Factory.StartNew(() => OnKillListener(Skeletons2List, DrownedTempleWorld));
-                ListenerSecondSkeletons.ContinueWith(delegate
-                {
-                    StartConversation(DrownedTempleWorld, 108256);
-                    //PositionBoss = PowerSystem.PowerContext.RandomDirection(world.Players[0].Position, 3f, 8f);
-
-                    Task.Delay(3000).ContinueWith(delegate
-                    {
-                        DrownedTempleWorld.SpawnMonster(139757, PositionBoss);
-                    });
-                });
-                //Спауним гадов
-            });
-            //*/
 		}
 
         private bool OnKillListener(List<uint> monstersAlive, MapSystem.World world)
@@ -118,7 +67,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
                     }
                     else
                     {
-                        Logger.Debug(monstersAlive[i] + " убит");
+                        Logger.Debug(monstersAlive[i] + " killed");
                         monstersAlive.RemoveAt(i);
                         monstersKilled++;
                     }
@@ -153,7 +102,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 
             List<uint> SkeletonsList = new List<uint> { };
             List<uint> Skeletons2List = new List<uint> { };
-            
+
             var PositionBoss = new Vector3D(292f, 275f, -76f);
 
             var AllTablets = DrownedTempleWorld.GetActorsBySNO(ActorSno._a1dun_caves_nephalem_altar_tablet_a);
@@ -186,51 +135,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
             StartConversation(DrownedTempleWorld, 133356);
 
             world.Game.QuestManager.Advance();
-            /*
-            var ListenerSkeletons = Task<bool>.Factory.StartNew(() => OnKillListener(SkeletonsList, DrownedTempleWorld));
-            
-            //Ждём пока убьют
-            ListenerSkeletons.ContinueWith(delegate
-            {
-                var AllTablets = DrownedTempleWorld.GetActorsBySNO(92387);
-                foreach (var Tablet in AllTablets)
-                {
-                    Tablet.PlayAnimation(5, Tablet.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening]);
-                    DrownedTempleWorld.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
-                    {
-                        ActorID = Tablet.DynamicID(plr),
-                        AnimationSNO = AnimationSetKeys.Open.ID,
-                    }, Tablet);
-                }
-                
-                DrownedTempleWorld.SpawnMonster(139713, AllTablets[0].Position);
-                Skeletons2List.Add(DrownedTempleWorld.GetActorBySNO(139713).GlobalID);
-                DrownedTempleWorld.GetActorBySNO(139713).Attributes[GameAttribute.Quest_Monster] = true;
-
-                DrownedTempleWorld.SpawnMonster(139715, AllTablets[1].Position);
-                Skeletons2List.Add(DrownedTempleWorld.GetActorBySNO(139715).GlobalID);
-                DrownedTempleWorld.GetActorBySNO(139715).Attributes[GameAttribute.Quest_Monster] = true;
-
-                DrownedTempleWorld.SpawnMonster(139756, AllTablets[2].Position);
-                Skeletons2List.Add(DrownedTempleWorld.GetActorBySNO(139756).GlobalID);
-                DrownedTempleWorld.GetActorBySNO(139756).Attributes[GameAttribute.Quest_Monster] = true;
-
-                StartConversation(DrownedTempleWorld, 133356);
-
-                var ListenerSecondSkeletons = Task<bool>.Factory.StartNew(() => OnKillListener(Skeletons2List, DrownedTempleWorld));
-                ListenerSecondSkeletons.ContinueWith(delegate
-                {
-                    StartConversation(DrownedTempleWorld, 108256);
-                    //PositionBoss = PowerSystem.PowerContext.RandomDirection(world.Players[0].Position, 3f, 8f);
-
-                    Task.Delay(3000).ContinueWith(delegate
-                    {
-                        DrownedTempleWorld.SpawnMonster(139757, PositionBoss);
-                    });
-                });
-                //Спауним гадов
-            });
-            //*/
         }
 
         private bool StartConversation(MapSystem.World world, Int32 conversationId)

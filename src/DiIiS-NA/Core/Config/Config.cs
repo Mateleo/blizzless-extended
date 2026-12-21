@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Globalization;
 using DiIiS_NA.Core.Logging;
-using Nini.Config;
 
 namespace DiIiS_NA.Core.Config
 {
@@ -9,7 +8,7 @@ namespace DiIiS_NA.Core.Config
 	{
 		private readonly Logger _logger;
 		private readonly string _sectionName;
-		private readonly IConfig _section;
+		private readonly IniSection _section;
 
 		protected Config(string sectionName)
 		{
@@ -23,7 +22,6 @@ namespace DiIiS_NA.Core.Config
 			ConfigurationManager.Save();
 		}
 
-		// DIIIS_<SECTION>_<KEY> overrides config.ini, e.g. DIIIS_GAMESERVER_BINDIP for [Game-Server] BindIP.
 		private string Env(string key) =>
 			Environment.GetEnvironmentVariable($"DIIIS_{_sectionName.Replace("-", "")}_{key}".ToUpperInvariant());
 
@@ -31,10 +29,13 @@ namespace DiIiS_NA.Core.Config
 		protected double GetDouble(string key, double defaultValue) => Env(key) is { } v ? double.Parse(v, CultureInfo.InvariantCulture) : _section.GetDouble(key, defaultValue);
 		protected float GetFloat(string key, float defaultValue) => Env(key) is { } v ? float.Parse(v, CultureInfo.InvariantCulture) : _section.GetFloat(key, defaultValue);
 		protected int GetInt(string key, int defaultValue) => Env(key) is { } v ? int.Parse(v, CultureInfo.InvariantCulture) : _section.GetInt(key, defaultValue);
-		protected int GetInt(string key, int defaultValue, bool fromAlias) => Env(key) is { } v ? int.Parse(v, CultureInfo.InvariantCulture) : _section.GetInt(key, defaultValue, fromAlias);
+		protected int GetInt(string key, int defaultValue, bool fromAlias) =>
+			Env(key) is { } v
+				? (fromAlias ? ConfigurationManager.ResolveAlias(v, defaultValue) : int.Parse(v, CultureInfo.InvariantCulture))
+				: (fromAlias ? ConfigurationManager.ResolveAlias(key, _section, defaultValue) : _section.GetInt(key, defaultValue));
 		protected long GetLong(string key, long defaultValue) => Env(key) is { } v ? long.Parse(v, CultureInfo.InvariantCulture) : _section.GetLong(key, defaultValue);
 		protected string GetString(string key, string defaultValue) => Env(key) ?? _section.Get(key, defaultValue);
-		protected string[] GetEntryKeys() { return _section.GetKeys(); }
-		protected void Set(string key, object value) { _section.Set(key, value); }
+		protected string[] GetEntryKeys() => _section.GetKeys();
+		protected void Set(string key, object value) => _section.Set(key, value);
 	}
 }

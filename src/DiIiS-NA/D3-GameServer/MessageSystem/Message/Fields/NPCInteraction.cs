@@ -47,26 +47,25 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.AppendLine("}");
         }
 
-
     }
 
     public enum NPCInteractionType
     {
         Unknown0 = 0,
         Unknown1 = 1,
-        Conversation2 = 2,  // Same as conversation, but not seen in logs? /fasbat
+        Conversation2 = 2,
         Conversation = 3,
         Unknown4 = 4,
         Craft = 5,
         IdentifyAll = 6,
         Hire = 7,
         Inventory = 8,
-        CloseGreaterRift = 11 // 9 cosmetics, 10 armory
+        CloseGreaterRift = 11
     }
 
     public enum NPCInteractionState
     {
-        Unknown0 = 0, // Same as disabled, but should it be used? /fasbat
+        Unknown0 = 0,
         New = 1,
         Disabled = 2,
         Used = 3

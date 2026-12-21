@@ -8,11 +8,6 @@ namespace DiIiS_NA.Core.Extensions;
 
 public static class EnumerableExtensions
 {
-	/// <summary>
-	/// The values of a ConcurrentDictionary without its Values property, which takes every lock of the dictionary and
-	/// copies all values into a new list on each call. Enumerating the dictionary itself takes no lock; it is safe
-	/// while other threads add or remove entries, and may or may not see those changes.
-	/// </summary>
 	public static IEnumerable<TValue> LiveValues<TKey, TValue>(this System.Collections.Concurrent.ConcurrentDictionary<TKey, TValue> dictionary)
 	{
 		foreach (var pair in dictionary)
@@ -33,7 +28,7 @@ public static class EnumerableExtensions
 			sb.Remove(sb.Length - 1, 1);
 		return sb.ToString();
 	}
-	
+
 	public static string HexDump(this IEnumerable<byte> collection, bool skipSpace = false)
 	{
 		return collection.ToArray().HexDump(skipSpace);
@@ -63,13 +58,13 @@ public static class EnumerableExtensions
 			}
 			hex.Append(value.ToString("X2"));
 			hex.Append(' ');
-			text.Append($"{(char.IsWhiteSpace((char)value) && (char)value != ' ' ? '.' : (char)value)}"); // prettify text
+			text.Append($"{(char.IsWhiteSpace((char)value) && (char)value != ' ' ? '.' : (char)value)}");
 			++i;
 		}
 		var hexRepresentation = hex.ToString();
 		if (text.Length < 16)
 		{
-			hexRepresentation = hexRepresentation.PadRight(48); // pad the hex representation in-case it's smaller than a regular 16 value line.
+			hexRepresentation = hexRepresentation.PadRight(48);
 		}
 		output.Append(hexRepresentation);
 		output.Append(' ');

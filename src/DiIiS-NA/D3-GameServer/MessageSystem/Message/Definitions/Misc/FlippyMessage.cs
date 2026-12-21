@@ -10,9 +10,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     [Message(Opcodes.FlippyMessage)]
     public class FlippyMessage : GameMessage
     {
-        public int ActorID;             // Effect is created at the actors location
-        public int SNOParticleEffect;   // SNO for a particle effect or 0x6d82 (default_flippy) for an appearance effect
-        public int SNOFlippyActor;      // -1 for a particle effect or ActorSNO for the actor to use during flipping
+        public int ActorID;
+        public int SNOParticleEffect;
+        public int SNOFlippyActor;
         public Vector3D Destination;
 
         public FlippyMessage() : base(Opcodes.FlippyMessage) { }

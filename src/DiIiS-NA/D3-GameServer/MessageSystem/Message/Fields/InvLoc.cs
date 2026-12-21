@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class InvLoc
     {
-        public uint OwnerID; // Owner's DynamicID
+        public uint OwnerID;
         public int EquipmentSlot;
         public int Column;
         public int Row;
@@ -16,8 +16,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
         public void Parse(GameBitBuffer buffer)
         {
             OwnerID = buffer.ReadUInt(32);
-            //EquipmentSlot = buffer.ReadInt(5) + (-1); // 2.6.10
-            EquipmentSlot = buffer.ReadInt(6) + (-1); // 2.7.0
+            EquipmentSlot = buffer.ReadInt(6) + (-1);
             Column = buffer.ReadInt(32);
             Row = buffer.ReadInt(32);
         }
@@ -25,8 +24,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
         public void Encode(GameBitBuffer buffer)
         {
             buffer.WriteUInt(32, OwnerID);
-            //buffer.WriteInt(5, EquipmentSlot - (-1)); //2.6.10
-            buffer.WriteInt(6, EquipmentSlot - (-1)); //2.7.0
+            buffer.WriteInt(6, EquipmentSlot - (-1));
             buffer.WriteInt(32, Column);
             buffer.WriteInt(32, Row);
         }
@@ -48,7 +46,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

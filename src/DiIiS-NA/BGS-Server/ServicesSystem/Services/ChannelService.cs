@@ -20,7 +20,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		
 		public override void Dissolve(Google.ProtocolBuffers.IRpcController controller, bgs.protocol.channel.v1.DissolveRequest request, Action<bgs.protocol.NoData> done)
 		{
 			var channel = ChannelManager.GetChannelByDynamicId((((HandlerController) controller).LastCallHeader).ObjectId);
@@ -39,35 +38,31 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 			if (channel == null || gameAccount?.LoggedInClient == null) return;
 			channel.RemoveMember(gameAccount.LoggedInClient, Channel.GetRemoveReasonForRequest((Channel.RemoveRequestReason)request.Reason));
-			// Leaving the current party to accept an invite: the client now gets a proper OnLeave and sends
-			// ChannelInvitationService.AcceptInvitation itself, so the old server-side join hack is off.
 			if (false && request.Reason == 0)
 			{
 				ulong invId = ChannelInvitationManager.FindInvAsForClient(((HandlerController) controller).Client);
 				if (invId != UInt64.MaxValue)
 					ChannelInvitationManager.AltConnectToJoin(((HandlerController) controller).Client, bgs.protocol.channel.v1.AcceptInvitationRequest.CreateBuilder().SetInvitationId(invId).SetObjectId(0).Build());
-				//ServicesSystem.Services.ChannelInvitationService.CreateStub(((HandlerController) controller).Client).AcceptInvitation(controller, bgs.protocol.channel.v1.AcceptInvitationRequest.CreateBuilder().SetInvitationId(invId).SetObjectId(0).Build(), callback => { });
 			}
 		}
 
 		public override void SendMessage(Google.ProtocolBuffers.IRpcController controller, bgs.protocol.channel.v1.SendMessageRequest request, Action<bgs.protocol.NoData> done)
 		{
 			var channel = ChannelManager.GetChannelByDynamicId((((HandlerController) controller).LastCallHeader).ObjectId);
-			//Logger.Trace("{0} sent a message to channel {1}.", (((HandlerController) controller).Client).Account.GameAccount.CurrentToon, channel);
 
 			var builder = bgs.protocol.NoData.CreateBuilder();
 			done(builder.Build());
 
 			if (!request.HasMessage)
-				return; // only continue if the request actually contains a message.
+				return;
 
 			if (request.Message.AttributeCount == 0 || !request.Message.AttributeList.First().HasValue)
-				return; // check if it has attributes.
+				return;
 
-			var parsedAsCommand = CommandManager.TryParse(request.Message.AttributeList[0].Value.StringValue, (((HandlerController) controller).Client)); // try parsing the message as a command
+			var parsedAsCommand = CommandManager.TryParse(request.Message.AttributeList[0].Value.StringValue, (((HandlerController) controller).Client));
 
 			if (!parsedAsCommand)
-				channel.SendMessage((((HandlerController) controller).Client), request.Message); // if it's not parsed as an command - let channel itself to broadcast message to it's members.			  
+				channel.SendMessage((((HandlerController) controller).Client), request.Message);
 		}
 
 		// A client clears a party attribute by sending it without a value. Dropping the clear left every member
@@ -83,14 +78,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 		public override void UpdateChannelState(Google.ProtocolBuffers.IRpcController controller, bgs.protocol.channel.v1.UpdateChannelStateRequest request, Action<bgs.protocol.NoData> done)
 		{
-			/*
-			if (this._loggedInClient.CurrentChannel != channel)
-			{
-				var request = bgs.protocol.channel.v1.AcceptInvitationRequest.CreateBuilder().SetInvitationId(channel.BnetEntityId.Low);
-
-				ServicesSystem.Services.ChannelInvitationService.CreateStub(this.LoggedInClient).AcceptInvitation(null, request.Build(), callback => { });
-			}
-			//*/
 			Channel channel = ChannelManager.GetChannelByDynamicId((((HandlerController) controller).LastCallHeader).ObjectId);
 			if (channel == null)
 			{
@@ -98,22 +85,20 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				done(bgs.protocol.NoData.DefaultInstance);
 				return;
 			}
-			
+
 			Logger.Debug($"Agent ID: {(request.HasAgentId ? request.AgentId.ToString() : "N/A")}, gas state change: {(request.HasStateChange ? request.StateChange.ToString() : "N/A")}");
 
 			foreach (bgs.protocol.Attribute attribute in request.StateChange.AttributeList)
 			{
 				if (attribute.Name == "D3.Party.GameCreateParams")
 				{
-					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty) //Sometimes not present -Egris
+					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty)
 					{
 						var gameCreateParams = D3.OnlineService.GameCreateParams.ParseFrom(attribute.Value.MessageValue);
 						Logger.Debug("$[underline]$D3.Party.GameCreateParams:$[/]$ {0}", gameCreateParams.ToString());
 						var paramsBuilder = D3.OnlineService.GameCreateParams.CreateBuilder(gameCreateParams);
 						var Mode = D3.OnlineService.CampaignOrAdventureModeCreateParams.CreateBuilder(gameCreateParams.CampaignOrAdventureMode);
 
-						// Challenge Rifts (game_type 6) send no campaign/adventure params: the hero's campaign progress
-						// is not theirs to change (it was reset to Act I), and the params are kept as sent.
 						var currentToon = gameCreateParams.HasCampaignOrAdventureMode
 							? (((HandlerController) controller).Client).Account.GameAccount.CurrentToon
 							: null;
@@ -148,24 +133,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 						if (gameCreateParams.HasCampaignOrAdventureMode)
 							paramsBuilder.SetCampaignOrAdventureMode(Mode);
 
-						
-						//paramsBuilder.SetGameType(16);
-						//paramsBuilder.SetCreationFlags(0xFFFFFFFF);
-						//paramsBuilder.ClearCoop();
-						//paramsBuilder.SetPvp(D3.OnlineService.PvPCreateParams.CreateBuilder().SetSnoWorld(79100));
-
-						/*var toon = (((HandlerController) controller).Client).Account.GameAccount.CurrentToon.DBToon;
-						paramsBuilder.SetCoop(D3.OnlineService.CoopCreateParams.CreateBuilder()
-							.SetDifficultyLevel(toon.CurrentDifficulty)
-							.SetAct(toon.CurrentAct)
-							.SetSnoQuest(toon.CurrentQuestId)
-							.SetQuestStepId(toon.CurrentQuestStepId)
-							.SetOpenToFriends(true)
-							.SetOpenToFriendsMessage("TestGame")
-							);
-						*/
-
-						gameCreateParams = paramsBuilder.Build(); //some magic
+						gameCreateParams = paramsBuilder.Build();
 
 						var attr = bgs.protocol.Attribute.CreateBuilder()
 							.SetName("D3.Party.GameCreateParams")
@@ -200,16 +168,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else if (attribute.Name == "D3.Party.SearchForPublicGame.Params" && !(attribute.HasValue && attribute.Value.HasMessageValue))
 				{
-					// The leader clears it with an empty value once its search found the game. Re-encoded as an empty
-					// message, the members' clients read it as a new search the leader started, wait for it forever and
-					// refuse their own Join Game with 300005 "The operation is already in progress" (#205).
 					channel.AddAttribute(bgs.protocol.Attribute.CreateBuilder().SetName(attribute.Name)
 						.SetValue(bgs.protocol.Variant.CreateBuilder()).Build());
 					Logger.Debug("$[underline]$SearchForPublicGameParams$[/]$ cleared");
 				}
 				else if (attribute.Name == "D3.Party.SearchForPublicGame.Params")
 				{
-					// TODO: Find a game that fits the clients params and join /raist.
 					var publicGameParams = D3.PartyMessage.SearchForPublicGameParams.ParseFrom(attribute.Value.MessageValue);
 					Logger.Debug("$[underline]$SearchForPublicGameParams:$[/]$ {0}", publicGameParams.ToString());
 					var attr = bgs.protocol.Attribute.CreateBuilder()
@@ -220,7 +184,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else if (attribute.Name == "D3.Party.ScreenStatus")
 				{
-					if (!attribute.HasValue || attribute.Value.MessageValue.IsEmpty) //Sometimes not present -Egris
+					if (!attribute.HasValue || attribute.Value.MessageValue.IsEmpty)
 					{
 						var attr = bgs.protocol.Attribute.CreateBuilder()
 							.SetName("D3.Party.ScreenStatus")
@@ -234,7 +198,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 						var oldScreen = D3.PartyMessage.ScreenStatus.ParseFrom(attribute.Value.MessageValue);
 						(((HandlerController) controller).Client).Account.GameAccount.ScreenStatus = oldScreen;
 
-						// TODO: save screen status for use with friends -Egris
 						var attr = bgs.protocol.Attribute.CreateBuilder()
 							.SetName("D3.Party.ScreenStatus")
 							.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(oldScreen.ToByteString()));
@@ -245,8 +208,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else if (attribute.Name == "D3.Party.JoinPermissionPreviousToLock")
 				{
-					// 0 - CLOSED
-					// 1 - ASK_TO_JOIN
 
 					var joinPermission = attribute.Value;
 					var attr = bgs.protocol.Attribute.CreateBuilder()
@@ -258,8 +219,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else if (attribute.Name == "D3.Party.JoinPermissionPreviousToClose")
 				{
-					// 0 - CLOSED
-					// 1 - ASK_TO_JOIN
 
 					var joinPermission = attribute.Value;
 					var attr = bgs.protocol.Attribute.CreateBuilder()
@@ -271,8 +230,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else if (attribute.Name == "D3.Party.LockReasons")
 				{
-					// 0 - CREATING_GAME
-					// 2 - MATCHMAKER_SEARCHING
 
 					var lockReason = attribute.Value;
 					var attr = bgs.protocol.Attribute.CreateBuilder()
@@ -284,7 +241,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else if (attribute.Name == "D3.Party.GameId")
 				{
-					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty) //Sometimes not present -Egris
+					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty)
 					{
 						var gameId = D3.OnlineService.GameId.ParseFrom(attribute.Value.MessageValue);
 						var attr = bgs.protocol.Attribute.CreateBuilder()
@@ -303,13 +260,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else if (attribute.Name == "D3.Party.EnterGame.Members")
 				{
-					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty) //Sometimes not present -Egris
+					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty)
 					{
 						var members = D3.PartyMessage.EnterGamePartyMemberList.ParseFrom(attribute.Value.MessageValue);
-						// The leader's client writes hero_id 0 for members whose selected hero it doesn't know. A
-						// member waits for its own hero in this list before entering ("waiting for GameEntry
-						// PartyMembers attribute"), times out after 6 s and stays stuck in a party operation, so it
-						// can neither leave the party nor rejoin the game. Fill in the hero each member has selected.
 						if (members.MemberList.Any(m => m.HeroId == 0))
 						{
 							var fixedList = members.ToBuilder();
@@ -353,7 +306,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else if (attribute.Name == "D3.Party.EnterGame.Leader.AtQueueStart")
 				{
-					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty) //Sometimes not present -Egris
+					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty)
 					{
 						var queueStart = D3.PartyMessage.EnterGamePartyMemberList.ParseFrom(attribute.Value.MessageValue);
 						var attr = bgs.protocol.Attribute.CreateBuilder()
@@ -372,7 +325,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 				}
 				else
 				{
-					// Keep unknown party attributes so other members see what the leader set.
 					if (attribute.HasValue)
 						channel.AddAttribute(attribute);
 					Logger.MethodTrace($"Unknown attribute: {attribute.Name}");
@@ -387,25 +339,14 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
 			var notification = bgs.protocol.channel.v1.UpdateChannelStateNotification.CreateBuilder()
 				.SetAgentId((((HandlerController) controller).Client).Account.GameAccount.BnetEntityId)
-				/*
-				.SetChannelId(bgs.protocol.channel.v1.ChannelId.CreateBuilder().SetId((uint)channel.BnetEntityId.Low))
-				.SetSubscriber(bgs.protocol.account.v1.Identity.CreateBuilder()
-					.SetAccount(bgs.protocol.account.v1.AccountId.CreateBuilder().SetId((uint)(((HandlerController) controller).Client).Account.BnetEntityId.Low))
-					.SetGameAccount(bgs.protocol.account.v1.GameAccountHandle.CreateBuilder()
-						.SetId((uint)(((HandlerController) controller).Client).Account.GameAccount.BnetEntityId.Low)
-						.SetProgram(17459)
-						.SetRegion(1))
-					.SetProcess(bgs.protocol.ProcessId.CreateBuilder().SetLabel(0).SetEpoch(DateTime.Today.ToUnixTime())))
-				//*/
 				.SetChannelId(channel.ClientChannelId)
-				.SetStateChange(channel.State) //channelState
+				.SetStateChange(channel.State)
 				.Build();
 
 			var altnotif = bgs.protocol.channel.v1.JoinNotification.CreateBuilder().SetChannelState(channel.State).Build();
 
 			var client = ((HandlerController) controller).Client;
-			
-			//Notify all Channel members
+
 			foreach (var member in channel.Members.Keys)
 			{
 				member.MakeTargetedRpc(channel, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub(member).OnUpdateChannelState(new HandlerController() { ListenerId = lid }, notification, callback => {  }));

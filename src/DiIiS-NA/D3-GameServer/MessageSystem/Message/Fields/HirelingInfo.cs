@@ -50,9 +50,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', pad);
             b.AppendLine("HirelingIndex: 0x" + HirelingIndex.ToString("X8") + " (" + HirelingIndex + ")");
             b.Append(' ', pad);
-            //b.AppendLine("Field1: 0x" + Field1.ToString("X8") + " (" + Field1 + ")");
             b.Append(' ', pad);
-            //b.AppendLine("Level: 0x" + Level.ToString("X8") + " (" + Level + ")");
             b.Append(' ', pad);
             b.AppendLine("GbidName: 0x" + GbidName.ToString("X8") + " (" + GbidName + ")");
             b.Append(' ', pad);

@@ -17,7 +17,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			: base(world, sno, tags)
 		{
 			GBHandle.Type = (int)ActorType.Item;
-			GBHandle.GBID = -1;//944034263;
+			GBHandle.GBID = -1;
 			Attributes[GameAttributes.Operatable] = true;
 		}
 
@@ -31,7 +31,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			Logger.Debug("(OnTargeted) StaticItem has been activated! Id: {0}, Type: {1}", SNO, ActorData.TagMap[ActorKeys.GizmoGroup]);
-			//handling quest triggers
 			if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)SNO))
 			{
 				var trigger = World.Game.QuestProgress.QuestTriggers[(int)SNO];
@@ -41,7 +40,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
 						try
 						{
-							trigger.QuestEvent.Execute(World); // launch a questEvent
+							trigger.QuestEvent.Execute(World);
 						}
 						catch (Exception e)
 						{

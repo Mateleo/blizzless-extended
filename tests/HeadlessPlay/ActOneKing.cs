@@ -52,8 +52,6 @@ internal static class ActOneKing
     public static string EnterHall(Session s)
     {
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
-        // The Cathedral Garden carries its own doorway into the Hall of Leoric, so the party
-        // never needs Cathedral Level 1. Only fall back to that level if the door is absent.
         if (FindHallPortal(s.Bot0) == null && s.Bots.Any(bot => bot.Player.World.SNO != WorldSno.a1trdun_level01))
         {
             var leader = s.Bot0;
@@ -102,8 +100,6 @@ internal static class ActOneKing
         if (portal == null)
             return $"No visible portal in {world.SNO} leads to level area {area}; " +
                 Describe(world, s.Bot0.Player.Position);
-        // A closed door in front of a portal hides that portal on reveal, so the party has to
-        // operate the door before the way down becomes usable.
         var door = world.Actors.Values.OfType<Door>()
             .Where(d => MovementHelpers.GetDistance(portal.Position, d.Position) <= 10f && !d.isOpened)
             .OrderBy(d => MovementHelpers.GetDistance(portal.Position, d.Position)).FirstOrDefault();
@@ -146,7 +142,6 @@ internal static class ActOneKing
 
     public static string OpenStash(Session s) => Interact(s, ActorSno._templarintro_stash, 42);
 
-    // Step 56 unlocks the templar and advances straight to 44 (enter the King's crypt).
     public static string KillJondar(Session s) =>
         ActOne.Fight(s, 44, null, false, TimeSpan.FromSeconds(90), true, ActorSno._adventurer_d_templarintrounique);
 
@@ -165,7 +160,7 @@ internal static class ActOneKing
         return ExpectStep(s, marks, nextStep);
     }
 
-    static Portal? FindHallPortal(Bot bot) =>
+    static Portal FindHallPortal(Bot bot) =>
         bot.Player.World.Actors.Values.OfType<Portal>()
             .Where(p => p.Destination?.DestLevelAreaSNO == HallOfLeoric && p.Visible && !p.Hidden)
             .OrderBy(p => MovementHelpers.GetDistance(bot.Player.Position, p.Position)).FirstOrDefault();

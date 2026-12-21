@@ -8,7 +8,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 {
-	[HandledSNO(ActorSno._templar /* Templar.acr */)]
+	[HandledSNO(ActorSno._templar )]
 	public class Templar : Hireling
 	{
 		public Templar(MapSystem.World world, ActorSno sno, TagMap tags)
@@ -101,7 +101,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			Attributes[GameAttributes.Skill, 30359] = 0;
 			Attributes.SendChangedMessage(player.InGameClient);
 		}
-
 
 		protected override bool OnReveal(Player player)
 		{

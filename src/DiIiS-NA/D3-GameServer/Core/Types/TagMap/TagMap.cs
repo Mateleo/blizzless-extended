@@ -1,11 +1,9 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
-using CrystalMpq;
-using Gibbed.IO;
-using System.Reflection;
 using DiIiS_NA.Core.MPQ;
+using System.Reflection;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.GameServer.Core.Types.SNO;
@@ -22,9 +20,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 			public ScriptFormula ScriptFormula;
 		}
 
-		// Compact flat array instead of Dictionary<int, TagMapEntry>: ~40% of TagMaps are empty and non-empty
-		// ones average <3 entries, so avoiding per-TagMap Dictionary + buckets + Entry[] + TagMapEntry objects
-		// saves ~35 MB on the live heap while keeping small lookups faster via contiguous scan.
 		private RawEntry[] _entries = Array.Empty<RawEntry>();
 
 		public int TagMapSize { get; private set; }
@@ -54,7 +49,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 			}
 		}
 
-		//[Obsolete("Use TagKeys instead. If it is missing create it.")]
 		public List<TagMapEntry> TagMapEntries
 		{
 			get
@@ -95,8 +89,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		}
 
 		#region compile a dictionary to access keys from ids. If you need a readable name for a TagID, look up its key and get its name.
-		// This is a combination of all dictionaries, so it HAS COLLISIONS
-		// This is mainly for debugging purposes, if you have a tagID and want to know what key it is / might be
 		private static Dictionary<int, List<TagKey>> tags = new Dictionary<int, List<TagKey>>();
 
 		public static List<TagKey> GetKeys(int index)
@@ -122,8 +114,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		{
 		}
 
-
-		//[Obsolete("Use TagKeys instead. If it is missing create it")]
 		public bool ContainsKey(int key) { return FindIndex(key) >= 0; }
 		public bool ContainsKey(TagKey key) { return FindIndex(key.ID) >= 0; }
 
@@ -154,7 +144,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 			_entries = next;
 		}
 
-		/// <summary>A copy of this map without one key; the original is untouched.</summary>
 		public TagMap Without(TagKey key)
 		{
 			var copy = new TagMap { _entries = (RawEntry[])_entries.Clone() };
@@ -162,13 +151,12 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 			return copy;
 		}
 
-		public void Replace(TagKey key, TagMapEntry entry) // erekose
+		public void Replace(TagKey key, TagMapEntry entry)
 		{
 			int idx = FindIndex(key.ID);
 			if (idx >= 0)
 				_entries[idx] = FromEntry(key.ID, entry);
 		}
-
 
 		public void Read(Stream stream)
 		{
@@ -190,7 +178,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 				switch (type)
 				{
 					case 0:
-					case 2: // SNO
+					case 2:
 					case 3:
 					case 5:
 					case 6:
@@ -222,8 +210,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 
 		#region accessors
 
-		// An entry holds one 4-byte value; as with the separate Int and Float fields of TagMapEntry, an int read of a
-		// float entry is 0 and a float read of a non-float entry is 0f, rather than the other type's bits.
 		private static int IntOf(in RawEntry e) => e.Type == 1 ? 0 : e.IntBits;
 
 		public int this[TagKeyInt key]
@@ -271,8 +257,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 			}
 		}
 
-
-		//[Obsolete("Use TagKeys instead. If it is missing create it")]
 		public TagMapEntry this[int key]
 		{
 			get
@@ -345,7 +329,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		#endregion
 	}
 
-
 	public abstract class TagKey
 	{
 		public int ID { get; private set; }
@@ -358,7 +341,6 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 	public class TagKeyFloat : TagKey { public TagKeyFloat(int id) : base(id) { } public float GetValue(TagMapEntry entry) { return entry.Float; } }
 	public class TagKeyScript : TagKey { public TagKeyScript(int id) : base(id) { } public ScriptFormula GetValue(TagMapEntry entry) { return entry.ScriptFormula; } }
 	public class TagKeySNO : TagKey { public TagKeySNO(int id) : base(id) { } public SNOHandle GetValue(TagMapEntry entry) { return new SNOHandle(entry.Int); } }
-
 
 	public class TagMapEntry
 	{
@@ -433,11 +415,10 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 				case 1:
 					Float = stream.ReadValueF32();
 					break;
-				case 2: // SNO
+				case 2:
 					Int = stream.ReadValueS32();
 					break;
 
-				// TODO: Create strong type for gbid (at least i think they are)
 				case 3:
 					Int = stream.ReadValueS32();
 					break;
@@ -446,23 +427,19 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 					ScriptFormula = new ScriptFormula(stream);
 					break;
 
-				// TODO: Strong type for group hashes
 				case 5:
 					Int = stream.ReadValueS32();
 					break;
 
-				// Todo: Strong type for ... hmmm.. is that a gameattributeindex?
 				case 6:
 					Int = stream.ReadValueS32();
 					break;
 
-				// Todo: Strong type fo StartingLocationID
 				case 7:
 					Int = stream.ReadValueS32();
 					break;
 
 				default:
-					// if this break hits, blizz introduced a new key type and most likey we should have to react to it
 					System.Diagnostics.Debugger.Break();
 					Int = stream.ReadValueS32();
 					break;

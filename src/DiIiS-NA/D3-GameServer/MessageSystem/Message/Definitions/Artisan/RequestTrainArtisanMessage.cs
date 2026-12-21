@@ -15,7 +15,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
 
 		public override void Encode(GameBitBuffer buffer)
 		{
-			//throw new NotImplementedException();
 		}
 
 		public override void AsText(StringBuilder b, int pad)

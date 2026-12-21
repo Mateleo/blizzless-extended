@@ -9,16 +9,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
     [Message(Opcodes.KillCounterUpdateMessage)]
     public class KillCounterUpdateMessage : GameMessage
     {
-        public int BonusType; //Bonus-Type
-        /*
-        0: Massacre
-        1: Destruction
-        2: Mighty Blow
-        3: Pulverized
-        */
-        public int KilledCount; //Monsters killed
+        public int BonusType;
+        public int KilledCount;
         public float XPMultiplier;
-        public int TotalTime; 
+        public int TotalTime;
         public bool Expired;
 
         public KillCounterUpdateMessage() : base(Opcodes.KillCounterUpdateMessage) { }

@@ -9,8 +9,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint
     [Message(Opcodes.TryWaypointMessage, Consumers.Player)]
     public class TryWaypointMessage : GameMessage
     {
-        public int ActorDyID; // ann Waypoint
-        public int nWaypoint; //  n Waypoint
+        public int ActorDyID;
+        public int nWaypoint;
 
         public TryWaypointMessage()
             : base(Opcodes.TryWaypointMessage)

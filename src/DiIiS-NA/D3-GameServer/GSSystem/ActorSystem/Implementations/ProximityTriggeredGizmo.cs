@@ -16,8 +16,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public ProximityTriggeredGizmo(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			//this.Field2 = 0x9;//16;
-			//this.Field7 = 0x00000001;
 			CollFlags = 0;
 
 		}
@@ -30,7 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				{
 					_collapsed = true;
 
-					if (SNO == ActorSno._caout_oasis_attack_plant) //caOut_Oasis_Attack_Plant
+					if (SNO == ActorSno._caout_oasis_attack_plant)
 					{
 						Task.Delay(1000).ContinueWith(delegate
 						{
@@ -38,8 +36,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						});
 					}
 
-					// TODO most of the fields here are unknown, find out about animation playing duration
-					int duration = 500; // ticks
+					int duration = 500;
 					if (AnimationSet != null)
 						World.BroadcastIfRevealed(plr => new PlayAnimationMessage
 						{

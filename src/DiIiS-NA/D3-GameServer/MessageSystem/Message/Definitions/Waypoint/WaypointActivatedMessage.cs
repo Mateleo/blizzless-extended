@@ -9,10 +9,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint
     [Message(Opcodes.WaypointActivatedMessage)]
     public class WaypointActivatedMessage : GameMessage
     {
-        public uint WaypointDyID; //ann Waypoint
-        public uint PlayerDyID; //ann Activating Player
-        public int /* sno */ SNOLevelArea; // Sno Level Area
-        public bool Announce; // Bool Announce
+        public uint WaypointDyID;
+        public uint PlayerDyID;
+        public int  SNOLevelArea;
+        public bool Announce;
 
         public WaypointActivatedMessage() : base(Opcodes.WaypointActivatedMessage) { }
 

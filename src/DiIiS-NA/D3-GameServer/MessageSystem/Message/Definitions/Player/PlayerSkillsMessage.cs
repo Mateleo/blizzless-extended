@@ -11,8 +11,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     public class PlayerSkillsMessage : GameMessage
     {
         public ActiveSkillSavedData[] ActiveSkills;
-        public int /* sno */[] Traits;
-        public int /* gbid */[] LegendaryPowers;
+        public int [] Traits;
+        public int [] LegendaryPowers;
         public int PlayerIndex;
 
         public PlayerSkillsMessage()
@@ -46,7 +46,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 
         public override void AsText(StringBuilder b, int pad)
         {
-            
+
         }
     }
 }

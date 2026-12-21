@@ -32,7 +32,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 2,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(0); //{[World] SNOId: 182944 GlobalId: 117440513 Name: a4dun_heaven_1000_monsters_fight_entrance}
+					UnlockTeleport(0);
 					var Tyrael = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight_entrance).GetActorBySNO(ActorSno._tyrael) as InteractiveNPC;
 					Tyrael.WithdrawConversations();
 					Tyrael.OverridedConv = true;
@@ -47,7 +47,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 17,
-				OnAdvance = new Action(() => { //talk with Tyrael
+				OnAdvance = new Action(() => {
 					UnlockTeleport(1);
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_heaven_1000_monsters_fight_entrance, () =>
 					{
@@ -57,7 +57,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							Tyrael.OfferConversation(112449);
 							Tyrael.OverridedConv = true;
 							Tyrael.SetUsable(true);
-							//StartConversation(this.Game.GetWorld(182944), 112449);
 						}
 					});
 					ListenConversation(112449, new LaunchConversation(195641));
@@ -70,8 +69,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 15,
-				OnAdvance = new Action(() => { //go to Hall of Light
-					//ListenProximity(182963, new AskBossEncounter(182960));
+				OnAdvance = new Action(() => {
 					ListenTeleport(109149, new Advance());
 				})
 			});
@@ -81,7 +79,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 12,
-				OnAdvance = new Action(() => { //kill Iskatu
+				OnAdvance = new Action(() => {
 					if (!Game.Empty)
 					{
 						var world = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight);
@@ -97,7 +95,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
 				})
 			});
@@ -120,7 +118,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 58,
-				OnAdvance = new Action(() => { //find Iterael
+				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight);
 					if (Game.Empty) UnlockTeleport(2);
 					try
@@ -144,7 +142,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 40,
-				OnAdvance = new Action(() => { //talk with Iterael
+				OnAdvance = new Action(() => {
 
 					var Ityrael = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight).GetActorBySNO(ActorSno._fate) as InteractiveNPC;
 					Ityrael.OfferConversation(112763);
@@ -160,14 +158,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 17,
-				OnAdvance = new Action(() => { //find Library of Fate
-					if (!Game.Empty) UnlockTeleport(2); 
+				OnAdvance = new Action(() => {
+					if (!Game.Empty) UnlockTeleport(2);
 					if (Game.Empty) UnlockTeleport(3);
 					var Ityrael = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight).GetActorBySNO(ActorSno._fate) as InteractiveNPC;
 					Ityrael.WithdrawConversations();
 
 					ListenTeleport(109514, new Advance());
-					//ListenProximity(161276, new Advance());
 				})
 			});
 
@@ -176,7 +173,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 11,
-				OnAdvance = new Action(() => { //enter the Library
+				OnAdvance = new Action(() => {
 					ListenTeleport(143648, new Advance());
 				})
 			});
@@ -186,7 +183,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 13,
-				OnAdvance = new Action(() => { //kill Rakanoth
+				OnAdvance = new Action(() => {
 					if (!Game.Empty) UnlockTeleport(3);
 					var Library = Game.GetWorld(WorldSno.a4dun_libraryoffate);
 
@@ -207,7 +204,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 						foreach (var plr in Library.Players.Values)
 							plr.Teleport(new Vector3D(272.52695f, 650.290004f, 15.191491f));
-						StartConversation(Library, 217221); // Голос дъябло до битвы
+						StartConversation(Library, 217221);
 					});
 				})
 			});
@@ -217,11 +214,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 33,
-				OnAdvance = new Action(() => { //destroy Auriel's jail
+				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
-					
+
 					var Library = Game.GetWorld(WorldSno.a4dun_libraryoffate);
-					StartConversation(Library, 217223); // Голос дъябло после битвы
+					StartConversation(Library, 217223);
 
 					var Hope_Bound = Library.GetActorBySNO(ActorSno._a4dunspire_interactives_hope_bound);
 					Hope_Bound.Attributes[GameAttributes.Gizmo_Has_Been_Operated] = false;
@@ -238,13 +235,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 38,
-				OnAdvance = new Action(() => { //talk with Auriel
+				OnAdvance = new Action(() => {
 
 					var Library = Game.GetWorld(WorldSno.a4dun_libraryoffate);
 					var Hope_Bound = Library.GetActorBySNO(ActorSno._a4dunspire_interactives_hope_bound);
 					var Hope = Library.SpawnMonster(ActorSno._hope, new Vector3D(Hope_Bound.Position.X - 0.3854f, Hope_Bound.Position.Y + 0.44201f, Hope_Bound.Position.Z));
                     var Fate = Library.SpawnMonster(ActorSno._fate, new Vector3D(Hope_Bound.Position.X - 18.6041f, Hope_Bound.Position.Y + 2.35458f, Hope_Bound.Position.Z));
-                    
+
                     Hope.PlayAnimation(11, AnimationSno.omninpc_female_hope_spawn_01, 1);
                     Fate.PlayAnimation(11, AnimationSno.omninpc_male_fate_spawn_01, 1);
 
@@ -252,7 +249,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     (Hope as InteractiveNPC).OfferConversation(114124);
 					(Hope as InteractiveNPC).OverridedConv = true;
 
-					//ListenProximity(114074, new LaunchConversation(114124));
 					ListenConversation(114124, new Advance());
 				})
 			});
@@ -262,7 +258,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 42,
-				OnAdvance = new Action(() => { //return to Gardens of Hope lv. 1
+				OnAdvance = new Action(() => {
 					PlayCutscene(1);
 					var Library = Game.GetWorld(WorldSno.a4dun_libraryoffate);
 					var Hope = Library.GetActorBySNO(ActorSno._hope, true);
@@ -283,7 +279,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 44,
-				OnAdvance = new Action(() => { //find demonic rift
+				OnAdvance = new Action(() => {
 					ListenProximity(ActorSno._a4_heaven_gardens_hellportal, new Advance());
 				})
 			});
@@ -293,9 +289,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 62,
-				OnAdvance = new Action(() => { //destroy Eye of Hell
+				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._a4dun_garden_hellportal_pillar, 1, new Advance());
-					
+
 				})
 			});
 
@@ -304,7 +300,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 50,
-				OnAdvance = new Action(() => { //leave demonic rift
+				OnAdvance = new Action(() => {
 					var World = Game.GetWorld(WorldSno.a4dun_hell_portal_01);
 					World.SpawnMonster(ActorSno._diablo_vo, World.Players.Values.First().Position);
 					StartConversation(World, 217230);
@@ -317,7 +313,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 52,
-				OnAdvance = new Action(() => { //go to 2nd lv. of Gardens of Hope
+				OnAdvance = new Action(() => {
 					ListenTeleport(109516, new Advance());
 				})
 			});
@@ -327,9 +323,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 48,
-				OnAdvance = new Action(() => { //find another demonic rift
+				OnAdvance = new Action(() => {
 					if (Game.Empty) UnlockTeleport(4);
-					// The rift on the second floor: the player comes out of the first one standing next to it.
 					ListenProximity(ActorSno._a4_heaven_gardens_hellportal, new AdvanceInWorld(WorldSno.a4dun_garden_of_hope_random));
 				})
 			});
@@ -339,7 +334,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 60,
-				OnAdvance = new Action(() => { //destroy Eye of Hell
+				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._a4dun_garden_hellportal_pillar, 1, new Advance());
 				})
 			});
@@ -349,7 +344,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 56,
-				OnAdvance = new Action(() => { //leave demonic rift
+				OnAdvance = new Action(() => {
 					var World = Game.GetWorld(WorldSno.a4dun_hell_portal_02);
 					World.SpawnMonster(ActorSno._diablo_vo, World.Players.Values.First().Position);
 					StartConversation(World, 217232);
@@ -362,7 +357,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 54,
-				OnAdvance = new Action(() => { //find portal to Crystal Collonade
+				OnAdvance = new Action(() => {
 					ListenProximity(ActorSno._coreelitedemon_a_nopod_unique, new Advance());
 					// The unique guarding the portal can die before this step (a hero clearing the Gardens during the
 					// hell rift steps), and a dead one never triggers: Tyrael waits at the same portal (#97).
@@ -375,9 +370,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 23,
-				OnAdvance = new Action(() => { //talk with Tyrael
+				OnAdvance = new Action(() => {
 					if (!Game.Empty) UnlockTeleport(4);
-					
+
 					var Garden = Game.GetWorld(WorldSno.a4dun_garden_of_hope_random);
 					var Tyrael = Garden.GetActorBySNO(ActorSno._tyrael_heaven_spire);
 					Tyrael.Attributes[GameAttributes.MinimapActive] = true;
@@ -392,7 +387,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 29,
-				OnAdvance = new Action(() => { //go to Crystal Collonade
+				OnAdvance = new Action(() => {
 					ListenTeleport(119882, new Advance());
 				})
 			});
@@ -402,7 +397,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
 					PlayCutscene(2);
 				})
@@ -426,9 +421,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 18,
-				OnAdvance = new Action(() => { //find Imperius
+				OnAdvance = new Action(() => {
 					var CrystalWorld = Game.GetWorld(WorldSno.a4dun_garden3_spireentrance);
-					
+
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_garden3_spireentrance, () =>
 					{
 						foreach (var mob in CrystalWorld.GetActorsBySNO(ActorSno._bigred_a))
@@ -448,8 +443,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 16,
-				OnAdvance = new Action(() => { //talk with Imperius
-					//ListenProximity(195606, new LaunchConversation(196579));
+				OnAdvance = new Action(() => {
 					ListenConversation(196579, new Advance());
 				})
 			});
@@ -459,7 +453,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 12,
-				OnAdvance = new Action(() => { //go to road to Spire
+				OnAdvance = new Action(() => {
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_garden3_spireentrance, () =>
 					{
 						var CrystalWorld = Game.GetWorld(WorldSno.a4dun_garden3_spireentrance);
@@ -483,7 +477,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 				})
 			});
 
@@ -505,7 +499,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 26,
-				OnAdvance = new Action(() => { //go to Spire exterior
+				OnAdvance = new Action(() => {
 					if (Game.Empty) UnlockTeleport(5);
 					ListenTeleport(215396, new Advance());
 				})
@@ -516,7 +510,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 7,
-				OnAdvance = new Action(() => { //kill Izual
+				OnAdvance = new Action(() => {
 					if (!Game.Empty) UnlockTeleport(5);
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_spire_exterior, () =>
 					{
@@ -538,7 +532,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 20,
-				OnAdvance = new Action(() => { //go to Spire entrance (heavens peak)
+				OnAdvance = new Action(() => {
 					if (Game.Empty) UnlockTeleport(6);
 					ListenTeleport(205434, new Advance());
 				})
@@ -549,7 +543,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 22,
-				OnAdvance = new Action(() => { //talk with Tyrael
+				OnAdvance = new Action(() => {
 					if (!Game.Empty) UnlockTeleport(6);
 					if (Game.Empty) UnlockTeleport(7);
 					ListenProximity(ActorSno._tyrael_heaven_spire, new LaunchConversation(199698));
@@ -562,7 +556,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 10,
-				OnAdvance = new Action(() => { //go to Crystal Arch
+				OnAdvance = new Action(() => {
 					ListenTeleport(109563, new Advance());
 				})
 			});
@@ -572,7 +566,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 1,
-				OnAdvance = new Action(() => { //find Diablo
+				OnAdvance = new Action(() => {
 					if (!Game.Empty) UnlockTeleport(7);
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_diablo_arena, () =>
 					{
@@ -587,7 +581,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 6,
-				OnAdvance = new Action(() => { //kill Diablo (1st phase, to 50% hp)		
+				OnAdvance = new Action(() => {
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_diablo_arena, () =>
 					{
 						if (Game.CurrentQuest == 114901 && Game.CurrentStep == 1)
@@ -595,8 +589,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							StartConversation(Game.GetWorld(WorldSno.a4dun_diablo_arena), 132632);
 						}
 					});
-					//seems hacky but works
-					//ListenTeleport(153669, new Advance());
 				})
 			});
 
@@ -605,7 +597,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 12,
-				OnAdvance = new Action(() => { //kill Diablo Shadow (2nd phase)
+				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._terrordiablo, 1, new Advance());
 				})
 			});
@@ -615,7 +607,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //kill Diablo (3rd phase)
+				OnAdvance = new Action(() => {
 					var targetWorld = Game.GetWorld(WorldSno.a4dun_diablo_arena_phase3);
 					TeleportToWorld(Game.GetWorld(WorldSno.a4dun_diablo_shadowrealm_01), targetWorld, 172);
 					StartConversation(targetWorld, 132640);
@@ -628,7 +620,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 17,
-				OnAdvance = new Action(() => { //destroy Diablo
+				OnAdvance = new Action(() => {
 					StartConversation(Game.GetWorld(WorldSno.a4dun_diablo_arena_phase3), 205783);
 					ListenConversation(205783, new Advance());
 				})
@@ -639,7 +631,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 5,
-				OnAdvance = new Action(() => { //talk with Auriel
+				OnAdvance = new Action(() => {
 					Game.GetWorld(WorldSno.a4dun_diablo_arena_phase3).GetActorBySNO(ActorSno._hope).NotifyConversation(1);
 					if (Game.IsHardcore)
 					{
@@ -663,7 +655,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 				})
 			});
 			#endregion

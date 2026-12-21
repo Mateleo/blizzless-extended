@@ -1,10 +1,9 @@
-﻿using FluentNHibernate.Data;
-
+﻿
 namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 {
-	public class DBReport : Entity
+	public class DBReport
 	{
-		public new virtual ulong Id { get; protected set; }
+		public virtual ulong Id { get; protected set; }
 		public virtual string Type { get; set; }
 		public virtual DBGameAccount Sender { get; set; }
 		public virtual DBGameAccount DBGameAccount { get; set; }

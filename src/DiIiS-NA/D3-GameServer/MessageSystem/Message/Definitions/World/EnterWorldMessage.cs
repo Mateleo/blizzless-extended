@@ -12,8 +12,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
     public class EnterWorldMessage : GameMessage
     {
         public Vector3D EnterPosition;
-        public uint WorldID; // World's DynamicID
-        public int /* sno */ WorldSNO;
+        public uint WorldID;
+        public int  WorldSNO;
         public int PlayerIndex;
         public bool EnterLookUsed;
         public EnterKnownLookOverrides EnterKnownLookOverrides;

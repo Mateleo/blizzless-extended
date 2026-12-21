@@ -4,14 +4,12 @@ using bgs.protocol;
 using bgs.protocol.account.v1;
 using DiIiS_NA.LoginServer.Base;
 
-
 namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 {
     [Service(serviceID: 0x2, serviceHash: 0x62DA0891)]
 
     public class AccountService : bgs.protocol.account.v1.AccountService, IServerService
     {
-        
 
         public override void GetAccountState(IRpcController controller, GetAccountStateRequest request, Action<GetAccountStateResponse> done)
         {
@@ -33,7 +31,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 if (request.Options.FieldAccountLevelInfo)
                 {
                     AccountLevelInfo.Builder level = AccountLevelInfo.CreateBuilder();
-                   
+
                     level.AddLicenses(new AccountLicense.Builder().SetId(167));
                     level.AddLicenses(new AccountLicense.Builder().SetId(168));
                     level.AddLicenses(new AccountLicense.Builder().SetId(0));
@@ -64,10 +62,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void GetAuthorizedData(IRpcController controller, GetAuthorizedDataRequest request, Action<GetAuthorizedDataResponse> done)
         {
-            var Data = AuthorizedData.CreateBuilder();//.SetData("a");
-            //Data.AddLicense(17459); // Diablo 3
-            //Data.AddLicense(21298); // Starcraft 2 Wings of Liberty
-            //Data.AddLicense(5730135); // World of Warcraft without last update
+            var Data = AuthorizedData.CreateBuilder();
             var builder = GetAuthorizedDataResponse.CreateBuilder().AddData(Data);
             done(builder.Build());
         }

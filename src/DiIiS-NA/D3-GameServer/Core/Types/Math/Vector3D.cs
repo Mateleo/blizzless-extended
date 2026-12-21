@@ -1,16 +1,11 @@
-﻿using System.Text;
+using System.Text;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.MessageSystem;
-using Gibbed.IO;
 using DiIiS_NA.Core.Storage;
 using System;
 using System.Numerics;
 using DiIiS_NA.Core.Helpers.Math;
-using System.Collections.Generic;
-using System.Linq;
-using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 
 namespace DiIiS_NA.GameServer.Core.Types.Math
 {
@@ -42,10 +37,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			Set(x, y, z);
 		}
 
-		/// <summary>
-		/// Reads Vector3D from given MPQFileStream.
-		/// </summary>
-		/// <param name="stream">The MPQFileStream to read from.</param>
 		public Vector3D(Stream stream)
 			: this(stream.ReadValueF32(), stream.ReadValueF32(), stream.ReadValueF32())
 		{
@@ -58,10 +49,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			Z = stream.ReadValueF32();
 		}
 
-		/// <summary>
-		/// Parses Vector3D from given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to parse from.</param>
 		public void Parse(GameBitBuffer buffer)
 		{
 			X = buffer.ReadFloat32();
@@ -69,10 +56,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			Z = buffer.ReadFloat32();
 		}
 
-		/// <summary>
-		/// Encodes Vector3D to given GameBitBuffer.
-		/// </summary>		
-		/// <param name="buffer">The GameBitBuffer to write.</param>
 		public void Encode(GameBitBuffer buffer)
 		{
 			buffer.WriteFloat32(X);
@@ -103,14 +86,9 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			Z = z;
 		}
 
-		/// <summary>
-		/// Calculates the distance squared from this vector to another.
-		/// </summary>
-		/// <param name="point">the second <see cref="Vector3" /></param>
-		/// <returns>the distance squared between the vectors</returns>
-		public float DistanceSquared(ref Vector3D point) // todo: remove ref
+		public float DistanceSquared(ref Vector3D point)
 		{
-			float x = point.X - X, 
+			float x = point.X - X,
 				y = point.Y - Y,
 				z = point.Z - Z;
 
@@ -203,32 +181,5 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 		public bool IsNear(Vector3D other, float distance) => DistanceSquared(ref other) < distance;
 
         public override int GetHashCode() => HashCode.Combine(X.ToDouble(decimals: 6), Y.ToDouble(decimals: 6), Z.ToDouble(decimals: 6));
-    }
-
-	public static class VectorExtensions
-	{
-        /// <summary>
-        /// Takes all actors from the given collection that are within the specified distance of the reference position.
-        /// </summary>
-        /// <typeparam name="TActor"></typeparam>
-        /// <param name="actors"></param>
-        /// <param name="referencePosition"></param>
-        /// <param name="query"></param>
-        /// <returns></returns>
-        public static TSearch[] WhereNearbyOf<TActor, TSearch>(
-			this IEnumerable<TActor> actors,
-			TSearch[] referenceActors,
-            Func<TSearch, bool> query,
-            double maxDistance = 50f,
-            double minDistance = 1f)
-		where TActor : Actor
-        where TSearch : Actor
-        {
-            return actors.OfType<TSearch>()
-                    .Where(actor => query(actor))
-                    .Where((actor, dist) =>
-                        referenceActors.Any(refActor => refActor.GlobalID != actor.GlobalID && Vector3D.IsInDistanceSquared(refActor.Position, actor.Position, maxDistance, minDistance)))
-                    .ToArray();
-        }
     }
 }

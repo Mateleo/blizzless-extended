@@ -24,9 +24,6 @@ using DiIiS_NA.GameServer.Core.Types.TagMap;
 
 namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 {
-	/// <summary>
-	/// Wraps a conversation asset and manages the whole conversation
-	/// </summary>
 	public class Conversation
 	{
 		Logger Logger = new Logger("Conversation");
@@ -53,18 +50,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
-		private int LineIndex = 0; // index within the RootTreeNodes, conversation progress
+		private int LineIndex = 0;
 		private Player player;
 		private ConversationManager manager;
 		private readonly ActorSystem.Actor speakerOverride;
-		private int currentUniqueLineID; // id used to identify the current line clientside
-		private int startTick = 0; // start tick of the current line. used to determine, when to start the next line
+		private int currentUniqueLineID;
+		private int startTick = 0;
 		private ConversationTreeNode currentLineNode = null;
 		private readonly System.Collections.Generic.List<ActorSystem.Actor> standIns = new();
 		private int endTick = 0;
 
-		// Find a childnode with a matching class id, that one holds information about how long the speaker talks
-		// If there is no matching childnode, there must be one with -1 which only combines all class specific into one
 		private int GetDuration()
 		{
 			var node = currentLineNode.ChildNodes.FirstOrDefault(a => a.ClassFilter == player.Toon.VoiceClassId);
@@ -79,9 +74,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				.Languages[player.Toon.VoiceClassId * 2 + (player.Toon.Gender == 0 ? 0 : 1)];
 		}
 
-		// This returns the dynamicID of other conversation partners. The client uses its position to identify where you can hear the conversation.
-		// Started from an NPC, that NPC speaks; otherwise the nearest actor with the speaker's sno does.
-		// TODO add actor identification for Followers
 		private ActorSystem.Actor GetSpeaker(Speaker speaker)
 		{
 			switch (speaker)
@@ -110,24 +102,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return null;
 		}
 
-		/// <summary>The nearest actor with that sno the player can see, or null.</summary>
 		private ActorSystem.Actor SearchFunc(ActorSno sno) => player.World.Actors.Values
 			.Where(actor => actor.SNO == sno && actor.IsRevealedToPlayer(player))
 			.OrderBy((actor) => PowerMath.Distance2D(actor.Position, player.Position)).FirstOrDefault();
 
-		/// <summary>The id of another NPC in the conversation, or 0xFFFFFFFF when it isn't around.</summary>
 		private uint AltNpcId(int sno) =>
 			sno > 0 && SearchFunc((ActorSno)sno) is { } npc ? npc.DynamicID(player) : 0xFFFFFFFF;
 
 		private ActorSystem.Actor GetActorBySNO(ActorSno sno)
 		{
-			//if (sno == 121208)
-			//	sno = 4580; //hack
 			var result = SearchFunc(sno);
 
 			if (result != null)
 			{
-				//result.Reveal(player);
 				return result;
 			}
 
@@ -143,10 +130,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				result = SearchFunc(sno);
 				if (result == null)
-					//return player;
 				{
-					// No such actor here: a stand-in voices the line from above the hero. It goes away with the
-					// conversation; left in place it kept replaying its ambient lines next to the hero (#130).
 					var standIn = player.World.SpawnMonster(sno,
 						new Vector3D(player.Position.X, player.Position.Y, player.Position.Z + 150));
 					if (standIn != null) standIns.Add(standIn);
@@ -160,13 +144,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
-		/// <summary>
-		/// Creates a new conversation wrapper for an asset with a given sno.
-		/// </summary>
-		/// <param name="snoConversation">sno of the asset to wrap</param>
-		/// <param name="player">player that receives messages</param>
-		/// <param name="manager">the quest manager that provides ids</param>
-		/// <param name="speakerOverride">the NPC the player talks to: it speaks the primary NPC's lines</param>
 		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null)
 		{
 			this.speakerOverride = speakerOverride;
@@ -175,9 +152,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			this.manager = manager;
 		}
 
-		/// <summary>
-		/// Starts the conversation
-		/// </summary>
 		public void Start()
 		{
 			try
@@ -188,38 +162,24 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				Logger.Warn("Conversation start error!");
 			}
-			//if (this.SNOId == 181330) fullHeal(); //TODO this
 		}
 
-		/// <summary>
-		///  Immediatly ends the conversation
-		/// </summary>
 		public void Stop()
 		{
 			StopLine(true);
 			EndConversation();
 		}
 
-		/// <summary>
-		/// Sets a new end tick for line playback
-		/// </summary>
-		/// <param name="endTick"></param>
 		public void UpdateAdvance(int endTick)
 		{
 			this.endTick = endTick;
 		}
 
-		/// <summary>
-		/// Skips to the next line of the conversation
-		/// </summary>
 		public void Interrupt()
 		{
 			PlayNextLine(true);
 		}
 
-		/// <summary>
-		/// Periodically call this method to make sure conversation progresses
-		/// </summary>
 		public void Update(int tickCounter)
 		{
 			if (endTick > 0 && currentLineNode == null)
@@ -229,7 +189,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				try
 				{
 
-					// rotate the primary speaker to face the secondary speaker
 					if (currentLineNode != null)
 						if (currentLineNode.LineSpeaker != Speaker.Player &&
 						    currentLineNode.SpeakerTarget != Speaker.None &&
@@ -238,7 +197,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							var speaker1 = GetSpeaker(currentLineNode.LineSpeaker);
 							var speaker2 = GetSpeaker(currentLineNode.SpeakerTarget);
 
-							if (speaker1 != null && speaker2 != null && !(speaker1 is Player) && speaker2.Position != speaker1.Position) //prevent spinning bug
+							if (speaker1 != null && speaker2 != null && !(speaker1 is Player) && speaker2.Position != speaker1.Position)
 							{
 								Vector3D translation = speaker2.Position - speaker1.Position;
 								Vector2F flatTranslation = new Vector2F(translation.X, translation.Y);
@@ -255,7 +214,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							}
 						}
 
-					// start the next line if the playback has finished
 					if (tickCounter > endTick)
 						PlayNextLine(false);
 				}
@@ -267,10 +225,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
-		/// <summary>
-		/// Stops current line and starts the next if there is one, or ends the conversation
-		/// </summary>
-		/// <param name="interrupt">sets, whether the speaker is interrupted</param>
 		public void PlayNextLine(bool interrupt)
 		{
 			StopLine(interrupt);
@@ -281,9 +235,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				EndConversation();
 		}
 
-		/// <summary>
-		/// Ends the conversation, though i dont know, what it actually does. This is only through observation
-		/// </summary>
 		private void EndConversation()
 		{
 			player.InGameClient.SendMessage(new EndConversationMessage()
@@ -305,7 +256,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				{
 					try
 					{
-						trigger.QuestEvent.Execute(player.World); // launch a questEvent
+						trigger.QuestEvent.Execute(player.World);
 					}
 					catch (Exception e)
 					{
@@ -314,14 +265,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				}
 			}
 
-			if (player.World.Game.SideQuestProgress.QuestTriggers.ContainsKey(SNOId)) //EnterLevelArea
+			if (player.World.Game.SideQuestProgress.QuestTriggers.ContainsKey(SNOId))
 			{
 				var trigger = player.World.Game.SideQuestProgress.QuestTriggers[SNOId];
 				if (trigger.TriggerType == QuestStepObjectiveType.HadConversation)
 				{
 					try
 					{
-						trigger.QuestEvent.Execute(player.World); // launch a questEvent
+						trigger.QuestEvent.Execute(player.World);
 					}
 					catch (Exception e)
 					{
@@ -337,7 +288,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				{
 					try
 					{
-						trigger.QuestEvent.Execute(player.World); // launch a questEvent
+						trigger.QuestEvent.Execute(player.World);
 						player.World.Game.SideQuestProgress.GlobalQuestTriggers.Remove(SNOId);
 					}
 					catch (Exception e)
@@ -354,20 +305,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (ConversationEnded != null)
 				ConversationEnded(this, null);
 
-			if (SNOId == 72817) //Tristram parom man
+			if (SNOId == 72817)
 			{
 				var world = player.World.Game.GetWorld(WorldSno.trout_townattack);
 				player.ChangeWorld(world, world.GetStartingPointById(116).Position);
 			}
 
-			else if (SNOId == 208400) //Cow king
+			else if (SNOId == 208400)
 			{
 				var portal = player.World.Game.GetWorld(WorldSno.trout_town)
 					.GetActorBySNO(ActorSno._g_portal_tentacle_trist);
 				(portal as WhimsyshirePortal).Open();
 			}
 
-			else if (SNOId == 275450) //PvP hub gatekeeper
+			else if (SNOId == 275450)
 			{
 				player.ShowConfirmation(player.DynamicID(player), (() =>
 				{
@@ -417,8 +368,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							Field0 = 26396,
 							Field1 = 0
 						});
-						// Level 70 uses the last quest XP and gold reward columns (29,000,000 and
-						// 17,720). The tier table supplies multipliers, not additive bonuses.
 						var rewards = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19741].Data).Experience[plr.Level - 1];
 						var xp = (long)(rewards.QuestRewardTier7 * game.GreaterRiftRow.XPMod);
 						var gold = (int)(rewards.QuestRewardGoldTier6 * game.GreaterRiftRow.GoldMod);
@@ -439,7 +388,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 						});
 
-						// each party member gets their own reward (was: the one who spoke to Orek, once per member)
 						plr.InGameClient.SendMessage(new PlatinumAwardedMessage
 						{
 							CurrentPlatinum = plr.InGameClient.BnetClient.Account.GameAccount.Platinum,
@@ -488,7 +436,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						});
 						plr.InGameClient.BnetClient.Account.GameAccount.Platinum += 1;
 
-						// the reward screen above shows this gold and bonus experience: grant both (the experience was missing)
 						plr.Inventory.AddGoldAmount(1000 * plr.Level);
 						plr.UpdateExp(10000 * plr.Level);
 						plr.Toon.TotalRifts++;
@@ -502,15 +449,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						}
 					}
 
-					//Таймер до закрытия
-					/*
-					plr.InGameClient.SendMessage(new DungeonFinderClosingMessage()
-					{
-						Field0 = 51605,
-						Field1 = -1
-					});
-					//*/
-					//Обнуляем прогресс
 					plr.InGameClient.SendMessage(new FloatDataMessage(Opcodes.DungeonFinderProgressMessage)
 					{
 						Field0 = 0
@@ -527,10 +465,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		}
 
-		/// <summary>
-		/// Stops readout and display of current conversation line
-		/// </summary>
-		/// <param name="interrupted">sets whether the speaker is interrupted or not</param>
 		private void StopLine(bool interrupted)
 		{
 			player.InGameClient.SendMessage(new StopConvLineMessage()
@@ -540,10 +474,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			});
 		}
 
-		/// <summary>
-		/// Starts readout and display of a certain conversation line
-		/// </summary>
-		/// <param name="lineIndex">index of the line withing the rootnodes</param>
 		private void PlayLine(int lineIndex)
 		{
 			if (asset.RootTreeNodes[lineIndex].ConvNodeType == 6)
@@ -562,7 +492,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			var speaker = GetSpeaker(currentLineNode.LineSpeaker);
 			if (speaker == null)
 			{
-				// Nobody to say it (a follower who isn't here): on to the next line with the next update.
 				Logger.Debug("Conversation {0}: no {1} to say line {2}.", SNOId, currentLineNode.LineSpeaker, currentLineNode.LineID);
 				currentLineNode = null;
 				endTick = Math.Max(1, player.World.Game.TickCounter);
@@ -575,10 +504,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			startTick = player.World.Game.TickCounter;
 			endTick = startTick + duration;
 
-			// TODO Actor id should be CurrentSpeaker.DynamicID not PrimaryNPC.ActorID. This is a workaround because no audio for the player is playing otherwise
 			player.InGameClient.SendMessage(new PlayConvLineMessage()
 			{
-				ActorID = speaker.DynamicID(player), // GetActorBySNO(asset.SNOPrimaryNpc).DynamicID,
+				ActorID = speaker.DynamicID(player),
 				Field1 = new[]
 				{
 					player.DynamicID(player),
@@ -592,7 +520,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				PlayLineParams = new PlayLineParams()
 				{
 					SNOConversation = asset.Header.SNOId,
-					SpeakingPlayerIndex = player.PlayerIndex, // the hero whose portrait and voice play the line (Field1[0])
+					SpeakingPlayerIndex = player.PlayerIndex,
 					Zoom = false,
 					FirstLine = lineIndex == 0,
 					Hostiile = false,
@@ -613,7 +541,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					Priority = 0x00000000
 				},
 				Duration = duration,
-			}); //, true);
+			});
 		}
 	}
 
@@ -665,29 +593,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			this.player = player;
 		}
 
-		/// <summary>Whether the player is in this conversation.</summary>
 		public bool IsOpen(int snoConversation) => openConversations.ContainsKey(snoConversation);
 
-		/// <summary>
-		/// Stops all conversations
-		/// </summary>
 		public void StopAll()
 		{
 			foreach (var pair in openConversations)
 				pair.Value.Stop();
 		}
 
-		/// <summary>Stops one conversation, if it is being played.</summary>
 		public void Stop(int snoConversation)
 		{
 			if (openConversations.TryGetValue(snoConversation, out var conversation)) conversation.Stop();
 		}
 
-		/// <summary>
-		/// Starts and plays a conversation
-		/// </summary>
-		/// <param name="snoConversation">SnoID of the conversation</param>
-		/// <param name="speakerOverride">the NPC the player talks to, when there can be several with its sno</param>
 		public void StartConversation(int snoConversation, ActorSystem.Actor speakerOverride = null)
 		{
 			if (!MPQStorage.Data.Assets[SNOGroup.Conversation].ContainsKey(snoConversation))
@@ -708,12 +626,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 					openConversations.TryAdd(snoConversation, newConversation);
 
-					#region События по началу диалогов
+					#region Conversation start events
 
 					switch (snoConversation)
 					{
 						case 198199:
-							//Task.Delay(1000).Wait();
 
 							break;
 					}
@@ -722,18 +639,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				}
 		}
 
-		/// <summary>
-		/// Remove conversation from the list of open conversations and start its piggyback conversation
-		/// </summary>
 		void ConversationEnded(object sender, EventArgs e)
 		{
 			Conversation conversation = sender as Conversation;
 			Logger.Debug(" (ConversationEnded) Sending a notify with type {0} and value {1}",
 				conversation.ConversationType, conversation.SNOId);
 
-			//quests.Notify(QuestStepObjectiveType.HadConversation, conversation.SNOId); //deprecated
-
-			//Conversation ended
 			if (player.PlayerIndex == 0)
 				switch (conversation.SNOId)
 				{
@@ -764,8 +675,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 					#endregion
 
-					//168282
-
 					#region A1-Q4
 
 					case 168282:
@@ -791,8 +700,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 					#region A1-Q4 Event_DoK
 
-					case 139823: //Event_DoK_Kill.cnv
-						//kill the king
+					case 139823:
 						var leoricGhost = player.World.GetActorBySNO(ActorSno._skeletonking_leoricghost);
 						var lachdananGhost = player.World.GetActorBySNO(ActorSno._ghostknight3);
 						var swordPlace =
@@ -803,7 +711,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 						var listenerA1Q4Event1 = Task.Delay(4000).ContinueWith(delegate { StartConversation(139825); });
 						break;
-					case 139825: //Event_DoK_Death.cnv
+					case 139825:
 						var leoricGhost1 = player.World.GetActorBySNO(ActorSno._skeletonking_leoricghost);
 						var ghostKnights1 = player.World.GetActorsBySNO(ActorSno._ghostknight2);
 						var lachdananGhost1 = player.World.GetActorBySNO(ActorSno._ghostknight3);
@@ -824,8 +732,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					#region A1-SQ-Farmer
 
 					case 60179:
-						//player.InGameClient.Game.QuestManager.ClearQuests();
-						//player.InGameClient.Game.QuestManager.SetQuests();
 						player.InGameClient.Game.QuestManager.LaunchSideQuest(81925);
 						var nearActors = player.CurrentScene.Actors;
 						int foundCount = 0;
@@ -882,9 +788,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_conversationTrigger = true;
 		}
 
-		/// <summary>
-		/// Returns true when the conversation playing finishes.
-		/// </summary>
 		private bool _conversationTrigger = false;
 
 		public bool ConversationRunning()
@@ -894,21 +797,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return status;
 		}
 
-		/// <summary>
-		/// Update all open conversations
-		/// </summary>
-		/// <param name="gameTick"></param>
 		public void Update(int tickCounter)
 		{
 			foreach (var pair in openConversations)
 				pair.Value.Update(tickCounter);
 		}
 
-		/// <summary>
-		/// Consumes conversations related messages
-		/// </summary>
-		/// <param name="client"></param>
-		/// <param name="message"></param>
 		public void Consume(GameClient client, GameMessage message)
 		{
 			if (message is not (RequestCloseConversationWindowMessage or UpdateConvAutoAdvanceMessage or AdvanceConvMessage))

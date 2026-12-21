@@ -5,7 +5,7 @@ using System.Collections.Generic;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	[ImplementsPowerSNO(85954)] //g_levelup.pow
+	[ImplementsPowerSNO(85954)]
 	public class LevelUpBlast : PowerScript
 	{
 		public override IEnumerable<TickTimer> Run()
@@ -17,7 +17,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(252038)] //g_levelup_aa.pow
+	[ImplementsPowerSNO(252038)]
 	public class LevelUpParagonBlast : PowerScript
 	{
 		public override IEnumerable<TickTimer> Run()

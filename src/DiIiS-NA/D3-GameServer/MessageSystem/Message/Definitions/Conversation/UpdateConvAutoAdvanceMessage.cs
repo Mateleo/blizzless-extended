@@ -9,19 +9,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation
     [Message(Opcodes.UpdateConvAutoAdvanceMessage, Consumers.Conversations)]
     class UpdateConvAutoAdvanceMessage : GameMessage
     {
-        /// <summary>
-        /// SNO of the conversation ressource
-        /// </summary>
         public int SNOConversation;
 
-        /// <summary>
-        /// Identifier of the PlayLineParams as used in PlayConvLineMessage to start the conversation
-        /// </summary>
         public int PlayLineParamsId;
 
-        /// <summary>
-        /// New end of the conversation
-        /// </summar
         public int EndTick;
 
         public override void Parse(GameBitBuffer buffer)

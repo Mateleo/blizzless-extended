@@ -9,10 +9,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     [Message(Opcodes.AffixMessage)]
     public class AffixMessage : GameMessage
     {
-        public uint ActorID; // Actor's DynamicID
-        public int Field1; // 1 == Identified Affixes, 2 == Unidentified Affixes
-        // MaxLength = 32
-        public int /* gbid */[] aAffixGBIDs;
+        public uint ActorID;
+        public int Field1;
+        public int [] aAffixGBIDs;
 
         public AffixMessage() : base(Opcodes.AffixMessage) { }
 
@@ -20,7 +19,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
         {
             ActorID = buffer.ReadUInt(32);
             Field1 = buffer.ReadInt(2);
-            aAffixGBIDs = new int /* gbid */[buffer.ReadInt(6)];
+            aAffixGBIDs = new int [buffer.ReadInt(6)];
             for (int i = 0; i < aAffixGBIDs.Length; i++) aAffixGBIDs[i] = buffer.ReadInt(32);
         }
 
@@ -47,7 +46,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

@@ -380,12 +380,11 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 			public static readonly List<int> AllActiveSkillsList =
 				HatredGenerators.List.Concat(HatredSpenders.List).Concat(Discipline.List).ToList();
 
-
 			public class HatredGenerators
 			{
 				public const int HungeringArrow = 0x0001F8BF;
 				public const int EvasiveFire = 377450;
-				public const int BolaShot = 0x00012EF0; //Renamed Bolas
+				public const int BolaShot = 0x00012EF0;
 				public const int EntanglingShot = 361936;
 				public const int Grenades = 0x00015252;
 				public const int SpikeTrap = 0x00012625;
@@ -467,7 +466,7 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 				public const int CustomEngineering = 0x00032EE2;
 				public const int Grenadier = 0x00032F8B;
 				public const int Sharpshooter = 0x00026043;
-				public const int Ballistics = 0x0002604B; // ID: 155723
+				public const int Ballistics = 0x0002604B;
 				public const int Ambush = 352920;
 				public const int Awareness = 324770;
 				public const int SingleOut = 338859;
@@ -867,9 +866,9 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 
 			public class MainSkills
 			{
-				public const int BoneSpikes = 462147; //1 Уровень
-				public const int GrimScythe = 462198; //3 Уровень
-				public const int SiphonBlood = 453563;//11 Уровень
+				public const int BoneSpikes = 462147;
+				public const int GrimScythe = 462198;
+				public const int SiphonBlood = 453563;
 				public static readonly List<int> List = new List<int>
 				{
 					BoneSpikes,
@@ -880,9 +879,9 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 
 			public class SecondrySkills
 			{
-				public const int BoneSpear = 451490;//2 Уровень
-				public const int SkeletalMage = 462089;//5 Уровень
-				public const int DeathNova = 462243;//12 Уровень
+				public const int BoneSpear = 451490;
+				public const int SkeletalMage = 462089;
+				public const int DeathNova = 462243;
 
 				public static readonly List<int> List = new List<int>
 				{
@@ -894,28 +893,24 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 
 			public class ExtraSkills
 			{
-				//Corpses
-				public const int CorpseExlosion = 454174;//4 Уровень
-				public const int CorpseLance = 461650;//8 Уровень
-				public const int Devour = 460757;//16 Уровень
-				public const int Revive = 462239;//22 Уровень
+				public const int CorpseExlosion = 454174;
+				public const int CorpseLance = 461650;
+				public const int Devour = 460757;
+				public const int Revive = 462239;
 
-				//Reanimation
-				public const int CommandSkeleton = 453801;//9уровень
-				public const int CommandGolem = 451537;//13 уровень
-				public const int ArmyofDead = 460358;//22 уровень
-				public const int LandOfDead = 465839;//38 уровень
+				public const int CommandSkeleton = 453801;
+				public const int CommandGolem = 451537;
+				public const int ArmyofDead = 460358;
+				public const int LandOfDead = 465839;
 
-				//Curses
-				public const int Decrepify = 451491;//14 уровень
-				public const int Leech = 462255;//17 уровень
-				public const int Frailty = 460870;//22 уровень
+				public const int Decrepify = 451491;
+				public const int Leech = 462255;
+				public const int Frailty = 460870;
 
-				//Blood&Bone
-				public const int BoneArmor = 466857;//19 уровень
-				public const int BoneSpirit = 464896;//25 уровень
-				public const int BloodRush = 454090; //30 уровень
-				public const int Simulacrum = 465350;//61 уровень
+				public const int BoneArmor = 466857;
+				public const int BoneSpirit = 464896;
+				public const int BloodRush = 454090;
+				public const int Simulacrum = 465350;
 				public static readonly List<int> List = new List<int>
 				{
 					CorpseExlosion,

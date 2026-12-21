@@ -10,13 +10,13 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect
     public class ComplexEffectAddMessage : GameMessage
     {
         public int EffectId;
-        public int Type;  // 0=efg, 1=efg, 2=rope
-        public int /* sno */ EffectSNO;
+        public int Type;
+        public int  EffectSNO;
         public int SourceActorId;
         public int TargetActorId;
-        public int Param1;  // 0=efg, 4=rope1, 3=rope2
-        public int Param2;  // 0=efg, 1=rope1, 3=rope2
-        public bool IgroneOwnerAlpha; 
+        public int Param1;
+        public int Param2;
+        public bool IgroneOwnerAlpha;
 
         public ComplexEffectAddMessage() : base(Opcodes.ComplexEffectAddMessage) { }
 

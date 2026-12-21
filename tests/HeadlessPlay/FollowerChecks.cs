@@ -10,9 +10,6 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Each follower, set up the way Hireling.OnHire sets it up, attacks a monster next to its idle player (#26).
-/// </summary>
 internal static class FollowerChecks
 {
     public static bool Run(Options o)

@@ -10,10 +10,6 @@ using System.Threading;
 
 namespace DiIiS_NA.Core.MPQ
 {
-	/// <summary>
-	/// Read-only access to an installed Diablo III's CASC storage through CascLib, so the server uses exactly
-	/// the game data the player's client has instead of a bundled copy from another patch.
-	/// </summary>
 	public sealed class CascStorage : IDisposable
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger("CascStorage");
@@ -67,11 +63,9 @@ namespace DiIiS_NA.Core.MPQ
 		internal static readonly int FindDataFileSizeOffset = FindDataLayout(OperatingSystem.IsWindows()).FileSizeOffset;
 		internal static readonly int FindDataMaxPath = OperatingSystem.IsWindows() ? WindowsMaxPath : UnixMaxPath;
 
-		/// <summary>
-		/// The native <c>CASC_FIND_DATA</c> size, the offset of <c>FileSize</c> and the length of
-		/// <c>szFileName</c> for the given OS. Exposed so tests/CascStructOffsets can check them against
-		/// CascLib's own headers.
-		/// </summary>
+		// The native CASC_FIND_DATA size, the offset of FileSize and the length of
+		// szFileName for the given OS. Exposed so tests/CascStructOffsets can check them against
+		// CascLib's own headers.
 		public static (int Size, int FileSizeOffset, int MaxPath) FindDataLayout(bool windows)
 		{
 			var type = windows ? typeof(CascFindDataWindows) : typeof(CascFindDataUnix);
@@ -121,8 +115,6 @@ namespace DiIiS_NA.Core.MPQ
 		private Dictionary<string, long> _files;
 		private int _fileCount;
 
-		// Only the 30 SNO groups Data.LoadCatalogs loads need to be indexed in _files; the other ~142k files
-		// in Base\* (textures, models, sounds, shaders) are never opened by the server.
 		private static readonly HashSet<uint> IndexedExtensions = new()
 		{
 			ExtKey(".aco"), ExtKey(".act"), ExtKey(".acr"), ExtKey(".adv"), ExtKey(".ams"),
@@ -155,14 +147,6 @@ namespace DiIiS_NA.Core.MPQ
 			return new CascStorage(gameDirectory, storage);
 		}
 
-		/// <summary>
-		/// CascLib picks its layout by the name of the build file. ".build.info" means the "local" layout
-		/// Battle.net's installer writes (Data/indices/*.idx plus data.### segments), and that is what
-		/// `d3off local-store` produces from the CDN archives. Prefer it when it is there; the "versions"
-		/// file selects the CDN layout (Data/cdn/xx/yy/hash plus per-archive .index files) that a plain
-		/// `d3off fetch` leaves behind. Passing the file explicitly also stops CascLib from searching
-		/// upwards and finding the .build.info next to it.
-		/// </summary>
 		private static string ResolveStoragePath(string gameDirectory)
 		{
 			var localStore = Path.Combine(gameDirectory, "Data", "data", "data.000");
@@ -173,9 +157,6 @@ namespace DiIiS_NA.Core.MPQ
 			return File.Exists(versions) ? versions : gameDirectory;
 		}
 
-		/// <summary>
-		/// The configured Diablo III folder, or the installed one from the Windows uninstall entries.
-		/// </summary>
 		public static string FindGameDirectory(string configured)
 		{
 			if (!string.IsNullOrWhiteSpace(configured))
@@ -222,20 +203,14 @@ namespace DiIiS_NA.Core.MPQ
 			}
 		}
 
-		/// <summary>
-		/// Drops the startup filename->size index once Data.LoadCatalogs has finished wiring up assets,
-		/// freeing the dictionary and its path strings. Later TryGetFileSize/GetFile calls fall back to CascLib.
-		/// </summary>
 		public void ReleaseFileIndex() => _files = null;
 
 		public IAssetFile GetFile(string name) =>
 			TryGetFileSize(name, out var size) ? new CascAssetFile(this, name, size) : null;
 
-		/// <summary>
-		/// Reads a file from CASC into a newly allocated byte array.
-		/// CascLib's file open/read/close is thread-safe for distinct files (atomic refcount, per-storage
-		/// stream-open lock, per-data-file read lock, thread-local error, private BLTE decompression buffer).
-		/// </summary>
+		// Reads a file from CASC into a newly allocated byte array.
+		// CascLib's file open/read/close is thread-safe for distinct files (atomic refcount, per-storage
+		// stream-open lock, per-data-file read lock, thread-local error, private BLTE decompression buffer).
 		public byte[] ReadAllBytes(string name)
 		{
 			if (!CascOpenFile(_storage, name, 0, 0, out var file))
@@ -254,9 +229,6 @@ namespace DiIiS_NA.Core.MPQ
 			}
 		}
 
-		/// <summary>
-		/// Reads a file into a pooled buffer from ArrayPool&lt;byte&gt;.Shared. Caller must return the buffer.
-		/// </summary>
 		public byte[] ReadAllBytesPooled(string name, out int length)
 		{
 			if (!CascOpenFile(_storage, name, 0, 0, out var file))
@@ -290,9 +262,6 @@ namespace DiIiS_NA.Core.MPQ
 			return new PooledMemoryStream(buffer, length);
 		}
 
-		/// <summary>
-		/// Every asset listed in Base\CoreTOC.dat, as (SNO group, SNO id, name).
-		/// </summary>
 		public List<(int Group, int SnoId, string Name)> ReadCoreToc()
 		{
 			const int headerSize = TocGroups * 3 * 4 + 4;
@@ -307,7 +276,7 @@ namespace DiIiS_NA.Core.MPQ
 				{
 					int count = BitConverter.ToInt32(toc, g * 4);
 					int first = headerSize + BitConverter.ToInt32(toc, (TocGroups + g) * 4);
-					int names = first + count * 12; // each group's names follow its entries
+					int names = first + count * 12;
 					for (int i = 0; i < count; i++)
 					{
 						int entry = first + i * 12;
@@ -343,7 +312,6 @@ namespace DiIiS_NA.Core.MPQ
 					if (length < 0) length = FindDataMaxPath;
 					if (length >= 4)
 					{
-						// Lowercase ASCII 4-byte extension key before allocating a string.
 						uint ext =
 							(uint)(findData[length - 4] | (findData[length - 4] >= 'A' && findData[length - 4] <= 'Z' ? 0x20 : 0)) |
 							((uint)(findData[length - 3] | (findData[length - 3] >= 'A' && findData[length - 3] <= 'Z' ? 0x20 : 0)) << 8) |

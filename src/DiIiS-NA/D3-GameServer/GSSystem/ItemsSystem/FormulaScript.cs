@@ -14,8 +14,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static float BinaryIntToFloat(int n)
 		{
-			//byte[] array = BitConverter.GetBytes(n);
-			//return BitConverter.ToSingle(array, 0);
 			return BitConverter.Int32BitsToSingle(n);
 		}
 
@@ -31,7 +29,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			result = 0;
 			Stack<float> stack = new Stack<float>(64);
 			int pos = 0;
-			float numb1, numb2; //numb3;
+			float numb1, numb2;
 			minValue = 0f;
 			maxValue = 0f;
 			while (pos < script.Length)
@@ -123,7 +121,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						}
 						numb2 = stack.Pop();
 						numb1 = stack.Pop();
-						if (numb2 == 0f) // a zero numerator is fine (a roll of 0); only the divisor can't be 0
+						if (numb2 == 0f)
 						{
 							Logger.Error("Division by zero");
 							return false;

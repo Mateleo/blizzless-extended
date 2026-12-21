@@ -14,7 +14,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
 
 		public override void Parse(GameBitBuffer buffer)
 		{
-			// do not return back a not-implemented exception! /raist.
 		}
 
 		public override void Encode(GameBitBuffer buffer)

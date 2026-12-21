@@ -3,12 +3,6 @@ using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The real client's Resume Game starts a hero in the mode saved in its ToonSettings (last_played_mode) and never
-/// saves one itself. A new hero played only in Adventure mode had none, so after a server restart it resumed in the
-/// campaign at Act V's first quest (act 400, quest 251355). The server now records the mode of every game a hero
-/// enters, in memory and in the database.
-/// </summary>
 internal static class LastPlayedModeChecks
 {
     public static bool Run(Options o)
@@ -39,7 +33,7 @@ internal static class LastPlayedModeChecks
             s.JoinAll(TimeSpan.FromSeconds(90));
             s.Game.QuestManager.SaveQuestProgress(false);
             s.Game.QuestManager.SaveQuestProgress(true);
-            Thread.Sleep(2000); // the saves are queued on the game's database session
+            Thread.Sleep(2000);
             var saved = DBSessions.SessionGet<DBToon>(hero.PersistentID);
             ok &= Scenarios.Expect(db.CurrentQuestId == 72061 && db.CurrentQuestStepId == 44 && saved?.CurrentQuestId == 72061,
                 $"an adventure game keeps the hero's campaign quest 72061/44 (memory {db.CurrentQuestId}/{db.CurrentQuestStepId}, database {saved?.CurrentQuestId})");
@@ -47,7 +41,6 @@ internal static class LastPlayedModeChecks
         ok &= Scenarios.Expect(hero.Digest.LastPlayedQuest == 72061 && hero.Digest.LastPlayedQuestStep == 44,
             $"the hero digest names the campaign quest 72061/44 (got {hero.Digest.LastPlayedQuest}/{hero.Digest.LastPlayedQuestStep})");
 
-        // A hero saved with the open-world quest before that fix is offered The Fallen Star, not every quest done.
         lock (db) { db.CurrentAct = 3000; db.CurrentQuestId = 312429; db.CurrentQuestStepId = 1; }
         var digest = hero.Digest;
         var fallen = digest.QuestHistoryList.FirstOrDefault(q => q.SnoQuest == 87700);

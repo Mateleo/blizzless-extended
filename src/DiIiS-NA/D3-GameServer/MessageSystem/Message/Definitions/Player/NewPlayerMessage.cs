@@ -17,14 +17,14 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
         public string ToonName;
         public int Team;
         public int Class;
-        public int /* sno */ snoActorPortrait;
+        public int  snoActorPortrait;
         public int Level;
         public int AltLevel;
         public int HighestHeroSoloRiftLevel;
         public HeroStateData StateData;
         public bool JustJoined;
         public int Field9;
-        public uint ActorID; // Hero's DynamicID
+        public uint ActorID;
 
         public NewPlayerMessage() : base(Opcodes.NewPlayerMessage) { }
 
@@ -53,7 +53,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
             buffer.WriteInt(3, PlayerIndex);
             buffer.WriteInt64(64, NewToonId);
             GameAccountId.Encode(buffer);
-            //GameAccountIdFalse.Encode(buffer);
             buffer.WriteCharArray(49, ToonName);
             buffer.WriteInt(5, Team - (-1));
             buffer.WriteInt(3, Class - (-1));
@@ -82,14 +81,12 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
             b.Append(' ', pad); b.AppendLine("Level: 0x" + Level.ToString("X8") + " (" + Level + ")");
             b.Append(' ', pad); b.AppendLine("AltLevel: 0x" + AltLevel.ToString("X8") + " (" + AltLevel + ")");
             b.Append(' ', pad); b.AppendLine("HighestHeroSoloRiftLevel: " + (HighestHeroSoloRiftLevel.ToString("X8")+ " (" + HighestHeroSoloRiftLevel + ")"));
-            //StateData.AsText(b, pad);
             b.Append(' ', pad); b.AppendLine("JustJoined: " + (JustJoined ? "true" : "false"));
             b.Append(' ', pad); b.AppendLine("Field9: 0x" + Field9.ToString("X8") + " (" + Field9 + ")");
             b.Append(' ', pad); b.AppendLine("ActorID: 0x" + ActorID.ToString("X8") + " (" + ActorID + ")");
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

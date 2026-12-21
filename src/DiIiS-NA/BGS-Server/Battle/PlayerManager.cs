@@ -16,7 +16,7 @@ namespace DiIiS_NA.LoginServer.Battle
 			foreach (var logged in alreadyLoggedIn)
 			{
 				OnlinePlayers.Remove(client);
-				logged.SocketConnection.DisconnectAsync();
+				logged.Transport?.CloseAsync();
 			}
 
 			OnlinePlayers.Add(client);

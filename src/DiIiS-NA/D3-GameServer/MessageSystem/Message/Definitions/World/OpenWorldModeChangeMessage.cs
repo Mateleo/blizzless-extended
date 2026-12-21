@@ -6,10 +6,6 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
 {
-    /// <summary>
-    /// An Adventure Mode change (bounties, Nephalem Rift, game reset): offered to a player by the server (488), and sent
-    /// back unchanged when they accept it (489). See <see cref="GSSystem.GameSystem.OpenWorldModes"/>.
-    /// </summary>
     [Message(new[] { Opcodes.OpenWorldModeChangeMessagePromt, Opcodes.OpenWorldModeChangeMessageRequest }, Consumers.Player)]
     public class OpenWorldModeChangeMessage : GameMessage
     {

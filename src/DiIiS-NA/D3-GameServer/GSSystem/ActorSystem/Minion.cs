@@ -17,7 +17,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 {
 	public class Minion : Living, IUpdateable
 	{
-		public Actor Master; //The player who summoned the minion.
+		public Actor Master;
 
 		public override ActorType ActorType { get { return ActorType.Monster; } }
 
@@ -31,7 +31,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public bool QuestFollower = false;
 		public int? LastAttackTick { get; internal set; }
-		// Resource generation timing
 		private int _lastResourceUpdateTick;
 
 		public override int Quality
@@ -42,7 +41,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			set
 			{
-				// Not implemented
 			}
 		}
 
@@ -51,7 +49,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public Minion(MapSystem.World world, ActorSno sno, Actor master, TagMap tags, bool QuestFollow = false, bool Revived = false)
 			: base(world, sno, tags)
 		{
-			// The following two seems to be shared with monsters. One wonders why there isn't a specific actortype for minions.
 			Master = master;
 			Field2 = 0x8;
 			GBHandle.Type = (int)ActorType.Monster; GBHandle.GBID = 1;
@@ -62,7 +59,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes[GameAttributes.Level] = master.Attributes[GameAttributes.Level];
 			if (!QuestFollower)
 			{
-				//this.Attributes[GameAttribute.Hitpoints_Max] = monsterLevels.MonsterLevel[this.Attributes[GameAttribute.Level]].F0;
 				Attributes[GameAttributes.Hitpoints_Max] = 1000f + (Attributes[GameAttributes.Level] * 150f) + (Attributes[GameAttributes.Alt_Level] * 150f) + (master.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.35f);
 				Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max];
 				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = 1;
@@ -71,7 +67,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes[GameAttributes.Weapon_Crit_Chance] = master.Attributes[GameAttributes.Weapon_Crit_Chance];
 			Attributes[GameAttributes.Crit_Damage_Percent] = master.Attributes[GameAttributes.Crit_Damage_Percent];
 			Attributes[GameAttributes.Crit_Percent_Bonus_Capped] = master.Attributes[GameAttributes.Crit_Percent_Bonus_Capped];
-			//this.Attributes[GameAttribute.Attack_Percent] = master.Attributes[GameAttribute.Attack_Bonus_Percent];
 			Attributes[GameAttributes.Damage_Weapon_Min, 0] = master.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
 			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = master.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0];
 
@@ -84,7 +79,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			if (master != null)
 			{
-				//this.Attributes[GameAttribute.Summoned_By_ACDID] = (int)master.DynamicID;
 				Attributes[GameAttributes.TeamID] = master.Attributes[GameAttributes.TeamID];
 				if (master is Player)
 				{
@@ -144,10 +138,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if ((this as SkeletalMage).Rune_Flesh)
 						World.SpawnMonster(ActorSno._p6_necro_corpse_flesh, Position);
 				}
-				
+
 				Destroy();
-				//PetAwayMessage
-				//this.Kill();
 				return;
 			}
 		}
@@ -162,7 +154,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			(Brain as MinionBrain).AddPresetPower(powerSNO);
 		}
 
-		/// <summary>Whether the owner's HUD lists this minion (PetMessage); a cosmetic pet is not a pet in that sense.</summary>
 		protected virtual bool ListedAsPet => true;
 
 		protected override bool OnReveal(Player player)
@@ -190,7 +181,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					this is DecayGolem ||
 					this is ConsumeFleshGolem ||
 					this is BloodGolem)
-					TypeID = 27; // the client shows the golem's pet frame at the follower index (#23)
+					TypeID = 27;
 				if (this is SkeletalMage)
 				{
 					PlusIndex += 10;
@@ -198,8 +189,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 				if (this is NecromancerSkeleton_A)
 					TypeID = 28;
-
-				
 
 				if (player.GlobalID == Master.GlobalID && !(this is CorpseSpider || this is CorpseSpiderQueen))
 					player.InGameClient.SendMessage(new PetMessage()

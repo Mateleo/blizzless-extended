@@ -37,7 +37,7 @@ namespace DiIiS_NA.Core.MPQ
                             }
                             catch (Exception e)
                             {
-                                Volatile.Write(ref _parseFailed, true); // a bad asset fails the same way every time; don't re-parse it on each access
+                                Volatile.Write(ref _parseFailed, true);
                                 Logger.FatalException(e, "Bad MPQ detected, failed parsing asset: {0}", this.FileName);
                             }
                         }
@@ -48,7 +48,6 @@ namespace DiIiS_NA.Core.MPQ
         }
 
         protected abstract bool SourceAvailable { get; }
-
 
         public Asset(SNOGroup group, Int32 snoId, string name)
         {

@@ -60,7 +60,6 @@ static class EquippedLegendaryChecks
         {
             var f = Wizard(449043, .99f);
             var buff = (Buff)Activator.CreateInstance(typeof(MagicWeapon).GetNestedType("MagicWeaponBuff", Hidden)!, true)!;
-            // Use the actual attack-triggered creation method, with installed Deflection values.
             buff.User = f.Player; buff.Target = f.Player; buff.World = f.Player.World;
             Call(buff, "TryCreateShield", .04f, 3f);
             Near(f.Player.Attributes[GameAttributes.Damage_Shield_Amount], 79.6f);
@@ -193,7 +192,6 @@ static class EquippedLegendaryChecks
             var target = Hit(incoming, DamageType.Fire).Target;
             target.Attributes[GameAttributes.Hitpoints_Max] = 1000;
             target.Attributes[GameAttributes.Hitpoints_Cur] = 1000;
-            // Move this same buff to an inert target to exercise the real HP-write path without loading Toon/CASC.
             f.Player.World.BuffManager.RemoveBuff(f.Player, squirt);
             squirt = (Buff)Activator.CreateInstance(Kind("SquirtsBuff"), true)!;
             f.Player.World.BuffManager.AddBuff(f.Player, target, squirt);

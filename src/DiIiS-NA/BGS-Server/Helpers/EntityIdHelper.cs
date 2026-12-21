@@ -2,11 +2,6 @@
 {
 	public static class EntityIdHelper
 	{
-		/// <summary>
-		/// Returns high-id type for given bnet.protocol.EntityId
-		/// </summary>
-		/// <param name="id">The bnet.protocol.EntityId</param>
-		/// <returns><see cref="HighIdType"/></returns>
 		public static HighIdType GetHighIdType(this bgs.protocol.EntityId id)
 		{
 			switch (id.High >> 48)
@@ -25,9 +20,6 @@
 			return HighIdType.Unknown;
 		}
 
-		/// <summary>
-		/// High id types for bnet.protocol.EntityId high-id.
-		/// </summary>
 		public enum HighIdType : ulong
 		{
 			Unknown = 0x0,

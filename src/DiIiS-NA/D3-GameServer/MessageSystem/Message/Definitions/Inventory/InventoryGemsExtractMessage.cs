@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
 	[Message(Opcodes.GemsExtractMessage, Consumers.Inventory)]
 	public class InventoryGemsExtractMessage : GameMessage
 	{
-		public uint ItemID; // Item's DynamicID
+		public uint ItemID;
 
 		public override void Parse(GameBitBuffer buffer)
 		{
@@ -31,7 +31,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
 			b.Append(' ', --pad);
 			b.AppendLine("}");
 		}
-
 
 	}
 }

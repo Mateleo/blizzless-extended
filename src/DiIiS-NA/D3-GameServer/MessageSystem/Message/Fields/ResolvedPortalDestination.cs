@@ -8,9 +8,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class ResolvedPortalDestination
     {
-        public int /* sno */ WorldSNO;
-        public int StartingPointActorTag;       // in the target world is (should be!) a starting point, that is tagged with this id
-        public int /* sno */ DestLevelAreaSNO;
+        public int  WorldSNO;
+        public int StartingPointActorTag;
+        public int  DestLevelAreaSNO;
 
         public void Parse(GameBitBuffer buffer)
         {
@@ -41,7 +41,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

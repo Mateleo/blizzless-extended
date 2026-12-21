@@ -6,7 +6,7 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 
 namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 {
-	[HandledSNO(ActorSno._pt_mystic /* PT_Mystic.acr */)]
+	[HandledSNO(ActorSno._pt_mystic )]
 	public class Mystic : Artisan
 	{
 		public Mystic(World world, ActorSno sno, TagMap tags)

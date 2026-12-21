@@ -10,9 +10,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
     public class TransmuteResultsMessage : GameMessage
     {
         public int annItem;
-        public int /* gbid */ GBIDPower;
+        public int  GBIDPower;
         public int Type;
-        public int /* gbid */ GBIDFakeItem;
+        public int  GBIDFakeItem;
         public long FakeItemStackCount;
         public TransmuteResultsMessage() : base(Opcodes.TransmuteResultsMessage) { }
 
@@ -48,7 +48,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

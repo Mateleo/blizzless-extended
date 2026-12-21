@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
     [Message(Opcodes.WorldStatusMessage)]
     public class WorldStatusMessage : GameMessage
     {
-        public uint WorldID; // World's DynamicID
+        public uint WorldID;
         public bool Field1;
 
         public WorldStatusMessage() : base(Opcodes.WorldStatusMessage) { }

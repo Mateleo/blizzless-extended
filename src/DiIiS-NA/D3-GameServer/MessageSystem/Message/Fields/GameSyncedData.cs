@@ -12,14 +12,14 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
         public int Act;
         public int InitialMonsterLevel;
         public int RandomWeatherSeed;
-        public int OpenWorldMode; // 0 outside of a mode change: the open world quest then reads "Adventure Mode"
+        public int OpenWorldMode;
         public int OpenWorldModeAct;
         public int OpenWorldModeParam;
-        public int OpenWorldTransitionTime; // the tick the mode change ends at
+        public int OpenWorldTransitionTime;
         public int OpenWorldDefaultAct;
         public int OpenWorldBonusAct;
         public int SNODungeonFinderLevelArea = -1;
-        public int RiftOpen; // the rift marks on the map
+        public int RiftOpen;
         public int LootRunOpen;
         public int OpenLootRunLevel;
         public int LootRunBossDead;
@@ -34,18 +34,15 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
         public int Pregame;
         public int PVPGameOver;
         public int field_v273;
-        // MaxLength = 2
         public int[] TeamWins;
-        // MaxLength = 2
         public int[] TeamScore;
         public int[] PVPGameResult;
         public long PartyGuideHeroId;
-        // MaxLength = 4
         public long[] TiredRiftPaticipatingHeroID;
 
         public void Parse(GameBitBuffer buffer)
         {
-            GameSyncedFlags = buffer.ReadInt(5); // 5 bits since 2.8.0
+            GameSyncedFlags = buffer.ReadInt(5);
             Act = buffer.ReadInt(32);
             InitialMonsterLevel = buffer.ReadInt(32);
             RandomWeatherSeed = buffer.ReadInt(32);
@@ -85,7 +82,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 
         public void Encode(GameBitBuffer buffer)
         {
-            buffer.WriteInt(5, GameSyncedFlags); // 5 bits since 2.8.0
+            buffer.WriteInt(5, GameSyncedFlags);
             buffer.WriteInt(32, Act);
             buffer.WriteInt(32, InitialMonsterLevel);
             // 2.8.0 has no monster level here: the weather seed is at +12, the open world mode at +16 and its tick at
@@ -182,7 +179,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', pad);
             b.AppendLine("PartyGuideHeroId: 0x" + PartyGuideHeroId.ToString("X8") + " (" + PartyGuideHeroId + ")");
             b.Append(' ', pad);
-            
+
             b.Append(' ', pad);
             b.AppendLine("TeamWins:");
             b.Append(' ', pad);

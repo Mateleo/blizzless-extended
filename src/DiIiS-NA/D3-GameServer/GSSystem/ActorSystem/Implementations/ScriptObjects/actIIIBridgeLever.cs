@@ -17,9 +17,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		public ActIIIBridgeLever(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			//this.Attributes[GameAttribute.MinimapActive] = true;
 		}
-
 
 		protected override bool OnReveal(Player player)
 		{

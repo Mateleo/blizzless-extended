@@ -9,11 +9,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-    /// <summary>
-    /// The Challenge Hub's obelisk: a click starts a run of the week's Challenge Rift (ChallengeRifts.StartRun), which
-    /// opens the challenge portal beside it. Until then the hub's own (unlinked) challenge portal stays hidden.
-    /// </summary>
-    [HandledSNO(ActorSno._p2_weeklychallenge_obelisk /* x1_OpenWorld_LootRunObelisk_B.acr */)]
+    [HandledSNO(ActorSno._p2_weeklychallenge_obelisk )]
     public sealed class ChallengeObelisk : Gizmo
     {
         public ChallengeObelisk(World world, ActorSno sno, TagMap tags)
@@ -26,12 +22,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
         private int _solid;
 
-        /// <summary>
-        /// The challenge portal opens on the obelisk itself. While it is open the obelisk can be neither clicked (the
-        /// client picks it through the portal, which would start the run again) nor bumped into (it stands between the
-        /// hero and the portal).
-        /// </summary>
-        public void SetUsable(bool usable)
+        public override void SetUsable(bool usable)
         {
             if (usable == !Attributes[GameAttributes.Untargetable]) return;
             Attributes[GameAttributes.Untargetable] = !usable;

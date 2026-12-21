@@ -8,7 +8,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-	[HandledSNO(ActorSno._playerheadstone /* PlayerHeadstone.acr */)]
+	[HandledSNO(ActorSno._playerheadstone )]
 	class Headstone : Gizmo
 	{
 		public int playerIndex { get; set; }
@@ -23,7 +23,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			if (World.Game.PvP) Attributes[GameAttributes.Disabled] = true;
 		}
 
-
 		protected override bool OnReveal(PlayerSystem.Player player)
 		{
 			if (!base.OnReveal(player))
@@ -36,7 +35,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			base.OnTargeted(player, message);
 			if (playerIndex > -1)
 				GetPlayersInRange(100f).Where(p => p.PlayerIndex == playerIndex).First().Resurrect();
-			//this.Destroy();
 		}
 	}
 }

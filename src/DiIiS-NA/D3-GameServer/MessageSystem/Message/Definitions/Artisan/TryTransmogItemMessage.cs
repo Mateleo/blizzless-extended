@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
     public class TryTransmogItemMessage : GameMessage
     {
         public uint annItem;
-        public int /* gbid */ GBIDTransmog;
+        public int  GBIDTransmog;
 
         public TryTransmogItemMessage() : base(Opcodes.TryTransmogItem) { }
 
@@ -37,7 +37,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

@@ -13,8 +13,6 @@ internal static class ActOneCainRescue
 {
     public static string WatchIntro(Session s)
     {
-        // This session has only one Cain encounter. The first camera packet may already have arrived
-        // while the final bot was confirming entry, so include packets from the entry checkpoint.
         if (!s.WaitUntil(() => s.Bots.All(bot => bot.Client.Inbox
                 .SkipWhile(m => m is not CameraCriptedSequenceStartMessage { Activate: true })
                 .Any(m => m.Id == (int)Opcodes.CameraSriptedSequenceStopMessage)), TimeSpan.FromSeconds(60)))
@@ -38,7 +36,6 @@ internal static class ActOneCainRescue
             $"god={a.Attributes[GameAttributes.God]}, revealed={a.IsRevealedToPlayer(leader.Player)})")));
         var failure = ActOne.Fight(s, 17, null, false, TimeSpan.FromSeconds(75), true, ActorSno._skeleton_a_cain_unique);
         if (failure != null) return failure;
-        // It used to die like a cultist.
         var deaths = leader.Client.MessagesAfter(mark).OfType<PlayAnimationMessage>().Where(m => m.AnimReason == 11)
             .Select(m => (AnimationSno)m.tAnim[0].AnimationSNO).ToList();
         if (!deaths.Any(a => a.ToString().Contains("skeleton")) || deaths.Contains(AnimationSno.triunesummoner_death_02_persistentblood))
@@ -62,14 +59,11 @@ internal static class ActOneCainRescue
         var world = s.Bot0.Player.World;
         if (ActOneStory.CainOpensTheBookshelf(s, _talked) is { } noExit) return noExit;
 
-        // The portal's origin is above the walkable floor at the end of the bookshelf passage.
         var portal = world.Actors.Values.OfType<Portal>().FirstOrDefault(p => p.Visible && !p.Hidden &&
             p.Destination?.WorldSNO == (int)WorldSno.trout_town && p.Destination.DestLevelAreaSNO == cathedralGarden);
         if (portal == null) return "No visible bookshelf portal leads to the Cathedral garden";
         if (!CampaignNavigation.ApproachWithRecovery(s, s.Bot0, portal.Position, 8f, out var pathFailure))
             return $"{s.Bot0.Name} could not reach the bookshelf portal: {pathFailure}";
-        // Walkable ground is a few units below the portal origin; the reveal needs the scene, not the
-        // marker centre, so record both positions when the near test fails.
         if (!s.WaitUntil(() => portal.TryGetDynamicID(s.Bot0.Player, out _), TimeSpan.FromSeconds(5)))
             Log.Info($"{s.Bot0.Name} reached {s.Bot0.Player.Position} but did not reveal {portal.SNO} at {portal.Position}; " +
                 $"scene={portal.CurrentScene?.SceneSNO.Id}, revealed={portal.CurrentScene?.IsRevealedToPlayer(s.Bot0.Player)}");
@@ -82,9 +76,6 @@ internal static class ActOneCainRescue
             if (!s.WaitUntil(() => portal.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(3)))
                 return $"The bookshelf portal was not revealed to {bot.Name} at {bot.Player.Position}; " +
                     $"portal at {portal.Position}, sceneRevealed={portal.CurrentScene?.IsRevealedToPlayer(bot.Player)}";
-            // Standing at 8 units the portal can be revealed while the hero is still on the near side of
-            // the doorway, and that reveal is dropped again a moment later. Walk to the closest point the
-            // mesh allows (5.2 units is the best found so far) and require the reveal to survive there.
             CampaignNavigation.ApproachWithRecovery(s, bot, portal.Position, 4f, out _);
             if (!s.WaitUntil(() => portal.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(3)))
                 return $"The bookshelf portal was not revealed to {bot.Name} closer in at {bot.Player.Position}; " +
@@ -115,9 +106,13 @@ internal static class ActOneCainRescue
         var failure = ActOneStory.OneLeahAndOneCain(s) ?? ActOneFallen.Talk(s, ActorSno._leah, 198617, talkToHaedrig, shatteredCrown);
         if (failure != null) return failure;
         foreach (var bot in s.Bots)
-            if (!s.WaitUntil(() => bot.Client.MessagesAfter(marks[bot]).OfType<QuestUpdateMessage>().Any(m =>
-                    m.snoQuest == shatteredCrown && m.StepID == talkToHaedrig && !m.Failed), TimeSpan.FromSeconds(5)))
+        {
+            int Updates() => bot.Client.MessagesAfter(marks[bot]).OfType<QuestUpdateMessage>().Count(m =>
+                m.snoQuest == shatteredCrown && m.StepID == talkToHaedrig && !m.Failed);
+            if (!s.WaitUntil(() => Updates() > 0, TimeSpan.FromSeconds(5)))
                 return $"{bot.Name} did not decode the A Shattered Crown objective";
+            if (Updates() != 1) return $"{bot.Name} received duplicate Shattered Crown objectives";
+        }
         return ActOneStory.OneLeahAndOneCain(s);
     }
 }

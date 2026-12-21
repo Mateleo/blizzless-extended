@@ -8,15 +8,13 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 
 namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 {
-	[HandledSNO(ActorSno._p1_lr_tieredrift_nephalem /* P1_LR_TieredRift_Nephalem.acr */)]
+	[HandledSNO(ActorSno._p1_lr_tieredrift_nephalem )]
 	public class Nephalem : Artisan
 	{
 		public Nephalem(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
 			Attributes[GameAttributes.In_Tiered_Loot_Run_Level] = world.Game.NephalemGreaterLevel;
-			//this.Attributes[GameAttribute.Conversation_Icon] = 2;
-			//this.ForceConversationSNO = 
 		}
 
 		public override void OnCraft(Player player)

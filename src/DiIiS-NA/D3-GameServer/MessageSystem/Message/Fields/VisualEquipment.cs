@@ -8,9 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class VisualEquipment
     {
-        // MaxLength = 8
         public VisualItem[] Equipment;
-        // MaxLength = 4
         public VisuaCosmeticItem[] CosmeticEquipment;
 
         public void Parse(GameBitBuffer buffer)
@@ -47,8 +45,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             {
                 CosmeticEquipment[i].Encode(buffer);
             }
-            
-            
+
         }
 
         public void AsText(StringBuilder b, int pad)
@@ -72,7 +69,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class PlayerQuestHistoryEntry
     {
-        public int /* sno */ snoQuest;
+        public int  snoQuest;
         public int Field1;
 
         public void Parse(GameBitBuffer buffer)
@@ -36,7 +36,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

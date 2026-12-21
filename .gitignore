@@ -379,9 +379,6 @@ db/pgadmin/*
 # Generated config.mods.json
 config.mods.json
 
-# Codex instructions, kept local
-/AGENTS.md
-
 # Linux port build output (d3off build)
 tools/casclib-cache/
 publish/

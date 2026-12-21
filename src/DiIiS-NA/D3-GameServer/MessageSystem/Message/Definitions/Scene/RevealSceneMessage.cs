@@ -14,13 +14,12 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Scene
         public uint WorldID;
         public SceneSpecification SceneSpec;
         public uint ChunkID;
-        public int /* sno */ SceneSNO;
+        public int  SceneSNO;
         public PRTransform Transform;
         public uint ParentChunkID;
-        public int /* sno */ SceneGroupSNO;
-        // MaxLength = 256
-        public int /* gbid */[] arAppliedLabels;
-        public int /* sno */[] snoActors;
+        public int  SceneGroupSNO;
+        public int [] arAppliedLabels;
+        public int [] snoActors;
         public int Vista;
 
         public RevealSceneMessage() : base(Opcodes.RevealSceneMessage) { }
@@ -36,9 +35,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Scene
             Transform.Parse(buffer);
             ParentChunkID = buffer.ReadUInt(32);
             SceneGroupSNO = buffer.ReadInt(32);
-            arAppliedLabels = new int /* gbid */[buffer.ReadInt(9)];
+            arAppliedLabels = new int [buffer.ReadInt(9)];
             for (int i = 0; i < arAppliedLabels.Length; i++) arAppliedLabels[i] = buffer.ReadInt(32);
-            snoActors = new int /* sno */[buffer.ReadInt(9)];
+            snoActors = new int [buffer.ReadInt(9)];
             for (int i = 0; i < snoActors.Length; i++) snoActors[i] = buffer.ReadInt(32);
             Vista = buffer.ReadInt(32);
         }
@@ -55,7 +54,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Scene
             buffer.WriteInt(9, arAppliedLabels.Length);
             for (int i = 0; i < arAppliedLabels.Length; i++) buffer.WriteInt(32, arAppliedLabels[i]);
             if(snoActors == null)
-                snoActors = new int /* sno */[1];
+                snoActors = new int [1];
             buffer.WriteInt(9, snoActors.Length);
             for (int i = 0; i < snoActors.Length; i++) buffer.WriteInt(32, snoActors[i]);
             buffer.WriteInt(32, Vista);

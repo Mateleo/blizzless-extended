@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Actor
     [Message(Opcodes.PrefetchActorMessage)]
     public class PrefetchActorDataMessage : GameMessage
     {
-        public int /* sno */ Field0;
+        public int  Field0;
         public int[] Field1;
 
         public override void Parse(GameBitBuffer buffer)

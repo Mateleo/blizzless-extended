@@ -1,12 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Dynamic;
 using System.IO;
+using System.Text.Json;
 using System.Threading.Tasks;
 using DiIiS_NA;
+using DiIiS_NA.Core.Config;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer;
-using Newtonsoft.Json;
 
 namespace DiIiS_NA.D3_GameServer;
 
@@ -24,7 +24,7 @@ public class RateConfig
         [12] = 1.0f, [13] = 1.0f, [14] = 1.0f, [15] = 1.0f, [16] = 1.0f,
         [17] = 1.0f, [18] = 1.0f, [19] = 1.0f,
     };
-    
+
     public Dictionary<int, float> DamageByDifficulty { get; set; } = new()
     {
         [0] = 1.0f, [1] = 1.0f, [2] = 1.0f, [3] = 1.0f, [4] = 1.0f, [5] = 1.0f,
@@ -59,14 +59,8 @@ public class MonsterConfig
     public float HealthBonusMultiplier { get; set; } = 1;
     public float DamageMultiplier { get; set; } = 1;
 
-    /// <summary>
-    /// Attack target range
-    /// </summary>
     public float LookupRange { get; set; } = 80f;
 
-    /// <summary>
-    /// Total health bonus multiplier that can be applied to a monster
-    /// </summary>
     public float HealthBonusMultiplierCap { get; set; } = 1.025f;
 }
 
@@ -85,7 +79,7 @@ public class PlayerMultiplierConfig
 }
 public class PlayerConfig
 {
-    public PlayerMultiplierConfig Multipliers = new();
+    public PlayerMultiplierConfig Multipliers { get; set; } = new();
 }
 
 public class ItemsConfig
@@ -95,7 +89,6 @@ public class ItemsConfig
 
 public class UnidentifiedDrop
 {
-    // Live: every legendary and set item drops unidentified, magic and rare items never do.
     public float HighQuality { get; set; } = 100f;
     public float NormalQuality { get; set; } = 0f;
 }
@@ -124,7 +117,7 @@ public class GameModsConfig
     public ItemsConfig Items { get; set; } = new();
     public MinimapConfig Minimap { get; set; } = new();
     public NephalemRiftConfig NephalemRift { get; set; } = new();
-    
+
     private static readonly Logger Logger = LogManager.CreateLogger();
 
     public GameModsConfig() {}
@@ -133,7 +126,7 @@ public class GameModsConfig
     {
         CreateInstance();
     }
-    
+
     public static void ReloadSettings()
     {
         CreateInstance();
@@ -142,22 +135,23 @@ public class GameModsConfig
     private static readonly object InstanceCreationLock = new();
     public static GameModsConfig Instance { get; private set; }
 
+    private static string ConfigPath => Path.Combine(ConfigurationManager.ConfigDirectory, "config.mods.json");
+
     private static void CreateInstance()
     {
         lock (InstanceCreationLock)
         {
-            if (!File.Exists("config.mods.json"))
+            var path = ConfigPath;
+            if (!File.Exists(path))
             {
-                Instance = CreateDefaultFile();
+                Instance = CreateDefaultFile(path);
             }
             else
             {
-                var content = File.ReadAllText("config.mods.json");
+                var content = File.ReadAllText(path);
                 if (content.TryFromJson(out GameModsConfig config, out Exception ex))
                 {
                     Logger.Success("Game mods loaded successfully!");
-                    var @new = config.ToJson(Formatting.Indented);
-                    File.WriteAllText(@"config.mods.json", @new);
                     Instance = config;
                     return;
                 }
@@ -168,12 +162,14 @@ public class GameModsConfig
         }
     }
 
-    private static GameModsConfig CreateDefaultFile()
+    private static GameModsConfig CreateDefaultFile(string path)
     {
-        var migration = GameServerConfig.Instance;
-        File.WriteAllText("config.mods.json", new GameModsConfig().ToJson());
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var config = new GameModsConfig();
+        File.WriteAllText(path, config.ToJson());
         Logger.Success("Game mods file created successfully!");
-        return new GameModsConfig();
+        return config;
     }
 }
 
@@ -181,9 +177,25 @@ public static class JsonExtensions
 {
     private const bool Indented = true;
 
-    public static string ToJson(this object obj, Formatting? formatting = null)
+    private static readonly JsonSerializerOptions IndentedOptions = new()
     {
-        return JsonConvert.SerializeObject(obj, formatting ?? (Indented ? Formatting.Indented : Formatting.None));
+        WriteIndented = true,
+        IncludeFields = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    private static readonly JsonSerializerOptions CompactOptions = new()
+    {
+        WriteIndented = false,
+        IncludeFields = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    public static string ToJson(this object obj, bool indented = Indented)
+    {
+        return JsonSerializer.Serialize(obj, indented ? IndentedOptions : CompactOptions);
     }
 
     public static bool TryFromJson<T>(this string obj, out T value)
@@ -194,13 +206,13 @@ public static class JsonExtensions
             value = obj.FromJson<T>();
             return true;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             value = default;
             return false;
         }
     }
-    
+
     public static bool TryFromJson<T>(this string obj, out T value, out Exception exception)
         where T: class, new()
     {
@@ -217,15 +229,10 @@ public static class JsonExtensions
             return false;
         }
     }
-    
+
     public static T FromJson<T>(this string obj)
         where T: class, new()
     {
-        return JsonConvert.DeserializeObject<T>(obj);
-    }
-
-    public static dynamic FromJsonDynamic(this string obj)
-    {
-        return obj.FromJson<ExpandoObject>();
+        return JsonSerializer.Deserialize<T>(obj, IndentedOptions) ?? new T();
     }
 }

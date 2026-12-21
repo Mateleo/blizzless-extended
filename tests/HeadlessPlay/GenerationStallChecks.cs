@@ -13,15 +13,8 @@ using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// A new level is built when a player first goes there: a rift's floors when the obelisk is used, a world reached
-/// by waypoint or by a dungeon's portal. Building one takes 100-400 ms, and it used to run inside a game update,
-/// so every player in the game froze for that long. This plays those trips over the wire and fails when the game
-/// loop stalls for more than <see cref="Budget"/> ms during one.
-/// </summary>
 internal static class GenerationStallChecks
 {
-    /// <summary>Longest acceptable gap between two game updates (one update is due every 50 ms).</summary>
     const double Budget = 100;
 
     static readonly WorldSno[] RiftFloors =
@@ -30,10 +23,6 @@ internal static class GenerationStallChecks
         WorldSno.x1_lr_tileset_fortress_large,
     };
 
-    /// <summary>
-    /// Watches the game loop from outside: the longest time <see cref="Game.TickCounter"/> stood still. That covers
-    /// a slow update and a client message holding the update lock (the loop waits for it).
-    /// </summary>
     sealed class TickWatch : IDisposable
     {
         readonly Game _game;
@@ -57,11 +46,12 @@ internal static class GenerationStallChecks
                 Thread.Sleep(1);
                 var now = System.Diagnostics.Stopwatch.GetTimestamp();
                 var tick = _game.TickCounter;
-                if (Interlocked.Exchange(ref _resetAt, 0) != 0)
+                if (Interlocked.Read(ref _resetAt) != 0)
                 {
                     Interlocked.Exchange(ref _worstTicks, 0);
                     since = now;
                     last = tick;
+                    Interlocked.Exchange(ref _resetAt, 0); // Acknowledge only after clearing the previous sample.
                     continue;
                 }
                 var gap = now - since;
@@ -109,13 +99,12 @@ internal static class GenerationStallChecks
         return ok;
     }
 
-    /// <summary>Opens a rift at the obelisk on several tilesets and takes the town portal into its first floor.</summary>
     static bool Rifts(Session s, TickWatch watch, Func<string, double, bool> within)
     {
         var ok = true;
         var bot = s.Bot0;
         var town = bot.Player.World;
-        var gate = RiftPartyChecks.UpdateLock.GetValue(s.Game)!;
+        var gate = s.Game.UpdateLock;
         foreach (var first in RiftFloors)
         {
             Player.NextRiftFirstFloor = first;
@@ -137,11 +126,10 @@ internal static class GenerationStallChecks
             watch.Reset();
             bot.Use(-1, portal);
             var entered = s.WaitUntil(() => bot.Player.World?.SNO == first && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(20));
-            Thread.Sleep(500); // the reveal of the floor around the hero
+            Thread.Sleep(500);
             ok &= Scenarios.Expect(entered, $"{first}: the town portal takes the hero onto the first floor (in {bot.Player.World?.SNO})");
             ok &= within($"{first}: entering the first floor", watch.WorstMs);
 
-            // Back to town and close the rift, as the obelisk does when everyone has left.
             lock (gate)
             {
                 bot.Player.ChangeWorld(town, town.StartingPoints.First().Position);
@@ -154,18 +142,14 @@ internal static class GenerationStallChecks
         return ok;
     }
 
-    /// <summary>
-    /// Map waypoints into worlds not loaded yet, then from each the first portal into a level not loaded yet.
-    /// </summary>
     static bool Waypoints(Session s, TickWatch watch, Func<string, double, bool> within)
     {
         var ok = true;
         var bot = s.Bot0;
-        var gate = RiftPartyChecks.UpdateLock.GetValue(s.Game)!;
+        var gate = s.Game.UpdateLock;
         var infos = new[] { 70015, 70016, 70017, 70018, 236915 }
             .SelectMany(a => ((Act)MPQStorage.Data.Assets[SNOGroup.Act][a].Data).WayPointInfo)
             .Where(w => w.SNOWorld != -1 && (w.Flags == 3 || w.Flags == 2)).ToList();
-        // A spread over the five acts, each into a world nobody has been to.
         var picks = Enumerable.Range(0, infos.Count).Where(i => !s.Game.WorldExists((WorldSno)infos[i].SNOWorld))
             .GroupBy(i => (WorldSno)infos[i].SNOWorld).Select(g => g.First()).Where((_, n) => n % 4 == 0).Take(8).ToList();
         var waypointTrips = 0;
@@ -183,7 +167,6 @@ internal static class GenerationStallChecks
             Thread.Sleep(500);
             if (!arrived)
             {
-                // Some adventure worlds can't be generated (see advwaypoints); the stall still counts.
                 Log.Info($"   waypoint {i} into {to}: no arrival (in {bot.Player.World?.SNO})");
                 ok &= within($"waypoint {i} into {to} (no arrival)", watch.WorstMs);
                 continue;

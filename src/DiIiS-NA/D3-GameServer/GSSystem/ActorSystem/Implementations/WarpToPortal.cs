@@ -9,18 +9,11 @@ using NavCellFlags = DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-	/// <summary>
-	/// The blue portals standing in Westmarch's sealed gateways (scene x1_westm_NSEW_08 and its kin): using one carries
-	/// the player through the gateway, to the first walkable spot on the far side. As a plain gizmo it did nothing, and
-	/// a party that walked into the fenced square could not get out (a rift there could not be finished).
-	/// </summary>
 	[HandledSNO(ActorSno._x1_warptoportal)]
 	public sealed class WarpToPortal : Gizmo
 	{
 		public WarpToPortal(World world, ActorSno sno, TagMap tags) : base(world, sno, tags) { }
 
-		/// <summary>Where a player at <paramref name="from"/> comes out: past the portal, along the line from the player,
-		/// else the walkable spot around it farthest from the player.</summary>
 		public Vector3D FarSide(Vector3D from)
 		{
 			var dx = Position.X - from.X;
@@ -38,7 +31,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					return spot;
 				}
 			}
-			// Used from the side of a gateway: the walkable spot around the portal farthest from the player
 			Vector3D best = null;
 			var bestDistance = 0f;
 			for (var angle = 0; angle < 360; angle += 15)

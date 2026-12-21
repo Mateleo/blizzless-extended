@@ -38,9 +38,8 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		#region AccountGetter
 		public static Account CreateAccount(string email, string password, string battleTag, Account.UserLevels userLevel = Account.UserLevels.User)
 		{
-			// Logins look up the salted ticket and the address in lower case.
 			email = email.ToLower();
-			if (password.Length > 16) password = password.Substring(0, 16); // make sure the password does not exceed 16 chars.
+			if (password.Length > 16) password = password.Substring(0, 16);
 			var hashCode = GetRandomHashCodeForBattleTag();
 			var salt = SRP6a.GetRandomBytes(32);
 			var passwordVerifier = SRP6a.CalculatePasswordVerifierForAccount(email, password, salt);
@@ -60,11 +59,10 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 
 			DBSessions.SessionSave(newDBAccount);
 
-			//GenerateReferralCode(email);
-
 			Logger.Warn("Created account {0}", email);
 			return GetAccountByEmail(email);
 		}
+
 		public static bool BindDiscordAccount(string email, ulong discordId, string discordTag)
 		{
 			try
@@ -150,7 +148,6 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 
 			{
 				var lowerEmail = email.ToLower();
-				// QueryOver cannot translate ToLower(); the LINQ provider can.
 				using var session = DiIiS_NA.Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
 				List<DBAccount> dbAcc = session.Query<DBAccount>().Where(dba => dba.Email.ToLower() == lowerEmail).ToList();
 				if (dbAcc.Count == 0 || dbAcc[0] == null)
@@ -166,10 +163,6 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			}
 		}
 
-		/// <summary>
-		/// Strips the display markup (<c>{icon:bnet} </c>, <c>{c_epic}...{/c}</c>) that
-		/// <see cref="Account.BattleTagName"/> adds, so a decorated tag still resolves to its account.
-		/// </summary>
 		public static string StripBattleTagMarkup(string battleTag)
 		{
 			if (string.IsNullOrWhiteSpace(battleTag)) return string.Empty;
@@ -196,12 +189,10 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 				Logger.Warn($"$[olive]$GetAccountByBattleTag(\"{battletag})$[/]$ DBAccount is null!");
 				return null;
 			}
-			//else
-			//Logger.Debug("GetAccountByBattletag \"{0}\"", battletag);
 			return GetDatabaseAccountByPersistentID(dbAcc[0]);
 		}
 
-		public static Account GetAccountByName(string btname) //pretty bad to use it
+		public static Account GetAccountByName(string btname)
 		{
 			if (string.IsNullOrWhiteSpace(btname))
 				return null;
@@ -278,7 +269,7 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 				account.DBAccount.HasRename = false;
 				account.DBAccount.RenameCooldown = DateTime.Now.ToExtendedEpoch() + 2592000000000;
 				DBSessions.SessionUpdate(account.DBAccount);
-				
+
 				return true;
 			}
 			catch (Exception e)
@@ -309,8 +300,6 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			if (string.IsNullOrEmpty(ticket))
 				return null;
 
-			// The ticket is "<password> asa <address>". Accounts made before addresses were stored in lower case keep
-			// the address as typed then: match the address in any case, the password exactly.
 			var separator = ticket.IndexOf(" asa ", StringComparison.Ordinal);
 			if (separator < 0)
 				return null;
@@ -379,8 +368,6 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			}
 		}
 		#endregion
-
-
 
 		private static int GetRandomHashCodeForBattleTag()
 		{

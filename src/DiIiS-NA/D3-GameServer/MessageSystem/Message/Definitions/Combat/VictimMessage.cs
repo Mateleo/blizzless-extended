@@ -13,11 +13,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
         public int KillerLevel;
         public int KillerPlayerIndex;
         public int KillerMonsterRarity;
-        public int /* sno */ snoKillerActor;
+        public int  snoKillerActor;
         public int KillerTeam;
-        // MaxLength = 2
-        public int /* gbid */[] KillerRareNameGBIDs;
-        public int /* sno */ snoPowerDmgSource;
+        public int [] KillerRareNameGBIDs;
+        public int  snoPowerDmgSource;
 
         public VictimMessage() : base(Opcodes.VictimMessage) { }
 
@@ -29,7 +28,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
             KillerMonsterRarity = buffer.ReadInt(4) + (-1);
             snoKillerActor = buffer.ReadInt(32);
             KillerTeam = buffer.ReadInt(5) + (-1);
-            KillerRareNameGBIDs = new int /* gbid */[2];
+            KillerRareNameGBIDs = new int [2];
             for (int i = 0; i < KillerRareNameGBIDs.Length; i++) KillerRareNameGBIDs[i] = buffer.ReadInt(32);
             snoPowerDmgSource = buffer.ReadInt(32);
         }
@@ -66,7 +65,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

@@ -2,12 +2,12 @@ using System.Text;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
 {
-    /// <summary>Opens the window of a gizmo the player clicked, which they must stay close to: the Altar of Rites (558).</summary>
+    // Opens the window of a gizmo the player clicked, which they must stay close to: the Altar of Rites (558).
     [Message(Opcodes.GizmoInteractMessage)]
     public class GizmoInteractMessage : GameMessage
     {
-        public uint GizmoID; // its dynamic id
-        public int Field1; // the PC client never reads it
+        public uint GizmoID;
+        public int Field1;
 
         public GizmoInteractMessage() : base(Opcodes.GizmoInteractMessage) { }
 

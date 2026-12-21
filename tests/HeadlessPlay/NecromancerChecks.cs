@@ -7,10 +7,6 @@ using DiIiS_NA.LoginServer.Toons;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Necromancer checks from #35 (upstream 38): commanding the golem starts the Command Golem cooldown the power data
-/// gives (45 s), whatever the rune. Bone Golem and Blood Golem used to have none, and the other runes 5 s.
-/// </summary>
 internal static class NecromancerChecks
 {
     const int CommandGolem = 451537;
@@ -30,7 +26,6 @@ internal static class NecromancerChecks
             for (var rune = 0; rune < RuneNames.Length; rune++)
             {
                 player.Consume(player.InGameClient, new AssignSkillMessage { SNOSkill = CommandGolem, RuneIndex = rune, SkillIndex = 1 });
-                // A spent golem comes back once the cooldown is over; clear it so each rune starts with a golem.
                 player.Attributes[GameAttributes.Power_Cooldown, CommandGolem] = 0;
                 var summoned = s.WaitUntil(() => player.ActiveGolem != null && player.ActiveGolem.World == player.World, TimeSpan.FromSeconds(20));
                 ok &= Scenarios.Expect(summoned, $"{RuneNames[rune]}: the golem is summoned");
@@ -42,7 +37,6 @@ internal static class NecromancerChecks
                 var seconds = (player.Attributes[GameAttributes.Power_Cooldown, CommandGolem] - s.Game.TickCounter) / 60f;
                 ok &= Scenarios.Expect(dataSeconds > 0 && seconds > dataSeconds - 2 && seconds <= dataSeconds,
                     $"{RuneNames[rune]}: commanding the golem starts its cooldown ({seconds:0.#} s left, data {dataSeconds} s)");
-                // Let the command finish before the next rune replaces the skill.
                 Thread.Sleep(6000);
             }
             return ok;

@@ -7,13 +7,11 @@ using System.Threading.Tasks;
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
 {
     [Message(new[] {
-        //Opcodes.IntDataMessage,
         Opcodes.AutoAssignedToButtonMessage,
         Opcodes.DisplayErrorMessage,
         Opcodes.SetScreenshotViewMessage,
         Opcodes.BossEncounterOneDeclinedMessage,
         Opcodes.SetDungeonOneDeclinedMessage,
-        //Opcodes.IntDataMessage6,
         Opcodes.RiftOneDeclinedMessage,
         Opcodes.ServerChooseEnchantAffix,
         Opcodes.TransumteFailedMessage,
@@ -21,7 +19,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
         Opcodes.ActTransitionRequestOpenWorldMessage,
         Opcodes.ConsoleSyncHeroSavedConversations,
         Opcodes.SaveBannerResponseMessage,
-        //Opcodes.IntDataMessage14,
         Opcodes.ParagonPurchaseResetCategory,
         Opcodes.SetDungeonClosingMessage,
         Opcodes.DungeonFinderSeedMessage,
@@ -59,7 +56,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

@@ -19,10 +19,6 @@ using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Audits 2.8.0 monster elite affixes: difficulty affix counts, RareMonsterNamesMessage reveal payload,
-/// minion copying, and per-affix server-side power/buff activation + damage/debuff effects without errors.
-/// </summary>
 internal static class EliteAffixChecks
 {
     static readonly GameAttributeF HpCur = GameAttributes.Hitpoints_Cur;
@@ -40,8 +36,6 @@ internal static class EliteAffixChecks
         var player = bot.Player;
         var world = player.World;
 
-        // An outdoor spot where monsters roam, open all around: the affixes are cast at, pulled to and teleported
-        // within 20 yards of the hero, and a leader stuck behind a wall never casts.
         var arena = world.Actors.Values.OfType<Monster>()
             .Where(m => !m.Dead && m.Attributes[GameAttributes.TeamID] is 9 or 10 && !m.Attributes[GameAttributes.Untargetable])
             .Select(m => new Vector3D(m.Position))
@@ -68,8 +62,6 @@ internal static class EliteAffixChecks
         ok &= CheckAllAffixPowers(s, bot, world, arena, templateSno, skillPower);
         ok &= CheckKilledByRare(s, bot, world, arena, templateSno);
 
-        // Game logs elapsed ticks as errors even during login and while this test holds UpdateLock
-        // to set up encounters. Check the actual update work separately, keeping all other errors.
         var errors = BotLogTarget.ErrorsSince(errorsBefore)
             .Where(e => !(e.StartsWith("Game: took [", StringComparison.Ordinal) && e.Contains("ms] more than Game.UpdateFrequency [")))
             .ToArray();
@@ -78,10 +70,6 @@ internal static class EliteAffixChecks
         return ok;
     }
 
-    /// <summary>
-    /// The death notice names a rare killer from the VictimMessage's two name GBIDs: -1 made the real client print
-    /// "slain by !! MISSING RARE NAME!! MISSING RARE NAME!!". Runs last: the hero stays dead.
-    /// </summary>
     static bool CheckKilledByRare(Session s, Bot bot, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Vector3D arena, ActorSno templateSno)
     {
         var player = bot.Player;
@@ -107,11 +95,6 @@ internal static class EliteAffixChecks
             $"rare [{string.Join(", ", names)}], killer level {victim?.KillerLevel})");
     }
 
-    /// <summary>
-    /// Since 2.0 an elite's affix count follows its level (1 below 30, 2 below 50, 3 below 60, then 4), whatever the
-    /// difficulty. Each elite kind also carries its marker affix (ChampionBase, Rare, Minion, Unique), which the
-    /// client is not shown.
-    /// </summary>
     static bool CheckAffixCounts(Session s, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, ActorSno templateSno)
     {
         var ok = true;
@@ -170,7 +153,6 @@ internal static class EliteAffixChecks
                 }
             }
 
-            // A Unique rolls its affixes as it is made, from the game's monster level.
             Monster unique = null!;
             lock (s.Game.UpdateLock)
                 unique = new Unique(world, templateSno, new TagMap());
@@ -187,11 +169,6 @@ internal static class EliteAffixChecks
         return ok;
     }
 
-    /// <summary>
-    /// Random rolls follow the 2.8.0 table: no repeats, only affixes allowed on that kind of elite (Avenger, Fire Chains,
-    /// Fast, Health Link on champions; Horde, Juggernaut, Missile Dampening, Wormhole, Frozen Pulse on rares), at most
-    /// one defensive and one crowd-control affix.
-    /// </summary>
     static bool CheckComposition(Session s, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, ActorSno templateSno)
     {
         var bad = new List<string>();
@@ -215,7 +192,7 @@ internal static class EliteAffixChecks
                     m.Destroy();
                 }
             }
-            Thread.Sleep(5); // let the game loop take the lock: back-to-back locking starves it
+            Thread.Sleep(5);
         }
         var ok = Scenarios.Expect(bad.Count == 0,
             $"300 level 70 elites roll 4 distinct allowed affixes with at most one defensive and one crowd control ({string.Join(" ", bad.Take(5))})");
@@ -229,7 +206,6 @@ internal static class EliteAffixChecks
         var ok = true;
         var player = bot.Player;
 
-        // Every active 2.8.0 random affix plus Extra Health and Vampiric.
         var toTest = MonsterAffixGenerator.AllRandomAffixes.Select(a => a.Name).ToList();
         foreach (var extra in new[] { "Extra Health", "Vampiric" })
             if (!toTest.Contains(extra) && MonsterAffixGenerator.FindAffix(extra) != null)
@@ -279,7 +255,6 @@ internal static class EliteAffixChecks
                     m.GroupId = groupId;
                     m.Attributes[HpMax] = 50000f;
                     m.Attributes[HpCur] = m.Attributes[HpMaxTotal];
-                    // A level 1 zombie's hit is below a hit point once mitigated: give it one the checks can see.
                     m.Attributes[GameAttributes.Damage_Weapon_Min, 0] = 200f;
                     m.Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 50f;
                     m.EnterWorld(offset);
@@ -321,7 +296,6 @@ internal static class EliteAffixChecks
             if (badPath != null)
                 ok &= Scenarios.Expect(false, $"{affixName}: client sent {badPath.GetType().Name} with a DPath it cannot play");
 
-            // Passive effects can be visible immediately, before the game loop has run once.
             if (!s.WaitUntil(() => { lock (s.Game.UpdateLock) return s.Game.WorstUpdateWorkMs >= 0; }, TimeSpan.FromSeconds(2)))
                 ok &= Scenarios.Expect(false, $"{affixName}: no game update while the elite was active");
 
@@ -334,8 +308,6 @@ internal static class EliteAffixChecks
                 ClearHostilesNear(world, arena, 120f);
             }
 
-            // A busy host can deschedule the loop even inside a world update. Replay at most one
-            // encounter for timing only. A second slow encounter or a stall of four ticks fails.
             if (!retried && updateMs >= budgetMs && updateMs < 2 * budgetMs)
             {
                 Log.Info($"eliteaffixes: {affixName} update took {updateMs} ms, rechecking it after the other affixes");
@@ -467,21 +439,17 @@ internal static class EliteAffixChecks
                 var ok = Scenarios.Expect(buffReady && player.Attributes[HpCur] < hpBeforeHit - 0.5f,
                     $"ReflectsDamage: ReflectDamageBuff activated (buff={buffReady}, leaderHp={leaderHpBefore:0}->{leader.Attributes[HpCur]:0}, heroHp={hpBeforeHit:0}->{player.Attributes[HpCur]:0})");
 
-                // The amount follows the power's data (285770 SF_0 "0.6 * mDamageMin#Physical"), not the hit: a huge
-                // hit on the shield deals back no more than 0.6 x the monster's minimum damage before the hero's
-                // mitigation. It used to reflect a quarter of the hit, up to a tenth of the hero's life (#168).
                 float reflectCap = 0, heroBefore = 0, heroAfter = 0;
                 bool shieldUp = false;
                 lock (s.Game.UpdateLock)
                 {
-                    leader.Brain?.DeActivate(); // no melee swing muddles the hero's loss
+                    leader.Brain?.DeActivate();
                     leader.Attributes[HpMax] = 10_000_000f;
                     leader.Attributes[HpCur] = leader.Attributes[HpMaxTotal];
                     world.BuffManager.RemoveBuffs(leader, 285770);
                     world.BuffManager.AddBuff(leader, leader, new MonsterAffixReflectsDamage.ReflectDamageBuff());
                     reflectCap = 0.6f * leader.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
                 }
-                // Past the shield's 1 s warmup.
                 s.WaitUntil(() => false, TimeSpan.FromSeconds(1.3));
                 lock (s.Game.UpdateLock)
                 {
@@ -520,7 +488,6 @@ internal static class EliteAffixChecks
                 lock (s.Game.UpdateLock) player.Teleport(farPos);
                 var mark = bot.Client.MarkInbox();
                 var pulled = s.WaitUntil(() => Dist(player.Position, leader.Position) < 10f, TimeSpan.FromSeconds(5));
-                // A pull snaps the hero: re-revealing the world to it (its own actor destroyed) crashed the real client.
                 var self = player.DynamicID(player);
                 var after = s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<ACDTranslateSyncMessage>().Any(m => m.ActorId == self && m.Snap == true),
                     TimeSpan.FromSeconds(2)) ? bot.Client.MessagesAfter(mark).ToList() : new List<GameMessage>();
@@ -599,7 +566,6 @@ internal static class EliteAffixChecks
                     "Electrified: LightningsBuff launched bolts and damaged hero");
             case "Orbiter":
             {
-                // The orbs circle the focal point at a fixed distance, and the client is sent the legs of that circle.
                 float minR = float.MaxValue, maxR = 0f, travelled = 0f;
                 var last = new Dictionary<uint, Vector3D>();
                 var orbIds = new HashSet<uint>();

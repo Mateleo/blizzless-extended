@@ -3,12 +3,10 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// A 2.8.0 client sets its adventure-mode rich presence (in town, adventure, rift) only when it gets a trickle
-/// about its own player with type 1 and a level area (#107). The server sent trickles only on actor reveal,
-/// with neither. The server sends it when the player joins, after the client has been told it is in Adventure
-/// Mode: a party member who joins and stands still used to stay "In Menus" (#169). So no bot moves here.
-/// </summary>
+// A 2.8.0 client sets its adventure-mode rich presence (in town, adventure, rift) only when it gets a trickle
+// about its own player with type 1 and a level area (#107). The server sent trickles only on actor reveal,
+// with neither. The server sends it when the player joins, after the client has been told it is in Adventure
+// Mode: a party member who joins and stands still used to stay "In Menus" (#169). So no bot moves here.
 internal static class PresenceChecks
 {
     public static bool Run(Options o)
@@ -16,7 +14,7 @@ internal static class PresenceChecks
         using var s = new Session(o, HostSetup.EnsureToons(o, 2), act: 3000);
         s.JoinAll(TimeSpan.FromSeconds(90));
         var ok = true;
-        foreach (var bot in s.Bots) // the party leader, then the member who joins the running game
+        foreach (var bot in s.Bots)
         {
             var player = bot.Player;
             bool Own(TrickleMessage m) => m.PlayerIndex == player.PlayerIndex && m.TrickleInfoType == 1;

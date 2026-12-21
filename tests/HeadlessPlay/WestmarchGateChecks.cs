@@ -10,18 +10,11 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Westmarch's iron gates can't be clicked on the client: only an encounter script opens them, and the server runs
-/// none of those. A rift floor must show them open (#160), or the client stops the hero at a gate the server's
-/// navmesh walks through. The gate in Gideon's Court belongs to an Act V quest step and stays shut until then.
-/// </summary>
 internal static class WestmarchGateChecks
 {
     static readonly WorldSno[] Floors = { WorldSno.x1_lr_tileset_westmarch, WorldSno.x1_lr_tileset_westmarch_large, WorldSno.x1_lr_tileset_westmarchfire,
         WorldSno.x1_lr_tileset_westmarchfire_large };
 
-    static readonly System.Reflection.FieldInfo UpdateLock = typeof(DiIiS_NA.GameServer.GSSystem.GameSystem.Game)
-        .GetField("_updateLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 
     public static bool Run(Options o)
     {
@@ -37,7 +30,6 @@ internal static class WestmarchGateChecks
             {
                 var w = s.Game.GetWorld(floor);
                 if (w == null) continue;
-                // One gate of each kind not checked yet
                 foreach (var gate in w.Actors.Values.OfType<Door>().Where(d =>
                              (d.SNO == ActorSno._x1_westm_door_gate && !gateSeen) || (d.SNO == ActorSno._x1_westm_door_gate_soul && !soulSeen))
                              .GroupBy(d => d.SNO).Select(g => g.First()).ToArray())
@@ -56,7 +48,7 @@ internal static class WestmarchGateChecks
         var bot = s.Bots[0];
         var near = w.NearestWalkable(gate.Position.X, gate.Position.Y, 6f, 20f) ?? gate.Position;
         var mark = bot.Client.MarkInbox();
-        lock (UpdateLock.GetValue(s.Game)!)
+        lock (s.Game.UpdateLock)
             if (bot.Player.World == w) bot.Player.Teleport(near); else bot.Player.ChangeWorld(w, near);
         var revealed = s.WaitUntil(() => bot.Player.World == w && !bot.Player.BetweenWorlds && gate.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(10));
         if (!Scenarios.Expect(revealed, $"{w.SNO}: {gate.SNO} at {gate.Position} is revealed")) return false;

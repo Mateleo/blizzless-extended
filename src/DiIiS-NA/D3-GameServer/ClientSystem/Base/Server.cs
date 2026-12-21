@@ -14,7 +14,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 		public int Port { get; private set; }
 
 		protected AsyncAcceptor Acceptor;
-		// protected Dictionary<Socket, IConnection> Connections = new Dictionary<Socket, IConnection>();
 		NetworkThread NetThread;
 
 		public delegate void ConnectionEventHandler(object sender, ConnectionEventArgs e);
@@ -33,10 +32,8 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 
 		public virtual bool Listen(string bindIP, int port)
 		{
-			// Check if the server has been disposed.
 			if (_disposed) throw new ObjectDisposedException(GetType().Name, "Server has been disposed.");
 
-			// Check if the server is already listening.
 			if (IsListening) throw new InvalidOperationException("Server is already listening.");
 			Port = port;
 
@@ -47,20 +44,9 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 				return false;
 			}
 
-			//TODO: multiple threads
 			NetThread = new NetworkThread();
 			NetThread.Start();
 
-
-			// Setup our options:
-			// * NoDelay - true - don't use packet coalescing
-			// * DontLinger - true - don't keep sockets around once they've been disconnected
-			// * IPv6Only - false - create a dual-socket that both supports IPv4 and IPv6 - check the IPv6 support note above.
-			//Listener.Socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.NoDelay, true);
-			//Listener.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.DontLinger, true);
-			//Listener.Socket.LingerState = new LingerOption(enable: false, seconds: 0);
-
-			// Start listening for incoming connections.
 			IsListening = true;
 
 			Acceptor.AsyncAcceptSocket(OnSocketOpen);
@@ -71,14 +57,12 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 		{
 			try
 			{
-				//TSocketType newSocket = (TSocketType)Activator.CreateInstance(typeof(TSocketType), sock);
-				//newSocket.Start();
-				sock.NoDelay = true; // don't let Nagle hold back small game updates
+				sock.NoDelay = true;
 				var conn = new Connection(sock);
 				conn.Server = this;
 				NetThread.AddSocket(conn);
 
-				OnClientConnection(new ConnectionEventArgs(conn)); // Raise the OnConnect event.
+				OnClientConnection(new ConnectionEventArgs(conn));
 				conn.AsyncRead();
 			}
 			catch (Exception err)
@@ -86,7 +70,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 				Logger.ErrorException(err, "Exception: ");
 			}
 		}
-
 
 		#endregion
 

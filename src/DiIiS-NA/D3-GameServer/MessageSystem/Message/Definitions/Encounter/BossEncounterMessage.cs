@@ -10,9 +10,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter
     public class BossEncounterMessage : GameMessage
     {
         public int PlayerIndex;
-        public int /* sno */ snoEncounter;
+        public int  snoEncounter;
         public BossEncounterMessage(Opcodes id) : base(id)
-        { 
+        {
         }
         public override void Parse(GameBitBuffer buffer)
         {

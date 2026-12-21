@@ -6,18 +6,12 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The AFK kick with a short AfkTimeoutSeconds: an idle player is removed; a party member waiting while another
-/// plays the game's open Nephalem Rift is kept, until nobody plays it; outside a rift an idle member is removed even
-/// while another plays; AfkTimeoutSeconds = 0 turns the kick off.
-/// </summary>
 internal static class AfkChecks
 {
     const int Timeout = 4;
 
     static bool Removed(Bot bot) => bot.Client.Inbox.OfType<QuitGameMessage>().Any(m => m.Reason == QuitGameMessage.RemovedFromGame);
 
-    /// <summary>Walks the bot back and forth for <paramref name="seconds"/>, as a player holding the mouse button does.</summary>
     static void KeepMoving(Bot bot, double seconds)
     {
         var start = bot.Player.Position;

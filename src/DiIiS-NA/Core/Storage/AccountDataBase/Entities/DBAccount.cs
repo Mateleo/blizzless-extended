@@ -1,12 +1,11 @@
 ﻿using DiIiS_NA.LoginServer.AccountsSystem;
-using FluentNHibernate.Data;
 
 
 namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 {
-	public class DBAccount : Entity
+	public class DBAccount
 	{
-		public new virtual ulong Id { get; protected set; }
+		public virtual ulong Id { get; protected set; }
 		public virtual string Email { get; set; }
 		public virtual bool Banned { get; set; }
 		public virtual byte[] Salt { get; set; }

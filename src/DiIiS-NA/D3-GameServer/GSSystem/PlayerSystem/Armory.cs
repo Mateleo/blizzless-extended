@@ -12,31 +12,15 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 
 namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 {
-	/// <summary>
-	/// The armory (the client's "EquipmentManager"): ten named loadouts per hero, each with the 13 equipped items, the
-	/// six skills with their runes, four passives, the Kanai's Cube powers and the potion. 2.8.0.99920 client
-	/// (Diablo III64.exe), from the UI callbacks UI_EquipmentManager_* and the receive handlers:
-	/// <list type="bullet">
-	/// <item>client → server: 531 save the current gear into a loadout (index, name), 535 rename (index, name),
-	/// 532 clear (index), 534 tab icon (index, icon), 530 equip (index), 528 window closed.</item>
-	/// <item>server → client: 537 a loadout's contents (marks it defined), 539 tab icon, which also resets the loadout
-	/// to empty, 541 equip result (notification, plus the items the equip moved out of the way).</item>
-	/// </list>
-	/// The client keeps loadouts 0-9. Items are saved by database id (as D3.Hero.LoadoutItem.item_id_low) and sent by
-	/// the dynamic id the client knows them by. The loadouts are saved on the hero as a D3.Hero.EquipmentManagerData.
-	/// </summary>
 	public sealed class Armory
 	{
 		static readonly Logger Logger = LogManager.CreateLogger(nameof(Armory));
 
 		public const int Loadouts = 10;
-		/// <summary>
-		/// Loadout item n is the item in equipment slot n + 1 (Helm 1 to Neck 13): the client's "current gear matches
-		/// loadout" check (0x140740530) compares item n with the item in slot n + 1 and its gems with slot 20.
-		/// </summary>
+		// Loadout item n is the item in equipment slot n + 1 (Helm 1 to Neck 13): the client's "current gear matches
+		// loadout" check (0x140740530) compares item n with the item in slot n + 1 and its gems with slot 20.
 		public const int Items = 13;
 
-		/// <summary>The potion button's default: the bottomless health potion every hero has.</summary>
 		static readonly int BottomlessPotion = DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("HealthPotionBottomless");
 
 		readonly Player _player;
@@ -59,7 +43,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
-		/// <summary>A loadout is defined once it has been saved; a cleared or never used one only keeps its tab icon.</summary>
 		public bool IsDefined(int index) => _loadouts[index]?.HasName == true;
 
 		public D3.Hero.Loadout Get(int index) => _loadouts[index];
@@ -84,20 +67,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					SetIcon(icon.Field0, icon.TabIcon);
 					return true;
 				case SimpleMessage { Id: (int)Opcodes.EquipmentManagerClosedMessage }:
-					return true; // nothing to answer: every change was sent when it was made
+					return true;
 				default:
 					return false;
 			}
 		}
 
-		/// <summary>The client's name field is a fixed char array: drop the padding.</summary>
 		static string Clean(string name) => Fit(name?.Trim('\0', ' ') ?? "");
 
-		/// <summary>
-		/// The longest name the client decodes: its char[53] decoder (0x1406f7f60) fails the whole message when the length
-		/// is 53 bytes or more. A name cut inside a UTF-8 character comes back from the decoder longer (U+FFFD is 3
-		/// bytes), so the name is cut again here, at a character boundary.
-		/// </summary>
+		// The longest name the client decodes: its char[53] decoder (0x1406f7f60) fails the whole message when the length
+		// is 53 bytes or more. A name cut inside a UTF-8 character comes back from the decoder longer (U+FFFD is 3
+		// bytes), so the name is cut again here, at a character boundary.
 		public const int MaxNameBytes = 52;
 
 		static string Fit(string name)
@@ -109,14 +89,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return chars;
 		}
 
-		/// <summary>The client reads a loadout skill's rune as a bounded value in [-1, 4] (3 bits) and fails the message outside it.</summary>
 		static int Rune(int rune) => rune is >= -1 and <= 4 ? rune : -1;
 
 		static bool Valid(int index) => index is >= 0 and < Loadouts;
 
 		int TabIcon(int index) => _loadouts[index]?.HasTabIcon == true ? _loadouts[index].TabIcon : index;
 
-		/// <summary>Armory -> Save: the hero's current gear, skills, passives, cube powers and potion, under <paramref name="name"/>.</summary>
 		public void Save(int index, string name)
 		{
 			if (!Valid(index) || string.IsNullOrWhiteSpace(Clean(name))) return;
@@ -134,8 +112,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				loadout.AddActiveSkills(D3.Hero.SkillWithRune.CreateBuilder().SetSnoSkill(skill.snoSkill).SetRuneType(skill.snoRune));
 			loadout.AddRangeSnoTraits(skills.PassiveSkills);
 			loadout.AddRangeGbidLegendaryPowers(skills.LegendaryPowers);
-			// the potion the button shows: the saved one while the hero carries it, else the bottomless health potion,
-			// which is a real backpack item; the client draws the loadout's potion from that item
 			var potionGbid = _player.Toon.DbActiveSkills.PotionGBID;
 			var potion = _player.Inventory.GetButtonPotion()
 				?? (potionGbid == -1 ? null : _player.Inventory.GetBackPackItems().FirstOrDefault(i => i.GBHandle.GBID == potionGbid))
@@ -169,14 +145,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		{
 			if (!Valid(index) || icon < 0) return;
 			_loadouts[index] = (_loadouts[index]?.ToBuilder() ?? D3.Hero.Loadout.CreateBuilder()).SetTabIcon(icon).Build();
-			Persist(); // the client shows the new icon already
+			Persist();
 		}
 
-		/// <summary>
-		/// Armory -> Equip: puts on the loadout's items (from the backpack, the stash or another equipment slot), then
-		/// sets its skills, passives, cube powers and potion through the same handlers the client's own requests use.
-		/// A slot the loadout leaves empty, or whose item is gone, keeps what is worn.
-		/// </summary>
 		public void Equip(int index)
 		{
 			if (!Valid(index) || !IsDefined(index)) return;
@@ -222,8 +193,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				if (_player.SkillSet.LegendaryPowers[slot] != loadout.GetGbidLegendaryPowers(slot))
 					_player.Consume(client, new AssignLegendaryPowerMessage { SNOSkill = loadout.GetGbidLegendaryPowers(slot), Field1 = slot });
 
-			// the potion button is equipment slot 17: put the loadout's potion there from the bag, or take the one
-			// there off for the bottomless potion
 			var potionGbid = loadout.HasEquippedPotion ? loadout.EquippedPotion.GbidPotion : -1;
 			var onButton = inventory.GetButtonPotion();
 			var wanted = potionGbid == -1 || potionGbid == BottomlessPotion || onButton?.GBHandle.GBID == potionGbid ? null :
@@ -233,7 +202,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			else if ((potionGbid == -1 || potionGbid == BottomlessPotion) && (onButton != null || _player.Toon.DbActiveSkills.PotionGBID != -1))
 			{
 				if (onButton != null) inventory.UnequipPotion();
-				_player.UpdateSavedSkills(row => row.PotionGBID = -1); // back to the bottomless potion
+				_player.UpdateSavedSkills(row => row.PotionGBID = -1);
 			}
 			_player.UpdateHeroState();
 
@@ -245,7 +214,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			Logger.Debug("{0} equipped armory loadout {1} \"{2}\".", _player.Toon.Name, index, loadout.Name);
 		}
 
-		/// <summary>Every loadout, as at the start of a game: icons for all, then the contents of the defined ones.</summary>
 		public void SendAll()
 		{
 			for (var i = 0; i < Loadouts; i++)
@@ -274,11 +242,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return item != null && item.TryGetDynamicID(_player, out var ann) ? (int)ann : -1;
 		}
 
-		/// <summary>
-		/// The loadout's potion as the client draws it: from the item's ANN. With no item (ANN -1) the client shows its
-		/// magenta "I need an icon" placeholder whatever the GBID, so the default potion (GBID -1 or the bottomless one,
-		/// as loadouts saved before stored it) points at the bottomless health potion the hero carries in its backpack.
-		/// </summary>
 		LoadoutPotionData Potion(D3.Hero.Loadout loadout)
 		{
 			var gbid = loadout.HasEquippedPotion && loadout.EquippedPotion.GbidPotion != -1 ? loadout.EquippedPotion.GbidPotion : BottomlessPotion;

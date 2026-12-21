@@ -12,11 +12,6 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>
-	/// A Set Dungeon's primary objective, followed for the player whose dungeon it is (#185). The run passes on what
-	/// happens in the dungeon; how often it must happen (Needed) is the objective's quest counter. Where the server does
-	/// not give a set its six-piece power, the objective asks for the casts and hits that power rewards.
-	/// </summary>
 	public abstract class SetDungeonGoal
 	{
 		internal SetDungeonRun Run;
@@ -28,17 +23,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public bool Complete { get; private set; }
 		public bool Open => !Failed && !Complete;
 
-		/// <summary>Something that must not happen: it stands until the dungeon is over, and is met if it never did.</summary>
 		public virtual bool UntilTheEnd => false;
 
-		/// <summary>The quest's counter is what must not be reached.</summary>
 		public virtual bool CountsToFailure => false;
 
 		public Player Owner => Run.Owner;
 		protected int Now => Run.Now;
 		protected static int Ticks(float seconds) => (int)(seconds * 60);
 
-		/// <summary>One more towards the objective; <paramref name="shown"/> fills in the dungeon's own message about it.</summary>
 		protected void Add(int amount = 1, int? shown = null)
 		{
 			if (!Open || amount <= 0) return;
@@ -61,9 +53,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Run.GoalClosed(this, shown);
 		}
 
-		// What the owner does, or their minions do for them
 		public virtual void OnCast(int power) { }
-		/// <summary>A power of theirs reached an enemy, by hitting it (<paramref name="hit"/>) or with an effect.</summary>
 		public virtual void OnReach(Monster target, int power, HitPayload hit) { }
 		public virtual void OnKill(Monster target, PowerContext context) { }
 		public virtual void OnSpend(float resource) { }
@@ -72,25 +62,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public virtual void OnReflect() { }
 		public virtual void OnRevive() { }
 		public virtual void OnChest() { }
-		/// <summary>They are hit themselves.</summary>
 		public virtual void OnHurt(Actor source, HitPayload hit) { }
-		/// <summary>Any elite died, whoever killed it.</summary>
 		public virtual void OnEliteDeath(Monster elite, bool byOwner) { }
-		/// <summary>Ten times a second.</summary>
 		public virtual void OnTick() { }
 
-		// Conditions
-
-		/// <summary>The owner has the effect of one of their skills on them (not just its cooldown).</summary>
 		public bool Has(int power) => Afflicts(Owner, power);
 
 		public bool Afflicts(Actor actor, int power) =>
 			actor.World != null && actor.World.BuffManager.GetAllBuffs(actor).Keys.Any(b => b.PowerSNO == power && b is not (CooldownBuff or CooldownChargesBuff));
 
-		/// <summary>The power reached the enemy in the last <paramref name="seconds"/>.</summary>
 		public bool Affected(Monster target, int power, float seconds) => Run.LastReached(target, power) is { } tick && Now - tick <= Ticks(seconds);
 
-		/// <summary>How many of Tal Rasha's elements (arcane, cold, fire, lightning) the owner hit with in the last <paramref name="seconds"/>.</summary>
 		public int Elements(float seconds) => Run.LastElements.Count(e => Now - e.Value <= Ticks(seconds) &&
 			e.Key is DamageType.HitEffectType.Arcane or DamageType.HitEffectType.Cold or DamageType.HitEffectType.Fire or DamageType.HitEffectType.Lightning);
 
@@ -98,7 +80,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Run.Alive.Where(m => m.World == Owner.World && PowerMath.Distance2D(m.Position, Owner.Position) <= radius + m.ActorData.Cylinder.Ax2);
 	}
 
-	/// <summary>Kill a number of enemies under a condition.</summary>
 	internal sealed class KillsWhile : SetDungeonGoal
 	{
 		private readonly Func<SetDungeonGoal, Monster, bool> _when;
@@ -109,7 +90,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Kill the elites under a condition; out of reach once too many have died another way.</summary>
 	internal sealed class EliteKills : SetDungeonGoal
 	{
 		private readonly Func<SetDungeonGoal, Monster, bool> _when;
@@ -121,7 +101,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Reach (or kill) a number of different enemies with one cast, within a time of it.</summary>
 	internal sealed class Catch : SetDungeonGoal
 	{
 		private readonly int _enemies, _window;
@@ -135,10 +114,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			public readonly Dictionary<uint, int> Enemies = new();
 		}
 
-		/// <summary>One for each cast; what a hit belongs to is its context, an effect belongs to the casts still at work.</summary>
 		private readonly Dictionary<object, Haul> _hauls = new();
 
-		/// <summary>Any such enemies within the time count, not only those of one cast.</summary>
 		public bool Rolling;
 
 		public Catch(int enemies, float seconds, bool kills, params int[] powers)
@@ -194,7 +171,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Use a skill with a number of enemies around.</summary>
 	internal sealed class CastAmong : SetDungeonGoal
 	{
 		private readonly int _enemies, _power;
@@ -208,7 +184,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Use a skill a number of times in a short time.</summary>
 	internal sealed class CastFast : SetDungeonGoal
 	{
 		private readonly int _times, _window, _power;
@@ -225,7 +200,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Reach enemies with a skill: every hit, or every different enemy.</summary>
 	internal sealed class Hits : SetDungeonGoal
 	{
 		private readonly bool _different;
@@ -239,7 +213,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Hit a different enemy with each shot, a number of times in a row.</summary>
 	internal sealed class HitChain : SetDungeonGoal
 	{
 		private readonly int _length, _power;
@@ -252,7 +225,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 		public override void OnReach(Monster target, int power, HitPayload hit)
 		{
-			// Only the first enemy of a shot takes the bonus damage.
 			if (hit == null || power != _power || !_shot) return;
 			_shot = false;
 			if (!_chain.Add(target.GlobalID))
@@ -266,7 +238,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Use the skills in this order on every elite, within a time.</summary>
 	internal sealed class PowerCombo : SetDungeonGoal
 	{
 		private readonly int _window;
@@ -287,10 +258,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Freeze and kill an enemy every 10 seconds for a minute; a gap starts the minute again.</summary>
 	internal sealed class FreezeChain : SetDungeonGoal
 	{
-		/// <summary>The minute, in seconds.</summary>
 		internal static int Length = 60;
 		private int _first = -1, _last;
 		public override void OnKill(Monster target, PowerContext context)
@@ -308,7 +277,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Gather charges by hitting with one skill, and hit with another when they are full (Raekor's six pieces).</summary>
 	internal sealed class ChargedSpender : SetDungeonGoal
 	{
 		private readonly int _full, _charger;
@@ -333,7 +301,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Consuming corpses empowers the next Bone Spear, whose hits count (Pestilence's six pieces).</summary>
 	internal sealed class EmpoweredSpears : SetDungeonGoal
 	{
 		private readonly int _spear;
@@ -351,7 +318,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Spend an amount of the primary resource in a short time.</summary>
 	internal sealed class SpendFast : SetDungeonGoal
 	{
 		private readonly float _amount;
@@ -369,7 +335,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Set enemies alight, or kill them, within a time.</summary>
 	internal sealed class Ignite : SetDungeonGoal
 	{
 		private readonly int _enemies, _window;
@@ -390,7 +355,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Gather stacks in one Archon form: one for each hit.</summary>
 	internal sealed class ArchonStacks : SetDungeonGoal
 	{
 		private readonly int _stacks, _archon;
@@ -411,7 +375,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Spend or regain life, counted in percent of it.</summary>
 	internal sealed class LifeMoved : SetDungeonGoal
 	{
 		private readonly bool _healed;
@@ -442,7 +405,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public override void OnRevive() => Add();
 	}
 
-	/// <summary>Take hits from these monsters.</summary>
 	internal sealed class HurtBy : SetDungeonGoal
 	{
 		private readonly ActorSno[] _monsters;
@@ -453,7 +415,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Open the chest at the end of the dungeon in time.</summary>
 	internal sealed class ReachChest : SetDungeonGoal
 	{
 		private readonly int _limit;
@@ -465,7 +426,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Never be hit in some way.</summary>
 	internal sealed class Unhurt : SetDungeonGoal
 	{
 		private readonly Func<Actor, HitPayload, bool> _bad;
@@ -477,7 +437,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Take less damage than the quest's counter, in portions of <see cref="_unit"/>.</summary>
 	internal sealed class DamageCap : SetDungeonGoal
 	{
 		private readonly int _unit;
@@ -495,11 +454,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 	}
 
-	/// <summary>Keep a condition for the whole dungeon.</summary>
 	internal sealed class Unbroken : SetDungeonGoal
 	{
 		private readonly Func<SetDungeonGoal, bool> _holds;
-		/// <summary>Seconds after the start before it must hold.</summary>
 		public float Grace;
 		public Unbroken(Func<SetDungeonGoal, bool> holds) => _holds = holds;
 		public override bool UntilTheEnd => true;

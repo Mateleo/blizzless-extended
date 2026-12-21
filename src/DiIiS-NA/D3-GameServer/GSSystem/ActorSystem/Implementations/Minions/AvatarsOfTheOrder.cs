@@ -14,7 +14,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 		{
 			Scale = 1.2f;
 			WalkSpeed *= 5;
-			DamageCoefficient = 4f;     //Useless otherwise
+			DamageCoefficient = 4f;
 			SetBrain(new MinionBrain(this));
 
 			Attributes[GameAttributes.Summoned_By_SNO] = context.PowerSNO;
@@ -38,7 +38,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 		{
 			Scale = 1f;
 			WalkSpeed *= 5;
-			DamageCoefficient = 4f;         //Useless otherwise
+			DamageCoefficient = 4f;
 			SetBrain(new MinionBrain(this));
 			(Brain as MinionBrain).AddPresetPower(369807);
 

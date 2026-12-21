@@ -34,8 +34,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public readonly Dictionary<int, QuestRegistry.Quest> SideQuests = new();
 
-		public readonly List<Bounty> Bounties = new(); 
-		
+		public readonly List<Bounty> Bounties = new();
+
 		public Game Game { get; set; }
 
 		public int CurrentAct => Game.CurrentAct;
@@ -43,10 +43,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		public delegate void QuestProgressDelegate();
 		public event QuestProgressDelegate OnQuestProgress = delegate { };
 
-		/// <summary>
-		/// Creates a new QuestManager and attaches it to a game. Quests are are share among all players in a game
-		/// </summary>
-		/// <param name="game">The game is used to broadcast game messages to</param>
 		public QuestManager(Game game)
 		{
 			Game = game;
@@ -74,7 +70,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		public void SetBounties()
 		{
 			Bounties.Clear();
-			
+
 			var actToKillBossBounties = ItemGenerator.Bounties.Values
 				.Where(bounty => bounty.BountyData0.Type == BountyData.BountyType.KillBoss)
 				.Where(bounty => !Bounties.Select(b => b.LevelArea).Contains(bounty.BountyData0.LeveAreaSNO0))
@@ -91,7 +87,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 						.Where(o => o.ObjectiveType == QuestStepObjectiveType.EnterLevelArea)
 						.Select(o => o.SNOName1.Id)
 						.ToList();
-					
+
 					return new Bounty
 					{
 						QuestManager = this,
@@ -109,7 +105,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					};
 				})
 				.ToLookup(bounty => bounty.Act);
-			
+
 			Bounties.AddRange(actToKillBossBounties[BountyData.ActT.A1].Take(1));
 			Bounties.AddRange(actToKillBossBounties[BountyData.ActT.A2].Take(1));
 			Bounties.AddRange(actToKillBossBounties[BountyData.ActT.A3].Take(1));
@@ -120,7 +116,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				.Where(bounty => bounty.BountyData0.Type == BountyData.BountyType.KillUnique)
 				.Where(bounty => !Bounties.Select(b => b.LevelArea).Contains(bounty.BountyData0.LeveAreaSNO0))
 				.OrderBy(_ => FastRandom.Instance.Next())
-				.GroupBy(bounty => bounty.BountyData0.LeveAreaSNO0)//b.QuestSteps.SelectMany(s => s.StepObjectiveSets).SelectMany(s => s.StepObjectives).Single(o => o.ObjectiveType == Mooege.Common.MPQ.FileFormats.QuestStepObjectiveType.KillAny).SNOName1.Id)
+				.GroupBy(bounty => bounty.BountyData0.LeveAreaSNO0)
 				.Select(group => group.First())
 				.Select(bounty =>
 				{
@@ -152,7 +148,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					};
 				})
 				.ToLookup(bounty => bounty.Act);
-			
+
 			Bounties.AddRange(actToKillUniqueBounties[BountyData.ActT.A1].Take(4));
 			Bounties.AddRange(actToKillUniqueBounties[BountyData.ActT.A2].Take(4));
 			Bounties.AddRange(actToKillUniqueBounties[BountyData.ActT.A3].Take(4));
@@ -170,16 +166,12 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				Experience = experience;
 				Gold = gold;
 			}
-			
+
 			public Rewards(float experience, float gold) : this((int) Math.Floor(experience), (int) Math.Floor(gold)) {}
 		}
 
 		private Rewards GetCurrentQuestRewards() =>
 			new Rewards(Quests[Game.CurrentQuest].RewardXp, Quests[Game.CurrentQuest].RewardGold);
-		/// <summary>
-		/// Advances a quest by a step
-		/// </summary>
-		/// <param name="snoQuest">snoID of the quest to advance</param>                               
 		public void Advance()
 		{
 			int oldQuest = Game.CurrentQuest;
@@ -200,7 +192,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			if (Quests[Game.CurrentQuest].Steps[Game.CurrentStep].NextStep != -1)
 			{
 				Logger.QuestInfo(
-					$"{Emoji.Known.RightArrow} Step Advance ".StyleAnsi("deeppink4") + 
+					$"{Emoji.Known.RightArrow} Step Advance ".StyleAnsi("deeppink4") +
 					$"Game #{Game.GameId.StyleAnsi("underline")} " +
 					$"from quest {oldQuest}/" +
 					$"step {oldStep.StyleAnsi("deeppink4")}" +
@@ -214,7 +206,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				{
 					SaveQuestProgress(true);
 					Logger.QuestInfo(
-						$"{Emoji.Known.NextTrackButton} Quest Advance ".StyleAnsi("white") + 
+						$"{Emoji.Known.NextTrackButton} Quest Advance ".StyleAnsi("white") +
 						$"Game #{Game.GameId.StyleAnsi("underline")} " +
 						$"from quest {oldQuest.StyleAnsi("turquoise2")}/" +
 						$"step {oldStep.StyleAnsi("deeppink4")}" +
@@ -222,7 +214,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 						$"step {Game.CurrentStep.StyleAnsi("deeppink4")}");
 					Game.BroadcastPlayers((client, player) =>
 					{
-						if (Game.IsCurrentOpenWorld) return; // open world quest
+						if (Game.IsCurrentOpenWorld) return;
 
 						var rewards = GetCurrentQuestRewards();
 						player.InGameClient.SendMessage(new QuestStepCompleteMessage()
@@ -284,10 +276,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					Logger.WarnException(e, "Advance() exception caught:");
 				}
 
-				//Пока только для одного квеста
-				//	if (this.Game.CurrentQuest != 72221)
-				//		if (this.Game.CurrentStep != -1)
 				Advance();
+				return; // The nested advance already published and saved the new objective.
 			}
 
 			if (!Game.Empty)
@@ -337,7 +327,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					player.InGameClient.SendMessage(new QuestStepCompleteMessage()
 					{
 						QuestStepComplete = QuestStepComplete.CreateBuilder()
-							
+
 							.SetReward(QuestReward.CreateBuilder()
 								.SetGoldGranted(goldReward)
 								.SetXpGranted((ulong)xpReward)
@@ -345,10 +335,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 								)
 							.SetIsQuestComplete(true)
 							.Build()
-						//snoQuest = this.Game.CurrentSideQuest,
-						//isQuestComplete = true,
-						//rewardXp = xpReward,
-						//rewardGold = goldReward
 					}) ;
 					player.UpdateExp(xpReward);
 					player.Inventory.AddGoldAmount(goldReward);
@@ -425,8 +411,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			var quest = Quests[snoQuest];
 			if (stepId == -1)
 				stepId = quest.Steps[-1].NextStep;
-			// Saves made at quest completion can name the terminal step, which Advance
-			// immediately replaces with the next quest's first playable step.
 			if (quest.NextQuest != -1 && quest.Steps.TryGetValue(stepId, out var step) && step.NextStep == -1 &&
 				Quests.TryGetValue(quest.NextQuest, out var nextQuest))
 			{
@@ -434,7 +418,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				stepId = nextQuest.Steps[-1].NextStep;
 			}
 			int cycle = 0;
-			while (!(Game.CurrentQuest == snoQuest && Game.CurrentStep == stepId) && Game.Working) //adjusting completed quests
+			while (!(Game.CurrentQuest == snoQuest && Game.CurrentStep == stepId) && Game.Working)
 			{
 				Advance();
 				cycle++;
@@ -463,7 +447,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Game.QuestTimer = SteppedTickTimer.WaitSecondsStepped(Game, 1f, duration, new Action<int>((q) =>
 			{
 				QuestTimerEstimate -= 1f;
-				
+
 			}),
 			onDone);
 		}
@@ -522,11 +506,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				Advance();
 		}
 
-
-		/// <summary>
-		/// Call this, to trigger quest progress if a certain event has occured
-		/// </summary>
-		/// 
 		public void NotifyQuest(int value, bool complete)
 		{
 			foreach (var player in Game.Players.Values)
@@ -555,9 +534,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				});
 		}
 
-		/// <summary>
-		/// Call this, to trigger quest progress in bonus objectives for certain event occured
-		/// </summary>
 		public void NotifyBonus(int value, bool complete)
 		{
 			foreach (var player in Game.Players.Values)
@@ -576,8 +552,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		static readonly int[] QuestMarkerHashes = Enumerable.Range(0, MaxQuestMarkers)
 			.Select(i => StringHashHelper.HashItemName(i == 0 ? "QuestMarker" : $"QuestMarker{i}")).ToArray();
 
-		/// <summary>Actors in <paramref name="world"/> that the current step's triggers point at:
-		/// actors to use, NPCs to talk to, and portals into a level area the step asks to enter.</summary>
 		IEnumerable<Actor> QuestMarkerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world)
 		{
 			foreach (var (sno, trigger) in Game.QuestProgress.QuestTriggers.ToArray())
@@ -587,7 +561,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					QuestStepObjectiveType.InteractWithActor => world.GetActorsBySNO((ActorSno)sno).Where(a => a.Visible),
 					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
-					// A closed door hides the portal behind it until it opens (the Ancient Waterway grate): mark it anyway.
 					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
 						(p.Visible || world.Actors.Values.Any(a => a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door { isOpened: false } d && d.Hides(p)))),
 					_ => Enumerable.Empty<Actor>()
@@ -613,7 +586,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			PlayerUseFlags = 0
 		};
 
-		/// <summary>Shows <paramref name="player"/> the current step's markers in their world and clears the rest.</summary>
 		public void SetQuestMarkers(Player player)
 		{
 			if (player.World == null || player.InGameClient == null) return;
@@ -718,8 +690,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public void SetQuestsForJoined(Player joinedPlayer)
 		{
-			//this.Game.CurrentQuest;
-			//this.Game.CurrentStep;
 
 			joinedPlayer.InGameClient.SendMessage(new QuestUpdateMessage()
 			{
@@ -733,10 +703,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public bool IsDone(int snoQuest) => Quests.ContainsKey(snoQuest) && Quests[snoQuest].Completed;
 
-		/// <summary>
-		/// Artisans are unlocked for the players present when the campaign reaches their step. A player who joins
-		/// later, or a game started past that step, would otherwise never see them (#69).
-		/// </summary>
 		public void UnlockArtisansForJoined(Player player)
 		{
 			if (!player.BlacksmithUnlocked && HasReached(72221, 35))
@@ -764,7 +730,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		public bool IsInQuestRange(QuestRange range)
 		{
 			if (range.Header.SNOId == 312431) return (Game.CurrentAct == 3000);
-			if (range.Header.SNOId == 214766) return true; 
+			if (range.Header.SNOId == 214766) return true;
 
 			foreach (var rangeEntry in range.Enitys)
 				if (rangeEntry != null && RangeStarted(rangeEntry.Start.SNOQuest, rangeEntry.Start.StepID) &&
@@ -774,10 +740,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			return false;
 		}
 
-		/// <summary>
-		/// Whether the start of a quest range is behind us. No quest means always. Step -1 is the quest's unassigned
-		/// step, so it means the quest has started, not that the range always has.
-		/// </summary>
 		private bool RangeStarted(int questSno, int step)
 		{
 			if (questSno == -1) return true;
@@ -786,22 +748,15 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					? quest.Completed || Game.CurrentQuest == questSno || quest.Steps.Values.Any(s => s.Completed)
 					: HasCompletedStep(quest, step) || IsCurrentStep(questSno, step);
 
-			// Quests holds the current act only: the quests of an earlier act are done, those of a later one unknown.
-			// Adventure Mode (act 3000) has the whole campaign behind it.
 			return step == -1 && (Game.ActOfCampaignQuest(questSno) is not { } act || act < Game.CurrentAct);
 		}
 
-		/// <summary>
-		/// Whether the end of a quest range is behind us. No quest means never. Step -3 is the quest's completion and
-		/// step -1 its unassigned step, which ends when the quest gives its first objective.
-		/// </summary>
 		private bool RangeEnded(int questSno, int step)
 		{
 			if (questSno == -1) return false;
 			if (Quests.TryGetValue(questSno, out var quest))
 				return step switch
 				{
-					// The last quest of an act completes while the hero still stands in that act: its hub stays open.
 					-3 => quest.Completed && quest.NextQuest != -1,
 					-1 => quest.Completed || quest.Steps.TryGetValue(-1, out var unassigned) && unassigned.Completed,
 					_ => HasCompletedStep(quest, step),
@@ -813,7 +768,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		private static bool HasCompletedStep(QuestRegistry.Quest quest, int step) =>
 			quest.Steps.TryGetValue(step, out var questStep) && (quest.Completed || questStep.Completed);
 
-		// Rumford's conversation needs the current step, not only the finished ones.
 		private bool IsCurrentStep(int questSno, int step) => Game.CurrentQuest == questSno && Game.CurrentStep == step &&
 			Quests[questSno].Steps.ContainsKey(step);
 
@@ -849,14 +803,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public void SaveQuestProgress(bool questCompleted)
 		{
-			// Adventure mode runs the open-world quest (312429). Saving it replaced the hero's campaign position, and
-			// Game Settings > Campaign then showed "!!Missing!! - 312430" instead of the hero's campaign quest.
 			if (Game.CurrentActEnum == ActEnum.OpenWorld) return;
 			int act = CurrentAct, quest = Game.CurrentQuest, step = Game.CurrentStep;
 			var completedSteps = Quests[quest].Steps.Where(s => s.Value.Completed).Select(s => s.Key).ToHashSet();
-			// A finished quest is saved at its last step until the next quest saves its own first step. Leaving in
-			// between left the hero menu reading every quest as done and offering Act V (#133): name the next quest
-			// of this act instead (Quests holds only the current act, so a quest that changes act keeps the old save).
 			int savedQuest = quest, savedStep = step;
 			if (questCompleted && Quests[quest].NextQuest != -1 && Quests.ContainsKey(Quests[quest].NextQuest))
 			{
@@ -879,7 +828,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				{
 					lock (dbToon)
 					{
-						// A save queued before Reset Quests must not recreate old history.
 						if (dbToon.CampaignResetCount != campaignResetCount) return;
 
 						session.Update(dbToon);
@@ -920,21 +868,21 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		public List<int> LevelAreaChecks { get; set; }
 		public bool Finished = false;
 
-		public static Dictionary<int, int> LevelAreaOverrides = new() //first is in-game, second is in-data
+		public static Dictionary<int, int> LevelAreaOverrides = new()
 		{
-			{338602, 377700}, //battlefields of eterntity
-			{271234, 370512}, //x1 fortress lv1
-			{360494, 366169}, //x1 fortress lv2
-			{261758, 368269}, //westm commons
-			{93632, 344169}, //southern highlands (bridge)
-			{19940, 344169}, //southern highlands
-			{19941, 344170}, //northern highlands
-			{1199, 344170}, //leoric's hunting grounds
-			{19943, 344170}, //leoric's manor courtyard
-			{83264, 154588}, //defiled crypt
-			{19835, 368276}, //road to Alcarnus
-			{19825, 368276}, //Alcarnus
-			{175330, 53834}, //ancient path
+			{338602, 377700},
+			{271234, 370512},
+			{360494, 366169},
+			{261758, 368269},
+			{93632, 344169},
+			{19940, 344169},
+			{19941, 344170},
+			{1199, 344170},
+			{19943, 344170},
+			{83264, 154588},
+			{19835, 368276},
+			{19825, 368276},
+			{175330, 53834},
 		};
 		public void CheckKillMonster(int levelArea)
 		{
@@ -959,8 +907,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		}
 		public void CheckKill(int snoId, int levelArea, WorldSno world)
 		{
-			//435868
-			//220789
 
 			if (Finished) return;
 			if (Type == BountyData.BountyType.KillBoss && Target == snoId)
@@ -976,7 +922,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					int monsterCount = 0;
 					foreach (var scene in QuestManager.Game.GetWorld(world).Scenes.Values)
 						if (!scene.SceneSNO.Name.ToLower().Contains("filler"))
-							// the kill can be in an override level area, in a world without the bounty's own level area
 							if (scene.Specification.SNOLevelAreas[0] == LevelArea || scene.Specification.SNOLevelAreas[0] == levelArea)
 							{
 								scenes.Add(scene);
@@ -984,7 +929,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 									if (act is Monster)
 										monsterCount++;
 							}
-
 
 					player.InGameClient.SendMessage(new QuestCounterMessage()
 					{
@@ -1002,7 +946,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 						{
 							GameServer.Core.Types.Math.Vector3D scenePoint = scenes.PickRandom().Position;
 							GameServer.Core.Types.Math.Vector3D point = null;
-							// bounded so a scene without walkable ground can't hang the game loop
 							for (var attempt = 0; attempt < 50 && point == null; attempt++)
 							{
 								var candidate = new GameServer.Core.Types.Math.Vector3D(scenePoint.X + RandomHelper.Next(0, 240), scenePoint.Y + RandomHelper.Next(0, 240), scenePoint.Z);
@@ -1013,7 +956,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 								QuestManager.Game.GetWorld(world).SpawnMonster((ActorSno)spawns.Melee.PickRandom(), point);
 							monsterCount++;
 						}
-					} // Need additional monster spawn, there are few of them
+					}
 				}
 				if (Target == snoId)
 				{
@@ -1109,9 +1052,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 							.Build()
 							).Build()
 				});
-				// The bounty criteria counts every bounty, so it skips Player.GrantCriteria, which reports a criteria once a game (#23).
 				GameServer.ClientSystem.GameServer.GSBackend.GrantCriteria(player.Toon.GameAccount.PersistentID, 3367569);
-				// Increase for the completion of the assignment.
 				player.UpdateExp((int)xpReward);
 				player.Inventory.AddGoldAmount((int)goldReward);
 				player.Toon.TotalBounties++;
@@ -1123,19 +1064,19 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				switch (Act)
 				{
 					case BountyData.ActT.A1:
-						QuestManager.LaunchSideQuest(356988, true); //x1_AdventureMode_BountyTurnin_A1
+						QuestManager.LaunchSideQuest(356988, true);
 						break;
 					case BountyData.ActT.A2:
-						QuestManager.LaunchSideQuest(356994, true); //x1_AdventureMode_BountyTurnin_A2
+						QuestManager.LaunchSideQuest(356994, true);
 						break;
 					case BountyData.ActT.A3:
-						QuestManager.LaunchSideQuest(356996, true); //x1_AdventureMode_BountyTurnin_A3
+						QuestManager.LaunchSideQuest(356996, true);
 						break;
 					case BountyData.ActT.A4:
-						QuestManager.LaunchSideQuest(356999, true); //x1_AdventureMode_BountyTurnin_A4
+						QuestManager.LaunchSideQuest(356999, true);
 						break;
 					case BountyData.ActT.A5:
-						QuestManager.LaunchSideQuest(357001, true); //x1_AdventureMode_BountyTurnin_A5
+						QuestManager.LaunchSideQuest(357001, true);
 						break;
 				}
 			}

@@ -52,10 +52,6 @@ namespace DiIiS_NA.GameServer.CommandManager
 			}
 		}
 
-		/// <summary>
-		/// Parses a given line from console as a command if any.
-		/// </summary>
-		/// <param name="line">The line to be parsed.</param>
 		public static void Parse(string line)
 		{
 			string output = string.Empty;
@@ -87,13 +83,6 @@ namespace DiIiS_NA.GameServer.CommandManager
 			Logger.Success(output != string.Empty ? "\n-----------------------------------------------------\n" + output + "\n-----------------------------------------------------\n" : "Command executed successfully.");
 		}
 
-
-		/// <summary>
-		/// Tries to parse given line as a server command.
-		/// </summary>
-		/// <param name="line">The line to be parsed.</param>
-		/// <param name="invokerClient">The invoker client if any.</param>
-		/// <returns><see cref="bool"/></returns>
 		public static bool TryParse(string line, BattleClient invokerClient)
 		{
 			string output = string.Empty;
@@ -118,7 +107,7 @@ namespace DiIiS_NA.GameServer.CommandManager
 #else
 				output = $"Unknown command.";
 #endif
-				
+
 			if (string.IsNullOrEmpty(output))
 				return true;
 
@@ -142,13 +131,13 @@ namespace DiIiS_NA.GameServer.CommandManager
 			if (line == string.Empty)
 				return false;
 
-			if (line[0] != CommandsConfig.Instance.CommandPrefix) // if line does not start with command-prefix
+			if (line[0] != CommandsConfig.Instance.CommandPrefix)
 				return false;
 
-			line = line[1..]; // advance to actual command.
-			command = line.Split(' ')[0].ToLower(); // get command
+			line = line[1..];
+			command = line.Split(' ')[0].ToLower();
 			parameters = String.Empty;
-			if (line.Contains(' ')) parameters = line[(line.IndexOf(' ') + 1)..].Trim(); // get parameters if any.
+			if (line.Contains(' ')) parameters = line[(line.IndexOf(' ') + 1)..].Trim();
 
 			return true;
 		}
@@ -159,10 +148,10 @@ namespace DiIiS_NA.GameServer.CommandManager
 			public override string Fallback(string[] parameters = null, BattleClient invokerClient = null)
 			{
 				var output = "Available commands:\n";
-				output = 
-					invokerClient != null 
+				output =
+					invokerClient != null
 						? CommandGroups.Where(pair => pair.Key.MinUserLevel > invokerClient?.Account.UserLevel)
-							.Aggregate(output, (current, pair) => current + ($"{CommandsConfig.Instance.CommandPrefix}{pair.Key.Name}: {pair.Key.Help}\n\n")) 
+							.Aggregate(output, (current, pair) => current + ($"{CommandsConfig.Instance.CommandPrefix}{pair.Key.Name}: {pair.Key.Help}\n\n"))
 						: CommandGroups
 							.Where(s=>!s.Key.InGameOnly)
 							.Aggregate(output, (current, pair) => current + (($"$[underline green]${CommandsConfig.Instance.CommandPrefix}{pair.Key.Name}$[/]$: $[white]${pair.Key.Help}$[/]$\n")));

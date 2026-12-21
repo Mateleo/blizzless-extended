@@ -16,7 +16,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 {
 	public class StayAggressiveNPCBrain : Brain
 	{
-		// list of power SNOs that are defined for the monster
 		public List<int> PresetPowers { get; private set; }
 		private Actor _target { get; set; }
 		private TickTimer _powerDelay;
@@ -25,7 +24,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			: base(body)
 		{
 			PresetPowers = new List<int>();
-
 
 			if (body.ActorData.MonsterSNO > 0)
 			{
@@ -42,10 +40,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 		public override void Think(int tickCounter)
 		{
-			// this needed? /mdz
-			//if (this.Body is NPC) return;
 
-			// check if in disabled state, if so cancel any action then do nothing
 			if (Body.Attributes[GameAttributes.Frozen] ||
 				Body.Attributes[GameAttributes.Stunned] ||
 				Body.Attributes[GameAttributes.Blind] ||
@@ -63,10 +58,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				return;
 			}
 
-			// select and start executing a power if no active action
 			if (CurrentAction == null)
 			{
-				// do a little delay so groups of monsters don't all execute at once
 				if (_powerDelay == null)
 					_powerDelay = new SecondsTickTimer(Body.World.Game, 1f);
 
@@ -76,8 +69,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					if (monsters.Count != 0)
 					{
 						_target = monsters[0];
-						//System.Console.Out.WriteLine("Enemy in range, use powers");
-						//This will only attack when you and your minions are not moving..TODO: FIX.
 						int powerToUse = PickPowerToUse();
 						if (powerToUse > 0)
 						{
@@ -111,7 +102,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 		protected virtual int PickPowerToUse()
 		{
-			// randomly used an implemented power
 			var implementedPowers = PresetPowers.Where(PowerLoader.HasImplementationForPowerSNO);
 			return implementedPowers.TryPickRandom(out var randomPower)
 				? randomPower

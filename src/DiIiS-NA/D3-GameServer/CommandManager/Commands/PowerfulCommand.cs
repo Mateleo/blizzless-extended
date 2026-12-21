@@ -20,8 +20,6 @@ public class PowerfulCommand : CommandGroup
             return "You are no longer powerful.";
         }
 
-        // Huge but finite: float.MaxValue overflowed to infinity in the damage scripts, and infinity minus infinity
-        // made the hero's damage NaN (the sheet read "NaN" and monsters never died).
         const float huge = 1e12f;
         player.Attributes.FixedMap.Add(FixedAttribute.Powerful, (attributes) =>
         {
@@ -30,7 +28,7 @@ public class PowerfulCommand : CommandGroup
             attributes[GameAttributes.Damage_Weapon_Delta, 0] = huge;
             attributes[GameAttributes.Damage_Weapon_Min, 0] = huge;
         });
-        
+
         player.Attributes.BroadcastChangedIfRevealed();
         return "You are now powerful.";
     }

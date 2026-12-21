@@ -1,16 +1,42 @@
 name: Release
 
-# Push a tag such as v1.0.0 to build the Linux and Windows servers and publish a GitHub release.
+# Push a tag such as v1.0.0 to verify, build Linux/Windows servers, and publish a GitHub release.
+# Pre-release tags (e.g. v2.0.0-rc.1) publish as pre-releases; stable tags must be reachable from main.
 # The release notes are the tag's "# Patch X.Y.Z" section of CHANGELOG.md.
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  verify:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+      - name: Verify stable tag is on main
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ "$version" != *-* ]]; then
+            git fetch --no-tags origin main
+            if ! git merge-base --is-ancestor HEAD origin/main; then
+              echo "::error::Stable tag $GITHUB_REF_NAME must point to a commit on main (use a pre-release tag like v2.0.0-rc.1 for dev)."
+              exit 1
+            fi
+          fi
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Run CI checks before releasing
+        run: tools/check.sh ci
+
   build:
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +78,8 @@ jobs:
 
   release:
     needs: build
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -59,18 +87,32 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Generate SHA-256 checksums
+        run: |
+          (cd dist && sha256sum *.tar.gz *.zip > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          awk -v h="# Patch $version" '
-            index($0, h) == 1 { on = 1; next }
-            on && /^# Patch / { exit }
-            on && $0 != "---" { print }' CHANGELOG.md > notes.md
+          extract_notes() {
+            awk -v h="# Patch $1" '
+              index($0, h) == 1 { on = 1; next }
+              on && /^# Patch / { exit }
+              on && $0 != "---" { print }' CHANGELOG.md
+          }
+          extract_notes "$version" > notes.md
+          prerelease_args=()
+          if [[ "$version" == *-* ]]; then
+            prerelease_args=(--prerelease)
+            if [ ! -s notes.md ]; then
+              extract_notes "${version%%-*}" > notes.md
+            fi
+          fi
           [ -s notes.md ] || { echo "no '# Patch $version' section in CHANGELOG.md"; exit 1; }
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "Blizzless Extended $version" --notes-file notes.md
+            gh release create "$GITHUB_REF_NAME" dist/* --title "Blizzless Extended $version" --notes-file notes.md "${prerelease_args[@]}"
           fi

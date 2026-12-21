@@ -10,7 +10,6 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
 	[HandledSNO(
-		//364601, 368169 - not found, possible values below
 		ActorSno._p4_bountygrounds_cursedshrine,
 		ActorSno._p4_bountygrounds_cursedshrine_a5
 	)]
@@ -57,28 +56,28 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			var type = DiIiS_NA.Core.Helpers.Math.FastRandom.Instance.Next(0, 4);
 			switch (type)
 			{
-				case 0: //blessed
+				case 0:
 					foreach (var plr in GetPlayersInRange(100f))
 					{
 						World.BuffManager.AddBuff(this, plr, new PowerSystem.Implementations.ShrineBlessedBuff(TickTimer.WaitSeconds(World.Game, 120.0f)));
 						plr.GrantCriteria(74987243307423);
 					}
 					break;
-				case 1: //enlightened
+				case 1:
 					foreach (var plr in GetPlayersInRange(100f))
 					{
 						World.BuffManager.AddBuff(this, plr, new PowerSystem.Implementations.ShrineEnlightenedBuff(TickTimer.WaitSeconds(World.Game, 120.0f)));
 						plr.GrantCriteria(74987243307424);
 					}
 					break;
-				case 2: //fortune
+				case 2:
 					foreach (var plr in GetPlayersInRange(100f))
 					{
 						World.BuffManager.AddBuff(this, plr, new PowerSystem.Implementations.ShrineFortuneBuff(TickTimer.WaitSeconds(World.Game, 120.0f)));
 						plr.GrantCriteria(74987243307425);
 					}
 					break;
-				case 3: //frenzied
+				case 3:
 					foreach (var plr in GetPlayersInRange(100f))
 					{
 						World.BuffManager.AddBuff(this, plr, new PowerSystem.Implementations.ShrineFrenziedBuff(TickTimer.WaitSeconds(World.Game, 120.0f)));
@@ -93,7 +92,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					break;
 			}
 			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
-			//this.Attributes[GameAttribute.Gizmo_Operator_ACDID] = unchecked((int)player.DynamicID);
 			Attributes[GameAttributes.Gizmo_State] = 1;
 			Attributes.BroadcastChangedIfRevealed();
 

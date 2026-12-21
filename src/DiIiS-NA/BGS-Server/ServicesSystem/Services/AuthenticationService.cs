@@ -9,7 +9,6 @@ using DiIiS_NA.LoginServer.Base;
 using DiIiS_NA.LoginServer.Battle;
 using Google.ProtocolBuffers;
 
-
 namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 {
     [Service(serviceID: 0x1, serviceHash: 233634817)]
@@ -19,7 +18,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public static int CounterLogged = 0;
         public static bool switcher = false;
-
 
         public override void GenerateSSOToken(IRpcController controller, GenerateSSOTokenRequest request, Action<GenerateSSOTokenResponse> done)
         {
@@ -37,21 +35,8 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void Logon(IRpcController controller, LogonRequest request, Action<NoData> done)
         {
-            //Error 28 - There is an update for Diablo III, the client is closing.
-            //Error 33 - Maintenance
-            //Error 35 - Battle.net service - Disabled
-            //Error 36 - Failed to load authentication module
-            //Error 37 - Authentication service is receiving too many requests.
-            //Error 38 - To play you need to get a BattleTag
-            //Error 42 - You are connecting to the wrong server (Wrong sequence of actions)
-            //Error 43 - You blocked your account from your mobile phone.
-            //Error 44 - Unable to perform this action. The account is deprived of the function of voice communication.
-            //Error 50 - Prepaid time for the account has expired.
-            //Error 51 - Subscription for this account has expired.
-            //Error 52 - This account has been blocked due to numerous violations of the terms of use of the Battle.net service
-            //Error 53: Action of this account has been suspended due to violations of the terms of use of the Batle.net service
 
-            int VersionRetail = 81850; //74291 - 2.7.0, 76761 - 2.7.1, 79575 - 2.7.2;
+            int VersionRetail = 81850;
             int VersionPTR = 79151;
             string version = "";
             int a = request.ApplicationVersion;
@@ -81,9 +66,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             if (request.Program.ToLower() == "d3")
                 if (request.ApplicationVersion != VersionRetail & request.ApplicationVersion != VersionPTR)
                 {
-                    //Logger.Error("Connecting the wrong client version!");
                     var ercomplete = LogonResult.CreateBuilder().SetErrorCode(28);
-                    //((HandlerController)controller).Client.MakeRPC((lid) => AuthenticationListener.CreateStub(((HandlerController)controller).Client).OnLogonComplete(controller, ercomplete.Build(), callback => { }));
                 }
             switch (request.Locale)
             {
@@ -108,9 +91,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var complete = LogonResult.CreateBuilder();
             switch (request.Program.ToLower())
             {
-                //case "app":
                 case "d3":
-                    //if (!request.HasCachedWebCredentials)
                     {
                         #region Authentication procedure through WEB
                         if (request.HasCachedWebCredentials)
@@ -158,32 +139,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         {
             done(NoData.CreateBuilder().Build());
             #region Authentication complete
-            // if (request.WebCredentials.ToStringUtf8().ToLower().Contains("eu-"))
-            // {
-            //     ((HandlerController)controller).Client.Account = AccountManager.GetAccountByPersistentID(1);
-            //
-            //     var comple = LogonResult.CreateBuilder()
-            //    .SetAccountId(((HandlerController)controller).Client.Account.BnetEntityId)
-            //    .SetEmail("TEST@MAIL.DU")
-            //    .SetBattleTag("Test#0000")
-            //    .SetSessionKey(ByteString.CopyFrom("7CB18EDA470F96A4DD70C70B9307CBBA2A4131043075648D8B2F55EE0E383132025D3CC3BA43406DC0740D776B1E5C366BD1123D16E6D6759075B475C28C4022".ToByteArray()))
-            //    .AddAvailableRegion(1)
-            //    .AddAvailableRegion(2)
-            //    .AddAvailableRegion(3)
-            //    .SetConnectedRegion(1)
-            //    .SetGeoipCountry("RU")
-            //    .SetRestrictedMode(false)
-            //    .SetErrorCode(0);
-            //     comple.AddGameAccountId(((HandlerController)controller).Client.Account.GameAccount.BnetEntityId);
-            //     ((HandlerController)controller).Client.Account.GameAccount.LoggedInClient = ((HandlerController)controller).Client;
-            //     ((HandlerController)controller).Client.MakeRPC((lid) => AuthenticationListener.CreateStub(((HandlerController)controller).Client).OnLogonComplete(controller, comple.Build(), callback => { }));
-            //     ((HandlerController)controller).Client.Account.GameAccount.ProgramField.Value = "FEN";
-            //     PlayerManager.PlayerConnected(((HandlerController)controller).Client);
-            //     var ga1selected = GameAccountSelectedRequest.CreateBuilder().SetResult(0).SetGameAccountId(((HandlerController)controller).Client.Account.GameAccount.BnetEntityId);
-            //     ((HandlerController)controller).Client.MakeRPC((lid) =>
-            //         AuthenticationListener.CreateStub(((HandlerController)controller).Client).OnGameAccountSelected(new HandlerController() { ListenerId = lid }, ga1selected.Build(), callback => { }));
-            //     return;
-            // }
 
             ((HandlerController)controller).Client.Account = AccountManager.GetAccountBySaltTicket(request.WebCredentials.ToStringUtf8());
 
@@ -191,8 +146,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             {
                 var complete = LogonResult.CreateBuilder().SetErrorCode(2);
                 ((HandlerController)controller).Client.MakeRpc((lid) => AuthenticationListener.CreateStub(((HandlerController)controller).Client).OnLogonComplete(controller, complete.Build(), callback => { }));
-                ((HandlerController)controller).Client.SocketConnection.CloseAsync();
-                ((HandlerController)controller).Client.Connect.CloseAsync();
+                ((HandlerController)controller).Client.Transport?.CloseAsync();
             }
             else
             {
@@ -207,7 +161,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     .SetGeoipCountry("RU")
                     .SetRestrictedMode(false)
                     .SetErrorCode(0)
-                    .AddGameAccountId(((HandlerController)controller).Client.Account.GameAccount.BnetEntityId); //D3
+                    .AddGameAccountId(((HandlerController)controller).Client.Account.GameAccount.BnetEntityId);
                 ((HandlerController)controller).Client.Account.GameAccount.LoggedInClient = ((HandlerController)controller).Client;
                 ((HandlerController)controller).Client.MakeRpc((lid) => AuthenticationListener.CreateStub(((HandlerController)controller).Client).OnLogonComplete(controller, complete.Build(), callback => { }));
 

@@ -11,7 +11,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
 
         , Opcodes.TimedEventFinishedMessage
         , Opcodes.TimedEventResetMessage
-        //, Opcodes.SNODataMessage4
         , Opcodes.GameEndRequestMessageg
         , Opcodes.ActTransitionRequestMessagge
         , Opcodes.ChallengeStartMessage
@@ -22,7 +21,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
     })]
     public class SNODataMessage : GameMessage
     {
-        public int /* sno */ Field0;
+        public int  Field0;
         public SNODataMessage(Opcodes opcode) : base(opcode) { }
         public override void Parse(GameBitBuffer buffer)
         {
@@ -44,7 +43,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

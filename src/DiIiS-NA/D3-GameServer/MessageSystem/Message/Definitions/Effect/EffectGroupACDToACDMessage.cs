@@ -9,9 +9,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect
     [Message(Opcodes.EffectGroupACDToACDMessage)]
     public class EffectGroupACDToACDMessage : GameMessage
     {
-        public int? /* sno */ EffectSNOId; // the effect to play
-        public uint ActorID; // where the effect starts
-        public uint TargetID; // where the effect will travel to
+        public int?  EffectSNOId;
+        public uint ActorID;
+        public uint TargetID;
 
         public EffectGroupACDToACDMessage() : base(Opcodes.EffectGroupACDToACDMessage) { }
 

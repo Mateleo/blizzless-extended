@@ -11,7 +11,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	public class Gharbad : InteractiveNPC
 	{
 		protected override bool? AlwaysInteractive => true;
-		protected override int ConversationIconFor(Player player, int icon) => 3; // "?"
+		protected override int ConversationIconFor(Player player, int icon) => 3;
 
 		public Gharbad(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)

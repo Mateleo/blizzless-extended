@@ -58,7 +58,6 @@ public class AccountCommands : CommandGroup
 
         var account = AccountManager.CreateAccount(email, password, battleTagName, userLevel);
         var gameAccount = GameAccountManager.CreateGameAccount(account);
-        //account.DBAccount.DBGameAccounts.Add(gameAccount.DBGameAccount);
         return
             $"Created new account {account.Email} [user-level: {account.UserLevel}] Full BattleTag: {account.BattleTag}.";
     }

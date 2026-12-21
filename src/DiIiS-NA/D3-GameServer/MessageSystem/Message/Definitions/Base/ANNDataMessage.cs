@@ -3,12 +3,11 @@
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
 {
     [Message(new[] {
-          Opcodes.OpenArtisanWindowMessage,   //Opcodes.OpenTradeWindow,
-        //Opcodes.RequestBuyItemMessage,  Opcodes.RequestSellItemMessage,
+          Opcodes.OpenArtisanWindowMessage,
         Opcodes.TrickleRemove
-        , Opcodes.InventoryStackNotifyMessage,  Opcodes.InventoryStackDecreaseNotifyMessage//,  Opcodes.ANNDataMessage10
+        , Opcodes.InventoryStackNotifyMessage,  Opcodes.InventoryStackDecreaseNotifyMessage
         , Opcodes.InventoryDyeNotifyMessage, Opcodes.InventorySwapToBody, Opcodes.TryPortraitDropMessage
-        , Opcodes.PlayIdleAnimationMessage, Opcodes.OpenWaypointSelectionWindowMessage, Opcodes.NPCTalkRequestMessage, Opcodes.NPCVendorRequestMessage//, Opcodes.ANNDataMessage20
+        , Opcodes.PlayIdleAnimationMessage, Opcodes.OpenWaypointSelectionWindowMessage, Opcodes.NPCTalkRequestMessage, Opcodes.NPCVendorRequestMessage
         , Opcodes.InventoryCreateMessage, Opcodes.ShrineActivatedMessage, Opcodes.ActivatePoolOfReflectionMessage, Opcodes.ResetDeathFadeTimeMessage, Opcodes.RemoveFromSphereList
         , Opcodes.CancelACDTargetMessage, Opcodes.ResetACDEffectsMessage, Opcodes.ObjectiveFinderActivated, Opcodes.RequestDebugActorTooltipMessage, Opcodes.RiftStartEncounterMessage
         , Opcodes.ReforgeMessage, Opcodes.ReforgeResultsMessage, Opcodes.ClientChooseEnchantAffix , Opcodes.RepairMessage, Opcodes.MysteyItemResultsMessage
@@ -17,7 +16,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     })]
     public class ANNDataMessage : GameMessage
     {
-        public uint ActorID; // Actor's DynamicID
+        public uint ActorID;
 
         public ANNDataMessage(Opcodes id) : base(id) { }
 

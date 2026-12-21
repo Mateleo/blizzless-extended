@@ -14,9 +14,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game
 
         public OpenGameToPublicMessage() : base(Opcodes.OpenGameToPublicMessage) { }
 
-        /// <summary>
-        /// The server's reply to the request, so a running game can be opened to matchmaking.
-        /// </summary>
         public OpenGameToPublicMessage(Opcodes opcode) : base(opcode) { }
 
         public override void Parse(GameBitBuffer buffer)
@@ -37,7 +34,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game
             b.AppendLine("OpenGameToPublicMessage:");
             b.Append(' ', pad++);
             b.AppendLine("{");
-            //b.Append(' ', pad); b.AppendLine("Field0: 0x" + Field0.ToString("X8") + " (" + Field0 + ")");
             b.Append(' ', --pad);
             b.AppendLine("}");
         }

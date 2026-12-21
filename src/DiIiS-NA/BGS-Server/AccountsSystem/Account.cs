@@ -13,14 +13,12 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 {
 	public class Account : PersistentRPCObject
 	{
-		private DBAccount _dbAccount = null; //may be cached forever, as only MooNetServer changes it
+		private DBAccount _dbAccount = null;
 		public DBAccount DBAccount
 		{
 			get => _dbAccount;
 			set => _dbAccount = value;
 		}
-
-		//public D3.PartyMessage.ScreenStatus ScreenStatus { get; set; }
 
 		public ByteStringPresenceField<D3.OnlineService.EntityId> LastPlayedGameAccountIdField
 		{
@@ -48,7 +46,6 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		}
 
 		public StringPresenceField RealIDTagField => new(FieldKeyHelper.Program.BNet, FieldKeyHelper.OriginatingClass.Account, 1, 0, string.Format(""));
-
 
 		public BoolPresenceField AccountOnlineField
 		{
@@ -107,11 +104,9 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 
 		}
 
-
 		public bool IsOnline
 		{
 			get =>
-				//check if gameAccount is online
 				GameAccount.IsOnline;
 			set => GameAccount.IsOnline = value;
 		}
@@ -130,7 +125,7 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 				DBAccount.SaltedTicket = value;
 				DBSessions.SessionUpdate(DBAccount);
 			}
-		} 
+		}
 		public byte[] Salt
 		{
 			get => DBAccount.Salt.ToArray();
@@ -139,8 +134,8 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 				DBAccount.Salt = value;
 				DBSessions.SessionUpdate(DBAccount);
 			}
-		}  // s- User's salt.
-		public byte[] FullSalt => DBAccount.Salt.ToArray(); // s- User's salt.
+		}
+		public byte[] FullSalt => DBAccount.Salt.ToArray();
 
 		public byte[] PasswordVerifier
 		{
@@ -174,10 +169,9 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			{
 				var bTag = DBAccount.BattleTagName;
 
-				//((HandlerController) controller).Client.Account.GameAccount.ProgramField.Value
 				if(GameAccount.ProgramField.Value == "APP")
 					return bTag;
-				
+
 				if (GameAccount.ProgramField.Value == "D3")
 				{
 					return DBAccount.UserLevel switch
@@ -188,10 +182,9 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 						_ => " {icon:bnet} " + bTag
 					};
 				}
-				
+
 				return bTag;
-				//return (staff ? " {icon:bnet} " : (premium ? " {icon:gold} " : "")) + dbAcc.BattleTagName;
-			}  //{c_blue}{/c}
+			}
 			private set
 			{
 				DBAccount.BattleTagName = value;
@@ -199,12 +192,6 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			}
 		}
 
-		/// <summary>
-		/// Markup-free BattleTag identifier (<c>Name#1234</c>).
-		/// Use this for any protobuf field the client treats as an identifier (logon, account info,
-		/// presence, friend lists). <see cref="BattleTag"/> and <see cref="BattleTagName"/> keep the
-		/// icon/colour markup and belong in display text only (chat, invitations, logs).
-		/// </summary>
 		public string BattleTagRaw => DBAccount.BattleTagName + "#" + HashCode.ToString("D4");
 
 		public string BattleTag
@@ -230,7 +217,7 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 				DBAccount.UserLevel = value;
 				DBSessions.SessionUpdate(DBAccount);
 			}
-		} // user level for account.
+		}
 
 		public long MuteTime = 0;
 		public int GiftsSent = 0;
@@ -271,7 +258,6 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			LastOnline = dbAccount.LastOnline;
 			SetFields();
 		}
-
 
 		private void SetFields()
 		{
@@ -321,21 +307,21 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 					break;
 				case FieldKeyHelper.Program.BNet:
 					returnField.SetValue((field.Value));
-					if (field.Key.Group == 1 && field.Key.Field == 2) // Account's broadcast message
+					if (field.Key.Group == 1 && field.Key.Field == 2)
 					{
 						Logger.Trace("{0} set broadcast message to {1}.", this, field.Value.StringValue);
 						BroadcastMessage = field.Value.StringValue;
 					}
-					else if (field.Key.Group == 1 && field.Key.Field == 7) // Account's AFK status
+					else if (field.Key.Group == 1 && field.Key.Field == 7)
 					{
 						Logger.Trace("{0} set AFK to {1}.", this, field.Value.IntValue);
 					}
-					else if (field.Key.Group == 1 && field.Key.Field == 11) // Account is busy (bool)
+					else if (field.Key.Group == 1 && field.Key.Field == 11)
 					{
 						Logger.Trace("{0} set AwayStatus to {1}.", this, field.Value.BoolValue);
-						
+
 					}
-					else if (field.Key.Group == 1 && field.Key.Field == 12) // Account is busy (bool)
+					else if (field.Key.Group == 1 && field.Key.Field == 12)
 					{
 						Logger.Trace("{0} set AwayStatus to {1}.", this, field.Value.BoolValue);
 					}
@@ -345,23 +331,11 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 					}
 					break;
 			}
-			//We only update subscribers on fields that actually change values.
 			return returnField;
 		}
 
 		private void DoClear(Field field)
 		{
-			/*switch ((FieldKeyHelper.Program)field.Key.Program)
-			{
-				case FieldKeyHelper.Program.D3:
-					Logger.Warn("Account: Unknown clear-field: {0}, {1}, {2}", field.Key.Program, field.Key.Group,
-								field.Key.Field);
-					break;
-				case FieldKeyHelper.Program.BNet:
-					Logger.Warn("Account: Unknown clear-field: {0}, {1}, {2}", field.Key.Program, field.Key.Group,
-								field.Key.Field);
-					break;
-			}*/
 		}
 
 		public Field QueryField(FieldKey queryKey)
@@ -371,14 +345,14 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			switch ((FieldKeyHelper.Program)queryKey.Program)
 			{
 				case FieldKeyHelper.Program.D3:
-					if (queryKey.Group == 1 && queryKey.Field == 1) // Account's last selected toon.
+					if (queryKey.Group == 1 && queryKey.Field == 1)
 					{
-						if (IsOnline) // check if the account is online actually.
+						if (IsOnline)
 							field.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(GameAccount.LastPlayedHeroId.ToByteString()).Build());
 					}
-					else if (queryKey.Group == 1 && queryKey.Field == 2) // Account's last selected Game Account
+					else if (queryKey.Group == 1 && queryKey.Field == 2)
 					{
-						if (IsOnline) // check if the account is online actually.
+						if (IsOnline)
 							field.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(LastSelectedGameAccount.ToByteString()).Build());
 					}
 					else
@@ -388,11 +362,11 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 					}
 					break;
 				case FieldKeyHelper.Program.BNet:
-					if (queryKey.Group == 1 && queryKey.Field == 4) // Account's battleTag
+					if (queryKey.Group == 1 && queryKey.Field == 4)
 					{
 						field.SetValue(bgs.protocol.Variant.CreateBuilder().SetStringValue(BattleTag).Build());
 					}
-					else if (queryKey.Group == 1 && queryKey.Field == 2) // Account's broadcast message
+					else if (queryKey.Group == 1 && queryKey.Field == 2)
 					{
 						field.SetValue(bgs.protocol.Variant.CreateBuilder().SetStringValue(BroadcastMessage).Build());
 					}
@@ -403,7 +377,6 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 					}
 					break;
 			}
-
 
 			return field.HasValue ? field.Build() : null;
 		}
@@ -417,26 +390,10 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			UpdateSubscribers(Subscribers, operations);
 		}
 
-		//account class generated
-		//D3, Account,1,0 -> D3.OnlineService.EntityId: Last Played Hero
-		//D3, Account,2,0 -> LastSelectedGameAccount
-		//Bnet, Account,1,0 -> RealId Name
-		//Bnet, Account,3,index -> GameAccount EntityIds
-		//Bnet, Account,4,0 -> BattleTag
-
 		public override List<FieldOperation> GetSubscriptionNotifications()
 		{
-			//TODO: Create delegate-move this out	
-			/*this.GameAccountListField.Value.Clear();
-			foreach (var pair in this.GameAccounts)
-			{
-				this.GameAccountListField.Value.Add(pair.BnetEntityId);
-			}*/
-
 
 			var operationList = new List<FieldOperation>();
-			//if (this.LastSelectedHero != AccountHasNoToons)
-			//operationList.Add(this.LastPlayedHeroIdField.GetFieldOperation());
 			if (!Equals(LastSelectedGameAccount, AccountHasNoToons))
 			{
 				operationList.Add(LastPlayedToonIdField.GetFieldOperation());
@@ -452,18 +409,13 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			return operationList;
 		}
 
-
-
 		#endregion
-		
+
 		public override string ToString()
 		{
 			return $"{{ Account: {Email} [lowId: {BnetEntityId.Low}] }}";
 		}
 
-		/// <summary>
-		/// User-levels.
-		/// </summary>
 		public enum UserLevels : byte
 		{
 			User,

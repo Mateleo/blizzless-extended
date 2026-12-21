@@ -13,7 +13,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		public Spore(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			(Brain as MonsterBrain).AddPresetPower(30525);//SporeCloud.pow
+			(Brain as MonsterBrain).AddPresetPower(30525);
 		}
 	}
 	#endregion
@@ -115,7 +115,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 	}
     #endregion
     #region SandsShark
-    [HandledSNO(ActorSno._sandshark_a)] //SandShark_A
+    [HandledSNO(ActorSno._sandshark_a)]
 	public class Shark : Monster
 	{
 		public Shark(World world, ActorSno sno, TagMap tags)
@@ -175,8 +175,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		public BodyPile(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			//(Brain as MonsterBrain).PresetPowers.Clear();
-			//(Brain as MonsterBrain).AddPresetPower(117580);
 			Field2 = 0x8;
 			CollFlags = 0;
 			WalkSpeed = 0;
@@ -207,7 +205,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 			WalkSpeed = 0.2f;
 		}
 	}
-	//273417
 	[HandledSNO(
 		ActorSno._x1_deathmaiden_a,
 		ActorSno._x1_deathmaiden_unique_a,
@@ -223,7 +220,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 			WalkSpeed = 0.3f;
 		}
 	}
-	//282789
 	[HandledSNO(
 		ActorSno._x1_skeletonarcher_westmarch_a,
 		ActorSno._x1_skeletonarcher_westmarch_unique_a,
@@ -235,15 +231,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 			: base(world, sno, tags)
 		{
 			WalkSpeed = 0.24f;
-			//this.WalkSpeed /= 2f;
 		}
-		
+
 	}
-	//276309
 	[HandledSNO(
 		ActorSno._x1_skeleton_westmarch_a,
 		ActorSno._x1_ghostguard_02_a
-		//, 282027
 	)]
 	public class Skeleton_Westmarch : Monster
 	{
@@ -267,7 +260,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		public EnragedPhantom(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			
+
 		}
 	}
 	[HandledSNO(ActorSno._x1_ghost_dark_introoverlook, ActorSno._x1_ghost_dark_a)]
@@ -277,7 +270,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 			: base(world, sno, tags)
 		{
 			WalkSpeed = 0.25f;
-			
+
 		}
 	}
 	#endregion
@@ -297,11 +290,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 	}
 	#endregion
 	#region WoodWraiths
-	// Work
-	//[435848] P4_WoodWraith_A_Forest_Event_02 (Monster )
-	//[470241] LS_WoodWraith (Monster )
-	//[430928] P4_WoodWraith_A (Monster )
-	//
 	[HandledSNO(
 		ActorSno._woodwraith_a_01,
 		ActorSno._woodwraith_a_02,
@@ -312,7 +300,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		public WoodWraith(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			//this.SetVisible(false);
 		}
 	}
 	[HandledSNO(
@@ -325,7 +312,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		public HighLandWalker(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			//this.SetVisible(false);
 		}
 	}
 	[HandledSNO(ActorSno._woodwraith_unique_a)]
@@ -334,7 +320,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		public TheOldMan(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			// Summon Spores
 		}
 	}
 	#endregion
@@ -371,7 +356,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 		}
 	}
-	[HandledSNO(ActorSno._zombieskinny_a)] //ZombieSkinny
+	[HandledSNO(ActorSno._zombieskinny_a)]
 	public class Risen : Monster
 	{
 		public Risen(World world, ActorSno sno, TagMap tags)
@@ -379,7 +364,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 		}
 	}
-	[HandledSNO(ActorSno._zombieskinny_b)] //ZombieSkinny
+	[HandledSNO(ActorSno._zombieskinny_b)]
 	public class RavenousDead : Monster
 	{
 		public RavenousDead(World world, ActorSno sno, TagMap tags)
@@ -387,7 +372,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 		}
 	}
-	[HandledSNO(ActorSno._zombieskinny_c)] //ZombieSkinny
+	[HandledSNO(ActorSno._zombieskinny_c)]
 	public class VoraciousZombie : Monster
 	{
 		public VoraciousZombie(World world, ActorSno sno, TagMap tags)
@@ -395,7 +380,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 		}
 	}
-	[HandledSNO(ActorSno._zombieskinny_d)] //ZombieSkinny
+	[HandledSNO(ActorSno._zombieskinny_d)]
 	public class Decayer : Monster
 	{
 		public Decayer(World world, ActorSno sno, TagMap tags)
@@ -403,8 +388,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 		}
 	}
-	//Risen
-	[HandledSNO(ActorSno._zombieskinny_custom_a)] //ZombieSkinny_Custom_A.acr
+	[HandledSNO(ActorSno._zombieskinny_custom_a)]
 	public class ZombieSkinny : Monster
 	{
 		public ZombieSkinny(World world, ActorSno sno, TagMap tags)
@@ -412,7 +396,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 		}
 	}
-	[HandledSNO(ActorSno._zombiecrawler_barricade_a)] //ZombieCrawler_Barricade_A.acr
+	[HandledSNO(ActorSno._zombiecrawler_barricade_a)]
 	public class CrowlingTorso : Monster
 	{
 		public CrowlingTorso(World world, ActorSno sno, TagMap tags)
@@ -420,7 +404,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 		}
 	}
-	[HandledSNO(ActorSno._zombieskinny_a_leahinn)] //ZombieSkinny_A_LeahInn.acr
+	[HandledSNO(ActorSno._zombieskinny_a_leahinn)]
 	public class LeahInnZombie : Monster
 	{
 		public LeahInnZombie(World world, ActorSno sno, TagMap tags)
@@ -468,7 +452,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		public SkeletonKnee(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			//30474
 		}
 	}
 	[HandledSNO(ActorSno._skeleton_twohander_a)]
@@ -489,7 +472,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 	}
 	#endregion
 	#region Skeleton_Necromantic_Minion
-	//Necromantic Minion
 	[HandledSNO(ActorSno._skeleton_a_templarintro_nowander)]
 	public class NecromanticMinion : Monster
 	{
@@ -514,8 +496,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 	}
 	#endregion
 	#region Skeleton_Summoner
-	//No Uniques Added
-	// Tomb Guardian -> All
 	[HandledSNO(
 		ActorSno._skeletonsummoner_a,
 		ActorSno._skeletonsummoner_b,
@@ -531,7 +511,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 			Attributes[GameAttributes.Run_Speed_Granted] = Attributes[GameAttributes.Run_Speed_Granted] * 0.5f;
 			Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= 20f;
 			(Brain as MonsterBrain).AddPresetPower(30503);
-			(Brain as MonsterBrain).AddPresetPower(30543); //Summon Skeletons
+			(Brain as MonsterBrain).AddPresetPower(30543);
 		}
 	}
 	#endregion
@@ -580,12 +560,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 	)]
 	public class Corpulent : Monster
 	{
-		//3851 suicide blood, 220536 suicide imps = these happen on different SNOs and happen as they are dying.
 
 		public Corpulent(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			(Brain as MonsterBrain).AddPresetPower(30178); //Explode
+			(Brain as MonsterBrain).AddPresetPower(30178);
 		}
 	}
 	[HandledSNO(ActorSno._lamprey_a)]
@@ -651,7 +630,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 			: base(world, sno, tags)
 		{
 			(Brain as MonsterBrain).PresetPowers.Clear();
-			(Brain as MonsterBrain).AddPresetPower(117580); 
+			(Brain as MonsterBrain).AddPresetPower(117580);
 			Field2 = 0x8;
 			CollFlags = 0;
 			WalkSpeed = 0;
@@ -683,17 +662,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 	}
 	#endregion
 	#region Wretched Mothers
-	[HandledSNO(ActorSno._zombiefemale_a_tristramquest_unique, ActorSno._zombiefemale_a_tristramquest)] // ZombieFemale_A_TristramQuest_Unique.acr
+	[HandledSNO(ActorSno._zombiefemale_a_tristramquest_unique, ActorSno._zombiefemale_a_tristramquest)]
 	public class WretchedMother : Monster
 	{
 		public WretchedMother(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			(Brain as MonsterBrain).RemovePresetPower(30592); // Only distance attack
+			(Brain as MonsterBrain).RemovePresetPower(30592);
 			(Brain as MonsterBrain).AddPresetPower(94734);
 			(Brain as MonsterBrain).AddPresetPower(110518);
-			//this.Attributes[GameAttribute.Damage_Weapon_Min, 0] = 4f;
-			//this.Attributes[GameAttribute.Damage_Weapon_Delta, 0] = 4f;
 		}
 	}
 	#endregion
@@ -703,7 +680,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		ActorSno._goatman_melee_b,
 		ActorSno._goatman_melee_c,
 		ActorSno._goatman_melee_d
-	)] // Goatman_Melee_A, Goatman_Melee_B, Goatman_Melee_C, Goatman_Melee_D
+	)]
 	public class Goatman_Moonclan_Melee : Monster
 	{
 		public Goatman_Moonclan_Melee(World world, ActorSno sno, TagMap tags)
@@ -711,11 +688,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 			Brain = new MonsterBrain(this);
 
-			(Brain as MonsterBrain).AddPresetPower(30592); //melee_instant
+			(Brain as MonsterBrain).AddPresetPower(30592);
 			WalkSpeed = 0.2f;
 		}
 	}
-	[HandledSNO(ActorSno._goatman_melee_a_unique_01)] // [218428] Goatman_Melee_A_Unique_01
+	[HandledSNO(ActorSno._goatman_melee_a_unique_01)]
 	public class Goatman_Moonclan_Melee_Unique1 : Monster
 	{
 		public Goatman_Moonclan_Melee_Unique1(World world, ActorSno sno, TagMap tags)
@@ -723,12 +700,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 			Brain = new MonsterBrain(this);
 
-			(Brain as MonsterBrain).AddPresetPower(30592); //melee_instant
+			(Brain as MonsterBrain).AddPresetPower(30592);
 			WalkSpeed = 0.2f;
 		}
 	}
-	//218428
-	[HandledSNO(ActorSno._goatman_ranged_a, ActorSno._goatman_ranged_b)] // Goatman_Ranged_A, Goatman_Ranged_B
+	[HandledSNO(ActorSno._goatman_ranged_a, ActorSno._goatman_ranged_b)]
 	public class Goatman_Moonclan_Ranged : Monster
 	{
 		public Goatman_Moonclan_Ranged(World world, ActorSno sno, TagMap tags)
@@ -736,8 +712,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		{
 			Brain = new MonsterBrain(this);
 
-			//(Brain as MonsterBrain).AddPresetPower(30592); //melee_instant
-			(Brain as MonsterBrain).AddPresetPower(30252); //Range_instant
+			(Brain as MonsterBrain).AddPresetPower(30252);
 			WalkSpeed = 0.2f;
 		}
 	}
@@ -751,7 +726,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		public GoatmanShaman(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			(Brain as MonsterBrain).RemovePresetPower(30592); // Only distance attack
+			(Brain as MonsterBrain).RemovePresetPower(30592);
 			(Brain as MonsterBrain).AddPresetPower(77342);
 			(Brain as MonsterBrain).AddPresetPower(99077);
 			WalkSpeed = 0.2f;
@@ -780,7 +755,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 		public GoatmanRanged(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			(Brain as MonsterBrain).RemovePresetPower(30592); // Only distance attack
+			(Brain as MonsterBrain).RemovePresetPower(30592);
 			(Brain as MonsterBrain).AddPresetPower(30252);
 		}
 	}
@@ -1102,7 +1077,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 	}
 	#endregion
 	#region Spiders
-	[HandledSNO(ActorSno._spider_elemental_cold_tesla_a)] //Spider_Elemental_Cold_tesla_A
+	[HandledSNO(ActorSno._spider_elemental_cold_tesla_a)]
 	public class Spider_Elemental_Cold_tesla_A : Monster
 	{
 		public Spider_Elemental_Cold_tesla_A(World world, ActorSno sno, TagMap tags)

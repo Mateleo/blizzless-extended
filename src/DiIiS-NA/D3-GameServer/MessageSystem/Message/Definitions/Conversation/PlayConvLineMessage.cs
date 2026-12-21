@@ -10,11 +10,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation
     [Message(Opcodes.PlayConvLineMessage)]
     public class PlayConvLineMessage : GameMessage
     {
-        public uint ActorID;      
-        // MaxLength = 9
-        public uint[] Field1;     
+        public uint ActorID;
+        public uint[] Field1;
         public PlayLineParams PlayLineParams;
-        public int Duration;      
+        public int Duration;
 
         public PlayConvLineMessage() : base(Opcodes.PlayConvLineMessage) { }
 
@@ -52,7 +51,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

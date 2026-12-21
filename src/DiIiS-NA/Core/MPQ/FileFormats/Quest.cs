@@ -1,9 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
@@ -31,33 +30,31 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             Stream stream = file.Open();
 
             Header = new Header(stream);
-            //+16
 
-            QuestType = (QuestType)stream.ReadValueS32(); //12 - 28
-            NumberOfSteps = stream.ReadValueS32(); //16 - 32
-            NumberOfCompletionSteps = stream.ReadValueS32(); //20 - 36
-            I2 = stream.ReadValueS32(); //24 - 40
-            I3 = stream.ReadValueS32(); //28 - 44
-            I4 = stream.ReadValueS32(); //32 - 48
-            I5 = stream.ReadValueS32(); //36 - 52
+            QuestType = (QuestType)stream.ReadValueS32();
+            NumberOfSteps = stream.ReadValueS32();
+            NumberOfCompletionSteps = stream.ReadValueS32();
+            I2 = stream.ReadValueS32();
+            I3 = stream.ReadValueS32();
+            I4 = stream.ReadValueS32();
+            I5 = stream.ReadValueS32();
 
-            QuestUnassignedStep = new QuestUnassignedStep(stream); //40 - 56
+            QuestUnassignedStep = new QuestUnassignedStep(stream);
             stream.Position += 8;
-            QuestSteps = stream.ReadSerializedData<QuestStep>(); //88 - 104
+            QuestSteps = stream.ReadSerializedData<QuestStep>();
             stream.Position += 8;
-            QuestCompletionSteps = stream.ReadSerializedData<QuestCompletionStep>(); //104 - 120
+            QuestCompletionSteps = stream.ReadSerializedData<QuestCompletionStep>();
 
-            SNOs = new int[18]; //128
+            SNOs = new int[18];
             for (int i = 0; i < SNOs.Length; i++)
                 SNOs[i] = stream.ReadValueS32();
-            WorldSNO = stream.ReadValueS32(); //184 - 200
-            QuestMode = (QuestMode)stream.ReadValueS32(); //188 - 204
-            BountyData0 = new BountyData(stream); //192 - 208
+            WorldSNO = stream.ReadValueS32();
+            QuestMode = (QuestMode)stream.ReadValueS32();
+            BountyData0 = new BountyData(stream);
 
             stream.Close();
         }
     }
-
 
     public interface IQuestStep
     {
@@ -74,14 +71,13 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
         public QuestUnassignedStep(Stream stream)
         {
-            //+56
 
-            ID = stream.ReadValueS32(); //0 - 56
-            I0 = stream.ReadValueS32(); //4 - 60
+            ID = stream.ReadValueS32();
+            I0 = stream.ReadValueS32();
             stream.Position += (2 * 4);
-            StepObjectiveSets = stream.ReadSerializedData<QuestStepObjectiveSet>(); //16 - 72
+            StepObjectiveSets = stream.ReadSerializedData<QuestStepObjectiveSet>();
             stream.Position += (2 * 4);
-            StepFailureConditionSets = stream.ReadSerializedData<QuestStepFailureConditionSet>(); //32 - 88
+            StepFailureConditionSets = stream.ReadSerializedData<QuestStepFailureConditionSet>();
         }
     }
 
@@ -110,13 +106,12 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int GBID2 { get; private set; }
         public string Group1Name { get; private set; }
         public string Unknown2 { get; private set; }
-        public int I4 { get; private set; }              // min = 0, max = 1 unless i know what it is im not making it a bool
+        public int I4 { get; private set; }
         public int I5 { get; private set; }
         public int GBIDItemToShow { get; private set; }
 
         public void Read(Stream stream)
         {
-            //352
             I0 = stream.ReadValueS32();
             ObjectiveType = (QuestStepObjectiveType)stream.ReadValueS32();
             I2 = stream.ReadValueS32();
@@ -124,16 +119,15 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             SNOName1 = new SNOHandle(stream);
             SNOName2 = new SNOHandle(stream);
             GBID1 = stream.ReadValueS32();
-            GBID2 = stream.ReadValueS32(); //36
+            GBID2 = stream.ReadValueS32();
             stream.Position += 8;
-            Group1Name = stream.ReadString(8, true); //48
+            Group1Name = stream.ReadString(8, true);
             stream.Position += 8;
-            Unknown2 = stream.ReadString(8, true); //64
-            I4 = stream.ReadValueS32(); //72
-            I5 = stream.ReadValueS32(); //76
-            GBIDItemToShow = stream.ReadValueS32(); //80
+            Unknown2 = stream.ReadString(8, true);
+            I4 = stream.ReadValueS32();
+            I5 = stream.ReadValueS32();
+            GBIDItemToShow = stream.ReadValueS32();
             stream.Position += 4;
-            //440
         }
     }
 
@@ -168,12 +162,11 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             SNOName1 = new SNOHandle(stream);
             SNOName2 = new SNOHandle(stream);
             GBID1 = stream.ReadValueS32();
-            GBID2 = stream.ReadValueS32(); //32
-            //36
+            GBID2 = stream.ReadValueS32();
             stream.Position += 12;
-            Unknown1 = stream.ReadString(8, true); //48
+            Unknown1 = stream.ReadString(8, true);
             stream.Position += 8;
-            Unknown2 = stream.ReadString(8, true); //64
+            Unknown2 = stream.ReadString(8, true);
         }
     }
 
@@ -297,20 +290,20 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
         public void Read(Stream stream)
         {
-            Name = stream.ReadString(16, true); //+600 - 
-            ID = stream.ReadValueS32(); //616
-            I1 = stream.ReadValueS32(); //620
+            Name = stream.ReadString(16, true);
+            ID = stream.ReadValueS32();
+            I1 = stream.ReadValueS32();
             Enum1 = (Enum1)stream.ReadValueS32();
             for (int i = 0; i < SNORewardRecipe.Length; i++)
                 SNORewardRecipe[i] = stream.ReadValueS32();
-            SNORewardTreasureClass = stream.ReadValueS32(); //656
+            SNORewardTreasureClass = stream.ReadValueS32();
 
             I3 = stream.ReadValueS32();
             I4 = stream.ReadValueS32();
-            Enum2 = (Enum1)stream.ReadValueS32(); //68
+            Enum2 = (Enum1)stream.ReadValueS32();
             for (int i = 0; i < SNOReplayRewardRecipe.Length; i++)
                 SNOReplayRewardRecipe[i] = stream.ReadValueS32();
-            SNOReplayRewardTreasureClass = stream.ReadValueS32(); //700
+            SNOReplayRewardTreasureClass = stream.ReadValueS32();
 
             I5 = stream.ReadValueS32();
             I6 = stream.ReadValueS32();
@@ -318,9 +311,9 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             for (int i = 0; i < SNOWaypointLevelAreas.Length; i++)
                 SNOWaypointLevelAreas[i] = stream.ReadValueS32();
 
-            stream.Position += 4;      // unnacounted for in the xml
+            stream.Position += 4;
             stream.Position += 8;
-            StepObjectiveSets = stream.ReadSerializedData<QuestStepObjectiveSet>(); //736
+            StepObjectiveSets = stream.ReadSerializedData<QuestStepObjectiveSet>();
             stream.Position += 8;
             StepBonusObjectiveSets = stream.ReadSerializedData<QuestStepBonusObjectiveSet>();
             stream.Position += 8;
@@ -330,7 +323,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
     public class QuestStepBonusObjectiveSet : ISerializableData
     {
-        //public int[] I0 = new int[4];
         public int I1 { get; private set; }
         public int I2 { get; private set; }
         public int I3 { get; private set; }
@@ -340,8 +332,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
         public void Read(Stream stream)
         {
-            //for (int i = 0; i < I0.Length; i++)
-            //    I0[i] = stream.ReadValueS32();
 
             I1 = stream.ReadValueS32();
             I2 = stream.ReadValueS32();
@@ -372,7 +362,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             get { return new List<QuestStepObjectiveSet>(); }
         }
     }
-
 
     public enum Enum1
     {

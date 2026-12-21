@@ -29,9 +29,6 @@ public class TeleportCommand : CommandGroup
             if (world == null)
                 return "Can't teleport you to world with snoId " + worldId;
 
-            // Optional x y: that spot of the world, at its ground height. A spot nothing walks on (a wall, a roof, a
-            // cliff) has no height: take the nearest walkable one within 40 units, else the spot at the start point's
-            // height. Kept at that height, the hero stood inside the scenery and the client drew nothing around him.
             var position = world.StartingPoints.First().Position;
             if (@params.Length >= 3 && float.TryParse(@params[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x) &&
                 float.TryParse(@params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y))
@@ -39,7 +36,6 @@ public class TeleportCommand : CommandGroup
                 position = world.NearestWalkable(x, y, 0f, 40f) ?? new Core.Types.Math.Vector3D(x, y, position.Z);
             }
 
-            // As a portal does: show the loading screen while the client loads the new world.
             if (world != invokerClient.InGameClient.Player.World)
             {
                 invokerClient.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(MessageSystem.Opcodes.LoadingWarping));
@@ -52,17 +48,16 @@ public class TeleportCommand : CommandGroup
                 invokerClient.InGameClient.Player.Position.Y - 1f, 2f, 2f);
             var scenes =
                 invokerClient.InGameClient.Player.World.QuadTree.Query<GSSystem.MapSystem.Scene>(proximity);
-            if (scenes.Count == 0) return ""; // cork (is it real?)
+            if (scenes.Count == 0) return "";
 
-            var scene = scenes[0]; // Parent scene /fasbat
+            var scene = scenes[0];
 
-            if (scenes.Count == 2) // What if it's a subscene?
+            if (scenes.Count == 2)
                 if (scenes[1].ParentChunkID != 0xFFFFFFFF)
                     scene = scenes[1];
 
             var levelArea = scene.Specification.SNOLevelAreas[0];
 
-            // Entering the level area, as through a portal: main-quest, side-quest and global triggers.
             var game = invokerClient.InGameClient.Player.World.Game;
             foreach (var triggers in new[] { game.QuestProgress.QuestTriggers, game.SideQuestProgress.QuestTriggers,
                          game.SideQuestProgress.GlobalQuestTriggers })

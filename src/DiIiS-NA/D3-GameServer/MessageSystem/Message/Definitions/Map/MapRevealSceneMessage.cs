@@ -11,7 +11,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map
     public class MapRevealSceneMessage : GameMessage
     {
         public uint ChunkID;
-        public int /* sno */ SceneSNO;
+        public int  SceneSNO;
         public PRTransform Transform;
         public uint WorldID;
         public bool MiniMapVisibility;

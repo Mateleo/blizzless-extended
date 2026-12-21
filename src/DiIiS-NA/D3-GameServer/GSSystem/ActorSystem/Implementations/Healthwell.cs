@@ -15,13 +15,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.Gizmo_State] = 0;
 		}
 
-
 		public override void OnTargeted(PlayerSystem.Player player, TargetMessage message)
 		{
-			//Logger.Warn("Healthwell has no function, Powers not implemented");
 
 			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
-			//this.Attributes[GameAttribute.Gizmo_Operator_ACDID] = unchecked((int)player.DynamicID);
 			Attributes[GameAttributes.Gizmo_State] = 1;
 			Attributes.BroadcastChangedIfRevealed();
 			player.AddPercentageHP(50);

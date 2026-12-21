@@ -38,71 +38,40 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>
-		/// ActorSNO.
-		/// </summary>
 		public SNOHandle ActorSNO { get; private set; }
-		
+
 		public ActorSno SNO => (ActorSno)ActorSNO.Id;
 
 		public string Name => ActorSNO.Name;
 
-		/// <summary>
-		/// Gets or sets the sno of the actor used to identify the actor to the player
-		/// This is usually the same as actorSNO except for actors that have a GBHandle
-		/// There are few exceptions though like the Inn_Zombies that have both.
-		/// Used by ACDEnterKnown to name the actor.
-		/// </summary>
 		public ActorSno NameSNO { get; set; }
 
 		public bool Disable = false;
 
 		public bool Spawner = false;
 
-		/// <summary>
-		/// The actor type.
-		/// </summary>
 		public abstract ActorType ActorType { get; }
 
 		public object _payloadLock = new();
 
-		/// <summary>
-		/// Current scene for the actor.
-		/// </summary>
 		public virtual Scene CurrentScene
 		{
 			get { return World.QuadTree.Query<Scene>(Bounds).FirstOrDefault(); }
 		}
 
-		/// <summary>
-		/// Returns true if actor is already spawned in the world.
-		/// </summary>
 		public bool Spawned { get; private set; }
 		public int GroupId = 0;
 		public int NumberInWorld = 0;
-		/// <summary>
-		/// Default lenght value for region based queries.
-		/// </summary>
 		public const int DefaultQueryProximityLenght = 240;
 
-		/// <summary>
-		/// Default lenght value for range based queries.
-		/// </summary>
 		public int DefaultQueryProximityRadius = 100;
 		public float LastSecondCasts = 0;
 
-		/// <summary>
-		/// PRTransform for the actor.
-		/// </summary>
 		public virtual PRTransform Transform
 		{
 			get { return new PRTransform { Quaternion = new Quaternion { W = RotationW, Vector3D = RotationAxis }, Vector3D = Position }; }
 		}
 
-		/// <summary>
-		/// Replaces the actor's rotation with one that rotates along the Z-axis by the specified "facing" angle. 
-		/// </summary>
-		/// <param name="facingAngle">The angle in radians.</param>
 		public void SetFacingRotation(float facingAngle)
 		{
 			if (!Spawner)
@@ -113,47 +82,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		/// <summary>
-		/// Tags read from MPQ's for the actor.
-		/// </summary>
 		public TagMap Tags { get; private set; }
 
-		/// <summary>
-		/// Attribute map.
-		/// </summary>
 		public GameAttributeMap Attributes { get; }
 
-		/// <summary>
-		/// Affix list.
-		/// </summary>
 		public List<Affix> AffixList { get; set; }
 
-		/// <summary>
-		/// GBHandle.
-		/// </summary>
 		public GBHandle GBHandle { get; private set; }
 
-		/// <summary>
-		/// Collision flags.
-		/// </summary>
 		public int CollFlags { get; set; }
 
-		/// <summary>
-		/// Check for summoned monsters
-		/// </summary>
 		public bool HasLoot { get; set; }
 
 		public bool Dead = false;
 		public bool Alive => !Dead;
 
-		/// <summary>
-		/// Gets whether the actor is visible by questrange, privately set on quest progress
-		/// </summary>
 		public bool Visible { get; private set; }
 
-		/// <summary>
-		/// The QuestRange specifies the visibility of an actor, depending on quest progress
-		/// </summary>
 		public DiIiS_NA.Core.MPQ.FileFormats.QuestRange _questRange;
 		private AnimationSno _idleAnimation = AnimationSno._NONE;
 
@@ -161,33 +106,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public Vector3D CheckPointPosition { get; set; }
 		public Vector3D CurrentDestination { get; set; }
 
-		/// <summary>
-		/// Returns true if actor has world location.
-		/// TODO: I belive this belongs to WorldObject.cs /raist.
-		/// </summary>
 		public virtual bool HasWorldLocation
 		{
 			get { return true; }
 		}
 
-		/// <summary>
-		/// The info set for actor. (erekose)
-		/// </summary>
-		/// <summary>
-		/// How far from its position an attack reaches this actor: the cylinder radius, except for Westmarch's death
-		/// orbs. Those float over a pit whose rim is 37+ units from their centre (cylinder 12, sphere 41.8); the client
-		/// lets a player attack them from the rim, so the server counts their sphere.
-		/// </summary>
 		public float HitRadius => SNO is ActorSno._x1_death_orb_monster or ActorSno._x1_death_orb_master_monster
 			? ActorData.Sphere.Radius
 			: ActorData.Cylinder.Ax2;
 
-		public DiIiS_NA.Core.MPQ.FileFormats.ActorData ActorData 
+		public DiIiS_NA.Core.MPQ.FileFormats.ActorData ActorData
 			=> (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][(int)SNO].Data;
 
-		/// <summary>
-		/// The animation set for actor.
-		/// </summary>
 		public DiIiS_NA.Core.MPQ.FileFormats.AnimSet AnimationSet
 		{
 			get
@@ -201,39 +131,26 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public float WalkSpeed = 0.108f;
 
-		public int Field2 = 0x00000000; 
-		public int Field7 = -1;   
+		public int Field2 = 0x00000000;
+		public int Field7 = -1;
 
-		
 		public virtual int Quality { get; set; }
 
-		public byte Field10 = 0x00; 
-		public int? Field11 = null;  
+		public byte Field10 = 0x00;
+		public int? Field11 = null;
 
 		public int? MarkerSetSNO { get; private set; }
 
 		public bool Hidden = false;
-		// TODO: check if the following is correct: @iamdroppy
-		// {
-		// 	get => Attributes[GameAttribute.Hidden];
-		// 	set => Attributes[GameAttribute.Hidden] = value;
-		// }
 
 		public bool AdjustPosition = true;
 
 		public int OriginalLevelArea = -1;
-		
+
 		public int? MarkerSetIndex { get; private set; }
 
 		private int _snoTriggeredConversation = -1;
 
-		/// <summary>
-		/// Creates a new actor.
-		/// </summary>
-		/// <param name="world">The world that initially belongs to.</param>
-		/// <param name="sno">SNOId of the actor.</param>
-		/// <param name="tags">TagMapEntry dictionary read for the actor from MPQ's..</param>
-		/// <param name="isMarker">Is Marker</param>		   
 		protected Actor(World world, ActorSno sno, TagMap tags, bool isMarker = false)
 			: base(world, world.IsPvP ? World.NewActorPvPID : world.Game.NewActorGameId)
 		{
@@ -245,48 +162,31 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			AffixList = new List<Affix>();
 
-			// if (tags != null && tags.ContainsKey(MarkerKeys.OnActorSpawnedScript) && tags[MarkerKeys.OnActorSpawnedScript].Id == 178440)
-				// AnimationSet = (AnimSet)MPQStorage.Data.Assets[SNOGroup.AnimSet][11849].Data; //OminNPC_Male (Wounded)
-			//else
-			//	if (this.ActorData.AnimSetSNO != -1)
-			//		this.AnimationSet = (Mooege.Common.MPQ.FileFormats.AnimSet)Mooege.Common.MPQ.MPQStorage.Data.Assets[SNOGroup.AnimSet][this.ActorData.AnimSetSNO].Data;
-
 			ActorSNO = new SNOHandle(SNOGroup.Actor, (int)sno);
 			NameSNO = sno;
-			//Logger.Info("Loaded actor {0}, id {1}, type {2}", this.ActorSNO.Name, this.DynamicID, this.ActorData.Type);
-			//Quality = 0; - removed, 0 is default and you can't change the quality
 			HasLoot = true;
 
 			if (ActorData.TagMap.ContainsKey(ActorKeys.TeamID))
 			{
 				Attributes[GameAttributes.TeamID] = ActorData.TagMap[ActorKeys.TeamID];
-				//Logger.Debug("Actor {0} has TeamID {1}", this.ActorSNO.Name, this.Attributes[GameAttribute.TeamID]);
 			}
 			Spawned = false;
 			Size = new Size(1, 1);
-			GBHandle = new GBHandle { Type = -1, GBID = -1 }; // Seems to be the default. /komiga
+			GBHandle = new GBHandle { Type = -1, GBID = -1 };
 			CollFlags = ActorData.ActorCollisionData.CollFlags.I3;
 
 			ReadTags();
-			// Listen for quest progress if the actor has a QuestRange attached to it
-			//foreach (var quest in World.Game.QuestManager.Quests)
 			if (_questRange != null)
 				World.Game.QuestManager.OnQuestProgress += QuestProgress;
 			UpdateQuestRangeVisibility();
 		}
 
-		/// <summary>
-		/// Creates a new actor.
-		/// </summary>
-		/// <param name="world">The world that initially belongs to.</param>
-		/// <param name="sno">SNOId of the actor.</param>
 		protected Actor(World world, ActorSno sno)
 			: this(world, sno, null)
 		{ }
 
-		protected virtual void QuestProgress() // erekose changed from protected to public
+		protected virtual void QuestProgress()
 		{
-			//Logger.Debug(" (quest_onQuestProgress) has been called for actor {0} -> lauching UpdateQuestRangeVisibility", NameSNOId);
 			try
 			{
 				UpdateQuestRangeVisibility();
@@ -297,10 +197,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 		private bool _isDestroyed = false;
-		
-		/// <summary>
-		/// Unregister from quest events when object is destroyed 
-		/// </summary>
+
 		public override void Destroy()
 		{
 			if (_isDestroyed) return;
@@ -316,7 +213,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				else if (World.Game == null)
 					Logger.Debug("Game is null? {0}", GetType());
 				else if (World.Game.QuestManager != null)
-					//foreach (var quest in World.Game.QuestManager)
 					World.Game.QuestManager.OnQuestProgress -= QuestProgress;
 
 			base.Destroy();
@@ -326,9 +222,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public virtual void EnterWorld(Vector3D position)
 		{
-			// var quest = MPQStorage.Data.Assets[SNOGroup.Quest][74128];
 
-			if (World != null && this is not Projectile) // nobody asks which one a projectile is, and counting looks at every actor
+			if (World != null && this is not Projectile)
 			{
 				int count = World.GetActorsBySNO(SNO).Count;
 				if (count > 0)
@@ -342,11 +237,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			CheckPointPosition = position;
 			CurrentDestination = position;
 
-			if (World != null) // if actor got into a new world.
+			if (World != null)
 			{
-				World.Enter(this); // let him enter first.
+				World.Enter(this);
 				if ((this is Monster && AdjustPosition) || this is Item)
-					if (!World.CheckLocationForFlag(position, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk)) //if actor has spawned in unwalkable zone
+					if (!World.CheckLocationForFlag(position, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 						Unstuck();
 			}
 		}
@@ -361,26 +256,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return;
 
 			var prevWorld = World;
-			//uint prevWorldId = prevWorld.GlobalID;
 			BeforeChangeWorld();
 
-			World?.Leave(this); // make him leave it first.
+			World?.Leave(this);
 
 			World = world;
 			Position = position;
 
 			if (world.IsPvP)
 			{
-				//this.GlobalIDOverride = World.NewActorPvPID;
 				Attributes[GameAttributes.Team_Override] = 10;
 			}
 			else
 			{
-				//this.GlobalIDOverride = 0;
 				Attributes[GameAttributes.Team_Override] = -1;
 			}
 
-			World?.Enter(this); // let him enter first.
+			World?.Enter(this);
 
 			CheckPointPosition = position;
 			if (this is Player)
@@ -417,8 +309,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						m.Brain.Activate();
 					}
 				}
-				
-				//(this as Player).InGameClient.SendMessage(new WorldDeletedMessage() { WorldID = prevWorld.GlobalID });
+
 			}
 		}
 
@@ -433,10 +324,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		/// <summary>
-		/// Moves the actor a short way inside its world, for a pull or a push. Teleport would re-reveal the whole
-		/// world to a player (its own actor destroyed and created again): two Vortex pulls in a row crashed the 2.8 client.
-		/// </summary>
+		// Moves the actor a short way inside its world, for a pull or a push. Teleport would re-reveal the whole
+		// world to a player (its own actor destroyed and created again): two Vortex pulls in a row crashed the 2.8 client.
 		public void Snap(Vector3D position)
 		{
 			if (this is not Player) { Teleport(position); return; }
@@ -456,7 +345,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Position = Position
 				});
 			}
-			else 
+			else
 			{
 				World.BroadcastIfRevealed(plr => new ACDTranslateSyncMessage()
 				{
@@ -465,7 +354,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				}, this);
 			}
-
 
 			OnTeleport();
 			World.BroadcastIfRevealed(ACDWorldPositionMessage, this);
@@ -492,8 +380,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						minion.Brain.DeActivate();
 						if (minion.QuestFollower)
 						{
-							// The clients that know the follower are never told about the jump: let them forget it, then show
-							// it at its new place, as a change of world does.
 							foreach (var other in World.Players.Values) minion.Unreveal(other);
 							minion.Position = position;
 							minion.RefreshRevealState();
@@ -509,7 +395,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Attributes[GameAttributes.Looping_Animation_Start_Time] = -1;
 				Attributes[GameAttributes.Looping_Animation_End_Time] = -1;
 				Attributes.BroadcastChangedIfRevealed();
-				//Refresh Inventory
 				plr.Inventory.RefreshInventoryToClient();
 			}
 		}
@@ -655,7 +540,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			World.BroadcastIfRevealed(plr => new ComplexEffectAddMessage
 			{
-				EffectId = World.LastCEId++, //last ids
+				EffectId = World.LastCEId++,
 				Type = 1,
 				EffectSNO = effectGroupSNO,
 				SourceActorId = (int)DynamicID(plr),
@@ -682,8 +567,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			if (this is Monster)
 			{
-				// unused
-				//var Anim = (DiIiS_NA.Core.MPQ.FileFormats.Anim)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.Anim][animationSNO].Data;
 
 				World.BroadcastIfRevealed(plr => new PlayAnimationMessage
 					{
@@ -724,9 +607,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				{
 					new()
 					{
-						Duration = ticksToPlay ?? -2,  // -2 = play animation once through
+						Duration = ticksToPlay ?? -2,
 						AnimationSNO = (int)animationSNO,
-						PermutationIndex = 0x0,  // TODO: implement variations?
+						PermutationIndex = 0x0,
 						AnimationTag = 0,
 						Speed = speed,
 					}
@@ -741,9 +624,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public virtual void NotifyConversation(int status)
 		{
-			//0 - turn off, 1 - yellow "!", 2 - yellow "?", 3 - "*", 4 - bubble, 5 - silver "!", 6 - none (spams errors)
 			Attributes[GameAttributes.Conversation_Icon, 0] = status + 1;
-			//this.Attributes[GameAttribute.MinimapIconOverride] = (status > 0) ? 120356 : -1;
 
 			Attributes.BroadcastChangedIfRevealed();
 		}
@@ -781,13 +662,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region reveal & unreveal handling
 
-		/// <summary>What a script decided about this actor's visibility; null leaves it to the quest range.</summary>
 		private bool? _scriptVisibility;
 
-		/// <summary>
-		/// Shows or hides the actor for a script, whatever its quest range says, until the script hands it back with null.
-		/// <see cref="Hidden"/> still wins.
-		/// </summary>
 		public void SetScriptVisibility(bool? visibility)
 		{
 			_scriptVisibility = visibility;
@@ -797,28 +673,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public void UpdateQuestRangeVisibility()
 		{
 			bool wasVisible = Visible;
-			if (World == null || Hidden)
-				Visible = false;
-			else if (_scriptVisibility is { } scripted)
-				Visible = scripted;
-			else if (_questRange != null)
-				// Adventure Mode shows the world as the campaign leaves it: what a campaign step ends stays gone
-				Visible = World.Game.QuestManager.IsInQuestRange(_questRange) || World.Game.CurrentAct == 3000 && !(this is Monster) &&
-					_questRange.Enitys.Any(e => e != null && (e.End.SNOQuest == -1 || e.End.StepID < 0));
-			else
-				Visible = true;
+			bool hasQuestRange = _questRange != null;
+			bool inRange = hasQuestRange && World != null && World.Game.QuestManager.IsInQuestRange(_questRange);
+			bool advPersistent = hasQuestRange && World != null && World.Game.CurrentAct == 3000 && !(this is Monster) &&
+				_questRange.Enitys.Any(e => e != null && (e.End.SNOQuest == -1 || e.End.StepID < 0));
+			Visible = GameServer.GSSystem.StateMachines.QuestVisibilityEvaluator.IsVisible(
+				World != null, Hidden, _scriptVisibility, hasQuestRange, inRange, advPersistent);
 
 			if (Visible != wasVisible || Hidden) RefreshRevealState();
 		}
 
-		/// <summary>
-		/// Brings every client in the world in line with <see cref="Visible"/> and <see cref="Hidden"/>: an actor that
-		/// just disappeared is destroyed for everyone who knows it, one that just appeared is sent to everyone near
-		/// enough. Without this a standing player keeps seeing a hidden actor, and misses a new one until they move.
-		/// </summary>
 		public void RefreshRevealState()
 		{
-			// Not in the world yet (constructors decide visibility too), or already gone: entering it does the reveal.
 			if (World == null || Position == null || World.GetActorByGlobalId(GlobalID) != this) return;
 
 			bool shown = Visible && !Hidden;
@@ -830,7 +696,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		public void SetUsable(bool activated)
+		public virtual void SetUsable(bool activated)
 		{
 			Attributes[GameAttributes.Team_Override] = activated ? -1 : 2;
 			Attributes[GameAttributes.Untargetable] = !activated;
@@ -854,11 +720,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			RefreshRevealState();
 		}
 
-		/// <summary>
-		/// Returns true if the actor is revealed to player.
-		/// </summary>
-		/// <param name="player">The player.</param>
-		/// <returns><see cref="bool"/></returns>
 		public bool IsRevealedToPlayer(Player player)
 		{
 			return player.RevealedObjects.ContainsKey(GlobalID);
@@ -886,16 +747,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			};
 		}
 
-		/// <summary>
-		/// Reveals an actor to a player.
-		/// </summary>
-		/// <returns>true if the actor was revealed or false if the actor was already revealed.</returns>
 		protected override bool OnReveal(Player player)
 		{
 			lock (player.RevealSync)
 			{
 				if (Hidden || Dead || !Visible || World == null) return false;
-				
+
                 var mysticHiddenWorlds = new[] {
                     WorldSno.trdun_crypt_falsepassage_01,
 					WorldSno.trdun_crypt_falsepassage_02,
@@ -905,24 +762,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					WorldSno.trdun_crypt_skeletonkingcrown_01,
 					WorldSno.trdun_crypt_skeletonkingcrown_02,
 				};
-				//Leave Miriam in Crypt
 				if (SNO == ActorSno._pt_mystic_novendor_nonglobalfollower && mysticHiddenWorlds.Contains(World.SNO)) return false;
 
-
-				//Destroy Bonewall and Jondar if Exit_S on Second Level of Cathedral
-				if (World.SNO == WorldSno.a1trdun_level04 && SNO is ActorSno._trdun_cath_bonewall_a_door or ActorSno._adventurer_d_templarintrounique) 
+				if (World.SNO == WorldSno.a1trdun_level04 && SNO is ActorSno._trdun_cath_bonewall_a_door or ActorSno._adventurer_d_templarintrounique)
 					return false;
 
 				if (SNO.IsUberWorldActor() && !World.SNO.IsUberWorld()) return false;
 				if (SNO.IsAdventureModeActor() && World.Game.CurrentAct != 3000) return false;
 				if (SNO == ActorSno._x1_adria_boss_scriptedsequenceonly) return false;
 
-				if (player.RevealedObjects.ContainsKey(GlobalID)) return false; // already revealed
+				if (player.RevealedObjects.ContainsKey(GlobalID)) return false;
 
 				if (player.World == null) return false;
 
 				if (SNO == ActorSno._zombieskinny_custom_a && World.SNO == WorldSno.trout_town && CurrentScene.SceneSNO.Id == 33348 && Position.X < 2896) return false;
-
 
 				if (!(this is Item) && player.World.GlobalID != World.GlobalID) return false;
 
@@ -939,18 +792,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					gbIdBank[i] = affix.AffixGbid;
 					i++;
 				}
-				/*
-				player.InGameClient.SendMessage(new PreloadACDDataMessage(Opcodes.PreloadAddACDMessage)
-				{
-					ActorID = this.DynamicID(player),
-					SNOActor = this.ActorSNO.Id,
-					eWeaponClass = 0,
-					gbidMonsterAffixes = new int[0] //gbidbank
-				});
-				//*/
 				var msg = ACDEnterKnown(player);
 
-				// normaly when we send acdenterknown for players own actor it's set to 0x09. But while sending the acdenterknown for another player's actor we should set it to 0x01. /raist
 				if (this is Player)
 				{
 					msg.Flags = this == player ? 0x09 : 0x01;
@@ -958,7 +801,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				player.InGameClient.SendMessage(msg);
 
-				// Collision Flags
 				if (this is not Projectile && this is not Item)
 				{
 					player.InGameClient.SendMessage(new ACDCollFlagsMessage
@@ -968,7 +810,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					});
 				}
 
-				// Send Attributes
 				Attributes.SendMessage(player.InGameClient);
 
 				if (this is Monster)
@@ -977,13 +818,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Attributes.BroadcastChangedIfRevealed();
 				}
 
-				// This is always sent even though it doesn't identify the actor. /komiga
 				player.InGameClient.SendMessage(new PrefetchMessage
 				{
 					Name = ActorSNO
 				});
 
-				// Reveal actor (creates actor and makes it visible to the player)
 				if (this is Player or NPC or Goblin)
 					player.InGameClient.SendMessage(new ACDCreateActorMessage(objId));
 
@@ -997,7 +836,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						Position = Position
 					},
 					HealthPercent = 1f,
-					
+
 				};
 
 				if (this is Player playerTrickle)
@@ -1008,8 +847,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				player.InGameClient.SendMessage(trickle);
 
-
-				// Actor group
 				player.InGameClient.SendMessage(new ACDGroupMessage
 				{
 					ActorID = objId,
@@ -1017,13 +854,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Group2Hash = 0,
 				});
 
-
-
 				#region Special cases
 
 				switch (World.SNO)
 				{
-					// set idle animation for zombies in tristram - ZHRAAT
 					case WorldSno.trout_town:
 					{
 						if (Tags != null)
@@ -1032,7 +866,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 									PlayActionAnimation(AnimationSno.zombie_male_skinny_eating);
 						break;
 					}
-					// set idle animation for workers
 					case WorldSno.trout_tristram_inn when SNO == ActorSno._omninpc_tristram_male_a:
 						PlayActionAnimation(AnimationSno.omninpc_male_hth_injured);
 						break;
@@ -1083,7 +916,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 										},
 										new()
 										{
-											GbId = -1,//0x6C3B0389,
+											GbId = -1,
 											DyeType = 0,
 											ItemEffectType = 0,
 											EffectLevel = -1,
@@ -1110,17 +943,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 
 				#endregion
-				// if (this is NPC || this is InteractiveNPC)
-				// {
-				// 	//.Contains<TagMap>(AnimationSetKeys.Idle)
-				// 	//if (this.AnimationSet.Animations.ContainsKey(AnimationSetKeys.Idle.ID))
-				// 	//	this.SetIdleAnimation(this.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Idle]);
-				// 	//this.PlayAnimation(0, this.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Idle]);
-				// }
-
-				//Logger.Trace("Reveal actor [{2}]{0} as {1}", this.GlobalID, objId, this.ActorSNO.Name);
-
-
 
 				if (_idleAnimation != AnimationSno._NONE)
 					player.InGameClient.SendMessage(new SetIdleAnimationMessage
@@ -1133,18 +955,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		/// <summary>
-		/// Unreveals an actor from a player.
-		/// </summary>
-		/// <returns>true if the actor was unrevealed or false if the actor wasn't already revealed.</returns>
 		protected override bool OnUnreveal(Player player)
 		{
 			lock (player.RevealSync)
 			{
-				if (!player.RevealedObjects.ContainsKey(GlobalID)) return false; // not revealed yet
+				if (!player.RevealedObjects.ContainsKey(GlobalID)) return false;
 				if (!(this is Item) && player.World.GlobalID != World.GlobalID) return false;
 
-				//PreloadRemoveACDMessage
 				var gbidbank = new int[AffixList.Count];
 				int i = 0;
 				foreach(var affix in AffixList)
@@ -1169,21 +986,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						});
 					}
 				}
-				/*
-				if (this is Monster)
-					player.InGameClient.SendMessage(new RemoveRagdollMessage()
-					{
-						Field0 = this.DynamicID(player),
-						Field1 = (this as Monster).Monster.Id,
-					});
-				//*/
 				player.InGameClient.SendMessage(new ACDDestroyActorMessage(DynamicID(player)));
 
-				//Logger.Trace("Unreveal actor {0} as {1}", this.GlobalID, this.DynamicID(player));
 				player.RevealedObjects.TryRemove(GlobalID, out _);
 
-				//if (!(this is Item) && this.Dead && this.World.Players.Values.Where(p => this.IsRevealedToPlayer(p)).Count() == 0)
-				//this.Destroy();
 				return true;
 			}
 		}
@@ -1271,9 +1077,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public List<T> GetObjectsInRegion<T>(int lenght = DefaultQueryProximityLenght) where T : WorldObject
 		{
-			// ReSharper disable PossibleLossOfFraction
 			var proximityRectangle = new RectangleF(Position.X - lenght / 2, Position.Y - lenght / 2, lenght, lenght);
-			// ReSharper enable PossibleLossOfFraction
 			return World.QuadTree.Query<T>(proximityRectangle);
 		}
 
@@ -1282,7 +1086,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		#endregion
 
 		#region events
-
 
 		public virtual void OnEnter(World world)
 		{
@@ -1296,7 +1099,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public void OnActorMove(Actor actor, Vector3D prevPosition)
 		{
-			// TODO: Unreveal from players that are now outside the actor's range. /komiga
 		}
 
 		public virtual void OnTargeted(Player player, TargetMessage message)
@@ -1309,9 +1111,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		}
 
-		/// <summary>
-		/// Called when a player moves close to the actor
-		/// </summary>
 		public virtual void OnPlayerApproaching(Player player)
 		{
 		}
@@ -1322,7 +1121,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public virtual InventoryLocationMessageData InventoryLocationMessage(Player plr)
 		{
-			// Only used in Item; stubbed here to prevent an overrun in some cases. /komiga
 			return new InventoryLocationMessageData { OwnerID = 0, EquipmentSlot = 0, InventoryLocation = new Vector2D() };
 		}
 
@@ -1337,7 +1135,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			{
 				ItemId = DynamicID(plr),
 				InventoryLocation = InventoryLocationMessage(plr),
-				LocType = 1 // TODO: find out what this is and why it must be 1...is it an enum?
+				LocType = 1
 			};
 		}
 
@@ -1350,20 +1148,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region tag-readers
 
-		/// <summary>The conversation list of an actor whose marker names none (-1: it has no conversations).</summary>
 		protected virtual int UntaggedConversationList => -1;
 
-		/// <summary>
-		/// Reads known tags from TagMapEntry and set the proper values.
-		/// </summary>
 		protected virtual void ReadTags()
 		{
 			if (Tags == null) return;
 
-			// load scale from actor data and override it with marker tags if one is set
 			Scale = ActorData.TagMap.ContainsKey(ActorKeys.Scale) ? ActorData.TagMap[ActorKeys.Scale] : 1;
 			Scale = Tags.ContainsKey(MarkerKeys.Scale) ? Tags[MarkerKeys.Scale] : Scale;
-
 
 			if (Tags.ContainsKey(MarkerKeys.QuestRange))
 			{
@@ -1384,7 +1176,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Logger.Warn("Actor {0} - Conversation list {1} not found!", NameSNO, snoConversationList);
 			}
 
-
 			if (Tags.ContainsKey(MarkerKeys.TriggeredConversation))
 				_snoTriggeredConversation = Tags[MarkerKeys.TriggeredConversation].Id;
 		}
@@ -1399,7 +1190,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (point == Position) return;
 			SetFacingRotation(facingAngle);
 
-			// find suitable movement animation
 			int aniTag;
 			if (AnimationSet == null)
 				aniTag = -1;
@@ -1421,14 +1211,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}, this);
 		}
 
-		/// <summary>
-		/// Walks the actor in a straight line for a script and returns how many ticks the walk takes. The server places
-		/// the actor at the end at once, so that whatever looks at it later (a reveal, the next leg, a conversation)
-		/// starts from where the client's walk ends. An animation played meanwhile stops the walk on the client.
-		/// </summary>
-		/// <param name="speed">Units per tick; 0 or less uses the walk speed.</param>
-		/// <param name="animationTag">The gait; -1 picks the actor's walk or run animation by the speed.</param>
-		/// <param name="maxTicksToWalk">When set, the client speeds up to arrive within this many ticks.</param>
 		public int MoveScripted(Vector3D dest, float facingAngle, float speed, int animationTag = -1, int maxTicksToWalk = 0)
 		{
 			if (speed <= 0f) speed = WalkSpeed;
@@ -1466,10 +1248,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		private int _scriptedWalkEnd;
 
-		/// <summary>Whether a <see cref="MoveScripted(Vector3D, float, float, int, int)"/> walk is still under way on the clients.</summary>
 		public bool IsWalkingScripted => World != null && World.Game.TickCounter < _scriptedWalkEnd;
 
-		/// <summary>As above, facing the destination.</summary>
 		public int MoveScripted(Vector3D dest, float speed, int animationTag = -1, int maxTicksToWalk = 0) =>
 			MoveScripted(dest, Movement.MovementHelpers.GetFacingAngle(Position, dest), speed, animationTag, maxTicksToWalk);
 
@@ -1484,7 +1264,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Position = point,
 				Angle = facingAngle,
 				Field3 = false,
-				Field4 = 0x900  // TODO: figure out when to use this field
+				Field4 = 0x900
 			}, this);
 		}
 
@@ -1493,7 +1273,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public override string ToString() => $"[Actor] [Type: {ActorType}] SNOId:{SNO} GlobalId: {GlobalID} Position: {Position} Name: {Name}";
 	}
 
-	// This should probably be the same as GBHandleType (probably merge them once all actor classes are created)
 	public enum ActorType : int
 	{
 		Invalid = 0,

@@ -20,16 +20,13 @@ using DiIiS_NA.Core.Extensions;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	//Complete
-	#region BolaShot //Bola Shot
+	#region BolaShot
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.BolaShot)]
 	public class DemonHunterBolaShot : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			GeneratePrimaryResource(ScriptFormula(17));
-			//StartCooldown(1f); //avoiding unlimited shot speed
-			// fire projectile normally, or find targets in arc if RuneB
 			Vector3D[] targetDirs;
 			if (Rune_B > 0)
 			{
@@ -44,7 +41,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						break;
 				}
 
-				
 				if (takenPos < targetDirs.Length)
 				{
 					PowerMath.GenerateSpreadPositions(User.Position, TargetPosition, 10f, targetDirs.Length - takenPos)
@@ -70,10 +66,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					),
 					User.Position
 				);
-				proj.Position.Z += 5f;  // fix height
+				proj.Position.Z += 5f;
 				proj.OnCollision = (hit) =>
 				{
-					// hit effect
 					hit.PlayEffectGroup(RuneSelect(77577, 153870, 153872, 153873, 153871, 153869));
 
 					if (hit is DesctructibleLootContainer)
@@ -145,8 +140,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region Grenades //Grenades
+	#region Grenades
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.Grenades)]
 	public class DemonHunterGrenades : Skill
 	{
@@ -156,7 +150,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			float targetDistance = PowerMath.Distance2D(User.Position, TargetPosition);
 
-			// create grenade projectiles with shared detonation timer
 			TickTimer timeout = WaitSeconds(ScriptFormula(2));
 			Projectile[] grenades = new Projectile[Rune_C > 0 ? 3 : 1];
 			for (int i = 0; i < grenades.Length; ++i)
@@ -166,18 +159,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				grenades[i] = projectile;
 			}
 
-			// generate spread positions with distance-scaled spread amount.
 			float scaledSpreadOffset = Math.Max(targetDistance - ScriptFormula(14), 0f);
 			Vector3D[] projDestinations = PowerMath.GenerateSpreadPositions(User.Position, TargetPosition,
 				ScriptFormula(11) - scaledSpreadOffset, grenades.Length);
 
-			// launch and bounce grenades
-			yield return WaitTicks(1);  // helps make bounce timings more consistent
+			yield return WaitTicks(1);
 
 			float bounceOffset = 1f;
 			float minHeight = ScriptFormula(21);
 			float height = minHeight + ScriptFormula(22);
-			float bouncePercent = 0.7f; // ScriptFormula(23);
+			float bouncePercent = 0.7f;
 			while (!timeout.TimedOut)
 			{
 				for (int i = 0; i < grenades.Length; ++i)
@@ -192,18 +183,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				bounceOffset *= 0.3f;
 
 				yield return grenades[0].ArrivalTime;
-				// play "dink dink" grenade bounce sound
 				grenades[0].PlayEffect(Effect.Unknown69);
 			}
 
-			// damage effects
 			foreach (var grenade in grenades)
 			{
 				var grenadeN = grenade;
 
 				SpawnEffect(RuneSelect(ActorSno._grenadeproxy_norune, ActorSno._grenadeproxy_crimson, ActorSno._grenadeproxy_indigo, ActorSno._grenadeproxy_obsidian, ActorSno._grenadeproxy_golden, ActorSno._grenadeproxy_alabaster), grenade.Position);
 
-				// poison pool effect
 				if (Rune_A > 0)
 				{
 					var pool = SpawnEffect(ActorSno._grenadeproxy_crimson_aoe, grenade.Position, 0, WaitSeconds(ScriptFormula(7)));
@@ -230,7 +218,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				attack.Apply();
 			}
 
-			// clusterbomb hits
 			if (Rune_B > 0)
 			{
 				int damagePulses = (int)ScriptFormula(28);
@@ -248,8 +235,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region RainOfVengeance //Rain of Vengeance
+	#region RainOfVengeance
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredSpenders.RainOfVengeance)]
 	public class DemonHunterRainOfVengeance : Skill
 	{
@@ -258,11 +244,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			// ground summon effect for rune c
 			if (Rune_C > 0)
 				SpawnProxy(TargetPosition).PlayEffectGroup(152294);
 
-			// startup delay all version of skill have
 			yield return WaitSeconds(ScriptFormula(3));
 
 			IEnumerable<TickTimer> subScript;
@@ -283,7 +267,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield return timeout;
 		}
 
-		IEnumerable<TickTimer> _RuneA()     //Shade
+		IEnumerable<TickTimer> _RuneA()
 		{
 			_CreateArrowPool(ActorSno._demonhunter_rainofarrows_alabaster_discipline, new Vector3D(User.Position), ScriptFormula(6), ScriptFormula(7));
 			yield break;
@@ -295,7 +279,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			yield break;
 		}
 
-		IEnumerable<TickTimer> _RuneB()     //Dark Cloud
+		IEnumerable<TickTimer> _RuneB()
 		{
 			for (int i = 0; i < 8; i++)
 			{
@@ -318,17 +302,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			pool.OnUpdate = () =>
 			{
 				TargetList targets = GetEnemiesInRadius(position, radius);
-				//targets.Actors.RemoveAll((actor) => Rand.NextDouble() > ScriptFormula(10));
-				//targets.ExtraActors.RemoveAll((actor) => Rand.NextDouble() > ScriptFormula(10));
 
 				WeaponDamage(targets, ScriptFormula(0) / (duration * pool.UpdateDelay), Rune_A > 0 ? DamageType.Lightning : DamageType.Physical);
 
-				// rewrite delay every time for variation: base wait time * variation * user attack speed
-				//pool.UpdateDelay = (ScriptFormula(5) + (float)Rand.NextDouble() * ScriptFormula(2)) * (1.0f / EvalTag(PowerKeys.AttackSpeed));
 			};
 		}
 
-		IEnumerable<TickTimer> _RuneC()         //Anathema
+		IEnumerable<TickTimer> _RuneC()
 		{
 			var demon = new Projectile(this, ActorSno._dh_rainofarrows_grenade_launcher, TargetPosition);
 			demon.Timeout = WaitSeconds(ScriptFormula(30));
@@ -343,14 +323,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					demon.PlayEffect(Effect.Sound, 215621);
 
 					var grenade = new Projectile(this, ActorSno._dh_rainofarrows_shadowbeast_projectile, demon.Position);
-					grenade.Position.Z += 18f;  // make it spawn near demon's cannon
+					grenade.Position.Z += 18f;
 					grenade.Timeout = WaitSeconds(ScriptFormula(33));
 					grenade.OnTimeout = () =>
 					{
 						grenade.PlayEffectGroup(154020);
 						WeaponDamage(GetEnemiesInRadius(grenade.Position, ScriptFormula(32)), ScriptFormula(0), DamageType.Fire);
 					};
-					grenade.LaunchArc(demon.Position, 0.1f, -0.1f, 0.6f);  // parameters not based on anything, just picked to look good
+					grenade.LaunchArc(demon.Position, 0.1f, -0.1f, 0.6f);
 				}
 			};
 
@@ -367,7 +347,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 		}
 
-		IEnumerable<TickTimer> _RuneD()         //Flying Strike
+		IEnumerable<TickTimer> _RuneD()
 		{
 			int flyerCount = (int)ScriptFormula(14);
 			for (int n = 0; n < flyerCount; ++n)
@@ -391,9 +371,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 		}
 
-		IEnumerable<TickTimer> _RuneE()             //Stampede
+		IEnumerable<TickTimer> _RuneE()
 		{
-			float attackRadius = 8f;  // value is not in formulas, just a guess
+			float attackRadius = 8f;
 			Vector3D castedPosition = new Vector3D(User.Position);
 			float castAngle = MovementHelpers.GetFacingAngle(castedPosition, TargetPosition);
 			float waveOffset = 0f;
@@ -421,16 +401,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region HungeringArrow //Hungering Arrow
+	#region HungeringArrow
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.HungeringArrow)]
 	public class HungeringArrow : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			//These are both zero, but we will keep them in the event blizzard changed their mind. This has been fixed.
 			GeneratePrimaryResource(ScriptFormula(13));
-
 
 			var projectile = new Projectile(
 				this,
@@ -448,7 +425,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			projectile.Launch(TargetPosition, ScriptFormula(7));
 			projectile.OnCollision = (hit) =>
 			{
-				SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f)); // impact effect (fix height)
+				SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f));
 
 				AttackPayload attack = new AttackPayload(this);
 				attack.SetSingleTarget(hit);
@@ -547,7 +524,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Impale
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredSpenders.Impale)]
 	public class Impale : Skill
@@ -559,18 +535,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			var proj = new Projectile(
 				this,
-				// FIXME: should be checked and fixed
 				RuneSelect(
 					ActorSno._dh_impale_projectile_base,
 					ActorSno._dh_impale_projectile,
 					ActorSno._dh_impale_projectile_knockback,
 					ActorSno._dh_impale_projectile_dot,
-					ActorSno._dh_impale_projectile, 
+					ActorSno._dh_impale_projectile,
 					ActorSno._dh_impale_projectile_damage
 				),
 				User.Position
 			);
-			proj.Position.Z += 5f;  // fix height
+			proj.Position.Z += 5f;
 			proj.OnCollision = (hit) =>
 			{
 				hit.PlayEffectGroup(RuneSelect(221164, 222107, 222120, 222133, 221164, 222146));
@@ -589,7 +564,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					}
 					if (Rune_A > 0)
 					{
-						//Nothing goes here.
 					}
 					else
 					{
@@ -611,9 +585,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			if (Rune_D > 0)
 			{
-				// FIXME: Find correct actor
-				//SpawnEffect(222156, User.Position);
-				//User.PlayEffectGroup(222155);
 				WeaponDamage(GetEnemiesInRadius(User.Position, ScriptFormula(11)), ScriptFormula(12), DamageType.Physical);
 			}
 
@@ -651,8 +622,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region EvasiveFire //Evasive Fire
+	#region EvasiveFire
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.EvasiveFire)]
 	public class EvasiveFire : Skill
 	{
@@ -660,7 +630,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			GeneratePrimaryResource(ScriptFormula(4));
 
-			// fire projectile normally, or find targets in arc if RuneB
 			Vector3D[] targetDirs;
 			if (Rune_B > 0)
 			{
@@ -675,7 +644,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						break;
 				}
 
-				
 				if (takenPos < targetDirs.Length)
 				{
 					PowerMath.GenerateSpreadPositions(User.Position, TargetPosition, 10f, targetDirs.Length - takenPos)
@@ -690,10 +658,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			foreach (Vector3D position in targetDirs)
 			{
 				var proj = new Projectile(this, ActorSno._xbowbolt, User.Position);
-				proj.Position.Z += 5f;  // fix height
+				proj.Position.Z += 5f;
 				proj.OnCollision = (hit) =>
 				{
-					// hit effect
 					if (Rune_A > 0)
 					{
 						hit.PlayEffectGroup(147971);
@@ -726,18 +693,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					};
 				}
 				float speed = User.Attributes[GameAttributes.Running_Rate_Total] * 3f;
-				Vector3D destination = PowerMath.TranslateDirection2D(TargetPosition, User.Position, User.Position, ScriptFormula(7));//this needs to be the opposite direction of the facing direction// ScriptFormula(7);
+				Vector3D destination = PowerMath.TranslateDirection2D(TargetPosition, User.Position, User.Position, ScriptFormula(7));
 				ActorMover _mover;
-				//lets move backwards!
 				User.TranslateFacing(TargetPosition, true);
 				_mover = new ActorMover(User);
 				_mover.Move(destination, speed, new ACDTranslateNormalMessage
 				{
-					AnimationTag = 69824, // dashing strike attack animation
+					AnimationTag = 69824,
 				});
-				//backflip
 
-				if ((User as Player).SkillSet.HasPassive(218385)) //TacticalAdvantage (DH)
+				if ((User as Player).SkillSet.HasPassive(218385))
 				{
 					AddBuff(User, new MovementBuff(0.6f, WaitSeconds(2f)));
 				}
@@ -747,7 +712,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Caltrops
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.Discipline.Caltrops)]
 	public class Caltrops : Skill
@@ -781,7 +745,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					0,
 					WaitSeconds(ScriptFormula(2))
 				);
-				if (Rune_E > 0)     //Bait the Trap
+				if (Rune_E > 0)
 				{
 					if (PowerMath.Distance2D(GroundSpot.Position, User.Position) < 12f)
 						if (!HasBuff<CaltropsChCBuff>(User))
@@ -794,7 +758,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (!HasBuff<ActiveCalTrops>(target))
 						AddBuff(target, new ActiveCalTrops());
 
-					if ((User as Player).SkillSet.HasPassive(218398)) //NumbingTraps (DH)
+					if ((User as Player).SkillSet.HasPassive(218398))
 						if (!HasBuff<DamageReduceDebuff>(target))
 							AddBuff(target, new DamageReduceDebuff(0.25f, WaitSeconds(3f)));
 				}
@@ -822,7 +786,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				if (Rune_C > 0 && !HasBuff<DebuffRooted>(Target))       //Torturous Ground
+				if (Rune_C > 0 && !HasBuff<DebuffRooted>(Target))
 					AddBuff(Target, new DebuffRooted(WaitSeconds(2f)));
 
 				return true;
@@ -840,7 +804,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						AddBuff(Target, new DebuffSlowed(SlowAmount, WaitSeconds(1f)));
 					else Target.World.BuffManager.GetFirstBuff<DebuffSlowed>(Target).Extend(60);
 
-					if (Rune_A > 0)     //Jagged Spikes
+					if (Rune_A > 0)
 					{
 						AttackPayload attack = new AttackPayload(this);
 						attack.SetSingleTarget(Target);
@@ -887,13 +851,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region RapidFire //Rapid Fire
+	#region RapidFire
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredSpenders.RapidFire)]
 	public class RapidFire : ChanneledSkill
 	{
 		private Actor _target = null;
-		
+
 		int ticks = 0;
 		public override void OnChannelOpen()
 		{
@@ -924,8 +887,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				this,
 				RuneSelect(
 					ActorSno._dh_rapidfire_projectile,
-					ActorSno._dh_rapidfire_projectile_grenades, 
-					ActorSno._dh_rapidfire_projectile_addspierce, 
+					ActorSno._dh_rapidfire_projectile_grenades,
+					ActorSno._dh_rapidfire_projectile_addspierce,
 					ActorSno._dh_rapidfire_projectile_addsmissiles,
 					ActorSno._dh_rapidfire_projectile_addsdamage,
 					ActorSno._dh_rapidfire_projectile_addsslow
@@ -948,7 +911,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				proj1.Launch(new Vector3D(TargetPosition.X + ((float)Rand.NextDouble() * 2f), TargetPosition.Y + ((float)Rand.NextDouble() * 2f), TargetPosition.Z), ScriptFormula(2));
 				proj1.OnCollision = (hit) =>
 				{
-					SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f)); // impact effect (fix height)
+					SpawnEffect(ActorSno._wizard_magicmissile_impact, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f));
 					WeaponDamage(hit, ScriptFormula(0), Rune_D > 0 ? DamageType.Fire : DamageType.Physical);
 
 					if (Rune_B > 0 && FastRandom.Instance.NextDouble() < ScriptFormula(7))
@@ -987,8 +950,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region EntanglingShot //Entangling Shot
+	#region EntanglingShot
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.EntanglingShot)]
 	public class EntanglingShot : Skill
 	{
@@ -1070,8 +1032,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete	
-	#region ElementalArrow //Elemental Arrow
+	#region ElementalArrow
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredSpenders.ElementalArrow)]
 	public class ElementalArrow : Skill
 	{
@@ -1094,13 +1055,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (Rune_B > 0 || Rune_D > 0) frequency = 0.7f;
 
 			var proj = new Projectile(
-				this, 
+				this,
 				RuneSelect(
 					ActorSno._demonhunter_moltenarrow_projectile,
-					ActorSno._dh_elementalarrow_iceprojectile, 
+					ActorSno._dh_elementalarrow_iceprojectile,
 					ActorSno._demonhunter_elementalarrow_lightningball,
 					ActorSno._demonhunter_elementalarrow_skullprojectile,
-					ActorSno._demonhunter_elementalarrow_golden_projectile, 
+					ActorSno._demonhunter_elementalarrow_golden_projectile,
 					ActorSno._demonhunter_elementalarrow_alabaster_projectile
 				),
 				User.Position
@@ -1115,7 +1076,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (PowerMath.Distance2D(proj.Position, startPosition + new Vector3D(0, 0, 5f)) > 65f)
 					proj.Destroy();
 
-				if (Rune_A > 0) return;     //Frost Arrow
+				if (Rune_A > 0) return;
 
 				if (ArrowTimer == null || ArrowTimer.TimedOut)
 				{
@@ -1126,20 +1087,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					attack.AddWeaponDamage(Rune_D > 0 ? ScriptFormula(32) : ScriptFormula(0), dmgType);
 					attack.OnHit = (hitPayload) =>
 					{
-						//hitPayload.Target.PlayEffectGroup(RuneSelect(154844, 155087, 154845, 135251, 156007, 154846));
 
-						if (Rune_B > 0)         //Ball Lightning
+						if (Rune_B > 0)
 							proj.PlayEffectGroup(153934, hitPayload.Target);
 
-						if (Rune_C > 0)         //Screaming Skull
+						if (Rune_C > 0)
 							if (!HasBuff<DebuffFeared>(hitPayload.Target) && Rand.NextDouble() < ScriptFormula(5))
 								AddBuff(hitPayload.Target, new DebuffFeared(WaitSeconds(ScriptFormula(6))));
 
-						if (Rune_E > 0)     //Lightning Bolts
+						if (Rune_E > 0)
 							if (hitPayload.IsCriticalHit && !HasBuff<DebuffStunned>(hitPayload.Target))
 								AddBuff(hitPayload.Target, new DebuffStunned(WaitSeconds(ScriptFormula(38))));
 
-						if (Rune_D > 0)     //Nether Tentacles
+						if (Rune_D > 0)
 							if (User is Player) (User as Player).AddPercentageHP(0.4f);
 					};
 					attack.Apply();
@@ -1148,7 +1108,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			proj.OnCollision = (hit) =>
 			{
-				if (Rune_A <= 0) return;            //Frost Arrow
+				if (Rune_A <= 0) return;
 
 				hit.PlayEffectGroup(RuneSelect(154844, 155087, 154845, 135251, 156007, 154846));
 				TargetPosition = PowerMath.TranslateDirection2D(User.Position, hit.Position, User.Position, 80f);
@@ -1190,14 +1150,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region ShadowPower //Shadow Power
+	#region ShadowPower
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.Discipline.ShadowPower)]
 	public class ShadowPower : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			//Rune D Well of Darkness included here
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UseSecondaryResource(EvalTag(PowerKeys.ResourceCost));
 
@@ -1217,10 +1175,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				Timeout = WaitSeconds(ScriptFormula(0));
 			}
 
-			private float LoH(int level)   
+			private float LoH(int level)
 			{
 				var loh = 5 + 0.05f * (float)Math.Pow(level, 3);
-				return (Rune_E > 0 ? loh * 1.5f : loh);         //Blood Moon
+				return (Rune_E > 0 ? loh * 1.5f : loh);
 			}
 			public override bool Apply()
 			{
@@ -1228,7 +1186,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					return false;
 				User.Attributes[GameAttributes.Hitpoints_On_Hit] += LoH(User.Attributes[GameAttributes.Level]);
 
-				if (Rune_A > 0)     //Night Bane
+				if (Rune_A > 0)
 				{
 					AttackPayload attack = new AttackPayload(this);
 					attack.Targets = GetEnemiesInRadius(User.Position, ScriptFormula(3));
@@ -1239,11 +1197,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					};
 					attack.Apply();
 				}
-				if (Rune_B > 0)     //Shadow Glide
+				if (Rune_B > 0)
 				{
 					Target.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += ScriptFormula(2);
 				}
-				if (Rune_C > 0)     //Gloom
+				if (Rune_C > 0)
 				{
 					Target.Attributes[GameAttributes.Armor_Bonus_Percent] += ScriptFormula(4);
 				}
@@ -1272,8 +1230,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region SpikeTrap //Spike Trap
+	#region SpikeTrap
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.SpikeTrap)]
 	public class SpikeTrap : Skill
 	{
@@ -1346,7 +1303,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 								attack.Apply();
 							}
 
-							if ((User as Player).SkillSet.HasPassive(218398)) //NumbingTraps (DH)
+							if ((User as Player).SkillSet.HasPassive(218398))
 							{
 								foreach (var tgt in GetEnemiesInRadius(GroundSpot.Position, ScriptFormula(5)).Actors)
 									if (tgt.World.BuffManager.GetFirstBuff<DamageReduceDebuff>(tgt) == null)
@@ -1391,7 +1348,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			public bool CoolDownStarted = false;
 			public uint Max = 4;
-			
+
 			public override bool Update()
 			{
 				if (base.Update())
@@ -1416,7 +1373,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						{
 							CoolDownStarted = false;
 							User.Attributes[GameAttributes.Skill_Charges, PowerSNO] = (int)Math.Min(User.Attributes[GameAttributes.Skill_Charges, PowerSNO] + 1, Max);
-							//User.Attributes[GameAttribute.Next_Charge_Gained_time, 75301] = 0;
 							User.Attributes.BroadcastChangedIfRevealed();
 						});
 					}
@@ -1428,8 +1384,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region Multishot //Multishot
+	#region Multishot
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredSpenders.Multishot)]
 	public class Multishot : Skill
 	{
@@ -1446,7 +1401,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				attack.OnHit = HitPayload =>
 				{
-					//Every enemy hit grants 1 Discipline. Each volley can gain up to SF(10) Discipline in this way.
 					GenerateSecondaryResource(Math.Min(ScriptFormula(9), ScriptFormula(10)));
 				};
 			}
@@ -1481,12 +1435,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				foreach (Vector3D position in targetDirs)
 				{
-					// TODO: check projectile actor
 					var proj = new Projectile(this, ActorSno._dh_multishotrune_bounce_missile_explode, User.Position);
-					proj.Position.Z += 5f;  // fix height
+					proj.Position.Z += 5f;
 					proj.OnCollision = (hit) =>
 					{
-						// hit effect
 						hit.PlayEffectGroup(196636);
 
 						if (Rune_B > 0)
@@ -1503,8 +1455,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region SmokeScreen //Smoke Screen
+	#region SmokeScreen
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.Discipline.SmokeScreen)]
 	public class SmokeScreen : Skill
 	{
@@ -1516,7 +1467,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (Rune_A > 0)
 			{
 				var cloudCover = SpawnEffect(ActorSno._gluttony_gascloud_proxy, User.Position, 0, WaitSeconds(ScriptFormula(4)));
-				//cloudCover.PlayEffectGroup(219653);//131425
 				cloudCover.UpdateDelay = 0.25f;
 				cloudCover.OnUpdate = () =>
 				{
@@ -1532,14 +1482,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			AddBuff(User, new SmokeScreenBuff());
 
-			if ((User as Player).SkillSet.HasPassive(218385)) //TacticalAdvantage (DH)
+			if ((User as Player).SkillSet.HasPassive(218385))
 			{
 				AddBuff(User, new MovementBuff(0.6f, WaitSeconds(2f)));
 			}
 
 			yield break;
 		}
-		//may not be for every cast, does not show the cloud animation around you in a video..
 		[ImplementsPowerBuff(2)]
 		class SmokeScreenBuff : PowerBuff
 		{
@@ -1555,7 +1504,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				User.Attributes[GameAttributes.Has_Look_Override] = true;//0x04E733FD;
+				User.Attributes[GameAttributes.Has_Look_Override] = true;
 				User.Attributes[GameAttributes.Stealthed] = true;
 				(User as Player).SpeedCheckDisabled = true;
 
@@ -1586,7 +1535,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public override void Remove()
 			{
 				base.Remove();
-				//User.PlayEffectGroup(133698); //reappear
 				User.Attributes[GameAttributes.Stealthed] = false;
 				User.Attributes[GameAttributes.Has_Look_Override] = false;
 				(User as Player).SpeedCheckDisabled = false;
@@ -1600,8 +1548,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region Strafe //Strafe
+	#region Strafe
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.Strafe)]
 	public class Strafe : Skill
 	{
@@ -1611,7 +1558,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			AddBuff(User, new StrafeBuff());
 			yield break;
 		}
-
 
 		[ImplementsPowerBuff(0)]
 		class StrafeBuff : PowerBuff
@@ -1630,7 +1576,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					return false;
 
 				Target.Attributes[GameAttributes.Projectile_Speed] = Target.Attributes[GameAttributes.Projectile_Speed] * ScriptFormula(13);
-				if (Rune_D <= 0)    //Drifting Shadow
+				if (Rune_D <= 0)
 					Target.Attributes[GameAttributes.Movement_Bonus_Run_Speed] -= 0.25f;
 				if (Rune_B > 0)
 					Target.Attributes[GameAttributes.Attacks_Per_Second_Percent] += (ScriptFormula(28) - 1f);
@@ -1654,21 +1600,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (Rune_A > 0)
 					{
 						Vector3D targetPos = RandomDirection(Target.Position, 6f, 20f);
-						//targetPos.Z += 6f;
 						var grenade = new Projectile(this, ActorSno._demonhunter_grenade_projectile, Target.Position);
 						grenade.Timeout = WaitSeconds(1f);
 						float targetDistance = PowerMath.Distance2D(Target.Position, targetPos);
 						float bounceOffset = 1f;
 						float minHeight = ScriptFormula(12);
 						float height = minHeight + ScriptFormula(11);
-						//float bouncePercent = 0.7f; // ScriptFormula(23);
 						grenade.OnTimeout = () =>
 						{
 							SpawnEffect(ActorSno._grenadeproxy_norune, grenade.Position);
-							//grenade.PlayEffectGroup(154020);
 							WeaponDamage(GetEnemiesInRadius(grenade.Position, ScriptFormula(25)), ScriptFormula(1) * ScriptFormula(13), DamageType.Fire);
 						};
-						//grenade.Launch(targetPos, 0.1f, -0.1f, ScriptFormula(20));
 						grenade.LaunchArc(PowerMath.TranslateDirection2D(targetPos, User.Position, targetPos, targetDistance * 0.3f * bounceOffset), height, -0.1f, ScriptFormula(20));
 						UsePrimaryResource(ScriptFormula(19));
 						return false;
@@ -1678,7 +1620,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					proj1.Position.Z += 6f;
 					proj1.OnCollision = (hit) =>
 					{
-						SpawnEffect(ActorSno._dh_strafe_sphereexplode, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 6f)); // impact effect (fix height)
+						SpawnEffect(ActorSno._dh_strafe_sphereexplode, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 6f));
 						proj1.Destroy();
 						AttackPayload attack = new AttackPayload(this);
 						attack.SetSingleTarget(hit);
@@ -1698,13 +1640,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						if (targets.Actors.Count > 0)
 						{
 							Vector3D nearbyPosition = targets.Actors.PickRandom().Position;
-							// TODO: check projectile actor
 							var rocket = new Projectile(this, ActorSno._dh_straferune_knives_knife, User.Position);
 							rocket.Position.Z += 6f;
 							rocket.Launch(nearbyPosition, ScriptFormula(10));
 							rocket.OnCollision = (hit) =>
 							{
-								SpawnEffect(ActorSno._dh_strafe_sphereexplode, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 6f)); // impact effect (fix height)
+								SpawnEffect(ActorSno._dh_strafe_sphereexplode, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 6f));
 								rocket.Destroy();
 								WeaponDamage(hit, ScriptFormula(31), DamageType.Fire);
 							};
@@ -1720,7 +1661,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				base.Remove();
 
 				Target.Attributes[GameAttributes.Projectile_Speed] = Target.Attributes[GameAttributes.Projectile_Speed] / ScriptFormula(13);
-				if (Rune_D <= 0)        //Drifting Shadow				
+				if (Rune_D <= 0)
 					Target.Attributes[GameAttributes.Movement_Bonus_Run_Speed] += 0.25f;
 				if (Rune_B > 0)
 					Target.Attributes[GameAttributes.Attacks_Per_Second_Percent] -= (ScriptFormula(28) - 1f);
@@ -1730,8 +1671,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region MarkedForDeath //Marked for Death
+	#region MarkedForDeath
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.Discipline.MarkedForDeath)]
 	public class MarkedForDeath : Skill
 	{
@@ -1814,8 +1754,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region Preparation //Preparation
+	#region Preparation
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.Discipline.Preparation)]
 	public class Preparation : Skill
 	{
@@ -1837,7 +1776,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				GeneratePrimaryResource(75f);
 			}
-			else if (Rune_D > 0) // Battle Scars
+			else if (Rune_D > 0)
 			{
 				GenerateSecondaryResource(25f);
 				if (User is Player)
@@ -1921,8 +1860,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region ClusterArrow //Cluster Arrow
+	#region ClusterArrow
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredSpenders.ClusterArrow)]
 	public class ClusterArrow : Skill
 	{
@@ -1936,10 +1874,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (Rune_B > 0 || Rune_D > 0) dmgType = DamageType.Physical;
 			if (Rune_E > 0) dmgType = DamageType.Lightning;
 
-			if (Rune_C > 0)         //Cluster Bombs "obsidian"
+			if (Rune_C > 0)
 			{
 				TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, 35f);
-				//TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Max(PowerMath.Distance2D(User.Position, TargetPosition), 10f));
 
 				var proj = new Projectile(this, ActorSno._demonhunter_clusterarrow_projectile_obsidian, User.Position);
 				proj.Position.Z += 5f;
@@ -1976,16 +1913,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			//base effect
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Min(PowerMath.Distance2D(User.Position, TargetPosition), 60f));
 
 			var arrow = new Projectile(
 				this,
 				RuneSelect(
 					ActorSno._demonhunter_clusterarrow_projectile,
-					ActorSno._demonhunter_clusterarrow_projectile_crimson, 
-					ActorSno._demonhunter_clusterarrow_projectile_indigo, 
-					ActorSno._demonhunter_clusterarrow_projectile_obsidian, 
+					ActorSno._demonhunter_clusterarrow_projectile_crimson,
+					ActorSno._demonhunter_clusterarrow_projectile_indigo,
+					ActorSno._demonhunter_clusterarrow_projectile_obsidian,
 					ActorSno._demonhunter_clusterarrow_projectile_golden,
 					ActorSno._demonhunter_clusterarrow_projectile_alabaster
 				),
@@ -1996,10 +1932,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			arrow.OnArrival = () =>
 			{
 				arrow.PlayEffectGroup(RuneSelect(131729, 166558, 166563, 167301, 166912, 166622));
-				//Rune A Loaded for Bear "crimson" included here
 				WeaponDamage(GetEnemiesInRadius(arrow.Position, ScriptFormula(1)), ScriptFormula(0), dmgType);
 
-				if (Rune_B > 0 || Rune_D > 0)       //Shooting Stars "indigo", Maelstrom "golden"
+				if (Rune_B > 0 || Rune_D > 0)
 				{
 					var additionalTargets = GetEnemiesInRadius(arrow.Position, 20f).Actors.Take(Rune_B > 0 ? 3 : 5).Where(i => (PowerMath.Distance2D(arrow.Position, i.Position) > 2f && !HasBuff<ClusterDelayedDmgBuff>(i)));
 					foreach (var target in additionalTargets)
@@ -2012,7 +1947,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					return;
 				}
 
-				//base grenades
 				for (int i = 0; i < 4; i++)
 				{
 					var grenade = new Projectile(
@@ -2036,7 +1970,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						attack.AddWeaponDamage(ScriptFormula(5), dmgType);
 						attack.OnHit = hitPayload =>
 						{
-							if (Rune_E > 0)     //Dazzling arrow "alabaster"
+							if (Rune_E > 0)
 								if (!HasBuff<DebuffStunned>(hitPayload.Target) && Rand.NextDouble() < ScriptFormula(12))
 									AddBuff(hitPayload.Target, new DebuffStunned(WaitSeconds(ScriptFormula(13))));
 						};
@@ -2053,7 +1987,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 
 		[ImplementsPowerBuff(1)]
-		class ClusterDelayedDmgBuff : PowerBuff         //Missile strike
+		class ClusterDelayedDmgBuff : PowerBuff
 		{
 			float Mult = 1f;
 			DamageType DmgType = DamageType.Physical;
@@ -2080,7 +2014,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				Emitter = SpawnEffect(ActorSno._dh_clusterarrow_missiles_emitter, Source, 0f, WaitSeconds(Distance * 0.1f + 1f));       //Missile emitter
+				Emitter = SpawnEffect(ActorSno._dh_clusterarrow_missiles_emitter, Source, 0f, WaitSeconds(Distance * 0.1f + 1f));
 				Emitter.PlayEffectGroup(166596, Target);
 				return true;
 			}
@@ -2095,7 +2029,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Not Started. Attempted and failed.
 	#region Chakram
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredSpenders.Chakram)]
 	public class Chakram : Skill
@@ -2104,20 +2037,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override IEnumerable<TickTimer> Main()
 		{
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
-			//http://www.youtube.com/watch?v=9xKCTla3sQU
 
-			//swirling motion with projectile is NoRune.
-
-			//Rune_A has two chakrams, both same direction just flipped paths
-
-			//Rune_B makes a boomerrang, travelling away from then back to User
-
-			//Rune_C makes a slow curve
-			//projectile speed = 0.2 while the rest is done by attack speed
-
-			//Rune_D spirals out to target, actor calls it a straight projectile.
-
-			//Rune_E is just a buff shield
 			var runeActorSno = RuneSelect(
 				ActorSno._demonhunter_chakram_projectile,
 				ActorSno._demonhunter_chakram_projectile,
@@ -2211,21 +2131,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region Sentry //Sentry
+	#region Sentry
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.Discipline.Sentry)]
 	public class Sentry : Skill
 	{
-		/// <summary>The player's sentries standing in their world.</summary>
 		public static IEnumerable<Actor> Of(Player owner) => owner.World.Actors.Values.Where(a => a is EffectActor && a.Attributes[GameAttributes.Known_By_Owner] == owner.PlayerIndex &&
 			a.SNO is ActorSno._dh_sentry or ActorSno._dh_sentry_tether or ActorSno._dh_sentry_addsduration or ActorSno._dh_sentry_addsmissiles or ActorSno._dh_sentry_addsheals or ActorSno._dh_sentry_addsshield);
 
 		public override IEnumerable<TickTimer> Main()
 		{
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
-			//StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			User.Attributes[GameAttributes.Skill_Charges, 129217] -= 1;
-			// Two at a time, three with Custom Engineering: the oldest makes room.
 			var owner = (Player)User;
 			var standing = Of(owner).OrderBy(a => a.GlobalID).ToList();
 			var most = owner.SkillSet.HasPassive(SkillsSystem.Skills.DemonHunter.Passives.CustomEngineering) ? 3 : 2;
@@ -2354,8 +2270,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region Companion //Companion
+	#region Companion
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.Discipline.Companion)]
 	public class Companion : Skill
 	{
@@ -2368,7 +2283,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 
-			if (Rune_A > 0)     //Spider Companion
+			if (Rune_A > 0)
 			{
 				foreach (Actor enemy in GetEnemiesInRadius(companion.Position, 20f).Actors)
 					if (!HasBuff<SpiderWebbedDebuff>(enemy))
@@ -2377,7 +2292,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (Rune_B > 0)     //Boar Companion
+			if (Rune_B > 0)
 			{
 				foreach (Actor enemy in GetEnemiesInRadius(companion.Position, 20f).Actors)
 					if (!HasBuff<DebuffTaunted>(enemy))
@@ -2386,7 +2301,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (Rune_C > 0)     //Wolf Companion
+			if (Rune_C > 0)
 			{
 				var allies = GetAlliesInRadius(companion.Position, 25f).Actors;
 				allies.Add(User);
@@ -2398,14 +2313,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-
-			if (Rune_D > 0)     //Bat Companion
+			if (Rune_D > 0)
 			{
 				GeneratePrimaryResource(ScriptFormula(8));
 				yield break;
 			}
 
-			if (Rune_E > 0)     //Ferret Companion
+			if (Rune_E > 0)
 			{
 				float radius = User.Attributes[GameAttributes.Gold_PickUp_Radius];
 				User.Attributes[GameAttributes.Gold_PickUp_Radius] = ScriptFormula(6);
@@ -2414,7 +2328,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				yield break;
 			}
 
-			if (!HasBuff<RavenBuff>(companion))     //Raven Companion
+			if (!HasBuff<RavenBuff>(companion))
 				AddBuff(companion, new RavenBuff());
 
 			yield break;
@@ -2519,41 +2433,40 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 				if (companion != null) return false;
 				if (User.World == null) return false;
-				var minionID = ActorSno._dh_companion;  //Raven
+				var minionID = ActorSno._dh_companion;
 				if (User.Attributes[GameAttributes.Rune_A, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
-					minionID = ActorSno._dh_companion_spider;  //Spider, slow on hit done in HitPayload
+					minionID = ActorSno._dh_companion_spider;
 				if (User.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
-					minionID = ActorSno._dh_companion_boar;  //Boar
+					minionID = ActorSno._dh_companion_boar;
 				if (User.Attributes[GameAttributes.Rune_C, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
-					minionID = ActorSno._dh_companion_runec;  //Wolf
+					minionID = ActorSno._dh_companion_runec;
 				if (User.Attributes[GameAttributes.Rune_D, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
-					minionID = ActorSno._dh_companion_runed;  //Bat
+					minionID = ActorSno._dh_companion_runed;
 				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
-					minionID = ActorSno._dh_companion_runee;  //Ferret
+					minionID = ActorSno._dh_companion_runee;
 
 				companion = new CompanionMinion(World, this, minionID);
 				companion.Brain.DeActivate();
-				companion.Position = RandomDirection(User.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+				companion.Position = RandomDirection(User.Position, 3f, 8f);
 				companion.Attributes[GameAttributes.Untargetable] = true;
 				companion.EnterWorld(companion.Position);
-				//Logger.Debug("companion spawned");
 
 				(companion as Minion).Brain.Activate();
 				companion.Attributes[GameAttributes.Untargetable] = false;
 				companion.Attributes.BroadcastChangedIfRevealed();
 
-				if (User.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)  //Boar
+				if (User.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
 				{
 					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += RegenValue;
 					User.Attributes[GameAttributes.Resistance_Percent_All] += 0.2f;
 				}
 
-				if (User.Attributes[GameAttributes.Rune_D, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)  //Bat
+				if (User.Attributes[GameAttributes.Rune_D, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
 				{
 					User.Attributes[GameAttributes.Resource_Regen_Per_Second, 5] += 1f;
 				}
 
-				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)  //Ferret
+				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
 				{
 					User.Attributes[GameAttributes.Gold_Find] += 0.1f;
 					User.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += 0.1f;
@@ -2575,18 +2488,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					companion = null;
 				}
 
-				if (User.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)  //Boar
+				if (User.Attributes[GameAttributes.Rune_B, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
 				{
 					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] -= RegenValue;
 					User.Attributes[GameAttributes.Resistance_Percent_All] -= 0.2f;
 				}
 
-				if (User.Attributes[GameAttributes.Rune_D, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)  //Bat
+				if (User.Attributes[GameAttributes.Rune_D, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
 				{
 					User.Attributes[GameAttributes.Resource_Regen_Per_Second, 5] -= 1f;
 				}
 
-				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)  //Ferret
+				if (User.Attributes[GameAttributes.Rune_E, SkillsSystem.Skills.DemonHunter.Discipline.Companion] > 0)
 				{
 					User.Attributes[GameAttributes.Gold_Find] -= 0.1f;
 					User.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] -= 0.1f;
@@ -2599,8 +2512,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region Vault //Vault
+	#region Vault
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.Discipline.Vault)]
 	public class DemonHunterVault : Skill
 	{
@@ -2625,23 +2537,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					RemoveBuffs(User, 111215);
 				else
 					AddBuff(User, new VaultBuff());
-			/*
-			if (EvalTag(PowerKeys.CooldownTime) == 0f)
-				StartCooldown(1f);
-			else
-				StartCooldown(EvalTag(PowerKeys.CooldownTime));
-			//*/
 			ActorMover mover = new ActorMover(User);
 			mover.MoveArc(TargetPosition, 1, -0.1f, new ACDTranslateArcMessage
 			{
-				//Field3 = 303110, // used for male barb leap, not needed?
 				FlyingAnimationTagID = AnimationSetKeys.Attack2.ID,
 				LandingAnimationTagID = -1,
 				PowerSNO = PowerSNO
 			});
 
 			int limit = 0;
-			// wait for landing
 			while (!mover.Update() && limit < 180)
 			{
 				limit++;
@@ -2680,7 +2584,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 			}
 
-			if ((User as Player).SkillSet.HasPassive(218385)) //TacticalAdvantage (DH)
+			if ((User as Player).SkillSet.HasPassive(218385))
 			{
 				AddBuff(User, new MovementBuff(0.6f, WaitSeconds(2f)));
 			}
@@ -2710,8 +2614,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
-	#region FanOfKnives //Fan of Knives
+	#region FanOfKnives
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredSpenders.FanOfKnives)]
 	public class DemonHunterFanOfKnives : Skill
 	{
@@ -2750,13 +2653,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					foreach (Vector3D position in targetDirs)
 					{
 						var proj = new Projectile(this, ActorSno._demonhunter_fanofknives_knife, User.Position);
-						proj.Position.Z += 5f;  // fix height
+						proj.Position.Z += 5f;
 						proj.OnCollision = (hit) =>
 						{
 							_enemiesDamaged++;
 							WeaponDamage(hit, ScriptFormula(16), DamageType.Physical);
 
-							if ((User as Player).SkillSet.HasPassive(218398)) //NumbingTraps (DH)
+							if ((User as Player).SkillSet.HasPassive(218398))
 							{
 								if (hit.World.BuffManager.GetFirstBuff<DamageReduceDebuff>(hit) == null)
 									AddBuff(hit, new DamageReduceDebuff(0.25f, WaitSeconds(3f)));
@@ -2790,7 +2693,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				};
 				attack.Apply();
 
-				if ((User as Player).SkillSet.HasPassive(218398)) //NumbingTraps (DH)
+				if ((User as Player).SkillSet.HasPassive(218398))
 				{
 					foreach (var tgt in targets.Actors)
 						if (tgt.World.BuffManager.GetFirstBuff<DamageReduceDebuff>(tgt) == null)
@@ -2830,7 +2733,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					attack.AddWeaponDamage(ScriptFormula(0), DamageType.Physical);
 					attack.Apply();
 
-					if ((User as Player).SkillSet.HasPassive(218398)) //NumbingTraps (DH)
+					if ((User as Player).SkillSet.HasPassive(218398))
 					{
 						foreach (var tgt in targets.Actors)
 							if (tgt.World.BuffManager.GetFirstBuff<DamageReduceDebuff>(tgt) == null)
@@ -2843,8 +2746,4 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//spirit walk: 0xF2F224EA  (used on pet proxy)
-	//vault: 0x04E733FD 
-	//diamondskin: 0x061F7489
-	//smokescreen: 0x04E733FD
 }

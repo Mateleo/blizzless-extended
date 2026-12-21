@@ -14,8 +14,6 @@ void Check(string name, bool ok, string detail = "")
     if (!ok) failures++;
 }
 
-// Documented Windows layout (MAX_PATH 260, x64): 260 + 16 + 16 -> pad to 8 for TagBitMask and
-// FileSize, then the pointer, five DWORDs and the NameType enum -> 344 bytes.
 var win = CascStorage.FindDataLayout(windows: true);
 Check("windows MAX_PATH", win.MaxPath == 260, win.MaxPath.ToString());
 Check("windows FileSize offset", win.FileSizeOffset == 304, win.FileSizeOffset.ToString());
@@ -24,35 +22,32 @@ Check("windows struct size", win.Size == 344, win.Size.ToString());
 var unix = CascStorage.FindDataLayout(windows: false);
 Check("unix MAX_PATH", unix.MaxPath == 1024, unix.MaxPath.ToString());
 
-// Ground truth from the C header, if this machine can compile against it.
 var repo = FindRepoRoot();
 var source = Path.Combine(repo, "tests", "CascStructOffsets", "casc_offsets.c");
 var headerDir = Path.Combine(repo, "external", "CascLib", "src");
-if (File.Exists(source) && Directory.Exists(headerDir))
+if (OperatingSystem.IsLinux() || (File.Exists(source) && Directory.Exists(headerDir)))
 {
-    var binary = Path.Combine(Path.GetTempPath(), "d3off-casc-offsets");
-    var cc = new ProcessStartInfo("cc", $"-I {headerDir} {source} -o {binary}")
-    {
-        RedirectStandardError = true,
-        RedirectStandardOutput = true,
-    };
-    using var compile = Process.Start(cc)!;
-    var errors = compile.StandardError.ReadToEnd();
-    compile.WaitForExit();
+    if (!File.Exists(Path.Combine(headerDir, "CascLib.h")))
+        throw new FileNotFoundException("Missing CascLib headers. Run git submodule update --init external/CascLib.");
 
-    if (compile.ExitCode != 0)
+    var temp = Directory.CreateTempSubdirectory("casc-offsets-");
+    try
     {
-        Console.WriteLine("note: could not compile casc_offsets.c, skipping the C comparison: " + errors.Trim());
-    }
-    else
-    {
-        var run = new ProcessStartInfo(binary) { RedirectStandardOutput = true };
-        using var offsets = Process.Start(run)!;
-        var values = offsets.StandardOutput.ReadToEnd()
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        var binary = Path.Combine(temp.FullName, "casc_offsets");
+        var cc = new ProcessStartInfo("cc") { ArgumentList = { "-I", headerDir, source, "-o", binary } };
+        using var compile = Process.Start(cc)!;
+        compile.WaitForExit();
+        if (compile.ExitCode != 0)
+            throw new Exception($"Could not compile {source} (cc exited {compile.ExitCode})");
+
+        using var offsets = Process.Start(new ProcessStartInfo(binary) { RedirectStandardOutput = true })!;
+        var output = offsets.StandardOutput.ReadToEnd();
+        offsets.WaitForExit();
+        if (offsets.ExitCode != 0)
+            throw new Exception($"CascLib layout probe exited {offsets.ExitCode}");
+        var values = output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Split('='))
             .ToDictionary(pair => pair[0], pair => pair[1]);
-        offsets.WaitForExit();
 
         var nativeMaxPath = int.Parse(values["MAX_PATH"]);
         var nativeSize = int.Parse(values["sizeof"]);
@@ -65,6 +60,11 @@ if (File.Exists(source) && Directory.Exists(headerDir))
             nativeFileSize == (OperatingSystem.IsWindows() ? win.FileSizeOffset : unix.FileSizeOffset),
             $"{nativeFileSize} vs {(OperatingSystem.IsWindows() ? win.FileSizeOffset : unix.FileSizeOffset)}");
     }
+    catch (Exception ex)
+    {
+        Check("CascLib native layout probe", false, ex.Message);
+    }
+    finally { temp.Delete(true); }
 }
 
 Console.WriteLine(failures == 0 ? "all CASC_FIND_DATA layout checks passed" : $"{failures} failure(s)");

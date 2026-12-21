@@ -11,14 +11,14 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     public class PlayerSavedQuestUpdateMessage : GameMessage
     {
         public eField0 Field0;
-        public int /* sno */ Field1;
+        public int  Field1;
         public int Field2;
         public int Field3;
         public PlayerSavedQuest[] Field4;
 
         public override void Parse(GameBitBuffer buffer)
         {
-            Field0 = (eField0)(buffer.ReadInt(12) + (-1)); // 12-bit act, range -1..3000
+            Field0 = (eField0)(buffer.ReadInt(12) + (-1));
             Field1 = buffer.ReadInt(32);
             Field2 = buffer.ReadInt(32);
             Field3 = buffer.ReadInt(32);
@@ -29,7 +29,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 
         public override void Encode(GameBitBuffer buffer)
         {
-            buffer.WriteInt(12, (int)Field0 - (-1)); // 12-bit act, range -1..3000
+            buffer.WriteInt(12, (int)Field0 - (-1));
             buffer.WriteInt(32, Field1);
             buffer.WriteInt(32, Field2);
             buffer.WriteInt(32, Field3);

@@ -9,15 +9,14 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class InventoryLocationMessageData
     {
-        public uint OwnerID; // Player's DynamicID
+        public uint OwnerID;
         public int EquipmentSlot;
-        public Vector2D InventoryLocation; // Row, column
+        public Vector2D InventoryLocation;
 
         public void Parse(GameBitBuffer buffer)
         {
             OwnerID = buffer.ReadUInt(32);
-            //EquipmentSlot = buffer.ReadInt(5) + (-1); //2.6.10
-            EquipmentSlot = buffer.ReadInt(6) + (-1); //2.7.0
+            EquipmentSlot = buffer.ReadInt(6) + (-1);
             InventoryLocation = new Vector2D();
             InventoryLocation.Parse(buffer);
         }
@@ -25,8 +24,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
         public void Encode(GameBitBuffer buffer)
         {
             buffer.WriteUInt(32, OwnerID);
-            //buffer.WriteInt(5, EquipmentSlot - (-1)); //2.6.10
-            buffer.WriteInt(6, EquipmentSlot - (-1)); //2.7.0
+            buffer.WriteInt(6, EquipmentSlot - (-1));
             InventoryLocation.Encode(buffer);
         }
 
@@ -44,7 +42,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

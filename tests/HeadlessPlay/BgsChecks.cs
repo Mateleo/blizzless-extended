@@ -63,10 +63,6 @@ using VariantV2 = bgs.protocol.v2.Variant;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Out-of-game Battle.net (BGS) coverage scenarios exercising production RPC services directly
-/// through <see cref="OfflineBattleClient.RecordingBattleClient"/> and <see cref="HandlerController"/>.
-/// </summary>
 internal static class BgsChecks
 {
     private static int _seq;
@@ -142,14 +138,12 @@ internal static class BgsChecks
         var ok = true;
         var (acc, client) = MakeAccount("BgsHero");
 
-        // Initial login on empty account (no crash, pushes InitialLoginDataResponse notification).
         client.ClearNotifications();
         var (initResp, initStatus) = CallV2(client, 6, InitialLoginDataRequest.CreateBuilder().SetCountryIdFourcc(0x55534100).Build());
         ok &= Scenarios.Expect(initStatus == 0 && initResp != null, $"InitialLoginDataRequest(6) on empty account succeeds (status {initStatus})");
         ok &= Scenarios.Expect(client.Notifications.Any(n => n.Method == "OnNotificationReceived"),
             "InitialLoginDataRequest(6) pushes InitialLoginDataResponse via NotificationListener");
 
-        // Create all 7 classes (including Necromancer), plus Hardcore and Seasonal variants.
         var classes = new (string Name, ToonClass Cls, bool Hc, bool Season)[]
         {
             ("BgsBarb", ToonClass.Barbarian, false, false),
@@ -168,7 +162,6 @@ internal static class BgsChecks
             if (id != null) heroIds.Add(id);
         }
 
-        // Verify starting gear DBInventory rows are distinct across heroes (no shared singleton mutation).
         var barbToon = ToonManager.GetToonByLowId(heroIds[0].IdLow);
         var necroToon = ToonManager.GetToonByLowId(heroIds[6].IdLow);
         var barbInv = DBSessions.SessionQueryWhere<DBInventory>(i => i.DBToon.Id == barbToon.PersistentID);
@@ -176,7 +169,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(barbInv.Count > 0 && necroInv.Count > 0 && barbInv.All(b => necroInv.All(n => n.Id != b.Id)),
             $"CreateStartEquipment assigns distinct DBInventory rows per hero (barb={barbInv.Count}, necro={necroInv.Count})");
 
-        // HeroDigestListRequest(0) lists created heroes.
         var digestReq = HeroDigestListRequest.CreateBuilder()
             .SetAccountId(D3GaHandle(acc.GameAccount))
             .AddToonId(heroIds[0].IdLow)
@@ -186,21 +178,18 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(digests.DigestListList.Count == 1 && digests.DigestListList[0].HeroName == "BgsBarb",
             $"HeroDigestListRequest(0) returns BgsBarb digest (count={digests.DigestListList.Count})");
 
-        // SelectHero(3): owned succeeds, non-owned returns error status.
         var (_, selStatus) = CallV2(client, 3, SelectHero.CreateBuilder().SetHeroId(heroIds[5].IdLow).Build());
         ok &= Scenarios.Expect(selStatus == 0 && acc.GameAccount.CurrentToon?.PersistentID == heroIds[5].IdLow,
             $"SelectHero(3) switches CurrentToon to Crusader (status={selStatus})");
         var (_, badSelStatus) = CallV2(client, 3, SelectHero.CreateBuilder().SetHeroId(99999999UL).Build());
         ok &= Scenarios.Expect(badSelStatus != 0, $"SelectHero(3) rejects unknown hero id (status={badSelStatus})");
 
-        // RenameHero(5) updates name and clears NeedRename flag.
         barbToon.DbToon.Flags |= ToonFlags.NeedRename;
         DBSessions.SessionUpdate(barbToon.DbToon);
         var (_, renameStatus) = CallV2(client, 5, RenameHero.CreateBuilder().SetHeroId(heroIds[0].IdLow).SetNewName("RenamedBarb").Build());
         ok &= Scenarios.Expect(renameStatus == 0 && barbToon.Name == "RenamedBarb" && (barbToon.DbToon.Flags & ToonFlags.NeedRename) == 0,
             $"RenameHero(5) renames hero to {barbToon.Name} and clears NeedRename (status={renameStatus})");
 
-        // DeleteHero(2) excludes hero from active list, moves CurrentToon off deleted hero, GetDeletedHero(25) returns it, UndeleteHero(22) restores it.
         var (_, selBarbStatus) = CallV2(client, 3, SelectHero.CreateBuilder().SetHeroId(heroIds[0].IdLow).Build());
         ok &= Scenarios.Expect(selBarbStatus == 0, "SelectHero(3) selects RenamedBarb before delete");
         var (_, delStatus) = CallV2(client, 2, DeleteHero.CreateBuilder().SetHeroId(heroIds[0].IdLow).Build());
@@ -217,12 +206,10 @@ internal static class BgsChecks
         var (undelResp, undelStatus) = CallV2(client, 22, UndeleteHero.CreateBuilder().SetUndeleteHeroId(heroIds[0].IdLow).Build());
         ok &= Scenarios.Expect(undelStatus == 0 && ToonManager.GetToonsForGameAccount(acc.GameAccount).Any(t => t.PersistentID == heroIds[0].IdLow),
             $"UndeleteHero(22) restores hero into active list (status={undelStatus})");
-        // The real client adds the restored hero from the answer's digest: an empty answer listed it as "Invalid".
         var restoredDigest = undelResp?.ResultList.Any(a => a.Name == "CustomMessage") == true ? HeroDigest.ParseFrom(ResultBlob(undelResp)) : null;
         ok &= Scenarios.Expect(restoredDigest?.HeroId.IdLow == heroIds[0].IdLow && restoredDigest.HeroName == "RenamedBarb" && restoredDigest.Level > 0,
             $"UndeleteHero(22) answers with the restored hero's digest ({restoredDigest?.HeroName ?? "none"}, level {restoredDigest?.Level})");
 
-        // Hardcore death -> ArchiveHardcore(24) -> GetFallenHeros(23) -> DeleteFallenHero(26).
         necroToon.Dead = true;
         necroToon.DbToon.Dead = true;
         DBSessions.SessionUpdate(necroToon.DbToon);
@@ -239,7 +226,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(fallenProfiles.HerosCount == 1 && fallenDigests.DigestsCount == 1 && fallenProfiles.GetHeros(0).HeroId.IdLow == heroIds[6].IdLow,
             $"GetFallenHeros(23) returns 1 archived hardcore hero (profiles={fallenProfiles.HerosCount}, digests={fallenDigests.DigestsCount})");
 
-        // Account profile stats: NumFallenHeroes matches actual fallen count, HC paragon/kills populated, living hero has no fake death.
         var dbGa = acc.GameAccount.DBGameAccount;
         dbGa.ParagonLevelHardcore = 42;
         dbGa.HardTotalKilled = 777;
@@ -260,9 +246,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(delFallenStatus == 0 && fallenAfter.HerosCount == 0,
             $"DeleteFallenHero(26) removes fallen hero (remaining={fallenAfter.HerosCount})");
 
-        // RebirthHeroRequest(33) converts non-seasonal hero to seasonal.
-        // The hero's gear is dropped on rebirth (issue #164): a bought backpack item and a loot piece go away,
-        // the account's shared stash stays, and the hero is left with its class starter gear.
         var rebirthToon = ToonManager.GetToonByLowId(heroIds[1].IdLow);
         var rebirthStarterCount = DBSessions.SessionQueryWhere<DBInventory>(i => i.DBToon.Id == rebirthToon.PersistentID).Count;
         var rebirthGaDb = rebirthToon.GameAccount.DBGameAccount;
@@ -286,7 +269,6 @@ internal static class BgsChecks
             "RebirthHero(33) leaves the shared stash alone");
         DBSessions.SessionDelete(stashRow);
 
-        // Banner(4), GameAccountSettings(7/8), ToonSettings(9/10), AccountPrefs(16/17), TutorialFlags(18).
         var banner = BannerConfiguration.CreateBuilder()
             .SetBannerShape(12345)
             .SetSigilMain(678)
@@ -329,7 +311,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(tutStatus == 0 && reloadedGa?.SeenTutorials != null && reloadedGa.SeenTutorials.SequenceEqual(new byte[] { 0x01, 0x02, 0x04, 0x08 }),
             "SaveTutorialFlags(18) persists tutorial bitmask to database");
 
-        // AccountDigest(11), Cosmetics(19/29), ResetStory(27), NumPlayers(30), HeroAttributes(31), ChallengeRift(32).
         var (accDigResp, _) = CallV2(client, 11);
         ok &= Scenarios.Expect(D3.Account.Digest.ParseFrom(ResultBlob(accDigResp)).Version > 0, "GetAccountDigest(11) returns digest");
 
@@ -354,7 +335,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(crData.ChallengeEndTimeUnixSeconds > nowUnix,
             $"ChallengeRiftFetchHeroData(32) returns future end time ({crData.ChallengeEndTimeUnixSeconds} > {nowUnix})");
 
-        // Achievements(230), Leaderboards(200/201/202), Store/Collection(210-217), Warden(270/271), Offline-disabled(28/41/290).
         var (achResp, _) = CallV2(client, 230, AchievementsGetSnapshot.CreateBuilder().SetGameAccountId(D3GaHandle(acc.GameAccount)).Build());
         var achSnap = AchievementsSnapshot.ParseFrom(ResultBlob(achResp));
         ok &= Scenarios.Expect(achSnap != null && achSnap.ErrorCode == 0 && achSnap.HasSnapshot, "AchievementsGetSnapshot(230) returns snapshot");
@@ -366,7 +346,6 @@ internal static class BgsChecks
         var (lbHeroResp, _) = CallV2(client, 202, LeaderboardGetHeroSnapshot.CreateBuilder().SetPartitionId(1).SetGameAccountId((uint)acc.GameAccount.PersistentID).SetLeaderboardId(1).SetScopeId(0).Build());
         ok &= Scenarios.Expect(LeaderboardGetHeroSnapshotResponse.ParseFrom(ResultBlob(lbHeroResp)) != null, "LeaderboardGetHeroSnapshot(202) returns hero snapshot");
 
-        // Requests that cannot do anything offline (store, region transfer, Warden, web proxy) still get an answer.
         foreach (var (id, label, payload) in new (int, string, IMessage)[]
         {
             (28, "ForceAccountMigration", null),
@@ -388,14 +367,12 @@ internal static class BgsChecks
             ok &= Scenarios.Expect(st == 0 && r != null, $"{label}({id}) returns clean response (status={st})");
         }
 
-        // GameUtilitiesService v1 GetAchievementsFile returns real achievements content handle.
         var v1 = (BgsGameUtilitiesService)Service.GetByID(0x38);
         GetAchievementsFileResponse achFile = null;
         v1.GetAchievementsFile(Ctrl(client), GetAchievementsFileRequest.DefaultInstance, r => achFile = r);
         ok &= Scenarios.Expect(achFile != null && achFile.HasContentHandle && achFile.ContentHandle.Hash.Length == 32,
             "GameUtilitiesService.GetAchievementsFile returns a 32-byte achievements ContentHandle");
 
-        // Fresh account with zero heroes: GetClassInfo highestLevel == 0 for unused class.
         var (emptyAcc, _) = MakeAccount("BgsEmpty");
         ok &= Scenarios.Expect(emptyAcc.GameAccount.Profile.ClassBarbarian.HighestLevel == 0,
             $"Account with no heroes reports ClassBarbarian.HighestLevel=0 (got {emptyAcc.GameAccount.Profile.ClassBarbarian.HighestLevel})");
@@ -409,7 +386,6 @@ internal static class BgsChecks
         var (accA, clientA) = MakeAccount("BgsSocA");
         var (accB, clientB) = MakeAccount("BgsSocB");
 
-        // ConnectionService: Echo & KeepAlive.
         var connSvc = (ConnectionSvc)Service.GetByID(0x00);
         EchoResponse echoResp = null;
         connSvc.Echo(Ctrl(clientA), EchoRequest.CreateBuilder().SetTime(12345).SetPayload(ByteString.CopyFromUtf8("ping")).Build(), r => echoResp = r);
@@ -419,7 +395,6 @@ internal static class BgsChecks
         connSvc.KeepAlive(Ctrl(clientA), NoData.DefaultInstance, r => keepAlive = r);
         ok &= Scenarios.Expect(keepAlive != null, "ConnectionSvc.KeepAlive succeeds");
 
-        // AccountService: GetAccountState, GetGameAccountState, GetLicenses, ResolveAccount.
         var accSvc = (BgsAccountService)Service.GetByID(0x02);
         GetAccountStateResponse accState = null;
         accSvc.GetAccountState(Ctrl(clientA), GetAccountStateRequest.CreateBuilder()
@@ -446,7 +421,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(resolved != null && resolved.HasId && resolved.Id.Id == (uint)accA.PersistentID,
             "AccountService.ResolveAccount resolves by email");
 
-        // SessionService: CreateSession, GetSessionState.
         var sessSvc = (BgsSessionService)Service.GetByID(0x13);
         CreateSessionResponse sessCreated = null;
         sessSvc.CreateSession(Ctrl(clientA), CreateSessionRequest.CreateBuilder()
@@ -463,7 +437,6 @@ internal static class BgsChecks
             .Build(), r => sessState = r);
         ok &= Scenarios.Expect(sessState != null, "SessionService.GetSessionState completes cleanly");
 
-        // PresenceService: Subscribe, Query, BatchSubscribe, BatchUnsubscribe.
         var presSvc = (BgsPresenceService)Service.GetByID(0x0B);
         NoData presSub = null;
         presSvc.Subscribe(Ctrl(clientA), bgs.protocol.presence.v1.SubscribeRequest.CreateBuilder()
@@ -489,7 +462,6 @@ internal static class BgsChecks
             .AddEntityId(accB.GameAccount.BnetEntityId).SetObjectId(102).Build(), r => batchUnsub = r);
         ok &= Scenarios.Expect(batchUnsub != null, "PresenceService.BatchUnsubscribe completes cleanly");
 
-        // FriendsService: Subscribe, SendInvitation, AcceptInvitation, UpdateFriendState(friend_note), GetFriendList, ViewFriends, RemoveFriend.
         var friendSvc = (FriendService)Service.GetByID(0x36);
         bgs.protocol.friends.v1.SubscribeResponse friendSubA = null, friendSubB = null;
         friendSvc.Subscribe(Ctrl(clientA), bgs.protocol.friends.v1.SubscribeRequest.CreateBuilder().SetObjectId(201).Build(), r => friendSubA = r);
@@ -516,7 +488,6 @@ internal static class BgsChecks
             friendSvc.AcceptInvitation(Ctrl(clientB), bgs.protocol.friends.v1.AcceptInvitationRequest.CreateBuilder().SetInvitationId(receivedInvite.Id).Build(), _ => { });
             ok &= Scenarios.Expect(FriendManager.AreFriends(accA, accB), "FriendService.AcceptInvitation establishes mutual friendship");
 
-            // Friend note via UpdateFriendState ("friend_note") persists in GetFriendList.
             var noteAttr = AttributeV1.CreateBuilder().SetName("friend_note").SetValue(VariantV1.CreateBuilder().SetStringValue("Best barb")).Build();
             friendSvc.UpdateFriendState(Ctrl(clientA), UpdateFriendStateRequest.CreateBuilder()
                 .SetTargetId(accB.BnetEntityId).AddAttribute(noteAttr).Build(), _ => { });
@@ -528,7 +499,6 @@ internal static class BgsChecks
             ok &= Scenarios.Expect(savedNote == "Best barb",
                 $"FriendService.UpdateFriendState + GetFriendList persists friend_note (got '{savedNote}')");
 
-            // #163: the note lives in the database, so it survives a server restart (memory dropped, next read loads it).
             FriendManager.DropAttributeCache();
             GetFriendListResponse listAfterRestart = null;
             friendSvc.GetFriendList(Ctrl(clientA), GetFriendListRequest.DefaultInstance, r => listAfterRestart = r);
@@ -537,7 +507,6 @@ internal static class BgsChecks
             ok &= Scenarios.Expect(noteAfterRestart == "Best barb",
                 $"the friend note survives a server restart (got '{noteAfterRestart}')");
 
-            // Editing the note replaces the saved one rather than adding a second.
             friendSvc.UpdateFriendState(Ctrl(clientA), UpdateFriendStateRequest.CreateBuilder().SetTargetId(accB.BnetEntityId)
                 .AddAttribute(AttributeV1.CreateBuilder().SetName("friend_note").SetValue(VariantV1.CreateBuilder().SetStringValue("Best barb ever")).Build()).Build(), _ => { });
             FriendManager.DropAttributeCache();
@@ -554,7 +523,6 @@ internal static class BgsChecks
                 "FriendService.ViewFriends lists friend's friends");
         }
 
-        // NotificationService: online whisper delivered, unknown target status 4, logged-out target 316802, blocked whisper refused with 403.
         var notifSvc = (BgsNotificationService)Service.GetByID(0x0A);
         clientB.ClearNotifications();
         var onlineWhisperCtrl = Ctrl(clientA);
@@ -593,7 +561,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(offFriendResp != null && offFriendCtrl.Status == BgsNotificationService.WhisperTargetOffline,
             $"NotificationService.SendNotification answers a WHISPER to a logged-out player with 316802, the client's \"player offline\" code (status={offFriendCtrl.Status})");
 
-        // UserManagerService: Subscribe, AddRecentPlayers, ClearRecentPlayers, BlockPlayer (blocks whisper), UnblockPlayer, BlockPlayerForSession.
         var umSvc = (BgsUserManagerService)Service.GetByID(0x35);
         umSvc.Subscribe(Ctrl(clientB), bgs.protocol.user_manager.v1.SubscribeRequest.CreateBuilder().SetObjectId(301).Build(), _ => { });
         umSvc.AddRecentPlayers(Ctrl(clientB), AddRecentPlayersRequest.CreateBuilder()
@@ -603,7 +570,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(umSubAfterAdd != null && umSubAfterAdd.RecentPlayersList.Any(p => p.EntityId.Low == accA.PersistentID),
             "UserManagerService.AddRecentPlayers persists recent players returned by Subscribe");
 
-        // #163: recent players live in the database, so they survive a server restart.
         UserManager.DropRecentPlayersCache();
         bgs.protocol.user_manager.v1.SubscribeResponse umSubAfterRestart = null;
         umSvc.Subscribe(Ctrl(clientB), bgs.protocol.user_manager.v1.SubscribeRequest.CreateBuilder().SetObjectId(301).Build(), r => umSubAfterRestart = r);
@@ -641,11 +607,9 @@ internal static class BgsChecks
             "UserManagerService.BlockPlayerForSession blocks player for session");
         umSvc.UnblockPlayer(Ctrl(clientB), UnblockPlayerRequest.CreateBuilder().SetTargetId(accA.BnetEntityId).Build(), _ => { });
 
-        // Remove friend cleanup.
         friendSvc.RemoveFriend(Ctrl(clientA), RemoveFriendRequest.CreateBuilder().SetTargetId(accB.BnetEntityId).Build(), _ => { });
         ok &= Scenarios.Expect(!FriendManager.AreFriends(accA, accB), "FriendService.RemoveFriend removes friendship");
 
-        // ReportService: registered by hash 0x7CAF61C9, SendReport persists DBReport, SubmitReport succeeds.
         var reportServiceId = Service.GetByHash((uint)StringHashHelper.HashIdentity("bnet.protocol.report.ReportService"));
         ok &= Scenarios.Expect(reportServiceId == 0x3A,
             $"ReportService registered under bnet.protocol.report.ReportService hash (id=0x{reportServiceId:X})");
@@ -677,8 +641,6 @@ internal static class BgsChecks
         reportSvc.SubmitReport(Ctrl(clientA), SubmitReportRequest.CreateBuilder().Build(), r => subRepDone = r);
         ok &= Scenarios.Expect(subRepDone != null, "ReportService.SubmitReport completes cleanly");
 
-        // Friends saw "In Menus" while the account played: joining a game must set the screen to 0 (in game),
-        // leaving it back to 1 (menus), and the presence query for D3 group 4 field 2 must follow.
         var ga = accA.GameAccount;
         long Screen() => ga.QueryField(FieldKey.CreateBuilder().SetProgram((uint)FieldKeyHelper.Program.D3).SetGroup(4).SetField(2).Build()).Value.IntValue;
         var joined = (DiIiS_NA.LoginServer.GamesSystem.GameDescriptor)System.Runtime.CompilerServices.RuntimeHelpers
@@ -707,12 +669,10 @@ internal static class BgsChecks
         CallV2(guest, 3, SelectHero.CreateBuilder().SetHeroId(guestHero.IdLow).Build());
         CallV2(third, 3, SelectHero.CreateBuilder().SetHeroId(thirdHero.IdLow).Build());
 
-        // Give host a saved Act 0 quest so we verify Game Settings edits are NOT clobbered back to Act 0!
         accHost.GameAccount.CurrentToon.CurrentAct = 0;
         accHost.GameAccount.CurrentToon.CurrentQuestId = 87700;
         accHost.GameAccount.CurrentToon.CurrentQuestStepId = 46;
 
-        // ChannelOwnerService: CreateChannel, ListChannels, GetChannelInfo.
         var ownerSvc = (BgsChannelOwnerService)Service.GetByID(0x31);
         CreateChannelResponse created = null;
         ownerSvc.CreateChannel(Ctrl(host), CreateChannelRequest.CreateBuilder()
@@ -737,7 +697,6 @@ internal static class BgsChecks
         ownerSvc.GetChannelInfo(Ctrl(host), GetChannelInfoRequest.CreateBuilder().SetChannelId(party.BnetEntityId).Build(), r => info = r);
         ok &= Scenarios.Expect(info != null && info.HasChannelInfo, "ChannelOwnerService.GetChannelInfo returns party info");
 
-        // ChannelService.UpdateChannelState: Campaign Act/Quest selection preserved when ResumeFromSave is not set.
         var chanSvc = (BgsChannelService)Service.GetByID(0x10);
         var campaignParams = GameCreateParams.CreateBuilder()
             .SetGameType(1)
@@ -760,7 +719,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(storedCampaign.CampaignOrAdventureMode.Act == 100 && storedCampaign.CampaignOrAdventureMode.SnoQuest == 80322 && storedCampaign.CampaignOrAdventureMode.HandicapLevel == 2,
             $"UpdateChannelState preserves explicit Campaign Act/Quest (act={storedCampaign.CampaignOrAdventureMode.Act}, quest={storedCampaign.CampaignOrAdventureMode.SnoQuest})");
 
-        // ChannelService.UpdateChannelState: Adventure Mode (Act=3000) preserved and not clobbered back to campaign save.
         var advParams = GameCreateParams.CreateBuilder()
             .SetGameType(1)
             .SetCreationFlags(0)
@@ -781,19 +739,20 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(storedAdv.CampaignOrAdventureMode.Act == 3000 && storedAdv.CampaignOrAdventureMode.HandicapLevel == 4,
             $"UpdateChannelState preserves Adventure Mode Act=3000 (act={storedAdv.CampaignOrAdventureMode.Act}, handicap={storedAdv.CampaignOrAdventureMode.HandicapLevel})");
 
-        // ChannelInvitationService: Subscribe, SendInvitation, AcceptInvitation, ListChannelCount, SuggestInvitation (Ask to Join).
         var invSvc = (BgsChannelInvitationService)Service.GetByID(0x33);
         invSvc.Subscribe(Ctrl(host), bgs.protocol.channel.v1.SubscribeRequest.CreateBuilder().SetObjectId(601).Build(), _ => { });
         invSvc.Subscribe(Ctrl(guest), bgs.protocol.channel.v1.SubscribeRequest.CreateBuilder().SetObjectId(602).Build(), _ => { });
         invSvc.Subscribe(Ctrl(third), bgs.protocol.channel.v1.SubscribeRequest.CreateBuilder().SetObjectId(603).Build(), _ => { });
 
         guest.ClearNotifications();
+#pragma warning disable CS0612
         invSvc.SendInvitation(Ctrl(host), bgs.protocol.channel.v1.SendInvitationRequest.CreateBuilder()
             .SetTargetId(accGuest.GameAccount.BnetEntityId)
             .SetParams(InvitationParams.CreateBuilder()
                 .SetExtension(ChannelInvitationParams.ChannelParams, ChannelInvitationParams.CreateBuilder()
                     .SetChannelId(party.BnetEntityId).SetServiceType(1).Build()))
             .Build(), _ => { });
+#pragma warning restore CS0612
         var partyInv = guest.Notifications
             .Where(n => n.Message is InvitationAddedNotification)
             .Select(n => ((InvitationAddedNotification)n.Message).Invitation)
@@ -815,7 +774,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(countResp != null && countResp.ChannelCount >= 1,
             $"ChannelInvitationService.ListChannelCount returns {countResp?.ChannelCount ?? 0} channel(s)");
 
-        // Ask-to-join (SuggestInvitation) notifies party leader and calls done cleanly.
         host.ClearNotifications();
         NoData suggestDone = null;
         invSvc.SuggestInvitation(Ctrl(third), SuggestInvitationRequest.CreateBuilder()
@@ -826,7 +784,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(suggestDone != null && host.Notifications.Any(n => n.Message is SuggestionAddedNotification),
             "ChannelInvitationService.SuggestInvitation notifies party leader and calls done");
 
-        // Join third directly via JoinChannel so we have 3 members for leader promote + chat + remove tests.
         JoinChannelResponse join3 = null;
         ownerSvc.JoinChannel(Ctrl(third), JoinChannelRequest.CreateBuilder()
             .SetChannelId(party.BnetEntityId).SetObjectId(503).Build(), r => join3 = r);
@@ -855,7 +812,6 @@ internal static class BgsChecks
             .Build(), _ => { });
         ok &= Scenarios.Expect(LastSearch() is { Value.HasMessageValue: false }, "and stays empty in the party state sent with later changes");
 
-        // Party chat SendMessage (normal + empty-attribute safety).
         guest.ClearNotifications();
         var msgCtrl = Ctrl(host);
         msgCtrl.LastCallHeader = Header.CreateBuilder().SetServiceId(0x10).SetToken(2).SetObjectId(party.DynamicId).Build();
@@ -867,7 +823,6 @@ internal static class BgsChecks
             "ChannelService.SendMessage delivers party chat to members");
         chanSvc.SendMessage(msgCtrl, SendMessageRequest.CreateBuilder().SetMessage(Message.DefaultInstance).Build(), _ => { });
 
-        // Leader promotion via ChannelService.UpdateMemberState.
         guest.ClearNotifications();
         chanSvc.UpdateMemberState(msgCtrl, UpdateMemberStateRequest.CreateBuilder()
             .AddStateChange(bgs.protocol.channel.v1.Member.CreateBuilder()
@@ -877,18 +832,14 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(party.Owner == guest && guest.Notifications.Any(n => n.Message is UpdateMemberStateNotification),
             "ChannelService.UpdateMemberState promotes guest to party leader and notifies members");
 
-        // RemoveMember + Dissolve (and double-remove safety).
         var removeCtrl = Ctrl(guest);
         removeCtrl.LastCallHeader = Header.CreateBuilder().SetServiceId(0x10).SetToken(3).SetObjectId(party.DynamicId).Build();
         chanSvc.RemoveMember(removeCtrl, RemoveMemberRequest.CreateBuilder()
             .SetMemberId(accThird.GameAccount.BnetEntityId).SetReason(1).Build(), _ => { });
         ok &= Scenarios.Expect(!party.HasUser(third) && party.Members.Count == 2,
             $"ChannelService.RemoveMember kicks 3rd member (remaining={party.Members.Count})");
-        // Double remove must not throw KeyNotFoundException.
         party.RemoveMember(third, Channel.RemoveReason.Kicked);
 
-        // One of the last two leaving (here going offline) keeps the party for the other: a dissolve sent the remaining
-        // member an OnLeave, and the real client then dropped out of its game.
         host.ClearNotifications();
         guest.ClearNotifications();
         party.RemoveMember(host, Channel.RemoveReason.Left, wentOffline: true);
@@ -903,7 +854,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(dissolveDone != null && party.Members.Count == 0,
             "ChannelService.Dissolve cleanly dissolves party");
 
-        // GameRequestService: JoinGame unknown game sends MatchmakingResultNotification(31001) without hanging.
         var grSvc = (BgsGameRequestService)Service.GetByID(0x57);
         host.ClearNotifications();
         JoinGameResponse joinUnknownResp = null;
@@ -914,7 +864,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(joinUnknownResp != null && host.MatchmakingResults.Contains(31001u),
             "GameRequestService.JoinGame on missing game responds and notifies result 31001");
 
-        // MatchmakingGetStats(250) works for Campaign and Adventure/Bounties filters.
         var (mmCampResp, mmCampStatus) = CallV2(host, 250, MatchmakingGetStats.CreateBuilder()
             .SetPartition(1).SetGameAct(0).SetGameQuest(87700).SetHandicapLevel(0).SetMonsterLevel(1).Build());
         var (mmAdvResp, mmAdvStatus) = CallV2(host, 250, MatchmakingGetStats.CreateBuilder()
@@ -939,14 +888,12 @@ internal static class BgsChecks
         var clanName = $"TestClan{suffix}";
         var clanTag = $"T{suffix[..3].ToUpperInvariant()}";
 
-        // Create Clan(120).
         var (createResp, createStatus) = CallV2(leader, 120, GuildCreate.CreateBuilder()
             .SetName(clanName).SetTag(clanTag).SetLanguage(0).SetLookingForMembers(true).Build());
         var clanId = GuildId.ParseFrom(ResultBlob(createResp)).GuildId_;
         ok &= Scenarios.Expect(createStatus == 0 && clanId != 0,
             $"GuildCreate(120) creates clan '{clanName}' [{clanTag}] (id={clanId})");
 
-        // SearchGuilds(190), GetPlayerGuilds(158), GuildGetSummaries(136), GuildGetExtendedInfo(139).
         var (searchResp, _) = CallV2(member, 190, GuildSearch.CreateBuilder().SetName(clanName).SetClanOrGroup(0).SetLocale(0).Build());
         var searchResults = GuildSearchResultList.ParseFrom(ResultBlob(searchResp));
         ok &= Scenarios.Expect(searchResults.ResultsList.Any(g => g.GuildId == clanId),
@@ -966,7 +913,6 @@ internal static class BgsChecks
         var extInfo = ExtendedInfo.ParseFrom(ResultBlob(extResp));
         ok &= Scenarios.Expect(extInfo.GuildId == clanId, "GuildGetExtendedInfo(139) returns extended info");
 
-        // GuildInvite(121) null-safety for unknown target, then real invite + AcceptInviteToGuild(122) + GuildFetchRoster(159).
         var (_, badInvStatus) = CallV2(leader, 121, GuildInvite.CreateBuilder().SetGuildId(clanId).SetInviteeId(99999999).Build());
         ok &= Scenarios.Expect(badInvStatus == 0, "GuildInvite(121) handles unknown target without crashing");
 
@@ -978,7 +924,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(roster.MembersCount == 2,
             $"GuildInvite(121) + Accept(122) + GuildFetchRoster(159) shows 2 members (count={roster.MembersCount})");
 
-        // MOTD(124), Description(144), News(125/150/154/155), Rank(127/129/130), Note(131), SearchSettings(153), LFM(156).
         CallV2(leader, 124, GuildSetMotd.CreateBuilder().SetGuildId(clanId).SetMotd("Welcome offline").Build());
         CallV2(leader, 144, GuildSetDescription.CreateBuilder().SetGuildId(clanId).SetDescription("Offline test clan").Build());
         var guild = GuildManager.GetGuildById(clanId);
@@ -1023,7 +968,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(guild.Category == 2 && guild.Language == 1 && !guild.IsLFM,
             "GuildSetSearchSettings(153) and GuildSetLFM(156) update search flags");
 
-        // Transfer leader(145), original leader leaves(132), new leader disbands(134), and same name can be re-created.
         CallV2(leader, 145, GuildSetLeader.CreateBuilder().SetGuildId(clanId).SetMemberId((uint)accMember.GameAccount.PersistentID).Build());
         ok &= Scenarios.Expect(guild.Owner == accMember.GameAccount, "GuildSetLeader(145) transfers clan leadership");
 
@@ -1040,7 +984,6 @@ internal static class BgsChecks
         ok &= Scenarios.Expect(recreatedId != 0 && recreatedId != clanId,
             $"Disbanded clan name/tag can be re-created cleanly (new id={recreatedId})");
 
-        // Community(138): privacy level(157), enter/exit chat(140/141), suggest/invite list/revoke(148/146/147/152), kick(133).
         var (commResp, _) = CallV2(leader, 138, GroupCreate.CreateBuilder()
             .SetName($"TestComm{suffix}").SetSearchCategory(0).SetLanguage(0).SetPrivacyLevel(1).Build());
         var commId = GuildId.ParseFrom(ResultBlob(commResp)).GuildId_;

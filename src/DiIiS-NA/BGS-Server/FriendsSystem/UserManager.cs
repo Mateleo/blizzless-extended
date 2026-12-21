@@ -27,7 +27,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 		private static readonly HashSet<ulong> _recentLoaded = new();
 		private static long _recentPosition = DateTime.UtcNow.Ticks;
 
-		/// <summary>Forgets the in-memory recent players so they are read from the database again, as after a server restart.</summary>
 		public static void DropRecentPlayersCache()
 		{
 			lock (_stateLock)
@@ -37,7 +36,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			}
 		}
 
-		/// <summary>Reads an account's recent players from the database once, newest first. Call under _stateLock.</summary>
 		private static List<bgs.protocol.user_manager.v1.RecentPlayer> RecentListFor(ulong accountId, bool create)
 		{
 			if (!_recentLoaded.Contains(accountId))
@@ -136,7 +134,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 		{
 			try
 			{
-				// Re-adding a player moves them to the front: replace the old row. Oldest rows past the cap go too.
 				DeleteRecentPlayers(ownerId, added.Select(p => p.EntityId.Low).Concat(dropped).ToHashSet());
 				foreach (var player in added.Reverse())
 					DBSessions.SessionSave(new DBRecentPlayer
@@ -153,7 +150,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			}
 		}
 
-		/// <summary>Deletes an account's recent-player rows: those of <paramref name="targets"/>, or all when null.</summary>
 		private static void DeleteRecentPlayers(ulong ownerId, ISet<ulong> targets)
 		{
 			try

@@ -236,18 +236,15 @@ namespace DiIiS_NA.LoginServer.Toons
 
 		public static int TotalToons => DBSessions.SessionQuery<DBToon>().Count;
 
-
 		public static Toon CreateNewToon(string name, int classId, ToonFlags flags, byte level, bool IsHardcore, GameAccount gameAccount, int Season)
 		{
 			var dbGameAccount = DBSessions.SessionQuerySingle<DBGameAccount>(dba => dba.Id == gameAccount.PersistentID);
 			var toonFlags = flags;
-			//if (IsHardcore) toonFlags = toonFlags | ToonFlags.Hardcore;
-			
+
 			var newDBToon = new DBToon
 			{
 				Class = @Toon.GetClassById(classId),
 				Name = name,
-				/*HashCode = GetUnusedHashCodeForToonName(name),*/
 				Flags = toonFlags,
 				StoneOfPortal = false,
 				isHardcore = IsHardcore,
@@ -347,7 +344,7 @@ namespace DiIiS_NA.LoginServer.Toons
 				_ => NewbieKnife,
 			};
 			DBSessions.SessionSave(CloneNewbieItem(weaponTemplate, toon, isHardcore));
-			if (toon.DbToon.Class == ToonClass.Crusader) //add shield
+			if (toon.DbToon.Class == ToonClass.Crusader)
 				DBSessions.SessionSave(CloneNewbieItem(NewbieShield, toon, isHardcore));
 		}
 
@@ -411,114 +408,6 @@ namespace DiIiS_NA.LoginServer.Toons
 				Cosmetic3 = -1,
 				Cosmetic4 = -1
 			};
-			/*switch (class_name)
-			{
-				case ToonClass.Barbarian:
-					fakeToon.DBActiveSkills = new DBActiveSkills
-					{
-						Skill0 = 78548,
-						Rune0 = 4,
-						Skill1 = 96296,
-						Rune1 = 1,
-						Skill2 = 93409,
-						Rune2 = 4,
-						Skill3 = 93885,
-						Rune3 = 2,
-						Skill4 = 79076,
-						Rune4 = 1,
-						Skill5 = 98878,
-						Rune5 = 2,
-						Passive0 = 205300,
-						Passive1 = 205217,
-						Passive2 = 205707,
-						PotionGBID = -1
-					};
-					break;
-				case ToonClass.Monk:
-					fakeToon.DBActiveSkills = new DBActiveSkills
-					{
-						Skill0 = 95940,
-						Rune0 = 0,
-						Skill1 = 97328,
-						Rune1 = 1,
-						Skill2 = 96215,
-						Rune2 = 1,
-						Skill3 = 96203,
-						Rune3 = 3,
-						Skill4 = 192405,
-						Rune4 = 2,
-						Skill5 = 96694,
-						Rune5 = 0,
-						Passive0 = 209622,
-						Passive1 = 209029,
-						Passive2 = 209104,
-						PotionGBID = -1
-					};
-					break;
-				case ToonClass.DemonHunter:
-					fakeToon.DBActiveSkills = new DBActiveSkills
-					{
-						Skill0 = 77552,
-						Rune0 = 2,
-						Skill1 = 131325,
-						Rune1 = 4,
-						Skill2 = 130830,
-						Rune2 = 4,
-						Skill3 = 111215,
-						Rune3 = 3,
-						Skill4 = 77546,
-						Rune4 = 0,
-						Skill5 = 129214,
-						Rune5 = 0,
-						Passive0 = 211225,
-						Passive1 = 155721,
-						Passive2 = 218385,
-						PotionGBID = -1
-					};
-					break;
-				case ToonClass.WitchDoctor:
-					fakeToon.DBActiveSkills = new DBActiveSkills
-					{
-						Skill0 = 106465,
-						Rune0 = 0,
-						Skill1 = 108506,
-						Rune1 = 1,
-						Skill2 = 69182,
-						Rune2 = 2,
-						Skill3 = 70455,
-						Rune3 = 1,
-						Skill4 = 67567,
-						Rune4 = 1,
-						Skill5 = 67616,
-						Rune5 = 0,
-						Passive0 = 217968,
-						Passive1 = 208568,
-						Passive2 = 208569,
-						PotionGBID = -1
-					};
-					break;
-				case ToonClass.Wizard:
-					fakeToon.DBActiveSkills = new DBActiveSkills
-					{
-						Skill0 = 30668,
-						Rune0 = 4,
-						Skill1 = 91549,
-						Rune1 = 1,
-						Skill2 = 168344,
-						Rune2 = 1,
-						Skill3 = 86991,
-						Rune3 = 0,
-						Skill4 = 30680,
-						Rune4 = 4,
-						Skill5 = 30796,
-						Rune5 = 4,
-						Passive0 = 208468,
-						Passive1 = 208473,
-						Passive2 = 208477,
-						PotionGBID = -1
-					};
-					break;
-			}*/
 			return fakeToon;
 		}
 	}

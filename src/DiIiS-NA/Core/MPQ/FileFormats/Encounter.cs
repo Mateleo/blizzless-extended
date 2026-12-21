@@ -1,7 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
-using CrystalMpq;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 
@@ -19,7 +18,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             var stream = file.Open();
             Header = new Header(stream);
             SNOSpawn = stream.ReadValueS32();
-            stream.Position += (2 * 4);// pad 2 int
+            stream.Position += (2 * 4);
             Spawnoptions = stream.ReadSerializedData<EncounterSpawnOptions>();
             stream.Close();
         }

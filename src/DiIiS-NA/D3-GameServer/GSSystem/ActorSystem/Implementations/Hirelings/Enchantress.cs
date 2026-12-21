@@ -8,7 +8,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 {
-	[HandledSNO(ActorSno._enchantress /* Enchantress.acr */)]
+	[HandledSNO(ActorSno._enchantress )]
 	public class Enchantress : Hireling
 	{
 		public Enchantress(MapSystem.World world, ActorSno sno, TagMap tags)
@@ -101,7 +101,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			Attributes[GameAttributes.Skill, 201524] = 0;
 			Attributes.SendChangedMessage(player.InGameClient);
 		}
-
 
 		protected override bool OnReveal(Player player)
 		{

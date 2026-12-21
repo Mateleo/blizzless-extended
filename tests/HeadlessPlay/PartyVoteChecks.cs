@@ -13,15 +13,10 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// What a party votes on (#182): the Greater Rift invitation (accept, decline, continue without, cancel, a player who
-/// leaves or never answers, paying to join late), the vote to kick a player, and who is the party guide.
-/// </summary>
 internal static class PartyVoteChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
 
-    /// <summary>Everyone but the leader (bot 0) gets the Greater Rift invitation and accepts it.</summary>
     internal static bool AcceptInvitations(Session s)
     {
         var ok = true;
@@ -57,20 +52,19 @@ internal static class PartyVoteChecks
         {
             Mark();
             leader.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = 0, Field1 = false });
-            foreach (var bot in s.Bots.Where(b => b != leader && b.Player != null)) GotId(bot, Opcodes.RiftJoinMessage); // answers go over other connections
+            foreach (var bot in s.Bots.Where(b => b != leader && b.Player != null)) GotId(bot, Opcodes.RiftJoinMessage);
         }
         void Answer(Bot bot, bool accept, bool empower = false) => bot.Client.Send(accept
             ? new BoolDataMessage(Opcodes.RiftJoinAcceptedMessage) { Field0 = empower }
             : new SimpleMessage(Opcodes.RiftJoinDeclinedMessage));
         bool Untouched(params Bot[] bots) => !game.ActiveNephalemPortal && !game.Votes.RiftVoteOpen && bots.All(b => b.Toon.GameAccount.BigPortalKey == 1);
 
-        // A player who leaves while the party is asked: mask 0 reads "A player has disconnected" on the client.
         Ask();
         ok &= Scenarios.Expect(new[] { yes, no, gone }.All(b => Got(b, m => m is RiftJoinMessage j && j.PlayerIndex == leader.Player.PlayerIndex && j.RiftTier == 0)) &&
             !leader.Client.MessagesAfter(marks[leader]).OfType<RiftJoinMessage>().Any(), "the Greater Rift invitation reaches everyone but the leader");
         ok &= Scenarios.Expect(Got(leader, m => m is EncounterInviteStateMessage { Id: (int)Opcodes.RiftInviteStateMessage } state &&
             state.AcceptedPlayers == Bit(leader) && state.PendingPlayers == (Bit(yes) | Bit(no) | Bit(gone)) && state.DeclinedPlayers == 0), "the portraits show who has accepted");
-        yes.Client.Send(new SimpleMessage(Opcodes.RiftStartDeclinedMessageg)); // the invitation closes an open obelisk window: not an answer
+        yes.Client.Send(new SimpleMessage(Opcodes.RiftStartDeclinedMessageg));
         Answer(yes, true);
         Answer(no, true);
         gone.Leave();
@@ -79,13 +73,11 @@ internal static class PartyVoteChecks
         ok &= Scenarios.Expect(new[] { leader, yes, no }.All(b => GotId(b, Opcodes.RiftCanceledMessage)) && Untouched(leader, yes, no), "Cancel closes the vote for everyone, no keystone spent");
         s.WaitUntil(() => game.Players.Count == 3, Wait);
 
-        // The leader takes the invitations back (the obelisk window's close button).
         Ask();
         ok &= Scenarios.Expect(GotId(yes, Opcodes.RiftJoinMessage), "a cancelled vote can be asked again");
         leader.Client.Send(new SimpleMessage(Opcodes.RiftStartDeclinedMessageg));
         ok &= Scenarios.Expect(GotId(yes, Opcodes.RiftCanceledMessage) && Untouched(leader, yes, no), "the leader closing the rift window withdraws the invitations");
 
-        // No answer at all is a decline, and so is no answer to "continue?".
         var (answer, carryOn) = (PartyVotes.RiftAnswerTime, PartyVotes.RiftContinueTime);
         (PartyVotes.RiftAnswerTime, PartyVotes.RiftContinueTime) = (TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         Ask();
@@ -94,28 +86,26 @@ internal static class PartyVoteChecks
         ok &= Scenarios.Expect(GotId(leader, Opcodes.RiftCanceledMessage) && Untouched(leader, yes, no), "nobody answering \"continue?\" cancels the rift");
         (PartyVotes.RiftAnswerTime, PartyVotes.RiftContinueTime) = (answer, carryOn);
 
-        // One declines, the other accepts and empowers; the rift opens for two.
         var cost = (int)Game.GreaterRiftLevels[0].EmpowerCost;
-        lock (RiftPartyChecks.UpdateLock.GetValue(game)!) yes.Player.Inventory.AddGoldAmount(cost);
+        lock (game.UpdateLock) yes.Player.Inventory.AddGoldAmount(cost);
         var gold = yes.Player.Inventory.GetGoldAmount();
         Ask();
         Answer(yes, true, empower: true);
         Answer(no, false);
         ok &= Scenarios.Expect(Declined(leader, Bit(no)) && Declined(yes, Bit(no)) && !game.ActiveNephalemPortal, "those who accepted are asked to continue without the one who declined");
-        Answer(no, true); // too late
-        no.Client.Send(new BoolDataMessage(Opcodes.RiftVoteContinueMessage)); // not theirs to answer
+        Answer(no, true);
+        no.Client.Send(new BoolDataMessage(Opcodes.RiftVoteContinueMessage));
         Thread.Sleep(500);
         ok &= Scenarios.Expect(!game.ActiveNephalemPortal, "the player who declined cannot continue the vote");
         leader.Client.Send(new BoolDataMessage(Opcodes.RiftVoteContinueMessage));
         ok &= Scenarios.Expect(s.WaitUntil(() => leader.Toon.GameAccount.BigPortalKey == 0 && yes.Toon.GameAccount.BigPortalKey == 0, TimeSpan.FromSeconds(15)) &&
             no.Toon.GameAccount.BigPortalKey == 1, "Continue opens the Greater Rift and charges the two who accepted");
         // Each keystone is spent before that hero's gold, in one tick action: under the game's lock that action is over (#207).
-        lock (RiftPartyChecks.UpdateLock.GetValue(game)!)
+        lock (game.UpdateLock)
             ok &= Scenarios.Expect(yes.Player.EmpoweredRift && !leader.Player.EmpoweredRift && gold - yes.Player.Inventory.GetGoldAmount() == cost,
                 $"the member who ticked Empower paid for it ({gold - yes.Player.Inventory.GetGoldAmount()} of {cost} gold), the leader did not");
         if (!RiftPartyChecks.Enter(s, yes, ActorSno._x1_openworld_tiered_rifts_portal, "party vote")) return false;
 
-        // The one who declined changes their mind: the portal asks for a keystone, and lets them in once paid.
         var portal = no.Player.World.GetActorsBySNO(ActorSno._x1_openworld_tiered_rifts_portal).OfType<Portal>().First(p => p.Visible);
         ok &= Scenarios.Expect(CampaignNavigation.ApproachWithRecovery(s, no, portal.Position, 6f, out var walk), $"the player who declined walked to the portal ({walk ?? "ok"})");
         s.WaitUntil(() => portal.TryGetDynamicID(no.Player, out _), Wait);
@@ -130,7 +120,6 @@ internal static class PartyVoteChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => game.InGreaterRift(no.Player.World), TimeSpan.FromSeconds(15)) && no.Toon.GameAccount.BigPortalKey == 0 &&
             game.RiftHeroes.Contains((long)no.Toon.PersistentID), $"paying spends it and takes them in ({no.Player.World?.SNO})");
 
-        // Someone who joins the game later teleports to a player in the rift: the same question, and the client repeats the teleport once paid.
         s.Join(gone, TimeSpan.FromSeconds(90));
         Mark();
         void Follow() => gone.Client.Send(new PlayerIndexMessage(Opcodes.TeleportToPlayerMessage) { PlayerIndex = yes.Player.PlayerIndex });
@@ -161,8 +150,6 @@ internal static class PartyVoteChecks
         void Start(Bot bot, int index, string why) => bot.Client.Send(new VoteKickMessage(Opcodes.StartVoteKick)
             { PlayerIndexToKick = index, PlayerIndexInitiating = bot.Player.PlayerIndex, Message = why });
 
-        // Adventure Mode with four players (#205): only the first one starts the open-world quest. Before, every join
-        // advanced it, the third one ran its start again and drew the crypt portals a second time.
         ok &= Scenarios.Expect(game.CurrentQuest == 312429 && game.CurrentStep == 2 && !game.QuestManager.Quests[312429].Completed,
             $"four players in, the open-world quest was started once and still runs (step {game.CurrentStep}, completed {game.QuestManager.Quests[312429].Completed})");
         var crypt = game.GetWorld(WorldSno.trout_town).Portals
@@ -171,7 +158,6 @@ internal static class PartyVoteChecks
         ok &= Scenarios.Expect(crypt.Count > 0 && real == Math.Max(0, crypt.Count - 3),
             $"the crypt portals were drawn once: {real} of {crypt.Count} still lead to the crypt");
 
-        // Party guide: the first player in, until they promote someone.
         long Hero(Bot bot) => (long)bot.Toon.PersistentID;
         bool GuideTold(Bot bot, Bot guide) => Got(bot, m => m is GameSyncedDataMessage g && g.SyncedData.PartyGuideHeroId == Hero(guide) && g.SyncedData.Act == 3000);
         ok &= Scenarios.Expect(game.Votes.Guide == a.Player && s.Bots.All(x => x.Client.Inbox.OfType<GameSyncedDataMessage>().Any(g => g.SyncedData.PartyGuideHeroId == Hero(a))),
@@ -189,7 +175,6 @@ internal static class PartyVoteChecks
         Promote(a, d);
         ok &= Scenarios.Expect(s.Bots.All(x => GuideTold(x, d)) && game.Votes.Guide == d.Player, "Promote to Party Guide tells everyone the new guide");
 
-        // Vote kick: A asks, B agrees, which is more than half of A, B and C.
         var (target, starter) = (d.Player.PlayerIndex, a.Player.PlayerIndex);
         Mark();
         a.Client.Send(new PlayerIndexMessage(Opcodes.TryVoteKick) { PlayerIndex = target });
@@ -201,7 +186,7 @@ internal static class PartyVoteChecks
             "the target and the player asking are not; the latter's cooldown starts");
         Start(b, c.Player.PlayerIndex, "");
         ok &= Scenarios.Expect(Told(b, "already in progress"), "one kick vote at a time");
-        Vote(d, false); // no vote for the target
+        Vote(d, false);
         Vote(b, true);
         ok &= Scenarios.Expect(new[] { a, b, c }.All(x => Got(x, About(Opcodes.VoteKickPassed, target))) &&
             Got(d, m => m is QuitGameMessage { Reason: QuitGameMessage.RemovedFromGame }), "a majority passes it: everyone is told and the target is removed");
@@ -224,7 +209,6 @@ internal static class PartyVoteChecks
         ok &= Scenarios.Expect(Got(a, m => m is VoteKickMessage) && Got(a, About(Opcodes.VoteKickFailed, b.Player.PlayerIndex)), "a vote nobody answers fails");
         PartyVotes.KickAnswerTime = answer;
 
-        // Two players left: no vote kick, but the party leader's "Kick from Party" needs no vote.
         c.Leave();
         s.WaitUntil(() => game.Players.Count == 2, Wait);
         Mark();
@@ -239,11 +223,9 @@ internal static class PartyVoteChecks
         ok &= Scenarios.Expect(Got(a, m => m is QuitGameMessage { Reason: QuitGameMessage.RemovedFromGame }), "the party leader's kick removes the member without a vote");
         return ok;
     }
-    /// <summary>
-    /// A public game (#205): the 2.8.0 client takes its game session for public only if it created or found the game
-    /// itself, or on OpenedGameToPublicMessage (388). Without it a member who followed the leader in never got
-    /// Promote to Party Guide after being promoted.
-    /// </summary>
+    // A public game (#205): the 2.8.0 client takes its game session for public only if it created or found the game
+    // itself, or on OpenedGameToPublicMessage (388). Without it a member who followed the leader in never got
+    // Promote to Party Guide after being promoted.
     static bool PublicGame(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"pvp{Guid.NewGuid():N}"), act: 3000);
@@ -253,7 +235,7 @@ internal static class PartyVoteChecks
             .Any(m => m is OpenGameToPublicMessage { Id: (int)Opcodes.OpenedGameToPublicMessage } p && p.Field1 == leader);
         var ok = true;
 
-        s.Join(a, TimeSpan.FromSeconds(90)); // no battle.net game session: a private game, as far as it knows
+        s.Join(a, TimeSpan.FromSeconds(90));
         Thread.Sleep(300);
         ok &= Scenarios.Expect(!Opened(a, null, false), "a player who is not in a public battle.net game is not told it is public");
 

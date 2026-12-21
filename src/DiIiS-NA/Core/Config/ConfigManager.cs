@@ -1,63 +1,61 @@
 ﻿using System;
+using System.IO;
 using DiIiS_NA.Core.Helpers.IO;
 using DiIiS_NA.Core.Logging;
-using Nini.Config;
 
 namespace DiIiS_NA.Core.Config
 {
 	public sealed class ConfigurationManager
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger("ConfM");
-		private static readonly IniConfigSource Parser; // the ini parser.
+		private static readonly IniDocument Parser;
 		private static readonly string ConfigFile;
-		private static bool _fileExists = false; // does the ini file exists?
+		private static bool _fileExists;
+
+		public static string ConfigDirectory
+		{
+			get
+			{
+				var overrideDir = Environment.GetEnvironmentVariable("DIIIS_CONFIG_DIR");
+				return !string.IsNullOrWhiteSpace(overrideDir) ? Path.GetFullPath(overrideDir) : FileHelpers.AssemblyRoot;
+			}
+		}
 
 		static ConfigurationManager()
 		{
+			ConfigFile = Path.Combine(ConfigDirectory, "config.ini");
 			try
 			{
-				ConfigFile = $"{FileHelpers.AssemblyRoot}/{"config.ini"}"; // the config file's location.
-				Parser = new IniConfigSource(ConfigFile); // see if the file exists by trying to parse it.
+				Parser = IniDocument.Load(ConfigFile);
 				_fileExists = true;
 			}
 			catch (Exception)
 			{
-				Parser = new IniConfigSource(); // initiate a new .ini source.
+				Parser = new IniDocument();
 				_fileExists = false;
 				Logger.Warn("Error loading settings config.ini, will be using default settings.");
 			}
-			finally
-			{
-				// adds aliases so we can use On and Off directives in ini files.
-				Parser!.Alias.AddAlias("On", true);
-				Parser!.Alias.AddAlias("Off", false);
 
-				// logger level aliases.
-				Parser!.Alias.AddAlias("MinimumLevel", Logger.Level.Trace);
-				Parser!.Alias.AddAlias("MaximumLevel", Logger.Level.Trace);
-			}
-
-			Parser.ExpandKeyValues();
+			foreach (Logger.Level level in Enum.GetValues(typeof(Logger.Level)))
+				Parser.AddAlias(level.ToString(), (int)level);
 		}
 
-		internal static IConfig Section(string section) // Returns the asked config section.
+		internal static IniSection Section(string section) => Parser[section];
+
+		internal static IniSection AddSection(string section) => Parser.AddSection(section);
+
+		internal static int ResolveAlias(string key, IniSection section, int defaultValue) =>
+			section.GetIntOrAlias(key, defaultValue, Parser.Aliases);
+
+		internal static int ResolveAlias(string raw, int defaultValue) =>
+			Parser.ResolveAlias(raw, defaultValue);
+
+		internal static void Save()
 		{
-			return Parser.Configs[section];
+			Parser.Save(ConfigFile);
+			_fileExists = true;
 		}
 
-		internal static IConfig AddSection(string section) // Adds a config section.
-		{
-			return Parser.AddConfig(section);
-		}
-
-		internal static void Save() //  Saves the settings.
-		{
-			if (_fileExists) Parser.Save();
-			else
-			{
-				Parser.Save(ConfigFile);
-				_fileExists = true;
-			}
-		}
+		public static bool FileExists => _fileExists;
 	}
 }

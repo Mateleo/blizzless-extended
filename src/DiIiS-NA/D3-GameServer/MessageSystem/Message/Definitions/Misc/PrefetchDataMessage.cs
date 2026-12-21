@@ -10,8 +10,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     [Message(new[] {Opcodes.PrefetchWorldMessage, Opcodes.PrefetchSceneMessage, Opcodes.PrefetchLevelAreaMessage })]
     public class PrefetchDataMessage : GameMessage
     {
-        public int SNO; // Actor's DynamicID
-       
+        public int SNO;
+
         public PrefetchDataMessage(Opcodes id) : base(id) { }
 
         public override void Parse(GameBitBuffer buffer)

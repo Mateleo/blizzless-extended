@@ -8,27 +8,23 @@ using DiIiS_NA.GameServer.MessageSystem;
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
 	[HandledSNO(
-		ActorSno._treasuregoblin_a, //treasureGoblin_A
-		ActorSno._treasuregoblin_b, //treasureGoblin_B
-		ActorSno._treasuregoblin_c //treasureGoblin_C
+		ActorSno._treasuregoblin_a,
+		ActorSno._treasuregoblin_b,
+		ActorSno._treasuregoblin_c
 	)]
 	public class Goblin : Monster
 	{
 		protected override float WeaponDamageMultiplier => 0f;
 
-		public Goblin(World world, ActorSno sno, TagMap tags)//, int level = 1)
+		public Goblin(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			// Override minimap icon in markerset tags
 			WalkSpeed = 0;
 			Brain = new MonsterBrain(this);
 			Attributes[GameAttributes.MinimapActive] = true;
-			//this.Attributes[GameAttribute.MinimapIconOverride] = 123152;
 			Attributes[GameAttributes.Hitpoints_Max] *= 3f;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-			//this.Attributes[GameAttribute.Immune_To_Charm] = true;
-			//(this.Brain as MonsterBrain).AddPresetPower(54055); //TreasureGoblinPause
-			(Brain as MonsterBrain).AddPresetPower(105371); //TreasureGoblin_Escape
+			(Brain as MonsterBrain).AddPresetPower(105371);
 		}
 
 		protected override bool OnReveal(Player player)
@@ -50,7 +46,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}
 			set
 			{
-				// TODO MonsterQuality setter not implemented. Throwing a NotImplementedError is catched as message not beeing implemented and nothing works anymore...
 			}
 		}
 	}

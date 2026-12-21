@@ -4,7 +4,6 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace HeadlessPlay;
 
-/// <summary>Adventure Mode, Crypt of the Skeleton King: open gate, one throne, one Skeleton King per use.</summary>
 internal static class SkeletonKingChecks
 {
     public static bool Run(Options o)
@@ -19,7 +18,7 @@ internal static class SkeletonKingChecks
         player.ChangeWorld(crypt, new Vector3D(start.X, start.Y, start.Z));
         if (!Scenarios.Expect(s.WaitUntil(() => bot.InWorld && player.World == crypt, TimeSpan.FromSeconds(15)), "the hero enters the crypt"))
             return false;
-        bot.MoveTo(new Vector3D(start.X + 2f, start.Y, start.Z)); // on-load actions run on the first move
+        bot.MoveTo(new Vector3D(start.X + 2f, start.Y, start.Z));
 
         var gates = crypt.GetAllDoors().Where(d => d.SNO is ActorSno._trdun_cath_gate_b_skeletonking or ActorSno._trdun_cath_gate_b_skeletonking_lion).ToList();
         var ok = Scenarios.Expect(gates.Count > 0 && s.WaitUntil(() => gates.All(g => g.isOpened), TimeSpan.FromSeconds(5)), "the throne room gate is open");
@@ -34,7 +33,7 @@ internal static class SkeletonKingChecks
         var throne = shown[0];
         bot.Use(-1, throne);
         Thread.Sleep(300);
-        bot.Use(-1, throne); // a double click
+        bot.Use(-1, throne);
         ok &= Scenarios.Expect(s.WaitUntil(() => throne.Attributes[GameAttributes.Gizmo_Has_Been_Operated], TimeSpan.FromSeconds(2)), "the throne is marked used");
         s.WaitUntil(() => crypt.GetActorsBySNO(ActorSno._skeletonking).Count > 0, TimeSpan.FromSeconds(25));
         ok &= Scenarios.Expect(!s.WaitUntil(() => crypt.GetActorsBySNO(ActorSno._skeletonking).Count != 1, TimeSpan.FromSeconds(2)), "exactly one Skeleton King rises");

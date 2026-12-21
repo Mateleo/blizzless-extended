@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
     public class WorldPlace
     {
         public Vector3D Position;
-        public uint WorldID; // World's DynamicID
+        public uint WorldID;
 
         public void Parse(GameBitBuffer buffer)
         {
@@ -31,13 +31,11 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.AppendLine("WorldPlace:");
             b.Append(' ', pad++);
             b.AppendLine("{");
-            //Position.AsText(b, pad);
             b.Append(' ', pad);
             b.AppendLine("WorldID: 0x" + WorldID.ToString("X8") + " (" + WorldID + ")");
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

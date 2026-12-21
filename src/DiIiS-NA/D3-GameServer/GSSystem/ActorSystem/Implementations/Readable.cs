@@ -21,7 +21,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.TeamID] = 1;
 		}
 
-
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			if (ActorData.TagMap.ContainsKey(ActorKeys.Lore))
@@ -48,7 +47,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						Duration = 50,
 						AnimationSNO = AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening],
 						PermutationIndex = 0,
-						AnimationTag = 0, 
+						AnimationTag = 0,
 						Speed = 1
 					}
 				}
@@ -68,7 +67,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.Operatable] = false;
 			Attributes[GameAttributes.Operatable_Story_Gizmo] = false;
 			Attributes[GameAttributes.Disabled] = true;
-			//this.Attributes[GameAttribute.Gizmo_Operator_ACDID] = unchecked((int)player.DynamicID);
 			Attributes[GameAttributes.Chest_Open, 0xFFFFFF] = true;
 			Attributes.BroadcastChangedIfRevealed();
 

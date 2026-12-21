@@ -6,19 +6,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 	{
 		protected static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>
-		/// The action owner actor.
-		/// </summary>
 		public Actor Owner { get; private set; }
 
-		/// <summary>
-		/// Returns true if the action is completed.
-		/// </summary>
 		public bool Done { get; protected set; }
 
-		/// <summary>
-		/// Returns true if the action is already started.
-		/// </summary>
 		public bool Started { get; protected set; }
 
 		protected ActorAction(Actor owner)

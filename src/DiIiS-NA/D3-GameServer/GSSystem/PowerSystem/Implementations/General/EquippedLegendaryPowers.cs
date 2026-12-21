@@ -9,7 +9,6 @@ using DiIiS_NA.LoginServer.Toons;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	// Values and display slots: installed PC 2.8.0.99920 powers/BuffTooltips.
 	internal static class EquippedLegendaryPowers
 	{
 		internal const int Aquila = 449064, StoneGauntlets = 483519, Hergbrash = 449048,
@@ -21,8 +20,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		internal static bool IsWizardChannel(int power) => power == Skills.Wizard.Offensive.ArcaneTorrent ||
 			power == Skills.Wizard.Offensive.Disintegrate || power == Skills.Wizard.Offensive.RayOfFrost;
 
-		// Percent reductions precede flat reductions. The caller supplies a channel tick's
-		// fraction of the base cost, so flat reductions must use that same fraction.
 		internal static float ChannelCost(Player player, int power, float baseCost, float tickFraction)
 		{
 			float reduced = baseCost * (1f - player.GetLegendaryPowerValue(Hergbrash)) *
@@ -47,7 +44,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		internal static void ApplyStoneOfJordan(Player player, int[] elements)
 		{
-			// Re-read static gear so Cube assignment/removal also clears old equalization.
 			foreach (int element in elements)
 			{
 				player.Attributes[GameAttributes.Damage_Dealt_Percent_Bonus, element] = player.Inventory.GetItemBonus(GameAttributes.Damage_Dealt_Percent_Bonus, element);
@@ -100,7 +96,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (Removed || User.Dead || User.World != World || !EquippedLegendaryPowers.Has(User, PowerSNO)) return true;
 			int now = World.Game.TickCounter;
 			if (now < _nextCheck) return false;
-			_nextCheck = now + 15; // SF0: 0.25 second check interval.
+			_nextCheck = now + 15;
 			float max = User.Attributes[GameAttributes.Resource_Max_Total, _resource];
 			_active = max > 0 && User.Attributes[GameAttributes.Resource_Cur, _resource] >
 				max * ((Player)User).GetLegendaryPowerValue(PowerSNO);
@@ -129,11 +125,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (_phase >= 0) base.Remove();
 			Removed = false;
 			_phase = phase;
-			// BuffTooltips slots: Arcane 1, Cold 2, Fire 3, Holy 4, Lightning 5, Physical 6, Poison 7.
 			BuffSlot = CurrentElement switch { 5 => 1, 3 => 2, 1 => 3, 6 => 4, 2 => 5, 0 => 6, 4 => 7, _ => 0 };
 			Timeout = new TickTimer(World.Game, _start + (phase + 1) * 240);
 			base.Apply();
-			base.Stack(this); // Refresh the displayed start tick when the element changes.
+			base.Stack(this);
 			return false;
 		}
 	}
@@ -169,7 +164,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		internal void OnHealthDamage()
 		{
 			StackCount = 0;
-			_nextStack = World.Game.TickCounter + 120; // SF3: Hit Reset.
+			_nextStack = World.Game.TickCounter + 120;
 			ShowCount();
 		}
 		private void ShowCount()
@@ -203,7 +198,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 		private void UpdateStats()
 		{
-			// SF0/SF5 distinguish the one-second slow from the five-second armor buff.
 			bool immune = EquippedLegendaryPowers.Has(User, EquippedLegendaryPowers.IceClimbers) ||
 				User.Attributes[GameAttributes.Root_Immune] || User.Attributes[GameAttributes.Immunity];
 			float armor = Removed ? 0 : StackCount * .5f;

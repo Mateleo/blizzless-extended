@@ -7,17 +7,12 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 {
-	/// <summary>
-	/// The pet worn from Appearance / the Collection (its item's Cosmetic_Pet_Actor names the actor): follows the hero,
-	/// picks up its gold and blood shards, and can't be hit or hurt.
-	/// </summary>
 	public class CosmeticPet : Minion
 	{
 		public CosmeticPet(World world, Player master, ActorSno sno)
 			: base(world, sno, master, null)
 		{
 			SummonLimit = 1;
-			// No marker tags here, so nothing set the size: a scale of 0 made the pet invisible on the client.
 			Scale = ActorData.TagMap.ContainsKey(ActorKeys.Scale) ? ActorData.TagMap[ActorKeys.Scale] : 1f;
 			CollFlags = 0;
 			DamageCoefficient = 0;

@@ -43,7 +43,6 @@ internal static class CampaignNavigation
         var world = player?.World;
         if (world == null || !player.Dead || !bot.Client.Connected || session.Game.IsHardcore) return false;
 
-        // Out of corpse revives (three deaths in a row at Adria's ritual brute), a player revives at the checkpoint.
         var atCorpse = player.Attributes[GameAttributes.Corpse_Resurrection_Charges] > 0;
         bot.Client.Send(new RessurectionPlayerMessage(Opcodes.RessurectionPlayerMessage) { Choice = atCorpse ? 2 : 1 });
         if (!session.WaitUntil(() => bot.InWorld && player.World == world && !player.Dead, TimeSpan.FromSeconds(5)))
@@ -54,9 +53,6 @@ internal static class CampaignNavigation
 
     public static bool Approach(Session session, Bot bot, Vector3D target, float radius, out string failure)
     {
-        // Combat can move a living hero off the planned line, several times in a row: each member of a Vortex pack
-        // pulls on its own cooldown (#159). Replan from the actual position every time; only a hero that is still
-        // being moved after MaxDisplacements gives up. A move that is refused in place is not retried.
         for (var displacements = 0; ; displacements++)
         {
             if (WalkRoute(session, bot, target, radius, out failure, out var displaced)) return true;
@@ -87,8 +83,6 @@ internal static class CampaignNavigation
         }
         for (var i = 0; i < path.Count; i++)
         {
-            // Combine up to four validated cells on a straight stretch. Keep turns,
-            // approaches, changes of elevation and follower pacing at normal resolution.
             if (session.FastTravelSteps && player.Followers.Count == 0 && i > 0)
             {
                 var end = Math.Min(i + 3, path.Count - 4);
@@ -115,8 +109,6 @@ internal static class CampaignNavigation
             // is never applied counts as rejected.
             // A hero pushed elsewhere (knockback, a crowd) is reported at once, so the route can be planned again.
             bool Applied() => bot.Player.World == world && MovementHelpers.GetDistance(bot.Player.Position, point) < 0.5f;
-            // A short shove can displace the hero less than one cell (e.g. at the
-            // Cathedral entrance). Allow the pending move to settle before replanning.
             bool Pushed()
             {
                 var delta = MovementHelpers.GetDistance(before, player.Position);
@@ -143,7 +135,6 @@ internal static class CampaignNavigation
         return false;
     }
 
-    /// <summary>Diagnostics: the elites that may have moved a hero, with their affixes and distance.</summary>
     static string ElitesNear(Player player)
     {
         var elites = player.GetActorsInRange(60f).OfType<Monster>().Where(m => !m.Dead && m.AffixList.Count > 0)
@@ -152,7 +143,6 @@ internal static class CampaignNavigation
         return elites.Length == 0 ? "; no elites near" : $"; elites near: {string.Join("; ", elites)}";
     }
 
-    /// <summary>Diagnostics: the walkable cells joined to a point, flood-filled up to a budget.</summary>
     public static List<Vector3D> Region(World world, Vector3D start, int budget)
     {
         (int X, int Y) CellAt(Vector3D point) => ((int)MathF.Floor(point.X / Cell), (int)MathF.Floor(point.Y / Cell));
@@ -190,7 +180,6 @@ internal static class CampaignNavigation
                                         !world.CheckLocationForFlag(p, Scene.NavCellFlags.NoNavMeshIntersected);
 
         var origin = CellAt(start);
-        // Knocked or pushed onto a square nothing walks on: start from the nearest walkable one.
         if (!Walkable(start))
             for (var ring = 1; ring <= 4 && !Walkable(Position(origin)); ring++)
             {

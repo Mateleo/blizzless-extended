@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint
     [Message(Opcodes.LastWaypointLevelAreaDataMessage, Consumers.Player)]
     public class LastWaypointLevelAreaDataMessage : GameMessage
     {
-        public int /* sno */ SNOLevelArea;
+        public int  SNOLevelArea;
         public int PlayerIndex;
 
         public LastWaypointLevelAreaDataMessage()

@@ -1,9 +1,8 @@
-﻿using CrystalMpq;
 using System.IO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using System.Collections.Generic;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
@@ -117,8 +116,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             stream.Position += 8;
             AvgVelocity = new VelocityVector3D(stream);
             HardPointLink = new HardPointLink(stream);
-            //this.S0 = stream.ReadString(256, true);
-            //this.S1 = stream.ReadString(256, true);
             stream.Position += 8;
         }
     }
@@ -240,10 +237,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
         public Quaternion16() { }
 
-        /// <summary>
-        /// Reads Quaternion16 from given MPQFileStream.
-        /// </summary>
-        /// <param name="stream">The MPQFileStream to read from.</param>
         public Quaternion16(Stream stream)
         {
             Short0 = stream.ReadValueS16();

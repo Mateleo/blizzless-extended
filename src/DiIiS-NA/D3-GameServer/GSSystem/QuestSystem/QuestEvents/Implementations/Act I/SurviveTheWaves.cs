@@ -14,7 +14,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
 		public SurviveTheWaves()
-			: base(151087)  // 198199 // 80088  // 151102
+			: base(151087)
 		{
 		}
 
@@ -24,7 +24,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			SetActorOperable(world, ActorSno._captainrumfoord, false);
 			StartConversation(world, 198199);
 
-			//System.Threading.Tasks.Task.Delay(1000).Wait();
 			var wave1Actors = world.GetActorsInGroup("GizmoGroup1");
 			List<Actor> monsters = new List<Actor>() { };
 			System.Threading.Tasks.Task.Delay(1000).ContinueWith(delegate
@@ -70,13 +69,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 					});
 				});
 			});
-			
 
-			
-			
 		}
 
-		//Launch Conversations.
 		private bool StartConversation(MapSystem.World world, Int32 conversationId)
 		{
 			foreach (var player in world.Players)
@@ -86,7 +81,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			return true;
 		}
 
-		//Not Operable Rumford (To disable giving u the same quest while ur in the event)
 		public static bool SetActorOperable(MapSystem.World world, ActorSno sno, bool status)
 		{
 			var actor = world.GetActorBySNO(sno);

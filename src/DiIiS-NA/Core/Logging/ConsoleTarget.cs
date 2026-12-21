@@ -8,9 +8,6 @@ namespace DiIiS_NA.Core.Logging
 {
 	public class ConsoleTarget : LogTarget
 	{
-		/// <param name="minLevel">Minimum level of messages to emit</param>
-		/// <param name="maxLevel">Maximum level of messages to emit</param>
-		/// <param name="includeTimeStamps">Include timestamps in log?</param>
 		public ConsoleTarget(Logger.Level minLevel, Logger.Level maxLevel, bool includeTimeStamps, string timeStampFormat)
 		{
 			MinimumLevel = minLevel;
@@ -18,11 +15,7 @@ namespace DiIiS_NA.Core.Logging
 			IncludeTimeStamps = includeTimeStamps;
 			TimeStampFormat = timeStampFormat;
 		}
-		
-		
-		/// <param name="level">Log level.</param>
-		/// <param name="logger">Source of the log message.</param>
-		/// <param name="message">Log message.</param>
+
 		public override void LogMessage(Logger.Level level, string logger, string message)
 		{
 			var timeStamp = IncludeTimeStamps ? "[[" + DateTime.Now.ToString(TimeStampFormat) + "]] " : "";
@@ -31,17 +24,12 @@ namespace DiIiS_NA.Core.Logging
 			AnsiConsole.WriteLine();
 		}
 
-		/// <param name="level">Log level.</param>
-		/// <param name="logger">Source of the log message.</param>
-		/// <param name="message">Log message.</param>
-		/// <param name="exception">Exception to be included with log message.</param>
 		public override void LogException(Logger.Level level, string logger, string message, Exception exception)
 		{
 			LogMessage(level, logger, message);
 			AnsiConsole.WriteException(exception);
 		}
 
-		/// <param name="level"></param>
 		private static string SetColor(Logger.Level level, bool withBackground = false)
 		{
 			string postfix = withBackground ? " on grey19" : "";

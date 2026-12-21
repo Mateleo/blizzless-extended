@@ -1,0 +1,41 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+
+[*.{csproj,props,targets,xml,config}]
+indent_style = space
+indent_size = 2
+
+[*.{yml,yaml,json}]
+indent_style = space
+indent_size = 2
+
+[*.py]
+indent_style = space
+indent_size = 4
+
+[*.sh]
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[{src/DiIiS-NA,src/Shared,tests}/**/*.cs]
+# Preserve exception stacks and consume ValueTasks only once.
+dotnet_diagnostic.CA2200.severity = error
+dotnet_diagnostic.CA2012.severity = error
+
+[tests/**/*.cs]
+dotnet_diagnostic.CA2008.severity = error
+
+[src/DiIiSNet/**/*.cs]
+generated_code = true

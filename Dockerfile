@@ -3,6 +3,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
+COPY Directory.Build.props Directory.Packages.props ./
 COPY src/DiIiS-NA/Blizzless.csproj src/DiIiS-NA/
 COPY src/DiIiSNet/BZNET.csproj src/DiIiSNet/
 RUN dotnet restore src/DiIiS-NA/Blizzless.csproj -r linux-x64

@@ -25,10 +25,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Set Dungeons (#185): every dungeon's map and monsters, a hero who masters one and fails others, the party's vote,
-/// and each objective of all 28 followed with the skills it is about.
-/// </summary>
 internal static class SetDungeonChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
@@ -36,7 +32,6 @@ internal static class SetDungeonChecks
 
     #region Maps
 
-    /// <summary>All 28: the world builds, the monsters and elites its quests count stand on ground the hero can walk to.</summary>
     public static bool Maps(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 3000);
@@ -58,7 +53,6 @@ internal static class SetDungeonChecks
                 $"{dungeon.Key}: {run.Monsters.Count}/{dungeon.TotalKills} monsters, {elites}/{dungeon.Elites} elites, basic {dungeon.BasicKills}, nearest {nearest:0}, {strangers} strangers; {goals} ({built}+{clock.ElapsedMilliseconds - built} ms)");
             s.Game.RemoveWorld(world);
         }
-        // The game data places most totems, the server those whose level is not in it. These worlds always have theirs.
         var entrances = new[] { "Cru_Thorns", "Necro_Blood", "Necro_Bone", "Necro_Plague" };
         foreach (var (sno, from, keys) in new[]
                  {
@@ -84,7 +78,6 @@ internal static class SetDungeonChecks
 
     static (int, int) CellOf(Vector3D at) => ((int)(at.X / 2.5f), (int)(at.Y / 2.5f));
 
-    /// <summary>The cells one can walk to from a place, up to 1500 away.</summary>
     static HashSet<(int X, int Y)> Walkable(DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Vector3D from)
     {
         var seen = new HashSet<(int X, int Y)> { CellOf(from) };
@@ -106,7 +99,6 @@ internal static class SetDungeonChecks
 
     static readonly MethodInfo ValidRequest = typeof(Inventory).GetMethod("IsValidEquipmentRequest", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
-    /// <summary>Puts six pieces of the dungeon's set on, as a player does.</summary>
     static bool Wear(Session s, Bot bot, SetDungeonInfo dungeon)
     {
         var player = bot.Player;
@@ -138,7 +130,7 @@ internal static class SetDungeonChecks
         return SetDungeons.Wears(player, dungeon);
     }
 
-    static object Lock(Game game) => RiftPartyChecks.UpdateLock.GetValue(game)!;
+    static object Lock(Game game) => game.UpdateLock;
 
     static Actor Beside(Player player, ActorSno sno)
     {
@@ -152,17 +144,14 @@ internal static class SetDungeonChecks
 
     static Func<GameMessage, bool> Text(string label) => m => m is DisplayGameTextMessage t && t.Message == "MessagesSetDungeons:" + label;
 
-    /// <summary>The portal a totem opens for a hero in its set who stands by it; the client can click that, not the totem.</summary>
     static Actor Open(Session s, Bot bot, Actor totem)
     {
         lock (Lock(s.Game)) totem.OnPlayerApproaching(bot.Player);
-        // The totems of one check all stand where the hero does: its own portal is the one of its dungeon.
         var sno = SetDungeons.ByTotem(totem.SNO)?.Portal;
         var portal = totem.World.Actors.Values.OfType<SetDungeonPortal>().FirstOrDefault(p => p.SNO == sno && PowerMath.Distance2D(p.Position, totem.Position) < 1f);
         return portal != null && s.WaitUntil(() => portal.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(2)) ? portal : null;
     }
 
-    /// <summary>Through the totem and its window into the dungeon.</summary>
     static SetDungeonRun Enter(Session s, Bot bot, SetDungeonInfo dungeon, Actor totem)
     {
         s.WaitUntil(() => totem.TryGetDynamicID(bot.Player, out _), Wait);
@@ -178,7 +167,6 @@ internal static class SetDungeonChecks
         return s.Game.SetDungeon.Run;
     }
 
-    /// <summary>The hero strikes a monster dead with a power.</summary>
     static void Kill(Player player, Monster monster, int power)
     {
         lock (Lock(player.World.Game))
@@ -206,7 +194,6 @@ internal static class SetDungeonChecks
         bool Has(Func<GameMessage, bool> which) => bot.Client.MessagesAfter(mark).Any(which);
         bool Got(Func<GameMessage, bool> which) => s.WaitUntil(() => Has(which), Wait);
 
-        // Without the set: the tome has nothing to say and the totem stays closed.
         Mark();
         bot.Use(-1, tome);
         var ok = Expect(Got(Text("Sets_Generic_NoSet")) && Open(s, bot, totem) == null, "without six pieces of the set, the tome turns the hero away and the totem opens no portal");
@@ -236,7 +223,6 @@ internal static class SetDungeonChecks
         ok &= Expect(player.Attributes[GameAttributes.Participating_In_Set_Dungeon] && player.Attributes[GameAttributes.In_Set_Dungeon_World], "the hero is marked as in a Set Dungeon");
         ok &= Expect(PowerMath.Distance2D(player.Position, run.Entrance) < 5f, "the hero arrives at the entrance");
 
-        // Mastery: Wrath of the Berserker and the Ancients up, every elite, then the rest.
         player.Attributes[GameAttributes.Invulnerable] = true;
         bot.Toon.IsSeasoned = true;
         var reports = HostSetup.Backend.Received.Count;
@@ -264,8 +250,6 @@ internal static class SetDungeonChecks
         ok &= Expect(Got(m => m is SetDungeonResultsMessage { QuestKillSuccess: true, QuestMasterySuccess: true, QuestBonus1Success: true, QuestBonus2Success: true, TargetTime: 300 } r &&
             r.SNOQuestKill == dungeon.KillQuest && r.SNOQuestMastery == dungeon.MasteryQuest && r.QuestKillMonsterCounter == dungeon.BasicKills), "the results show it (527)");
         ok &= Expect(Got(m => m is IntDataMessage { Id: (int)Opcodes.SetDungeonClosingMessage } c && c.Field0 == run.ClosingTick) && Got(Text("Sets_Generic_Player_Wins")), "the countdown to its closing runs (471)");
-        // The game server reports what is earned; handled as BattleBackend does. One of the season journey's criteria earns
-        // its objective, the conquest wants eight of its 28.
         var account = bot.Toon.GameAccount;
         string[] Reported(string kind) => HostSetup.Backend.Received.Skip(reports).Where(m => m.StartsWith($"{kind}|{account.PersistentID}/")).Select(m => m.Split('/')[1].Trim()).ToArray();
         ok &= Expect(s.WaitUntil(() => Reported("grachi").Contains($"{dungeon.Completed}") && Reported("grachi").Contains($"{dungeon.Mastered}") && Reported("gcrit").Length == 3, Wait),
@@ -279,7 +263,6 @@ internal static class SetDungeonChecks
         var loot = player.World.Actors.Values.OfType<Item>().Select(i => i.SNO).Distinct().ToArray();
         ok &= Expect(loot.Length == 0, $"its monsters leave no loot ({string.Join(" ", loot)})");
 
-        // Only one at a time, and the portal leads back to the totem.
         game.SetDungeon.Offer(player, dungeon);
         ok &= Expect(Got(m => m.Id == (int)Opcodes.SetDungeonCannotStartMessage), "no other dungeon opens meanwhile (470)");
         ok &= Expect(game.Modes.Offer(player, OpenWorldModes.GameReset) != null, "nor can the game be reset");
@@ -290,7 +273,6 @@ internal static class SetDungeonChecks
         ok &= Expect(s.WaitUntil(() => game.SetDungeon.Run == null && !game.WorldExists(dungeon.World), Wait) && !player.Attributes[GameAttributes.In_Set_Dungeon_World], "the dungeon closes behind them");
         player.Attributes[GameAttributes.Invulnerable] = false;
 
-        // Fatal damage ends it without a death, and the hero is sent back when it closes.
         var closing = SetDungeonRun.ClosingSeconds;
         SetDungeonRun.ClosingSeconds = 2;
         try
@@ -304,7 +286,6 @@ internal static class SetDungeonChecks
                 Got(m => m is SetDungeonResultsMessage { QuestKillSuccess: false, QuestMasterySuccess: false }), "fatal damage fails the dungeon instead of killing the hero");
             ok &= Expect(s.WaitUntil(() => player.World == town && bot.InWorld, Wait), "everyone is sent back when it closes");
 
-            // Taking a piece of the set off ends it as well.
             run = Enter(s, bot, dungeon, totem);
             if (!Expect(run != null && player.World == run.World, "once more")) return false;
             Mark();
@@ -319,7 +300,6 @@ internal static class SetDungeonChecks
             ok &= Expect(s.WaitUntil(() => player.World == town && bot.InWorld, Wait), "and the hero is back again");
             if (!Expect(Wear(s, bot, dungeon), "the hero puts it back on")) return false;
 
-            // Out of time: mastery is lost, the basic tier still stands.
             var limit = SetDungeonRun.LimitSeconds;
             SetDungeonRun.LimitSeconds = 2;
             try
@@ -380,7 +360,7 @@ internal static class SetDungeonChecks
         Send(yes, Opcodes.SetDungeonJoinAcceptedMessage);
         Send(no, Opcodes.SetDungeonJoinDeclinedMessage);
         ok &= Expect(Declined(owner, Bit(no)) && Declined(yes, Bit(no)) && Nobody(), "one declines (312): the others are asked to continue without them (309)");
-        Send(no, Opcodes.SetDungeonVoteContinueMessage); // not theirs to answer
+        Send(no, Opcodes.SetDungeonVoteContinueMessage);
         Thread.Sleep(500);
         ok &= Expect(Nobody(), "the player who declined cannot answer that");
         Send(yes, Opcodes.SetDungeonVoteCancelMessage);
@@ -395,11 +375,11 @@ internal static class SetDungeonChecks
         (SetDungeonEntry.AnswerTime, SetDungeonEntry.ContinueTime) = (answer, carryOn);
 
         ok &= Expect(Ask(), "and again");
-        Send(yes, Opcodes.SetDungeonJoinAcceptedMessage); // 313
+        Send(yes, Opcodes.SetDungeonJoinAcceptedMessage);
         Send(no, Opcodes.SetDungeonJoinDeclinedMessage);
         ok &= Expect(Declined(owner, Bit(no)), "one declines");
         var home = (yes.Player.World, Position: new Vector3D(yes.Player.Position));
-        Send(owner, Opcodes.SetDungeonVoteContinueMessage); // 314
+        Send(owner, Opcodes.SetDungeonVoteContinueMessage);
         ok &= Expect(s.WaitUntil(() => new[] { owner, yes }.All(b => b.Player.World.SNO == dungeon.World && b.InWorld), TimeSpan.FromSeconds(20)) && no.Player.World.SNO != dungeon.World,
             "Yes (314) opens it for the two who accepted");
         ok &= Expect(s.Bots.All(b => GotId(b, Opcodes.SetDungeonStartedMessage)), "everyone's window closes (311)");
@@ -408,7 +388,6 @@ internal static class SetDungeonChecks
         Thread.Sleep(3500);
         ok &= Expect(no.Player.World.SNO != dungeon.World, "the third cannot teleport in");
 
-        // Anyone's kill counts, the objectives are the owner's; anyone's fatal damage fails it for both.
         foreach (var bot in new[] { owner, yes }) bot.Player.Attributes[GameAttributes.Invulnerable] = true;
         Kill(yes.Player, run.Monsters.First(m => m is not Rare), 30668);
         ok &= Expect(run.Kills == 1 && Got(owner, m => m is QuestCounterMessage { Counter: 1 } c && c.snoQuest == dungeon.KillQuest), "a member's kill counts for the owner too");
@@ -426,7 +405,6 @@ internal static class SetDungeonChecks
 
     #region The objectives
 
-    /// <summary>A hero in a dungeon, with what the checks below do there.</summary>
     sealed class Trial
     {
         public Session S;
@@ -437,7 +415,6 @@ internal static class SetDungeonChecks
         object Gate => Lock(S.Game);
         public IEnumerable<Monster> Alive => Run.Monsters.Where(m => !m.Dead && m.World == Run.World);
 
-        /// <summary>Into the middle of the thickest pack.</summary>
         public void Dive(bool elite = false)
         {
             lock (Gate)
@@ -448,7 +425,6 @@ internal static class SetDungeonChecks
             }
         }
 
-        /// <summary>The nearest monsters have come after the hero and stand before them.</summary>
         public Monster Herd(int count)
         {
             lock (Gate)
@@ -482,7 +458,6 @@ internal static class SetDungeonChecks
                 SetDungeonChecks.Kill(Player, monster, power);
         }
 
-        /// <summary>A monster strikes the hero, who lives.</summary>
         public void Hurt(Monster source, DamageType type, int power = 30592)
         {
             lock (Gate)
@@ -491,7 +466,7 @@ internal static class SetDungeonChecks
                 Player.Attributes[GameAttributes.Hitpoints_Cur] = Player.Attributes[GameAttributes.Hitpoints_Max_Total];
                 var payload = new AttackPayload(new PowerContext { World = Player.World, User = source, PowerSNO = power }) { Targets = new TargetList { Actors = { Player } } };
                 payload.AddDamage(10f, 0f, type);
-                for (var n = 0; n < 5; n++) new HitPayload(payload, false, Player).Apply(); // some may be dodged
+                for (var n = 0; n < 5; n++) new HitPayload(payload, false, Player).Apply();
                 Player.Attributes[GameAttributes.Invulnerable] = true;
             }
         }
@@ -507,7 +482,6 @@ internal static class SetDungeonChecks
         }
     }
 
-    /// <summary>Something a skill of the hero's does brings the objective forward.</summary>
     static Func<Trial, bool> Gains(Action<Trial> act, int pause = 250) => t =>
     {
         t.Dive();
@@ -517,7 +491,6 @@ internal static class SetDungeonChecks
 
     static Func<Trial, bool> CastingAt(int herd, int power) => Gains(t => t.Cast(power, t.Herd(herd)), 1000);
 
-    /// <summary>Holds at first, and is lost once this happens.</summary>
     static Func<Trial, bool> Lost(Action<Trial> act) => t =>
     {
         Thread.Sleep(400);
@@ -565,7 +538,6 @@ internal static class SetDungeonChecks
             Casting(Skills.DemonHunter.HatredGenerators.SpikeTrap)),
         ["DH_Shadow"] = ("DemonHunter", t =>
             {
-                // A different enemy with each shot: the one hit dies.
                 for (var n = 0; n < 40 && t.Goal.Done == 0; n++)
                 {
                     t.Dive();
@@ -603,7 +575,7 @@ internal static class SetDungeonChecks
             {
                 t.Dive(elite: true);
                 var elite = t.Nearest(elite: true);
-                t.Cast(Skills.WitchDoctor.PhysicalRealm.CorpseSpiders, elite, GameAttributes.Rune_B); // the Spider Queen
+                t.Cast(Skills.WitchDoctor.PhysicalRealm.CorpseSpiders, elite, GameAttributes.Rune_B);
                 t.Cast(Skills.WitchDoctor.PhysicalRealm.Piranhas, elite);
                 if (t.Until(() => new[] { Skills.WitchDoctor.PhysicalRealm.CorpseSpiders, Skills.WitchDoctor.PhysicalRealm.Piranhas }.All(p => t.Goal.Affected(elite, p, 8)), () => { }, 4))
                     SetDungeonChecks.Kill(t.Player, elite, 30592);
@@ -663,7 +635,6 @@ internal static class SetDungeonChecks
         ["Necro_Saint"] = ("Necromancer", Casting(Skills.Necromancer.ExtraSkills.BoneArmor), Gains(t => { t.Dive(); t.Cast(Skills.Necromancer.ExtraSkills.BoneArmor); Thread.Sleep(300); t.Kill(1); })),
     };
 
-    /// <summary>Each dungeon's two objectives follow the skills they are about, cast by a hero of its class.</summary>
     public static bool Goals(Options o)
     {
         var ok = Expect(SetDungeons.All.All(d => d.Key == "Barb_Kings" || Trials.ContainsKey(d.Key)), "every dungeon is tried");
@@ -682,7 +653,7 @@ internal static class SetDungeonChecks
                 if (!Expect(run != null && s.Bot0.Player.World == run.World, $"{key}: in")) { ok = false; continue; }
                 s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
                 var acts = new[] { (run.Goals[0], trial.First), (run.Goals[1], trial.Second) };
-                foreach (var (goal, act) in key is "DH_Mar" or "WD_Haunt" ? acts.Reverse() : acts) // before anything comes close
+                foreach (var (goal, act) in key is "DH_Mar" or "WD_Haunt" ? acts.Reverse() : acts)
                 {
                     var t = new Trial { S = s, Bot = s.Bot0, Run = run, Goal = goal };
                     var good = act(t);

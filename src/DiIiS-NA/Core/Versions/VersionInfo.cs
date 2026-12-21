@@ -6,25 +6,13 @@ namespace DiIiS_NA.Core.Versions
 {
 	public static class VersionInfo
 	{
-		/// <summary>
-		/// Main assembly versions info.
-		/// </summary>
 		public static class Assembly
 		{
-			/// <summary>
-			/// Main assemblies version.
-			/// </summary>
 			public const string Version = "3.22044";
 		}
 
-		/// <summary>
-		/// MooNet versions info.
-		/// </summary>
 		public static class MooNet
 		{
-			/// <summary>
-			/// Required client version.
-			/// </summary>
 			public const int RequiredClientVersion = 22044;
 
 			public static Dictionary<string, int> ClientVersionMaps = new()
@@ -34,12 +22,12 @@ namespace DiIiS_NA.Core.Versions
 				{"Aurora 127cc0376a_public", 13300},
 				{"Aurora ff22fd195b_public", 12811},
 				{"Aurora d2b2e2dbd0_public", 11327},
-				{"Aurora ab0ebd5e2c_public", 10485}, // also 10057, 10235
+				{"Aurora ab0ebd5e2c_public", 10485},
 				{"Aurora 24e2d13e54_public", 9991},
-				{"Aurora 79fef7ae8e_public", 9950}, // also 9858
+				{"Aurora 79fef7ae8e_public", 9950},
 				{"Aurora 8018401a9c_public", 9749},
 				{"Aurora 31c8df955a_public", 9558},
-				{"Aurora 8eac7d44dc_public", 9359}, // also 9327
+				{"Aurora 8eac7d44dc_public", 9359},
 				{"Aurora _public", 9183},
 				{"Aurora bcd3e50524_public", 8896},
 				{"Aurora 4a39a60e1b_public", 8815},
@@ -52,10 +40,6 @@ namespace DiIiS_NA.Core.Versions
 				{"Aurora b4367eba86_public", 7728}
 			};
 
-			/// <summary>
-			/// Auth modules' hash maps for client platforms.
-			/// </summary>
-			//TODO: Get Hashes for Mac client.
 			public static Dictionary<BattleClient.ClientPlatform, byte[]> PasswordHashMap = new()
 			{
 				{ BattleClient.ClientPlatform.Win,"8f52906a2c85b416a595702251570f96d3522f39237603115f2f1ab24962043c".ToByteArray() },
@@ -99,7 +83,7 @@ namespace DiIiS_NA.Core.Versions
 			public static Dictionary<string, uint> Regions = new()
 			{
 				{ "US", 0x5553 },
-				{ "XX", 0x5858 }, //Beta Region
+				{ "XX", 0x5858 },
 				{ "EU", 0x4555 }
 			};
 
@@ -107,14 +91,14 @@ namespace DiIiS_NA.Core.Versions
 
 			public static class Resources
 			{
-				public static string ProfanityFilterHash = "de1862793fdbabb6eb1edec6ad1c95dd99e2fd3fc6ca730ab95091d694318a24"; //9558-10485
-				public static string AvailableActs = "bd9e8fc323fe1dbc1ef2e0e95e46355953040488621933d0685feba5e1163a25"; //10057
-				public static string AvailableQuests = "9303df8f917e2db14ec20724c04ea5d2af4e4cb6c72606b67a262178b7e18104"; //10057
+				public static string ProfanityFilterHash = "de1862793fdbabb6eb1edec6ad1c95dd99e2fd3fc6ca730ab95091d694318a24";
+				public static string AvailableActs = "bd9e8fc323fe1dbc1ef2e0e95e46355953040488621933d0685feba5e1163a25";
+				public static string AvailableQuests = "9303df8f917e2db14ec20724c04ea5d2af4e4cb6c72606b67a262178b7e18104";
 			}
 
 			public static class Achievements
 			{
-				public static string AchievementFileHash = "5719bfb3321ee2b68f712cba0fe35d1e5bfb6e545d424d9547d80385d3ae2ec4"; //22044
+				public static string AchievementFileHash = "5719bfb3321ee2b68f712cba0fe35d1e5bfb6e545d424d9547d80385d3ae2ec4";
 
 				public static string AchievementFilename = AchievementFileHash + ".achu";
 
@@ -129,7 +113,7 @@ namespace DiIiS_NA.Core.Versions
 
 		public static class Ingame
 		{
-			public const int ProtocolHash = unchecked((int)0x280CA408); //22044
+			public const int ProtocolHash = unchecked((int)0x280CA408);
 
 			public const string MajorVersion = "2.6.9";
 			public const string ServerBuild = "22044";

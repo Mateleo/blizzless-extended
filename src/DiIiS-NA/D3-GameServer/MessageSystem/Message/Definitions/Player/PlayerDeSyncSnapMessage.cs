@@ -12,7 +12,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     {
         public WorldPlace PlaceSnap;
         public int Reason;
-        public int /* sno */ SnoPowerCurrent;
+        public int  SnoPowerCurrent;
         public int Field3;
 
         public PlayerDeSyncSnapMessage() : base(Opcodes.PlayerDeSyncSnapMessage) { }

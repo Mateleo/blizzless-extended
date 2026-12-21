@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     [Message(Opcodes.SavePointInfoMessage)]
     public class SavePointInfoMessage : GameMessage
     {
-        public int /* sno */ snoLevelArea;
+        public int  snoLevelArea;
 
         public SavePointInfoMessage() : base(Opcodes.SavePointInfoMessage) { }
 

@@ -10,9 +10,8 @@ using System.Collections.Generic;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	//I Act
     #region Skeleton King
-    [ImplementsPowerSNO(30496)] // SkeletonKing_Summon_Skeleton.pow
+    [ImplementsPowerSNO(30496)]
 	public class SkeletonKingSummonSkeleton : SummoningSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -30,7 +29,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(30504)] // SkeletonKing_Cleave.pow
+	[ImplementsPowerSNO(30504)]
 	public class SkeletonKingCleave : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -44,12 +43,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(73824)] // SkeletonKing_Whirlwind.pow
+	[ImplementsPowerSNO(73824)]
 	public class SkeletonKingWhirlwind : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			
+
 			AddBuff(User, new WhirlwindEffect());
 			yield break;
 		}
@@ -66,20 +65,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				User.PlayAnimation(5, AnimationSno.skeletonking_whirlwind_start);
 			}
 
-			//This needs to be added into whirlwind, because your walking speed does become slower once whirlwind is active.
 			public override bool Apply()
 			{
 				if (!base.Apply())
 					return false;
 				User.Attributes[GameAttributes.Running_Rate] = User.Attributes[GameAttributes.Running_Rate] * EvalTag(PowerKeys.WalkingSpeedMultiplier);
 				User.Attributes.BroadcastChangedIfRevealed();
-				/*
-				[009863] [Anim] SkeletonKing_Whirlwind_end
-				[009864] [Anim] SkeletonKing_Whirlwind_loop
-				[009865] [Anim] SkeletonKing_Whirlwind_start
-				[009902] [Anim] Skeleton_assemble_skeletonKing
-				[081880] [Anim] SkeletonKing_Whirlwind_loop_FX
-				 */
 				return true;
 			}
 
@@ -119,7 +110,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(79334)] // SkeletonKing_Teleport.pow 
+	[ImplementsPowerSNO(79334)]
 	public class SkeletonKingTeleport : MonsterAffixSkill
 	{
 		public new float CooldownTime = 8f;
@@ -138,7 +129,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
     #endregion
     #region Butcher
-    [ImplementsPowerSNO(83008)] // Butcher_GrapplingHook.pow
+    [ImplementsPowerSNO(83008)]
 	public class ButcherHook : SummoningSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -155,9 +146,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				attack.AddWeaponDamage(0.5f, DamageType.Physical);
 				attack.OnHit = (hitPayload) =>
 				{
-					// GET OVER HERE
-					//unknown on magnitude/knockback offset?
-					//hitPayload.Target.PlayEffectGroup(79420);
 					Knockback(hitPayload.Target, -25f, ScriptFormula(3), ScriptFormula(4));
 				};
 				attack.Apply();
@@ -186,7 +174,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
     #endregion
-	//II Act
     #region Maghda
     [ImplementsPowerSNO(131749)]
 	public class MaghdaTeleport : Skill
@@ -225,20 +212,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 	#region Belial
-	/*
-	[095811] Belial_Phase3Buff
-	[095856] Belial_LightningBreath
-	[096212] Belial_LightningStrike_v2
-	[096712] Belial_Melee
-	[259123] BelialArmProxy
-	[241757] Belial_LightningStrike_Enrage
-	[098565] Belial_Sprint
-	[063079] Belial_Ranged_Attack
-	[153000] A2_Evacuation_BelialBomb
-	[156429] Belial_Melee_Reach
-	[067753] Belial_Ground_Pound
-	[105312] Belial_Sprint_Away
-	//*/
 	[ImplementsPowerSNO(96212)]
 	public class Belial_LightningStrike_v2 : Skill
 	{
@@ -268,12 +241,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		public override IEnumerable<TickTimer> Main()
 		{
-			
+
 			yield break;
 		}
 	}
 	#endregion
-	//III Act
 	#region Gluttony
 	[ImplementsPowerSNO(93676)]
 	public class GluttonyGasCloud : SummoningSkill
@@ -313,9 +285,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
     #endregion
 
-	//IV Act
     #region Diablo
-    [ImplementsPowerSNO(136223)] // Diablo_RingOfFire.pow
+    [ImplementsPowerSNO(136223)]
 	public class Diablo_RingOfFire : Skill
 	{
 		public float CooldownTime = 5f;
@@ -324,7 +295,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			var PowerData = (DiIiS_NA.Core.MPQ.FileFormats.Power)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.Power][136223].Data;
 			User.PlayActionAnimation(AnimationSno.diablo_ring_of_fire);
 			yield return WaitSeconds(0.5f);
-			//User.PlayEffectGroup(196518);
 			var Point = SpawnEffect(ActorSno._diablo_ringoffire_damagearea, TargetPosition, 0, WaitSeconds(1.5f));
 			Point.PlayEffectGroup(226351);
 			yield return WaitSeconds(0.5f);
@@ -340,7 +310,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			yield break;
 		}
 	}
-	[ImplementsPowerSNO(136226)] // Diablo_HellSpikes.pow
+	[ImplementsPowerSNO(136226)]
 	public class Diablo_HellSpikes : Skill
 	{
 		public float CooldownTime = 15f;
@@ -350,13 +320,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			var PowerData = (DiIiS_NA.Core.MPQ.FileFormats.Power)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.Power][136226].Data;
 			User.PlayActionAnimation(AnimationSno.diablo_ring_of_fire);
-			//RandomDirection(User.Position, 5, 45)
 
 			if (Target != null)
 			{
 				AddBuff(Target, new RootDebuff());
-				//var Point = SpawnEffect(220210, TargetPosition, 0, WaitSeconds(3f));
-				//AddBuff(Target, new RootCDDebuff());
 			}
 			yield break;
 		}
@@ -395,5 +362,4 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
     #endregion
 
-	//V Act
 }

@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     [Message(Opcodes.ACDCreateActorMessage)]
     public class ACDCreateActorMessage : GameMessage
     {
-        public uint ActorId; // Actor's DynamicID
+        public uint ActorId;
 
         public ACDCreateActorMessage(uint actorID)
             : base(Opcodes.ACDCreateActorMessage)

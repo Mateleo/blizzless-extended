@@ -26,9 +26,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Connection
             client.IsLoggingOut = true;
             client.SendMessage(new LogoutTickTimeMessage()
             {
-                Field0 = false, // true - logout with party?
-                Ticks = 100, // delay 1, make this equal to 0 for instant logout
-                Field2 = 0, // delay 2
+                Field0 = false,
+                Ticks = 100,
+                Field2 = 0,
             });
         }
 

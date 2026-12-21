@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     public class RemoveRagdollMessage : GameMessage
     {
         public uint Field0;
-        public int /* sno */ Field1;
+        public int  Field1;
 
         public override void Parse(GameBitBuffer buffer)
         {

@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
     [Message(Opcodes.TrySalvageMessage, Consumers.Inventory)]
 	public class TrySalvageMessage : GameMessage
 	{
-		public uint ActorID; // Id of the target
+		public uint ActorID;
 
 		public TrySalvageMessage() : base(Opcodes.TrySalvageMessage) { }
 

@@ -1,8 +1,9 @@
 ﻿using System;
-using Microsoft.Data.Sqlite;
 using System.IO;
 using DiIiS_NA.Core.Helpers.IO;
 using DiIiS_NA.Core.Logging;
+using Microsoft.Data.Sqlite;
+using Npgsql;
 
 namespace DiIiS_NA.Core.Storage
 {
@@ -16,22 +17,38 @@ namespace DiIiS_NA.Core.Storage
 		{
 			get
 			{
-				var dataDirectory = String.Format(@"{0}/{1}", FileHelpers.AssemblyRoot, Config.Instance.Root);
-
+				var dataDirectory = Path.Combine(FileHelpers.AssemblyRoot, Config.Instance.Root);
 				if (Path.IsPathRooted(Config.Instance.Root))
-					//Path is rooted... dont use assemblyRoot, as its absolute path.
 					dataDirectory = Config.Instance.Root;
 				return dataDirectory;
 			}
 		}
 
-		/// <summary>DIIIS_DB_HOST replaces the host of both database connection strings (Docker uses "db").</summary>
-		public static string FromEnvironment(string property, string value)
+		public static string FromEnvironment(string property, string value, bool isWorldsDb = false)
 		{
-			var host = Environment.GetEnvironmentVariable("DIIIS_DB_HOST");
-			if (property != "connection.connection_string" || string.IsNullOrWhiteSpace(host))
+			if (property != "connection.connection_string")
 				return value;
-			return new Npgsql.NpgsqlConnectionStringBuilder(value.Trim()) { Host = host }.ConnectionString;
+
+			var host = Environment.GetEnvironmentVariable("DIIIS_DB_HOST");
+			var port = Environment.GetEnvironmentVariable("DIIIS_DB_PORT");
+			var user = Environment.GetEnvironmentVariable("DIIIS_DB_USER");
+			var password = Environment.GetEnvironmentVariable("DIIIS_DB_PASSWORD");
+			var database = Environment.GetEnvironmentVariable(isWorldsDb ? "DIIIS_WORLDS_DB" : "DIIIS_ACCOUNT_DB");
+
+			if (string.IsNullOrWhiteSpace(host) &&
+			    string.IsNullOrWhiteSpace(port) &&
+			    string.IsNullOrWhiteSpace(user) &&
+			    string.IsNullOrWhiteSpace(password) &&
+			    string.IsNullOrWhiteSpace(database))
+				return value;
+
+			var builder = new NpgsqlConnectionStringBuilder(value.Trim());
+			if (!string.IsNullOrWhiteSpace(host)) builder.Host = host;
+			if (!string.IsNullOrWhiteSpace(port)) builder.Port = int.Parse(port);
+			if (!string.IsNullOrWhiteSpace(user)) builder.Username = user;
+			if (!string.IsNullOrWhiteSpace(password)) builder.Password = password;
+			if (!string.IsNullOrWhiteSpace(database)) builder.Database = database;
+			return builder.ConnectionString;
 		}
 
 		static DBManager()
@@ -43,8 +60,7 @@ namespace DiIiS_NA.Core.Storage
 		{
 			try
 			{
-
-				MPQMirror = new SqliteConnection(String.Format("Data Source={0}/mpqdata.db", AssetDirectory));
+				MPQMirror = new SqliteConnection($"Data Source={AssetDirectory}/mpqdata.db");
 				MPQMirror.Open();
 			}
 			catch (Exception e)

@@ -23,8 +23,6 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.ParagonLevelHardcore);
 			Map(e => e.Experience);
 			Map(e => e.ExperienceHardcore);
-			//HasMany(e => e.DBToons).Cascade.All();
-			//HasMany(e => e.DBInventories).Cascade.All();
 			Map(e => e.Gold).CustomType<PostgresUserType>();
 			Map(e => e.HardcoreGold).CustomType<PostgresUserType>();
 			Map(e => e.Platinum);

@@ -28,7 +28,6 @@ public class ItemCommand : CommandGroup
         var name = "Dye_02";
         var amount = 1;
 
-
         if (@params == null)
             return Fallback();
 
@@ -37,16 +36,13 @@ public class ItemCommand : CommandGroup
         if (!ItemGenerator.IsValidItem(name))
             return "You need to specify a valid item name!";
 
-
         if (@params.Length == 1 || !int.TryParse(@params[1], out amount))
             amount = 1;
 
         if (amount > 100) amount = 100;
 
-        // "ancient" anywhere after the name makes a level-70 legendary ancient; otherwise it isn't
         var ancient = @params.Skip(1).Any(p => p.Equals("ancient", StringComparison.OrdinalIgnoreCase));
 
-        // "rank <rank>" sets a legendary gem's rank, which is 1 otherwise
         var rankAt = Array.FindIndex(@params, p => p.Equals("rank", StringComparison.OrdinalIgnoreCase));
         var rank = 1;
         if (rankAt > 0)
@@ -69,8 +65,6 @@ public class ItemCommand : CommandGroup
                 item.Attributes[GameAttributes.Jewel_Rank] = rank;
                 item.UpdateLegendaryGemAttributes();
             }
-            // The hero's own drop, like loot: in a party only the owner's ground items are picked up
-            // (potions and gold are vacuumed only from there), so without this a party GM could never take it.
             player.GroundItems[item.GlobalID] = item;
             item.EnterWorld(position);
         }
@@ -90,7 +84,6 @@ public class ItemCommand : CommandGroup
         var player = invokerClient.InGameClient.Player;
         var name = "Dye";
         var amount = 1;
-
 
         if (@params == null)
             return "You need to specify a item type!";
@@ -133,7 +126,6 @@ public class ItemCommand : CommandGroup
         var player = invokerClient.InGameClient.Player;
 
         var bpItems = new List<Item>(player.Inventory.GetBackPackItems());
-
 
         foreach (var item in bpItems)
         {

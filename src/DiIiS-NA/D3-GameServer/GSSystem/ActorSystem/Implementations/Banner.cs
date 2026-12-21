@@ -57,8 +57,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			Logger.Trace("(OnTargeted) Banner {0} of player {1} activated by player {2}", SNO, BannerPlayerIndex, player.PlayerIndex);
 
-			// Your own banner opens Customize Banner; a party member's banner takes you to them, the same short cast
-			// as the portrait's Teleport to Player (no confirmation, as in the real game).
 			if (World.Game.Players.Count == 1 || BannerPlayerIndex == player.PlayerIndex)
 			{
 				player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(Opcodes.OpenBannerCustomizationMessage));

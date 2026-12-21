@@ -26,7 +26,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
     {
         private readonly Logger _logger;
 
-        // list of power SNOs that are defined for the monster
         public Dictionary<int, Cooldown> PresetPowers { get; private set; }
 
         private TickTimer _powerDelay;
@@ -54,7 +53,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
             PresetPowers = new Dictionary<int, Cooldown>();
 
-            // build list of powers defined in monster mpq data
             if (body.ActorData.MonsterSNO <= 0)
             {
                 _logger.Warn($"$[red]${GetType().Name}$[/]$ - Monster \"{body.SNO}\" has no monster SNO");
@@ -76,7 +74,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
             if (monsterData.SkillDeclarations.All(s => s.SNOPower != 30592))
                 PresetPowers.Add(30592,
-                    new Cooldown { CooldownTimer = null, CooldownTime = 0f }); //hack for dummy mobs without powers
+                    new Cooldown { CooldownTimer = null, CooldownTime = 0f });
         }
 
         public override void Think(int tickCounter)
@@ -151,32 +149,25 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
             if (CurrentAction != null) return;
             _powerDelay ??= new SecondsTickTimer(Body.World.Game, 1.0f);
-            // Check if the character has been attacked or if there are any players within 50 units range
             if (AttackedBy != null || Body.GetObjectsInRange<Player>(GameModsConfig.Instance.Monster.LookupRange).Count != 0)
             {
-                // If the power delay hasn't timed out, return
                 if (!_powerDelay.TimedOut) return;
 
-                // Reset the power delay
                 _powerDelay = new SecondsTickTimer(Body.World.Game, 1.0f);
 
-                // If the character has been attacked, set the attacker as the priority target
                 if (AttackedBy != null)
                     PriorityTarget = AttackedBy;
 
-                // If there's no defined priority target, start a search
                 if (PriorityTarget == null)
                 {
                     Actor[] targets;
 
-                    // If the character is part of a team, search for alive monsters within a range of 60 units and order them by distance
                     if (Body.Attributes[GameAttributes.Team_Override] == 1)
                         targets = Body.GetObjectsInRange<Monster>(GameModsConfig.Instance.Monster.LookupRange +10f)
                             .Where(p => !p.Dead)
                             .OrderBy((monster) => PowerMath.Distance2D(monster.Position, Body.Position))
                             .ToArray();
                     else
-                        // Otherwise, search for different types of actors including players, minions, destructible loot containers, or hirelings that are alive, not loading and not helpers, and order them by distance
                         targets = Body.GetActorsInRange(GameModsConfig.Instance.Monster.LookupRange)
                             .Where(p => ((p is Player) && !p.Dead && p.Attributes[GameAttributes.Loading] == false &&
                                          p.Attributes[GameAttributes.Is_Helper] == false &&
@@ -188,14 +179,11 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                             .OrderBy((actor) => PowerMath.Distance2D(actor.Position, Body.Position))
                             .ToArray();
 
-                    // If there are no targets, return        
                     if (targets.Length == 0) return;
 
-                    // Set the first found target as the target
                     Target = targets.First();
                 }
                 else
-                    // If there is a priority target, set it as the target
                     Target = PriorityTarget;
 
                 int powerToUse = PickPowerToUse();
@@ -323,7 +311,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                             .OrderBy((actor) => PowerMath.Distance2D(actor.Position, Body.Position))
                             .ToArray();
 
-
                         if (targets.Length == 0)
                             return;
 
@@ -355,16 +342,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                     power.User = Body;
                     if (Target == null)
                     {
-                        /*
-                                if (!this.Body.ActorSNO.Name.ToLower().Contains("woodwraith") && 
-                                    !this.Body.ActorSNO.Name.ToLower().Contains("wasp"))
-                                    if (this.Body.Quality < 2)
-                                    {
-                                        this.CurrentAction = new MoveToPointWithPathfindAction(this.Body, RandomPosibleDirection(this.Body.CheckPointPosition, 3f, 8f, this.Body.World));
-                                        return;
-                                    }
-                                    else
-                                        //*/
                         return;
                     }
 
@@ -376,12 +353,10 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                     {
                         if (Body.WalkSpeed != 0)
                             Body.TranslateFacing(Target.Position,
-                                false); //columns and other non-walkable shit can't turn
-
+                                false);
 
                         _logger.Trace(
                             $"{GetType().Name} {nameof(PowerAction)} to target [{Target.ActorType}] {Target.SNO.ToString()}");
-                        // Logger.Trace("PowerAction to target");
                         CurrentAction = new PowerAction(Body, powerToUse, Target);
 
                         PresetPowers[powerToUse] = power switch
@@ -423,14 +398,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
                             CurrentAction = new MoveToTargetWithPathfindAction(
                                 Body,
-                                //(
-                                Target, // + MovementHelpers.GetMovementPosition(
-                                //new Vector3D(0, 0, 0), 
-                                //this.Body.WalkSpeed, 
-                                //MovementHelpers.GetFacingAngle(_target.Position, this.Body.Position),
-                                //6
-                                //)
-                                //)
+                                Target,
                                 attackRange + Target.ActorData.Cylinder.Ax2,
                                 powerToUse
                             );
@@ -441,7 +409,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
             else
             {
-                //Logger.Trace("No enemies in range, return to master");
                 if (Body.Position != Body.CheckPointPosition)
                     CurrentAction = new MoveToPointWithPathfindAction(Body, Body.CheckPointPosition);
             }
@@ -456,7 +423,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             int tryC = 0;
             while (tryC < 100)
             {
-                //break;
                 point = new Core.Types.Math.Vector3D(position.X + (float)Math.Cos(angle) * radius,
                     position.Y + (float)Math.Sin(angle) * radius,
                     position.Z);
@@ -473,7 +439,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             PowerScript power = PowerLoader.CreateImplementationForPowerSNO(skillSno);
             power.User = Body;
             if (Body.WalkSpeed != 0)
-                Body.TranslateFacing(target.Position, false); //columns and other non-walkable shit can't turn
+                Body.TranslateFacing(target.Position, false);
             _logger.Trace(
                 $"{GetType().Name} {nameof(FastAttack)} {nameof(PowerAction)} to target [{Target.ActorType}] {Target.SNO.ToString()}");
             CurrentAction = new PowerAction(Body, skillSno, target);
@@ -506,10 +472,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                 return -1;
             }
 
-            // randomly used an implemented power
             if (PresetPowers.Count <= 0) return -1;
 
-            //int power = this.PresetPowers[RandomHelper.Next(this.PresetPowers.Count)].Key;
             var availablePowers = PresetPowers
                 .Where(p => (p.Value.CooldownTimer == null || p.Value.CooldownTimer.TimedOut) &&
                             PowerLoader.HasImplementationForPowerSNO(p.Key)).Select(p => p.Key).ToList();
@@ -519,9 +483,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             }
 
             if (availablePowers.Contains(30592))
-                return 30592; // melee attack
+                return 30592;
 
-            // no usable power
             return -1;
         }
 
@@ -530,13 +493,11 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             if (PresetPowers.ContainsKey(powerSno))
             {
                 _logger.Debug($"Monster $[red]$\"{Body.Name}\"$[/]$ already has power {powerSno}.");
-                // Logger.MethodTrace("power sno {0} already defined for monster \"{1}\"",
-                //powerSNO, this.Body.ActorSNO.Name);
                 return;
             }
 
             PresetPowers.Add(powerSno,
-                PresetPowers.ContainsKey(30592) //if can cast melee
+                PresetPowers.ContainsKey(30592)
                     ? new Cooldown { CooldownTimer = null, CooldownTime = 5f }
                     : new Cooldown
                         { CooldownTimer = null, CooldownTime = 1f + (float)FastRandom.Instance.NextDouble() });

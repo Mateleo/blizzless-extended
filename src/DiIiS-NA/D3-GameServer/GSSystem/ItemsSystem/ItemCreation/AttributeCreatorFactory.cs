@@ -13,9 +13,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.ItemCreation
 		{
 			var creatorList = new List<IItemAttributeCreator> { new DefaultAttributeCreator() };
 
-			//if (Item.IsWeapon(itemType)) creatorList.Add(new WeaponAttributeCreator());
-			//else if (Item.IsPotion(itemType))  creatorList.Add(new PotionAttributeCreator());
-
 			return creatorList;
 		}
 	}

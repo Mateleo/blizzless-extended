@@ -16,24 +16,14 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>
-	/// What a party decides together: the Greater Rift invitation, the vote to kick a player and who is the party guide.
-	/// The message flow was read from the 2.8.0.99920 client (docs/client-message-coverage.md, "Party votes").
-	/// Everything runs under the game's update lock.
-	/// </summary>
 	public sealed class PartyVotes
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>The client declines the rift invitation itself after 30 seconds; this only covers one that went quiet.</summary>
 		public static TimeSpan RiftAnswerTime = TimeSpan.FromSeconds(35);
-		/// <summary>"Continue without ...?" has no countdown on the client: without an answer the rift is cancelled.</summary>
 		public static TimeSpan RiftContinueTime = TimeSpan.FromSeconds(60);
-		/// <summary>The kick question has no countdown on the client: whoever has not answered by then voted no.</summary>
 		public static TimeSpan KickAnswerTime = TimeSpan.FromSeconds(30);
-		/// <summary>Minutes between two kick votes of one player, as the client greys out the button (Globals, 2 min).</summary>
 		private const int KickCooldownTicks = 2 * 60 * 60;
-		/// <summary>The client offers the vote from three players up.</summary>
 		private const int KickVoteMinPlayers = 3;
 
 		private sealed class RiftVote
@@ -54,6 +44,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		}
 
 		private readonly Game _game;
+		private readonly StateMachines.PartyVoteStateMachine _state = new();
 		private RiftVote _rift;
 		private KickVote _kick;
 		private readonly Dictionary<Player, Portal> _riftPayments = new();
@@ -82,7 +73,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public bool RiftVoteOpen => _rift != null;
 
-		/// <summary>The leader pressed Accept at the obelisk: everyone else gets the invitation and may empower their own run.</summary>
 		public void AskRift(Player leader, World town, int tier, bool empowered)
 		{
 			lock (_game.UpdateLock)
@@ -91,6 +81,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				vote.Accepted.Add(leader);
 				if (empowered) vote.Empowering.Add(leader);
 				foreach (var player in _game.Players.Values.Where(p => p != leader)) vote.Pending.Add(player);
+				var outcome = _state.StartRiftVote(leader.PlayerIndex, vote.Pending.Select(p => p.PlayerIndex));
 				Send(vote.Pending, () => new RiftJoinMessage
 				{
 					PlayerIndex = leader.PlayerIndex,
@@ -98,12 +89,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					RiftStartServerTime = _game.TickCounter
 				});
 				SendRiftState(vote);
+				if (outcome == StateMachines.RiftVoteOutcome.Start)
+				{
+					StartRift(vote);
+					return;
+				}
 				After(RiftAnswerTime, () =>
 				{
 					if (_rift != vote || vote.Pending.Count == 0) return;
 					vote.Declined.UnionWith(vote.Pending);
 					vote.Pending.Clear();
-					ResolveRift(vote);
+					ApplyRiftOutcome(vote, _state.TimeoutRift());
 				});
 			}
 		}
@@ -115,7 +111,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				if (_rift is not { } vote || !vote.Pending.Remove(player)) return;
 				vote.Accepted.Add(player);
 				SetEmpowered(vote, player, empowered);
-				ResolveRift(vote);
+				ApplyRiftOutcome(vote, _state.AcceptRift(player.PlayerIndex));
 			}
 		}
 
@@ -125,19 +121,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				if (_rift is not { } vote || !vote.Pending.Remove(player)) return;
 				vote.Declined.Add(player);
-				ResolveRift(vote);
+				ApplyRiftOutcome(vote, _state.DeclineRift(player.PlayerIndex));
 			}
 		}
 
-		/// <summary>
-		/// The rift window closed without Accept. Nothing has been asked yet, so there is nothing to undo - unless it is
-		/// the player whose invitations are out: they take them back. The invitation itself closes this window on the
-		/// other players' clients, so from them it is not an answer.
-		/// </summary>
 		public void CloseRiftWindow(Player player)
 		{
 			lock (_game.UpdateLock)
-				if (_rift is { } vote && vote.Leader == player) CancelRift(vote);
+				if (_rift is { } vote && vote.Leader == player && _state.CancelRiftWindow(player.PlayerIndex) == StateMachines.RiftVoteOutcome.Cancel)
+					CancelRift(vote);
 		}
 
 		public void ContinueRift(Player player, bool empowered)
@@ -146,14 +138,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				if (_rift is not { AskedToContinue: true } vote || !vote.Accepted.Contains(player)) return;
 				SetEmpowered(vote, player, empowered);
-				StartRift(vote);
+				if (_state.ContinueRift(player.PlayerIndex) == StateMachines.RiftVoteOutcome.Start)
+					StartRift(vote);
 			}
 		}
 
 		public void CancelRift(Player player)
 		{
 			lock (_game.UpdateLock)
-				if (_rift is { AskedToContinue: true } vote && vote.Accepted.Contains(player)) CancelRift(vote);
+				if (_rift is { AskedToContinue: true } vote && vote.Accepted.Contains(player) &&
+					_state.CancelRiftContinue(player.PlayerIndex) == StateMachines.RiftVoteOutcome.Cancel)
+					CancelRift(vote);
 		}
 
 		private static void SetEmpowered(RiftVote vote, Player player, bool empowered)
@@ -162,7 +157,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			else vote.Empowering.Remove(player);
 		}
 
-		// The marks beside the party portraits.
 		private static void SendRiftState(RiftVote vote) =>
 			Send(vote.Everyone, () => new EncounterInviteStateMessage(Opcodes.RiftInviteStateMessage)
 			{
@@ -171,42 +165,44 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				DeclinedPlayers = (byte)Mask(vote.Declined)
 			});
 
-		private void ResolveRift(RiftVote vote)
+		private void ApplyRiftOutcome(RiftVote vote, StateMachines.RiftVoteOutcome outcome)
 		{
 			SendRiftState(vote);
-			if (vote.Pending.Count > 0 || vote.AskedToContinue) return;
-			if (vote.Declined.Count == 0 && !vote.SomeoneLeft)
+			if (outcome == StateMachines.RiftVoteOutcome.Start)
 			{
 				StartRift(vote);
 				return;
 			}
-			// "{s1} has declined the Greater Rift. Do you wish to continue?"; mask 0 reads "A player has disconnected".
+			if (outcome == StateMachines.RiftVoteOutcome.Cancel)
+			{
+				CancelRift(vote);
+				return;
+			}
+			if (outcome != StateMachines.RiftVoteOutcome.AskContinue) return;
 			vote.AskedToContinue = true;
 			var declined = Mask(vote.Declined);
 			Send(vote.Accepted, () => new IntDataMessage(Opcodes.RiftOneDeclinedMessage) { Field0 = declined });
 			After(RiftContinueTime, () =>
 			{
-				if (_rift == vote) CancelRift(vote);
+				if (_rift == vote && _state.TimeoutRift() == StateMachines.RiftVoteOutcome.Cancel)
+					CancelRift(vote);
 			});
 		}
 
 		private void StartRift(RiftVote vote)
 		{
 			_rift = null;
+			_state.ClearRift();
 			vote.Leader.OpenGreaterRift(vote.Town, vote.Tier, vote.Accepted.ToArray(), vote.Empowering, vote.Everyone.ToArray());
 		}
 
 		private void CancelRift(RiftVote vote)
 		{
 			_rift = null;
+			_state.ClearRift();
 			Send(vote.Everyone, () => new SimpleMessage(Opcodes.RiftCanceledMessage));
 		}
 
-		/// <summary>
-		/// A player outside the running Greater Rift (they declined, or joined the game since) wants in, through the
-		/// portal or, without one, by teleporting to a player: the client asks for the keystone first. False when they
-		/// are in the rift already.
-		/// </summary>
 		public bool AskRiftPayment(Player player, Portal portal, int teleportTo = -1)
 		{
 			lock (_game.UpdateLock)
@@ -231,7 +227,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return player.Toon.GameAccount.BigPortalKey <= 0 ? "You need a Greater Rift Keystone." : null;
 		}
 
-		/// <summary>The player paid: true through the portal, false to teleport (the client sends that request next).</summary>
 		public void PayRift(Player player, bool throughPortal)
 		{
 			lock (_game.UpdateLock)
@@ -254,7 +249,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#region Vote kick
 
-		/// <summary>The menu's Vote Kick: the client opens the reason box once told that it can.</summary>
 		public void TryKick(Player starter, int targetIndex)
 		{
 			lock (_game.UpdateLock)
@@ -275,10 +269,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				: null;
 		}
 
-		/// <summary>
-		/// Starts the vote, the starter voting yes: it passes once more than half of the players other than the target
-		/// agree. The party leader's "Kick from Party" in a private game sends the same message and needs no vote.
-		/// </summary>
 		public void StartKick(Player starter, int targetIndex, string reason)
 		{
 			lock (_game.UpdateLock)
@@ -298,6 +288,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				var vote = _kick = new KickVote { Target = target, Starter = starter };
 				vote.Yes.Add(starter);
 				foreach (var player in _game.Players.Values.Where(p => p != starter && p != target)) vote.Pending.Add(player);
+				var kickOutcome = _state.StartKickVote(starter.PlayerIndex, target.PlayerIndex, _game.Players.Values.Select(p => p.PlayerIndex), _game.Players.Count);
 				_lastKickVote[starter] = _game.TickCounter;
 				SendKickTimer(starter, 0);
 				Logger.Info("{0} starts a vote to kick {1}.", starter.Toon?.Name, target.Toon?.Name);
@@ -309,9 +300,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				});
 				After(KickAnswerTime, () =>
 				{
-					if (_kick == vote) EndKick(vote, false);
+					if (_kick == vote && _state.TimeoutKick() == StateMachines.KickVoteOutcome.Failed)
+						EndKick(vote, false);
 				});
-				ResolveKick(vote);
+				ApplyKickOutcome(vote, kickOutcome);
 			}
 		}
 
@@ -321,20 +313,20 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				if (_kick is not { } vote || !vote.Pending.Remove(player)) return;
 				(yes ? vote.Yes : vote.No).Add(player);
-				ResolveKick(vote);
+				ApplyKickOutcome(vote, _state.CastKickVote(player.PlayerIndex, yes));
 			}
 		}
 
-		private void ResolveKick(KickVote vote)
+		private void ApplyKickOutcome(KickVote vote, StateMachines.KickVoteOutcome outcome)
 		{
-			var voters = vote.Voters.Count();
-			if (vote.Yes.Count * 2 > voters) EndKick(vote, true);
-			else if ((vote.Yes.Count + vote.Pending.Count) * 2 <= voters) EndKick(vote, false);
+			if (outcome == StateMachines.KickVoteOutcome.Passed) EndKick(vote, true);
+			else if (outcome == StateMachines.KickVoteOutcome.Failed) EndKick(vote, false);
 		}
 
 		private void EndKick(KickVote vote, bool passed)
 		{
 			_kick = null;
+			_state.ClearKick();
 			if (passed)
 			{
 				SendKickTimer(vote.Starter, _game.TickCounter);
@@ -354,7 +346,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		{
 			Logger.Info("{0} is kicked from the game.", target.Toon?.Name);
 			Send(tell, () => new PlayerIndexMessage(Opcodes.VoteKickPassed) { PlayerIndex = target.PlayerIndex });
-			// As for an AFK player: the client shows "removed from the game" and closes its connection, which removes the hero.
 			if (target.InGameClient is not { } client) return;
 			client.SendMessage(new QuitGameMessage { Reason = QuitGameMessage.RemovedFromGame });
 			After(TimeSpan.FromSeconds(5), () =>
@@ -374,16 +365,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#region Party guide
 
-		/// <summary>The player who leads a public game (a private one shows the party leader instead).</summary>
 		public Player Guide => _guide;
 		private Player _guide;
 
 		public long GuideHeroId => (long)(Guide?.Toon.D3EntityId.IdLow ?? 0);
 
-		/// <summary>The first player in guides the game until they leave or promote someone else.</summary>
 		public void PlayerJoined(Player player) => System.Threading.Interlocked.CompareExchange(ref _guide, player, null);
 
-		/// <summary>Promote to Party Guide, from the guide's menu on another player, named by their hero's actor.</summary>
 		public void PromoteGuide(Player player, uint actorId)
 		{
 			lock (_game.UpdateLock)
@@ -407,13 +395,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#endregion
 
-		/// <summary>A player leaves: their open votes go on without them, or end if they were about them.</summary>
 		public void PlayerLeft(Player player)
 		{
 			lock (_game.UpdateLock)
 			{
 				_riftPayments.Remove(player);
 				_lastKickVote.Remove(player);
+				var (riftOutcome, kickOutcome) = _state.PlayerLeft(player.PlayerIndex);
 				if (_rift is { } rift)
 				{
 					if (rift.Leader == player)
@@ -424,13 +412,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					else if (rift.Pending.Remove(player) | rift.Accepted.Remove(player) | rift.Declined.Remove(player))
 					{
 						rift.SomeoneLeft = true;
-						ResolveRift(rift);
+						ApplyRiftOutcome(rift, riftOutcome);
 					}
 				}
 				if (_kick is { } kick)
 				{
 					if (kick.Target == player) EndKick(kick, false);
-					else if (kick.Pending.Remove(player) | kick.Yes.Remove(player) | kick.No.Remove(player)) ResolveKick(kick);
+					else if (kick.Pending.Remove(player) | kick.Yes.Remove(player) | kick.No.Remove(player)) ApplyKickOutcome(kick, kickOutcome);
 				}
 				if (Guide == player)
 				{

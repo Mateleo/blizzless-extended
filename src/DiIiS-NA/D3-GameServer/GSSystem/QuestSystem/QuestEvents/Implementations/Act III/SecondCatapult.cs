@@ -19,7 +19,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 
 		public override void Execute(MapSystem.World world)
 		{
-			//Logger.Debug("SecondCatapult event started");
 			if (!raised)
 			{
 				var catapult = (world.GetActorBySNO(ActorSno._a3dun_wall_lift_gategizmorightface) as ActIIICatapult);

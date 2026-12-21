@@ -8,10 +8,6 @@ using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Monsters spawned in the act's waypoint worlds stand on the navmesh: their Z matches the height of the
-/// navmesh cell under them. #38 reported packs stacked 3-18 units above each other at the same spot.
-/// </summary>
 internal static class MonsterHeightChecks
 {
     const float Tolerance = 5f;
@@ -45,7 +41,6 @@ internal static class MonsterHeightChecks
                 if (Math.Abs(monster.Position.Z - ground) > Tolerance)
                     off.Add($"{monster.SNO} [{monster.GetType().Name} g{monster.GroupId}] in {world.SNO} at {monster.Position} (navmesh {ground:0.0}) scene {monster.CurrentScene?.SceneSNO.Name}");
             }
-            // The reported symptom: monsters at the same spot, one above the other.
             for (var a = 0; a < monsters.Count; a++)
                 for (var b = a + 1; b < monsters.Count; b++)
                 {

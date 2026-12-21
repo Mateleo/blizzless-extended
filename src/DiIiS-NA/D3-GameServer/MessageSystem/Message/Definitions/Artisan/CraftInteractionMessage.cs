@@ -20,7 +20,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
 
         public override void Encode(GameBitBuffer buffer)
         {
-            // No payload. The selected NPC identifies the artisan.
         }
 
         public override void AsText(StringBuilder b, int pad)

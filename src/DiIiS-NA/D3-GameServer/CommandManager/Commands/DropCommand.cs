@@ -28,13 +28,13 @@ public class DropCommand : CommandGroup
         try
         {
             for (var i = 0; i < amount; i++)
-                player.World.SpawnRandomEquip(player, player, 11, /*player.Level,*/ toonClass: player.Toon.Class,
+                player.World.SpawnRandomEquip(player, player, 11,  toonClass: player.Toon.Class,
                     canBeUnidentified: false);
         }
         catch
         {
             for (var i = 0; i < amount; i++)
-                player.World.SpawnRandomEquip(player, player, 8, /*player.Level,*/ toonClass: player.Toon.Class,
+                player.World.SpawnRandomEquip(player, player, 8,  toonClass: player.Toon.Class,
                     canBeUnidentified: false);
         }
 

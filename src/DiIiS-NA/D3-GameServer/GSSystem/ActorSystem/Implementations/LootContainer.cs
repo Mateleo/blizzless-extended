@@ -27,12 +27,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 			switch (sno)
 			{
-				case ActorSno._trout_highlands_chest_bloody: //bloody
+				case ActorSno._trout_highlands_chest_bloody:
 					Quality = 1;
 					break;
-				case ActorSno._trout_fields_chest_rare: //rare
-				case ActorSno._a2dun_zolt_chest_rare: //Zolt_rare
-				case ActorSno._x1_global_chest_startsclean: //event
+				case ActorSno._trout_fields_chest_rare:
+				case ActorSno._a2dun_zolt_chest_rare:
+				case ActorSno._x1_global_chest_startsclean:
 					Quality = 2;
 					break;
 			}
@@ -42,10 +42,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		protected override bool OnReveal(Player player)
 		{
-			if (SNO == ActorSno._a2dun_aqd_chest_special_facepuzzle_large && World.SNO != WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false; //dakab chest
-			if (SNO == ActorSno._a2dun_aqd_chest_rare_facepuzzlesmall && World.SNO == WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false; //not dakab chest
+			if (SNO == ActorSno._a2dun_aqd_chest_special_facepuzzle_large && World.SNO != WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false;
+			if (SNO == ActorSno._a2dun_aqd_chest_rare_facepuzzlesmall && World.SNO == WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large) return false;
 
-			if (!rewardChestAvailable) return false; //event reward chest
+			if (!rewardChestAvailable) return false;
 
 			if (!base.OnReveal(player))
 				return false;
@@ -60,13 +60,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			return true;
 		}
 
-
-
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			if (SNO == ActorSno._p4_setdung_totem_cru_thorns)
 				return;
-			
+
 			if (Attributes[GameAttributes.Disabled]) return;
 
 			base.OnTargeted(player, message);
@@ -76,17 +74,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			if (ActorData.TagMap.ContainsKey(ActorKeys.Lore))
 				Logger.Debug("Lore detected: {0}", ActorData.TagMap[ActorKeys.Lore].Id);
 
-			if (SNO == ActorSno._trout_highlands_manor_firewood) //Leor bone
+			if (SNO == ActorSno._trout_highlands_manor_firewood)
 			{
 				foreach (var plr in GetPlayersInRange(30))
 					World.SpawnItem(this, plr, -629520052);
 			}
-			if (SNO == ActorSno._trout_newtristram_adria_blackmushroom) //Black Mushroom
+			if (SNO == ActorSno._trout_newtristram_adria_blackmushroom)
 			{
 				foreach (var plr in GetPlayersInRange(30))
 					World.SpawnItem(this, plr, -1993550104);
 			}
-			if (SNO == ActorSno._caout_oasis_chest_rare_mapvendorcave) //Rainbow Chest
+			if (SNO == ActorSno._caout_oasis_chest_rare_mapvendorcave)
 			{
 				foreach (var plr in GetPlayersInRange(30))
 					World.SpawnItem(this, plr, 725082635);
@@ -158,7 +156,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}, this);
 
 			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
-			//this.Attributes[GameAttribute.Gizmo_Operator_ACDID] = unchecked((int)player.DynamicID);
 			Attributes[GameAttributes.Chest_Open, 0xFFFFFF] = true;
 			Attributes.BroadcastChangedIfRevealed();
 

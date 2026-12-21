@@ -26,13 +26,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		{
 		}
 
-		List<Vector3D> ActorsVector3D = new List<Vector3D> { }; //We fill this with the vectors of the actors that transform, so we spwan zombies in the same location.
-		List<uint> monstersAlive = new List<uint> { }; //We use this for the killeventlistener.
+		List<Vector3D> ActorsVector3D = new List<Vector3D> { };
+		List<uint> monstersAlive = new List<uint> { };
 
 		public override void Execute(MapSystem.World world)
 		{
-			//if (world.Game.Empty) return;
-			//Logger.Debug("SpawnSouls event started");
 			var spot1 = world.GetActorBySNO(ActorSno._trdun_skeleton_d_3);
 			while (spot1 != null)
 			{

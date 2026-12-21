@@ -23,10 +23,10 @@ public class UnlockArtCommand : CommandGroup
         player.BlacksmithUnlocked = true;
         player.JewelerUnlocked = true;
         player.MysticUnlocked = true;
-        player.GrantAchievement(74987243307766); // Blacksmith
-        player.GrantAchievement(74987243307780); // Jeweler
-        player.GrantAchievement(74987247205955); // Mystic
-        player.GrantCriteria(74987252674266); // Kanai's Cube found
+        player.GrantAchievement(74987243307766);
+        player.GrantAchievement(74987243307780);
+        player.GrantAchievement(74987247205955);
+        player.GrantCriteria(74987252674266);
         player.KanaiUnlocked = true;
 
         player.HirelingTemplarUnlocked = true;

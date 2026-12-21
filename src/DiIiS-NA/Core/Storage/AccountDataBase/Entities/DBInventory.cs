@@ -1,10 +1,9 @@
-﻿using FluentNHibernate.Data;
-
+﻿
 namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 {
-	public class DBInventory : Entity
+	public class DBInventory
 	{
-		public new virtual ulong Id { get; set; }
+		public virtual ulong Id { get; set; }
 		public virtual DBGameAccount DBGameAccount { get; set; }
 		public virtual DBToon DBToon { get; set; }
 		public virtual bool ForSale { get; set; }
@@ -17,7 +16,6 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int FirstGem { get; set; }
 		public virtual int SecondGem { get; set; }
 		public virtual int ThirdGem { get; set; }
-		// Legendary gem ranks (Jewel_Rank) of the socketed gems
 		public virtual int FirstGemRank { get; set; }
 		public virtual int SecondGemRank { get; set; }
 		public virtual int ThirdGemRank { get; set; }
@@ -31,27 +29,9 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int Binding { get; set; }
 		public virtual int Rating { get; set; }
 		public virtual string Affixes { get; set; }
-		/// <summary>What each affix added to the item (see Affix.Values); null for items saved before it was kept.</summary>
 		public virtual string AffixValues { get; set; }
 		public virtual string Attributes { get; set; }
 		public virtual int TransmogGBID { get; set; }
 
-		/*public override bool Equals(object obj)
-		{
-			var other = obj as DBInventory;
-			return (other != null) && (IsTransient ? ReferenceEquals(this, other) : Id == other.Id);
-		}
-		
-		public virtual bool IsTransient { get { return Id == 0; } }
-		
-		private int? _cachedHashcode; // because Hashcode should not change
-		
-		public override int GetHashCode()
-		{
-			if (_cachedHashcode == null)
-				_cachedHashcode = IsTransient ? base.GetHashCode() : Id.GetHashCode();
-
-			return _cachedHashcode.Value;
-		}*/
 	}
 }

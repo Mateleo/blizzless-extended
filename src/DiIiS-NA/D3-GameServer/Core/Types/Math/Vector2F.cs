@@ -135,26 +135,15 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			result.Y = value.Y * num;
 		}
 
-		/// <summary>
-		/// Returns the angle in radians between this vector and another vector
-		/// </summary>
-		/// <param name="other"></param>
-		/// <returns></returns>
 		public float Angle(Vector2F other)
 		{
 			return (float)System.Math.Acos(Dot(this, other) / Length() / other.Length());
 		}
 
-		/// <summary>
-		/// Returns the rotation of this vector to the x unity vector in radians
-		/// </summary>
-		/// <param name="other"></param>
-		/// <returns></returns>
 		public float Rotation()
 		{
 			return Angle(UnitY) > Angle(-UnitY) ? -Angle(UnitX) : Angle(UnitX);
 		}
-
 
 		public static Vector2F Reflect(Vector2F vector, Vector2F normal)
 		{

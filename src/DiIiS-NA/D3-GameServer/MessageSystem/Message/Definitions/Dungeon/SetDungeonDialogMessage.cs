@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Dungeon
 {
-    /// <summary>A Set Dungeon's window: the totem's own (468) or the invitation to the rest of the party (310).</summary>
     [Message(new[] { Opcodes.SetDungeonJoinMessage, Opcodes.SetDungeonStartMessage })]
     public class SetDungeonJoinMessage : GameMessage
     {

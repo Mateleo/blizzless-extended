@@ -7,11 +7,6 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace DiIiS_NA.LoginServer.Base
 {
-	/// <summary>
-	/// Certificate for the Battle.net TLS listener, generated per machine instead of shipping a
-	/// shared one whose private key is public. The signing CA's private key only exists in memory
-	/// while the server certificate is issued, so nothing can mint further certificates from it.
-	/// </summary>
 	public static class LocalCertificate
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger("Certificate");

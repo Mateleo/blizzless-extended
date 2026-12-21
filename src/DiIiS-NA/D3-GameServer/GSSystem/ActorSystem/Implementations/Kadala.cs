@@ -31,7 +31,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			215071258,
 			-1492657844,
 			-1843121997,
-			1060845884 // PH_Phylactery
+			1060845884
 		};
 		public Kadala(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
@@ -57,9 +57,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Gamble(player, item);
 		}
 
-		/// <summary>
-		/// A gamble request (<c>GambleMessage</c>), which names the placeholder item that was clicked by its GBID.
-		/// </summary>
 		public void OnGamble(PlayerSystem.Player player, int gbId)
 		{
 			var item = _vendorGrid.Items.Values.FirstOrDefault(x => x.GBHandle.GBID == gbId);
@@ -79,11 +76,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}
 
 			int cost = item.ItemDefinition.CostAlt;
-			//Check shards here
 			if (player.Inventory.GetBloodShardsAmount() < cost)
 				return;
 
-			// The item first: a type with nothing to roll must not cost the shards.
 			if (!player.Inventory.BuyItem(this, item, false))
 				return;
 			player.Inventory.RemoveBloodShardsAmount(cost);

@@ -17,11 +17,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
-		// list of all actively channeled skills
 		private List<ChanneledSkill> _channeledSkills = new List<ChanneledSkill>();
 		private readonly Dictionary<(Actor, int), int> _channelResume = new();
+		private readonly Dictionary<Actor, StateMachines.ChanneledSkillStateMachine> _channelStates = new();
 
-		// list of all executing power scripts
+		private StateMachines.ChanneledSkillStateMachine ChannelStateFor(Actor user)
+		{
+			if (!_channelStates.TryGetValue(user, out var state))
+				_channelStates[user] = state = new StateMachines.ChanneledSkillStateMachine();
+			return state;
+		}
+
 		private class ExecutingScript
 		{
 			public IEnumerator<TickTimer> PowerEnumerator;
@@ -29,9 +35,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		}
 		private List<ExecutingScript> _executingScripts = new List<ExecutingScript>();
 
-		// list of actors that were killed and are waiting to be deleted
-		// rather ugly hack needed because deleting actors immediatly when they have visual buff effects
-		// applied causes the effects to stay around forever.
 		private Dictionary<Actor, TickTimer> _deletingActors = new Dictionary<Actor, TickTimer>();
 
 		public PowerManager()
@@ -41,7 +44,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public void Update()
 		{
 			_UpdateDeletingActors();
+			_UpdateChanneledSkills();
 			_UpdateExecutingScripts();
+		}
+
+		private void _UpdateChanneledSkills()
+		{
+			for (int i = _channeledSkills.Count - 1; i >= 0; i--)
+			{
+				var skill = _channeledSkills[i];
+				if (skill.IsChannelOpen && !skill.IsChannelActive)
+				{
+					if (skill.NextEffectTick > 0) _channelResume[(skill.User, skill.PowerSNO)] = skill.NextEffectTick;
+					ChannelStateFor(skill.User).Interrupt();
+					skill.CloseChannel();
+					_channeledSkills.RemoveAt(i);
+				}
+			}
 		}
 
 		private void CheckItemProcs(Player user)
@@ -60,7 +79,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public bool RunPower(Actor user, PowerScript power, Actor target = null, Vector3D targetPosition = null, TargetMessage targetMessage = null)
 		{
-			if (power.PowerSNO == 168344 || power.PowerSNO == 167648) //teleport
+			if (power.PowerSNO == 168344 || power.PowerSNO == 167648)
 			{
 				if (!user.World.CheckLocationForFlag(PowerMath.TranslateDirection2D(user.Position, targetPosition, user.Position, Math.Min(PowerMath.Distance2D(user.Position, targetPosition), 35f)), DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 					return false;
@@ -71,7 +90,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			if (user is Player && targetPosition != null)
 				CheckItemProcs(user as Player);
 
-			//break stun if possible
 			if (PowerTagHelper.FindTagMapWithKey(power.PowerSNO, PowerKeys.BreaksStun) != null)
 				if (user.Attributes[GameAttributes.Stunned] == true || user.Attributes[GameAttributes.Frozen] == true)
 				{
@@ -83,7 +101,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						user.Attributes.BroadcastChangedIfRevealed();
 					}
 				}
-			//break fear if possible
 			if (PowerTagHelper.FindTagMapWithKey(power.PowerSNO, PowerKeys.BreaksFear) != null)
 				if (user.Attributes[GameAttributes.Feared] == true)
 				{
@@ -91,7 +108,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 					if (ScriptFormulaEvaluator.Evaluate(power.PowerSNO, PowerKeys.BreaksFear, user.Attributes, PowerContext.Rand, out result) && result > 0)
 						user.World.BuffManager.RemoveBuffs(user, 101002);
 				}
-			//break root if possible
 			if (PowerTagHelper.FindTagMapWithKey(power.PowerSNO, PowerKeys.BreaksRoot) != null)
 				if (user.Attributes[GameAttributes.IsRooted] == true)
 				{
@@ -99,16 +115,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 					if (ScriptFormulaEvaluator.Evaluate(power.PowerSNO, PowerKeys.BreaksRoot, user.Attributes, PowerContext.Rand, out result) && result > 0)
 						user.World.BuffManager.RemoveBuffs(user, 101003);
 				}
-			// replace power with existing channel instance if one exists
 			if (power is ChanneledSkill)
 			{
 				var existingChannel = _FindChannelingSkill(user, power.PowerSNO);
 				if (existingChannel != null)
 				{
+					ChannelStateFor(user).Update();
 					power = existingChannel;
 				}
-				else  // new channeled skill, add it to the list
+				else
 				{
+					var otherChannel = _channeledSkills.FirstOrDefault(impl => impl.User == user && impl.IsChannelOpen && impl.PowerSNO != power.PowerSNO);
+					if (otherChannel != null)
+					{
+						if (otherChannel.NextEffectTick > 0) _channelResume[(user, otherChannel.PowerSNO)] = otherChannel.NextEffectTick;
+						otherChannel.CloseChannel();
+						_channeledSkills.Remove(otherChannel);
+						ChannelStateFor(user).SwitchSkill(power.PowerSNO);
+					}
+					else
+					{
+						ChannelStateFor(user).Open(power.PowerSNO);
+					}
 					_channeledSkills.Add((ChanneledSkill)power);
 					if (_channelResume.TryGetValue((user, power.PowerSNO), out var due))
 					{
@@ -123,11 +151,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				user.TranslateFacing(targetPosition, true);
 			}
 
-			// copy in context params
 			power.User = user;
 			power.Target = target;
 			power.World = user.World;
-			// Powers may adjust their aim; never share the actor or message's mutable position.
 			power.TargetPosition = targetPosition == null ? null : new Vector3D(targetPosition);
 			power.TargetMessage = targetMessage;
 
@@ -135,13 +161,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			if (user is Player && !(power is ChanneledSkill) && power.PowerSNO != 109344 && user.LastSecondCasts > user.Attributes[GameAttributes.Attacks_Per_Second_Total] + 1f)
 			{
-				//fix for ApS cheating
 				user.Attributes[GameAttributes.Attacks_Per_Second] -= 0.00000001f;
 				user.Attributes.BroadcastChangedIfRevealed();
 				cheatCounter++;
 				if (cheatCounter > 5)
 				{
-					//Logger.Warn("Player {0}, skill {1} - possible attack speed cheat!", (power.User as Player).Toon.Name, power.PowerSNO);
 					cheatCounter = 0;
 				}
 
@@ -157,14 +181,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		{
 			Actor target;
 			if (powerSNO == -1) return false;
-			
+
 			if (targetId == uint.MaxValue)
 			{
 				target = null;
 			}
 			else
 			{
-				// Player message handlers resolve client IDs before calling the power manager.
 				target = user.World.GetActorByGlobalId(targetId);
 				if (target == null)
 					return false;
@@ -172,7 +195,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				targetPosition = target.Position;
 			}
 
-			// find and run a power implementation
 			var implementation = PowerLoader.CreateImplementationForPowerSNO(powerSNO);
 			if (implementation != null)
 			{
@@ -186,7 +208,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		private void _UpdateExecutingScripts()
 		{
-			// process all powers, removing from the list the ones that expire
 			try
 			{
 				_executingScripts.RemoveAll(script =>
@@ -221,8 +242,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			var channeledSkill = _FindChannelingSkill(user, powerSNO);
 			if (channeledSkill != null)
 			{
-				// Remember when its next effect was due, for a channel of the same power re-opened next (#37).
 				if (channeledSkill.NextEffectTick > 0) _channelResume[(user, powerSNO)] = channeledSkill.NextEffectTick;
+				ChannelStateFor(user).Cancel();
 				channeledSkill.CloseChannel();
 				_channeledSkills.Remove(channeledSkill);
 			}

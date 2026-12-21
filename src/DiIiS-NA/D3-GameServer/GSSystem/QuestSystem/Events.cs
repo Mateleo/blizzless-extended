@@ -40,7 +40,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 4,
-				OnAdvance = new Action(() => { //free Guards
+				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._terrordemon_a_unique_1000monster, 1, new SideAdvance());
 				})
 			});
@@ -50,7 +50,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //guard winches
+				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._terrordemon_a_unique_1000monster, 1, new SideAdvance());
 				})
 			});
@@ -60,15 +60,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 				})
 			});
 			#endregion
 
 			#region A1Farmer - Clear Farm
 			Game.QuestManager.SideQuests.Add(81925, new Quest { RewardXp = 500, RewardGold = 250, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
-			//var quest_data = (Mooege.Common.MPQ.FileFormats.Quest)Mooege.Common.MPQ.MPQStorage.Data.Assets[Common.Types.SNO.SNOGroup.Actor][81925].Data;
-			//1,7,4
 			Game.QuestManager.SideQuests[81925].Steps.Add(-1, new QuestStep
 			{
 				Completed = false,
@@ -112,7 +110,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#region Last Stand of Ancients
 			Game.QuestManager.SideQuests.Add(121745, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
-			//102008 tomb
 			GlobalListenInteract(ActorSno._temp_story_trigger_enabled, 1, new StartSideQuest(121745, true));
 
 			Game.QuestManager.SideQuests[121745].Steps.Add(-1, new QuestStep
@@ -129,11 +126,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //defend yourself
+				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.trout_town);
 					script = new Invasion(world.Players.First().Value.Position, 50f, new List<ActorSno> { ActorSno._skeleton_b, ActorSno._skeletonarcher_b }, 30f, ActorSno._shield_skeleton_nephchamp, false);
 					script.Execute(world);
-					ListenKill(ActorSno._shield_skeleton_nephchamp, 3, new SideAdvance()); //mob skeleton
+					ListenKill(ActorSno._shield_skeleton_nephchamp, 3, new SideAdvance());
 				})
 			});
 
@@ -142,7 +139,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 				})
 			});
 			#endregion
@@ -165,7 +162,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //escape to treasure room
+				OnAdvance = new Action(() => {
 					SetQuestTimer(120396, 180f, Game.GetWorld(WorldSno.a2dun_zolt_timed01_level01), new SideAbandon());
 					ListenTeleport(168200, new SideAdvance());
 				})
@@ -176,7 +173,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					foreach (var plr in Game.Players)
 						if (Game.QuestManager.QuestTimerEstimate >= 90f)
 							plr.Value.GrantAchievement(74987243307689);
@@ -202,7 +199,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 1,
-				OnAdvance = new Action(() => { //Break Totems
+				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._trout_highlands_goatman_totem_gharbad, 2, new SideAdvance());
 				})
 			});
@@ -212,7 +209,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 12,
-				OnAdvance = new Action(() => { //kill shamans
+				OnAdvance = new Action(() => {
                     var world = Game.GetWorld(WorldSno.trout_town);
 					script = new Invasion(
 						world.GetActorBySNO(ActorSno._trout_highlands_chiefgoatmenmummyrack_a_gharbadevent).Position,
@@ -223,7 +220,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						false
 					);
 					script.Execute(world);
-					ListenKill(ActorSno._goatman_shaman_a_event_gharbad_the_weak, 1, new SideAdvance()); //mob shaman
+					ListenKill(ActorSno._goatman_shaman_a_event_gharbad_the_weak, 1, new SideAdvance());
 				})
 			});
 
@@ -232,7 +229,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 14,
-				OnAdvance = new Action(() => { //talk to Gharbad
+				OnAdvance = new Action(() => {
 					ListenConversation(81099, new SideAdvance());
 				})
 			});
@@ -242,7 +239,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 2,
-				OnAdvance = new Action(() => { //Kill gharbad
+				OnAdvance = new Action(() => {
 					(Game.GetWorld(WorldSno.trout_town).GetActorBySNO(ActorSno._gharbad_the_weak_ghost) as Gharbad).Resurrect();
 					ListenKill(ActorSno._goatmutant_melee_a_unique_gharbad, 1, new SideAdvance());
 				})
@@ -253,7 +250,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 
 				})
 			});
@@ -277,7 +274,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //talk with Poltahr
+				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._a2c2poltahr, 1, new LaunchConversation(18039));
 					ListenConversation(18039, new SideAdvance());
 				})
@@ -288,7 +285,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 17,
-				OnAdvance = new Action(() => { //find Idol
+				OnAdvance = new Action(() => {
 					AddFollower(Game.GetWorld(WorldSno.a2c2dun_zolt_treasurehunter), ActorSno._a2c2poltahr);
 					ListenProximity(ActorSno._interactlocation, new SideAdvance());
 				})
@@ -299,7 +296,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 19,
-				OnAdvance = new Action(() => { //get idol
+				OnAdvance = new Action(() => {
 					StartConversation(Game.GetWorld(WorldSno.a2c2dun_zolt_treasurehunter), 18038);
 					ListenInteract(ActorSno._a2dun_zolt_pedestal, 1, new SideAdvance());
 				})
@@ -310,7 +307,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 2,
-				OnAdvance = new Action(() => { //stop ambush
+				OnAdvance = new Action(() => {
 					foreach (var spawner in Game.GetWorld(WorldSno.a2c2dun_zolt_treasurehunter).GetActorsBySNO(ActorSno._spawner_skeletonmage_cold_a))
 					{
 						spawner.World.SpawnMonster(ActorSno._skeletonmage_cold_a, spawner.Position);
@@ -325,7 +322,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					DestroyFollower(ActorSno._a2c2poltahr);
 				})
 			});
@@ -349,7 +346,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 18,
-				OnAdvance = new Action(() => { //find lever
+				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large);
 					SetActorOperable(world, ActorSno._a2dun_aqd_godhead_door_largepuzzle, false);
 					var spots = world.GetActorsBySNO(ActorSno._boxtrigger__one_shot_);
@@ -363,7 +360,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 20,
-				OnAdvance = new Action(() => { //enter vault
+				OnAdvance = new Action(() => {
 					SetActorOperable(Game.GetWorld(WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large), ActorSno._a2dun_aqd_godhead_door_largepuzzle, true);
 					ListenInteract(ActorSno._a2dun_aqd_godhead_door_largepuzzle, 1, new SideAdvance());
 				})
@@ -374,7 +371,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 22,
-				OnAdvance = new Action(() => { //claim treasure
+				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._a2dun_aqd_chest_special_facepuzzle_large, 1, new SideAdvance());
 				})
 			});
@@ -384,7 +381,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //kill unique
+				OnAdvance = new Action(() => {
                     var world = Game.GetWorld(WorldSno.a2dun_aqd_oasis_randomfacepuzzle_large);
                     foreach (var spawner in world.GetActorsBySNO(ActorSno._spawner_ghost_d_facepuzzle))
 					{
@@ -400,7 +397,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 				})
 			});
 			#endregion
@@ -423,7 +420,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 17,
-				OnAdvance = new Action(() => { //find lever
+				OnAdvance = new Action(() => {
                     var world = Game.GetWorld(WorldSno.a2dun_aqd_oasis_randomfacepuzzle_small);
                     SetActorOperable(world, ActorSno._a2dun_aqd_godhead_door, false);
 					var spots = world.GetActorsBySNO(ActorSno._boxtrigger__one_shot_);
@@ -437,7 +434,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 22,
-				OnAdvance = new Action(() => { //enter vault
+				OnAdvance = new Action(() => {
 					SetActorOperable(Game.GetWorld(WorldSno.a2dun_aqd_oasis_randomfacepuzzle_small), ActorSno._a2dun_aqd_godhead_door, true);
 					ListenInteract(ActorSno._a2dun_aqd_godhead_door, 1, new SideAdvance());
 				})
@@ -448,7 +445,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 19,
-				OnAdvance = new Action(() => { //claim treasure
+				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._a2dun_aqd_chest_rare_facepuzzlesmall, 1, new SideAdvance());
 				})
 			});
@@ -458,7 +455,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //kill unique
+				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.a2dun_aqd_oasis_randomfacepuzzle_small);
 					foreach (var spawner in world.GetActorsBySNO(ActorSno._spawner_fastmummy_climb_a_smallfacepuzzle))
 					{
@@ -474,7 +471,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 				})
 			});
 			#endregion
@@ -495,7 +492,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 1,
-				OnAdvance = new Action(() => { //find lever
+				OnAdvance = new Action(() => {
 					ListenInteract(Game.SideQuestGizmo.SNO, 1, new SideAdvance());
 				})
 			});
@@ -505,7 +502,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 2,
-				OnAdvance = new Action(() => { //enter vault
+				OnAdvance = new Action(() => {
 					script = new WavedInvasion(Game.SideQuestGizmo.Position, 30f, new List<ActorSno> { ActorSno._x1_zombieskinny_a }, ActorSno._x1_zombieskinny_skeleton_a_lr_boss);
 					script.Execute(Game.SideQuestGizmo.World);
 					ListenKill(ActorSno._x1_zombieskinny_skeleton_a_lr_boss, 1, new SideAdvance());
@@ -517,7 +514,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					if (Game.SideQuestGizmo != null && Game.SideQuestGizmo is CursedShrine)
 						(Game.SideQuestGizmo as CursedShrine).Activate();
 				})
@@ -540,7 +537,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 1,
-				OnAdvance = new Action(() => { //find lever
+				OnAdvance = new Action(() => {
 					ListenInteract(Game.SideQuestGizmo.SNO, 1, new SideAdvance());
 				})
 			});
@@ -550,7 +547,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 2,
-				OnAdvance = new Action(() => { //enter vault
+				OnAdvance = new Action(() => {
 					script = new WavedInvasion(
 						Game.SideQuestGizmo.Position,
 						30f,
@@ -567,7 +564,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					if (Game.SideQuestGizmo != null && Game.SideQuestGizmo is CursedShrine)
 						(Game.SideQuestGizmo as CursedShrine).Activate();
 				})
@@ -590,7 +587,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 1,
-				OnAdvance = new Action(() => { //find lever
+				OnAdvance = new Action(() => {
 					ListenInteract(Game.SideQuestGizmo.SNO, 1, new SideAdvance());
 				})
 			});
@@ -600,7 +597,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 2,
-				OnAdvance = new Action(() => { //enter vault
+				OnAdvance = new Action(() => {
 					script = new WavedInvasion(Game.SideQuestGizmo.Position, 30f, new List<ActorSno> { ActorSno._triunecultist_c_event }, ActorSno._cultist_crownleader);
 					script.Execute(Game.SideQuestGizmo.World);
 					ListenKill(ActorSno._cultist_crownleader, 1, new SideAdvance());
@@ -612,7 +609,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					if (Game.SideQuestGizmo != null && Game.SideQuestGizmo is CursedShrine)
 						(Game.SideQuestGizmo as CursedShrine).Activate();
 				})
@@ -635,7 +632,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 1,
-				OnAdvance = new Action(() => { //find lever
+				OnAdvance = new Action(() => {
 					ListenInteract(Game.SideQuestGizmo.SNO, 1, new SideAdvance());
 				})
 			});
@@ -645,7 +642,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 2,
-				OnAdvance = new Action(() => { //enter vault
+				OnAdvance = new Action(() => {
 					script = new WavedInvasion(Game.SideQuestGizmo.Position, 30f, new List<ActorSno> { ActorSno._ghoul_a, ActorSno._ghoul_b }, ActorSno._ghoul_b_speedkill_rare);
 					script.Execute(Game.SideQuestGizmo.World);
 					ListenKill(ActorSno._ghoul_b_speedkill_rare, 1, new SideAdvance());
@@ -657,7 +654,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					if (Game.SideQuestGizmo != null && Game.SideQuestGizmo is CursedChest)
 						(Game.SideQuestGizmo as CursedChest).Activate();
 				})
@@ -680,7 +677,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 1,
-				OnAdvance = new Action(() => { //find lever
+				OnAdvance = new Action(() => {
 					ListenInteract(Game.SideQuestGizmo.SNO, 1, new SideAdvance());
 				})
 			});
@@ -690,7 +687,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 2,
-				OnAdvance = new Action(() => { //enter vault
+				OnAdvance = new Action(() => {
 					script = new WavedInvasion(Game.SideQuestGizmo.Position, 30f, new List<ActorSno> { ActorSno._demontrooper_a_catapult }, ActorSno._x1_demontrooper_chronodemon_test_a);
 					script.Execute(Game.SideQuestGizmo.World);
 					ListenKill(ActorSno._x1_demontrooper_chronodemon_test_a, 1, new SideAdvance());
@@ -702,7 +699,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					if (Game.SideQuestGizmo != null && Game.SideQuestGizmo is CursedChest)
 						(Game.SideQuestGizmo as CursedChest).Activate();
 				})
@@ -725,7 +722,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 1,
-				OnAdvance = new Action(() => { //find lever
+				OnAdvance = new Action(() => {
 					ListenInteract(Game.SideQuestGizmo.SNO, 1, new SideAdvance());
 				})
 			});
@@ -735,7 +732,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 2,
-				OnAdvance = new Action(() => { //enter vault
+				OnAdvance = new Action(() => {
 					script = new WavedInvasion(
 						Game.SideQuestGizmo.Position,
 						30f,
@@ -752,7 +749,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					if (Game.SideQuestGizmo != null && Game.SideQuestGizmo is CursedChest)
 						(Game.SideQuestGizmo as CursedChest).Activate();
 				})
@@ -773,15 +770,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //talk with Tyrael
+				OnAdvance = new Action(() => {
 					var TristHab = Game.GetWorld(WorldSno.x1_tristram_adventure_mode_hub);
 					var Tyrael = TristHab.GetActorBySNO(ActorSno._tyrael_heaven) as ActorSystem.InteractiveNPC;
 					if (Tyrael != null)
 					{
 						Tyrael.ForceConversationSNO = 352539;
 					}
-					//114622
-					//ListenInteract(114622, 1, new LaunchConversation(352539));
+
 					ListenConversation(352539, new SideAdvance());
 				})
 			});
@@ -790,7 +786,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					foreach (var plr in Game.Players.Values)
 					{
 						var cache = ItemGenerator.Cook(plr, "HoradricCacheA1");
@@ -821,7 +817,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //talk with Tyrael
+				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._tyrael_heaven, 1, new LaunchConversation(357038));
 					ListenConversation(357038, new SideAdvance());
 				})
@@ -832,7 +828,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					foreach (var plr in Game.Players.Values)
 					{
 						var cache = ItemGenerator.Cook(plr, "HoradricCacheA2");
@@ -863,7 +859,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //talk with Tyrael
+				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._tyrael_heaven, 1, new LaunchConversation(357040));
 					ListenConversation(357040, new SideAdvance());
 				})
@@ -874,7 +870,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					foreach (var plr in Game.Players.Values)
 					{
 						var cache = ItemGenerator.Cook(plr, "HoradricCacheA3");
@@ -906,7 +902,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //talk with Tyrael
+				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._tyrael_heaven, 1, new LaunchConversation(357021));
 					ListenConversation(357021, new SideAdvance());
 				})
@@ -917,7 +913,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					foreach (var plr in Game.Players.Values)
 					{
 						var cache = ItemGenerator.Cook(plr, "HoradricCacheA4");
@@ -948,7 +944,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = new Action(() => { //talk with Tyrael
+				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._tyrael_heaven, 1, new LaunchConversation(357042));
 					ListenConversation(357042, new SideAdvance());
 				})
@@ -959,7 +955,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = new Action(() => { //complete
+				OnAdvance = new Action(() => {
 					foreach (var plr in Game.Players.Values)
 					{
 						var cache = ItemGenerator.Cook(plr, "HoradricCacheA5");

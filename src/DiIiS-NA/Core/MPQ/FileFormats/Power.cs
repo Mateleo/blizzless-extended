@@ -1,6 +1,5 @@
-﻿using CrystalMpq;
 using System.IO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using System.Collections.Generic;
@@ -28,25 +27,23 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         {
             var stream = file.Open();
             Header = new Header(stream);
-            LuaName = stream.ReadString(64, true); //28
-            stream.Position += 4; // 
-            Powerdef = new PowerDef(stream); //108
-            stream.Position = 824; // Seems like theres a bit of a gap - DarkLotus
-            I0 = stream.ReadValueS32(); //824
-            I1 = stream.ReadValueS32(); //828
-            Chararray2 = stream.ReadString(256, true); //832
-            //ScriptFormulaCount = stream.ReadValueS32();
-            ScriptFormulaDetails = stream.ReadSerializedData<ScriptFormulaDetails>(); //1088
-            stream.Position += (2 * 4);
-            i3 = stream.ReadValueS32(); //1104
+            LuaName = stream.ReadString(64, true);
             stream.Position += 4;
-            CompiledScript = System.Text.Encoding.ASCII.GetString(stream.ReadSerializedByteArray());// b0 = stream.ReadSerializedByteArray(); //1112
+            Powerdef = new PowerDef(stream);
+            stream.Position = 824;
+            I0 = stream.ReadValueS32();
+            I1 = stream.ReadValueS32();
+            Chararray2 = stream.ReadString(256, true);
+            ScriptFormulaDetails = stream.ReadSerializedData<ScriptFormulaDetails>();
             stream.Position += (2 * 4);
-            SNOQuestMetaData = stream.ReadValueS32(); //1228
+            i3 = stream.ReadValueS32();
+            stream.Position += 4;
+            CompiledScript = System.Text.Encoding.ASCII.GetString(stream.ReadSerializedByteArray());
+            stream.Position += (2 * 4);
+            SNOQuestMetaData = stream.ReadValueS32();
             stream.Position += 4;
             stream.Close();
 
-            //CompiledScript = System.Text.Encoding.ASCII.GetString(stream.ReadSerializedByteArray());
         }
     }
 
@@ -66,7 +63,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int I0 { get; private set; }
         public ActorCollisionFlags ActColFlags1 { get; private set; }
         public ActorCollisionFlags ActColFlags2 { get; private set; }
-        public List<BuffDef> Buffs = new List<BuffDef>(); //32
+        public List<BuffDef> Buffs = new List<BuffDef>();
 
         public PowerDef(Stream stream)
         {
@@ -98,7 +95,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
 
     }
-
 
     public class BuffDef
     {

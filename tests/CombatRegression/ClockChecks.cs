@@ -17,7 +17,6 @@ static class ClockChecks
                 {
                     ticks += schedule.Advance(elapsed);
                     Assert(ticks == (elapsed / 50 + 1) * 3, "Simulation lost elapsed time");
-                    // Cheap work followed by an oversleep, as seen in the recorded sessions.
                     elapsed += 1;
                     elapsed += schedule.Delay(elapsed) + overshoot;
                 }
@@ -54,7 +53,6 @@ static class ClockChecks
         if (!condition) throw new Exception(message);
     }
 
-    // Exercise the server's internal scheduler without widening its production API for tests.
     sealed class Schedule
     {
         static readonly Type Type = typeof(Game).Assembly.GetType(

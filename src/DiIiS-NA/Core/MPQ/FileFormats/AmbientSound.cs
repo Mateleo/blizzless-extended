@@ -1,8 +1,7 @@
-﻿using CrystalMpq;
 using System.IO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
@@ -30,7 +29,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             I0 = stream.ReadValueS32();
             SoundSNO00 = stream.ReadValueS32();
             RandomAmbientSoundParams = new RandomAmbientSoundParams(stream);
-            //stream.Position = 76;
             SoundSNO01 = stream.ReadValueS32();
             Time01 = stream.ReadValueF32();
             Time02 = stream.ReadValueF32();

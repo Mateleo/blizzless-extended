@@ -53,8 +53,8 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 				ParagonLevelHardcore = 0,
 				Experience = 7200000,
 				ExperienceHardcore = 7200000,
-				StashSize = 700,			// Default stash sizes should be 70 with purchasable upgrades.
-				HardcoreStashSize = 700,    // Default stash sizes should be 70 with purchasable upgrades.
+				StashSize = 700,
+				HardcoreStashSize = 700,
 				SeasonStashSize = 700,
 				HardSeasonStashSize = 700,
 				BloodShards = 0,
@@ -139,7 +139,6 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 			account.GameAccount = newGameAccount;
 			return newGameAccount;
 		}
-
 
 		public static void CreateArtisanProfile(DBGameAccount dbGAcc, bool hardcore, bool seasoned, string type)
 		{

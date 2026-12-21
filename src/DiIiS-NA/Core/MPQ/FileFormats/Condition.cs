@@ -1,8 +1,7 @@
-﻿using CrystalMpq;
 using System.IO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
@@ -66,98 +65,95 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int I31 { get; private set; }
         public int I32 { get; private set; }
 
-
         public Condition(IAssetFile file)
         {
             var stream = file.Open();
-            Header = new Header(stream); //0
-            //+16
-            I0 = stream.ReadValueS32(); //12 + 16 = 28
-            I1 = stream.ReadValueS32(); //32
-            Class = new int[7]; //36
+            Header = new Header(stream);
+            I0 = stream.ReadValueS32();
+            I1 = stream.ReadValueS32();
+            Class = new int[7];
             for (int i = 0; i < 7; i++)
                 Class[i] = stream.ReadValueS32();
 
-            I2 = stream.ReadValueS32(); //48 + 16 = 64
-            I3 = stream.ReadValueS32(); //68
-            I4 = stream.ReadValueS32(); //72
-            I5 = stream.ReadValueS32(); //76
+            I2 = stream.ReadValueS32();
+            I3 = stream.ReadValueS32();
+            I4 = stream.ReadValueS32();
+            I5 = stream.ReadValueS32();
 
-            LoreCondition = new LoreSubcondition[3]; //80
+            LoreCondition = new LoreSubcondition[3];
             for (int i = 0; i < 3; i++)
                 LoreCondition[i] = new LoreSubcondition(stream);
 
-            QuestCondition = new QuestSubcondition[3]; //104
+            QuestCondition = new QuestSubcondition[3];
             for (int i = 0; i < 3; i++)
                 QuestCondition[i] = new QuestSubcondition(stream);
 
-            I6 = stream.ReadValueS32(); //152
-            I7 = stream.ReadValueS32(); //156
-            I8 = stream.ReadValueS32(); //160
-            ItemCondition = new ItemSubcondition[3]; //164
+            I6 = stream.ReadValueS32();
+            I7 = stream.ReadValueS32();
+            I8 = stream.ReadValueS32();
+            ItemCondition = new ItemSubcondition[3];
             for (int i = 0; i < 3; i++)
                 ItemCondition[i] = new ItemSubcondition(stream);
 
-            I9 = stream.ReadValueS32();  //212
-            I10 = stream.ReadValueS32(); //216
-            I11 = stream.ReadValueS32(); //220
-            I12 = stream.ReadValueS32(); //224
-            I13 = stream.ReadValueS32(); //228
+            I9 = stream.ReadValueS32();
+            I10 = stream.ReadValueS32();
+            I11 = stream.ReadValueS32();
+            I12 = stream.ReadValueS32();
+            I13 = stream.ReadValueS32();
 
-            I14 = stream.ReadValueS32(); //232
-            I15 = stream.ReadValueS32(); //236
-            I16 = stream.ReadValueS32(); //240
+            I14 = stream.ReadValueS32();
+            I15 = stream.ReadValueS32();
+            I16 = stream.ReadValueS32();
             stream.Position += 4;
-            I17 = stream.ReadValueS32(); //248
-            I18 = stream.ReadValueS32(); //252
+            I17 = stream.ReadValueS32();
+            I18 = stream.ReadValueS32();
 
-            I19 = stream.ReadValueS32(); //256
-            I20 = stream.ReadValueS32(); //260
+            I19 = stream.ReadValueS32();
+            I20 = stream.ReadValueS32();
 
-            SNOCurrentWorld = stream.ReadValueS32(); //264
-            SNOCurrentLevelArea = stream.ReadValueS32(); //268
-            SNOQuestRange = stream.ReadValueS32(); //272
-            FollowerCondition = new FollowerSubcondition(stream); //276
+            SNOCurrentWorld = stream.ReadValueS32();
+            SNOCurrentLevelArea = stream.ReadValueS32();
+            SNOQuestRange = stream.ReadValueS32();
+            FollowerCondition = new FollowerSubcondition(stream);
 
-            LabelCondition = new LabelSubcondition[3]; //284
+            LabelCondition = new LabelSubcondition[3];
             for (int i = 0; i < 3; i++)
                 LabelCondition[i] = new LabelSubcondition(stream);
 
-            SkillCondition = new SkillSubcondition[3]; //308
+            SkillCondition = new SkillSubcondition[3];
             for (int i = 0; i < 3; i++)
                 SkillCondition[i] = new SkillSubcondition(stream);
 
+            I21 = stream.ReadValueS32();
+            I22 = stream.ReadValueS32();
+            I23 = stream.ReadValueS32();
+            I24 = stream.ReadValueS32();
+            I25 = stream.ReadValueS32();
 
-            I21 = stream.ReadValueS32(); //344
-            I22 = stream.ReadValueS32(); //348
-            I23 = stream.ReadValueS32(); //352
-            I24 = stream.ReadValueS32(); //356
-            I25 = stream.ReadValueS32(); //360
+            I26 = stream.ReadValueS32();
+            I27 = stream.ReadValueS32();
+            I28 = stream.ReadValueS32();
+            I29 = stream.ReadValueS32();
 
-            I26 = stream.ReadValueS32(); //364
-            I27 = stream.ReadValueS32(); //368
-            I28 = stream.ReadValueS32(); //372
-            I29 = stream.ReadValueS32(); //376
-
-            MonsterCondition = new MonsterSubcondition[15]; //380
+            MonsterCondition = new MonsterSubcondition[15];
             for (int i = 0; i < 15; i++)
                 MonsterCondition[i] = new MonsterSubcondition(stream);
 
-            GameFlagCondition = new GameFlagSubcondition[3]; //440
+            GameFlagCondition = new GameFlagSubcondition[3];
             for (int i = 0; i < 3; i++)
                 GameFlagCondition[i] = new GameFlagSubcondition(stream);
 
-            PlayerFlagCondition = new PlayerFlagSubcondition[3]; //824
+            PlayerFlagCondition = new PlayerFlagSubcondition[3];
             for (int i = 0; i < 3; i++)
                 PlayerFlagCondition[i] = new PlayerFlagSubcondition(stream);
 
-            BuffSubCondition = new BuffSubcondition[3]; //1208
+            BuffSubCondition = new BuffSubcondition[3];
             for (int i = 0; i < 3; i++)
                 BuffSubCondition[i] = new BuffSubcondition(stream);
 
-            I30 = stream.ReadValueS32(); //1244
-            I31 = stream.ReadValueS32(); //1248
-            I32 = stream.ReadValueS32(); //1252
+            I30 = stream.ReadValueS32();
+            I31 = stream.ReadValueS32();
+            I32 = stream.ReadValueS32();
 
             stream.Close();
         }

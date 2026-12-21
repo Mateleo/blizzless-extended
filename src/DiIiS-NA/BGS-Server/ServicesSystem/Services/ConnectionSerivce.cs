@@ -26,7 +26,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 .SetClientId(ProcessId.CreateBuilder().SetLabel(1).SetEpoch(DateTime.Now.ToUnixTime()));
             if (request.HasUseBindlessRpc)
                 builder.SetUseBindlessRpc(true);
-            
+
             ((HandlerController) controller).Client.Services.Add(0x54DFDA17, 0x01);
             ((HandlerController) controller).Client.Services.Add(0xD4DCD093, 0x02);
             ((HandlerController) controller).Client.Services.Add(0x71240E35, 0x03);
@@ -40,16 +40,15 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             ((HandlerController) controller).Client.Services.Add(0xBC872C22, 0x0B);
             ((HandlerController) controller).Client.Services.Add(0x7FE36B32, 0x0C);
             ((HandlerController) controller).Client.Services.Add(233634817, 0x0D);
-            ((HandlerController) controller).Client.Services.Add(0x62DA0891, 0x0E); //AccountService
+            ((HandlerController) controller).Client.Services.Add(0x62DA0891, 0x0E);
             ((HandlerController) controller).Client.Services.Add(510168069, 0x0F);
             ((HandlerController) controller).Client.Services.Add(0x45E59C4D, 0x10);
             ((HandlerController) controller).Client.Services.Add(0x135185EF, 0x11);
             ((HandlerController) controller).Client.Services.Add(1910276758, 0x51);
-            //((HandlerController) controller).Client.Services.Add(2495170438, 0x25);
             ((HandlerController) controller).Client.Services.Add(2119327385, 0x26);
-            
+
             done(builder.Build());
-            Logger.Info("Connect with Blizzless established. Client - {0}", ((HandlerController) controller).Client.SocketConnection.RemoteAddress);
+            Logger.Info("Connect with Blizzless established. Client - {0}", ((HandlerController) controller).Client.Transport?.RemoteAddress);
         }
 
         public override void Echo(IRpcController controller, EchoRequest request, Action<EchoResponse> done)
@@ -76,25 +75,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         public override void RequestDisconnect(IRpcController controller, DisconnectRequest request, Action<NO_RESPONSE> done)
         {
-            Logger.Info("Client - {0} , disconnected", ((HandlerController) controller).Client.SocketConnection.RemoteAddress);
+            Logger.Info("Client - {0} , disconnected", ((HandlerController) controller).Client.Transport?.RemoteAddress);
             DisconnectClient((HandlerController) controller);
             if (((HandlerController) controller).Client.Account != null)
                 ((HandlerController) controller).Client.Account.GameAccount.IsLoggedIn = false;
-            (((HandlerController) controller).Client).Connect.CloseAsync();
-            ((HandlerController) controller).Client.SocketConnection.CloseAsync();
-            /*
-            if (((HandlerController) controller).Client.Account != null)
-            {
-                ((HandlerController) controller).Client.Account.CurrentGameAccount.Logined = false;
-                AccountManager.SaveToDB(((HandlerController) controller).Client.Account);
-                if (((HandlerController) controller).Client.Account.CurrentGameAccount != null)
-                {
-                    GameAccountManager.SaveToDB(((HandlerController) controller).Client.Account.CurrentGameAccount);
-                    ((HandlerController) controller).Client.SocketConnection.CloseAsync();
-                    ((HandlerController) controller).Client.Connect.CloseAsync();
-                }
-            }
-            //*/
+            ((HandlerController) controller).Client.Transport?.CloseAsync();
 
         }
         private void DisconnectClient(HandlerController controller)

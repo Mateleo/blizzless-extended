@@ -38,7 +38,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override bool Apply()
 		{
 			if (_immuneBlocked)
-				return false;  // TODO: play immune float message?
+				return false;
 			if (!base.Apply())
 				return false;
 
@@ -70,13 +70,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override bool Stack(Buff buff)
 		{
 			if (((SimpleBooleanStatusDebuff)buff)._immuneBlocked)
-				return true;  // swallow buff if it was blocked
+				return true;
 
 			return base.Stack(buff);
 		}
 	}
 
-	[ImplementsPowerSNO(103216)] // DebuffBlind.pow
+	[ImplementsPowerSNO(103216)]
 	[ImplementsPowerBuff(0)]
 	public class DebuffBlind : SimpleBooleanStatusDebuff
 	{
@@ -87,7 +87,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(473992)] // P6_Necro_Frailty_Aura.pow
+	[ImplementsPowerSNO(473992)]
 	[ImplementsPowerBuff(0)]
 	public class P6_Necro_Frailty_Aura : PowerBuff
 	{
@@ -113,7 +113,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	public class FrailtyBuff : PowerBuff
 	{
 		const float _damageRate = 1f;
-		TickTimer _damageTimer = null;
 
 		public override void Init()
 		{
@@ -151,8 +150,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-
-	[ImplementsPowerSNO(474325)] // DebuffBlind.pow
+	[ImplementsPowerSNO(474325)]
 	[ImplementsPowerBuff(0)]
 	public class P6_Necro_Devour_Aura : PowerBuff
 	{
@@ -183,7 +181,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(30195)] // DebuffChilled.pow
+	[ImplementsPowerSNO(30195)]
 	[ImplementsPowerBuff(0)]
 	public class DebuffChilled : SimpleBooleanStatusDebuff
 	{
@@ -207,7 +205,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			if (Target is Player)
 			{
-				if ((Target as Player).SkillSet.HasPassive(205707)) //Juggernaut (barbarian)
+				if ((Target as Player).SkillSet.HasPassive(205707))
 					if (FastRandom.Instance.Next(100) < 30)
 						(Target as Player).AddPercentageHP(20);
 			}
@@ -224,7 +222,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(101000)] // DebuffStunned.pow
+	[ImplementsPowerSNO(101000)]
 	[ImplementsPowerBuff(0)]
 	public class DebuffStunned : SimpleBooleanStatusDebuff
 	{
@@ -240,13 +238,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (!base.Apply() || Target.Attributes[GameAttributes.Immunity] == true)
 				return false;
 
-
 			if (Target is Player)
 			{
-				if ((Target as Player).SkillSet.HasPassive(205707)) //Juggernaut (barbarian)
+				if ((Target as Player).SkillSet.HasPassive(205707))
 					if (FastRandom.Instance.Next(100) < 30)
 						(Target as Player).AddPercentageHP(20);
-				if ((Target as Player).SkillSet.HasPassive(209813)) //Provocation (Monk)
+				if ((Target as Player).SkillSet.HasPassive(209813))
 					AddBuff(Target, new ProvocationBuff());
 			}
 
@@ -259,7 +256,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					(Target as Boss).AntiCCTriggerCount = 0;
 				}
 			}
-			// a get-hit pause holds the walk speed at 0 as well; end it first, so the stun saves the real speed
 			World.BuffManager.RemoveBuffs(Target, typeof(HitRecoveryDebuff));
 			Speed = Target.WalkSpeed;
 			Target.WalkSpeed = 0f;
@@ -275,8 +271,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	// Holds an actor still while it plays its get-hit animation (see HitPayload). A hit during the pause only extends
-	// it, so the walk speed from before the first hit is the one put back.
 	public class HitRecoveryDebuff : TimedBuff
 	{
 		private float _walkSpeed;
@@ -303,7 +297,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(30286)] // ImmuneToStunDuringBuff.pow
+	[ImplementsPowerSNO(30286)]
 	[ImplementsPowerBuff(0)]
 	public class AntiStun : SimpleBooleanStatusDebuff
 	{
@@ -325,7 +319,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(101002)] // DebuffFeared.pow
+	[ImplementsPowerSNO(101002)]
 	[ImplementsPowerBuff(0)]
 	public class DebuffFeared : SimpleBooleanStatusDebuff
 	{
@@ -342,17 +336,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			if (Target is Player)
 			{
-				if ((Target as Player).SkillSet.HasPassive(205707)) //Juggernaut (barbarian)
+				if ((Target as Player).SkillSet.HasPassive(205707))
 					if (FastRandom.Instance.Next(100) < 30)
 						(Target as Player).AddPercentageHP(20);
-				if ((Target as Player).SkillSet.HasPassive(209813)) //Provocation (Monk)
+				if ((Target as Player).SkillSet.HasPassive(209813))
 					AddBuff(Target, new ProvocationBuff());
 			}
 			return true;
 		}
 	}
 
-	[ImplementsPowerSNO(101003)] // DebuffRooted.pow
+	[ImplementsPowerSNO(101003)]
 	[ImplementsPowerBuff(0)]
 	public class DebuffRooted : SimpleBooleanStatusDebuff
 	{
@@ -361,7 +355,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			Timeout = timeout;
 		}
-		//Seems there is no Rooted attribute.. so Stunned does the same thing.
 		public override bool Apply()
 		{
 			if (!base.Apply() || Target.Attributes[GameAttributes.Immunity] == true)
@@ -371,10 +364,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			if (Target is Player)
 			{
-				if ((Target as Player).SkillSet.HasPassive(205707)) //Juggernaut (barbarian)
+				if ((Target as Player).SkillSet.HasPassive(205707))
 					if (FastRandom.Instance.Next(100) < 30)
 						(Target as Player).AddPercentageHP(20);
-				if ((Target as Player).SkillSet.HasPassive(209813)) //Provocation (Monk)
+				if ((Target as Player).SkillSet.HasPassive(209813))
 					AddBuff(Target, new ProvocationBuff());
 			}
 			return true;
@@ -388,8 +381,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-
-	[ImplementsPowerSNO(100971)] // DebuffSlowed.pow
+	[ImplementsPowerSNO(100971)]
 	[ImplementsPowerBuff(0)]
 	public class DebuffSlowed : SimpleBooleanStatusDebuff
 	{
@@ -412,7 +404,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			if (Target is Player)
 			{
-				if ((Target as Player).SkillSet.HasPassive(205707)) //Juggernaut (barbarian)
+				if ((Target as Player).SkillSet.HasPassive(205707))
 					if (FastRandom.Instance.Next(100) < 30)
 						(Target as Player).AddPercentageHP(20);
 			}
@@ -429,7 +421,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(60777)] // Generic_Taunt.pow
+	[ImplementsPowerSNO(60777)]
 	[ImplementsPowerBuff(0)]
 	public class DebuffTaunted : PowerBuff
 	{
@@ -483,18 +475,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			if (Target is Player player)
 			{
-				if (player.SkillSet.HasPassive(205707)) //Juggernaut (barbarian)
+				if (player.SkillSet.HasPassive(205707))
 					if (FastRandom.Instance.Next(100) < 30)
 						player.AddPercentageHP(20);
-				if (player.SkillSet.HasPassive(209813)) //Provocation (Monk)
+				if (player.SkillSet.HasPassive(209813))
 					AddBuff(Target, new ProvocationBuff());
 			}
 			return true;
 		}
 	}
-	//----------------------------------------------------------------------------------------------
-	//These are Skill-Related Powers
-	[ImplementsPowerSNO(1755)] // SlowTimeDebuff.pow
+	[ImplementsPowerSNO(1755)]
 	[ImplementsPowerBuff(0)]
 	public class SlowTimeDebuff : SimpleBooleanStatusDebuff
 	{
@@ -510,7 +500,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (!base.Apply() || Target.Attributes[GameAttributes.Immunity] == true)
 				return false;
-			//is my projectile speed correct?
 			Target.WalkSpeed *= (1f - Percentage);
 			Target.Attributes[GameAttributes.Projectile_Speed] += Target.Attributes[GameAttributes.Projectile_Speed] * 0.1f;
 			Target.Attributes[GameAttributes.Attacks_Per_Second_Percent] -= Percentage;
@@ -530,7 +519,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	//Wrong Section but i'm just gonna put it here.
 	[ImplementsPowerSNO(218385)]
 	[ImplementsPowerBuff(0)]
 	public class MovementBuff : PowerBuff
@@ -648,7 +636,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 	[ImplementsPowerSNO(285903)]
 	[ImplementsPowerBuff(1)]
-	public class RebirthHitPointRegenBuff : PowerBuff       //Crusader Punish -> Rebirth
+	public class RebirthHitPointRegenBuff : PowerBuff
 	{
 		public float Regen;
 
@@ -676,7 +664,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 	[ImplementsPowerSNO(285903)]
 	[ImplementsPowerBuff(3)]
-	public class CeleritySpeedBuff : PowerBuff      //Crusader Punish -> Celerity
+	public class CeleritySpeedBuff : PowerBuff
 	{
 		public float Percentage;
 
@@ -706,7 +694,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 	[ImplementsPowerSNO(291804)]
 	[ImplementsPowerBuff(3)]
-	public class FlashSpeedBuff : PowerBuff     //Crusader IronSkin -> Flash
+	public class FlashSpeedBuff : PowerBuff
 	{
 		public float Percentage;
 

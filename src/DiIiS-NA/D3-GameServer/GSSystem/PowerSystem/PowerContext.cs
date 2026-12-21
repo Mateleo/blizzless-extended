@@ -30,12 +30,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public World World;
 		public Actor User;
 		public Actor Target;
-		// Item-generated attacks do not trigger effects that use the skill's proc coefficient.
 		public bool IsItemProc;
 
 		public int DogsSummoned = 0;
 
-		// helper variables
 		private TickTimer _defaultEffectTimeout;
 
 		public void SetDefaultEffectTimeout(TickTimer timeout)
@@ -76,11 +74,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public void StartCooldownCharges(float seconds)
 		{
-			//seconds -= User.Attributes[GameAttribute.Power_Cooldown_Reduction, PowerSNO];
-			//seconds *= (1f - User.Attributes[GameAttribute.Power_Cooldown_Reduction_Percent_All]);
 			StartCooldownCharges(WaitSeconds(seconds));
 		}
-
 
 		public void StartDefaultCooldown()
 		{
@@ -93,12 +88,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		{
 			if (IsItemProc) return 0f;
 
-			//Bugged powers list
 			switch (PowerSNO)
 			{
-				case 0x00007805: return 0f;     //Hydra (Wiz)
-				case 0x00012303: return 0f;     //Storm Armor (Wiz)
-				case 0x00012D39: return 0.08f;  //Energy Twister (Wiz)
+				case 0x00007805: return 0f;
+				case 0x00012303: return 0f;
+				case 0x00012D39: return 0.08f;
 			}
 			TagMap tagmap = _FindTagMapWithKey(PowerKeys.ProcCoefficient);
 			if (tagmap != null)
@@ -250,7 +244,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		private TargetList _GetTargetsInRadiusHelper(Vector3D center, float radius, int maxCount,
 			Func<Actor, bool> filter, Func<Actor, bool> targetFilter)
 		{
-			// actor radius currently used.
 			TargetList targets = new TargetList();
 			int count = 0;
 			float radiusCompensation = 5f;
@@ -322,7 +315,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			{
 				ActorId = actor.DynamicID(plr),
 				Position = destination,
-				Angle = (float)Math.Acos(actor.RotationW) * 2f,  // convert z-axis quat to radians
+				Angle = (float)Math.Acos(actor.RotationW) * 2f,
 				SnapFacing = true,
 				MovementSpeed = speed,
 			}, actor);
@@ -419,7 +412,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				return tagmap;
 			else
 			{
-				//Logger.Error("could not find tag key {0} in power {1}", key.ID, PowerSNO);
 				return null;
 			}
 		}

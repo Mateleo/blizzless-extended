@@ -13,24 +13,12 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem
 	{
 		protected static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>
-		/// The body chained to brain.
-		/// </summary>
 		public Actor Body { get; private set; }
 
-		/// <summary>
-		/// The current brain state.
-		/// </summary>
 		public BrainState State { get; protected set; }
 
-		/// <summary>
-		/// The current action for the brain.
-		/// </summary>
 		public ActorAction CurrentAction { get; set; }
 
-		/// <summary>
-		/// Actions to be taken.
-		/// </summary>
 		public Queue<ActorAction> Actions { get; protected set; }
 
 		protected Brain(Actor body)
@@ -50,19 +38,13 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem
 			if (State == BrainState.Dead || Body?.World == null || State == BrainState.Off)
 				return;
 
-			Think(tickCounter); // let the brain think.
-			Perform(tickCounter); // perform any outstanding actions.
+			Think(tickCounter);
+			Perform(tickCounter);
 		}
 
-		/// <summary>
-		/// Lets the brain think and decide the next action to take.
-		/// </summary>
 		public virtual void Think(int tickCounter)
 		{ }
 
-		/// <summary>
-		/// Stop all brain activities.
-		/// </summary>
 		public virtual void Kill()
 		{
 			if (CurrentAction != null)

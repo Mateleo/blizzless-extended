@@ -24,31 +24,20 @@ using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>
-	/// One visit to a Set Dungeon (#185). The basic tier wants a number of kills and one of the two objectives, mastery
-	/// every monster and both objectives within the time limit. The objectives belong to the player whose set opened the
-	/// dungeon; kills count whoever makes them. Nobody dies here: fatal damage ends the visit. What the player reads on
-	/// the way are the dungeon's own quests, whose counts and steps come from the game data.
-	/// </summary>
 	public sealed class SetDungeonRun
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <summary>The time limit of the client's "Time Limit" line; its length is not in the installed data.</summary>
 		public static int LimitSeconds = 5 * 60;
-		/// <summary>How long the dungeon stays open once it is over.</summary>
 		public static int ClosingSeconds = 60;
 
-		/// <summary>Not a power of the game: the meteor Firebird's two pieces revive a wizard with.</summary>
 		internal const int RevivingMeteor = -2;
 		private const int MeteorCooldownSeconds = 60;
 		private const float MeteorRadius = 20f;
 
 		private const float Cell = 2.5f;
-		/// <summary>Monsters keep this far from where the players arrive.</summary>
 		private const float QuietRadius = 60f;
 
-		// The dungeon's own messages there are for an objective met once more, and for one that is out of reach.
 		private static readonly HashSet<string> SuccessTexts = new((
 			"Barb_Kings1 Barb_Might1 Barb_Raekor1 Barb_Wastes1 Cru_Akkhan1 Cru_Roland1 Cru_Seeker1 DH_Ess1 DH_Shadow1 Monk_Innas1 Monk_Sunwuko1 Monk_Uliana1 " +
 			"WD_Jade1 WD_Spider1 WD_Tooth1 Wiz_Firebird1 Wiz_Opus1 Wiz_Vyr1 Barb_Raekor2 Cru_Roland2 Cru_Thorns2 WD_Spider2").Split(' '));
@@ -66,11 +55,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public int StartTick { get; private set; }
 		public int Kills { get; private set; }
-		/// <summary>The basic tier is met.</summary>
 		public bool Completed { get; private set; }
 		public bool Mastered { get; private set; }
 		public bool TimedOut { get; private set; }
-		/// <summary>It is over; whoever is still inside is sent back at <see cref="ClosingTick"/>.</summary>
 		public bool Over { get; private set; }
 		public int ClosingTick { get; private set; }
 		public bool Empty => _begun && _visitors.Count == 0;
@@ -87,7 +74,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private bool _begun;
 		private int _nextCheck, _meteorReady;
 
-		/// <summary>When the owner last hit with each element.</summary>
 		internal Dictionary<DamageType.HitEffectType, int> LastElements { get; } = new();
 
 		public IReadOnlyCollection<Monster> Monsters => _monsters;
@@ -95,12 +81,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		internal int ElitesAlive => Alive.Count(IsElite);
 		internal static bool IsElite(Monster monster) => monster is Rare;
 
-		/// <summary>The run going on in this world, if any.</summary>
 		public static SetDungeonRun In(World world) => world?.Game?.SetDungeon?.Run is { } run && run.World == world ? run : null;
 
 		private static SetDungeonRun Going(World world) => In(world) is { _begun: true, Over: false } run ? run : null;
 
-		/// <summary>Fills a newly built world. It has no players yet, so this may run outside the game's tick.</summary>
 		public SetDungeonRun(World world, SetDungeonInfo dungeon, Player owner)
 		{
 			World = world;
@@ -124,13 +108,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private void Populate()
 		{
-			// The scenes were made for other places too: their ways out, waypoints and treasure do not belong here.
 			foreach (var actor in World.Actors.Values.Where(a => a is Monster or Portal or DungeonStonePortal or Waypoint or LootContainer).ToArray())
 				actor.Destroy();
 
 			Entrance = FindEntrance() ?? throw new InvalidOperationException($"no way into {Dungeon.World}");
 			var floor = Floor(Entrance);
-			// Room for a body: no wall within a step.
 			var open = floor.Where(c => Around(c.Key).All(floor.ContainsKey)).Select(c => c.Key).ToArray();
 
 			var packs = Math.Max(Dungeon.Elites, (int)Math.Ceiling(Dungeon.TotalKills / (double)Dungeon.Pack));
@@ -140,13 +122,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			for (var i = 0; i < centres.Count; i++)
 			{
 				var size = Dungeon.TotalKills / centres.Count + (i < Dungeon.TotalKills % centres.Count ? 1 : 0);
-				// The elites stand in packs all over the dungeon.
 				var led = i * Dungeon.Elites / centres.Count != (i + 1) * Dungeon.Elites / centres.Count;
 				var spots = Spots(centres[i], size, isOpen, taken);
 				for (var n = 0; n < spots.Count; n++)
 					Spawn(led && n == 0, Dungeon.Monsters[(i + n) % Dungeon.Monsters.Length], Position(spots[n], floor));
 			}
-			// What a corner had no room for joins the other packs.
 			for (var i = 0; i < centres.Count && _monsters.Count < Dungeon.TotalKills; i++)
 				foreach (var spot in Spots(centres[i], Math.Min(Dungeon.TotalKills - _monsters.Count, Dungeon.Pack / 2), isOpen, taken))
 					Spawn(false, Dungeon.Monsters[i % Dungeon.Monsters.Length], Position(spot, floor));
@@ -184,7 +164,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private static IEnumerable<(int X, int Y)> Beside((int X, int Y) c) => new[] { (c.X + 1, c.Y), (c.X - 1, c.Y), (c.X, c.Y + 1), (c.X, c.Y - 1) };
 
-		/// <summary>Everywhere one can walk to from a place: the ground's height there, and how many steps away it is.</summary>
 		private Dictionary<(int X, int Y), (float Z, int Steps)> Floor(Vector3D from)
 		{
 			var floor = new Dictionary<(int X, int Y), (float Z, int Steps)> { [CellOf(from)] = (from.Z, 0) };
@@ -201,7 +180,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return floor;
 		}
 
-		/// <summary>So many of the cells, each as far as can be from the others.</summary>
 		private List<(int X, int Y)> Spread((int X, int Y)[] cells, int count)
 		{
 			var chosen = new List<(int X, int Y)>();
@@ -220,7 +198,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return chosen;
 		}
 
-		/// <summary>Places for a pack around its centre, no two side by side.</summary>
 		private static List<(int X, int Y)> Spots((int X, int Y) centre, int count, HashSet<(int X, int Y)> open, HashSet<(int X, int Y)> taken)
 		{
 			var spots = new List<(int X, int Y)>();
@@ -247,7 +224,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				Logger.Warn("{0}: {1} is not a monster.", Dungeon.World, elite ? Dungeon.Elite : sno);
 				return;
 			}
-			monster.HasLoot = false; // nor experience: the dungeon is a test of skill
+			monster.HasLoot = false;
 			monster.EnterWorld(at);
 			if (elite) MonsterAffixGenerator.Generate(monster, MonsterAffixGenerator.AffixCount(monster), Dungeon.Affix);
 			_monsters.Add(monster);
@@ -257,7 +234,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#region Coming and going
 
-		/// <summary>The players enter and the clock starts.</summary>
 		internal void Begin(IReadOnlyCollection<Player> players)
 		{
 			_begun = true;
@@ -287,11 +263,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public bool Has(Player player) => _visitors.Any(v => v.Player == player);
 
-		/// <summary>Where the player came from, for a way out of the dungeon.</summary>
 		public (WorldSno World, Vector3D Position)? HomeOf(Player player) =>
 			_visitors.FirstOrDefault(v => v.Player == player) is { } visitor ? (visitor.HomeWorld, new Vector3D(visitor.HomePosition)) : null;
 
-		/// <summary>Takes a player back to where they came from.</summary>
 		public void SendHome(Player player)
 		{
 			if (_visitors.FirstOrDefault(v => v.Player == player) is not { } visitor) return;
@@ -302,7 +276,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			else player.ChangeWorld(Game.StartingWorld, Game.StartingWorld.StartingPoints.FirstOrDefault());
 		}
 
-		/// <summary>A player is out of it. Without its owner the dungeon is over.</summary>
 		internal void Leave(Player player)
 		{
 			if (_visitors.RemoveAll(v => v.Player == player) == 0) return;
@@ -350,7 +323,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (user is Player player && Going(user.World) is { } run && run.Owner == player) run.Tell(g => g.OnCast(power));
 		}
 
-		/// <summary>A hit has taken its toll.</summary>
 		internal static void OnHit(HitPayload hit)
 		{
 			if (Going(hit.Target?.World) is not { } run) return;
@@ -392,7 +364,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		internal static void OnReflect(Actor user) => For(user, g => g.OnReflect());
 		internal static void OnRevive(Actor user) => For(user, g => g.OnRevive());
 
-		/// <summary>A chest was opened; true when it is the dungeon's own, which holds nothing.</summary>
 		internal static bool OnChest(Player player)
 		{
 			if (In(player.World) == null) return false;
@@ -400,7 +371,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return true;
 		}
 
-		/// <summary>A player would die. True when the dungeon ends for them instead.</summary>
 		internal static bool OnFatal(Player player)
 		{
 			if (In(player.World) is not { } run || !run.Has(player)) return false;
@@ -425,7 +395,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (actor is Player player && Going(player.World) is { } run && run.Owner == player) run.Tell(tell);
 		}
 
-		/// <summary>The owner, or something that fights for them.</summary>
 		private bool Acts(Actor user) => user == Owner || user is Minion minion && minion.Master == Owner;
 
 		private void Reach(Monster monster, int power, HitPayload hit)
@@ -465,12 +434,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				});
 		}
 
-		/// <summary>The quest goes where this set of its first step leads.</summary>
 		private void Follow(int quest, Index set) => SetStep(quest, SetDungeons.Step(quest, 1)[set].FollowUpStepID);
 
 		private void Fail(int quest)
 		{
-			// Every way to fail leads to the same step, and the other one is where the counted monsters lead.
 			SetStep(quest, SetDungeons.Step(quest, 1).First(s => s.StepObjectives.All(o => o.ObjectiveType != QuestStepObjectiveType.MonsterFromGroup)).FollowUpStepID);
 		}
 
@@ -487,7 +454,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		internal void GoalClosed(SetDungeonGoal goal, int? shown)
 		{
-			// The first way on is success, unless the counter itself is the limit (Pestilence's damage taken).
 			Follow(Dungeon.BonusQuest(goal.Number), goal.Complete == goal.CountsToFailure ? ^1 : 0);
 			if (goal.Complete) Say($"Sets_Generic_BnsObj{goal.Number}_Complete", $"Sets_Generic_BnsObj{goal.Number}_Complete");
 			else
@@ -510,7 +476,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Reward(Dungeon.Completed);
 		}
 
-		/// <summary>The owner's achievement, and the season's journey and conquest that count any of these.</summary>
 		private void Reward(ulong achievement)
 		{
 			Owner.GrantAchievement(achievement);
@@ -523,7 +488,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private const ulong CompleteAnyInSeason = 74987254668370, MasterAnyInSeason = 74987244311686;
 		private const ulong SoftcoreConquest = 74987248527082, HardcoreConquest = 74987250346969;
 
-		/// <summary>The dungeon is over, the objectives about never doing something are settled, and everyone sees how it went.</summary>
 		private void End(bool failed)
 		{
 			if (Over) return;
@@ -569,7 +533,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private SetDungeonResultsMessage Results(int took) => new()
 		{
 			SNOQuestKill = Dungeon.KillQuest,
-			QuestKillMonsterCounter = Dungeon.BasicKills, // the client writes it in "complete one objective and kill N monsters"
+			QuestKillMonsterCounter = Dungeon.BasicKills,
 			SNOQuestBonus1 = Dungeon.BonusQuest(1),
 			QuestBonus1Success = Goals[0].Complete,
 			SNOQuestBonus2 = Dungeon.BonusQuest(2),

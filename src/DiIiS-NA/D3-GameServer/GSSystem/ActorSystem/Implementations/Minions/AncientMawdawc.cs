@@ -8,10 +8,10 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Minions
     {
         private static readonly int[] powers = new int[]
         {
-            30592,  //Weapon_Instant
-            187092, //basic melee
-            168827, //Seismic Slam //Only Active with Rune_C
-            168828  //Weapon Throw
+            30592,
+            187092,
+            168827,
+            168828
         };
         public AncientMawdawc(World world, PowerContext context) : base(world, ActorSno._barbarian_calloftheancients_3, context)
         {

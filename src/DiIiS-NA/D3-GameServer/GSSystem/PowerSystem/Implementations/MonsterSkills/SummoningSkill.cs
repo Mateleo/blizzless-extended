@@ -17,17 +17,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public Vector3D SpawnPosition { get; set; }
 
-		protected void RandomPostion() // spawn actor at random postion
+		protected void RandomPostion()
 		{
 			SpawnPosition = RandomDirection(User.Position, 5, 10);
 		}
 
-		protected void UserPostion() // spawn actor at user postion
+		protected void UserPostion()
 		{
 			SpawnPosition = User.Position;
 		}
 
-		protected void InFrontPostion() // spawn actor in front of user
+		protected void InFrontPostion()
 		{
 			float userFacing = (float)Math.Acos(User.RotationW) * 2f;
 			SpawnPosition = new Vector3D(User.Position.X + 8 * (float)Math.Cos(userFacing),
@@ -39,14 +39,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (User.GetActorsInRange(80f).Count > 100) return;
 			var monster = ActorFactory.Create(User.World, actorSNO, new TagMap());
-			if (monster == null) return; // a summon the game data cannot build (the flesh pit flyers' one)
-			monster.Scale = 1f;  // TODO: look this up properly
+			if (monster == null) return;
+			monster.Scale = 1f;
 			monster.EnterWorld(SpawnPosition);
 			World.BuffManager.AddBuff(User, monster, new SummonedBuff());
 		}
 	}
 
-	[ImplementsPowerSNO(94734)] // Summon_Zombie_Vomit.pow
+	[ImplementsPowerSNO(94734)]
 	public class WretchedMotherVomit : SummoningSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -57,7 +57,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(30550)] // Summon_Zombie_Crawler.pow
+	[ImplementsPowerSNO(30550)]
 	public class SpawnZombieCrawler : SummoningSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -89,7 +89,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(30178)] // CorpulentExplode.pow
+	[ImplementsPowerSNO(30178)]
 	public class CorpulentExplode : SummoningSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -123,7 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(66547)] // Fallen_Lunatic_Suicide.pow
+	[ImplementsPowerSNO(66547)]
 	public class FallenLunaticSuicide : SummoningSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -161,14 +161,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					SuicideTimer = null;
 					var dmgTargets = GetEnemiesInRadius(User.Position, 6f);
 					WeaponDamage(dmgTargets, 5.0f, DamageType.Physical);
-					// Some suicide monsters (Act III) have no Attack animation: the lookup threw every tick and
-					// aborted the world update.
 					if (User.AnimationSet?.TagMapAnimDefault.ContainsKey(AnimationSetKeys.Attack) == true)
 						User.PlayAnimation(11, (AnimationSno)User.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Attack]);
 					WeaponDamage(User, 1000.0f, DamageType.Physical);
-					//(User as Living).Kill();
-					//foreach (var anim in Target.AnimationSet.TagMapAnimDefault)
-					//Logger.Debug("animation: {0}", anim.ToString());
 				}
 				return false;
 			}
@@ -183,7 +178,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(30543)] // Summon Skeleton
+	[ImplementsPowerSNO(30543)]
 	public class SummonSkeleton : SummoningSkill
 	{
 		public override IEnumerable<TickTimer> Main()
@@ -195,17 +190,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(30800)] // Summon Spores
+	[ImplementsPowerSNO(30800)]
 	public class SummonSpores : SummoningSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
 			RandomPostion();
-			SummonMonster(ActorSno._spore);  // HACK: we don't have this in mpq
+			SummonMonster(ActorSno._spore);
 			yield break;
 		}
 	}
-	[ImplementsPowerSNO(117580)] // Summon FleshPitFlyers
+	[ImplementsPowerSNO(117580)]
 	public class SummonFleshPitFlyers : SummoningSkill
 	{
 		public override IEnumerable<TickTimer> Main()

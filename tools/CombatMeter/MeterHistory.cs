@@ -2,7 +2,6 @@ using System.IO;
 
 namespace D3Offline.CombatMeter;
 
-// Uses the server's monotonic clock, never arrival timing. UI retention does not truncate totals.
 public sealed class MeterHistory
 {
     private readonly Dictionary<string, Encounter> _encounters = new();
@@ -51,7 +50,6 @@ public sealed class MeterHistory
     public (double Rolling, double Average, double Total, long Count) Stats(string player, string direction)
     {
         if (!_encounters.TryGetValue(player + ":" + direction, out var encounter)) return default;
-        // Include idle time. A hit at t=0 is a finite impulse, not infinite instantaneous DPS.
         var duration = Math.Max(.25, Now - encounter.Start);
         return (encounter.Recent.Where(h => Now - h.Time < 3).Sum(h => h.Damage) / Math.Min(3, duration),
             encounter.Total / duration, encounter.Total, encounter.Count);

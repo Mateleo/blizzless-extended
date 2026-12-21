@@ -1,4 +1,3 @@
-﻿using CrystalMpq;
 using System.IO;
 using DiIiS_NA.GameServer.MessageSystem;
 using System;
@@ -18,10 +17,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Misc
 
 		public RGBAColor() { }
 
-		/// <summary>
-		/// Reads RGBAColor from given MPQFileStream.
-		/// </summary>
-		/// <param name="stream">The MPQFileStream to read from.</param>
 		public RGBAColor(Stream stream)
 		{
 			var buf = new byte[4];
@@ -32,10 +27,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Misc
 			Alpha = buf[3];
 		}
 
-		/// <summary>
-		/// Parses RGBAColor from given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to parse from.</param>
 		public void Parse(GameBitBuffer buffer)
 		{
 			Red = (byte)buffer.ReadInt(8);
@@ -44,10 +35,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Misc
 			Alpha = (byte)buffer.ReadInt(8);
 		}
 
-		/// <summary>
-		/// Encodes RGBAColor to given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to write.</param>
 		public void Encode(GameBitBuffer buffer)
 		{
 			buffer.WriteInt(8, Red);
@@ -73,7 +60,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Misc
 			b.Append(' ', --pad);
 			b.AppendLine("}");
 		}
-
 
 	}
 }

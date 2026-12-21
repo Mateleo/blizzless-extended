@@ -17,10 +17,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The Adventure Mode requests of #187: Orek's "Close Greater Rift" (332), "Enter Boss Room" on the rift HUD (486) and
-/// the game reset window (offer 488, accept 489, the others' countdown 490 and their accept 491).
-/// </summary>
 internal static class OpenWorldModeChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(10), Built = TimeSpan.FromSeconds(60);
@@ -33,7 +29,7 @@ internal static class OpenWorldModeChecks
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"owm{Guid.NewGuid():N}"), act: 3000);
         s.JoinAll(TimeSpan.FromSeconds(90));
         var (game, bot, player) = (s.Game, s.Bot0, s.Bot0.Player);
-        var gate = RiftPartyChecks.UpdateLock.GetValue(game)!;
+        var gate = game.UpdateLock;
         var ok = true;
         EndgameChecks.LevelTo(player, 70);
         void Open(int tier) => bot.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = tier });
@@ -41,7 +37,6 @@ internal static class OpenWorldModeChecks
         Monster Guardian() => new[] { game.WorldOfPortalNephalem, game.WorldOfPortalNephalemSec }.Where(w => w != WorldSno.__NONE)
             .Select(game.GetWorldIfLoaded).Where(w => w != null).SelectMany(w => w.Monsters)
             .FirstOrDefault(m => !m.Dead && m.Attributes[GameAttributes.Is_Loot_Run_Boss]);
-        // Orek's menu as the client gets it: does it list "Close Greater Rift" (type 11)?
         bool CloseOffered()
         {
             var mark = bot.Client.MarkInbox();
@@ -50,7 +45,6 @@ internal static class OpenWorldModeChecks
                 m.tNPCInteraction.Any(i => i?.Type == NPCInteractionType.CloseGreaterRift)), TimeSpan.FromSeconds(2));
         }
 
-        // The client reads the window's mode and countdown at fixed places of the synced data: +16 and +28, after a 5-bit flag.
         var wire = new GameBitBuffer(1024);
         new GameSyncedData { OpenWorldMode = 3, OpenWorldTransitionTime = 777, LootRunOpen = 12, TeamWins = new int[2], TeamScore = new int[2],
             PVPGameResult = new int[2], TiredRiftPaticipatingHeroID = new long[4] }.Encode(wire);
@@ -58,7 +52,6 @@ internal static class OpenWorldModeChecks
         var ints = Enumerable.Range(0, 12).Select(_ => wire.ReadInt(32)).ToArray();
         ok &= Scenarios.Expect(ints[3] == 3 && ints[6] == 777 && ints[11] == 12, "201: mode, countdown and Greater Rift level where the 2.8.0 client reads them");
 
-        // 332
         ok &= Scenarios.Expect(!CloseOffered(), "332: no Greater Rift, no 'Close Greater Rift' in Orek's menu");
         bot.Toon.GameAccount.BigPortalKey = 2;
         Open(0);
@@ -77,7 +70,6 @@ internal static class OpenWorldModeChecks
         bot.Client.Send(new SimpleMessage(Opcodes.CloseGreaterRiftMessage));
         ok &= Scenarios.Expect(s.WaitUntil(() => !game.ActiveNephalemPortal, Wait), "332: closed again");
 
-        // 486
         Open(-1);
         if (!RiftPartyChecks.Enter(s, bot, ActorSno._x1_openworld_lootrunportal, "486")) return false;
         bot.Client.Send(new SimpleMessage(Opcodes.DungeonFinderBossStart));
@@ -99,7 +91,6 @@ internal static class OpenWorldModeChecks
             MovementHelpers.GetDistance(guardian.Position, player.Position) < 60f && guardian.World.Monsters.Count(m => !m.Dead && m.Attributes[GameAttributes.Is_Loot_Run_Boss]) == 1,
             "486: from town it takes the player to the same guardian");
 
-        // 488 and 489, from the rift
         var fields = game.GetWorld(WorldSno.trout_town);
         var bounties = game.QuestManager.Bounties.ToArray();
         var errors = BotLogTarget.ErrorCount;
@@ -113,7 +104,6 @@ internal static class OpenWorldModeChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => game.CurrentStep == 2 && game.GetWorldIfLoaded(WorldSno.trout_town) is { } again && again != fields, Built),
             "489: the world is a new one");
         ok &= Scenarios.Expect(game.QuestManager.Bounties.Count == bounties.Length && !game.QuestManager.Bounties.Intersect(bounties).Any(), "489: with new bounties");
-        // The client keeps its old bounties unless the act changes.
         ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<ActTransitionMessage>().Select(m => m.Act).SequenceEqual(new[] { 0, 3000 }) &&
             game.QuestManager.Bounties.All(b => bot.Client.MessagesAfter(mark).OfType<QuestUpdateMessage>().Any(m => m.snoQuest == b.BountySNOid)), Wait),
             "489: the client hears of both");
@@ -137,7 +127,6 @@ internal static class OpenWorldModeChecks
             foreach (var b in s.Bots) marks[b] = b.Client.MarkInbox();
             bot.Client.Send(new OpenWorldModeChangeMessage(Opcodes.OpenWorldModeChangeMessageRequest) { Mode = mode, Act = -1, Param = -1 });
         }
-        // The window's text and countdown come from the synced data, so that has to arrive before it.
         bool Asked(Bot bot, int mode) => s.WaitUntil(() =>
         {
             var after = bot.Client.MessagesAfter(marks[bot]).ToList();
@@ -160,7 +149,6 @@ internal static class OpenWorldModeChecks
         third.Client.Send(new SimpleMessage(Opcodes.OpenWorldModeChangeAcceptMessage));
         ok &= Scenarios.Expect(s.Bots.All(Reset) && game.Modes.TransitionTick == null, "491: everyone accepted: the game resets at once");
 
-        // Nobody answers: the countdown does it. This mode opens a Nephalem Rift as well.
         OpenWorldModes.AnswerTime = TimeSpan.FromSeconds(3);
         try
         {

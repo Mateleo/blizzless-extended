@@ -13,17 +13,10 @@ using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Elites carry Electrified, Molten and Missile Dampening for as long as they live, all over the map, but effects and
-/// projectiles were only updated (and so only timed out) near a hero: in trout_town they piled up by the thousand and
-/// game updates took seconds (#204). Elites far from the hero must leave nothing behind, effects the hero walks away
-/// from must still end, and a pack's effects stay few, cheap and end with the pack.
-/// </summary>
 internal static class AffixLoadChecks
 {
     const int FarElites = 60, PackElites = 12;
 
-    /// <summary>The longest-lived effect of these affixes (a Molten trail) lasts 3.5 s.</summary>
     static readonly TimeSpan Expiry = TimeSpan.FromSeconds(7);
 
     static readonly string[] Affixes = { "Electrified", "Molten", "Missile Dampening" };
@@ -40,7 +33,6 @@ internal static class AffixLoadChecks
         var world = player.World;
         if (!Scenarios.Expect(world.SNO == WorldSno.trout_town, $"the hero starts in trout_town (got {world.SNO})")) return false;
 
-        // Where monsters roam, so elites stand in the open. The hero's own spot and the one it leaves for are far apart.
         var spots = world.Actors.Values.OfType<Monster>()
             .Where(m => !m.Dead && m.Attributes[GameAttributes.TeamID] is 9 or 10 && !m.Attributes[GameAttributes.Untargetable])
             .Select(m => new Vector3D(m.Position)).ToList();
@@ -51,7 +43,6 @@ internal static class AffixLoadChecks
 
         lock (s.Game.UpdateLock)
         {
-            // The map's own monsters would fight the hero and run their own affixes: leave only the elites under test.
             foreach (var m in world.Actors.Values.OfType<Monster>().Where(m => m.Attributes[GameAttributes.TeamID] is 9 or 10).ToList()) m.Destroy();
             player.Attributes[HpMax] = 5000000f;
             player.Attributes[HpCur] = player.Attributes[HpMaxTotal];
@@ -71,7 +62,6 @@ internal static class AffixLoadChecks
         return ok;
     }
 
-    /// <summary>Elites no hero is near: nobody sees their bolts, trails and bubbles, so they make none.</summary>
     static bool FarFromHeroes(Session s, World world, List<Vector3D> far)
     {
         var before = world.Actors.Count;
@@ -86,7 +76,6 @@ internal static class AffixLoadChecks
         return ok;
     }
 
-    /// <summary>Any power's effect or projectile ends on time, with its OnTimeout, wherever the heroes are.</summary>
     static bool EffectEndsFarFromHeroes(Session s, Actor hero, World world, Vector3D pos)
     {
         int timeouts = 0;
@@ -107,7 +96,6 @@ internal static class AffixLoadChecks
             $"an effect and a projectile far from the hero time out once each (gone={gone}, timeouts={timeouts}, left {Describe(Effects(world))})");
     }
 
-    /// <summary>A pack next to the hero uses its affixes; once the hero is gone, so are they.</summary>
     static bool WalkAway(Session s, Actor hero, World world, Vector3D arena, Vector3D away)
     {
         var pack = Spawn(s, world, Around(arena));
@@ -135,14 +123,13 @@ internal static class AffixLoadChecks
         return ok;
     }
 
-    /// <summary>A pack fighting the hero: effects stay few, updates stay cheap, and all of it ends with the pack.</summary>
     static bool PackDies(Session s, Actor hero, World world, Vector3D arena)
     {
         var pack = Spawn(s, world, Around(arena));
-        Thread.Sleep(4000); // every effect's lifetime: from here on as many end as start
+        Thread.Sleep(4000);
         long budgetMs = 2 * s.Game.UpdateFrequency, worstMs = 0;
         int early = 0, late = 0;
-        for (var attempt = 0; attempt < 2; attempt++) // a busy host can deschedule one update: measure once more
+        for (var attempt = 0; attempt < 2; attempt++)
         {
             s.Game.WorstUpdateWorkMs = -1;
             early = Peak(world, TimeSpan.FromSeconds(4));
@@ -151,7 +138,6 @@ internal static class AffixLoadChecks
             if (worstMs < budgetMs) break;
         }
         var ok = Scenarios.Expect(worstMs >= 0 && worstMs < budgetMs, $"updates with {PackElites} affixed elites fighting the hero stay below {budgetMs} ms (worst {worstMs} ms)");
-        // At most 8 bolts in the air with their impacts, 5 trails and 2 bubbles per elite.
         ok &= Scenarios.Expect(late is > 0 and <= PackElites * 15 && late <= early * 2, $"the pack's effects stop growing (at most {early}, then {late})");
 
         lock (s.Game.UpdateLock)
@@ -198,7 +184,6 @@ internal static class AffixLoadChecks
         return peak;
     }
 
-    /// <summary>The world's effects that are meant to end (a few permanent ones are scenery).</summary>
     static List<Actor> Effects(World world) =>
         world.Actors.Values.Where(a => a is EffectActor { Timeout: not null } or Projectile).ToList();
 

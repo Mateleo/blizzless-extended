@@ -15,7 +15,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			CollFlags = 0;
 			WalkSpeed = 0;
 			Attributes[GameAttributes.Invulnerable] = true;
-			//Logger.Debug("Jondar, tagSNO: {0}", tags[MarkerKeys.OnActorSpawnedScript].Id);
 		}
 
 	}

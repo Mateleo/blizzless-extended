@@ -9,17 +9,12 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Quest map markers for steps with an enter-area trigger or several triggers (#84): Blood and Sand 57335/34 marks the
-/// Ancient Waterway entrance in caout_town, and after entering it 57335/40 marks both Flow Control levers.
-/// </summary>
 internal static class QuestMarkerChecks
 {
     const int AncientWaterway = 62752;
     static readonly HashSet<int> MarkerHashes = Enumerable.Range(0, 8)
         .Select(i => StringHashHelper.HashItemName(i == 0 ? "QuestMarker" : $"QuestMarker{i}")).ToHashSet();
 
-    /// <summary>The latest state of each quest marker the bot was sent in <paramref name="worldId"/>, active ones only.</summary>
     static List<Vector3D> ActiveMarkers(Bot bot, uint worldId)
     {
         var latest = new Dictionary<int, MapMarkerInfoMessage>();
@@ -36,7 +31,6 @@ internal static class QuestMarkerChecks
         s.JoinAll(TimeSpan.FromSeconds(90));
         var bot = s.Bot0;
         var player = bot.Player;
-        // The hero starts in the Hidden Camp: entering caout_town sends that world's markers.
         var town = s.Game.GetWorld(WorldSno.caout_town);
         var entrance = town.Portals.FirstOrDefault(p => p.Destination?.DestLevelAreaSNO == AncientWaterway);
         if (!Scenarios.Expect(entrance != null && s.Game.CurrentStep == 34, $"caout_town has the Ancient Waterway entrance (step {s.Game.CurrentStep})")) return false;
@@ -45,7 +39,6 @@ internal static class QuestMarkerChecks
         var ok = Scenarios.Expect(s.WaitUntil(() => Marked(markers = ActiveMarkers(bot, town.GlobalID), entrance), TimeSpan.FromSeconds(10)),
             $"57335/34 marks the entrance {entrance.SNO} at {entrance.Position} (markers: {string.Join(" ", markers ?? new())})");
 
-        // Open the grate in front of it, then into the Ancient Waterway; entering the area advances to the levers.
         var grate = town.Actors.Values.OfType<Door>().FirstOrDefault(d => d.Hides(entrance));
         if (grate != null && s.WaitUntil(() => grate.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(10))) bot.Use(-1, grate);
         if (!Scenarios.Expect(s.WaitUntil(() => !player.BetweenWorlds && entrance.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(10)),

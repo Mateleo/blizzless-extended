@@ -22,8 +22,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			if (powerSNO <= 0) return null;
 			Power power = (Power)MPQStorage.Data.Assets[SNOGroup.Power][powerSNO].Data;
 
-			// TODO: figure out which tagmaps to search and in what order, eventually will probably
-			// have to reorder them based on whether PvPing or not.
 			TagMap[] tagMaps = new TagMap[]
 			{
 				power.Powerdef.GeneralTagMap,

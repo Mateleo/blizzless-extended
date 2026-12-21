@@ -10,9 +10,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     public class PreloadACDDataMessage : GameMessage
     {
         public uint ActorID;
-        public int /* sno */ SNOActor;
+        public int  SNOActor;
         public int eWeaponClass;
-        public int[] /* gbid */ gbidMonsterAffixes;
+        public int[]  gbidMonsterAffixes;
 
         public PreloadACDDataMessage(Opcodes id) : base(id) { }
 
@@ -37,7 +37,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
 
         public override void AsText(StringBuilder b, int pad)
         {
-            //throw new NotImplementedException();
         }
     }
 }

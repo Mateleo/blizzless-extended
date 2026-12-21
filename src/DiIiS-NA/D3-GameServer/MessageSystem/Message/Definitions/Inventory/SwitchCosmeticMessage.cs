@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
     [Message(new[] {Opcodes.SwitchCosmeticMessage },Consumers.Player)]
     public class SwitchCosmeticMessage : GameMessage
     {
-        public int /* gbid */ Field0;
+        public int  Field0;
 
         public override void Parse(GameBitBuffer buffer)
         {
@@ -31,7 +31,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

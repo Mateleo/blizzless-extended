@@ -23,11 +23,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			var facingAngle = MovementHelpers.GetFacingAngle(Owner, Heading);
 			if (Owner is Minion { QuestFollower: true } && Owner.WalkSpeed > 0)
 			{
-				// Keep the simulated position on the same segment as the client.
-				// The legacy action advances twelve ticks on a six-tick timer.
 				var from = Owner.Position;
-				// Each short leg costs an extra brain update. Reserve enough speed to
-				// close a widening gap even while the owner runs in a straight line.
 				var speed = Owner.WalkSpeed * (distance > 30f ? 3f : distance > 20f ? 2f : 1f);
 				// Replan after one client-safe leg, keeping Heading for the brain's stale-goal check.
 				Vector3D At(float t) => new(from.X + (Heading.X - from.X) * t,
@@ -46,19 +42,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			}
 			Owner.Move(Heading, facingAngle);
 
-			//Logger.Trace("Heading: " + this.Heading);
-			//Logger.Trace("Start point: " + this.Owner.Position);
-
 			Timer = new SteppedRelativeTickTimer(Owner.World.Game, 6, (int)(distance / Owner.WalkSpeed),
 			(tick) =>
 			{
 				Owner.Position = MovementHelpers.GetMovementPosition(Owner.Position, Owner.WalkSpeed, facingAngle, 12);
-				//Logger.Trace("Step: " + this.Owner.Position);
 			},
 			(tick) =>
 			{
 				Owner.Position = Heading;
-				//Logger.Trace("Completed: " + this.Owner.Position);
 				Done = true;
 			});
 

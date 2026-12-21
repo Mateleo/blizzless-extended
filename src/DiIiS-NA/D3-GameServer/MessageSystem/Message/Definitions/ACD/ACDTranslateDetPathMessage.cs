@@ -15,12 +15,12 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
         public int Carry;
         public int Field3;
         public Vector3D Velocity;
-        public float /* angle */ Angle;
+        public float  Angle;
         public Vector3D StartPos;
         public int MoveFlags;
         public int AnimTag;
         public int Field9;
-        public int /* sno */ Field10;
+        public int  Field10;
         public float Field11;
         public float Field12;
         public float Field13;
@@ -29,7 +29,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
         public float Field16;
 
         public ACDTranslateDetPathMessage() : base(Opcodes.ACDTranslateDetPathMessage) { }
-
 
         public override void Parse(GameBitBuffer buffer)
         {

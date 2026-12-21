@@ -34,7 +34,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Spawners
             if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * 1.5 * Scale * Scale && !_collapsed)
             {
                 _collapsed = true;
-                //int duration = 500; // ticks
 
                 PlayEffectGroup(295060);
                 World.SpawnMonster(ActorSno._x1_skeleton_westmarch_ghost_a, Position);
@@ -57,7 +56,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Spawners
             if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * 1.5 * Scale * Scale && !_collapsed)
             {
                 _collapsed = true;
-                //int duration = 500; // ticks
 
                 PlayEffectGroup(295060);
                 World.SpawnMonster(ActorSno._x1_skeletonarcher_westmarch_a, Position);
@@ -65,5 +63,4 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Spawners
         }
 
     }
-    //292834
 }

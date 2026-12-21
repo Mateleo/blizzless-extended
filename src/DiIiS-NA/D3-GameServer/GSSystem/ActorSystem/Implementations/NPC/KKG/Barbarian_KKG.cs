@@ -4,9 +4,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-    //[ Info] [AttackPayload]: Игрок с индесом: 0 - задамажил: ID: 449323 Name: Barbarian_KKG_Event, NumInWorld: 0
-    //[ Info] [AttackPayload]: Игрок с индесом: 0 - задамажил: ID: 435818 Name: Barbarian_KKG, NumInWorld: 0
-    [HandledSNO(ActorSno._barbarian_kkg, ActorSno._barbarian_kkg_event)] //Barbarian_KKG
+    [HandledSNO(ActorSno._barbarian_kkg, ActorSno._barbarian_kkg_event)]
 	public class Barbarian_KKG : NPC
 	{
 		public Barbarian_KKG(World world, ActorSno sno, TagMap tags)

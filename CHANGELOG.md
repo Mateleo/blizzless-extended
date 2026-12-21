@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.0.0](#patch-200)**: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
 - **[Patch 1.8.0](#patch-180)** improves quest follower movement, fixes duplicate Mystic appearances in Westmarch and adds campaign regression checks across all five acts.
 - **[Patch 1.7.0](#patch-170)**: New Tristram villagers and Act I NPCs use their own per-marker conversation lists, barks, gossip bubbles and per-hero icons; Leah and Deckard Cain follow Act I's story as on live, with the ledge scene, Leoric's ghost, Adria's cellar and town NPC visibility fixed.
 - **[Patch 1.6.1](#patch-161)**: Mystic enchant tooltips show the chosen value, full elemental resistances apply on game join, far Electrified/Molten elites no longer slow down the game, public-game party edge cases and Challenge Hub / Set Dungeon UI polish are fixed, and achievement updates stay thread-safe.
@@ -21,6 +22,45 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.0.0
+
+*December 21, 2026*
+
+### Code quality and modernization
+
+- Removed redundant comments and dead commented-out code across the server and tests, keeping only high-signal protocol and concurrency notes.
+- Standardized all remaining code, `#region` labels, log messages, and filenames to English.
+- Resolved all C# compiler and NuGet package warnings, centralized build and package management (`Directory.Build.props`, `Directory.Packages.props`, `tests/Blizzless-Tests.sln`), added `.editorconfig`, [CONTRIBUTING.md](CONTRIBUTING.md), and [AGENTS.md](AGENTS.md).
+- Replaced legacy dependencies with stdlib/modern equivalents: `DotNetty` with a native `TcpListener`/`SslStream`/WebSocket `BNetServer`, `Nini` with `IniDocument`, `WatsonTcp` with direct in-process `IBattleBackend`/`IGameServerBackend` dispatch, runtime Roslyn compilation of scripted attributes with `System.Linq.Expressions`, `Newtonsoft.Json` with `System.Text.Json` in the server's own code, vendored JZlib and `SharpZipLib` with `System.IO.Compression`, `EntityFrameworkCore.Sqlite` with `Microsoft.Data.Sqlite`, and dropped the unused vendored DLLs (`CrystalMpq`, `Gibbed.IO`, `PowerCollections`, old `NHibernate`/`FluentNHibernate` copies). Startup/shutdown sleeps are gone, and configuration and databases can be isolated per process (`DIIIS_CONFIG_DIR`, `DIIIS_DB_*`).
+- Upgraded `Npgsql` 7.0.10 → 10.0.4, `NHibernate` 5.5.4 → 5.7.1, `FluentNHibernate` 3.1.0 → 3.5.0, `Spectre.Console` 0.46.0 → 0.57.2 and `Discord.Net` 3.9.0 → 3.20.2. The optional Discord bot (`[Discord]` section in `config.ini`, off by default) is kept as is.
+- Refactored the DRLG world generator with explicit grid collision tracking and cap selection, hardened `BNetTransport` FIFO packet ordering and `BNetServer` HTTP-to-WebSocket handoff, and removed private-field reflection across 16 `HeadlessPlay` test files.
+
+### Concurrency and performance
+
+- Replaced 41 broken locks on transient `GameAccount.DBGameAccount` queries with a per-account `GameAccount.DbLock`.
+- Collapsed `Inventory.UpdateCurrencies()` from 17 separate PostgreSQL queries per call down to 1.
+- Published Act I quest handoffs once without duplicate objectives, fixed `InventoryGridModel.Resize` orphaned cell cleanup, fixed `GenerationStallChecks` reset ordering, and hoisted monster scaling and multi-level stat/world refreshes out of inner loops.
+
+### Formal verification and testing
+
+- Added `tests/TlaCs` (C# TLA+ model checker, deterministic `.tla`/`.cfg` transpiler, and JSONL trace validator) and `tests/FormalProofs` covering 7 production state machines (`RiftLifecycle`, `PartyVote`, `PlayerSlot`, `QuestVisibilityAndLock`, `ChanneledSkill`, `ChannelMembership`, `InventoryGrid`) plus 8 `CsCheck` property-based suites.
+- Added `ServerTrace` live trace replay (`CHECK_TRACES=1`) and checksum-pinned TLC cross-checking (`tools/tla-check.sh`) in GitHub Actions CI.
+- Isolated `tools/check.sh` (`fast`, `ci`, `play`) with disposable PostgreSQL 17 containers, temporary configs, `flock`-coordinated port blocks, scenario selection, and timing reports (`CHECK_TIMINGS=1`).
+- Added `tools/check.sh full`, which runs every `HeadlessPlay` scenario across parallel isolated containers (`CHECK_JOBS`, default 2, max 4) as the pre-release gate.
+- Added repeatable packet fragmentation tests, `act1handoff`, fresh party rejoin notifications, and two-way waypoint inventory checks.
+
+### Contributor workflow
+
+- Pull requests now target `dev`: a CI policy check blocks other PRs into `main`, and a PR template lists the checks to run.
+- `tools/review-pr.sh <PR#>` test-merges a pull request onto `dev` in a disposable worktree, runs `tools/check.sh` and prints a verification report.
+- The Release workflow publishes tags such as `v2.0.0-rc.1` as pre-releases, using the `# Patch 2.0.0` notes. Stable tags must be on `main` and pass `tools/check.sh ci` before building, and each release ships a `SHA256SUMS.txt` next to its archives.
+- Issue forms for retail-parity bugs, general bugs and feature requests, and Dependabot updates for NuGet, GitHub Actions and Docker targeting `dev`.
+- Opt-in shared Git hooks (`git config core.hooksPath .githooks`) block AI `Co-Authored-By` lines and accidental pushes to `main`.
+- `tools/client-harness/` is the single copy of the real-client scripts (`d3c`, `d3pilot`, `d3redeploy`).
+- Added [docs/retail-parity.md](docs/retail-parity.md): the data-driven mechanisms behind recurring retail-parity bugs (triggered conversations, hero callouts, conversation eligibility, quest ranges, scripted encounters, interaction locks) and the Act I opening beats pinned from retail footage, plus a retail-parity section in [AGENTS.md](AGENTS.md).
 
 ---
 

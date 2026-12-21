@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     [Message(Opcodes.PlayerActorSetInitialMessage)]
     public class PlayerActorSetInitialMessage : GameMessage
     {
-        public uint ActorId; // Player's DynamicID
+        public uint ActorId;
         public int PlayerIndex;
 
         public PlayerActorSetInitialMessage() : base(Opcodes.PlayerActorSetInitialMessage) { }
@@ -37,7 +37,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

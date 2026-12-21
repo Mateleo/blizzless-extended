@@ -18,8 +18,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 		public ChannelInvitationManager()
 		{
-			// TODO: Hardcoded 1 as channel persistent id in this case...
-			
+
 			BnetEntityId = EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.ChannelId).SetLow(10000000000).Build();
 		}
 
@@ -48,7 +47,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			// A client that quit without logging out stays subscribed until the next CheckSubscribers(): skip those
 			// stale connections, or the invitation goes to the dead one and the logged-in client never sees it.
 			CheckSubscribers();
-			var invitee = Subscribers.FirstOrDefault(subscriber => subscriber.Key.SocketConnection?.Active == true &&
+			var invitee = Subscribers.FirstOrDefault(subscriber => subscriber.Key.Transport?.Active == true &&
 				subscriber.Key.Account.GameAccount.BnetEntityId.Low == invitation.InviteeIdentity.GameAccountId.Low).Key;
 			if (invitee == null) return;
 
@@ -76,7 +75,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 			if (invitation == null)
 				invitation = _onGoingInvitations[request.InvitationId];
-			
+
 			var channel = ChannelManager.GetChannelByEntityId(invitation.GetExtension(bgs.protocol.channel.v1.ChannelInvitation.ChannelInvitationProp).ChannelDescription.ChannelId);
 
 			var notification = bgs.protocol.channel.v1.InvitationRemovedNotification.CreateBuilder().SetInvitation(invitation.ToBuilder()).SetReason((uint)InvitationRemoveReason.Accepted);
@@ -86,7 +85,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			client.MakeTargetedRpc(this, (lid) =>
 				bgs.protocol.channel.v1.ChannelInvitationListener.CreateStub(client).OnReceivedInvitationRemoved(new HandlerController() { ListenerId = lid }, notification.Build(), callback => { }));
 
-			channel.Join(client, request.ObjectId); 
+			channel.Join(client, request.ObjectId);
 
 			var stateNotification = bgs.protocol.channel.v1.UpdateChannelStateNotification.CreateBuilder()
 				.SetAgentId(EntityId.CreateBuilder().SetHigh(0).SetLow(0).Build())
@@ -114,13 +113,11 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 			var JoinClient = a.LoggedInClient;
 
-
-
 			#region
 			string gameServerIp = Program.GameServerIp;
 			if (GameServer.NATConfig.Instance.Enabled)
 				gameServerIp = Program.PublicGameServerIp;
-			uint GAME_SERVER_PORT = (uint)DiIiS_NA.GameServer.GameServerConfig.Instance.Port; // same value GameServer.Run() listens on
+			uint GAME_SERVER_PORT = (uint)DiIiS_NA.GameServer.GameServerConfig.Instance.Port;
 
 			var member = bgs.protocol.account.v1.GameAccountHandle.CreateBuilder();
 			member.SetId((uint)JoinClient.Account.GameAccount.BnetEntityId.Low).SetProgram(0x00004433).SetRegion(1);
@@ -129,8 +126,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			var connectInfo = bgs.protocol.matchmaking.v1.ConnectInfo.CreateBuilder();
 			connectInfo.SetAddress(Address.CreateBuilder().SetAddress_(gameServerIp).SetPort(GAME_SERVER_PORT));
 			connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("GameAccount").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetBlobValue(member.Build().ToByteString())));
-			connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("Token").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetUintValue(0xEEF4364684EE186E))); // FIXME
-			//connectInfo.AddAttribute(AttributeOfServer); // Game settings
+			connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("Token").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetUintValue(0xEEF4364684EE186E)));
 
 			var gh = bgs.protocol.matchmaking.v1.GameHandle.CreateBuilder();
 			gh.SetMatchmaker(bgs.protocol.matchmaking.v1.MatchmakerHandle.CreateBuilder()
@@ -142,16 +138,14 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 								.SetHost(ProcessId.CreateBuilder().SetLabel(1277).SetEpoch(1499729371))
 								.SetProxy(ProcessId.CreateBuilder().SetLabel(0xf511871c).SetEpoch(1497363865)));
 
-			//var gameFound = JoinClient.GameChannel as GamesSystem.GameDescriptor;
 			var gameFound = GamesSystem.GameFactoryManager.FindPlayerGame(client);
 			if (gameFound != null && !GamesSystem.GameFactoryManager.HasFreePlayerSlot(gameFound))
 			{
 				GamesSystem.GameFactoryManager.SendGameFull(JoinClient, 0);
 				return;
 			}
-			//var clients = (from player in request.Options.PlayerList select GameAccountManager.GetAccountByPersistentID(player.GameAccount.Id) into gameAccount where gameFound != null select gameAccount.LoggedInClient).ToList();
 			List<BattleClient> clients = new List<BattleClient>() { JoinClient };
-			
+
 			if (JoinClient.CurrentChannel != null)
 			{
 				var channelStatePermission = bgs.protocol.channel.v1.ChannelState.CreateBuilder()
@@ -182,11 +176,10 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			JoinClient.MakeRpc((lid) =>
 				bgs.protocol.notification.v1.NotificationListener.CreateStub(JoinClient).OnNotificationReceived(new HandlerController() { ListenerId = lid }, notificationFound.Build(), callback => { }));
 
-
 			gh.SetGameInstanceId((uint)gameFound.BnetEntityId.Low);
 
 			connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("SGameId").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetIntValue((long)gameFound.BnetEntityId.Low)));
-			connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("SWorldId").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetIntValue((long)71150))); // FIXME
+			connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("SWorldId").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetIntValue((long)71150)));
 
 			notification.SetRequestId(bgs.protocol.matchmaking.v1.RequestId.CreateBuilder().SetId(0));
 			notification.SetResult(0);
@@ -229,8 +222,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			var notification = bgs.protocol.channel.v1.InvitationRemovedNotification.CreateBuilder().SetInvitation(invitation.ToBuilder()).SetReason((uint)InvitationRemoveReason.Accepted);
 			GoingInvitations.Remove(invitation.Id);
 
-			//client.MakeTargetedRPC(this, (lid) =>bgs.protocol.channel.v1.ChannelInvitationListener.CreateStub(client).OnReceivedInvitationRemoved(new HandlerController() { ListenerId = lid }, notification.Build(), callback => { }));
-
 			channel.Join(client, request.ObjectId);
 
 			var stateNotification = bgs.protocol.channel.v1.UpdateChannelStateNotification.CreateBuilder()
@@ -253,7 +244,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			return channel;
 		}
 
-
 		public Channel HandleAcceptAnother(BattleClient client, bgs.protocol.channel.v1.AcceptInvitationRequest request)
 		{
 			if (!_onGoingInvitations.ContainsKey(request.InvitationId)) return null;
@@ -265,17 +255,11 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			_onGoingInvitations.Remove(invitation.Id);
 			var a = GameAccountManager.GetAccountByPersistentID(invitation.InviteeIdentity.GameAccountId.Low);
 
-			//client.MakeTargetedRPC(this, (lid) =>
-			//	bgs.protocol.channel.v1.ChannelInvitationListener.CreateStub(client).OnReceivedInvitationRemoved(new HandlerController() { ListenerId = lid }, notification.Build(), callback => { }));
-			
 			var mem = a.LoggedInClient;
-
-
 
 			client.MakeTargetedRpc(this, (lid) => bgs.protocol.channel.v1.ChannelInvitationListener.CreateStub(client).OnReceivedInvitationRemoved(new HandlerController() { ListenerId = lid }, notification.Build(), callback => { }));
 
-			
-			channel.Join(mem, request.ObjectId); // add invitee to channel -- so inviter and other members will also be notified too.
+			channel.Join(mem, request.ObjectId);
 
 			var inviter = GameAccountManager.GetAccountByPersistentID(invitation.InviterIdentity.GameAccountId.Low);
 
@@ -290,7 +274,6 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			foreach (var member in channel.Members.Keys)
 			{
 				member.MakeTargetedRpc(channel, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub(member).OnUpdateChannelState(new HandlerController() { ListenerId = lid }, stateNotification, callback => { }));
-				//member.MakeTargetedRPC(channel, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub(member).OnJoin(new HandlerController() { ListenerId = lid }, build, callback => { }));
 			}
 
 			return channel;
@@ -306,7 +289,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 			var notification =
 				bgs.protocol.channel.v1.UpdateChannelStateNotification.CreateBuilder()
-				.SetAgentId(EntityId.CreateBuilder().SetHigh(0).SetLow(0)) // caps have this set to high: 0 low: 0 /raist.
+				.SetAgentId(EntityId.CreateBuilder().SetHigh(0).SetLow(0))
 				.SetStateChange(bgs.protocol.channel.v1.ChannelState.CreateBuilder().AddInvitation(invitation)
 				.SetReason((uint)InvitationRemoveReason.Declined));
 
@@ -326,10 +309,9 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 
 			var channel = ChannelManager.GetChannelByEntityId(request.ChannelId);
 
-			//notify inviter about revoke
 			var updateChannelNotification =
 				bgs.protocol.channel.v1.UpdateChannelStateNotification.CreateBuilder()
-				.SetAgentId(EntityId.CreateBuilder().SetHigh(0).SetLow(0)) // caps have this set to high: 0 low: 0 /dustin
+				.SetAgentId(EntityId.CreateBuilder().SetHigh(0).SetLow(0))
 				.SetStateChange(bgs.protocol.channel.v1.ChannelState.CreateBuilder().AddInvitation(invitation)
 				.SetReason((uint)InvitationRemoveReason.Revoked));
 
@@ -339,11 +321,9 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 			inviter.LoggedInClient.MakeTargetedRpc(inviter.LoggedInClient.CurrentChannel, (lid) =>
 				bgs.protocol.channel.v1.ChannelListener.CreateStub(client).OnUpdateChannelState(new HandlerController() { ListenerId = lid }, updateChannelNotification.Build(), callback => { }));
 
-			//notify invitee about revoke
 			var invitationRemoved =
 				bgs.protocol.channel.v1.InvitationRemovedNotification.CreateBuilder()
 				.SetInvitation(invitation);
-			//.SetReason((uint)InvitationRemoveReason.Declined);
 
 			if (Subscribers.All(subscriber => subscriber.Key.Account.GameAccount.BnetEntityId.Low != invitation.InviteeIdentity.AccountId.Low)) return;
 

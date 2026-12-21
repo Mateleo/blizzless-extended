@@ -21,7 +21,7 @@ namespace DiIiS_NA.Core.MPQ
 
 		public override void RunParser()
 		{
-			Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture; // Use invariant culture so that we don't hit pitfalls in non en/US systems with different number formats.
+			Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
 			Volatile.Write(ref _data, (FileFormat)PersistenceManager.Load(Parser, SNOId.ToString()));
 		}
 	}

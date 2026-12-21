@@ -16,10 +16,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 
 		public override void Execute(MapSystem.World world)
 		{
-			//Убираем магду
 			world.GetActorBySNO(ActorSno._maghda_a_tempprojection).Destroy();
 
-			//Вызвать змеев
 			int count = 0;
 
 			foreach (var ActorToSpawn in world.GetActorsBySNO(ActorSno._caldeumguard_spear_imperial, ActorSno._caldeumguard_captain_b_khamsin, ActorSno._khamsin_mine_unique))

@@ -39,10 +39,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				}
 			}
 			#if DEBUG
-			if (powerSNO != 30021 && powerSNO != 30022 && powerSNO != -1) //for hiding annoying messages
+			if (powerSNO != 30021 && powerSNO != 30022 && powerSNO != -1)
 				Logger.Info($"$[underline red]$Unimplemented power:$[/]$ $[underline]${powerSNO}$[/]$");
 			#else
-			if (powerSNO != 30021 && powerSNO != 30022 && powerSNO != -1) //for hiding annoying messages
+			if (powerSNO != 30021 && powerSNO != 30022 && powerSNO != -1)
 				Logger.Info($"$[underline red]$Unimplemented power:$[/]$ $[underline]${powerSNO}$[/]$");
 			#endif
 			return null;
@@ -55,7 +55,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		static PowerLoader()
 		{
-			// Find all subclasses of PowerImplementation and index them by the PowerSNO they are attributed with.
 			foreach (Type type in Assembly.GetExecutingAssembly().GetTypes())
 			{
 				if (type.IsSubclassOf(typeof(PowerScript)))

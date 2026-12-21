@@ -13,12 +13,6 @@ using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// #161: Adventure Mode's Gardens of Hope 2nd and 3rd tiers (a4dun_garden_of_hope_random_a/_b, waypoints 46 and 47)
-/// have no layout data in the installed game and failed to generate. In several fresh games each tier is built in its
-/// own level area and its waypoint lands there, and the levels chain up both ways: 1st floor, 2nd tier, 3rd tier,
-/// Crystal Arch. The campaign floors keep their own level areas and portals.
-/// </summary>
 internal static class GardensOfHopeChecks
 {
     const int Games = 3;
@@ -59,10 +53,8 @@ internal static class GardensOfHopeChecks
             ok &= built;
             if (!built) continue;
 
-            // Up the gardens and back down: each portal lands beside the way back.
             ok &= Walk(s, g, First, Second, 172) & Walk(s, g, Second, Third, 172) & Walk(s, g, Third, Second, 171) &
                   Walk(s, g, Second, First, 171);
-            // In from the Crystal Arch, beside the 3rd tier's way out: a dungeon stone, back to the Crystal Arch.
             var before = bot.Client.MarkInbox();
             ok &= Walk(s, g, Arch, Third, 171);
             var stone = s.Game.GetWorld(Third).Actors.Values.OfType<DungeonStonePortal>().FirstOrDefault();
@@ -74,7 +66,6 @@ internal static class GardensOfHopeChecks
                 $"{g} {Third}'s dungeon stone{(stone == null ? " (none)" : "")} leads to {Arch} ({(WorldSno)(to?.WorldSNO ?? -1)}/{to?.DestLevelAreaSNO}/{to?.StartingPointActorTag})");
         }
 
-        // The campaign floors the tiers share their scenes with are left as they were.
         using (var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 300, level: 60))
         {
             s.JoinAll(TimeSpan.FromSeconds(90));
@@ -90,8 +81,6 @@ internal static class GardensOfHopeChecks
         return ok;
     }
 
-    /// <summary>Takes the portal of <paramref name="from"/> that leads to <paramref name="to"/>, and lands at the
-    /// starting point tagged <paramref name="tag"/> there.</summary>
     static bool Walk(Session s, string g, WorldSno from, WorldSno to, int tag)
     {
         var player = s.Bot0.Player;

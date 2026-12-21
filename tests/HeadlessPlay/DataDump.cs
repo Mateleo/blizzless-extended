@@ -4,10 +4,6 @@ using DiIiS_NA.GameServer.Core.Types.SNO;
 
 namespace HeadlessPlay;
 
-/// <summary>Lists game-data assets for development: ASSET_GROUP (an SNOGroup name, default Scene; Actor adds the gizmo
-/// group and treasure class, TreasureClass its entries) and
-/// ASSET_MATCH (a case-insensitive regex on the asset name). Worlds also show whether they carry a scene
-/// list or DRLG tiles.</summary>
 public static class DataDump
 {
     public static bool Run(Options o)
@@ -63,7 +59,6 @@ public static class DataDump
         }
         if (Environment.GetEnvironmentVariable("POWERS") is { Length: > 0 } powerMatch)
         {
-            // POWERS=<regex on the name or SNO>: each power's script formulas (index, source text, comment).
             var re = new Regex(powerMatch, RegexOptions.IgnoreCase);
             foreach (var (id, asset) in MPQStorage.Data.Assets[SNOGroup.Power].OrderBy(kv => kv.Key))
             {
@@ -86,7 +81,6 @@ public static class DataDump
         }
         if (Environment.GetEnvironmentVariable("ITEMSETS") == "1")
         {
-            // Every item set, with its pieces: what a set's SNO (ItemTable.SNOSet) stands for.
             foreach (var set in DiIiS_NA.GameServer.GSSystem.ItemsSystem.ItemGenerator.Items.Values
                          .Where(i => i.SNOSet != -1).GroupBy(i => i.SNOSet).OrderBy(g => g.Key))
                 Console.WriteLine($"ITEMSET {set.Key} pieces={set.Count()} {string.Join(" ", set.Select(i => i.Name))}");
@@ -136,8 +130,7 @@ public static class DataDump
         return true;
     }
 
-    /// <summary>ASSET_FULL=1: every field of the parsed file, defaults (0, -1, empty) left out.</summary>
-    static void Dump(string name, object? value, int depth)
+    static void Dump(string name, object value, int depth)
     {
         var pad = new string(' ', depth * 2);
         switch (value)

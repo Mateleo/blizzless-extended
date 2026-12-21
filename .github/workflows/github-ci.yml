@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 
@@ -15,6 +15,45 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  pr-policy:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check target branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          ADDITIONS: ${{ github.event.pull_request.additions }}
+          DELETIONS: ${{ github.event.pull_request.deletions }}
+        run: |
+          {
+            echo "### PR Summary"
+            echo "- Base: \`$BASE_REF\` <- Head: \`$HEAD_REF\`"
+            echo "- Diff: \`$CHANGED_FILES\` file(s), \`+$ADDITIONS\` / \`-$DELETIONS\` lines"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$BASE_REF" == "main" ]]; then
+            allowed_main=false
+            if [[ "$HEAD_REPO" == "$BASE_REPO" ]] && [[ "$HEAD_REF" == "dev" || "$HEAD_REF" == hotfix/* || "$HEAD_REF" == release/* ]]; then
+              allowed_main=true
+            fi
+            if [[ "$allowed_main" != true ]]; then
+              echo "::error::Pull requests must target 'dev' (see CONTRIBUTING.md). Only 'dev' -> 'main' releases or maintainer 'hotfix/*' branches may target 'main'."
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "**Blocked:** Target \`dev\` instead of \`main\`." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          fi
+
+          total_lines=$((ADDITIONS + DELETIONS))
+          if (( CHANGED_FILES > 15 || total_lines > 600 )); then
+            echo "::warning::Large PR ($CHANGED_FILES files, $total_lines changed lines). Consider splitting unrelated changes into focused PRs against dev."
+            echo "- Large PR notice: consider splitting unrelated changes into smaller PRs." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   native:
     strategy:
       fail-fast: false
@@ -30,9 +69,8 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet publish src/DiIiS-NA/Blizzless.csproj -c Release -o publish
 
-  # The checks that need no game data run here; the rest (HeadlessPlay, CombatRegression, CubeRegression)
-  # need a Diablo III install and are only built, so they keep compiling against the server.
   tests:
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,17 +79,15 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - name: Build the test projects
+      - name: Lint, build, regressions, PostgreSQL and REST login
+        run: tools/check.sh ci
+
+      - name: Cross-check generated specifications with TLC 1.8.0
         run: |
-          for t in HeadlessPlay CombatRegression CubeRegression; do
-            dotnet build "tests/$t" -c Release
-          done
-      - name: Campaign trace regressions
-        run: python3 -m unittest discover -s tools/client-harness
-      - name: Logging
-        run: dotnet run --project tests/LoggingRegression -c Release
-      - name: CascLib struct layout
-        run: dotnet run --project tests/CascStructOffsets -c Release
+          export TLA2TOOLS_JAR="$RUNNER_TEMP/tla2tools.jar"
+          curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o "$TLA2TOOLS_JAR"
+          echo "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7  $TLA2TOOLS_JAR" | sha256sum -c -
+          tools/tla-check.sh --tlc-only
 
   docker:
     runs-on: ubuntu-latest

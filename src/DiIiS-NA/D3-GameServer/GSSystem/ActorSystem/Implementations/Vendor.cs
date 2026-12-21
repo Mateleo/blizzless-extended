@@ -13,59 +13,26 @@ using System.Collections.Generic;
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
 	[HandledSNO(
-		//act 1
-		// Miner_InTown + variations
 		ActorSno._a1_uniquevendor_miner_intown,
 		ActorSno._a1_uniquevendor_miner_intown_01,
-		//178401, 178403, 229372, 229373, 229374, 229375, 229376,
-		// Fence_InTown + variations
 		ActorSno._a1_uniquevendor_fence_intown,
 		ActorSno._a1_uniquevendor_fence_intown_01,
-		//178390, 178392, 229367, 229368, 229369, 229370, 229371,
-		// Collector_InTown + variations
 		ActorSno._a1_uniquevendor_collector,
 		ActorSno._a1_uniquevendor_collector_intown_01,
 		ActorSno._a1_uniquevendor_collector_intown_02,
-		//178385, 229362, 229363, 229364, 229365, 229366,
-		//act 2
-		//the Peddler
 		ActorSno._a2_uniquevendor_peddler_intown,
 		ActorSno._a2_uniquevendor_peddler_intown_01,
-		//180784, 180785, 230573, 230574, 230575, 230576, 230577,
-		// Miner_InTown + variations
 		ActorSno._a2_uniquevendor_miner_intown,
 		ActorSno._a2_uniquevendor_miner_intown_01,
-		//180801, 180802, 230476, 230477, 230478, 230479, 230480,
-		// Fence_InTown + variations
 		ActorSno._a2_uniquevendor_fence_intown,
 		ActorSno._a2_uniquevendor_fence_intown_01,
-		//180818, 180819, 230471, 230472, 230473, 230474, 230475,
-		// Collector_InTown + variations
 		ActorSno._a2_uniquevendor_collector_intown,
 		ActorSno._a2_uniquevendor_collector_intown_01,
-		//180808, 180809, 230466, 230467, 230468, 230469, 230470,
-		//act 3
-		// Collector_InTown + variations
-		//230481, 230482, 230483, 230484, 230485, 
-		ActorSno._a3_uniquevendor_collector_intown_01, 
-		//181583, 181584,
-		// Fence_InTown + variations
-		//230486, 230487, 230488, 230489, 230490, 181468, 181585, 181586,
-		// Miner_InTown + variations
-		//230491, 230492, 230493, 230494, 230495, 
-		ActorSno._a3_uniquevendor_miner_intown_01, 
-		//181588, 181590,
-		//act 4
-		// Collector_InTown + variations
+		ActorSno._a3_uniquevendor_collector_intown_01,
+		ActorSno._a3_uniquevendor_miner_intown_01,
 		ActorSno._a4_uniquevendor_collector_intown_01,
-		//230496, 230497, 230498, 230499, 230500, 230501, 230502,
-		// Fence_InTown + variations
 		ActorSno._a4_uniquevendor_fence_intown_01,
-		//230503, 230504, 230505, 230506, 230507, 230508, 230509,
-		// Miner_InTown + variations
 		ActorSno._a4_uniquevendor_miner_intown_01,
-		//230510, 230511, 230512, 230513, 230514, 230515, 230516,
-		//act 5
 		ActorSno._x1_a5_uniquevendor_collector,
 		ActorSno._x1_a5_uniquevendor_fence,
 		ActorSno._x1_a5_uniquevendor_miner,
@@ -89,7 +56,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			PopulateItems();
 		}
 
-		private static readonly List<ActorSno> _peddlers = new List<ActorSno> 
+		private static readonly List<ActorSno> _peddlers = new List<ActorSno>
 		{
 			ActorSno._a2_uniquevendor_peddler_intown,
 			ActorSno._a2_uniquevendor_peddler_intown_01
@@ -165,11 +132,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
 			base.OnTargeted(player, message);
-			//player.RefreshReveal();
 			OpenShop(player);
 		}
 
-		/// <summary>Shows the shop's stock and opens its window (clicking the vendor, or its shop button in the NPC menu).</summary>
 		public void OpenShop(Player player)
 		{
 			_vendorGrid.Reveal(player);
@@ -178,6 +143,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public virtual void OnRequestBuyItem(Player player, uint itemId)
 		{
+			if (World != null && World.EncounterLocks.IsLocked((int)SNO))
+				return;
 			bool buyback = false;
 			long currentGold = player.Inventory.GetGoldAmount();
 			Item item = _vendorGrid.GetItemByDynId(player, itemId);
@@ -194,14 +161,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				return;
 			}
 
-			// buying back costs what the item sold for, as the buyback tab shows
 			int cost = buyback ? item.SellValue()
 				: item.BuyValue() * Math.Max(1, item.Attributes[GameAttributes.ItemStackQuantityLo]);
-			//Check gold here
 			if (currentGold < cost)
 				return;
 
-			//Remove the gold
 			player.Inventory.RemoveGoldAmount(cost);
 			item.Unreveal(player);
 			player.Inventory.BuyItem(this, item, buyback);
@@ -312,6 +276,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public virtual void OnRequestSellItem(Player player, int itemId)
 		{
+			if (World != null && World.EncounterLocks.IsLocked((int)SNO))
+				return;
 			player.Inventory.SellItem(this, itemId);
 		}
 
@@ -363,32 +329,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 						switch (SNO)
 						{
-							//A1
-							//Miner
 							case ActorSno._a1_uniquevendor_miner_intown:
 							case ActorSno._a1_uniquevendor_miner_intown_01:
 								convId = 210879; break;
-							
-							//A2
-							//Miner
+
 							case ActorSno._a2_uniquevendor_miner_intown:
 							case ActorSno._a2_uniquevendor_miner_intown_01:
 								convId = 211399; break;
 
-							//A3
-							//Miner
-							//case 230491: case 230492: case 230493: case 230494: case 230495:
-							//	convId = 211432; break;
 							case ActorSno._a3_uniquevendor_miner_intown_01:
 								convId = 211267; break;
 
-							//A4
-							//Miner
 							case ActorSno._a4_uniquevendor_miner_intown_01:
 								convId = 211447; break;
 
-							//A5 
-							//Miner
 							case ActorSno._x1_a5_uniquevendor_miner:
 							case ActorSno._x1_a5_uniquevendor_warehouseminer:
 								convId = 309840; break;

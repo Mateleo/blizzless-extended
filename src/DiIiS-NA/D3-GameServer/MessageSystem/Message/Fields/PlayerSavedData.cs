@@ -8,7 +8,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class PlayerSavedData
     {
-        // MaxLength = 6
         public HotbarButtonData[] HotBarButtons;
         public byte SkillSlotEverAssigned;
         public HotbarButtonData HotBarButton;
@@ -17,10 +16,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
         public HirelingSavedData HirelingData;
         public int TimeLastLevel;
         public LearnedLore LearnedLore;
-        // MaxLength = 6
         public ActiveSkillSavedData[] ActiveSkills;
-        // MaxLength = 4
-        public int /* sno */[] snoTraits;
+        public int [] snoTraits;
         public int[] GBIDLegendaryPowers;
         public SavePointData SavePointData;
         public int EventFlags;
@@ -49,9 +46,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
                 ActiveSkills[i] = new ActiveSkillSavedData();
                 ActiveSkills[i].Parse(buffer);
             }
-            snoTraits = new int /* sno */[4];
+            snoTraits = new int [4];
             for (int i = 0; i < snoTraits.Length; i++) snoTraits[i] = buffer.ReadInt(32);
-            GBIDLegendaryPowers = new int /* gbid */[4];
+            GBIDLegendaryPowers = new int [4];
             for (int i = 0; i < GBIDLegendaryPowers.Length; i++) GBIDLegendaryPowers[i] = buffer.ReadInt(32);
             SavePointData = new SavePointData();
             SavePointData.Parse(buffer);
@@ -142,7 +139,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

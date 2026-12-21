@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
     public class EnchantAffixMessage : GameMessage
     {
         public int Field0;
-        public int /* gbid */ GBIDAffixToReroll;
+        public int  GBIDAffixToReroll;
 
         public override void Parse(GameBitBuffer buffer)
         {

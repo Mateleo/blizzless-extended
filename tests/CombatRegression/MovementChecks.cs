@@ -26,8 +26,6 @@ static class MovementChecks
 
         check("a get-hit pause during a step does not leave the monster at the step's start", () =>
         {
-            // The recorded fight: the client walked a full 19.5 yard step while the server still had the monster
-            // where the step began, so Arcane Torrent landed 19.5 yards behind it.
             var (game, monster) = Fixture(new Vector3D(395.2f, 2010.1f, 0), 0.65f);
             var step = new WalkStep(monster, new Vector3D(398.4f, 2028.8f, 0));
             monster.WalkSpeed = 0f;
@@ -42,7 +40,7 @@ static class MovementChecks
             var step = new WalkStep(monster, new Vector3D(0, 19.5f, 0));
             SetTick(game, 6);
             step.Follow();
-            monster.Position = new Vector3D(-10, 0, 0); // knocked back
+            monster.Position = new Vector3D(-10, 0, 0);
             SetTick(game, 12);
             step.Follow();
             step.Finish();

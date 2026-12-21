@@ -20,7 +20,7 @@ namespace DiIiS_NA.LoginServer
 		public void Run()
 		{
 			ScheduledEvents.Add(new SpawnDensityRegen());
-			
+
 			while (true)
 			{
 				System.Threading.Thread.Sleep(1000);
@@ -44,7 +44,6 @@ namespace DiIiS_NA.LoginServer
 							}
 							catch
 							{
-								//this.TasksToRemove.Add(task);
 							}
 						}
 					}

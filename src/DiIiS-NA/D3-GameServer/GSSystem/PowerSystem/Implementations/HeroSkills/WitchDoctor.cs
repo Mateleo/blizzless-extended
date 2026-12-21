@@ -45,7 +45,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			fetish.PlayActionAnimation(AnimationSno.fetish_idle_01);
 		}
 	}
-	//Complete
 	#region PoisonDart
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.PoisonDart)]
 	public class WitchDoctorPoisonDart : Skill
@@ -75,7 +74,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				proj.Position.Z += 3f;
 				proj.OnCollision = (hit) =>
 				{
-					// TODO: fix positioning of hit actors. possibly increase model scale? 
 					SpawnEffect(
 						RuneSelect(
 							ActorSno._witchdoctor_poisondart_poison_impact,
@@ -100,7 +98,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				};
 				proj.Launch(TargetPosition, 1f);
 
-				if (this.ShouldSpawnFetishSycophant()) //FetishSycophants (wd)
+				if (this.ShouldSpawnFetishSycophant())
 				{
 					var fetish = new FetishMelee(World, this, 0);
 					fetish.MakeFetishSpawn();
@@ -113,7 +111,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region PlagueOfToads
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.PlagueOfToads)]
 	public class WitchDoctorPlagueOfToads : PowerScript
@@ -123,7 +120,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if (this.ShouldSpawnFetishSycophant()) //FetishSycophants (wd)
+			if (this.ShouldSpawnFetishSycophant())
 			{
 				var fetish = new FetishMelee(World, this, 0);
 				fetish.MakeFetishSpawn();
@@ -134,24 +131,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			if (Rune_C > 0)
 			{
-				// NOTE: not normal plague of toads right now but Obsidian runed "Toad of Hugeness"
 				Vector3D userCastPosition = new Vector3D(User.Position);
 				Vector3D inFrontOfUser = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, 7f);
 				var bigtoad = SpawnEffect(ActorSno._gianttoad, inFrontOfUser, TargetPosition, WaitInfinite());
 
-				// HACK: holy hell there is alot of hardcoded animation timings here
-
-				bigtoad.PlayActionAnimation(AnimationSno.gianttoad_spawn); // spawn ani
+				bigtoad.PlayActionAnimation(AnimationSno.gianttoad_spawn);
 				yield return WaitSeconds(1f);
 
-				bigtoad.PlayActionAnimation(AnimationSno.gianttoad_attack_01); // attack ani
+				bigtoad.PlayActionAnimation(AnimationSno.gianttoad_attack_01);
 				TickTimer waitAttackEnd = WaitSeconds(1.5f);
-				yield return WaitSeconds(0.3f); // wait for attack ani to play a bit
+				yield return WaitSeconds(0.3f);
 
 				var tongueEnd = SpawnProxy(TargetPosition, WaitInfinite());
 				bigtoad.AddRopeEffect(107892, tongueEnd);
 
-				yield return WaitSeconds(0.3f); // have tongue hang there for a bit
+				yield return WaitSeconds(0.3f);
 
 				var tongueMover = new KnockbackBuff(-0.01f, 3f, -0.1f);
 				World.BuffManager.AddBuff(bigtoad, tongueEnd, tongueMover);
@@ -168,7 +162,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (!waitAttackEnd.TimedOut)
 						yield return waitAttackEnd;
 
-					bigtoad.PlayActionAnimation(AnimationSno.gianttoad_idle_digest); // disgest ani, 5 seconds
+					bigtoad.PlayActionAnimation(AnimationSno.gianttoad_idle_digest);
 					for (int n = 0; n < 5 && ValidTarget(); ++n)
 					{
 						WeaponDamage(Target, 0.039f, DamageType.Poison);
@@ -179,14 +173,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						_SetHiddenAttribute(Target, false);
 
-						bigtoad.PlayActionAnimation(AnimationSno.gianttoad_regurgitate); // regurgitate ani
+						bigtoad.PlayActionAnimation(AnimationSno.gianttoad_regurgitate);
 						this.World.BuffManager.AddBuff(bigtoad, Target, new Implementations.KnockbackBuff(36f));
-						Target.PlayEffectGroup(18281); // actual regurgitate efg isn't working so use generic acid effect
+						Target.PlayEffectGroup(18281);
 						yield return WaitSeconds(0.9f);
 					}
 				}
 
-				bigtoad.PlayActionAnimation(AnimationSno.gianttoad_despawn); // despawn ani
+				bigtoad.PlayActionAnimation(AnimationSno.gianttoad_despawn);
 				yield return WaitSeconds(0.7f);
 				bigtoad.Destroy();
 			}
@@ -220,7 +214,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					projectile.Timeout = timeout;
 					projectile.OnCollision = (hit) =>
 					{
-						if (projectile.CollidedActors.Count == 1) // a toad bursts on the first enemy it meets
+						if (projectile.CollidedActors.Count == 1)
 						{
 							projectile.PlayEffect(Effect.GorePoison);
 							WeaponDamage(hit, Rune_A > 0 ? ScriptFormula(17) : ScriptFormula(0), Rune_A > 0 ? DamageType.Fire : DamageType.Poison);
@@ -238,23 +232,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						if (frogs[i] == null) continue;
 						var target = PowerMath.GenerateSpreadPositions(frogs[i].Position, PowerMath.TranslateDirection2D(User.Position, TargetPosition, frogs[i].Position, 10f), 30f, 3).PickRandom();
-						//frogs[i].LaunchArc(new Vector3D(RandomDirection(frogs[i].Position, 5f, 10f)), 3f, -0.03f);
 						frogs[i].LaunchArc(target, 3f, -0.03f);
 					}
 
 					yield return frogs[0].ArrivalTime;
 				}
-				//projectile.LaunchArc(inFrontOfminiToads, 3f, -0.03f);
-				//projectile.OnCollision = (hit) =>
-				//{
-				//destroying it while in Launcharc causes an exception.
-				//projectile.Destroy();
-				//};
-				//projectile.OnArrival = () => { };
-				//yield return WaitSeconds(1.2f);
-				//projectile.LaunchArc(new Vector3D(RandomDirection(projectile.Position, 4f, 7f)), 3f, -0.03f);
-				//projectile.OnArrival = () => { };
-				//yield return WaitSeconds(1.2f);
 			}
 
 			yield break;
@@ -291,7 +273,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region GraspOfTheDead
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.Support.GraspOfTheDead)]
 	public class GraspOfTheDead : Skill
@@ -299,7 +280,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override IEnumerable<TickTimer> Main()
 		{
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
-			//UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 			UsePrimaryResource(150);
 
 			if (Rune_B > 0)
@@ -325,7 +305,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						ActorSno._witchdoctor_graspofthedead_obsidianrune_proxyactor,
 						ActorSno._witchdoctor_graspofthedead_goldenrune_proxyactor,
 						ActorSno._witchdoctor_graspofthedead_alabasterrune_proxyactor
-					), 
+					),
 					TargetPosition,
 					0,
 					WaitSeconds(ScriptFormula(8))
@@ -368,7 +348,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						if (Rand.NextDouble() < ScriptFormula(21))
 						{
-							//produce a health globe or summon a dog
 							if (FastRandom.Instance.NextDouble() > 0.5)
 								Target.World.SpawnHealthGlobe(Target, this.plr, Target.Position);
 							else
@@ -413,22 +392,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//TODO:checking for all Haunts in a 90f radius. needs checking
-	//TODO:also needs to check if monster already has haunt, to look for a new target or overwrite the existing one.
-	//TODO: Something very buggy with complexEffect... very very buggy. (ex. cast spell, click-hold mouse move around)
 	#region Haunt
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.SpiritRealm.Haunt)]
 	public class Haunt : Skill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			//Need to check for all Haunt Buffs in this radius.
-			//Max simultaneous haunts = 3 ScriptFormula(8)
-			//Max Haunt Check Radius(ScriptFormula(9)) -> 90f
 
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if ((User as Player).SkillSet.HasPassive(208565)) //RushOfEssence (WD)
+			if ((User as Player).SkillSet.HasPassive(208565))
 				(User as Player).RestoreMana(100f, 10);
 
 			if (Rune_B > 0)
@@ -448,7 +421,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (Target != null)
 				{
-					//User.AddComplexEffect(19257, Target);
 					AddBuff(Target, new Haunt1());
 				}
 			}
@@ -469,12 +441,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (payload.Target == Target && payload is DeathPayload)
 				{
-					//Need to check if monster already has a haunt on them, if it does -> check next monster.
 					var target = GetEnemiesInRadius(payload.Context.Target.Position, ScriptFormula(10))
 						.GetClosestTo(payload.Context.Target.Position);
 					if (target != null)
 					{
-						//Target.AddComplexEffect(RuneSelect(19257, 111257, 111370, 113742, 111461, 111564), target);
 						AddBuff(target, new Haunt1());
 					}
 					else
@@ -512,16 +482,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						if (Rune_A > 0)
 						{
-							//45% of damage healed back to user
 							float healMe = ScriptFormula(2) * hit.TotalDamage;
 							if (User is Player)
 								(User as Player).AddHP(healMe);
-							//User.Attributes[GameAttribute.Hitpoints_Granted] = healMe;
-							//User.Attributes.BroadcastChangedIfRevealed();
 						}
 						if (Rune_C > 0)
 						{
-							//DebuffSlowed Target 
 							AddBuff(Target, new DebuffSlowed(ScriptFormula(5), WaitSeconds(ScriptFormula(1))));
 						}
 					};
@@ -534,7 +500,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				base.Remove();
 			}
 		}
-		//Rune_B
 		[ImplementsPowerBuff(2)]
 		class HauntLinger : PowerBuff
 		{
@@ -546,7 +511,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				Timeout = WaitSeconds(ScriptFormula(4));
 			}
 
-			//Search 
 			public override bool Update()
 			{
 				if (base.Update())
@@ -554,11 +518,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (_damageTimer == null || _damageTimer.TimedOut)
 				{
 					_damageTimer = WaitSeconds(_damageRate);
-					//When this finds a target, it needs to destroy the spawnactor[Lingerer]
 					if (GetEnemiesInRadius(Target.Position, ScriptFormula(10)).Actors.Count > 0)
 					{
 						var target = GetEnemiesInRadius(Target.Position, ScriptFormula(10)).GetClosestTo(Target.Position);
-						//Target.AddComplexEffect(19257, target);
 						AddBuff(target, new Haunt1());
 					}
 
@@ -573,7 +535,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region ZombieCharger
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.ZombieCharger)]
 	public class WitchDoctorZombieCharger : Skill
@@ -591,7 +552,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				ActorSno._witchdoctor_zombiecharger_projectile_alabasterrune
 			);
 
-			if (this.ShouldSpawnFetishSycophant()) //FetishSycophants (wd)
+			if (this.ShouldSpawnFetishSycophant())
 			{
 				var fetish = new FetishMelee(World, this, 0);
 				fetish.MakeFetishSpawn();
@@ -662,17 +623,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					attack.Apply();
 					attack.OnDeath = DeathPayload =>
 					{
-						//Vector3D inFrontOfUser2 = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, 22f);
-						//var proj2 = new Projectile(this, RuneSelect(74056, 105501, 105543, 105463, 105969, 105812), inFrontOfUser2);
 						maxZombies--;
 						if (maxZombies > 0)
 							proj.Launch(PowerMath.TranslateDirection2D(User.Position, TargetPosition, proj.Position, ScriptFormula(13)), ScriptFormula(14));
-						//zombie new distance (SF(13))
-						//zombie speed (SF(14))
-						//New zombie search range (SF(15))
-						//max new zombie per projectile (SF24)
-						//damage scalar -> SF31
-						//damage reduction per zombie -> SF30
 					};
 				};
 			}
@@ -726,7 +679,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Horrify
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.SpiritRealm.Horrify)]
 	public class Horrify : Skill
@@ -740,7 +692,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if ((User as Player).SkillSet.HasPassive(208565)) //RushOfEssence (WD)
+			if ((User as Player).SkillSet.HasPassive(208565))
 				(User as Player).RestoreMana(100f, 10);
 
 			AddBuff(User, new CastEffect());
@@ -765,7 +717,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(0)]
 		class CastEffect : PowerBuff
 		{
-			//switch.efg
 			public override void Init()
 			{
 				Timeout = WaitSeconds(1f);
@@ -774,7 +725,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(1)]
 		class SprintBuff : PowerBuff
 		{
-			//spring.etf alabaster
 			public override void Init()
 			{
 				Timeout = WaitSeconds(ScriptFormula(10));
@@ -798,7 +748,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(2)]
 		class CrimsonBuff : PowerBuff
 		{
-			//crimson buff
 			public override void Init()
 			{
 				Timeout = WaitSeconds(ScriptFormula(12));
@@ -822,7 +771,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Firebats
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.Firebats)]
 	public class Firebats : ChanneledSkill
@@ -851,9 +799,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		public override IEnumerable<TickTimer> Main()
 		{
-			UsePrimaryResource(ScriptFormula(0) * 0.25f); //resourceCostReduction
+			UsePrimaryResource(ScriptFormula(0) * 0.25f);
 
-			if (this.ShouldSpawnFetishSycophant()) //FetishSycophants (wd)
+			if (this.ShouldSpawnFetishSycophant())
 			{
 				var fetish = new FetishMelee(World, this, 0);
 				fetish.MakeFetishSpawn();
@@ -864,9 +812,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			if (Rune_A > 0)
 			{
-				//Projectile Giant Bat Actors
 				var proj = new Projectile(this, ActorSno._wd_firebatsrune_giant_batprojectile, User.Position);
-				proj.Position.Z += 5f;  // unknown if this is needed
+				proj.Position.Z += 5f;
 				proj.OnCollision = (hit) =>
 				{
 					SpawnEffect(ActorSno._wd_firebatsrune_giant_explosion, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z));
@@ -980,7 +927,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						attack.AddWeaponDamage(ScriptFormula(1), DamageType.Fire);
 						attack.OnHit = HitPayload =>
 						{
-							//Rune_D -> Healing
 						};
 						attack.Apply();
 					}
@@ -991,7 +937,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Firebomb
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.Firebomb)]
 	public class Firebomb : Skill
@@ -1000,7 +945,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if (this.ShouldSpawnFetishSycophant()) //FetishSycophants (wd)
+			if (this.ShouldSpawnFetishSycophant())
 			{
 				var fetish = new FetishMelee(World, this, 0);
 				fetish.MakeFetishSpawn();
@@ -1056,7 +1001,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				FireColumn.Timeout = WaitSeconds(ScriptFormula(14));
 				FireColumn.Scale = 2f;
 				FireColumn.Spawn();
-				FireColumn.UpdateDelay = 0.33f; // attack every half-second
+				FireColumn.UpdateDelay = 0.33f;
 				FireColumn.OnUpdate = () =>
 				{
 					var targets = GetEnemiesInRadius(FireColumn.Position, ScriptFormula(26));
@@ -1064,7 +1009,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						targets.SortByDistanceFrom(FireColumn.Position);
 						var proj = new Projectile(this, ActorSno._wd_fireball_head_projectile, FireColumn.Position);
-						proj.Position.Z += 5f;  // unknown if this is needed
+						proj.Position.Z += 5f;
 						proj.OnCollision = (hit) =>
 						{
 							WeaponDamage(hit, ScriptFormula(13), DamageType.Fire);
@@ -1126,7 +1071,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region SpiritWalk
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.SpiritRealm.SpiritWalk)]
 	public class SpiritWalk : Skill
@@ -1139,16 +1083,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if ((User as Player).SkillSet.HasPassive(208565)) //RushOfEssence (WD)
+			if ((User as Player).SkillSet.HasPassive(208565))
 				(User as Player).RestoreMana(100f, 10);
 
-			//Newest Patch adds Run Speed Increase = SF(16) "0.50"
 			Vector3D DecoySpot = new Vector3D(User.Position);
 			Actor blast = SpawnProxy(DecoySpot);
 
-			//SpawnEffect(106584, DecoySpot, 0, WaitSeconds(ScriptFormula(0))); //Male
-			SpawnEffect(ActorSno._witchdoctor_spiritwalk_dummy_female, DecoySpot, 0, WaitSeconds(ScriptFormula(0))); //Female
-
+			SpawnEffect(ActorSno._witchdoctor_spiritwalk_dummy_female, DecoySpot, 0, WaitSeconds(ScriptFormula(0)));
 
 			AddBuff(User, new SpiritWalkBuff());
 
@@ -1172,7 +1113,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			float regenBonus = 0f;
 
-			//Look_override ghostly appearance
 			public override void Init()
 			{
 				Timeout = WaitSeconds(ScriptFormula(0));
@@ -1181,12 +1121,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (!base.Apply())
 					return false;
-				User.Attributes[GameAttributes.Has_Look_Override] = true;//unchecked((int)0xF2F224EA);
+				User.Attributes[GameAttributes.Has_Look_Override] = true;
 				User.Attributes[GameAttributes.Walk_Passability_Power_SNO] = 106237;
 				User.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += 0.2f;
-				//User.Attributes[GameAttribute.Stealthed] = true;
-				//User.Attributes[GameAttribute.Untargetable] = true;
-				//User.Attributes[GameAttribute.UntargetableByPets] = true;
 				if (Rune_D > 0)
 				{
 					regenBonus = ScriptFormula(9) * User.Attributes[GameAttributes.Resource_Max_Total, 0];
@@ -1210,15 +1147,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 				if (Rune_E > 0)
 				{
-					//is this attribute by percent on its own? "Gain 16% of your maximum Life every second"
 					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] -= regenBonus;
 				}
 				User.Attributes[GameAttributes.Has_Look_Override] = false;
 				User.Attributes[GameAttributes.Walk_Passability_Power_SNO] = -1;
 				if (User is Player altarHero) AltarOfRites.RestorePassability(altarHero);
-				//User.Attributes[GameAttribute.Stealthed] = false;
-				//User.Attributes[GameAttribute.Untargetable] = false;
-				//User.Attributes[GameAttribute.UntargetableByPets] = false;
 				User.Attributes.BroadcastChangedIfRevealed();
 			}
 
@@ -1241,17 +1174,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				return false;
 			}
 		}
-		/*[ImplementsPowerBuff(1)]
-		class DecoyLookBuff : PowerBuff
-		{
-			//Brain or something?
-			//Breakable shield HP? idk..
-			//Dummy Health -> Script(11) * MaxHP -> once this  
-			public override void Init()
-			{
-				Timeout = WaitSeconds(ScriptFormula(0));
-			}
-		}*/
 		[ImplementsPowerBuff(2)]
 		class SpiritWalkDamage : PowerBuff
 		{
@@ -1281,7 +1203,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Seems alright.. just needs tweaking, check on the teleportation of the character occassionally when casting.
 	#region SoulHarvest
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.SpiritRealm.SoulHarvest)]
 	public class SoulHarvest : Skill
@@ -1294,7 +1215,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if ((User as Player).SkillSet.HasPassive(208565)) //RushOfEssence (WD)
+			if ((User as Player).SkillSet.HasPassive(208565))
 				(User as Player).RestoreMana(100f, 10);
 
 			User.PlayEffectGroup(19275);
@@ -1302,8 +1223,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			foreach (Actor enemy in GetEnemiesInRadius(User.Position, ScriptFormula(3), 5).Actors)
 			{
 				enemy.PlayEffectGroup(1164);
-				//WeaponDamage(enemy, 30f, DamageType.Physical);
-				//enemy.AddComplexEffect(19277, User);
 				if (Rune_E > 0)
 				{
 					WeaponDamage(enemy, ScriptFormula(0), DamageType.Physical);
@@ -1380,17 +1299,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region LocustSwarm
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.LocustSwarm)]
 	public class LocustSwarm : Skill
 	{
-		//Summon a plague of locusts to assault enemies, dealing [25 * {Script Formula 18} * 100]% weapon damage per second as Poison for 3 seconds. The locusts will jump to additional nearby targets.
 		public override IEnumerable<TickTimer> Main()
 		{
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if (this.ShouldSpawnFetishSycophant()) //FetishSycophants (wd)
+			if (this.ShouldSpawnFetishSycophant())
 			{
 				var fetish = new FetishMelee(World, this, 0);
 				fetish.MakeFetishSpawn();
@@ -1399,13 +1316,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				fetish.MakeFetishLive();
 			}
 
-			//cast, spread to those in radius, from there jump to other mobs in area within (__?__)
-			//does not always focus the correct way.
 			User.PlayEffectGroup(106765);
 
-			//just a little wait for the animation
 			yield return WaitSeconds(0.5f);
-
 
 			foreach (Actor LocustTarget in GetEnemiesInArcDirection(User.Position, TargetPosition, ScriptFormula(14), 30f).Actors)
 			{
@@ -1452,14 +1365,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (_jumpTimer == null || _jumpTimer.TimedOut)
 					{
 						_jumpTimer = WaitSeconds(_jumpRate);
-						//swarm jump radius
 						var newTargets = GetEnemiesInRadius(Target.Position, ScriptFormula(2)).Actors.OrderBy(actor => PowerMath.Distance2D(actor.Position, Target.Position)).Take(Rune_B > 0 ? 2 : 1);
 						foreach (var target in newTargets)
 						{
-							//Target.AddComplexEffect(106839, target);
 							AddBuff(User, target, new LocustSwarmer(WaitSeconds(ScriptFormula(1))));
 						}
-						_jumpRate *= 0.9f; //delta = Swarm Jump Time Delta
+						_jumpRate *= 0.9f;
 					}
 				}
 
@@ -1473,7 +1384,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					swarm.Timeout = WaitSeconds(ScriptFormula(11));
 					swarm.Scale = 1f;
 					swarm.Spawn();
-					swarm.UpdateDelay = 1f; // attack every second
+					swarm.UpdateDelay = 1f;
 					swarm.OnUpdate = () =>
 					{
 						WeaponDamage(GetEnemiesInRadius(swarm.Position, 5f), ScriptFormula(12), DamageType.Poison);
@@ -1504,7 +1415,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					attack.AddWeaponDamage(ScriptFormula(1), DamageType.Fire);
 					attack.Apply();
 
-
 				}
 				return false;
 			}
@@ -1512,7 +1422,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region SpiritBarrage
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.SpiritRealm.SpiritBarrage)]
 	public class SpiritBarrage : Skill
@@ -1522,7 +1431,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if ((User as Player).SkillSet.HasPassive(208565)) //RushOfEssence (WD)
+			if ((User as Player).SkillSet.HasPassive(208565))
 				(User as Player).RestoreMana(100f, 10);
 
 			if (Rune_E > 0)
@@ -1531,7 +1440,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 			else if (Rune_C > 0)
 			{
-				//this doesnt work.
 				TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, Math.Min(PowerMath.Distance2D(User.Position, TargetPosition), 35f));
 				var AOE_Ghost = SpawnEffect(ActorSno._wd_spiritbarragerune_aoe_ghostmodel, TargetPosition, 0, WaitSeconds(ScriptFormula(11)));
 				AOE_Ghost.PlayEffectGroup(186804);
@@ -1565,7 +1473,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (hit != null)
 					{
 						User.PlayEffectGroup(175350, hit);
-						//yield return WaitSeconds(ScriptFormula(2));
 						hit.PlayEffectGroup(175403);
 						AttackPayload attack = new AttackPayload(this);
 						attack.SetSingleTarget(hit);
@@ -1599,7 +1506,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 								if (hit != null)
 								{
 									User.PlayEffectGroup(175350, hit);
-									//yield return WaitSeconds(ScriptFormula(2));
 									hit.PlayEffectGroup(175403);
 									AttackPayload attack = new AttackPayload(this);
 									attack.SetSingleTarget(hit);
@@ -1636,9 +1542,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					var Target = GetEnemiesInRadius(User.Position, ScriptFormula(19)).GetClosestTo(User.Position);
 					if (Target != null)
 					{
-						//needs to turn to shoot at enemies.
 						User.PlayEffectGroup(181866, Target);
-						User.Position.Z += 10f; // this doesnt change the projectile position.
+						User.Position.Z += 10f;
 						WaitSeconds(ScriptFormula(2));
 						Target.PlayEffectGroup(181944);
 
@@ -1652,18 +1557,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region AcidCloud
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.AcidCloud)]
 	public class AcidCloud : Skill
 	{
-		//TODO: Max Pools = 3;
-		//Rune_B Splash Delay?
 		public override IEnumerable<TickTimer> Main()
 		{
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if (this.ShouldSpawnFetishSycophant()) //FetishSycophants (wd)
+			if (this.ShouldSpawnFetishSycophant())
 			{
 				var fetish = new FetishMelee(World, this, 0);
 				fetish.MakeFetishSpawn();
@@ -1685,9 +1587,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				WeaponDamage(GetEnemiesInRadius(TargetPosition, ScriptFormula(1)), ScriptFormula(2), DamageType.Poison);
 			}
 
-			//slime -> 121595.ACR
-			//this is a pet and theyre are a max of 3 allowed.
-			//spawn slime that wanders in a certain area
 			var AcidPools = SpawnEffect(Rune_C > 0 ? ActorSno._wd_acidcloudrune_slime : ActorSno._wizard_acidcloud_pools, TargetPosition, 0, WaitSeconds(ScriptFormula(5)));
 			AcidPools.UpdateDelay = ScriptFormula(7);
 			AcidPools.OnUpdate = () =>
@@ -1699,7 +1598,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						AddBuff(enemy, new Disease_Debuff());
 					}
 				}
-				//WeaponDamage(GetEnemiesInRadius(acid.Position, ScriptFormula(4)), ScriptFormula(8), DamageType.Poison);
 			};
 
 			yield break;
@@ -1707,7 +1605,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(2)]
 		class Disease_Debuff : PowerBuff
 		{
-			float _damageRate = 0.25f; //this needs to be ScriptFormula(7) = buff tickrate
+			float _damageRate = 0.25f;
 			TickTimer _damageTimer = null;
 
 			public override void Init()
@@ -1731,7 +1629,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//TODO: confusion ID for monsters, Runes_C,E(dogs), check equations.
 	#region MassConfusion
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.SpiritRealm.MassConfusion)]
 	public class MassConfusion : Skill
@@ -1741,22 +1638,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if ((User as Player).SkillSet.HasPassive(208565)) //RushOfEssence (WD)
+			if ((User as Player).SkillSet.HasPassive(208565))
 				(User as Player).RestoreMana(100f, 10);
 
-			//Target.PlayEffectGroup(184540);
 			TargetList Half = GetEnemiesInRadius(TargetPosition, ScriptFormula(1));
 			foreach (Actor enemy in GetEnemiesInRadius(TargetPosition, ScriptFormula(1), ((int)Half.Actors.Count / 2)).Actors)
 			{
 				AddBuff(enemy, new Confusion_Debuff());
 			}
-			//WeaponDamage(GetEnemiesInRadius(TargetPosition, ScriptFormula(1)), ScriptFormula(3), DamageType.Physical);
 
 			if (Rune_B > 0)
 			{
 				foreach (Actor enemy in GetEnemiesInRadius(TargetPosition, ScriptFormula(1), (int)ScriptFormula(4)).Actors)
 				{
-					//if it doesnt have confusion, it gets stunned.
 					if (!AddBuff(enemy, new Confusion_Debuff()))
 					{
 						AddBuff(enemy, new DebuffStunned(WaitSeconds(ScriptFormula(6))));
@@ -1765,10 +1659,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 			if (Rune_C > 0)
 			{
-				// FIXME: recheck actor sno
-				//could not find the correct Projectile actor for this.
 				var proj = new Projectile(this, ActorSno.__NONE, User.Position);
-				proj.Position.Z += 5f;  // unknown if this is needed
+				proj.Position.Z += 5f;
 				proj.OnUpdate = () =>
 				{
 					foreach (Actor enemy in GetEnemiesInRadius(proj.Position, ScriptFormula(10)).Actors)
@@ -1829,7 +1721,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region BigBadVoodoo
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.Support.BigBadVoodoo)]
 	public class BigBadVoodoo : Skill
@@ -1969,18 +1860,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region WallOfZombies
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.WallOfZombies)]
 	public class WallOfZombies : Skill
 	{
-		//TODO:Unknown how to do the width of the Wall of Zombies..
 		public override IEnumerable<TickTimer> Main()
 		{
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
-			if (this.ShouldSpawnFetishSycophant()) //FetishSycophants (wd)
+			if (this.ShouldSpawnFetishSycophant())
 			{
 				var fetish = new FetishMelee(World, this, 0);
 				fetish.MakeFetishSpawn();
@@ -2000,7 +1889,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						proj.Destroy();
 						WeaponDamage(hit, ScriptFormula(4), DamageType.Physical);
-						// FIXME: check and find correct actor sno
 						SpawnEffect(ActorSno._x1_witchdoctor_wallofzombies_circlewall, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z));
 					};
 					proj.Launch(projDestinations[i], 0.2f);
@@ -2008,11 +1896,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			}
 			else if (Rune_B > 0)
 			{
-				//this needs to have double the width, 
-				//at the moment this only shows the double length when pointing spell to the right.
 
 				float castAngle = MovementHelpers.GetFacingAngle(User.Position, TargetPosition);
-				//Vector3D[] spawnPoints = PowerMath.GenerateSpreadPositions(User.Position, TargetPosition, (float)Math.Atan(5f / PowerMath.Distance2D(User.Position, TargetPosition)), 2);
 				Vector3D[] spawnPoints = PowerMath.GenerateSpreadPositions(TargetPosition, PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, 10f), 180, 2);
 
 				for (int i = 0; i < spawnPoints.Length; ++i)
@@ -2062,7 +1947,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						WeaponDamage(enemies, ScriptFormula(14), DamageType.Physical);
 						if (Rune_D > 0)
 						{
-							//slow movement of enemies
 							foreach (var enemy in enemies.Actors)
 								AddBuff(enemy, new DebuffSlowed(ScriptFormula(17), WaitSeconds(ScriptFormula(18))));
 						}
@@ -2076,7 +1960,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						{
 							var Creeper = new WallCreeper(World, this, i);
 							Creeper.Brain.DeActivate();
-							Creeper.Position = RandomDirection(Wall.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+							Creeper.Position = RandomDirection(Wall.Position, 3f, 8f);
 							Creeper.Attributes[GameAttributes.Untargetable] = true;
 							Creeper.EnterWorld(Creeper.Position);
 							Creepers.Add(Creeper);
@@ -2096,7 +1980,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region FetishArmy
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.Support.FetishArmy)]
 	public class FetishArmy : Skill
@@ -2150,7 +2033,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region Sacrifice
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.Support.Sacrifice)]
 	public class Sacrifice : Skill
@@ -2252,7 +2134,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Pet Class
 	#region Gargantuan
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.Support.Gargantuan)]
 	public class Gargantuan : Skill
@@ -2262,7 +2143,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			var garg = new GargantuanMinion(World, this, 0);
 			garg.Brain.DeActivate();
-			garg.Position = RandomDirection(User.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+			garg.Position = RandomDirection(User.Position, 3f, 8f);
 			garg.Attributes[GameAttributes.Untargetable] = true;
 			garg.EnterWorld(garg.Position);
 			garg.PlayActionAnimation(AnimationSno.gargantuan_summon);
@@ -2271,7 +2152,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			(garg as Minion).Brain.Activate();
 			garg.Attributes[GameAttributes.Untargetable] = false;
 			garg.Attributes.BroadcastChangedIfRevealed();
-			garg.PlayActionAnimation(AnimationSno.gargantuan_idle_01); //Not sure why this is required, but after the summon is done, it'll just be frozen otherwise.
+			garg.PlayActionAnimation(AnimationSno.gargantuan_idle_01);
 
 			if (Rune_A > 0)
 				AddBuff(garg, new GargantuanPrepareBuff());
@@ -2376,7 +2257,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Pet Class
 	#region Hex
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.Support.Hex)]
 	public class Hex : Skill
@@ -2393,10 +2273,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				var hex = new HexMinion(World, this, 0);
 				hex.Brain.DeActivate();
-				hex.Position = RandomDirection(User.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+				hex.Position = RandomDirection(User.Position, 3f, 8f);
 				hex.Attributes[GameAttributes.Untargetable] = true;
 				hex.EnterWorld(hex.Position);
-				hex.PlayActionAnimation(AnimationSno.fetish_spawn_01); 
+				hex.PlayActionAnimation(AnimationSno.fetish_spawn_01);
 				yield return WaitSeconds(0.8f);
 
 				(hex as Minion).Brain.Activate();
@@ -2444,7 +2324,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region CorpseSpiders
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.CorpseSpiders)]
 	public class CorpseSpiders : Skill
@@ -2476,7 +2355,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			};
 			SpawnEffect(ActorSno._witchdoctor_corpsespiders_jar_breakable, TargetPosition);
 
-			//the rest of this is spiders, which are pets i presume?
 			yield return WaitSeconds(0.05f);
 
 			if (Rune_B > 0)
@@ -2524,7 +2402,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 			}
 
-			if (this.ShouldSpawnFetishSycophant()) //FetishSycophants (wd)
+			if (this.ShouldSpawnFetishSycophant())
 			{
 				var fetish = new FetishMelee(World, this, 0);
 				fetish.MakeFetishSpawn();
@@ -2582,7 +2460,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//Complete
 	#region SummonZombieDogs
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.Support.SummonZombieDogs)]
 	public class SummonZombieDogs : Skill
@@ -2609,7 +2486,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				var dog = new ZombieDog(World, User, i, ScriptFormula(13));
 				dog.Brain.DeActivate();
-				dog.Position = RandomDirection(User.Position, 3f, 8f); //Kind of hacky until we get proper collisiondetection
+				dog.Position = RandomDirection(User.Position, 3f, 8f);
 				dog.Attributes[GameAttributes.Untargetable] = true;
 				dog.EnterWorld(dog.Position);
 				dog.PlayActionAnimation(AnimationSno.zombiedog_summon_01);
@@ -2622,7 +2499,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				(dog as Minion).Brain.Activate();
 				dog.Attributes[GameAttributes.Untargetable] = false;
 				dog.Attributes.BroadcastChangedIfRevealed();
-				dog.PlayActionAnimation(AnimationSno.zombiedog_idle_01); //Not sure why this is required, but after the summon is done, it'll just be frozen otherwise.
+				dog.PlayActionAnimation(AnimationSno.zombiedog_idle_01);
 				if (Rune_A > 0)
 				{
 					AddBuff(dog, new BurningDogBuff());
@@ -2663,8 +2540,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (!base.Apply())
 				return false;
-			//this.User.Attributes[GameAttribute.Skill_Toggled_State, SkillsSystem.Skills.WitchDoctor.Support.Sacrifice] = true;
-			//User.Attributes.BroadcastChangedIfRevealed();
 
 			return true;
 		}
@@ -2708,7 +2583,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				Player usr = (Target as Player);
 				float dmg = (payload as HitPayload).TotalDamage * ScriptFormula(9) / usr.Followers.Values.Count(a => a == ActorSno._wd_zombiedog);
 				(payload as HitPayload).TotalDamage *= 1 - ScriptFormula(9);
-				//List<Actor> dogs = GetAlliesInRadius(Target.Position, 100f).Actors.Where(a => a.ActorSNO.Id == 51353).ToList();
 				foreach (var dog in GetAlliesInRadius(Target.Position, 100f).Actors.Where(a => a.SNO == ActorSno._wd_zombiedog))
 					Damage(dog, dmg, 0, DamageType.Physical);
 			}
@@ -2810,7 +2684,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 
-	//RoS
 	#region Piranhas
 	[ImplementsPowerSNO(SkillsSystem.Skills.WitchDoctor.PhysicalRealm.Piranhas)]
 	public class WitchDoctorPiranhas : PowerScript
@@ -2821,7 +2694,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 
 			TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, 10f);
-			//TargetPosition.Z += 5f;
 
 			var piranha_pool = SpawnEffect(
 				RuneSelect(

@@ -54,7 +54,7 @@ static class CombatMeterChecks
         {
             writer.Write('?');
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-            return JsonSerializer.Deserialize<MeterFrame>(reader.ReadLineAsync(timeout.Token).GetAwaiter().GetResult()!)!;
+            return JsonSerializer.Deserialize<MeterFrame>(reader.ReadLineAsync(timeout.Token).AsTask().GetAwaiter().GetResult()!)!;
         }
 
         check("Meter groups Galvanizing Ward controller and shield and distinguishes recharge", () =>
@@ -78,7 +78,6 @@ static class CombatMeterChecks
             var shieldType = typeof(GalvanizingBuff).Assembly.GetType(typeof(GalvanizingBuff).Namespace + ".GalvShieldBuff")!;
             var shield = (Buff)Activator.CreateInstance(shieldType, true)!;
             buffs.AddBuff(wardFixture.Player, wardFixture.Player, shield);
-            // This is a snapshot test, not a test of the inert actor's uninitialized life formulas.
             Set(shield, "HPTreshold", 600f);
             row = Snapshot();
             if (row.State != "Shield active" || !row.Detail.StartsWith("Shield remaining: 600. "))
@@ -125,7 +124,6 @@ static class CombatMeterChecks
         {
             var armorFixture = Fixture(0);
             var buffs = armorFixture.Player.World.BuffManager;
-            // Snapshot production objects directly without loading Storm Armor's formula assets.
             var armor = new StormArmor.StormArmorBuff { PowerSNO = 74499 };
             var runeType = typeof(StormArmor).GetNestedType("GoldenBuff", System.Reflection.BindingFlags.NonPublic)!;
             var rune = (Buff)Activator.CreateInstance(runeType, true)!;

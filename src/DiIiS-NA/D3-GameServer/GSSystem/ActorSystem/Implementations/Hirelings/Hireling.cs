@@ -27,7 +27,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 		protected int hirelingGBID = -1;
 
 		protected Player owner = null;
-		// Resource generation timing
 		private int _lastResourceUpdateTick;
 
 		public bool IsProxy { get { return SNO == proxySNO; } }
@@ -54,48 +53,40 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			owner = player;
 
 			var info = player.HirelingInfo[Attributes[GameAttributes.Hireling_Class]];
-			//*
-			// TODO: fix this hardcoded crap
 			if (!IsProxy)
 				Attributes[GameAttributes.Buff_Visual_Effect, 0x000FFFFF] = true;
 
 			Attributes[GameAttributes.Level] = player.Level;
 			Attributes[GameAttributes.Experience_Next_Lo] = 0;
 
-			if (!IsHireling && !IsProxy) // original doesn't need more attribs
+			if (!IsHireling && !IsProxy)
 				return;
 
 			if (info.Skill1SNOId != -1)
 			{
-				//scripted //this.Attributes[GameAttribute.Skill_Total, info.Skill1SNOId] = 1;
 				Attributes[GameAttributes.Skill, info.Skill1SNOId] = 1;
 			}
 
 			if (info.Skill2SNOId != -1)
 			{
-				//scripted //this.Attributes[GameAttribute.Skill_Total, info.Skill2SNOId] = 1;
 				Attributes[GameAttributes.Skill, info.Skill2SNOId] = 1;
 			}
 
 			if (info.Skill3SNOId != -1)
 			{
-				//scripted //this.Attributes[GameAttribute.Skill_Total, info.Skill3SNOId] = 1;
 				Attributes[GameAttributes.Skill, info.Skill3SNOId] = 1;
 			}
 
 			if (info.Skill4SNOId != -1)
 			{
-				//scripted //this.Attributes[GameAttribute.Skill_Total, info.Skill4SNOId] = 1;
 				Attributes[GameAttributes.Skill, info.Skill4SNOId] = 1;
 			}
 
-			/**/
 			_lastResourceUpdateTick = 0;
 			Attributes[GameAttributes.SkillKit] = skillKit;
 			WalkSpeed = 0.45f;
-			
+
 			#region hardcoded attribs :/
-			//*
 			Attributes[GameAttributes.Attacks_Per_Second] = 1f;
 			Attributes[GameAttributes.Attacks_Per_Second_Item] = 1.199219f;
 			Attributes[GameAttributes.Casting_Speed] = 1;
@@ -132,7 +123,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			Attributes[GameAttributes.Buff_Icon_Count0, 0x00020C51] = 3;
 			Attributes[GameAttributes.Callout_Cooldown, 0x1618a] = 743;
 			Attributes[GameAttributes.Callout_Cooldown, 0x01CAB6] = 743;
-			//*/
 			#endregion
 
 		}
@@ -146,23 +136,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 		{
 			if (!IsHireling || owner == null)
 				return;
-			//*
 			try
 			{
-				Attributes[GameAttributes.Vitality] = 5f + (Attributes[GameAttributes.Level] * 2) + (GetItemBonus(GameAttributes.Vitality_Item));// * 2.5f);
-				Attributes[GameAttributes.Strength] = 5f + (Attributes[GameAttributes.Level] * (this is Templar ? 3 : 1)) + (GetItemBonus(GameAttributes.Strength_Item));// * 2.5f);
-				Attributes[GameAttributes.Dexterity] = 5f + (Attributes[GameAttributes.Level] * (this is Scoundrel ? 3 : 1)) + (GetItemBonus(GameAttributes.Dexterity_Item));// * 2.5f);
-				Attributes[GameAttributes.Intelligence] = 5f + (Attributes[GameAttributes.Level] * (this is Enchantress ? 3 : 1)) + (GetItemBonus(GameAttributes.Intelligence_Item));// * 2.5f);
+				Attributes[GameAttributes.Vitality] = 5f + (Attributes[GameAttributes.Level] * 2) + (GetItemBonus(GameAttributes.Vitality_Item));
+				Attributes[GameAttributes.Strength] = 5f + (Attributes[GameAttributes.Level] * (this is Templar ? 3 : 1)) + (GetItemBonus(GameAttributes.Strength_Item));
+				Attributes[GameAttributes.Dexterity] = 5f + (Attributes[GameAttributes.Level] * (this is Scoundrel ? 3 : 1)) + (GetItemBonus(GameAttributes.Dexterity_Item));
+				Attributes[GameAttributes.Intelligence] = 5f + (Attributes[GameAttributes.Level] * (this is Enchantress ? 3 : 1)) + (GetItemBonus(GameAttributes.Intelligence_Item));
 
 				Attributes[GameAttributes.Attacks_Per_Second_Item] = GetItemBonus(GameAttributes.Attacks_Per_Second_Item);
-				//*
 				Attributes[GameAttributes.Crit_Percent_Bonus_Capped] = GetItemBonus(GameAttributes.Crit_Percent_Bonus_Capped);
 				Attributes[GameAttributes.Weapon_Crit_Chance] = GetItemBonus(GameAttributes.Weapon_Crit_Chance);
 				Attributes[GameAttributes.Crit_Damage_Percent] = 0.5f + GetItemBonus(GameAttributes.Crit_Damage_Percent);
 				Attributes[GameAttributes.Crit_Percent_Bonus_Uncapped] = GetItemBonus(GameAttributes.Crit_Percent_Bonus_Uncapped);
 
 				Attributes[GameAttributes.Armor_Item] = GetItemBonus(GameAttributes.Armor_Item);
-				//*
 				for (int i = 0; i < 7; i++)
 				{
 					Attributes[GameAttributes.Damage_Weapon_Min, i] = Math.Max(GetItemBonus(GameAttributes.Damage_Weapon_Min, i), 2f) + GetItemBonus(GameAttributes.Damage_Min, i);
@@ -171,7 +158,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 					Attributes[GameAttributes.Damage_Weapon_Bonus_Delta, i] = GetItemBonus(GameAttributes.Damage_Weapon_Bonus_Delta, i);
 					Attributes[GameAttributes.Resistance, i] = GetItemBonus(GameAttributes.Resistance, i);
 				}
-				//*/
 				Attributes[GameAttributes.Resistance_All] = GetItemBonus(GameAttributes.Resistance_All);
 				Attributes[GameAttributes.Resistance_Percent_All] = GetItemBonus(GameAttributes.Resistance_Percent_All);
 				Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee] = GetItemBonus(GameAttributes.Damage_Percent_Reduction_From_Melee);
@@ -187,12 +173,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 				Attributes[GameAttributes.Gold_Find] = GetItemBonus(GameAttributes.Gold_Find);
 
 				Attributes[GameAttributes.Dodge_Chance_Bonus] = GetItemBonus(GameAttributes.Dodge_Chance_Bonus);
-				
+
 				Attributes[GameAttributes.Block_Amount_Item_Min] = GetItemBonus(GameAttributes.Block_Amount_Item_Min);
 				Attributes[GameAttributes.Block_Amount_Item_Delta] = GetItemBonus(GameAttributes.Block_Amount_Item_Delta);
 				Attributes[GameAttributes.Block_Amount_Bonus_Percent] = GetItemBonus(GameAttributes.Block_Amount_Bonus_Percent);
 				Attributes[GameAttributes.Block_Chance] = GetItemBonus(GameAttributes.Block_Chance_Item_Total);
-				//*/
 				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Item] = GetItemBonus(GameAttributes.Hitpoints_Max_Percent_Bonus_Item);
 				Attributes[GameAttributes.Hitpoints_Max_Bonus] = GetItemBonus(GameAttributes.Hitpoints_Max_Bonus);
 				Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Attributes[GameAttributes.Level] - 35, 0);
@@ -200,14 +185,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 
 				Attributes[GameAttributes.Core_Attributes_From_Item_Bonus_Multiplier] = 1;
 				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = 1;
-				Attributes[GameAttributes.Hitpoints_Max] = 276f; //+ (this.Attributes[GameAttribute.Vitality] * (10f + Math.Max(this.Attributes[GameAttribute.Level] - 35, 0)));
+				Attributes[GameAttributes.Hitpoints_Max] = 276f;
 				Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-				/**/
 			}
 			catch { }
 
 			Attributes.BroadcastChangedIfRevealed();
-			/**/
 		}
 
 		public override void OnHire(Player player)
@@ -218,7 +201,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			if (World.Game.Players.Count > 1) return;
 
 			if (IsHireling || IsProxy)
-				return; // This really shouldn't happen.. /fasbat
+				return;
 
 			Unreveal(player);
 			var hireling = CreateHireling(World, hirelingSNO, Tags);
@@ -235,12 +218,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			hireling.RotationW = RotationW;
 			hireling.RotationAxis = RotationAxis;
 
-			//hireling.Brain.DeActivate();
 			hireling.EnterWorld(Position);
 			hireling.Brain = new HirelingBrain(hireling, player);
-			//(hireling.Brain as HirelingBrain).Activate();
 			player.ActiveHireling = hireling;
-			//this.Destroy();
 			player.SelectedNPC = null;
 		}
 
@@ -250,7 +230,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			switch (message.Id)
 			{
 				case 401:
-					
+
 					break;
 			}
 			if (player.ActiveHireling == null)
@@ -362,14 +342,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 							ItemEffectType = 0,
 							EffectLevel = 0,
 						},
-						new VisualItem() //weapon
+						new VisualItem()
 						{
 							GbId = (_equipment[player].ContainsKey(21) ? _equipment[player][21].GBHandle.GBID : -1),
 							DyeType = 0,
 							ItemEffectType = 0,
 							EffectLevel = -1,
 						},
-						new VisualItem() //offhand
+						new VisualItem()
 						{
 							GbId = (_equipment[player].ContainsKey(22) ? _equipment[player][22].GBHandle.GBID : -1),
 							DyeType = 0,
@@ -403,7 +383,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			if (World.Game.Players.Count > 1)
 				return false;
 
-			if (!IsHireling && ((player.ActiveHireling != null && Attributes[GameAttributes.Hireling_Class] == player.ActiveHireling.Attributes[GameAttributes.Hireling_Class])))// || (player.HirelingId != null && this.Attributes[GameAttribute.Hireling_Class] == player.HirelingId)))
+			if (!IsHireling && ((player.ActiveHireling != null && Attributes[GameAttributes.Hireling_Class] == player.ActiveHireling.Attributes[GameAttributes.Hireling_Class])))
 				return false;
 
 			if (owner == null)
@@ -425,7 +405,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			player.InGameClient.SendMessage(GetVisualEquipment(player));
 
 			if (IsHireling && owner != null && owner == player)
-				player.InGameClient.SendMessage(new PetMessage() //70-77
+				player.InGameClient.SendMessage(new PetMessage()
 				{
 					Owner = player.PlayerIndex,
 					Index = 10,
@@ -458,7 +438,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 				item.SetInventoryLocation(inv_item.EquipmentSlot, 0, 0);
 				if (!_equipment[player].ContainsKey(inv_item.EquipmentSlot))
 					_equipment[player].Add(inv_item.EquipmentSlot, item);
-				//Logger.Info("Item {0} added to hireling equipment", inv_item.GbId);
 			}
 
 			UpdateAttributes();

@@ -28,13 +28,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		{
 		}
 
-		/*private static readonly List<Vector3D> PortalPositions = new List<Vector3D> { 
-			new Vector3D{ X = 2233.954f, Y = 1793.8f, Z = 6.619959f},
-			new Vector3D{ X = 2176.305f, Y = 1939.683f, Z = -3.581532f},
-			new Vector3D{ X = 2055.373f, Y = 1951.219f, Z = -3.670345f},
-			new Vector3D{ X = 2032.983f, Y = 1776.411f, Z = 1.434785f}
-		};*/
-
 		private static readonly List<ResolvedPortalDestination> PortalDests = new List<ResolvedPortalDestination> {
 			new ResolvedPortalDestination{ WorldSNO = (int)WorldSno.trdun_crypt_falsepassage_01, DestLevelAreaSNO = 145182, StartingPointActorTag = 172 },
 			new ResolvedPortalDestination{ WorldSNO = (int)WorldSno.trdun_crypt_falsepassage_02, DestLevelAreaSNO = 145182, StartingPointActorTag = 172 },
@@ -43,14 +36,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 
 		public override void Execute(MapSystem.World world)
 		{
-			//Logger.Debug("CryptPortals event started");
 			var portals = world.GetPortalsByLevelArea(154588);
 			if (portals.Count == 0) return;
-			foreach (var dest in PortalDests.Take(portals.Count)) // some layouts have fewer than three
+			foreach (var dest in PortalDests.Take(portals.Count))
 			{
 				var randomPortal = portals.PickRandom();
 				randomPortal.Destination = dest;
-				//portal.EnterWorld(random_spot);
 				portals.Remove(randomPortal);
 			}
 		}

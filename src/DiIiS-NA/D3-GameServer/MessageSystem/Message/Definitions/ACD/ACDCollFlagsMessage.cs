@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     [Message(Opcodes.ACDCollFlagsMessage)]
     public class ACDCollFlagsMessage : GameMessage
     {
-        public uint ActorID; // The actor's DynamicID
+        public uint ActorID;
         public int CollFlags;
 
         public ACDCollFlagsMessage() : base(Opcodes.ACDCollFlagsMessage) { }

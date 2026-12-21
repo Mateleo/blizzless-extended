@@ -9,12 +9,10 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game
     [Message(Opcodes.QuitGameMessage)]
     public class QuitGameMessage : GameMessage
     {
-        /// <summary>
-        /// The quit reason, sent as is: the 2.8 client logs it as "Quit game reason=N" (handler FUN_1404a0300).
-        /// 0 left the game, 1 "You have been removed from the game", 2 "disconnected ... client-server version
-        /// mismatches", 3 unable to join a public game. It is not a player index: sending one (value + 1) told
-        /// player 1 its client version was wrong.
-        /// </summary>
+        // The quit reason, sent as is: the 2.8 client logs it as "Quit game reason=N" (handler FUN_1404a0300).
+        // 0 left the game, 1 "You have been removed from the game", 2 "disconnected ... client-server version
+        // mismatches", 3 unable to join a public game. It is not a player index: sending one (value + 1) told
+        // player 1 its client version was wrong.
         public int Reason = LeftGame;
 
         public const int LeftGame = 0, RemovedFromGame = 1;

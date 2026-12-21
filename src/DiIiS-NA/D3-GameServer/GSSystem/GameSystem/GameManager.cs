@@ -53,8 +53,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                     return;
                 }
 
-                // A connection can close before JoinBNetGameMessage (a port probe, a client that gave
-                // up, or a join refused for an unknown game id); there is nothing to remove then.
                 if (gameClient.Game == null || gameClient.Player == null)
                 {
                     Logger.Trace("RemovePlayerFromGame() connection never joined a game; dropping it quietly.");
@@ -63,19 +61,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
                 var game = gameClient.Game;
                 var playerIndex = gameClient.Player.PlayerIndex;
-                gameClient.Player.Trade?.Cancel(gameClient.Player); // the partner's window closes too
+                gameClient.Player.Trade?.Cancel(gameClient.Player);
 
                 // The leaving client is waiting for this message to finish its own leave, so it goes
                 // out even when the player was already removed from the game or the game session is
                 // already gone: a retried logout must still be answered (#115).
-                gameClient.SendMessage(new QuitGameMessage() { Reason = QuitGameMessage.LeftGame }); // a normal leave, not a removal (#118)
+                gameClient.SendMessage(new QuitGameMessage() { Reason = QuitGameMessage.LeftGame });
 
-                // A leave runs twice (Leave Game, then the socket closing). Only the first one may tell the
-                // others: a second PlayerLeaveGameMessage for a freed slot shows "[Unknown] has left the game".
                 var stillInGame = Games.ContainsKey(game.GameId) && game.Players.ContainsKey(gameClient);
                 if (stillInGame)
                 {
-                    game.Votes.PlayerLeft(gameClient.Player); // while the clients still know the name
+                    game.Votes.PlayerLeft(gameClient.Player);
                     game.SetDungeon.PlayerLeft(gameClient.Player);
                     game.Modes.PlayerLeft(gameClient.Player);
                 }
@@ -83,7 +79,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                 {
                     if (player == gameClient) continue;
                     player.SendMessage(
-                        new PlayerIndexMessage(Opcodes.PlayerLeaveGameMessage) //PlayerLeaveGameMessage
+                        new PlayerIndexMessage(Opcodes.PlayerLeaveGameMessage)
                         {
                             PlayerIndex = playerIndex,
                         });
@@ -114,14 +110,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                                 gameId);
                             return;
                         }
+                        if (p != null)
+                            game.ReleaseActivePlayerIndex(p.PlayerIndex);
 
-                        // Party members read this to tell whether they can rejoin the game (#123).
                         gameClient.BnetClient?.Account?.GameAccount?.LeaveGameSession((ulong)gameId);
 
                         if (p != null)
                         {
 
-                            //TODO: Move this inside player OnLeave event
                             var toon = p.Toon;
                             toon.TimePlayed += (int)(DateTime.UtcNow.ToUnixTime() - toon.LoginTime);
                             toon.ExperienceNext = p.ExperienceNext;
@@ -157,7 +153,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                             }
                         }
 
-                        // The party shrank: monsters scale back down and keep their injuries.
                         game.UpdatePartyScaling();
                     }
                 }

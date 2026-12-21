@@ -28,8 +28,8 @@ if grep -q 'FileStream_OpenFile(szFileName, 0)' "$casc/src/CascFiles.cpp"; then
 fi
 
 build="$repo/external/casclib-build"
-cmake -S "$casc" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCASC_BUILD_SHARED_LIB=ON -DCASC_BUILD_STATIC_LIB=OFF \
-  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -Wno-dev -Wno-deprecated >/dev/null
+CMAKE_POLICY_VERSION_MINIMUM=3.5 cmake -S "$casc" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCASC_BUILD_SHARED_LIB=ON -DCASC_BUILD_STATIC_LIB=OFF \
+  -Wno-dev -Wno-deprecated >/dev/null
 cmake --build "$build" -j "$(nproc)" >/dev/null
 cp -f "$(readlink -f "$build/libcasc.so")" "$repo/src/DiIiS-NA/libs/libCascLib.so"
 echo "built src/DiIiS-NA/libs/libCascLib.so"

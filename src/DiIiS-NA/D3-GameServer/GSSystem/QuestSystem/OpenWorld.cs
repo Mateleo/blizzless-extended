@@ -37,36 +37,35 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					script.Execute(Game.GetWorld(WorldSno.trout_town));
 					Game.AddOnLoadWorldAction(WorldSno.a1dun_spidercave_02, () =>
 					{
-						Game.GetWorld(WorldSno.a1dun_spidercave_02).SpawnMonster(ActorSno._spiderqueen, new Vector3D { X = 149.439f, Y = 121.452f, Z = 13.794f }); 
-					});//spawn spider queen
-					Game.AddOnLoadWorldAction(WorldSno.trdun_butcherslair_02, () => 
-					{ 
-						Game.GetWorld(WorldSno.trdun_butcherslair_02).SpawnMonster(ActorSno._butcher, new Vector3D { X = 93.022f, Y = 89.86f, Z = 0.1f }); 
-					});//spawn Butcher
+						Game.GetWorld(WorldSno.a1dun_spidercave_02).SpawnMonster(ActorSno._spiderqueen, new Vector3D { X = 149.439f, Y = 121.452f, Z = 13.794f });
+					});
+					Game.AddOnLoadWorldAction(WorldSno.trdun_butcherslair_02, () =>
+					{
+						Game.GetWorld(WorldSno.trdun_butcherslair_02).SpawnMonster(ActorSno._butcher, new Vector3D { X = 93.022f, Y = 89.86f, Z = 0.1f });
+					});
 					Game.AddOnLoadWorldAction(WorldSno.a1trdun_king_level08, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a1trdun_king_level08);
 						Open(world, ActorSno._trdun_cath_gate_b_skeletonking);
 						Open(world, ActorSno._trdun_cath_gate_b_skeletonking_lion);
-					});//the throne room gate only opens on a campaign step
+					});
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_spire_exterior, () =>
 					{
-						Game.GetWorld(WorldSno.a4dun_spire_exterior).SpawnMonster(ActorSno._bigred_izual, new Vector3D { X = 585.439f, Y = 560.823f, Z = 0.1f }); 
-					});//spawn Izual
-					//this.Game.AddOnLoadAction(109984, () => { foreach (var giz in this.Game.GetWorld(109894).GetActorsBySNO(180254)) giz.Destroy();  });//destroy walls for Belial
-					Game.GetWorld(WorldSno.a4dun_garden_of_hope_01).SpawnMonster(ActorSno._waypoint, new Vector3D { X = 931.48f, Y = 1172.24f, Z = -14.7f }); //waypoint
+						Game.GetWorld(WorldSno.a4dun_spire_exterior).SpawnMonster(ActorSno._bigred_izual, new Vector3D { X = 585.439f, Y = 560.823f, Z = 0.1f });
+					});
+					Game.GetWorld(WorldSno.a4dun_garden_of_hope_01).SpawnMonster(ActorSno._waypoint, new Vector3D { X = 931.48f, Y = 1172.24f, Z = -14.7f });
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a3dun_azmodan_arena);
 						try { world.GetActorBySNO(ActorSno._azmodan).Destroy(); } catch { };
 						world.SpawnMonster(ActorSno._azmodan, new Vector3D { X = 395.553f, Y = 394.966f, Z = 0.1f });
-					}); //spawn Azmodan
+					});
 					Game.AddOnLoadWorldAction(WorldSno.a3_battlefields_03, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a3_battlefields_03);
 						try { world.GetActorBySNO(ActorSno._siegebreakerdemon).Destroy(); } catch { }
 						world.SpawnMonster(ActorSno._siegebreakerdemon, new Vector3D { X = 396.565f, Y = 366.167f, Z = 0.1f });
-					}); //spawn Siegebreaker
+					});
 
 				}
 			});
@@ -76,7 +75,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 1,
-				OnAdvance = () => { //complete
+				OnAdvance = () => {
 				}
 			});
 
@@ -85,13 +84,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = -1,
-				OnAdvance = () => { //complete
+				OnAdvance = () => {
 				}
 			});
 			#endregion
 
 			#region Nephalem Portal
-			
+
 			Game.QuestManager.SideQuests.Add(382695, new Quest { RewardXp = 10000, RewardGold = 1000, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[382695].Steps.Add(-1, new QuestStep
@@ -100,7 +99,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 1,
 				OnAdvance = () => {
-					
+
 				}
 			});
 
@@ -111,8 +110,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 3,
 				OnAdvance = () => {
 
-					
-					
 				}
 			});
 
@@ -121,10 +118,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = () => { //complete
+				OnAdvance = () => {
 					var nephalem = Game.GetWorld(Game.WorldOfPortalNephalem);
 					ActorSystem.Actor BossOfPortal = null;
-					
+
 					switch (Game.WorldOfPortalNephalem)
 					{
 						default:
@@ -156,7 +153,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = () => { //complete
+				OnAdvance = () => {
 				}
 			});
 
@@ -165,15 +162,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = () => { //complete
+				OnAdvance = () => {
 					foreach (var plr in Game.Players.Values)
 					{
-						
+
 					}
 				}
 			});
 
-			//*/
 			#endregion
 
 			#region Nephalem Portal
@@ -193,7 +189,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = 3,
-				OnAdvance = () => { } // complete
+				OnAdvance = () => { }
 			});
 
 			Game.QuestManager.SideQuests[337492].Steps.Add(3, new QuestStep
@@ -201,7 +197,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = () => { } // complete
+				OnAdvance = () => { }
 			});
 
 			Game.QuestManager.SideQuests[337492].Steps.Add(10, new QuestStep
@@ -209,7 +205,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = () => { } // complete
+				OnAdvance = () => { }
 			});
 
 			Game.QuestManager.SideQuests[337492].Steps.Add(5, new QuestStep
@@ -217,10 +213,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = false,
 				NextStep = -1,
-				OnAdvance = () => { } // complete
+				OnAdvance = () => { }
 			});
 
-			//*/
 			#endregion
 		}
 	}

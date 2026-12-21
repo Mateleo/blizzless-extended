@@ -6,7 +6,6 @@ using DiIiS_NA.LoginServer;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.General
 {
-    //30211   class DrinkHealthPotion
     [ImplementsPowerSNO(30211)]
     public class DrinkHealthPotion : PowerScript
     {

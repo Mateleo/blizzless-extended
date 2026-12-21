@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.General
 {
-    //196243   class DropBanner
     [ImplementsPowerSNO(185040)]
     public class DropBanner : PowerScript
     {
@@ -22,7 +21,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.General
             Range = TargetPosition - User.Position;
             var TrueTarget = new Vector3D(User.Position.X + Range.X / 3, User.Position.Y + Range.Y / 3, TargetPosition.Z);
             var EffectOfDrop = SpawnEffect(ActorSno._banner_arrival_proxyactor, TrueTarget, 0, WaitSeconds(0.7f));
-            
+
             var b = User.World.SpawnMonster(ActorSno._emotebanner_player_1, TrueTarget);
             (User as PlayerSystem.Player).PlayerDirectBanner = b;
 

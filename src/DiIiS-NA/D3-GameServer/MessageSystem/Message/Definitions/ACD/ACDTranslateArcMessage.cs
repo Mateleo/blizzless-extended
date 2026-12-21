@@ -10,21 +10,16 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD
     [Message(Opcodes.ACDTranslateArcMessage)]
     public class ACDTranslateArcMessage : GameMessage
     {
-        public int ActorId;                 // DynamicID of the Actor to be moved
-        public Vector3D Start;              // Starting position of the movement
-        public Vector3D Velocity;           // Velocity vector, added to actor position every tick
-        public int Field3;                  // Some sort of move enum, varies depending on type of movement
-        public int FlyingAnimationTagID;    // TagID of the flying animation or -1
-        public int LandingAnimationTagID;   // TagID of the landing animation or -1
-        public float Gravity;               // Gravity, added to Velocity.Z every tick, so it needs to be <0. Smaller values effectively speed up the translate.
-        public int /* sno */ PowerSNO;      // PowerSNO, usually whatever skill is activating the translate
-        public float Bounce;                // if >0 client will do extra physics bouncing arc translates when actor lands, math isn't known yet
-        public float DestinationZ;          // Once Actor.Position.Z reaches this value while landing the translate ends.
-
-        // Some useful math for calculating arcs:
-        // TicksToArrival = current_tick + Math.sqrt(2 * height / +Gravity) * 2
-        // Velocity.Z = +Gravity * Math.sqrt(2 * height / +Gravity)
-        // Actor.Position.Z = 0.5 * Gravity * (ticks*ticks) + Velicity.Z*ticks + Start.Z
+        public int ActorId;
+        public Vector3D Start;
+        public Vector3D Velocity;
+        public int Field3;
+        public int FlyingAnimationTagID;
+        public int LandingAnimationTagID;
+        public float Gravity;
+        public int  PowerSNO;
+        public float Bounce;
+        public float DestinationZ;
 
         public ACDTranslateArcMessage() : base(Opcodes.ACDTranslateArcMessage) { }
 

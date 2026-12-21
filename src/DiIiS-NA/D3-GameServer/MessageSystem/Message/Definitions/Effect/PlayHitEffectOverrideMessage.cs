@@ -11,7 +11,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect
     {
         public uint ActorId;
         public int Field1;
-        public int /* sno */ EffectGroup;
+        public int  EffectGroup;
 
         public override void Parse(GameBitBuffer buffer)
         {

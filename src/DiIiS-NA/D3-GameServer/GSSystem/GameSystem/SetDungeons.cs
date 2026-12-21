@@ -22,15 +22,6 @@ using Wizard = DiIiS_NA.GameServer.GSSystem.SkillsSystem.Skills.Wizard;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>One of the 28 Set Dungeons. Names, quests, level areas and counts come from the game data by its key.</summary>
-	/// <param name="Key">As in the game's asset and string names: Barb_Kings, Necro_Blood...</param>
-	/// <param name="ItemSet">The set whose six-piece bonus opens it (ItemTable.SNOSet).</param>
-	/// <param name="Completed">Achievement for the basic tier.</param>
-	/// <param name="Mastered">Achievement for the mastery tier.</param>
-	/// <param name="Elite">The elite that leads a pack, one to a pack.</param>
-	/// <param name="Elites">How many there are; with a "kill every Elite" objective, as many as the quest counts.</param>
-	/// <param name="Pack">Monsters in a pack: larger where an objective wants many enemies at once.</param>
-	/// <param name="Affix">Affix every elite has, for the objectives about it.</param>
 	public sealed record SetDungeonInfo(string Key, int ItemSet, ulong Completed, ulong Mastered, ActorSno[] Monsters, ActorSno Elite,
 		int Elites, int Pack, Func<SetDungeonGoal> First, Func<SetDungeonGoal> Second, string Affix = null)
 	{
@@ -38,11 +29,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public string Asset => (Necro ? "p6_SetDung_" : "p4_SetDung_") + Key;
 		public WorldSno World => Enum.Parse<WorldSno>(Asset, true);
 		public ActorSno Totem => Enum.Parse<ActorSno>((Necro ? "_p6_setdung_totem_" : "_p4_setdung_totem_") + Key, true);
-		/// <summary>Opens in the totem for a hero in the set: it, not the totem, is what the client lets one click.</summary>
 		public ActorSno Portal => Enum.Parse<ActorSno>((Necro ? "_p6_setdung_portal_" : "_p4_setdung_portal_") + Key, true);
 		public int LevelArea => SetDungeons.FindAsset(SNOGroup.LevelArea, Asset);
 
-		/// <summary>The client finds a dungeon's title and description by the hash of its string label.</summary>
 		public int Label => StringHashHelper.HashNormal("Sets_" + Key);
 
 		public int KillQuest => Quest("Kill");
@@ -52,18 +41,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public int BonusQuest(int number) => Quest((Necro ? "Bonus_" : "Bonus") + number);
 		private int Quest(string name) => SetDungeons.FindAsset(SNOGroup.Quest, Asset + "_" + name);
 
-		/// <summary>Kills the basic tier asks for.</summary>
 		public int BasicKills => SetDungeons.Step(KillQuest, 1)[0].StepObjectives[0].CounterTarget;
 
-		/// <summary>Monsters in the dungeon: mastery wants every one of them killed.</summary>
 		public int TotalKills => SetDungeons.Step(MasteryQuest, 1).SelectMany(s => s.StepObjectives)
 			.First(o => o.ObjectiveType == QuestStepObjectiveType.MonsterFromGroup).CounterTarget;
 	}
 
-	/// <summary>The table of Set Dungeons (#185): which item set opens which, what lives there and what it asks for.</summary>
 	public static class SetDungeons
 	{
-		/// <summary>Set pieces the dungeon asks for: its six-piece bonus.</summary>
 		public const int PiecesNeeded = 6;
 
 		private static readonly Dictionary<(SNOGroup, string), int> Assets = new();
@@ -78,7 +63,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
-		/// <summary>The objective sets of a quest's step.</summary>
 		internal static List<QuestStepObjectiveSet> Step(int quest, int step) =>
 			((Quest)MPQStorage.Data.Assets[SNOGroup.Quest][quest].Data).QuestSteps.First(s => s.ID == step).StepObjectiveSets;
 
@@ -86,22 +70,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public static SetDungeonInfo ByPortal(ActorSno portal) => Portals.Value.GetValueOrDefault(portal);
 		public static SetDungeonInfo ByTotem(ActorSno totem) => Totems.Value.GetValueOrDefault(totem);
 
-		/// <summary>The dungeon of the set the player wears six pieces of, if any.</summary>
 		public static SetDungeonInfo WornBy(Player player) => All.FirstOrDefault(d => Wears(player, d));
 
 		public static bool Wears(Player player, SetDungeonInfo dungeon) =>
 			player.Inventory.GetEquippedItems().Count(i => i.ItemDefinition.SNOSet == dungeon.ItemSet) >= PiecesNeeded;
 
-		// The data places 24 totems. These and the tome stand in levels it lacks (the Shrouded Moors, the Larder, the Royal
-		// Quarters), in a cave that is not always there, or in a variant of an oasis scene no world uses. The oasis one
-		// gets its place there, the others wait outside New Tristram by the Crusader's (town and Adventure Mode's copy of it).
 		private static readonly (ActorSno Actor, float X, float Y)[] ByTheGraveyard =
 		{
 			(ActorSno._p6_setdung_totem_necro_blood, 470, 405), (ActorSno._p6_setdung_totem_necro_bone, 495, 392),
 			(ActorSno._p6_setdung_totem_necro_plague, 520, 385), (ActorSno._p4_setdung_clue_pedestal, 525, 412)
 		};
 
-		/// <summary>Adds the totems the level's own data leaves out.</summary>
 		internal static void PlaceMissingTotems(World world)
 		{
 			switch (world.SNO)
@@ -127,10 +106,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public static readonly SetDungeonInfo[] All =
 		{
-			// Barbarian
 			new("Barb_Kings", 1376402780, 74987247821493, 74987256203596,
 				new[] { ActorSno._p4_setdung_triune_berserker_a, ActorSno._triunecultist_a, ActorSno._skeleton_a }, ActorSno._p4_setdung_triune_berserker_a_unique, 7, 14,
-				// 4000%: Wrath of the Berserker and Call of the Ancients together, the set's six-piece bonus.
 				() => new EliteKills((g, _) => g.Has(Barbarian.Situational.WrathOfTheBerserker) && g.Owner.Followers.Values.Any(IsAncient)),
 				() => Rage(Barbarian.Situational.WrathOfTheBerserker)),
 			new("Barb_Might", -18261826, 74987251019087, 74987251579717,
@@ -146,7 +123,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				() => new Catch(10, 1, false, Barbarian.FurySpenders.Rend),
 				() => new Unhurt((_, hit) => hit.DominantDamageType == DamageType.Physical)),
 
-			// Crusader
 			new("Cru_Akkhan", -1238836084, 74987248882202, 74987253018653,
 				new[] { ActorSno._p4_setdung_angel_corrupt_a, ActorSno._hoodednightmare_a, ActorSno._morlumelee_a }, ActorSno._p4_setdung_angel_corrupt_a_unique, 5, 16,
 				() => new Catch(10, 4, false, Crusader.Situational.Condemn),
@@ -160,13 +136,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				() => new CastFast(3, 15, Crusader.FaithSpenders.FallingSword),
 				() => new Unhurt((_, hit) => hit.Context.PowerSNO == MortarPower), "Mortar"),
 			new("Cru_Thorns", 1298357201, 74987250212667, 74987255667256,
-				// Half of them throw spears: the first objective wants to be hit by 75.
 				new[] { ActorSno._goatman_ranged_a, ActorSno._goatman_melee_a, ActorSno._goatman_ranged_b, ActorSno._goatman_melee_b },
 				ActorSno._p4_setdung_goatmutant_melee_b_unique, 5, 10,
 				() => new HurtBy(ActorSno._goatman_ranged_a, ActorSno._goatman_ranged_b),
 				() => new EliteKills((g, _) => g.Has(Crusader.Situational.Consecration) && g.Has(Crusader.Situational.IronSkin))),
 
-			// Demon Hunter
 			new("DH_Ess", -1966874412, 74987258034439, 74987251858255,
 				new[] { ActorSno._x1_leaperangel_a, ActorSno._x1_westmarchranged_b, ActorSno._x1_wraith_a, ActorSno._x1_squigglet_a }, ActorSno._p4_setdung_westmarchbrute_unique_a, 6, 28,
 				() => new Catch(20, 2, false, DemonHunter.HatredSpenders.Multishot),
@@ -185,7 +159,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				() => new HitChain(20, DemonHunter.HatredSpenders.Impale),
 				() => new Hits(true, DemonHunter.Discipline.ShadowPower)),
 
-			// Monk
 			new("Monk_Innas", 1376474654, 74987247838000, 74987244738170,
 				new[] { ActorSno._x1_molemutant_melee_a, ActorSno._x1_molemutant_ranged_a, ActorSno._x1_squigglet_a }, ActorSno._p4_setdung_thousandpounder_c_unique, 7, 20,
 				() => new CastAmong(10, 10, Monk.SpiritSpenders.MysticAlly),
@@ -196,7 +169,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				() => new Unhurt((source, _) => source?.SNO == ActorSno._succubus_a)),
 			new("Monk_Sunwuko", -1095384434, 74987258385746, 74987255996683,
 				new[] { ActorSno._skeleton_a, ActorSno._zombieskinny_a, ActorSno._ghoul_a, ActorSno._skeletonarcher_a }, ActorSno._p4_setdung_malletdemon_a_unique, 6, 26,
-				// The set sends out a decoy with each of these; what they hit stands for the decoys' hits.
 				() => new Catch(20, 6, false, Monk.SpiritSpenders.LashingTailKick, Monk.SpiritSpenders.TempestRush, Monk.SpiritSpenders.WaveOfLight, Monk.SpiritSpenders.CycloneStrike) { Rolling = true },
 				() => new Unbroken(g => g.Has(Monk.SpiritGenerator.SweepingWind)) { Grace = 10 }),
 			new("Monk_Uliana", -91400190, 74987258084657, 74987244757504,
@@ -204,7 +176,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				() => new Catch(15, 1.5f, true, Monk.SpiritGenerator.ExplodingPalm) { Rolling = true },
 				() => new Unhurt((_, hit) => hit.DominantDamageType == DamageType.Fire)),
 
-			// Witch Doctor
 			new("WD_Tooth", 1875714076, 74987243662179, 74987258261325,
 				new[] { ActorSno._x1_bogfamily_melee_a, ActorSno._x1_bogfamily_ranged_a, ActorSno._spider_poison_a }, ActorSno._p4_setdung_goatmutant_melee_a_unique, 5, 24,
 				() => new Catch(20, 15, true, WitchDoctor.PhysicalRealm.WallOfZombies),
@@ -222,10 +193,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				() => new CastAmong(15, 18, WitchDoctor.SpiritRealm.SoulHarvest),
 				() => new KillsWhile((g, m) => g.Afflicts(m, WitchDoctor.PhysicalRealm.LocustSwarm) && g.Afflicts(m, WitchDoctor.SpiritRealm.Haunt))),
 
-			// Wizard
 			new("Wiz_Opus", -590199267, 74987252947018, 74987244133979,
 				new[] { ActorSno._p4_molemutant_melee_a_setdung_opus, ActorSno._skeletonarcher_a, ActorSno._skeletonarcher_b }, ActorSno._p4_setdung_monstrosity_scorpionbug_a, 5, 26,
-				// 1755 is the slow the bubble puts on enemies (SlowTimeDebuff).
 				() => new Catch(20, 15, false, Wizard.Utility.SlowTime, 1755),
 				() => new Reflected()),
 			new("Wiz_Rasha", 1376438717, 74987255230914, 74987259343043,
@@ -241,14 +210,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				() => new ArchonStacks(100, Wizard.Utility.Archon),
 				() => Rage(Wizard.Utility.Archon)),
 
-			// Necromancer
 			new("Necro_Blood", 1113279416, 74987253906426, 74987244678997,
 				new[] { ActorSno._triunecultist_a, ActorSno._p4_setdung_triune_berserker_b, ActorSno._triune_summonable_a }, ActorSno._p6_setdung_necro_templemonstrosity_unique_a, 5, 16,
 				() => new LifeMoved(false),
 				() => new LifeMoved(true)),
 			new("Necro_Bone", 1113279415, 74987252452176, 74987251704372,
 				new[] { ActorSno._x1_beast_skeleton_a, ActorSno._skeleton_b, ActorSno._skeletonarcher_b }, ActorSno._p6_setdung_necro_bone_x1_beast_skeleton_unique_a, 5, 18,
-				// Rathma: each hit of a minion takes a second off Army of the Dead's cooldown.
 				() => new MinionHits(),
 				() => new Revived()),
 			new("Necro_Plague", 1113279418, 74987250771287, 74987253684126,
@@ -258,13 +225,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			new("Necro_Saint", 1113279417, 74987257594515, 74987250597100,
 				new[] { ActorSno._zombie_a, ActorSno._woodwraith_a_01, ActorSno._fallenhound_a }, ActorSno._p6_setdung_necro_saint_werewolf_white_unique_a, 5, 16,
 				() => new Hits(false, Necromancer.ExtraSkills.BoneArmor),
-				// Inarius: the bone tornado turns around a necromancer wearing Bone Armor.
 				() => new KillsWhile((g, m) => g.Has(Necromancer.ExtraSkills.BoneArmor) && PowerMath.Distance2D(g.Owner.Position, m.Position) <= 20f)),
 		};
 
-		/// <summary>How close an enemy is in melee range.</summary>
 		private const float MeleeRange = 7f;
-		/// <summary>The Mortar elite affix (MonsterAffix_MortarCast).</summary>
 		private const int MortarPower = 215757;
 
 		private static bool IsAncient(ActorSno sno) => sno is ActorSno._barbarian_calloftheancients_1 or ActorSno._barbarian_calloftheancients_2 or ActorSno._barbarian_calloftheancients_3;

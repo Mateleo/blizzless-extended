@@ -24,33 +24,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static List<AffixTable> LegendaryAffixList = new List<AffixTable>();
 
-		/// <summary>
-		/// The class the item being created is for (Smart Loot), or null for none. Its affixes are that class's, as on
-		/// live: its primary stat, resource and skill bonuses. Set around item creation by
-		/// <see cref="ItemGenerator.CreateItemForClass"/>.
-		/// </summary>
 		[ThreadStatic] internal static ToonClass? OwnerClass;
 
-		/// <summary>
-		/// The Ancient_Rank a level-70 legendary or set item being created gets (0 normal, 1 ancient), or null to roll it
-		/// (<see cref="AncientChance"/>). Set around item creation, as for <see cref="OwnerClass"/>, by !item.
-		/// </summary>
 		[ThreadStatic] internal static int? ForcedAncientRank;
 
-		// Live: 10% of level-70 legendary and set items are ancient, from gambling, crafting and the cube and from drops on
-		// Torment VI and up. Lower Torment levels are said to have lower odds, which no source gives.
 		private const double AncientChance = 0.1;
 
-		// Every affix by GBID, including those AllAffix leaves out (the 21x_ ancient tiers).
 		private static readonly Dictionary<int, AffixTable> AffixesByHash = new();
 
-		/// <summary>
-		/// The tier a legendary rolls instead of <paramref name="affix"/>: as on live, a legendary or set item takes the
-		/// tier its level covers and moves it up once (LegendaryUprankAffix), and an ancient one twice. A level-70 pair of
-		/// boots rolls Intelligence 416-500 (1xx_Int 17 Secondary) and an ancient one 550-650 (1xx_Int 18 Secondary),
-		/// rather than the level-70 tier's 350-415. Tiers that don't move up (percentages, such as critical hit chance)
-		/// stay as they are, as an ancient's do on live.
-		/// </summary>
 		private static AffixTable Upranked(AffixTable affix, int times)
 		{
 			for (int i = 0; i < times && AffixesByHash.TryGetValue(affix.LegendaryUprankAffix, out var higher); i++)
@@ -69,10 +50,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			(ToonClass.Necromancer, ItemFlags.Necromancer, Class.Necromancer)
 		};
 
-		/// <summary>
-		/// The class whose affixes an item rolls: the one it's made for (<see cref="OwnerClass"/>), or else the only class
-		/// that can use its type (a wand), or none.
-		/// </summary>
 		private static Class AffixClass(Item item)
 		{
 			if (OwnerClass is { } owner)
@@ -81,10 +58,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			return users.Count == 1 ? users[0].Class : Class.None;
 		}
 
-		/// <summary>
-		/// Whether an affix rolls for a class: the affix's own class if it has one (skill bonuses, resources), and the
-		/// class's flag for it (Intelligence has none for a Barbarian). With no class, only affixes of no class roll.
-		/// </summary>
 		private static bool RollsFor(AffixTable affix, Class affixClass)
 		{
 			if (affixClass == Class.None)
@@ -103,20 +76,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			} > 0;
 		}
 
-		// An affix's tiers each cover a range of item levels (a level 70 item rolls the 70-70 tier).
 		private static bool CoversLevel(AffixTable affix, int level) => affix.AffixLevelMin <= level && level <= affix.AffixLevelMax;
 
-		private const int SecondaryAffixGroup = 1; // AffixTable.AffixGroup: 0 for primary affixes, 1 for secondary ones
+		private const int SecondaryAffixGroup = 1;
 
-		/// <summary>
-		/// Up to <paramref name="count"/> affixes from <paramref name="pool"/>, chosen by their Frequency as on live: one of
-		/// each family (AffixFamily0), at most one of each wider family (AffixFamily1, such as the primary stats), and none
-		/// of the families in <paramref name="taken"/>, which gains the families chosen.
-		/// </summary>
 		private static List<AffixTable> Roll(IEnumerable<AffixTable> pool, int count, HashSet<int> taken)
 		{
 			var rolled = new List<AffixTable>();
-			// a weighted shuffle: each affix comes first with a chance in proportion to its Frequency
 			foreach (var affix in pool.Where(a => a.Frequency > 0)
 				         .OrderByDescending(a => Math.Pow(RandomHelper.NextDouble(), 1.0 / a.Frequency)))
 			{
@@ -147,54 +113,53 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						if (affixDef.I0 > 8)
 							affixDef.I0 -= 8;
 						if (affixDef.I0 > 4)
-							affixDef.I0 -= 4; //hacks for RoS affixes
+							affixDef.I0 -= 4;
 
 						if (affixDef.AffixFamily0 == -1)
 							continue;
 						if (affixDef.Name.Contains("REQ"))
-						{ continue; }// crashes the client // dark0ne
+						{ continue; }
 
 						if (!(affixDef.Name.StartsWith("1xx_") || affixDef.Name.StartsWith("X1_") ||
 							affixDef.Name.StartsWith("CriticalD")))
-							continue; //skip obsolete affixes except the old Critical Damage
+							continue;
 
-						if (affixDef.Name.Contains("DamConversionHeal")) continue; // not in game
-						if (affixDef.Name.Contains("CrushingBlow")) continue; // not in game
-						if (affixDef.Name.Contains("LifeS")) continue; // not in game
+						if (affixDef.Name.Contains("DamConversionHeal")) continue;
+						if (affixDef.Name.Contains("CrushingBlow")) continue;
+						if (affixDef.Name.Contains("LifeS")) continue;
 						if (affixDef.Name.Contains("1xx_Inferior")) continue;
-						//!a.Name.Contains("")
 
-						if (affixDef.AttributeSpecifier[0].AttributeId == 50) continue; // Armor_Item_Percent not in game
+						if (affixDef.AttributeSpecifier[0].AttributeId == 50) continue;
 
-						if (affixDef.Name.Contains("CriticalD") && (affixDef.AffixLevel == 63)) //add level 70 weapon chd
-							affixDef.AffixLevelMax = 73; //same for 1H,2H and secondary affix
+						if (affixDef.Name.Contains("CriticalD") && (affixDef.AffixLevel == 63))
+							affixDef.AffixLevelMax = 73;
 
-						if (affixDef.Name.Contains("Run") && (affixDef.AffixLevel == 71))   //add level 70 movement speed
+						if (affixDef.Name.Contains("Run") && (affixDef.AffixLevel == 71))
 							affixDef.AffixLevelMax = 73;
 
 						if (affixDef.Name.Contains("Sockets") &&
-							(affixDef.AffixLevel == 53 || affixDef.AffixLevel == 60)) //add level 70 sockets
+							(affixDef.AffixLevel == 53 || affixDef.AffixLevel == 60))
 							affixDef.AffixLevelMax = 73;
 
-						if (affixDef.Name.Contains("Sockets Chest")) // hack for chest socket
+						if (affixDef.Name.Contains("Sockets Chest"))
 							affixDef.I0 = 1;
 
-						if (affixDef.Name.Contains("Sockets Helm V")) // hack for weapon socket
+						if (affixDef.Name.Contains("Sockets Helm V"))
 						{
 							affixDef.ItemGroup[1] = 485534122;
 						}
 
-						if (affixDef.Name.Contains("Sockets Bracer")) // hack for legs socket
+						if (affixDef.Name.Contains("Sockets Bracer"))
 						{
 							affixDef.ItemGroup[0] = 3994699;
 						}
 
-						if (affixDef.Name.Contains("Sockets Shield")) // hack for shield socket
+						if (affixDef.Name.Contains("Sockets Shield"))
 						{
 							affixDef.ItemGroup[0] = 1440677334;
 						}
 
-						if (affixDef.Name.Contains("Kings")) // hack for ApS
+						if (affixDef.Name.Contains("Kings"))
 							affixDef.I0 = 2;
 
 						AllAffix.Add(affixDef);
@@ -223,12 +188,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 			if (Item.IsAccessory(item.ItemType) && affixesCount <= 1) affixesCount = 2;
 
-			// Legendaries and set items (some have no "Unique_" in their names, like P6_Necro_Set_1_Boots)
 			bool isUnique = item.ItemDefinition.Name.Contains("Unique_") || item.Attributes[GameAttributes.Item_Quality_Level] >= 9;
 			bool isEthereal = item.ItemDefinition.Name.ToLower().Contains("p71_ethereal");
 
-			// As on live, a legendary rolls its fixed affixes (LegendaryAffixFamily), then as many random primary and
-			// secondary ones as its record says.
 			int primaryCount = 0, secondaryCount = 0;
 			if (isUnique && !isCrafting && !isEthereal)
 			{
@@ -243,20 +205,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				isUnique = true;
 			}
 
-			// Ancient (Ancient_Rank, which the client shows), and how far its tiers move up (see Upranked)
 			if (isUnique && !isEthereal && item.ItemLevel >= 70)
 				item.Attributes[GameAttributes.Ancient_Rank] =
 					ForcedAncientRank ?? (RandomHelper.NextDouble() < AncientChance ? 1 : 0);
 			int upranks = !isUnique ? 0 : item.Attributes[GameAttributes.Ancient_Rank] > 0 ? 2 : 1;
 
-
-			if (item.GBHandle.GBID == -4139386) affixesCount = 6; //referral ring
+			if (item.GBHandle.GBID == -4139386) affixesCount = 6;
 
 			Class itemPlayerClass = AffixClass(item);
 
-
 			List<int> itemTypes = ItemGroup.HierarchyToHashList(item.ItemType);
-			//itemGroups.Add(ItemGroup.GetRootType(item.ItemType));
 			int levelToFind = Math.Clamp(item.ItemLevel, 1, 70);
 			if (item.GBHandle.GBID == -4139386) levelToFind = 10;
 			if (itemTypes[0] == 828360981)
@@ -280,10 +238,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				itemTypes.ContainsAtLeastOne(a.ItemGroup) &&
 				CoversLevel(a, levelToFind) &&
 				(a.OverrideLevelReq <= item.ItemDefinition.RequiredLevel)
-				//!a.Name.Contains("1xx_Inferior")
 				);
 
-			// Families the item already has, which random affixes don't repeat
 			var taken = new HashSet<int>(item.AffixFamilies);
 			if (isUnique)
 			{
@@ -309,7 +265,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				    restrictedFamily.Contains(1350281776) ||
 				    restrictedFamily.Contains(-812845450) ||
 				    restrictedFamily.Contains(1791554648) ||
-				    restrictedFamily.Contains(125900958)) //MinMaxDam and ele damage
+				    restrictedFamily.Contains(125900958))
 				{
 					filteredList = filteredList
 						.Where(a => !a.Name.Contains("FireD") &&
@@ -345,8 +301,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					!a.Name.Contains("Archon")
 					);
 
-
-
 			var pool = filteredList.ToList();
 			List<AffixTable> selectedGroups = Roll(pool.Where(a => a.AffixGroup != SecondaryAffixGroup), primaryCount, taken);
 			selectedGroups.AddRange(Roll(pool.Where(a => a.AffixGroup == SecondaryAffixGroup), secondaryCount, taken));
@@ -357,12 +311,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			{
 				if (def != null)
 				{
-					//Logger.Debug("Generating affix " + def.Name + " (aLvl:" + def.AffixLevel + ")");
 					var before = Affix.Snapshot(item, def);
 					List<float> Scores = new List<float>();
 					foreach (var effect in def.AttributeSpecifier)
 					{
-						//if (def.Name.Contains("Sockets")) Logger.Info("socket affix attribute: {0}, {1}", effect.AttributeId, effect.SNOParam);
 						if (effect.AttributeId > 0)
 						{
 							float result;
@@ -370,8 +322,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							float maxValue;
 							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue))
 							{
-								if (effect.AttributeId == 369) continue; //Durability_Max
-								if (effect.AttributeId == 380) //Sockets
+								if (effect.AttributeId == 369) continue;
+								if (effect.AttributeId == 380)
 								{
 									result = Math.Max(result, 1f);
 									if (def.Name.Contains("Chest"))
@@ -381,16 +333,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 								}
 								float score = (minValue == maxValue ? 0.5f : ((result - minValue) / (maxValue - minValue)));
 								Scores.Add(score);
-								//Logger.Debug("Randomized value for attribute " + GameAttribute.Attributes[effect.AttributeId].Name + "(" + minValue + "," + maxValue + ")" + " is " + result + ", score is " + score);
-								//var tmpAttr = GameAttribute.Attributes[effect.AttributeId];
-								//var attrName = tmpAttr.Name;
-								//
-
 
 								if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF)
 								{
-									
-									//
+
 									var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeF;
 									if (effect.SNOParam != -1)
 										item.Attributes[attr, effect.SNOParam] += result;
@@ -400,8 +346,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 								else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeI)
 								{
 									var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeI;
-									// Two affixes can add to the same capped attribute (a crafted item rolled 1 + 3 sockets
-									// against a cap of 3 and the craft threw): stop at the cap.
 									int Capped(int v) => attr.EncodingType == GameAttributeEncoding.IntMinMax
 										? Math.Clamp(v, attr.MinAttributeValue.Value, attr.MaxAttributeValue.Value) : v;
 									if (effect.SNOParam != -1)
@@ -409,14 +353,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 									else
 										item.Attributes[attr] = Capped(item.Attributes[attr] + (int)result);
 								}
-								//Logger.Debug("{0} - Str: {1} ({2})", n, result, item.Attributes[GameAttribute.Attributes[effect.AttributeId] as GameAttributeF]);
 							}
 						}
 					}
 					var affix = new Affix(def.Hash);
 					affix.Score = (Scores.Count == 0 ? 0 : Scores.Average());
 					affix.Record(item, before);
-					//Logger.Debug("Affix  " + def.Hash + ", final score is" + affix.Score);
 					item.AffixList.Add(affix);
 
 					if (affixesCount > 0 && !isUnique && !item.ItemDefinition.Name.Contains("StaffOfCow"))
@@ -428,12 +370,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 		}
 
-		/// <summary>
-		/// An affix of a legendary's fixed family <paramref name="affixGroup"/>: one for its item type (or, with
-		/// <paramref name="extendedFilter"/>, one meant for legendaries of the type), for the item's class, in the tier
-		/// for its level. (DiIiS looked these up in a list of affixes that the game data leaves empty, so legendaries
-		/// had none of them.)
-		/// </summary>
 		public static int FindSuitableAffix(Item item, int affixGroup, int affixLevel, bool extendedFilter)
 		{
 			if (affixGroup == -1) return -1;
@@ -450,7 +386,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 			if (!allGroup.Any()) return -1;
 
-			// the tier for the item's level, or else the highest one below it
 			int level = Math.Clamp(Math.Max(affixLevel, item.ItemLevel), 1, 70);
 			var suitable = allGroup.Where(a => CoversLevel(a, level)).ToArray();
 			if (!suitable.Any())
@@ -460,24 +395,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				int top = below.Max(a => a.AffixLevelMax);
 				suitable = below.Where(a => a.AffixLevelMax == top).ToArray();
 			}
-
-			//if (i18 && !secondGroup)
-			//	suitable = suitable.Where(a => a.MaxLevel <= (Program.MaxLevel + 4));
-
-			//if (!ignoreItemTypeFilter)
-			//else
-			//suitable = suitable.Where(a => itemTypes.ContainsAtLeastOne(a.I10));
-
-			/*int suitableMaxLevel = suitable.OrderByDescending(a => a.AffixLevel).First().MaxLevel;
-			int suitableAffixLevel = suitable.OrderByDescending(a => a.AffixLevel).First().AffixLevel;
-			
-			if (suitableMaxLevel > (Program.MaxLevel + 4) && i18 && !secondGroup)
-				suitable = all_group.Where(a => a.AffixLevel == 1);
-			else
-				suitable = all_group.Where(a => a.AffixLevel == suitableAffixLevel);
-			
-			if (suitable.Count() > 1 && i18 && !secondGroup && suitable.Where(a => a.Name.Contains("Secondary")).Count() > 0)
-				suitable = suitable.Where(a => a.Name.Contains("Secondary"));*/
 
 			if (suitable.TryPickRandom(out var randomAffix))
 				return randomAffix.Hash;
@@ -512,7 +429,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 
 			item.AffixFamilies.Add(definition.AffixFamily0);
-			//if (item.AffixList.Where(a => a.AffixGbid == AffixGbId).ToList().Count > 0) return;
 			var before = Affix.Snapshot(item, definition);
 			List<float> Scores = new List<float>();
 			foreach (var effect in definition.AttributeSpecifier)
@@ -527,11 +443,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				{
 					var attribute = GameAttributes.Attributes[effect.AttributeId];
 
-					if (effect.AttributeId == 369) continue; //Durability_Max
-					if (effect.AttributeId == 380) //Sockets
+					if (effect.AttributeId == 369) continue;
+					if (effect.AttributeId == 380)
 					{
 						result = Math.Max(result, 1f);
-						if (definition.Name.Contains("Bracer") && item.GBHandle.GBID == 219884787) //Inna's Legs
+						if (definition.Name.Contains("Bracer") && item.GBHandle.GBID == 219884787)
 							result = 2;
 					}
 					float score = (minValue == maxValue ? 0.5f : ((result - minValue) / (maxValue - minValue)));
@@ -566,7 +482,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			affix.Score = (Scores.Count == 0 ? 0 : Scores.Average());
 			affix.Record(item, before);
 			item.AffixList.Add(affix);
-			//item.Attributes[GameAttribute.Item_Quality_Level]++;
 		}
 
 		public static void CloneIntoItem(Item source, Item target)

@@ -21,6 +21,8 @@ stub backend on 21346) and never connects to the live battle server, so it can r
 
 ## Run
 
+From the repository root, `tools/check.sh ci` runs the `login` scenario with a temporary PostgreSQL container. Running `login` alone skips game initialization and accepts an omitted `--game`. Use `tools/check.sh play /path/to/DiabloIII` for the gameplay suite with a fresh database.
+
 ```bash
 cd server/publish
 ~/.dotnet/dotnet run --project ../tests/HeadlessPlay -c Release -- \
@@ -43,7 +45,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `smoke` | 1 | Join over TCP, enter the world, receive ticks and actors, hero has HP |
 | `waypoints` | 1 | Every waypoint of the act through `TryWaypointMessage` lands in the waypoint's world and level area |
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster HP scales with party size and keeps injuries; leaving is clean |
-| `rejoin` | 2 | Leave and rejoin the same game 8 times; the host is told about the returning player each time, and the returning player's index stays in 0-3 |
+| `rejoin` | 2 | Leave and rejoin the same game 8 times; the host receives a fresh message with the returning hero’s name and slot each time, and the returning player's index stays in 0-3 |
 | `logout` | 1 | The client's own Leave Game flow twice on one connection: LogoutContextMessage gets the countdown, LogoutComplete gets the QuitGameMessage, and a retried pair is answered even after the player and the game session are gone (#115) |
 | `full` | 5 | Four players take slots 0-3; a fifth connection is refused and its battle.net session gets matchmaking result 31003 (game full); matchmaking stops offering the game until a slot frees up |
 | `combat` | 1 | A nearby monster hurts the hero and the hero's primary attack hurts it |
@@ -56,7 +58,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `act1cain` | 2 (then 1 for resumes) | Rescue Cain story checks (#220): Leah opens the Old Ruins gate, follows into Adria's cellar and fights Daltyn and the Risen before walking to the book; Leoric's Passage collapse, visible Leoric, single Cain, bookshelf exit, Garden Cain walk to the waypoint, and one Leah and one Cain in New Tristram; skipping or leaving the ledge scene ends it cleanly, and quest resumes restore Leah, Daltyn and town NPCs |
 | `act1conv` | 2 | What the people of New Tristram say (#216): each NPC has its own marker's conversations; they call out once to each hero who comes near; a click plays a line or opens a menu that holds only titled topics, new or heard for that hero; quest and other icons per hero; no campaign conversations in Adventure Mode |
 | `walkpull` | 1 | On the walk from Old Tristram's gate to Adria's cellar, champions cast Vortex at the hero four times; the bot plans its route again after each pull and still arrives (#159) |
-| `inventory` | 1 | A new hero's backpack and equipment are kept, and still known to the client, after a waypoint into another world (#36) |
+| `inventory` | 1 | A new hero's backpack and equipment are kept, and still known to the client, after a waypoint into another world and back, with the same item IDs and counts (#36) |
 | `affixes` | 1 | Legendaries with a fixed weapon or elemental damage affix roll no further random damage affix (#23) |
 | `eliteaffixes` | 1 | Elite affixes follow the 2.8.0 table: 1-4 random affixes by monster level (not difficulty) plus the elite's marker, at most one defensive and one crowd-control affix, champion-only and rare-only affixes kept apart, and a rare's minions carry only the inheritable ones; for each of the 28 affixes (plus Extra Health and Vampiric) an elite spawned with it tells the client its affix list (RareMonsterNamesMessage) and shows the affix's effect on the hero or itself (cast hazard and damage, root, fear, pull, knockback, shield, reflect (and the reflected amount: 0.6 x the elite's minimum damage, whatever the hit), clones, sibling enrage, shared damage...) without a server error, and the client is never sent a path message with a DPath it cannot play (DPath 0 stops the 2.8 client); Orbiter orbs keep circling their focal point at radius 7 and the client gets the legs of the circle; a hero killed by a rare gets its name GBIDs and level in the VictimMessage. Tick actions and world updates during combat must take under 100 ms, excluding waits for the test's setup lock. One encounter at 100–199 ms gets a single replay for timing. Gameplay and server errors count on both attempts. |
 | `affixload` | 1 | Affix effects stay bounded in trout_town (#204): 60 Electrified, Molten and Missile Dampening elites far from the hero leave no effects after 15 s; an effect and a projectile out of everyone's range still time out, once; a pack's effects end when the hero leaves and when the pack dies, stop growing while it fights, and updates stay under 100 ms |

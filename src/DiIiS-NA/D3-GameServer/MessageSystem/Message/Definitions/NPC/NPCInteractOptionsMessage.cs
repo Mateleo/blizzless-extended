@@ -11,7 +11,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC
     public class NPCInteractOptionsMessage : GameMessage
     {
         public uint ActorID;
-        // MaxLength = 20
         public NPCInteraction[] tNPCInteraction;
         public NPCInteractOptionsType Type;
 
@@ -48,13 +47,11 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC
             b.Append(' ', pad); b.AppendLine("ActorID: 0x" + ActorID.ToString("X8") + " (" + ActorID + ")");
             b.Append(' ', pad); b.AppendLine("tNPCInteraction:");
             b.Append(' ', pad); b.AppendLine("{");
-            //for (int i = 0; i < tNPCInteraction.Length; i++) { tNPCInteraction[i].AsText(b, pad + 1); b.AppendLine(); }
             b.Append(' ', pad); b.AppendLine("}"); b.AppendLine();
             b.Append(' ', pad); b.AppendLine("Type: 0x" + ((int)Type).ToString("X8") + " (" + Type + ")");
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 
@@ -62,6 +59,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC
     {
         Normal = 0,
         Conversation = 1,
-        Unknown2 = 2, // Works like normal? /fasbat
+        Unknown2 = 2,
     }
 }

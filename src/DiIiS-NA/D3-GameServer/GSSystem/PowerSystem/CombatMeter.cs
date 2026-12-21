@@ -19,7 +19,6 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem;
 
-/// <summary>Read-only, opt-in tracing. No serialization or pipe IO runs on the game thread.</summary>
 public static class CombatMeter
 {
     private static readonly Logger Logger = LogManager.CreateLogger();
@@ -54,7 +53,6 @@ public static class CombatMeter
                 Volatile.Write(ref _connected, 1);
                 while (pipe.IsConnected)
                 {
-                    // One bounded command per snapshot prevents an unresponsive viewer from retaining tracing.
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                     var command = new char[1];
                     if (await reader.ReadAsync(command.AsMemory(), timeout.Token) != 1 || command[0] != '?') break;
@@ -70,7 +68,7 @@ public static class CombatMeter
                     await writer.WriteLineAsync(JsonSerializer.Serialize(frame).AsMemory(), timeout.Token);
                 }
             }
-            catch (OperationCanceledException) { /* The viewer stopped requesting frames. */ }
+            catch (OperationCanceledException) {  }
             catch (IOException ex)
             {
                 Logger.Debug("Combat meter disconnected: {0}", ex.Message);
@@ -138,7 +136,6 @@ public static class CombatMeter
         }
     }
 
-    // Call only from the owning game update thread, including paused games.
     public static void CapturePlayers(IEnumerable<Player> players, bool paused)
     {
         if (!Enabled) return;

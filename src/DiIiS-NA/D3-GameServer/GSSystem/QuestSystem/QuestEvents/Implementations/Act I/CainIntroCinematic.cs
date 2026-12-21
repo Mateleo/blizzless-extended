@@ -15,32 +15,25 @@ using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.Act_I
 {
-	/// <summary>
-	/// Rescue Cain, step 11: Cain flees three skeletons over the ledge in Leoric's Passage, the ledge collapses under
-	/// them, and King Leoric's ghost sends his guards after him. Ends the step, however it ends.
-	/// </summary>
 	internal class CainIntroCinematic
 	{
 		const int Quest = 72095, FindCain = 11;
-		const int CainRunning = 80920, LeoricTaunt = 17692; // conversations
-		const int CollapseShake = 81546; // effect group
+		const int CainRunning = 80920, LeoricTaunt = 17692;
+		const int CollapseShake = 81546;
 		const int RunTag = 70768;
 		const float CollapseSeconds = 3.033f, LedgeGoneSeconds = 2f, GhostDespawnSeconds = 1.7f;
 
-		// Markers of the scene trDun_Cath_Cain_Intro_01, which makes up the whole world.
 		static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f);
 		static readonly Vector3D PastTheBridge = new(119.26f, 151.13f, 0.66f);
 		static readonly Vector3D CainRunTo = new(120.68f, 164.23f, 0.24f);
 		static readonly Vector3D CameraProxy = new(116.98f, 134.07f, -0.23f);
 		static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
 
-		// Separate lanes through the archway so skeletons never clip the pillars or cross paths.
 		static readonly Vector3D[] ArchwayPoints =
 		{
 			new(118.4f, 114f, 0.9f), new(119.7f, 114f, 0.9f), new(120.9f, 114f, 0.9f)
 		};
 
-		// From the left to the right of the passage, so that the skeletons' paths never cross.
 		static readonly Vector3D[] SkeletonsStopAt =
 		{
 			new(113.58f, 140.07f, -0.44f), new(115.74f, 133.24f, -0.13f), new(122.66f, 135.55f, 0.73f)
@@ -63,16 +56,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			_skeletons = world.GetActorsBySNO(ActorSno._skeleton_cain).OfType<Monster>().OrderBy(s => s.Position.X).ToArray();
 		}
 
-		/// <summary>Plays the scene for the party that just entered Leoric's Passage.</summary>
 		public static void Play(World world) => new CainIntroCinematic(world).Play();
 
 		void Play()
 		{
-			// Seen once already, by a party that left before the end: only the quest is still behind.
 			var scene = new SceneScript(_world,
 				() => _world.HasPlayersIn && _cainRunning?.World != null && IsFindingCain, Finish) { IsCinematic = true };
 
-			// Two Cains stand ready, one for the scene and one for after it: never both in sight.
 			_cainRescued?.SetScriptVisibility(false);
 			_cainRunning?.SetScriptVisibility(true);
 			foreach (var skeleton in _skeletons) skeleton.Brain?.DeActivate();
@@ -83,9 +73,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 				.Then(FocusCamera)
 				.Wait(1.5f)
 				.Then(() => Say(CainRunning))
-				// "Foul minions! Stay back! Back!!" lasts as long as the run to the ledge.
 				.WalkTimed(_cainRunning, BridgeEdge, 246, RunTag)
-				.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookup)) // "May this ledge hold..."
+				.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookup))
 				.Wait(1.3f)
 				.Then(() => Chase(scene, 6.0f))
 				.Wait(1.9f)
@@ -99,9 +88,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 				.Then(ShowCollapsedLedge)
 				.Then(RaiseGhost)
 				.Wait(1f)
-				.Then(() => Say(LeoricTaunt)) // "The Skeleton King?", then the king's speech: 15 seconds in all
+				.Then(() => Say(LeoricTaunt))
 				.Wait(12.3f)
-				.Then(() => _ghost?.PlayActionAnimation(AnimationSno.skeletonking_ghost_summon_short_01)) // "Guards! Bring me his bones."
+				.Then(() => _ghost?.PlayActionAnimation(AnimationSno.skeletonking_ghost_summon_short_01))
 				.Wait(2.9f)
 				.Then(() => _ghost?.PlayActionAnimation(AnimationSno.skeletonking_ghost_despawn))
 				.Wait(GhostDespawnSeconds)
@@ -144,7 +133,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			}
 		}
 
-		/// <summary>Each skeleton exits through its own archway lane to its own spot on the ledge, trailing behind Cain.</summary>
 		void Chase(SceneScript parent, float seconds)
 		{
 			var totalTicks = (int)(seconds * 60f);
@@ -212,7 +200,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			if (actor?.World != null) actor.Destroy();
 		}
 
-		/// <summary>Played to the end, skipped or left: the world looks the same afterwards, and the quest moves on.</summary>
 		void Finish()
 		{
 			if (!_faded) FadeOut();
@@ -226,7 +213,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			Remove(_ghost);
 			Remove(_cainRunning);
 			_cainRescued?.SetScriptVisibility(null);
-			// Step 15 brings the skeleton guarding Cain.
 			if (IsFindingCain) _world.Game.QuestManager.Advance();
 			foreach (var player in _watching.Where(p => p.World != null))
 				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage));

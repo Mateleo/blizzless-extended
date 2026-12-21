@@ -10,9 +10,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.ItemCreation
 			item.Attributes[GameAttributes.Skill, 0x7780] = 1;
 			item.Attributes[GameAttributes.IdentifyCost] = 1;
 
-			const float heroAttackspeed = 1.2f; // musst be calculated by Skills + passives + affixes  + ...
-			const float heroMaxDmg = 50f; // musst be calculated by Skills + passives + affixes  + ...
-			const float heroMinDmg = 10f; // musst be calculated by Skills + passives + affixes  + ...
+			const float heroAttackspeed = 1.2f;
+			const float heroMaxDmg = 50f;
+			const float heroMinDmg = 10f;
 			const float offhandMultiplier = 0.8f;
 
 			var weaponDmg = (float)(RandomHelper.NextDouble() * 100) + 10;
@@ -49,7 +49,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.ItemCreation
 			item.Attributes[GameAttributes.Damage_Weapon_Delta_Total_MainHand, 0] = (weaponDmg + heroMaxDmg) - (minWeaponDmg + heroMinDmg);
 			item.Attributes[GameAttributes.Damage_Weapon_Delta_Total_OffHand, 0] = 3.051758E-05f;
 
-			bool equipped = false; // (item.InvLoc.x + item.InvLoc.y == 0) ? 0 : 1;
+			bool equipped = false;
 
 			item.Attributes[GameAttributes.Item_Equipped] = equipped;
 

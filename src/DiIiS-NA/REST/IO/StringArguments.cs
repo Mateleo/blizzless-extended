@@ -214,29 +214,23 @@ namespace DiIiS_NA.REST.IO
 
         bool MoveNext(string delimiters)
         {
-            //the stringtotokenize was never set:
             if (activestring == null)
                 return false;
 
-            //all tokens have already been extracted:
             if (activeposition == activestring.Length)
                 return false;
 
-            //bypass delimiters:
             activeposition++;
             while (activeposition < activestring.Length && delimiters.IndexOf(activestring[activeposition]) > -1)
             {
                 activeposition++;
             }
 
-            //only delimiters were left, so return null:
             if (activeposition == activestring.Length)
                 return false;
 
-            //get starting position of string to return:
             int startingposition = activeposition;
 
-            //read until next delimiter:
             do
             {
                 activeposition++;

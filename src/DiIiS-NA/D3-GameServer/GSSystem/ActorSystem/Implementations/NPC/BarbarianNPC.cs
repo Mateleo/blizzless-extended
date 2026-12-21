@@ -8,7 +8,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-    [HandledSNO(ActorSno._px_ruins_frost_camp_barbnpc)] //px_Ruins_Frost_Camp_BarbNPC
+    [HandledSNO(ActorSno._px_ruins_frost_camp_barbnpc)]
 	public class BarbarianNPC : InteractiveNPC
 	{
 		public BarbarianNPC(World world, ActorSno sno, TagMap tags)
@@ -17,7 +17,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		protected override void ReadTags()
 		{
-			
+
 		}
 	}
 }

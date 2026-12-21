@@ -654,7 +654,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 
 	static class WorldSnoExtensions
 	{
-		// all `x1_lr_tileset` worlds
 		private static readonly WorldSno[] dungeonWorlds = new WorldSno[]
 		{
 			WorldSno.x1_lr_tileset_cath,
@@ -775,8 +774,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			WorldSno.x1_lr_tileset_exterior_graveyard_small_gr,
 		};
 
-
-		// `x1_lr` worlds `dungeonWorlds`
 		private static readonly WorldSno[] generatedNotDungeonsWorlds = new WorldSno[]
 		{
 			WorldSno.x1_lr_hubworld,
@@ -792,7 +789,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			WorldSno.x1_lr_level_10,
 		};
 
-		// `zolt` worlds
 		private static readonly WorldSno[] zoltWorlds = new WorldSno[]
 		{
 			WorldSno.a2c2dun_zolt_treasurehunter,
@@ -821,7 +817,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			WorldSno.pvp_zolt_small_arena,
 		};
 
-		// `uber` worlds
 		private static readonly WorldSno[] uberWorlds = new WorldSno[]
 		{
 			WorldSno.uber_bossworld1,
@@ -831,7 +826,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			WorldSno.a4dun_uber_diablo_shadowrealm_01,
 		};
 
-		// excluded from generation worlds
 		private static readonly WorldSno[] notDynamicWorlds = new WorldSno[] {
 			WorldSno.a1trdun_cave_old_ruins_random01,
 			WorldSno.a1trdun_cave_qa_well,
@@ -856,7 +850,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			WorldSno.a3dun_crater_st_level02,
 			WorldSno.trdun_leoric_level02,
 			WorldSno.trdun_leoric_level03,
-			// all `Crater` worlds
 			WorldSno.a3dun_crater_st_level01,
 			WorldSno.a3dun_crater_st_level02,
 			WorldSno.a3dun_crater_level_01,
@@ -876,7 +869,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			WorldSno.x1_lr_tileset_cratertowers5_small,
 			WorldSno.x1_lr_tileset_cratertowers6_small,
 			WorldSno.x1_lr_tileset_cratertowers7_small,
-			// all `Hell_Portal` worlds
 			WorldSno.a4dun_hell_portal_01,
 			WorldSno.a4dun_hell_portal_02,
 		};

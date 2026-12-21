@@ -27,7 +27,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			CollFlags = 1;
 			WalkSpeed = 0;
 			Attributes[GameAttributes.Invulnerable] = true;
-			//this.Attributes[GameAttribute.MinimapIconOverride] = 120356;
 		}
 
 		protected override bool OnReveal(Player player)

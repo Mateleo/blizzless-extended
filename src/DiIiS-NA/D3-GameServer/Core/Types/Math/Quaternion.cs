@@ -1,8 +1,7 @@
-﻿using System.Text;
+using System.Text;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.GameServer.MessageSystem;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.Storage;
 
 namespace DiIiS_NA.GameServer.Core.Types.Math
@@ -21,11 +20,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			Vector3D = V;
 			W = inW;
 		}
-		/// <summary>
-		/// Creates an quaternion that rotates along the Z-axis by the specified "facing" angle. 
-		/// </summary>
-		/// <param name="facingAngle">The angle in radians.</param>
-		/// <returns></returns>
 		public static Quaternion FacingRotation(float facingAngle)
 		{
 			return new Quaternion
@@ -35,20 +29,12 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			};
 		}
 
-		/// <summary>
-		/// Reads Quaternion from given MPQFileStream.
-		/// </summary>
-		/// <param name="stream">The MPQFileStream to read from.</param>
 		public Quaternion(Stream stream)
 		{
 			Vector3D = new Vector3D(stream.ReadValueF32(), stream.ReadValueF32(), stream.ReadValueF32());
 			W = stream.ReadValueF32();
 		}
 
-		/// <summary>
-		/// Parses Quaternion from given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to parse from.</param>
 		public void Parse(GameBitBuffer buffer)
 		{
 			W = buffer.ReadFloat32();
@@ -56,10 +42,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			Vector3D.Parse(buffer);
 		}
 
-		/// <summary>
-		/// Encodes Quaternion to given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to write.</param>
 		public void Encode(GameBitBuffer buffer)
 		{
 			buffer.WriteFloat32(W);

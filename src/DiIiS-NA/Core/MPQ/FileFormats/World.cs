@@ -1,6 +1,5 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.GameServer.Core.Types.Math;
@@ -8,7 +7,7 @@ using DiIiS_NA.GameServer.Core.Types.Misc;
 using DiIiS_NA.GameServer.Core.Types.Scene;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
@@ -18,7 +17,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public Header Header { get; private set; }
         public bool DynamicWorld { get; set; }
         public List<ServerData> ServerData { get; private set; }
-
 
         [PersistentProperty("DRLGParams")]
         public List<DRLGParams> DRLGParams { get; set; }
@@ -47,14 +45,13 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             DynamicWorld = (stream.ReadValueS32() != 0);
             stream.Position += 8;
-            ServerData = stream.ReadSerializedData<ServerData>(); //16
-            MarkerSets = stream.ReadSerializedInts(); //40
+            ServerData = stream.ReadSerializedData<ServerData>();
+            MarkerSets = stream.ReadSerializedInts();
 
-            Environment = new Environment(stream); //96  - 56
-            // - 56
-            DeformationScale = stream.ReadValueF32(); //172
-            Flags = stream.ReadValueS32(); //176
-            PVPMinimapPerPixel = stream.ReadValueF32(); //180
+            Environment = new Environment(stream);
+            DeformationScale = stream.ReadValueF32();
+            Flags = stream.ReadValueS32();
+            PVPMinimapPerPixel = stream.ReadValueF32();
 
             stream.Close();
         }
@@ -185,10 +182,10 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
     public enum TileTypes
     {
         Normal = 100,
-        EventTile1 = 101, // Jar of souls? more? Deadend?
-        EventTile2 = 102, // 1000 dead
+        EventTile1 = 101,
+        EventTile2 = 102,
         Entrance = 200,
-        UEntrance1 = 201, // Defiled crypt what there?
+        UEntrance1 = 201,
         Exit = 300,
         Filler = 401
     }
@@ -233,7 +230,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         AddExit = 2,
         AddHub = 3,
         AddSpoke = 4,
-        Group = 9, //used in DRLG to group tiles together
+        Group = 9,
     }
 
     public class DRLGCommand : ISerializableData
@@ -286,7 +283,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
     }
 
-    public class CustomTileCell : ISerializableData 
+    public class CustomTileCell : ISerializableData
     {
         [PersistentProperty("I0")]
         public int Int0 { get; private set; }
@@ -530,7 +527,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
         public PostFXParams(Stream stream)
         {
-            //Int0 = stream.ReadValueS32();
             I0 = new float[4];
             I1 = new float[4];
 
@@ -540,7 +536,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 I1[i] = stream.ReadValueF32();
         }
     }
-
 
     public class LabelCondition
     {
@@ -578,7 +573,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public RGBAColor RGBASkyColor { get; private set; }
         public PostFXParams PostFXParams { get; private set; }
 
-        //public int[] Unknown { get; private set; }
         public int snoSkyBoxActor { get; private set; }
         public int snoMusic { get; private set; }
         public int snoIntroMusic { get; private set; }
@@ -629,14 +623,11 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int SNOScript { get; private set; }
         public int Int2 { get; private set; }
 
-
         public void Read(Stream stream)
         {
-            //stream.Position += 8;
             DRLGParams = stream.ReadSerializedData<DRLGParams>();
             stream.Position += 8;
             SceneParams = stream.ReadSerializedItem<SceneParams>();
-            //stream.Position += 8;
             LabelRuleSet = new LabelRuleSet(stream);
             Int1 = stream.ReadValueS32();
             SceneClusterSet = new SceneClusterSet(stream);

@@ -10,7 +10,6 @@ using static DiIiS_NA.Core.MPQ.FileFormats.GameBalance;
 
 static class DatabaseChecks
 {
-    // Opt-in only. The supplied local config supplies credentials; all test data lives in a new disposable database.
     public static void Run(string configPath, Type cube, TransmuteRecipesTable recipe)
     {
         var config = new Configuration().Configure(Path.GetFullPath(configPath));
@@ -41,17 +40,27 @@ static class DatabaseChecks
                 object Call(string method, params object[] values) => cube.GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!.Invoke(null, values)!;
                 object Power(string name) => Call("GetPower", StringHashHelper.HashItemName(name));
 
-                var skills = new DBActiveSkills();
+                var skills = new DBActiveSkills { Skill0 = 12345 };
                 Save(skills);
                 Execute("ALTER TABLE skills DROP COLUMN legendarypower0, DROP COLUMN legendarypower1, DROP COLUMN legendarypower2");
                 var migration = new SchemaUpdate(config);
                 migration.Execute(false, true);
                 Require(migration.Exceptions.Count == 0, "Cube column migration failed");
                 skills = Read<DBActiveSkills>(skills.Id);
-                Require(skills.LegendaryPower0 == -1 && skills.LegendaryPower1 == -1 && skills.LegendaryPower2 == -1, "Existing hero was not initialized with empty cube slots");
-                skills.LegendaryPower0 = -844626822;
+                void ExpectSlots(int weapon, int armor, int jewelry)
+                {
+                    var actual = (skills.LegendaryPower0, skills.LegendaryPower1, skills.LegendaryPower2);
+                    Require(actual == (weapon, armor, jewelry), $"Expected Cube slots {(weapon, armor, jewelry)}, got {actual}");
+                    Require(skills.Skill0 == 12345, $"Migration changed existing skill 12345 to {skills.Skill0}");
+                }
+                ExpectSlots(-1, -1, -1);
+                (skills.LegendaryPower0, skills.LegendaryPower1, skills.LegendaryPower2) = (-844626822, 334197455, 42);
                 Update(skills);
-                Require(Read<DBActiveSkills>(skills.Id).LegendaryPower0 == -844626822, "Assignment did not survive a new database session");
+                migration.Execute(false, true);
+                Require(migration.Exceptions.Count == 0, "Repeated Cube migration failed");
+                skills = Read<DBActiveSkills>(skills.Id);
+                ExpectSlots(-844626822, 334197455, 42);
+                if (recipe == null) return;
 
                 DBGameAccount Account() => new() { CraftItem4 = 100, HoradricA1 = 100, HoradricA2 = 100, HoradricA3 = 100, HoradricA4 = 100, HoradricA5 = 100,
                     HardCraftItem4 = 100, HardHoradricA1 = 100, HardHoradricA2 = 100, HardHoradricA3 = 100, HardHoradricA4 = 100, HardHoradricA5 = 100 };

@@ -51,7 +51,6 @@ namespace DiIiS_NA.REST.Http
             return Encoding.UTF8.GetBytes(sb.ToString());
         }
 
-        /// <summary>A response with a binary body (null for none); the connection closes after it.</summary>
         public static byte[] CreateBinaryResponse(HttpCode httpCode, byte[] body, long contentLength = -1, string contentType = "application/octet-stream")
         {
             if (contentLength < 0) contentLength = body?.Length ?? 0;
@@ -121,16 +120,14 @@ namespace DiIiS_NA.REST.Http
                         }
                         else
                         {
-                            // We are at content here.
                             var content = sr.ReadLine();
 
                             headerValues.Add("content", content);
 
-                            // There shouldn't be anything after the content!
                             break;
                         }
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
                         return null;
                     }

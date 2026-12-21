@@ -23,12 +23,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			ScriptFormula scriptFormula = FindScriptFormula(powerSNO, scriptTag);
 			if (scriptFormula == null)
 			{
-				//Logger.Error("could not find script tag {0} in power {1}", scriptTag.ID, powerSNO);
 				return false;
 			}
 
 			byte[] script = scriptFormula.OpCodeArray;
-			Stack<float> stack = new Stack<float>(4);  // analysis of all stack formulas found the biggest stack is currently 11
+			Stack<float> stack = new Stack<float>(4);
 			int pos = 0;
 			float numb1, numb2, numb3;
 			float temp;
@@ -36,17 +35,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			{
 				switch (script[pos])
 				{
-					case 0: // return
+					case 0:
 						if (StackUnderflow(stack, 1))
 							return false;
 						result = stack.Pop();
 						return true;
 
-					case 1: // function
+					case 1:
 						pos += 4;
 						switch (script[pos])
 						{
-							case 0: // Min()
+							case 0:
 								if (StackUnderflow(stack, 2))
 									return false;
 								numb2 = stack.Pop();
@@ -54,7 +53,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 								stack.Push(Math.Min(numb1, numb2));
 								break;
 
-							case 1: // Max()
+							case 1:
 								if (StackUnderflow(stack, 2))
 									return false;
 								numb2 = stack.Pop();
@@ -62,7 +61,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 								stack.Push(Math.Max(numb1, numb2));
 								break;
 
-							case 2: // Pin()
+							case 2:
 								if (StackUnderflow(stack, 3))
 									return false;
 								numb3 = stack.Pop();
@@ -77,7 +76,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 								break;
 
-							case 3: // RandomIntMinRange()
+							case 3:
 								if (StackUnderflow(stack, 2))
 									return false;
 								numb2 = stack.Pop();
@@ -85,7 +84,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 								stack.Push(rand.Next((int)numb1, (int)numb1 + (int)numb2));
 								break;
 
-							case 4: // RandomIntMinMax()
+							case 4:
 								if (StackUnderflow(stack, 2))
 									return false;
 								numb2 = stack.Pop();
@@ -93,14 +92,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 								stack.Push(rand.Next((int)numb1, (int)numb2));
 								break;
 
-							case 5: // Floor()
+							case 5:
 								if (StackUnderflow(stack, 1))
 									return false;
 								numb1 = stack.Pop();
 								stack.Push((float)Math.Floor(numb1));
 								break;
 
-							case 9: // RandomFloatMinRange()
+							case 9:
 								if (StackUnderflow(stack, 2))
 									return false;
 								numb2 = stack.Pop();
@@ -108,7 +107,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 								stack.Push(numb1 + (float)rand.NextDouble() * numb2);
 								break;
 
-							case 10: // RandomFloatMinMax()
+							case 10:
 								if (StackUnderflow(stack, 2))
 									return false;
 								numb2 = stack.Pop();
@@ -116,7 +115,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 								stack.Push(numb1 + (float)rand.NextDouble() * (numb2 - numb1));
 								break;
 
-							case 11: // Table()
+							case 11:
 								if (StackUnderflow(stack, 2))
 									return false;
 								float index = stack.Pop();
@@ -131,7 +130,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 								return false;
 						}
 						break;
-					case 5: // external identifier
+					case 5:
 						if (!LoadIdentifier(powerSNO, scriptTag, attributes, rand,
 											BitConverter.ToInt32(script, pos + 4 * 1),
 											BitConverter.ToInt32(script, pos + 4 * 2),
@@ -144,12 +143,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						pos += 4 * 4;
 						break;
 
-					case 6: // push float
+					case 6:
 						pos += 4;
 						stack.Push(BitConverter.ToSingle(script, pos));
 						break;
 
-					case 8: // operator >
+					case 8:
 						if (StackUnderflow(stack, 2))
 							return false;
 						numb2 = stack.Pop();
@@ -157,7 +156,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						stack.Push(numb1 > numb2 ? 1 : 0);
 						break;
 
-					case 11: // operator +
+					case 11:
 						if (StackUnderflow(stack, 2))
 							return false;
 						numb2 = stack.Pop();
@@ -165,7 +164,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						stack.Push(numb1 + numb2);
 						break;
 
-					case 12: // operator -
+					case 12:
 						if (StackUnderflow(stack, 2))
 							return false;
 						numb2 = stack.Pop();
@@ -173,7 +172,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						stack.Push(numb1 - numb2);
 						break;
 
-					case 13: // operator *
+					case 13:
 						if (StackUnderflow(stack, 2))
 							return false;
 						numb2 = stack.Pop();
@@ -181,7 +180,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						stack.Push(numb1 * numb2);
 						break;
 
-					case 14: // operator /
+					case 14:
 						if (StackUnderflow(stack, 2))
 							return false;
 						numb2 = stack.Pop();
@@ -197,14 +196,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						}
 						break;
 
-					case 16: // operator -(unary)
+					case 16:
 						if (StackUnderflow(stack, 1))
 							return false;
 						numb1 = stack.Pop();
 						stack.Push(-numb1);
 						break;
 
-					case 17: // operator ?:
+					case 17:
 						if (StackUnderflow(stack, 3))
 							return false;
 						numb3 = stack.Pop();
@@ -220,9 +219,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				pos += 4;
 			}
 
-			// HACK: ignore bad formula
 			if (powerSNO == SkillsSystem.Skills.Barbarian.FurySpenders.Whirlwind &&
-				scriptTag.ID == 266560) // ScriptFormula(4)
+				scriptTag.ID == 266560)
 			{
 				return true;
 			}
@@ -256,23 +254,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				case 0:
 					return LoadAttribute(powerSNO, attributes, numb2, out result);
 
-				case 1: // slevel
+				case 1:
 					result = attributes[GameAttributes.Skill, powerSNO];
 					return true;
 
-				case 22: // absolute power formula ref
+				case 22:
 				case 94:
 					return Evaluate(numb2, new TagKeyScript(numb3), attributes, rand, out result);
 				default:
-					if (numb1 >= 23 && numb1 <= 62) // SF_N, relative power formula ref
+					if (numb1 >= 23 && numb1 <= 62)
 					{
 						int SF_N = numb1 - 23;
 						TagKeyScript relativeTag = PowerTagHelper.GenerateTagForScriptFormula(SF_N);
 						return Evaluate(powerSNO, relativeTag, attributes, rand, out result);
 					}
-					else if (numb1 >= 63 && numb1 <= 113) // known gamebalance power table id range
+					else if (numb1 >= 63 && numb1 <= 113)
 					{
-						result = BinaryIntToFloat(numb1); // simply store id, used later by Table()
+						result = BinaryIntToFloat(numb1);
 						return true;
 					}
 					else
@@ -284,7 +282,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			}
 		}
 
-		// this lists the attributes that need to be keyed with the powerSNO to work
 		private static readonly SortedSet<int> _powerKeyedAttributes = new SortedSet<int>()
 		{
 			GameAttributes.Rune_A.Id,

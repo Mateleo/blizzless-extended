@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
     [Message(Opcodes.VisualInventoryMessage)]
     public class VisualInventoryMessage : GameMessage
     {
-        public uint ActorID; // Player's DynamicID
+        public uint ActorID;
         public VisualEquipment EquipmentList;
 
         public VisualInventoryMessage() : base(Opcodes.VisualInventoryMessage) { }

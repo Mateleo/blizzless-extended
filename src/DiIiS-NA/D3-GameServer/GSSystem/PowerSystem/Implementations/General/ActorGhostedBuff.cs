@@ -28,7 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			base.Apply();
 			Target.Attributes[GameAttributes.Invulnerable] = true;
-			Target.Attributes[GameAttributes.Has_Look_Override] = true;//0x0782CAC5;
+			Target.Attributes[GameAttributes.Has_Look_Override] = true;
 			return true;
 		}
 
@@ -68,7 +68,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				AttackPayload attack = new AttackPayload(this);
 				attack.Targets = GetEnemiesInRadius(User.Position, 20f);
 				attack.AddWeaponDamage(1000f, DamageType.Physical);
-				//we divide by four because this is by second, and tick-intervals = 0.25
 				attack.AutomaticHitEffects = false;
 				attack.Apply();
 
@@ -77,7 +76,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				for (int i = 0; i < 2; i++)
 				{
 					var monster = ActorFactory.Create(User.World, ActorSno._zombie_a, new TagMap());
-					monster.Scale = 1.35f;  // TODO: look this up properly
+					monster.Scale = 1.35f;
 					monster.EnterWorld(RandomDirection(User.Position, 5f, 18f));
 				}
 			}

@@ -11,7 +11,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
     {
         public int PlayerVictimIndex;
         public int PlayerKillerIndex;
-        public int /* sno */ snoPowerDmgSource;
+        public int  snoPowerDmgSource;
 
         public DuelResultMessage() : base(Opcodes.DuelResultMessage) { }
 
@@ -42,7 +42,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

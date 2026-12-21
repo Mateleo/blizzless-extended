@@ -9,26 +9,11 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Trade;
 
 namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 {
-	/// <summary>
-	/// Player-to-player trade (party portrait menu → Trade), driven by the 2.8.0 client's TradeMessage
-	/// (opcode 185 from the client, 186 to it). Message types, as the client uses them (Diablo III64.exe
-	/// receive handler 0x1401befc0):
-	/// <list type="bullet">
-	/// <item>client → server: 0 request (Data = target hero), 1 cancel, 2 accept (Data = checksum), 3 request accepted,
-	/// 7 request refused / busy, 6 offer an item (Data = slot, Data2 = item), 9 take an item back (Data = slot, ActorID = item)</item>
-	/// <item>server → client: 0 open on the target (Data = requester), 1 close, 2 accept flag (ActorID = hero, Data = flag),
-	/// 3 request accepted (Data = partner), 5 completed (Data2 = partner's PlayerIndex), 7 partner busy,
-	/// 8 offer snapshot (ActorID = hero, Data2 = accept flag, Data64 = gold, arrItems = 5 items or -1).
-	/// Types 4 and 6 assert in the client and are never sent.</item>
-	/// </list>
-	/// Every hero and item id is the recipient's dynamic id. Gold trading is disabled in the client.
-	/// </summary>
 	public sealed class PlayerTrade
 	{
 		static readonly Logger Logger = LogManager.CreateLogger(nameof(PlayerTrade));
 
 		public const int Slots = 5;
-		/// <summary>Same range the client allows when it offers the menu entry.</summary>
 		public const float MaxDistance = 60f;
 
 		public enum Type
@@ -39,7 +24,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		readonly Player[] _players;
 		readonly Item[][] _offers = { new Item[Slots], new Item[Slots] };
 		readonly bool[] _accepted = new bool[2];
-		bool _open; // the target answered the request
+		bool _open;
 
 		PlayerTrade(Player requester, Player target) => _players = new[] { requester, target };
 
@@ -68,12 +53,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
-		/// <summary>Whether two heroes may start a trade (the same checks the client makes before offering the menu entry).</summary>
 		public static bool CanTrade(Player a, Player b) =>
 			a != null && b != null && a != b && a.Trade == null && b.Trade == null && a.World != null && a.World == b.World
 			&& !a.Dead && !b.Dead && PowerSystem.PowerMath.Distance2D(a.Position, b.Position) <= MaxDistance;
 
-		/// <summary>An item dropped on a party member's portrait (opcode 118) asks that hero to trade, as the menu's Trade entry does.</summary>
 		public static void RequestFromPortrait(Player requester, uint targetId) => Request(requester, targetId);
 
 		static void Request(Player requester, uint targetId)
@@ -81,7 +64,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			var target = requester.World?.Game.Players.Values.FirstOrDefault(p => p != requester && p.IsRevealedToPlayer(requester) && p.DynamicID(requester) == targetId);
 			if (!CanTrade(requester, target))
 			{
-				// the requester's window is already open; "busy" closes it with a message
 				Send(requester, new TradeMessage { MessageType = (int)Type.Busy });
 				Logger.Debug("Trade: {0} cannot trade with {1}.", requester.Toon?.Name, target?.Toon?.Name ?? $"hero {targetId}");
 				return;
@@ -106,7 +88,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			foreach (var p in _players) SendSnapshots(p);
 		}
 
-		/// <summary>One side closed the window (or left): close the other side's.</summary>
 		public void Cancel(Player player)
 		{
 			var partner = PartnerOf(player);
@@ -122,7 +103,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			var item = player.Inventory.GetBackpackItemByDynId(player, itemId);
 			if (item == null || offer.Contains(item) || !Tradeable(item))
 			{
-				SendSnapshots(player); // put the client's optimistic slot back
+				SendSnapshots(player);
 				return;
 			}
 			if (offer[slot] != null) Hide(offer[slot], PartnerOf(player));
@@ -149,7 +130,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (_accepted.All(a => a)) Complete();
 		}
 
-		/// <summary>Any change to an offer clears both accepts and re-sends both offers.</summary>
 		void Changed()
 		{
 			_accepted[0] = _accepted[1] = false;
@@ -174,7 +154,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		void Complete()
 		{
 			var given = _players.Select(p => _offers[Index(p)].Where(i => i != null).ToList()).ToArray();
-			// The items must still be where they were offered from.
 			bool stillThere = _players.All(p => given[Index(p)].All(i => p.Inventory.GetBackpackItemByDynId(p, i.DynamicID(p)) == i));
 			if (!stillThere || !Swap(given))
 			{
@@ -189,7 +168,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			Clear();
 		}
 
-		/// <summary>Moves both offers across, all or nothing.</summary>
 		bool Swap(List<Item>[] given)
 		{
 			foreach (var p in _players)
@@ -216,17 +194,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						p.Inventory.TryAddToBackpack(item);
 				return false;
 			}
-			// the old owners no longer see the items they gave away
 			foreach (var p in _players)
 				foreach (var item in given[Index(p)])
 					item.Unreveal(p);
 			return true;
 		}
 
-		/// <summary>The client offers only unbound items (Item_Bound_To_ACD -1); a bound one is refused here too.</summary>
 		static bool Tradeable(Item item) => item.Attributes[GameAttributes.Item_Bound_To_ACD] < 0f;
 
-		/// <summary>An item offered and then taken back stops being visible to the partner.</summary>
 		static void Hide(Item item, Player partner)
 		{
 			if (item.Owner != partner && item.IsRevealedToPlayer(partner)) item.Unreveal(partner);

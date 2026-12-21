@@ -35,13 +35,13 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			PresetPowers = new List<int>();
 
 			if (body is Templar || body is MalthaelHireling)
-				PresetPowers.Add(30592); //melee instant
+				PresetPowers.Add(30592);
 			if (body is Scoundrel)
-				PresetPowers.Add(99902); //Scoundrel_ranged_Projectile
+				PresetPowers.Add(99902);
 			if (body is Enchantress)
-				PresetPowers.Add(30273); //HirelingMage_MagicMissile
+				PresetPowers.Add(30273);
 			if (body is Leah)
-				PresetPowers.Add(99902); //Scoundrel_ranged_Projectile
+				PresetPowers.Add(99902);
 
 		}
 
@@ -51,7 +51,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 			if (Body.World.Game.Paused) return;
 
-			// check if in disabled state, if so cancel any action then do nothing
 			if (Body.Attributes[GameAttributes.Frozen] ||
 				Body.Attributes[GameAttributes.Stunned] ||
 				Body.Attributes[GameAttributes.Blind] ||
@@ -90,10 +89,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			else
 				Feared = false;
 
-			// select and start executing a power if no active action
 			if (CurrentAction == null)
 			{
-				// do a little delay so groups of monsters don't all execute at once
 				if (_powerDelay == null)
 					_powerDelay = new SecondsTickTimer(Body.World.Game, 1f);
 
@@ -148,7 +145,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 		protected virtual int PickPowerToUse()
 		{
-			// randomly used an implemented power
 			var implementedPowers = PresetPowers.Where(PowerLoader.HasImplementationForPowerSNO);
 			return implementedPowers.TryPickRandom(out var randomPower)
 				? randomPower

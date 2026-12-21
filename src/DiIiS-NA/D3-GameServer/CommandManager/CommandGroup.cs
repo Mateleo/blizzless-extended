@@ -54,14 +54,11 @@ namespace DiIiS_NA.GameServer.CommandManager
 				return;
 			}
 
-			// set the fallback command if we couldn't find a defined DefaultCommand.
 			_commands.Add(new DefaultCommand(Attributes.MinUserLevel), GetType().GetMethod("Fallback"));
 		}
 
 		public virtual string Handle(string parameters, BattleClient invokerClient = null)
 		{
-			// check if the user has enough privileges to access command group.
-			// check if the user has enough privileges to invoke the command.
 			if (invokerClient != null && Attributes.MinUserLevel > invokerClient.Account.UserLevel)
 #if DEBUG
 				return $"You don't have enough privileges to invoke that command (Min. level: {Attributes.MinUserLevel}).";
@@ -84,7 +81,6 @@ namespace DiIiS_NA.GameServer.CommandManager
 					@params = @params.Skip(1).ToArray();
 			}
 
-			// check if the user has enough privileges to invoke the command.
 			if (invokerClient != null && target.MinUserLevel > invokerClient.Account.UserLevel)
 #if DEBUG
 				return $"You don't have enough privileges to invoke that command (Min. level: {Attributes.MinUserLevel}).";

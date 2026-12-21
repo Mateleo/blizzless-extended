@@ -19,7 +19,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 static class EtchedSigilChecks
 {
-    const int ItemPower = 484596; // P610_ItemPassive_Unique_Ring_002, installed 2.8.0 client
+    const int ItemPower = 484596;
     static readonly int[] Channels = { Skills.Wizard.Offensive.ArcaneTorrent,
         Skills.Wizard.Offensive.Disintegrate, Skills.Wizard.Offensive.RayOfFrost };
 
@@ -80,7 +80,6 @@ static class EtchedSigilChecks
 
         check("Etched Sigil reproduces the published 60, 65, 66, 70, 72, and 76 frame breakpoints", () =>
         {
-            // Published live measurements, not values calculated by the implementation.
             foreach (var (frames, interval) in new[] { (12, 60), (13, 65), (11, 66), (14, 70), (18, 72), (20, 60), (19, 76) })
             {
                 var f = Fixture(Channels[0]);

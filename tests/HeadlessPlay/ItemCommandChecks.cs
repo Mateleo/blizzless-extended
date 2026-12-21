@@ -17,13 +17,8 @@ using DiIiS_NA.LoginServer.AccountsSystem;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// What the GM command `!item &lt;name&gt;` creates (ItemGenerator.Cook): a legendary for a level-70 hero is
-/// level 70 (#30), and its random main stat belongs to the hero's class (#28).
-/// </summary>
 internal static class ItemCommandChecks
 {
-    // Legendaries any class can wear, and one a class can't (a Barbarian's mighty weapon for a Wizard).
     static readonly string[] Names = { "Unique_Ring_001_x1", "Unique_Amulet_001_x1", "Unique_Helm_001_x1", "Unique_Gloves_001_x1" };
     static readonly Dictionary<ToonClass, string> MainStat = new()
     {
@@ -44,8 +39,6 @@ internal static class ItemCommandChecks
             $"gold passes 2^32 without wrapping ({inv.GetGoldAmount()}, account {player.Toon.GameAccount.Gold}, expected {expected})");
     }
 
-    // #35 (upstream 38): the artisans train up to level 12, paying each level's recipe (gold, and materials from
-    // the currency tab) and nothing else.
     static bool ArtisanTraining(Player player)
     {
         var account = player.Toon.GameAccount;
@@ -96,8 +89,6 @@ internal static class ItemCommandChecks
         return ok;
     }
 
-    // #35 (upstream 38): an item crafted for a level-35 hero from a recipe of level 35 or less can be worn: its level
-    // requirement doesn't exceed the recipe item's.
     static bool CraftedItemLevels(Player player)
     {
         const int heroLevel = 35;
@@ -133,8 +124,6 @@ internal static class ItemCommandChecks
             $"{crafted} items crafted from recipes up to level {heroLevel} can be worn at level {heroLevel} ({tooHigh.Count} require more)");
     }
 
-    // #35 (upstream 38): crafting materials and bounty reagents picked up from the ground (drops, or `!item <name>`)
-    // go to the currency tab with their whole stack, not to a backpack slot; gems of one kind stack in the backpack.
     static bool PickUpMaterialsAndGems(Player player)
     {
         var account = player.Toon.GameAccount;
@@ -180,8 +169,6 @@ internal static class ItemCommandChecks
         return ok;
     }
 
-    // #18 (upstream 40, item 7): on every Torment level, normal monsters still drop magic and rare items. Above
-    // Torment VI the quality table used to answer "common" for every drop, and elites gave no blood shards.
     static bool TormentLoot()
     {
         var ok = true;
@@ -190,7 +177,7 @@ internal static class ItemCommandChecks
         {
             int better = 0, rolls = 20000;
             for (var i = 0; i < rolls; i++)
-                if (LootManager.GetLootQuality(0, difficulty) >= 3) better++; // 1 is common; 3-4 magic, 5-7 rare, 8+ legendary
+                if (LootManager.GetLootQuality(0, difficulty) >= 3) better++;
             var share = better / (float)rolls;
             if (share < 0.3f) worst.Add($"difficulty {difficulty}: {share:P1}");
         }
@@ -200,12 +187,10 @@ internal static class ItemCommandChecks
         return ok;
     }
 
-    // #18: the mystic charges the item's enchant cost, and the reroll survives the inventory reload of a world change.
     static bool MysticEnchant(Player player)
     {
         var inv = player.Inventory;
         foreach (var (get, set) in Inventory.CraftingCurrencies.Values) set(player.Toon.GameAccount, 1000);
-        // A level-70 rare whose enchant cost is gold and crafting materials only (jewelry also takes a gem).
         var item = Enumerable.Range(0, 50).Select(_ => ItemGenerator.GenerateRandomEquip(player, 70, 6, 6, canBeUnidentified: false))
             .First(i => i.AffixList.Count > 0 && i.ItemDefinition.EnchantAffixCostX1 > 0 && i.ItemDefinition.EnchantAffixIngredientsX1
                 .All(g => g.Count <= 0 || Inventory.CraftingCurrencies.ContainsKey(ItemGenerator.GetItemDefinition(g.ItemsGBID)?.Name ?? "")));
@@ -228,8 +213,6 @@ internal static class ItemCommandChecks
             "the enchanted affix and use count are still there after the inventory reloads from the database");
     }
 
-    // Broken gear gives no stats and repairing gives them back; a broken pair of dual-wielded weapons once left
-    // the hero with negative damage, kept after the repair.
     static bool BrokenWeapons(Session s, Bot bot)
     {
         var player = bot.Player;

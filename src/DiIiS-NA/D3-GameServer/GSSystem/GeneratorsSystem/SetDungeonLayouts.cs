@@ -12,20 +12,10 @@ using SceneAsset = DiIiS_NA.Core.MPQ.FileFormats.Scene;
 
 namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 {
-	/// <summary>
-	/// The floor plans of the 28 Set Dungeons (#185). Their worlds carry no layout in the installed game (no scene list,
-	/// no DRLG tiles): the live servers held it, one fixed plan per dungeon. The scenes are there (p4_SetDung_&lt;Key>_*),
-	/// so each plan places them on a grid where every walkable edge meets one of the same width and height and none is
-	/// left open; dungeons with only a few scenes of their own are completed with their tileset's. The first tile is
-	/// the entrance. Fillers close the view around the plan where the tileset has one.
-	/// </summary>
 	public static class SetDungeonLayouts
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
-		/// <param name="Unit">Side of a grid cell; a 240-unit tile in a 120-unit plan covers 2x2 cells.</param>
-		/// <param name="Filler">Filler scene, 0 for none.</param>
-		/// <param name="Tiles">"scene:x,y" per tile, in cells.</param>
 		readonly record struct Plan(int Unit, int Filler, string Tiles);
 
 		static readonly Dictionary<string, Plan> Plans = new()
@@ -60,10 +50,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			["Necro_Saint"] = new(120, 460489, "469099:0,4 475536:1,3 475519:1,2 475532:2,4 475533:3,4 475530:2,3 475529:3,3 475534:4,4 475525:4,3 475522:4,2 475528:2,2 475534:5,2 475524:5,1 475527:4,1 475531:3,2 475526:3,1 475523:2,1 475524:2,0 475535:1,0 475520:1,1 475535:0,1 475537:0,2"),
 		};
 
-		/// <summary>The scene the players arrive in.</summary>
 		public static int EntranceScene(string key) => int.Parse(Plans[key].Tiles.Split(':')[0]);
 
-		/// <summary>The world's scene list, or null when it is not a Set Dungeon or its scenes are missing.</summary>
 		public static SceneParams Scenes(WorldSno world)
 		{
 			if (GameSystem.SetDungeons.ByWorld(world) is not { } dungeon || !Plans.TryGetValue(dungeon.Key, out var plan)) return null;
@@ -92,7 +80,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return new SceneParams { ChunkCount = chunks.Count, SceneChunks = chunks };
 		}
 
-		/// <summary>A scene placed by the server in a level area, with the music and weather of another world's scene if given.</summary>
 		internal static SceneChunk Chunk(int id, SceneAsset scene, float x, float y, int area, SceneSpecification template = null) => new()
 		{
 			SNOHandle = new SNOHandle(SNOGroup.Scene, id),

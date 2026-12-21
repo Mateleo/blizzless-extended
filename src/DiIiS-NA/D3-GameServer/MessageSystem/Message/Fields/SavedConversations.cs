@@ -15,7 +15,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
         {
             for (UInt16 i = 0; i < 70; i++)
                 Field0[i] = (byte)buffer.ReadInt(8);
-            Field1 = new int /* sno */[buffer.ReadInt(10)];
+            Field1 = new int [buffer.ReadInt(10)];
             for (int i = 0; i < Field1.Length; i++) Field1[i] = buffer.ReadInt(32);
         }
 

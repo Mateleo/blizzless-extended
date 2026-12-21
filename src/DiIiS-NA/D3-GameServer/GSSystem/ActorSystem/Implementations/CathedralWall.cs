@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
     [HandledSNO(
-		ActorSno._trdun_cath_wallcollapse_01// trDun_cath_Chandilier_Trap.acr 
+		ActorSno._trdun_cath_wallcollapse_01
 	)]
 	class CathedralWall : Gizmo
 	{
@@ -79,7 +79,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				Destroy();
 			});
 		}
-
 
 		public override void OnTargeted(Player player, TargetMessage message)
 		{

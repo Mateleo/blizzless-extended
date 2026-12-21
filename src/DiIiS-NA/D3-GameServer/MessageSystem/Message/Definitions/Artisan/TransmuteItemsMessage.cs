@@ -41,7 +41,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
 
         public override void AsText(StringBuilder b, int pad)
         {
-            //throw new NotImplementedException();
         }
     }
 }

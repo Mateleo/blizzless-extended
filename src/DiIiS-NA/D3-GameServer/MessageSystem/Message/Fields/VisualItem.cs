@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
 {
     public class VisualItem
     {
-        public int /* gbid */ GbId;
+        public int  GbId;
         public int DyeType;
         public int ItemEffectType;
         public int EffectLevel;
@@ -46,7 +46,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

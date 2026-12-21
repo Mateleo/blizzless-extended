@@ -1,9 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
@@ -46,7 +45,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
     {
         public int SNOPower { get; private set; }
         public ActiveSkillCategory Category { get; private set; }
-        public int SkillGroup { get; private set; }  // TODO: possible to make an enum for this, like Category has?
+        public int SkillGroup { get; private set; }
         public int ReqLevel { get; private set; }
         public int RuneNone_ReqLevel { get; private set; }
         public int RuneA_ReqLevel { get; private set; }

@@ -8,10 +8,6 @@ using Act = DiIiS_NA.Core.MPQ.FileFormats.Act;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// The Act IV vendor scenes (a4dun_vendors_A_*) are revealed on the minimap like their neighbours; one ID
-/// in Scene.MapRevealMessage's list was a duplicate of another (#23).
-/// </summary>
 internal static class MinimapChecks
 {
     static readonly int[] VendorScenes = { 183502, 183505, 183507, 183519, 183545, 183553, 183555, 183556, 183557 };

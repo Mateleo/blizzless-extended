@@ -6,11 +6,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// A bot that speaks the game-server protocol over a real TCP socket: it frames and encodes its
-/// messages with the production GameBitBuffer/GameMessage code and decodes everything the server
-/// sends back with the same message classes.
-/// </summary>
 public sealed class BotClient : IDisposable
 {
     readonly TcpClient _tcp;
@@ -71,15 +66,12 @@ public sealed class BotClient : IDisposable
     public IEnumerable<GameMessage> MessagesAfter(GameMessage mark)
     {
         var snapshot = Inbox.ToArray();
-        // If the queue has evicted the mark, every retained message is newer.
         var index = Array.FindIndex(snapshot, message => ReferenceEquals(message, mark));
         return snapshot.Skip(index + 1);
     }
 
-    /// <summary>The time shown by the clock every bot's messages are dated with.</summary>
     public static TimeSpan Now => Stopwatch.GetElapsedTime(0);
 
-    /// <summary>The messages received since then, with their time of arrival.</summary>
     public List<(TimeSpan At, GameMessage Message)> Since(TimeSpan start) =>
         _timeline.ToArray().Where(entry => entry.At >= start).ToList();
 
@@ -143,12 +135,10 @@ public sealed class BotClient : IDisposable
         }
         catch (Exception)
         {
-            // A message class without a usable Parse; the rest of this packet can't be framed.
             UndecodedPackets++;
         }
     }
 
-    /// <summary>Hangs up like a client quitting; the server sees a disconnect.</summary>
     public void Close() { try { _tcp.Client.Shutdown(SocketShutdown.Both); } catch { } _tcp.Close(); }
 
     public void Dispose()

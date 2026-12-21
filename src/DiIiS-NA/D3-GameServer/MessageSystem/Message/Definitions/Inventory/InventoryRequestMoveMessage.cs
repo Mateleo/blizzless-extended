@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
     [Message(new[] { Opcodes.InventoryRequestMoveMessage, Opcodes.InventoryRequestMoveMessage1 }, Consumers.Inventory)]
     public class InventoryRequestMoveMessage : GameMessage
     {
-        public uint ItemID; // Item's DynamicID
+        public uint ItemID;
         public InvLoc Location;
 
         public override void Parse(GameBitBuffer buffer)
@@ -37,7 +37,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

@@ -1,9 +1,8 @@
-﻿using CrystalMpq;
 using System.IO;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.GameServer.Core.Types.Misc;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using System.Text;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats.Types
@@ -117,7 +116,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats.Types
         }
     }
 
-    // Replace each Look with just a chararay? DarkLotus
     public class HardPointLink
     {
         public string Name { get; private set; }
@@ -153,7 +151,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats.Types
             BONE3_MATERIAL = 16,
             INVALID_MATERIAL = -1
         }
-        public int Percent { get; private set; } //0-255
+        public int Percent { get; private set; }
         public int DelayMin { get; private set; }
         public int DelayMax { get; private set; }
         public int RepeatTimeMin { get; private set; }
@@ -252,11 +250,11 @@ namespace DiIiS_NA.Core.MPQ.FileFormats.Types
         public int I11 { get; private set; }
         public float Velocity { get; private set; }
         public int I12 { get; private set; }
-        public int SpawnedActorLife { get; private set; } // DT_TIME
+        public int SpawnedActorLife { get; private set; }
         public RGBAColor ColorAdd { get; private set; }
-        public int HitFlashAddDuration { get; private set; } // DT_TIME
+        public int HitFlashAddDuration { get; private set; }
         public RGBAColor ColorMul { get; private set; }
-        public int HitFlashMulDuration { get; private set; } // DT_TIME
+        public int HitFlashMulDuration { get; private set; }
 
         public TriggerEvent(Stream stream)
         {
@@ -307,7 +305,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats.Types
         }
     }
 
-
     public class ItemSpecifierData
     {
         [PersistentProperty("ItemGBId")]
@@ -347,7 +344,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats.Types
             AccountBound = stream.ReadValueS32();
             AdditionalMajorAffixes = stream.ReadValueS32();
             AdditionalMinorAffixes = stream.ReadValueS32();
-
 
         }
     }

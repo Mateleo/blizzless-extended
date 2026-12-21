@@ -10,10 +10,9 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
     public class CombatEngagementMessage : GameMessage
     {
         public int PlayerIndex;
-        public int /* sno */ snoActorMonster;
+        public int  snoActorMonster;
         public int MonsterRarity;
-        // MaxLength = 2
-        public int /* gbid */[] RareNameGBIDs;
+        public int [] RareNameGBIDs;
 
         public CombatEngagementMessage() : base(Opcodes.MonsterEngagedMessage) { }
         public CombatEngagementMessage(Opcodes id) : base(id) { }
@@ -23,7 +22,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
             PlayerIndex = buffer.ReadInt(4) + (-1);
             snoActorMonster = buffer.ReadInt(32);
             MonsterRarity = buffer.ReadInt(4) + (-1);
-            RareNameGBIDs = new int /* gbid */[2];
+            RareNameGBIDs = new int [2];
             for (int i = 0; i < RareNameGBIDs.Length; i++) RareNameGBIDs[i] = buffer.ReadInt(32);
         }
 
@@ -51,7 +50,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

@@ -16,7 +16,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 		private static readonly FriendManager _instance = new FriendManager();
 		public static FriendManager Instance { get { return _instance; } }
 
-	
 		public static readonly Dictionary<ulong, bgs.protocol.friends.v1.ReceivedInvitation> OnGoingInvitations =
 			new Dictionary<ulong, bgs.protocol.friends.v1.ReceivedInvitation>();
 
@@ -27,12 +26,10 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			_instance.BnetEntityId = bgs.protocol.EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.Unknown).SetLow(0x0000000110000000L + 1).Build();
 		}
 
-
 		private static readonly object _attrLock = new();
 		private static readonly Dictionary<(ulong OwnerId, ulong TargetId), Dictionary<string, bgs.protocol.Attribute>> _friendAttributes = new();
 		private static readonly HashSet<ulong> _attributesLoaded = new();
 
-		/// <summary>Forgets the in-memory friend attributes so they are read from the database again, as after a server restart.</summary>
 		public static void DropAttributeCache()
 		{
 			lock (_attrLock)
@@ -42,7 +39,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			}
 		}
 
-		/// <summary>Loads an account's friend attributes (the friend notes among them) from the database once. Call under _attrLock.</summary>
 		private static void EnsureAttributesLoaded(ulong ownerId)
 		{
 			if (_attributesLoaded.Contains(ownerId)) return;
@@ -172,7 +168,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			}
 			return false;
 		}
-		//Done
 		public static void HandleInvitation(BattleClient client, bgs.protocol.friends.v1.ReceivedInvitation invitation)
 		{
 			var invitee = AccountManager.GetAccountByPersistentID(invitation.InviteeIdentity.AccountId.Low);
@@ -181,7 +176,7 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			if (OnGoingInvitations.Values.Any(oldInvite => (oldInvite.InviteeIdentity.AccountId == invitation.InviteeIdentity.AccountId) && (oldInvite.InviterIdentity.AccountId == invitation.InviterIdentity.AccountId)))
 				return;
 
-			OnGoingInvitations.Add(invitation.Id, invitation); // track ongoing invitations so we can tranport it forth and back.
+			OnGoingInvitations.Add(invitation.Id, invitation);
 
 			if (invitee.IsOnline)
 			{
@@ -197,14 +192,12 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 					}));
 			}
 		}
-		//Done
 		public static void HandleIgnore(BattleClient client, bgs.protocol.friends.v1.IgnoreInvitationRequest request)
 		{
 			if (!OnGoingInvitations.TryGetValue(request.InvitationId, out var invitation)) return;
 
 			var inviter = AccountManager.GetAccountByPersistentID(invitation.InviterIdentity.AccountId.Low);
 			var invitee = AccountManager.GetAccountByPersistentID(invitation.InviteeIdentity.AccountId.Low);
-
 
 			var declinedNotification = bgs.protocol.friends.v1.InvitationNotification.CreateBuilder()
 				.SetInvitation(invitation)
@@ -225,7 +218,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 
 			OnGoingInvitations.Remove(request.InvitationId);
 		}
-		//Done
 		public static void HandleAccept(BattleClient client, bgs.protocol.friends.v1.AcceptInvitationRequest request)
 		{
 			if (!OnGoingInvitations.ContainsKey(request.InvitationId)) return;
@@ -256,17 +248,13 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 				.SetReason((uint)InvitationRemoveReason.Accepted)
 				.Build();
 
-			// Friendship is mutual: both in-memory lists must change, or AreFriends disagrees with the
-			// database until the next restart (#117).
 			if (!inviter.FriendsIds.Contains(invitee.PersistentID))
 				inviter.FriendsIds.Add(invitee.PersistentID);
 			if (!invitee.FriendsIds.Contains(inviter.PersistentID))
 				invitee.FriendsIds.Add(inviter.PersistentID);
 			AddFriendshipToDB(inviter, invitee);
-			// Any other pending invitation between the two (e.g. both sent one) is settled by this one.
 			RemoveInvitationsBetween(inviter, invitee, request.InvitationId);
 
-			// send friend added notifications
 			var friendAddedNotificationToInviter = bgs.protocol.friends.v1.FriendNotification.CreateBuilder()
 				.SetTarget(inviteeAsFriend).SetAccountId(inviter.BnetEntityId).Build();
 			var friendAddedNotificationToInvitee = bgs.protocol.friends.v1.FriendNotification.CreateBuilder()
@@ -338,9 +326,9 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 				.Build();
 
 			remover.FriendsIds.Remove(removee.PersistentID);
-			removee.FriendsIds.Remove(remover.PersistentID); // #117: the removee could not re-add the remover
+			removee.FriendsIds.Remove(remover.PersistentID);
 			RemoveFriendshipFromDB(remover, removee);
-			DeleteFriendAttributes(remover.PersistentID, removee.PersistentID); // the note goes with the friendship
+			DeleteFriendAttributes(remover.PersistentID, removee.PersistentID);
 			DeleteFriendAttributes(removee.PersistentID, remover.PersistentID);
 
 			var notifyRemover = bgs.protocol.friends.v1.FriendNotification.CreateBuilder()
@@ -358,7 +346,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 			}
 		}
 
-		/// <summary>Drops pending invitations between two accounts, either way, except <paramref name="keepId"/>.</summary>
 		private static void RemoveInvitationsBetween(Account a, Account b, ulong keepId)
 		{
 			var stale = OnGoingInvitations.Where(pair => pair.Key != keepId &&
@@ -369,10 +356,6 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 				RemoveInvitation(id, InvitationRemoveReason.Accepted);
 		}
 
-		/// <summary>
-		/// Withdraws an invitation and tells both sides, so the inviter's "sent" entry and the invitee's
-		/// request disappear (Revoke from the sender, or a duplicate settled by an accept).
-		/// </summary>
 		public static bool RemoveInvitation(ulong invitationId, InvitationRemoveReason reason)
 		{
 			if (!OnGoingInvitations.TryGetValue(invitationId, out var invitation)) return false;
@@ -439,7 +422,7 @@ namespace DiIiS_NA.LoginServer.FriendsSystem
 
 	}
 
-	public enum InvitationRemoveReason : uint 
+	public enum InvitationRemoveReason : uint
 	{
 		Accepted = 0x0,
 		Declined = 0x1,

@@ -29,6 +29,8 @@ namespace DiIiS_NA.LoginServer.AccountsSystem;
 
 public class GameAccount : PersistentRPCObject
 {
+    internal readonly object DbLock = new();
+
     TSource GetField<TSource>(Func<DBGameAccount, TSource> execute) => DBSessions.GetField(PersistentID, execute);
 
     void SetField(Action<DBGameAccount> execute, [CallerMemberName] string methodName = "")
@@ -48,7 +50,7 @@ public class GameAccount : PersistentRPCObject
         get => _owner ??= AccountManager.GetAccountByPersistentID(AccountId);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 var dbGAcc = DBGameAccount;
                 dbGAcc.DBAccount = value.DBAccount;
@@ -66,7 +68,6 @@ public class GameAccount : PersistentRPCObject
 
     public ByteStringPresenceField<BannerConfiguration> BannerConfigurationField => new(FieldKeyHelper.Program.D3,
         FieldKeyHelper.OriginatingClass.GameAccount, 1, 0, BannerConfiguration);
-
 
     // The client reads D3 GameAccount field 2 as D3.OnlineService.HeroId { hero_id = 1 }. An EntityId puts
     // id_high (0 for heroes) in field 1, so party leaders saw hero 0 and never re-joined a member to their game (#123).
@@ -90,8 +91,7 @@ public class GameAccount : PersistentRPCObject
 
     public StringPresenceField GameVersionField =>
         new(FieldKeyHelper.Program.D3, FieldKeyHelper.OriginatingClass.GameAccount, 11, 0,
-            "2.7.4.84161"); // 2.7.1.22044
-
+            "2.7.4.84161");
 
     public EntityId LastPlayedHeroId =>
         CurrentToon == null
@@ -103,19 +103,6 @@ public class GameAccount : PersistentRPCObject
         {
             Value = PartyChannelId
         };
-    /*
-    public ByteStringPresenceField<EntityId> PartyIdField
-    {
-        get
-        {
-            var val = new ByteStringPresenceField<EntityId>(FieldKeyHelper.Program.D3, FieldKeyHelper.OriginatingClass.Party, 1, 0)
-            {
-                Value = PartyId
-            };
-            return val;
-        }
-    }
-    //*/
 
     public bgs.protocol.channel.v1.ChannelId PartyChannelId
     {
@@ -166,7 +153,6 @@ public class GameAccount : PersistentRPCObject
         };
     }
 
-    /// <summary>The game this account was sent into, until the game server removes its player.</summary>
     public GamesSystem.GameDescriptor CurrentGameSession { get; private set; }
 
     public void EnterGameSession(GamesSystem.GameDescriptor game)
@@ -229,14 +215,12 @@ public class GameAccount : PersistentRPCObject
         }
     }
 
-
     public IntPresenceField LastOnlineField => new(FieldKeyHelper.Program.BNet,
         FieldKeyHelper.OriginatingClass.GameAccount, 4, 0, (long)_lastOnline);
 
     private readonly ulong _lastOnline = 1;
 
     public FieldKeyHelper.Program Program;
-
 
     public BannerConfiguration BannerConfiguration
     {
@@ -257,11 +241,8 @@ public class GameAccount : PersistentRPCObject
                     .SetSigilPlacement(1015980604)
                     .SetPattern(4173846786)
                     .SetUseSigilVariant(true);
-                //.SetEpicBanner((uint)StringHashHelper.HashNormal("Banner_Epic_02_Class_Completion"))
-                //.SetEpicBanner((uint)StringHashHelper.HashNormal("Banner_Epic_03_PVP_Class_Completion"))
-                //.SetEpicBanner((uint)StringHashHelper.HashNormal("Banner_Epic_01_Hardcore"))
 
-                lock (DBGameAccount)
+                lock (DbLock)
                 {
                     SetField(x=>x.Banner = res.Build().ToByteArray());
                 }
@@ -277,7 +258,7 @@ public class GameAccount : PersistentRPCObject
         set
         {
             _bannerConfiguration = value;
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x=>x.Banner = value.ToByteArray());
             }
@@ -301,10 +282,6 @@ public class GameAccount : PersistentRPCObject
         }
     }
 
-    /// <summary>
-    /// Selected toon for current account.
-    /// </summary>
-
     public string CurrentAHCurrency
     {
         get => CurrentToon.IsHardcore ? "D3_GOLD_HC" : "D3_GOLD";
@@ -325,16 +302,16 @@ public class GameAccount : PersistentRPCObject
             if (value == null)
             {
                 _currentToonId = 0;
-                lock (DBGameAccount)
+                lock (DbLock)
                 {
                     SetField(x => x.LastPlayedHero = null);
                 }
                 ChangedFields.SetPresenceFieldValue(LastPlayedHeroIdField);
                 return;
             }
-            if (value.GameAccount.PersistentID != PersistentID) return; //just in case...
+            if (value.GameAccount.PersistentID != PersistentID) return;
             _currentToonId = value.PersistentID;
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x=>x.LastPlayedHero = value.DbToon);
             }
@@ -358,7 +335,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(s => s.HardcoreGold) : GetField(s => s.Gold);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -376,7 +353,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardcoreBloodShards) : GetField(x=>x.BloodShards);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -397,7 +374,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -415,7 +392,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardcoreStashSize) : GetField(x=>x.StashSize);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -432,7 +409,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardSeasonStashSize) : GetField(x=>x.SeasonStashSize);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -449,7 +426,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? DBGameAccount.HardPvPTotalKilled : DBGameAccount.PvPTotalKilled;
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 if (CurrentToon.IsHardcore)
                     DBGameAccount.HardPvPTotalKilled = value;
@@ -463,7 +440,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? DBGameAccount.HardPvPTotalWins : DBGameAccount.PvPTotalWins;
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 if (CurrentToon.IsHardcore)
                     DBGameAccount.HardPvPTotalWins = value;
@@ -482,7 +459,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 if (CurrentToon.IsHardcore)
                     DBGameAccount.HardPvPTotalGold = value;
@@ -491,13 +468,12 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    /// <summary>The unlocked nodes of the Altar of Rites, a bit each.</summary>
     public int AltarNodes
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardAltarNodes) : GetField(x=>x.AltarNodes);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -515,7 +491,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem1) : GetField(x=>x.CraftItem1);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -533,7 +509,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem2) : GetField(x=>x.CraftItem2);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -551,7 +527,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem3) : GetField(x=>x.CraftItem3);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -569,7 +545,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem4) : GetField(x=>x.CraftItem4);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -581,13 +557,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int CraftItem5
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem5) : GetField(x=>x.CraftItem5);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -605,7 +581,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardBigPortalKey) : GetField(x=>x.BigPortalKey);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -617,13 +593,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int LeorikKey
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardLeorikKey) : GetField(x=>x.LeorikKey);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -635,13 +611,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int VialofPutridness
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardVialofPutridness) : GetField(x=>x.VialofPutridness);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -653,13 +629,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int IdolofTerror
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardIdolofTerror) : GetField(x=>x.IdolofTerror);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -671,13 +647,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int HeartofFright
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHeartofFright) : GetField(x=>x.HeartofFright);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -689,13 +665,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int HoradricA1Res
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA1) : GetField(x=>x.HoradricA1);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -707,13 +683,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int HoradricA2Res
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA2) : GetField(x=>x.HoradricA2);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -725,13 +701,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int HoradricA3Res
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA3) : GetField(x=>x.HoradricA3);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -743,13 +719,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int HoradricA4Res
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA4) : GetField(x=>x.HoradricA4);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -761,13 +737,13 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
+
     public int HoradricA5Res
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA5) : GetField(x=>x.HoradricA5);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -779,8 +755,6 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-   
-    
 
     public Guild Clan => GuildManager.GetClans().FirstOrDefault(g => g.HasMember(this));
 
@@ -796,13 +770,12 @@ public class GameAccount : PersistentRPCObject
             if (DBGameAccount.UISettings == null || DBGameAccount.UISettings.Length < 1)
             {
                 res = GameAccountSettings.CreateBuilder()
-                    //.SetChatFontSize(8)
                     .SetRmtPreferredCurrency("USD")
                     .SetRmtLastUsedCurrency("D3_GOLD")
                     .AddAutoJoinChannelsDeprecated("D3_GeneralChat")
                     .Build();
 
-                lock (DBGameAccount)
+                lock (DbLock)
                 {
                     SetField(x => x.UISettings = res.ToByteArray());
                 }
@@ -816,7 +789,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x => x.UISettings = value.ToByteArray());
             }
@@ -834,13 +807,9 @@ public class GameAccount : PersistentRPCObject
             {
                 res = Preferences.CreateBuilder()
                     .SetVersion(43)
-                    //.SetFlags2(0x7FFFFFFF)
-                    //.SetActionBindingWorldmap(D3.Client.ActionBinding.CreateBuilder().SetKey1(48).SetKey2(-1).SetKeyModifierFlags1(0).SetKeyModifierFlags2(0).Build())
-                    //.SetActionBindingConsole(D3.Client.ActionBinding.CreateBuilder().SetKey1(48).SetKey2(-1).SetKeyModifierFlags1(0).SetKeyModifierFlags2(0).Build())
-                    //.SetActionBindingVoiceptt(D3.Client.ActionBinding.CreateBuilder().SetKey1(112).SetKey2(-1).SetKeyModifierFlags1(0).SetKeyModifierFlags2(0).Build())
                     .Build();
 
-                lock (DBGameAccount)
+                lock (DbLock)
                 {
                     SetField(x => x.UIPrefs = res.ToByteArray());
                 }
@@ -854,7 +823,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x => x.UIPrefs = value.ToByteArray());
             }
@@ -863,9 +832,6 @@ public class GameAccount : PersistentRPCObject
         }
     }
 
-    /// <summary>
-    /// Away status
-    /// </summary>
     public AwayStatusFlag AwayStatus { get; private set; }
 
     private List<AchievementUpdateRecord> _achievements = null;
@@ -873,11 +839,6 @@ public class GameAccount : PersistentRPCObject
 
     private readonly object _achievementsLoadLock = new();
 
-    /// <summary>
-    /// The account's achievements, read from the database on first use (and again after being set to null, as at
-    /// the next login). Achievement tasks run on other threads, so the lists are loaded under a lock and only
-    /// published once filled: a reader racing the load used to get the new, still empty list.
-    /// </summary>
     public List<AchievementUpdateRecord> Achievements
     {
         get
@@ -911,14 +872,12 @@ public class GameAccount : PersistentRPCObject
     // Records go into a new list: the profile snapshot and the game thread enumerate these lists without a lock while
     // achievement tasks record on other threads (#207).
 
-    /// <summary>Records an earned achievement, replacing an earlier record of it.</summary>
     public void Record(AchievementUpdateRecord record)
     {
         lock (_achievementsLoadLock)
             Achievements = Achievements.Where(a => a.AchievementId != record.AchievementId).Append(record).ToList();
     }
 
-    /// <summary>Records a criteria's progress, replacing its earlier record.</summary>
     public void Record(CriteriaUpdateRecord record)
     {
         lock (_achievementsLoadLock)
@@ -930,7 +889,7 @@ public class GameAccount : PersistentRPCObject
         get => GetField(x => x.SeenTutorials) ?? System.Array.Empty<byte>();
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x => x.SeenTutorials = value ?? System.Array.Empty<byte>());
             }
@@ -954,7 +913,6 @@ public class GameAccount : PersistentRPCObject
         return ClassInfo.CreateBuilder()
             .SetPlaytime(playtime)
             .SetHighestLevel(highestLevel)
-            //deprecated //.SetHighestDifficulty(highestDifficulty)
             .Build();
     }
 
@@ -984,7 +942,6 @@ public class GameAccount : PersistentRPCObject
             .SetExpireTime(3600);
         if (guild.IsClan) invite.SetGuildTag(guild.Prefix);
         GuildInvites.Add(invite.Build());
-
 
         var update = D3.Notification.GuildInvitesListUpdate.CreateBuilder();
         update.SetIsRemoved(false).SetGuildId(guild.PersistentId).SetInvite(invite);
@@ -1026,14 +983,14 @@ public class GameAccount : PersistentRPCObject
                 .SetSeasonId(1)
                 .AddSeasons(1)
                 .SetNumFallenHeroes(fallenCount)
-                .SetBountiesCompleted((uint)dbGAcc.TotalBounties) // Executed orders
-                .SetLootRunsCompleted((uint)dbGAcc.TotalRifts) // Closed by the Nephalemic Portals
+                .SetBountiesCompleted((uint)dbGAcc.TotalBounties)
+                .SetLootRunsCompleted((uint)dbGAcc.TotalRifts)
                 .SetPvpWins(0)
                 .SetPvpTakedowns(0)
                 .SetPvpDamage(0)
-                .SetMonstersKilled(dbGAcc.TotalKilled) // Killed monsters
-                .SetElitesKilled(dbGAcc.ElitesKilled) // Special Enemies Killed
-                .SetGoldCollected(dbGAcc.TotalGold) // Collected gold
+                .SetMonstersKilled(dbGAcc.TotalKilled)
+                .SetElitesKilled(dbGAcc.ElitesKilled)
+                .SetGoldCollected(dbGAcc.TotalGold)
                 .SetHardcoreMonstersKilled(dbGAcc.HardTotalKilled)
                 .SetHighestHardcoreLevel(GetHighestHardcoreLevel())
                 .SetClassBarbarian(GetClassInfo(ToonClass.Barbarian))
@@ -1043,7 +1000,6 @@ public class GameAccount : PersistentRPCObject
                 .SetClassWitchdoctor(GetClassInfo(ToonClass.WitchDoctor))
                 .SetClassWizard(GetClassInfo(ToonClass.Wizard))
                 .SetClassNecromancer(GetClassInfo(ToonClass.Necromancer));
-
 
             if (dbGAcc.BossProgress is { Length: >= 5 })
             {
@@ -1070,28 +1026,6 @@ public class GameAccount : PersistentRPCObject
     public static readonly EntityId AccountHasNoToons =
         EntityId.CreateBuilder().SetIdHigh(0).SetIdLow(0).Build();
 
-    //Platinum
-    // public int Platinum
-    // {
-    //     get
-    //     {
-    //         if (CurrentToon.IsHardcore) return DBGameAccount.HardPlatinum;
-    //
-    //         return DBGameAccount.Platinum;
-    //     }
-    //     set
-    //     {
-    //         lock (DBGameAccount)
-    //         {
-    //             if (CurrentToon.IsHardcore)
-    //                 DBGameAccount.HardPlatinum = value;
-    //             else
-    //                 DBGameAccount.Platinum = value;
-    //             DBSessions.SessionUpdate(DBGameAccount);
-    //         }
-    //     }
-    // }
-    // new version with GetField and SetField:
     public int Platinum
     {
         get
@@ -1101,7 +1035,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 if (CurrentToon != null && CurrentToon.IsHardcore)
                     SetField(x => x.HardPlatinum = value);
@@ -1110,7 +1044,6 @@ public class GameAccount : PersistentRPCObject
             }
         }
     }
-    
 
     public List<Toon> Toons => ToonManager.GetToonsForGameAccount(this);
 
@@ -1118,15 +1051,14 @@ public class GameAccount : PersistentRPCObject
         List<Core.Storage.AccountDataBase.Entities.DBAchievements> achs = null)
         : base(dbGameAccount.Id)
     {
-        //DBGameAccount = dbGameAccount;
         AccountId = dbGameAccount.DBAccount.Id;
         if (dbGameAccount.LastPlayedHero != null)
             _currentToonId = dbGameAccount.LastPlayedHero.Id;
         _lastOnline = dbGameAccount.LastOnline;
-        var banner = BannerConfiguration; //just pre-loading it
+        var banner = BannerConfiguration;
 
         const ulong gameAccountHigh =
-            (ulong)EntityIdHelper.HighIdType.GameAccountId + 0x0100004433; // + (0x0100004433);
+            (ulong)EntityIdHelper.HighIdType.GameAccountId + 0x0100004433;
 
         BnetEntityId = bgs.protocol.EntityId.CreateBuilder().SetHigh(gameAccountHigh).SetLow(PersistentID).Build();
         ProgramField.Value = "D3";
@@ -1143,8 +1075,6 @@ public class GameAccount : PersistentRPCObject
         foreach (var ach in achs)
             if (ach.AchievementId == 1)
             {
-                // The bounty criteria, one entry per bounty. Older saves have a copy of this row per bounty (#23):
-                // the longest one is the count.
                 var countOfTravels = (uint)GameServer.AchievementSystem.AchievementManager.UnserializeBytes(ach.Criteria)
                     .Count(criteria => criteria == 3367569);
                 var previous = criteriaRecords.FirstOrDefault(c => c.CriteriaId32AndFlags8 == 3367569);
@@ -1160,8 +1090,8 @@ public class GameAccount : PersistentRPCObject
             {
                 if (ach.CompleteTime != -1)
                     achievements.Add(AchievementUpdateRecord.CreateBuilder()
-                        .SetAchievementId(ach.AchievementId) //74987243307105)
-                        .SetCompletion(ach.CompleteTime) //1476016727)
+                        .SetAchievementId(ach.AchievementId)
+                        .SetCompletion(ach.CompleteTime)
                         .Build()
                     );
 
@@ -1196,8 +1126,6 @@ public class GameAccount : PersistentRPCObject
 
     private BattleClient _loggedInClient;
 
-    // The client's rich presence fields (BNet, GameAccount, 8), by field id: the status line friends see.
-    // Kept so that a friend who subscribes later gets the current line, not only later changes.
     private readonly Dictionary<ulong, Field> _richPresence = new();
 
     public BattleClient LoggedInClient
@@ -1216,17 +1144,12 @@ public class GameAccount : PersistentRPCObject
 
             var current_time = (ulong)DateTime.Now.ToExtendedEpoch();
 
-
-            //checking last online
             var dbAcc = Owner.DBAccount;
 
             ChangedFields.SetPresenceFieldValue(GameAccountStatusField);
             ChangedFields.SetPresenceFieldValue(LastOnlineField);
             ChangedFields.SetPresenceFieldValue(BannerConfigurationField);
 
-            //TODO: Remove this set once delegate for set is added to presence field
-            //this.Owner.AccountOnlineField.Value = this.Owner.IsOnline;
-            //var operation = this.Owner.AccountOnlineField.GetFieldOperation();
             try
             {
                 NotifyUpdate();
@@ -1234,29 +1157,23 @@ public class GameAccount : PersistentRPCObject
             catch
             {
             }
-            //this.UpdateSubscribers(this.Subscribers, new List<bgs.protocol.presence.v1.FieldOperation>() { operation });
         }
     }
 
-    /// <summary>
-    /// GameAccount's flags.
-    /// </summary>
     public GameAccountFlags Flags
     {
         get => (GameAccountFlags)DBGameAccount.Flags | GameAccountFlags.HardcoreAdventureModeUnlocked;
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x => x.Flags = (int)value);
             }
         }
     }
 
-    /// <summary>
-    /// The account digest's completed_solo_rift: the 2.8.0 client keeps Challenge Rifts locked ("locked until you
-    /// have completed a solo greater rift") until it is set. Any hero with a solo Greater Rift cleared sets it.
-    /// </summary>
+    // The account digest's completed_solo_rift: the 2.8.0 client keeps Challenge Rifts locked ("locked until you
+    // have completed a solo greater rift") until it is set. Any hero with a solo Greater Rift cleared sets it.
     public bool HasCompletedSoloRift =>
         DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == PersistentID && t.HighestSoloRift > 0).Any();
 
@@ -1265,9 +1182,7 @@ public class GameAccount : PersistentRPCObject
         get
         {
             var builder = Digest.CreateBuilder().SetVersion(116)
-                    // 7447=>99, 7728=> 100, 8801=>102, 8296=>105, 8610=>106, 8815=>106, 8896=>106, 9183=>107
                     .SetBannerConfiguration(BannerConfiguration)
-                    //.SetFlags((uint)this.Flags) //1 - Enable Hardcore
                     .SetFlags((uint)114)
                     .SetLastPlayedHeroId(LastPlayedHeroId)
                     .SetRebirthsUsed(0)
@@ -1275,12 +1190,10 @@ public class GameAccount : PersistentRPCObject
                     .SetSeasonId(1)
                     .SetCompletedSoloRift(HasCompletedSoloRift)
                     .SetChallengeRiftAccountData(D3.ChallengeRifts.AccountData.CreateBuilder()
-                        // the numbers of the last Challenge Rift whose cache this account earned, and the last it tried
                         .SetLastChallengeRewardEarned((uint)DBGameAccount.ChallengeRewardEarned)
                         .SetLastChallengeTried((uint)DBGameAccount.ChallengeTried)
                     )
                     .AddAltLevels((uint)DBGameAccount.ParagonLevel)
-                //.AddAltLevels((uint)this.DBGameAccount.ParagonLevelHardcore)
                 ;
             if (Clan != null)
                 builder.SetGuildId(Clan.PersistentId);
@@ -1307,30 +1220,10 @@ public class GameAccount : PersistentRPCObject
 
     public override List<FieldOperation> GetSubscriptionNotifications()
     {
-        //for now set it here
         GameAccountStatusField.Value = IsOnline;
 
         var operationList = new List<FieldOperation>();
 
-        //gameaccount
-        //D3,GameAccount,1,0 -> D3.DBAccount.BannerConfiguration
-        //D3,GameAccount,2,0 -> ToonId
-        //D3,GameAccount,3,0 -> Activity
-        //D3,Party,1,0 -> PartyId
-        //D3,Party,2,0 -> JoinPermission
-        //D3,Hero,1,0 -> Hero Class
-        //D3,Hero,2,0 -> Hero's current level
-        //D3,Hero,3,0 -> D3.Hero.VisualEquipment
-        //D3,Hero,4,0 -> Hero's flags
-        //D3,Hero,5,0 -> Hero Name
-        //D3,Hero,6,0 -> HighestUnlockedAct
-        //D3,Hero,7,0 -> HighestUnlockedDifficulty
-        //Bnet,GameAccount,1,0 -> GameAccount Online
-        //Bnet,GameAccount,3,0 -> FourCC = "D3"
-        //Bnet,GameAccount,4,0 -> Unk Int (0 if GameAccount is Offline)
-        //Bnet,GameAccount,5,0 -> BattleTag
-        //Bnet,GameAccount,6,0 -> DBAccount.Low + "#1"
-        //Bnet,GameAccount,7,0 -> DBAccount.EntityId
         operationList.Add(BannerConfigurationField.GetFieldOperation());
         if (LastPlayedHeroId != AccountHasNoToons)
         {
@@ -1400,19 +1293,6 @@ public class GameAccount : PersistentRPCObject
     public void TestUpdate()
     {
         var operations = GetSubscriptionNotifications();
-        /*
-        operations.Add(
-            FieldOperation.CreateBuilder()
-            .SetOperation(FieldOperation.Types.OperationType.SET)
-            .SetField(
-                Field.CreateBuilder()
-                .SetKey(FieldKey.CreateBuilder().SetGroup(4).SetField(3).SetProgram(17459))
-                .SetValue(bgs.protocol.Variant.CreateBuilder().SetStringValue("TExt")))
-            .Build()
-        );
-        //*/
-        //operations.Add(new StringPresenceField(FieldKeyHelper.Program.D3, FieldKeyHelper.OriginatingClass.Party, 3, 0, "CallToArms").GetFieldOperation());
-        //this.Update(operations);
     }
 
     private Field.Builder DoSet(Field field)
@@ -1425,63 +1305,56 @@ public class GameAccount : PersistentRPCObject
         switch ((FieldKeyHelper.Program)field.Key.Program)
         {
             case FieldKeyHelper.Program.D3:
-                if (field.Key.Group == 2 && field.Key.Field == 3) //CurrentActivity
+                if (field.Key.Group == 2 && field.Key.Field == 3)
                 {
                     CurrentActivity = (int)field.Value.IntValue;
                     returnField.SetValue(field.Value);
                     Logger.Debug("{0} set CurrentActivity to {1}", this, field.Value.IntValue);
                 }
-                else if (field.Key.Group == 2 && field.Key.Field == 4) //Unknown bool
+                else if (field.Key.Group == 2 && field.Key.Field == 4)
                 {
                     returnField.SetValue(field.Value);
                     Logger.Debug("{0} set CurrentActivity to {1}", this, field.Value.BoolValue);
                 }
-                else if (field.Key.Group == 2 && field.Key.Field == 6) //Flags
+                else if (field.Key.Group == 2 && field.Key.Field == 6)
                 {
                     returnField.SetValue(field.Value);
                     Logger.Debug("{0} set Flags to {1}", this, field.Value.UintValue);
                 }
-                else if (field.Key.Group == 2 && field.Key.Field == 8) //?
+                else if (field.Key.Group == 2 && field.Key.Field == 8)
                 {
                     returnField.SetValue(field.Value);
                 }
-                else if (field.Key.Group == 2 && field.Key.Field == 11) //Version
+                else if (field.Key.Group == 2 && field.Key.Field == 11)
                 {
                     returnField.SetValue(field.Value);
                     Logger.Debug("{0} set Version to {1}", this, field.Value.StringValue);
                 }
-                else if (field.Key.Group == 4 && field.Key.Field == 1) //PartyId
+                else if (field.Key.Group == 4 && field.Key.Field == 1)
                 {
-                    if (field.Value.HasMessageValue) //7727 Sends empty SET instead of a CLEAR -Egris
+                    if (field.Value.HasMessageValue)
                     {
                         var channel =
                             ChannelManager.GetChannelByChannelId(
                                 bgs.protocol.channel.v1.ChannelId.ParseFrom(field.Value.MessageValue));
-                        //this.PartyId = EntityId.CreateBuilder().SetIdLow(NewChannelID.Id).SetIdHigh(0x600000000000000).Build();
 
                         PartyChannelId = bgs.protocol.channel.v1.ChannelId.ParseFrom(field.Value.MessageValue);
                         LoggedInClient.CurrentChannel = channel;
                         var c = bgs.protocol.channel.v1.ChannelId.ParseFrom(field.Value.MessageValue);
-                        //returnField.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(PartyChannelId.ToByteString()).Build());
                         returnField.SetValue(bgs.protocol.Variant.CreateBuilder()
                             .SetMessageValue(PartyChannelId.ToByteString()).Build());
-                        //returnField.SetValue(field.Value);
-
 
                         Logger.Debug("{0} set channel to {1}", this, channel);
                     }
                     else
                     {
                         PartyId = null;
-                        //if(PartyChannelId != null)
-                        //	returnField.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(PartyChannelId.ToByteString()).Build());
-                        //else
                         returnField.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(ByteString.Empty)
                             .Build());
                         Logger.Debug("Empty-field: {0}, {1}, {2}", field.Key.Program, field.Key.Group, field.Key.Field);
                     }
                 }
-                else if (field.Key.Group == 4 && field.Key.Field == 2) //JoinPermission
+                else if (field.Key.Group == 4 && field.Key.Field == 2)
                 {
                     if (ScreenStatus.Screen != field.Value.IntValue)
                     {
@@ -1492,18 +1365,17 @@ public class GameAccount : PersistentRPCObject
 
                     returnField.SetValue(field.Value);
                 }
-                else if (field.Key.Group == 4 && field.Key.Field == 3) //CallToArmsMessage
+                else if (field.Key.Group == 4 && field.Key.Field == 3)
                 {
                     Logger.Debug("CallToArmsMessage: {0}, {1}, {2}", field.Key.Group, field.Key.Field, field.Value);
                     returnField.SetValue(field.Value);
                 }
-                else if (field.Key.Group == 4 && field.Key.Field == 4) //Party IsFull
+                else if (field.Key.Group == 4 && field.Key.Field == 4)
                 {
                     returnField.SetValue(field.Value);
                 }
-                else if (field.Key.Group == 5 && field.Key.Field == 5) //Game IsPrivate
+                else if (field.Key.Group == 5 && field.Key.Field == 5)
                 {
-                    //returnField.SetValue(Variant.CreateBuilder().SetBoolValue(false).Build());
                     returnField.SetValue(field.Value);
                     Logger.Debug("{0} set Game IsPrivate {1}.", this, field.Value.ToString());
                 }
@@ -1515,19 +1387,19 @@ public class GameAccount : PersistentRPCObject
 
                 break;
             case FieldKeyHelper.Program.BNet:
-                if (field.Key.Group == 2 && field.Key.Field == 2) // SocialStatus
+                if (field.Key.Group == 2 && field.Key.Field == 2)
                 {
                     AwayStatus = (AwayStatusFlag)field.Value.IntValue;
                     returnField.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue((long)AwayStatus).Build());
                     Logger.Debug("{0} set AwayStatus to {1}.", this, AwayStatus);
                 }
-                else if (field.Key.Group == 2 && field.Key.Field == 8) // RichPresence
+                else if (field.Key.Group == 2 && field.Key.Field == 8)
                 {
                     returnField.SetValue(field.Value);
                     lock (_richPresence) _richPresence[field.Key.UniqueId] = field;
                     LogRichPresence(field);
                 }
-                else if (field.Key.Group == 2 && field.Key.Field == 10) // AFK
+                else if (field.Key.Group == 2 && field.Key.Field == 10)
                 {
                     returnField.SetValue(field.Value);
                     Logger.Debug("{0} set AFK to {1}.", this, field.Value.BoolValue);
@@ -1547,14 +1419,11 @@ public class GameAccount : PersistentRPCObject
             ((FieldKeyHelper.Program)field.Key.Program == FieldKeyHelper.Program.D3 ? field.Key.Field != 3 : field.Key.Field is 2 or 10))
             lock (_clientSetFields) _clientSetFields[field.Key] = returnField.Clone().Build();
 
-        //We only update subscribers on fields that actually change values.
         return returnField;
     }
 
     private readonly Dictionary<FieldKey, Field> _clientSetFields = new();
 
-    // One rich presence field: its index is the field id (0 = the line in stream rprs, 0x7000N = a value)
-    // and its value a localization key {program, stream, localization_id} that friends' clients look up.
     private void LogRichPresence(Field field)
     {
         if (!field.Value.HasMessageValue) return;
@@ -1591,19 +1460,19 @@ public class GameAccount : PersistentRPCObject
         switch ((FieldKeyHelper.Program)queryKey.Program)
         {
             case FieldKeyHelper.Program.D3:
-                if (queryKey.Group == 2 && queryKey.Field == 1) // Banner configuration
+                if (queryKey.Group == 2 && queryKey.Field == 1)
                 {
                     field.SetValue(
                         bgs.protocol.Variant.CreateBuilder()
                             .SetMessageValue(BannerConfigurationField.Value.ToByteString()).Build
                                 ());
                 }
-                else if (queryKey.Group == 2 && queryKey.Field == 2) // Selected hero (HeroId)
+                else if (queryKey.Group == 2 && queryKey.Field == 2)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(LastPlayedHeroIdMessage.ToByteString())
                         .Build());
                 }
-                else if (queryKey.Group == 2 && queryKey.Field == 4) //Unknown Bool
+                else if (queryKey.Group == 2 && queryKey.Field == 4)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetBoolValue(true).Build());
                 }
@@ -1611,60 +1480,58 @@ public class GameAccount : PersistentRPCObject
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetBoolValue(true).Build());
                 }
-                else if (queryKey.Group == 5 && queryKey.Field is >= 1 and <= 4) // GameSession
+                else if (queryKey.Group == 5 && queryKey.Field is >= 1 and <= 4)
                 {
                     field.SetValue(GameSessionFields()[(int)queryKey.Field - 1].GetField().Value);
                 }
-                else if (queryKey.Group == 3 && queryKey.Field == 1) // Hero's class (GbidClass)
+                else if (queryKey.Group == 3 && queryKey.Field == 1)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue(CurrentToon.ClassId).Build());
                 }
-                else if (queryKey.Group == 3 && queryKey.Field == 2) // Hero's current level
+                else if (queryKey.Group == 3 && queryKey.Field == 2)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue(CurrentToon.Level).Build());
                 }
-                else if (queryKey.Group == 3 && queryKey.Field == 3) // Hero's visible equipment
+                else if (queryKey.Group == 3 && queryKey.Field == 3)
                 {
                     field.SetValue(
                         bgs.protocol.Variant.CreateBuilder().SetMessageValue(
                             CurrentToon.HeroVisualEquipmentField.Value.ToByteString()).Build());
                 }
-                else if (queryKey.Group == 3 && queryKey.Field == 4) // Hero's flags (gender and such)
+                else if (queryKey.Group == 3 && queryKey.Field == 4)
                 {
                     field.SetValue(
                         bgs.protocol.Variant.CreateBuilder()
-                            .SetIntValue( /*1073741821*/(uint)(CurrentToon.Flags | ToonFlags.AllUnknowns)).Build());
+                            .SetIntValue( (uint)(CurrentToon.Flags | ToonFlags.AllUnknowns)).Build());
                 }
-                else if (queryKey.Group == 3 && queryKey.Field == 5) // Toon name
+                else if (queryKey.Group == 3 && queryKey.Field == 5)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetStringValue(CurrentToon.Name).Build());
                 }
-                else if (queryKey.Group == 3 && queryKey.Field == 6) //highest act
+                else if (queryKey.Group == 3 && queryKey.Field == 6)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue(400).Build());
                 }
-                else if (queryKey.Group == 3 && queryKey.Field == 7) //highest difficulty
+                else if (queryKey.Group == 3 && queryKey.Field == 7)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue(9).Build());
                 }
-                else if (queryKey.Group == 3 && queryKey.Field == 8) // Hero's paragon level
+                else if (queryKey.Group == 3 && queryKey.Field == 8)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue(CurrentToon.ParagonLevel).Build());
                 }
-                else if (queryKey.Group == 4 && queryKey.Field == 1) // Channel ID if the client is online
+                else if (queryKey.Group == 4 && queryKey.Field == 1)
                 {
-                    //field.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(PartyChannelId.ToByteString()).Build());
                     if (PartyId != null)
                         field.SetValue(bgs.protocol.Variant.CreateBuilder().SetMessageValue(PartyId.ToByteString())
                             .Build());
                     else field.SetValue(bgs.protocol.Variant.CreateBuilder().Build());
                 }
                 else if (queryKey.Group == 4 && queryKey.Field == 2)
-                    // Current screen (all known values are just "in-menu"; also see ScreenStatuses sent in ChannelService.UpdateChannelState)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue(ScreenStatus.Screen).Build());
                 }
-                else if (queryKey.Group == 4 && queryKey.Field == 4) //Unknown Bool
+                else if (queryKey.Group == 4 && queryKey.Field == 4)
                 {
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetBoolValue(false).Build());
                 }
@@ -1676,23 +1543,18 @@ public class GameAccount : PersistentRPCObject
 
                 break;
             case FieldKeyHelper.Program.BNet:
-                if (queryKey.Group == 2 && queryKey.Field == 1) //GameAccount Logged in
+                if (queryKey.Group == 2 && queryKey.Field == 1)
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetBoolValue(GameAccountStatusField.Value)
                         .Build());
-                else if (queryKey.Group == 2 && queryKey.Field == 2) // Away status
+                else if (queryKey.Group == 2 && queryKey.Field == 2)
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetIntValue((long)AwayStatus).Build());
-                else if (queryKey.Group == 2 && queryKey.Field == 3) // Program - always D3
+                else if (queryKey.Group == 2 && queryKey.Field == 3)
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetFourccValue("D3").Build());
-                //field.SetValue(bgs.protocol.Variant.CreateBuilder().SetFourccValue("BNet").Build());
-                //BNet = 16974,
-                //D3 = 17459,
-                //S2 = 21298,
-                //WoW = 5730135,
-                else if (queryKey.Group == 2 && queryKey.Field == 5) // BattleTag
+                else if (queryKey.Group == 2 && queryKey.Field == 5)
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetStringValue(Owner.BattleTagRaw).Build());
-                else if (queryKey.Group == 2 && queryKey.Field == 7) // DBAccount.EntityId
+                else if (queryKey.Group == 2 && queryKey.Field == 7)
                     field.SetValue(bgs.protocol.Variant.CreateBuilder().SetEntityIdValue(Owner.BnetEntityId).Build());
-                else if (queryKey.Group == 2 && queryKey.Field == 10) // AFK
+                else if (queryKey.Group == 2 && queryKey.Field == 10)
                     field.SetValue(
                         bgs.protocol.Variant.CreateBuilder().SetBoolValue(AwayStatus != AwayStatusFlag.Available)
                             .Build());
@@ -1710,7 +1572,6 @@ public class GameAccount : PersistentRPCObject
         return $"{{ GameAccount: {Owner.BattleTag} [lowId: {BnetEntityId.Low}] }}";
     }
 
-    //TODO: figure out what 1 and 3 represent, or if it is a flag since all observed values are powers of 2 so far /dustinconrad
     public enum AwayStatusFlag : uint
     {
         Available = 0x00,

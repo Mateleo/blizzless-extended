@@ -36,15 +36,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 		public static readonly Dictionary<int, List<Marker>> PreCachedMarkers = new Dictionary<int, List<Marker>>();
 
-		/// <summary>
-		/// SNOHandle for the scene.
-		/// </summary>
 		public SNOHandle SceneSNO { get; private set; }
 
-		/// <summary>
-		/// Scene group's SNOId.
-		/// Not sure on usage /raist.
-		/// </summary>
 		public int SceneGroupSNO { get; set; }
 
 		public DiIiS_NA.Core.MPQ.FileFormats.Scene SceneData
@@ -56,58 +49,30 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				return MPQStorage.Data.Assets[SNOGroup.Scene][SceneSNO.Id].Data as DiIiS_NA.Core.MPQ.FileFormats.Scene;
 			}
 		}
-		/// <summary>
-		/// DRLG type for scene(Exit, Entrance etc.)
-		/// </summary>
 		public int TileType { get; set; }
 
-		/// <summary>
-		/// Subscenes.
-		/// </summary>
 		public List<Scene> Subscenes { get; private set; }
 
-		/// <summary>
-		/// Parent scene if any.
-		/// </summary>
 		public Scene Parent;
 
-		/// <summary>
-		/// Parent scene's chunk id.
-		/// </summary>
 		public uint ParentChunkID
 		{
 			get { return (Parent != null) ? Parent.GlobalID : 0xFFFFFFFF; }
 		}
 
-		/// <summary>
-		/// Visibility in MiniMap.
-		/// </summary>
 		public bool MiniMapVisibility { get; set; }
 
-		/// <summary>
-		/// Scene Specification.
-		/// </summary>
 		public SceneSpecification Specification { get; set; }
 
-		/// <summary>
-		/// Applied labels.
-		/// Not sure on usage /raist.
-		/// </summary>
 		public int[] AppliedLabels;
 
 		public int[] Field8;
 
-		/// <summary>
-		/// PRTransform for the scene.
-		/// </summary>
 		public PRTransform Transform
 		{
 			get { return new PRTransform { Quaternion = new Quaternion { W = RotationW, Vector3D = RotationAxis }, Vector3D = Position }; }
 		}
 
-		/// <summary>
-		/// AABB bounds for the scene.
-		/// </summary>
 		public AABB AABBBounds
 		{
 			get
@@ -115,9 +80,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				return SceneData.AABBBounds;
 			}
 		}
-		/// <summary>
-		/// AABB bounds for MarketSet.
-		/// </summary>
 		public AABB AABBMarketSetBounds
 		{
 			get
@@ -126,9 +88,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 		}
 
-		/// <summary>
-		/// NavMesh for the scene.
-		/// </summary>
 		public DiIiS_NA.Core.MPQ.FileFormats.Scene.NavMeshDef NavMesh
 		{
 			get
@@ -138,13 +97,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		}
 
 		private bool? _hasWalkableNavMesh;
-		/// <summary>Whether any square of the navmesh can be walked on.</summary>
 		public bool HasWalkableNavMesh => _hasWalkableNavMesh ??= NavMesh?.Squares?.Any(q =>
 			(q.Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) != 0) == true;
 
-		/// <summary>
-		/// Markersets for the scene.
-		/// </summary>
 		public List<int> MarkerSets
 		{
 			get
@@ -153,9 +108,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 		}
 
-		/// <summary>
-		/// LookLink - not sure on the usage /raist.
-		/// </summary>
 		public string LookLink
 		{
 			get
@@ -166,9 +118,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 		public bool Populated = false;
 
-		/// <summary>
-		/// NavZone for the scene.
-		/// </summary>
 		public DiIiS_NA.Core.MPQ.FileFormats.Scene.NavZoneDef NavZone
 		{
 			get
@@ -177,18 +126,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 		}
 
-		/// <summary>
-		/// Possible spawning locations for randomized gizmo placement
-		/// </summary>
 		public List<PRTransform>[] GizmoSpawningLocations { get; private set; }
 
-		/// <summary>
-		/// Creates a new scene and adds it to given world.
-		/// </summary>
-		/// <param name="world">The parent world.</param>
-		/// <param name="position">The position.</param>
-		/// <param name="snoId">SNOId for the scene.</param>
-		/// <param name="parent">The parent scene if any.</param>
 		public Scene(World world, Vector3D position, int snoId, Scene parent)
 			: base(world, world.NewSceneID)
 		{
@@ -200,7 +139,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			Field8 = Array.Empty<int>();
 			Size = new Size(NavZone.V0.X * (int)NavZone.Float0, NavZone.V0.Y * (int)NavZone.Float0);
 			Position = position;
-			World.AddScene(this); // add scene to the world.
+			World.AddScene(this);
 		}
 
 		#region range-queries
@@ -234,12 +173,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 		#region actor-loading
 
-		/// <summary>
-		/// Loads all markers for the scene.		
-		/// </summary>
 		public void LoadMarkers([CallerMemberName] string memberName = "", [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
 		{
-			GizmoSpawningLocations = new List<PRTransform>[26]; // LocationA to LocationZ
+			GizmoSpawningLocations = new List<PRTransform>[26];
 
 			if (!PreCachedMarkers.ContainsKey(SceneSNO.Id)) return;
 
@@ -254,41 +190,37 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 							Logger.Trace($"$[underline red on white]$Actor asset not found$[/]$, Method: $[olive]${memberName}()$[/]$ - $[underline white]${memberName}() in {path}:{lineNumber}$[/]$");
 							continue;
 						}
-						var actor = ActorFactory.Create(World, (ActorSno)marker.SNOHandle.Id, marker.TagMap); // try to create it.
-																											  //Logger.Debug("not-lazy spawned {0}", actor.GetType().Name);
+						var actor = ActorFactory.Create(World, (ActorSno)marker.SNOHandle.Id, marker.TagMap);
 						if (actor == null) continue;
-						if (World.SNO == WorldSno.a3_battlefields_02 && SceneSNO.Id == 145392 && actor is StartingPoint) continue; //arreat crater hack
-						if (World.SNO == WorldSno.x1_westm_intro && SceneSNO.Id == 311310 && actor is StartingPoint) continue; //A5 start location hack
+						if (World.SNO == WorldSno.a3_battlefields_02 && SceneSNO.Id == 145392 && actor is StartingPoint) continue;
+						if (World.SNO == WorldSno.x1_westm_intro && SceneSNO.Id == 311310 && actor is StartingPoint) continue;
 
-						var position = marker.PRTransform.Vector3D + Position; // calculate the position for the actor.
+						var position = marker.PRTransform.Vector3D + Position;
 						actor.RotationW = marker.PRTransform.Quaternion.W;
 						actor.RotationAxis = marker.PRTransform.Quaternion.Vector3D;
 						actor.AdjustPosition = false;
 						actor.EnterWorld(position);
-						//System.Threading.Thread.Sleep(3);
 						break;
 
 					case MarkerType.Encounter:
 						try
 						{
-							//Logger.Warn("load Encounter marker {0} in {1} ({2})", marker.Name, markerSetData.FileName, marker.SNOHandle.Id);
 							var encounter = marker.SNOHandle.Target as Encounter;
 
 							var selected = RandomHelper.RandomItem(encounter.Spawnoptions, x => x.Probability);
 
-                            // Ignores invalid/non-existent spawns.
                             if ((ActorSno)selected.SNOSpawn == ActorSno.__NONE) continue;
 
                             if (!MPQStorage.Data.Assets[SNOGroup.Actor].ContainsKey(selected.SNOSpawn))
                             {
-                                Logger.Debug($"[Encounter] Ignorando SNO {selected.SNOSpawn} (sem asset)");
+                                Logger.Debug($"[Encounter] Ignoring SNO {selected.SNOSpawn} (no asset)");
                                 continue;
                             }
 
                             var actor2 = ActorFactory.Create(World, (ActorSno)selected.SNOSpawn, marker.TagMap);
                             if (actor2 == null) continue;
 
-                            var position2 = marker.PRTransform.Vector3D + Position; // calculate the position for the actor.
+                            var position2 = marker.PRTransform.Vector3D + Position;
 							actor2.RotationW = marker.PRTransform.Quaternion.W;
 							actor2.RotationAxis = marker.PRTransform.Quaternion.Vector3D;
 							actor2.AdjustPosition = false;
@@ -299,18 +231,14 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 						break;
 
 					default:
-						// Save gizmo locations. They are used to spawn loots and gizmos randomly in a level area
 						if ((int)marker.Type >= (int)MarkerType.GizmoLocationA && (int)marker.Type <= (int)MarkerType.GizmoLocationZ)
 						{
-							int index = (int)marker.Type - 50; // LocationA has id 50...
+							int index = (int)marker.Type - 50;
 
 							GizmoSpawningLocations[index] ??= new List<PRTransform>();
 
-							// Copy: the cached marker is shared by every instance of this scene.
 							GizmoSpawningLocations[index].Add(new PRTransform(marker.PRTransform.Quaternion, marker.PRTransform.Vector3D + Position));
 						}
-						//else
-						//Logger.Warn("Unhandled marker type {0} - {1} - {2} in actor loading", marker.Type, marker.Name, markerSetData.FileName);
 						break;
 
 				}
@@ -350,18 +278,12 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			public override int GetHashCode() => _hash;
 		}
 
-		/// <summary>
-		/// Preloads all markers for the scene.		
-		/// </summary>
 		public static void PreCacheMarkers()
 		{
-			//Logger.Info("Pre-caching markers for scenes...");
 			var sceneAssets = MPQStorage.Data.Assets[SNOGroup.Scene].Values.ToArray();
 			var sceneMarkerSets = new (int SnoId, List<int> MarkerSets)[sceneAssets.Length];
 			var neededMarkerSets = new ConcurrentDictionary<int, byte>();
 
-			// Phase 1 (parallel): read only Header.SNOId and MarkerSets from each scene file so unvisited scenes
-			// do not pay to parse or retain ~240 MB of NavMesh squares at startup.
 			Parallel.For(0, sceneAssets.Length, i =>
 			{
 				if (sceneAssets[i] is not MPQAsset mpqAsset || mpqAsset.MpqFile == null || mpqAsset.MpqFile.Size == 0)
@@ -379,8 +301,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				}
 			});
 
-			// Phase 2 (parallel): read only the kept markers from each referenced MarkerSet without pinning
-			// unused MarkerSet objects or ignored marker types (lights, particles, sounds) in the heap.
 			var markerSetAssets = MPQStorage.Data.Assets[SNOGroup.MarkerSet];
 			var markerSetIds = neededMarkerSets.Keys.ToArray();
 			var parsedMarkerSets = new ConcurrentDictionary<int, List<Marker>>();
@@ -400,7 +320,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				}
 			});
 
-			// Phase 3 (sequential in exact scene order): deduplicate and populate PreCachedMarkers.
 			int duplicates = 0;
 			var seen = new HashSet<MarkerDedupKey>();
 			var seenSets = new HashSet<int>();
@@ -428,7 +347,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					for (int k = 0; k < markers.Count; k++)
 					{
 						var marker = markers[k];
-						// Same-spot markers with different tags (e.g. one portal per possible destination) are distinct.
 						if (!seen.Add(new MarkerDedupKey(marker))) { duplicates++; continue; }
 						sceneMarkers.Add(marker);
 					}
@@ -443,18 +361,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 		#region scene revealing & unrevealing
 
-		/// <summary>
-		/// Returns true if the actor is revealed to player.
-		/// </summary>
-		/// <param name="player">The player.</param>
-		/// <returns><see cref="bool"/></returns>
 		public bool IsRevealedToPlayer(Player player) => player.RevealedObjects.ContainsKey(GlobalID);
 
-		/// <summary>
-		/// Reveal the scene to given player.
-		/// </summary>
-		/// <param name="player">Player to reveal scene.</param>
-		/// <returns></returns>
 		protected override bool OnReveal(Player player)
 		{
 			lock (player.RevealSync)
@@ -465,10 +373,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 				RevealSceneMessage message = RevealMessage(player);
 				if (player.EventWeatherEnabled)
-					//message.SceneSpec.SNOWeather = 50549; //Halloween
-					message.SceneSpec.SNOWeather = 75198; //New Year
+					message.SceneSpec.SNOWeather = 75198;
 
-				player.InGameClient.SendMessage(message);// reveal the scene itself.
+				player.InGameClient.SendMessage(message);
 				player.InGameClient.SendMessage(MapRevealMessage(player));
 
 				foreach (var sub in Subscenes)
@@ -478,11 +385,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 		}
 
-		/// <summary>
-		/// Unreveals the scene to given player.
-		/// </summary>
-		/// <param name="player">Player to unreveal scene.</param>
-		/// <returns></returns>
 		protected override bool OnUnreveal(Player player)
 		{
 			lock (player.RevealSync)
@@ -490,14 +392,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				if (!player.RevealedObjects.ContainsKey(GlobalID)) return false;
 
 				foreach (var actor in Actors) actor.Unreveal(player);
-				/*
-				player.InGameClient.SendMessage(new PreloadSceneDataMessage(Opcodes.PreloadRemoveSceneMessage)
-				{
-					idSScene = this.GlobalID,
-					SNOScene = this.SceneSNO.Id,
-					SnoLevelAreas = this.Specification.SNOLevelAreas
-				});
-				//*/
 				player.InGameClient.SendMessage(new DestroySceneMessage() { WorldID = World.GlobalID, SceneID = GlobalID });
 
 				foreach (var subScene in Subscenes) subScene.Unreveal(player);
@@ -511,16 +405,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 		#region scene-related messages
 
-		/// <summary>
-		/// Returns a RevealSceneMessage.
-		/// </summary>
 		public RevealSceneMessage RevealMessage(Player plr)
 		{
 			SceneSpecification specification = Specification;
 			if (World.DRLGEmuActive)
 			{
 				specification.SNOMusic = World.Environment.snoMusic;
-				specification.SNOCombatMusic = -1;//World.Environment.snoCombatMusic;
+				specification.SNOCombatMusic = -1;
 				specification.SNOAmbient = World.Environment.snoAmbient;
 				specification.SNOReverb = World.Environment.snoReverb;
 				specification.SNOPresetWorld = (int)World.ClientSNO;
@@ -528,7 +419,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			else if (World.Environment != null)
 			{
 				specification.SNOMusic = World.Environment.snoMusic;
-				specification.SNOCombatMusic = -1;//World.Environment.snoCombatMusic;
+				specification.SNOCombatMusic = -1;
 				specification.SNOAmbient = World.Environment.snoAmbient;
 				specification.SNOReverb = World.Environment.snoReverb;
 				specification.SNOWeather = World.Environment.snoWeather;
@@ -551,29 +442,29 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 			switch (World.SNO)
 			{
-				case WorldSno.p43_ad_oldtristram: specification.SNOLevelAreas[0] = 455466; break; //p43_ad_oldtristram 
-				case WorldSno.p43_ad_cathedral_level_01: specification.SNOLevelAreas[0] = 452986; break; //p43_ad_cathedral_level_01 
-				case WorldSno.p43_ad_cathedral_level_02: specification.SNOLevelAreas[0] = 452988; break; //p43_ad_cathedral_level_02 
-				case WorldSno.p43_ad_cathedral_level_03: specification.SNOLevelAreas[0] = 452989; break; //p43_ad_cathedral_level_03 
-				case WorldSno.p43_ad_cathedral_level_04: specification.SNOLevelAreas[0] = 452990; break; //p43_ad_cathedral_level_04 
-				case WorldSno.p43_ad_catacombs_level_05: specification.SNOLevelAreas[0] = 452992; break; //p43_ad_catacombs_level_05 
-				case WorldSno.p43_ad_catacombs_level_06: specification.SNOLevelAreas[0] = 452993; break; //p43_ad_catacombs_level_06 
-				case WorldSno.p43_ad_catacombs_level_07: specification.SNOLevelAreas[0] = 452994; break; //p43_ad_catacombs_level_07 
-				case WorldSno.p43_ad_catacombs_level_08: specification.SNOLevelAreas[0] = 452995; break; //p43_ad_catacombs_level_08 
-				case WorldSno.p43_ad_caves_level_09: specification.SNOLevelAreas[0] = 453001; break; //p43_ad_caves_level_09 
-				case WorldSno.p43_ad_caves_level_10: specification.SNOLevelAreas[0] = 453007; break; //p43_ad_caves_level_10 
-				case WorldSno.p43_ad_caves_level_11: specification.SNOLevelAreas[0] = 453006; break; //p43_ad_caves_level_11 
-				case WorldSno.p43_ad_caves_level_12: specification.SNOLevelAreas[0] = 453005; break; //p43_ad_caves_level_12 
-				case WorldSno.p43_ad_hell_level_13: specification.SNOLevelAreas[0] = 453009; break; //p43_ad_hell_level_13 
-				case WorldSno.p43_ad_hell_level_14: specification.SNOLevelAreas[0] = 453011; break; //p43_ad_hell_level_14 
-				case WorldSno.p43_ad_hell_level_15: specification.SNOLevelAreas[0] = 453012; break; //p43_ad_hell_level_15 
-				case WorldSno.p43_ad_hell_level_16: specification.SNOLevelAreas[0] = 453441; break; //p43_ad_hell_level_16 
-				case WorldSno.p43_ad_level02_sidedungeon_darkpassage: specification.SNOLevelAreas[0] = 453441; break; //p43_ad_level02_sidedungeon_darkpassage 
-				case WorldSno.p43_ad_level03_sidedungeon_leoricstomb: specification.SNOLevelAreas[0] = 453471; break; //p43_ad_level03_sidedungeon_leoricstomb 
-				case WorldSno.p43_ad_level06_sidedungeon_chamberofbone: specification.SNOLevelAreas[0] = 453583; break; //p43_ad_level06_sidedungeon_chamberofbone 
-				case WorldSno.p43_ad_abandonedfarmstead: specification.SNOLevelAreas[0] = 458256; break; //p43_ad_abandonedfarmstead 
-				case WorldSno.p43_ad_level15_sidedungeon_unholyaltar: specification.SNOLevelAreas[0] = 454209; break; //p43_ad_level15_sidedungeon_unholyaltar 
-				default: break; // don't change anything for other worlds
+				case WorldSno.p43_ad_oldtristram: specification.SNOLevelAreas[0] = 455466; break;
+				case WorldSno.p43_ad_cathedral_level_01: specification.SNOLevelAreas[0] = 452986; break;
+				case WorldSno.p43_ad_cathedral_level_02: specification.SNOLevelAreas[0] = 452988; break;
+				case WorldSno.p43_ad_cathedral_level_03: specification.SNOLevelAreas[0] = 452989; break;
+				case WorldSno.p43_ad_cathedral_level_04: specification.SNOLevelAreas[0] = 452990; break;
+				case WorldSno.p43_ad_catacombs_level_05: specification.SNOLevelAreas[0] = 452992; break;
+				case WorldSno.p43_ad_catacombs_level_06: specification.SNOLevelAreas[0] = 452993; break;
+				case WorldSno.p43_ad_catacombs_level_07: specification.SNOLevelAreas[0] = 452994; break;
+				case WorldSno.p43_ad_catacombs_level_08: specification.SNOLevelAreas[0] = 452995; break;
+				case WorldSno.p43_ad_caves_level_09: specification.SNOLevelAreas[0] = 453001; break;
+				case WorldSno.p43_ad_caves_level_10: specification.SNOLevelAreas[0] = 453007; break;
+				case WorldSno.p43_ad_caves_level_11: specification.SNOLevelAreas[0] = 453006; break;
+				case WorldSno.p43_ad_caves_level_12: specification.SNOLevelAreas[0] = 453005; break;
+				case WorldSno.p43_ad_hell_level_13: specification.SNOLevelAreas[0] = 453009; break;
+				case WorldSno.p43_ad_hell_level_14: specification.SNOLevelAreas[0] = 453011; break;
+				case WorldSno.p43_ad_hell_level_15: specification.SNOLevelAreas[0] = 453012; break;
+				case WorldSno.p43_ad_hell_level_16: specification.SNOLevelAreas[0] = 453441; break;
+				case WorldSno.p43_ad_level02_sidedungeon_darkpassage: specification.SNOLevelAreas[0] = 453441; break;
+				case WorldSno.p43_ad_level03_sidedungeon_leoricstomb: specification.SNOLevelAreas[0] = 453471; break;
+				case WorldSno.p43_ad_level06_sidedungeon_chamberofbone: specification.SNOLevelAreas[0] = 453583; break;
+				case WorldSno.p43_ad_abandonedfarmstead: specification.SNOLevelAreas[0] = 458256; break;
+				case WorldSno.p43_ad_level15_sidedungeon_unholyaltar: specification.SNOLevelAreas[0] = 454209; break;
+				default: break;
 			}
 			return new RevealSceneMessage
 			{
@@ -590,9 +481,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			};
 		}
 
-		/// <summary>
-		/// Returns a MapRevealSceneMessage.
-		/// </summary>
 		public MapRevealSceneMessage MapRevealMessage(Player plr)
 		{
 			if (SceneSNO.Id is 1904 or 33342 or 33343 or 33347 or 33348 or 33349 or 414798 or 161516 or 161510 or 185542
@@ -630,22 +518,10 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		}
 	}
 
-	/// <summary>
-	/// Minimap visibility of the scene on map.
-	/// </summary>
 	public enum SceneMiniMapVisibility
 	{
-		/// <summary>
-		/// Hidden.
-		/// </summary>
 		Hidden = 0,
-		/// <summary>
-		/// Revealed to player.
-		/// </summary>
 		Revealed = 1,
-		/// <summary>
-		/// Player already visited the scene.
-		/// </summary>
 		Visited = 2
 	}
 }

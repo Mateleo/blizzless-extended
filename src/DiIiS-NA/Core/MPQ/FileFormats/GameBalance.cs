@@ -1,12 +1,11 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
-using CrystalMpq;
 using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.GameServer.Core.Types.SNO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
@@ -88,7 +87,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             stream.Position += 8;
             Experience = stream.ReadSerializedData<ExperienceTable>(GameDataFormat.RecordSize(496));
             stream.Position += 8;
-            stream.Position += 8; // ExperienceAlt (unread; 20,000 entries = ~2.9 MB)
+            stream.Position += 8;
             ExperienceAlt = EmptyExperienceAlt;
             stream.Position += 8;
             HelpCodes = stream.ReadSerializedData<HelpCodesTable>(GameDataFormat.RecordSize(640));
@@ -152,86 +151,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             CurrencyConversionTables = stream.ReadSerializedData<CurrencyConversionTable>(GameDataFormat.RecordSize(304));
             stream.Position += 8;
 
-            #region Запись дампа вещей
-            /*
-            if (Item.Count > 0)
-            {
-                string writePath = @"D:\__DiIiS-ROS__\GameBalanceData-";//.txt";
-                writePath += file.Name;
-                writePath += ".txt";
-                int i = 0;
-                using (StreamWriter sw = new StreamWriter(writePath, false, System.Text.Encoding.Default))
-                {
-
-                    foreach (var I in Item)
-                    {
-                        sw.WriteLine(@"Hash: {0}", I.Hash);
-                        sw.WriteLine(@"Name: {0}", I.Name);
-                        sw.WriteLine(@"GBID: {0}", I.GBID);
-                        sw.WriteLine(@"SNOActor: {0}", I.SNOActor);
-                        sw.WriteLine(@"ItemTypesGBID: {0}", I.ItemTypesGBID);
-                        sw.WriteLine(@"Flags: {0}", I.Flags);
-                        sw.WriteLine(@"DyeType: {0}", I.DyeType);
-                        sw.WriteLine(@"ItemLevel: {0}", I.ItemLevel);
-                        sw.WriteLine(@"ItemAct: {0}", I.ItemAct);
-                        sw.WriteLine(@"AffixLevel: {0}", I.AffixLevel);
-                        sw.WriteLine(@"BonusAffixes: {0}", I.BonusAffixes);
-                        sw.WriteLine(@"BonusMajorAffixes: {0}", I.BonusMajorAffixes);
-                        sw.WriteLine(@"BonusMinorAffixes: {0}", I.BonusMinorAffixes);
-                        sw.WriteLine(@"MaxSockets: {0}", I.MaxSockets);
-                        sw.WriteLine(@"MaxStackSize: {0}", I.MaxStackSize);
-                        sw.WriteLine(@"Cost: {0}", I.Cost);
-                        sw.WriteLine(@"CostAlt: {0}", I.CostAlt);
-                        sw.WriteLine(@"IdentifyCost: {0}", I.IdentifyCost);
-                        sw.WriteLine(@"SellOverrideCost: {0}", I.SellOverrideCost);
-                        sw.WriteLine(@"RemoveGemCost: {0}", I.RemoveGemCost);
-                        sw.WriteLine(@"RequiredLevel: {0}", I.RequiredLevel);
-                        sw.WriteLine(@"CrafterRequiredLevel: {0}", I.CrafterRequiredLevel);
-                        sw.WriteLine(@"BaseDurability: {0}", I.BaseDurability);
-                        sw.WriteLine(@"DurabilityVariance: {0}", I.DurabilityVariance);
-                        sw.WriteLine(@"EnchantAffixCost: {0}", I.EnchantAffixCost);
-                        sw.WriteLine(@"EnchantAffixCostX1: {0}", I.EnchantAffixCostX1);
-                        sw.WriteLine(@"TransmogUnlockCrafterLevel: {0}", I.TransmogUnlockCrafterLevel);
-                        sw.WriteLine(@"TransmogCost: {0}", I.TransmogCost);
-                        sw.WriteLine(@"SNOBaseItem: {0}", I.SNOBaseItem);
-                        sw.WriteLine(@"SNOSet: {0}", I.SNOSet);
-                        sw.WriteLine(@"SNOComponentTreasureClass: {0}", I.SNOComponentTreasureClass);
-                        sw.WriteLine(@"SNOComponentTreasureClassMagic: {0}", I.SNOComponentTreasureClassMagic);
-                        sw.WriteLine(@"SNOComponentTreasureClassRare: {0}", I.SNOComponentTreasureClassRare);
-                        sw.WriteLine(@"SNOComponentTreasureClassLegend: {0}", I.SNOComponentTreasureClassLegend);
-                        sw.WriteLine(@"StartEffect: {0}", I.StartEffect);
-                        sw.WriteLine(@"EndEffect: {0}", I.EndEffect);
-                        sw.WriteLine(@"PortraitBkgrnd: {0}", I.PortraitBkgrnd);
-                        sw.WriteLine(@"PortraitHPBar: {0}", I.PortraitHPBar);
-                        sw.WriteLine(@"PortraitBanner: {0}", I.PortraitBanner);
-                        sw.WriteLine(@"PortraitFrame: {0}", I.PortraitFrame);
-                        sw.WriteLine(@"Labels: {0}", I.Labels);
-                        sw.WriteLine(@"Pad: {0}", I.Pad);
-                        sw.WriteLine(@"WeaponDamageMin: {0}", I.WeaponDamageMin);
-                        sw.WriteLine(@"WeaponDamageDelta: {0}", I.WeaponDamageDelta);
-                        sw.WriteLine(@"DamageMinVariance: {0}", I.DamageMinVariance);
-                        sw.WriteLine(@"DamageDeltaVariance: {0}", I.DamageDeltaVariance);
-                        sw.WriteLine(@"AttacksPerSecond: {0}", I.AttacksPerSecond);
-                        sw.WriteLine(@"Armor: {0}", I.Armor);
-                        sw.WriteLine(@"ArmorDelta: {0}", I.ArmorDelta);
-                        sw.WriteLine(@"SNOSkill0: {0}", I.SNOSkill0);
-                        sw.WriteLine(@"SkillI0: {0}", I.SkillI0);
-                        sw.WriteLine(@"SNOSkill1: {0}", I.SNOSkill1);
-                        sw.WriteLine(@"SkillI1: {0}", I.SkillI1);
-                        sw.WriteLine(@"SNOSkill2: {0}", I.SNOSkill2);
-                        sw.WriteLine(@"SkillI2: {0}", I.SkillI2);
-                        sw.WriteLine(@"SNOSkill3: {0}", I.SNOSkill3);
-                        sw.WriteLine(@"SkillI3: {0}", I.SkillI3);
-                        sw.WriteLine(@"Quality: {0}", I.Quality);
-                        sw.WriteLine(@"EnhancementToGrant: {0}", I.EnhancementToGrant);
-                        sw.WriteLine(@"LegendaryFamily: {0}", I.LegendaryFamily);
-                        sw.WriteLine(@"CraftingTier: {0}", I.CraftingTier);
-                        sw.WriteLine(@"CostAlt2: {0}", I.CostAlt2);
-                        sw.WriteLine(@"------------------------------------------");
-                    }
-                }
-            }
-            //*/
+            #region Item dump
             #endregion
         }
 
@@ -349,7 +269,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public int TransmogUnlockCrafterLevel { get; private set; }
             public int TransmogCost { get; private set; }
 
-
             public int SNOBaseItem { get; private set; }
             public int SNOSet { get; private set; }
             public int SNOComponentTreasureClass { get; private set; }
@@ -420,111 +339,107 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public int DynamicCraftAffixCount { get; private set; }
             public int SeasonCacheTreasureClass { get; private set; }
 
-
             public int NewI0 { get; private set; }
 
             public void Read(Stream stream)
             {
                 var start = stream.Position;
-                Name = stream.ReadFixedAsciiString(256); //000
-                Hash = StringHashHelper.HashItemName(Name); //256
+                Name = stream.ReadFixedAsciiString(256);
+                Hash = StringHashHelper.HashItemName(Name);
 
-                GBID = stream.ReadValueS32(); //256
-                PAD = stream.ReadValueS32(); //260
+                GBID = stream.ReadValueS32();
+                PAD = stream.ReadValueS32();
 
-                SNOActor = stream.ReadValueS32(); //264
-                ItemTypesGBID = stream.ReadValueS32(); //268
+                SNOActor = stream.ReadValueS32();
+                ItemTypesGBID = stream.ReadValueS32();
 
-                Flags = stream.ReadValueS32(); //272 - 8 + 16 = 24
-                DyeType = stream.ReadValueS32(); //276
-                //this.NewI0 = stream.ReadValueS32();
+                Flags = stream.ReadValueS32();
+                DyeType = stream.ReadValueS32();
                 if (GameDataFormat.IsInstalledGame)
-                    stream.Position += 4; // 2.8.0 inserted a field here; ItemLevel through Labels each move by 4
-                ItemLevel = stream.ReadValueS32(); //280
-                ItemAct = (eItemAct)stream.ReadValueS32(); //284 - 28 + 16 = 44
+                    stream.Position += 4;
+                ItemLevel = stream.ReadValueS32();
+                ItemAct = (eItemAct)stream.ReadValueS32();
 
-                AffixLevel = stream.ReadValueS32(); //288 - 48
-                BonusAffixes = stream.ReadValueS32(); //292 - 52
-                BonusMajorAffixes = stream.ReadValueS32(); //296 - 56
-                BonusMinorAffixes = stream.ReadValueS32(); //300 - 60
-                MaxSockets = stream.ReadValueS32(); //304 - 64
-                MaxStackSize = stream.ReadValueS32(); //308 - 68
-                Cost = stream.ReadValueS32(); //312 - 72
-                CostAlt = stream.ReadValueS32(); //316 - 76
-                IdentifyCost = stream.ReadValueS32(); //320 - 80
-                SellOverrideCost = stream.ReadValueS32(); //324 - 84
-                RemoveGemCost = stream.ReadValueS32(); //328 - 88
-                RequiredLevel = stream.ReadValueS32(); //332 - 92
-                CrafterRequiredLevel = stream.ReadValueS32(); //336 - 96
-                BaseDurability = stream.ReadValueS32(); //340 - 100
-                DurabilityVariance = stream.ReadValueS32(); //344 - 104
-                EnchantAffixCost = stream.ReadValueS32(); //348 - 108
-                EnchantAffixCostX1 = stream.ReadValueS32(); //352 - 112
-                TransmogUnlockCrafterLevel = stream.ReadValueS32(); //356 - 116
-                TransmogCost = stream.ReadValueS32(); //360 - 120
-                SNOBaseItem = stream.ReadValueS32(); //364 - 124
-                SNOSet = stream.ReadValueS32(); //368 - 128
-                SNOComponentTreasureClass = stream.ReadValueS32(); //372
-                SNOComponentTreasureClassMagic = stream.ReadValueS32(); //376
-                SNOComponentTreasureClassRare = stream.ReadValueS32(); //380
-                SNOComponentTreasureClassLegend = stream.ReadValueS32(); //384
-                SNORareNamePrefixStringList = stream.ReadValueS32(); //388
-                SNORareNameSuffixStringList = stream.ReadValueS32(); //392 - 152
-                StartEffect = stream.ReadValueS32(); //396
-                EndEffect = stream.ReadValueS32(); //400 
-                PortraitBkgrnd = stream.ReadValueS32(); //404
-                PortraitHPBar = stream.ReadValueS32(); //408
-                PortraitBanner = stream.ReadValueS32(); //412
-                PortraitFrame = stream.ReadValueS32(); //416
-                Labels = new int[5]; //420
+                AffixLevel = stream.ReadValueS32();
+                BonusAffixes = stream.ReadValueS32();
+                BonusMajorAffixes = stream.ReadValueS32();
+                BonusMinorAffixes = stream.ReadValueS32();
+                MaxSockets = stream.ReadValueS32();
+                MaxStackSize = stream.ReadValueS32();
+                Cost = stream.ReadValueS32();
+                CostAlt = stream.ReadValueS32();
+                IdentifyCost = stream.ReadValueS32();
+                SellOverrideCost = stream.ReadValueS32();
+                RemoveGemCost = stream.ReadValueS32();
+                RequiredLevel = stream.ReadValueS32();
+                CrafterRequiredLevel = stream.ReadValueS32();
+                BaseDurability = stream.ReadValueS32();
+                DurabilityVariance = stream.ReadValueS32();
+                EnchantAffixCost = stream.ReadValueS32();
+                EnchantAffixCostX1 = stream.ReadValueS32();
+                TransmogUnlockCrafterLevel = stream.ReadValueS32();
+                TransmogCost = stream.ReadValueS32();
+                SNOBaseItem = stream.ReadValueS32();
+                SNOSet = stream.ReadValueS32();
+                SNOComponentTreasureClass = stream.ReadValueS32();
+                SNOComponentTreasureClassMagic = stream.ReadValueS32();
+                SNOComponentTreasureClassRare = stream.ReadValueS32();
+                SNOComponentTreasureClassLegend = stream.ReadValueS32();
+                SNORareNamePrefixStringList = stream.ReadValueS32();
+                SNORareNameSuffixStringList = stream.ReadValueS32();
+                StartEffect = stream.ReadValueS32();
+                EndEffect = stream.ReadValueS32();
+                PortraitBkgrnd = stream.ReadValueS32();
+                PortraitHPBar = stream.ReadValueS32();
+                PortraitBanner = stream.ReadValueS32();
+                PortraitFrame = stream.ReadValueS32();
+                Labels = new int[5];
                 for (int i = 0; i < 5; i++)
                     Labels[i] = stream.ReadValueS32();
 
-                //stream.Position += 16;
-
                 if (!GameDataFormat.IsInstalledGame)
-                    Pad = stream.ReadValueS32(); //440 - 200; in 2.8.0 the labels end here instead
-                WeaponDamageMin = stream.ReadValueF32(); //444 - 204
-                WeaponDamageDelta = stream.ReadValueF32(); //448 - 208
-                DamageMinVariance = stream.ReadValueF32(); //452 - 212
-                DamageDeltaVariance = stream.ReadValueF32(); //456 - 216
-                AttacksPerSecond = stream.ReadValueF32(); //460 - 220
-                Armor = stream.ReadValueF32(); //464 - 224
-                ArmorDelta = stream.ReadValueF32(); //468 - 228
+                    Pad = stream.ReadValueS32();
+                WeaponDamageMin = stream.ReadValueF32();
+                WeaponDamageDelta = stream.ReadValueF32();
+                DamageMinVariance = stream.ReadValueF32();
+                DamageDeltaVariance = stream.ReadValueF32();
+                AttacksPerSecond = stream.ReadValueF32();
+                Armor = stream.ReadValueF32();
+                ArmorDelta = stream.ReadValueF32();
 
-                SNOSkill0 = stream.ReadValueS32(); //472 - 232
-                SkillI0 = stream.ReadValueS32(); //476
-                SNOSkill1 = stream.ReadValueS32(); //480
-                SkillI1 = stream.ReadValueS32(); //484
-                SNOSkill2 = stream.ReadValueS32(); //488
-                SkillI2 = stream.ReadValueS32(); //492
-                SNOSkill3 = stream.ReadValueS32(); //496
-                SkillI3 = stream.ReadValueS32(); //500
+                SNOSkill0 = stream.ReadValueS32();
+                SkillI0 = stream.ReadValueS32();
+                SNOSkill1 = stream.ReadValueS32();
+                SkillI1 = stream.ReadValueS32();
+                SNOSkill2 = stream.ReadValueS32();
+                SkillI2 = stream.ReadValueS32();
+                SNOSkill3 = stream.ReadValueS32();
+                SkillI3 = stream.ReadValueS32();
 
-                Attribute = new AttributeSpecifier[16]; //504
+                Attribute = new AttributeSpecifier[16];
                 for (int i = 0; i < 16; i++)
                     Attribute[i] = new AttributeSpecifier(stream);
-                Quality = (ItemQuality)stream.ReadValueS32(); // 888 -- 888-608 = 284
+                Quality = (ItemQuality)stream.ReadValueS32();
 
-                RecipeToGrant = new int[10]; //892
+                RecipeToGrant = new int[10];
                 for (int i = 0; i < 10; i++)
                     RecipeToGrant[i] = stream.ReadValueS32();
 
-                TransmogsToGrant = new int[8]; //932
+                TransmogsToGrant = new int[8];
                 for (int i = 0; i < 8; i++)
                     TransmogsToGrant[i] = stream.ReadValueS32();
 
-                Massive0 = new int[9]; // 964
+                Massive0 = new int[9];
                 for (int i = 0; i < 9; i++)
                     Massive0[i] = stream.ReadValueS32();
 
-                LegendaryAffixFamily = new int[6]; //1000
+                LegendaryAffixFamily = new int[6];
                 for (int i = 0; i < 6; i++)
                     LegendaryAffixFamily[i] = stream.ReadValueS32();
                 MaxAffixLevel = new int[6];
                 for (int i = 0; i < 6; i++)
-                    MaxAffixLevel[i] = stream.ReadValueS32(); //1456
-                I38 = new int[6]; //1024
+                    MaxAffixLevel[i] = stream.ReadValueS32();
+                I38 = new int[6];
                 for (int i = 0; i < 6; i++)
                     I38[i] = stream.ReadValueS32();
                 if (GameDataFormat.IsInstalledGame)
@@ -533,81 +448,74 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                     return;
                 }
 
-                LegendaryFamily = stream.ReadValueS32(); //1072
-                GemT = (GemType)stream.ReadValueS32(); //1076
-                CraftingTier = stream.ReadValueS32(); //1080
-                CraftingQuality = (Alpha)stream.ReadValueS32(); //1084
-                snoActorPageOfFatePortal = stream.ReadValueS32(); //1088
-                snoWorldPageOfFate1 = stream.ReadValueS32(); //1092
-                snoWorldPageOfFate2 = stream.ReadValueS32(); //1096
-                snoLevelAreaPageOfFatePortal = stream.ReadValueS32(); //1100
-                EnchantAffixIngredientsCount = stream.ReadValueS32(); //1104
-                EnchantAffixIngredients = new RecipeIngredient[6]; //1108
+                LegendaryFamily = stream.ReadValueS32();
+                GemT = (GemType)stream.ReadValueS32();
+                CraftingTier = stream.ReadValueS32();
+                CraftingQuality = (Alpha)stream.ReadValueS32();
+                snoActorPageOfFatePortal = stream.ReadValueS32();
+                snoWorldPageOfFate1 = stream.ReadValueS32();
+                snoWorldPageOfFate2 = stream.ReadValueS32();
+                snoLevelAreaPageOfFatePortal = stream.ReadValueS32();
+                EnchantAffixIngredientsCount = stream.ReadValueS32();
+                EnchantAffixIngredients = new RecipeIngredient[6];
                 for (int i = 0; i < 6; i++)
                     EnchantAffixIngredients[i] = new RecipeIngredient(stream);
-                EnchantAffixIngredientsCountX1 = stream.ReadValueS32(); //1156
-                EnchantAffixIngredientsX1 = new RecipeIngredient[6]; //1160
+                EnchantAffixIngredientsCountX1 = stream.ReadValueS32();
+                EnchantAffixIngredientsX1 = new RecipeIngredient[6];
                 for (int i = 0; i < 6; i++)
                     EnchantAffixIngredientsX1[i] = new RecipeIngredient(stream);
-                LegendaryPowerItemReplacement = stream.ReadValueS32(); //1208
-                SeasonRequiredToDrop = stream.ReadValueS32(); //1212
+                LegendaryPowerItemReplacement = stream.ReadValueS32();
+                SeasonRequiredToDrop = stream.ReadValueS32();
 
-                Attribute1 = new AttributeSpecifier[2]; //1216
+                Attribute1 = new AttributeSpecifier[2];
                 for (int i = 0; i < 2; i++)
                     Attribute1[i] = new AttributeSpecifier(stream);
 
-                JewelSecondaryEffectUnlockRank = stream.ReadValueS32(); //1264
-                JewelMaxRank = stream.ReadValueS32(); //1268
-                MainEffect = stream.ReadValueS32(); //1272
-                DateReleased = stream.ReadValueS32(); //1276
-                VacuumPickup = stream.ReadValueS32(); //1280
+                JewelSecondaryEffectUnlockRank = stream.ReadValueS32();
+                JewelMaxRank = stream.ReadValueS32();
+                MainEffect = stream.ReadValueS32();
+                DateReleased = stream.ReadValueS32();
+                VacuumPickup = stream.ReadValueS32();
 
-                CostAlt2 = stream.ReadValueS32(); //1284
-                DynamicCraftCostMagic = stream.ReadValueS32(); //1288
-                DynamicCraftCostRare = stream.ReadValueS32(); //1292
-                DynamicCraftAffixCount = stream.ReadValueS32(); //1296
-                SeasonCacheTreasureClass = stream.ReadValueS32(); //1300
-                if (SNOSet != -1)// & Name.Contains("Unique"))
+                CostAlt2 = stream.ReadValueS32();
+                DynamicCraftCostMagic = stream.ReadValueS32();
+                DynamicCraftCostRare = stream.ReadValueS32();
+                DynamicCraftAffixCount = stream.ReadValueS32();
+                SeasonCacheTreasureClass = stream.ReadValueS32();
+                if (SNOSet != -1)
                 { }
 
             }
 
-            /// <summary>
-            /// 2.8.0 records are 1408 bytes: 32 bytes were added after I38 and the jewel fields at the end were
-            /// reworked. Fields are read at their 2.8.0 offsets, matched to 2.7.4 by type and order.
-            /// Attribute1 contains the per-rank increase and the secondary jewel effect. Later fields other than
-            /// the secondary unlock rank and the maximum gem rank remain unmapped.
-            /// </summary>
             private void ReadTail280(Stream stream, long start)
             {
                 stream.Position = start + 1096;
-                LegendaryFamily = stream.ReadValueS32(); //1096
+                LegendaryFamily = stream.ReadValueS32();
                 stream.Position = start + 1108;
-                GemT = (GemType)stream.ReadValueS32(); //1108
-                CraftingTier = stream.ReadValueS32(); //1112
-                CraftingQuality = (Alpha)stream.ReadValueS32(); //1116
-                snoActorPageOfFatePortal = stream.ReadValueS32(); //1120
-                snoWorldPageOfFate1 = stream.ReadValueS32(); //1124
-                snoWorldPageOfFate2 = stream.ReadValueS32(); //1128
-                snoLevelAreaPageOfFatePortal = stream.ReadValueS32(); //1132
-                EnchantAffixIngredientsCount = stream.ReadValueS32(); //1136
-                EnchantAffixIngredients = new RecipeIngredient[6]; //1140
+                GemT = (GemType)stream.ReadValueS32();
+                CraftingTier = stream.ReadValueS32();
+                CraftingQuality = (Alpha)stream.ReadValueS32();
+                snoActorPageOfFatePortal = stream.ReadValueS32();
+                snoWorldPageOfFate1 = stream.ReadValueS32();
+                snoWorldPageOfFate2 = stream.ReadValueS32();
+                snoLevelAreaPageOfFatePortal = stream.ReadValueS32();
+                EnchantAffixIngredientsCount = stream.ReadValueS32();
+                EnchantAffixIngredients = new RecipeIngredient[6];
                 for (int i = 0; i < 6; i++)
                     EnchantAffixIngredients[i] = new RecipeIngredient(stream);
-                EnchantAffixIngredientsCountX1 = stream.ReadValueS32(); //1188
-                EnchantAffixIngredientsX1 = new RecipeIngredient[6]; //1192
+                EnchantAffixIngredientsCountX1 = stream.ReadValueS32();
+                EnchantAffixIngredientsX1 = new RecipeIngredient[6];
                 for (int i = 0; i < 6; i++)
                     EnchantAffixIngredientsX1[i] = new RecipeIngredient(stream);
-                LegendaryPowerItemReplacement = stream.ReadValueS32(); //1240
-                SeasonRequiredToDrop = stream.ReadValueS32(); //1244
-                Attribute1 = new AttributeSpecifier[2]; //1248
+                LegendaryPowerItemReplacement = stream.ReadValueS32();
+                SeasonRequiredToDrop = stream.ReadValueS32();
+                Attribute1 = new AttributeSpecifier[2];
                 for (int i = 0; i < 2; i++)
                     Attribute1[i] = new AttributeSpecifier(stream);
-                JewelSecondaryEffectUnlockRank = stream.ReadValueS32(); //1296 in the installed 2.8.0 item records
+                JewelSecondaryEffectUnlockRank = stream.ReadValueS32();
                 stream.Position = start + 1364;
-                JewelMaxRank = stream.ReadValueS32(); // -1 for gems without a lower cap
+                JewelMaxRank = stream.ReadValueS32();
             }
-
 
             public enum ItemQuality
             {
@@ -658,7 +566,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class ExperienceTable : ISerializableData
         {
-            //Total Length: 224
             public long DeltaXP { get; private set; }
             public int DeltaXPClassic { get; private set; }
             public int PlayerXPValue { get; private set; }
@@ -805,23 +712,23 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 QuestRewardGoldTier6 = stream.ReadValueS32();
                 LoreRewardTier1 = stream.ReadValueS32();
                 LoreRewardTier2 = stream.ReadValueS32();
-                LoreRewardTier3 = stream.ReadValueS32(); //76
-                TimedDungeonBonusXP = stream.ReadValueS32(); //92
-                WaveFightBonusXP = stream.ReadValueS32(); //96
-                HordeBonusXP = stream.ReadValueS32(); //100
-                ZapperBonusXP = stream.ReadValueS32(); //104
-                GoblinHuntBonusXP = stream.ReadValueS32(); //108
-                TimedDungeonBonusGold = stream.ReadValueS32(); //112
-                WaveFightBonusGold = stream.ReadValueS32(); //116
-                HordeBonusGold = stream.ReadValueS32(); //120
-                ZapperBonusGold = stream.ReadValueS32(); //124
-                GoblinHuntBonusGold = stream.ReadValueS32(); //128
-                BountyKillUniqueXP = stream.ReadValueS32(); //132
-                BountyKillUniqueGold = stream.ReadValueS32(); //136
-                BountyKillBossXP = stream.ReadValueS32(); //140
-                BountyKillBossGold = stream.ReadValueS32(); //144
-                BountyCompleteEventXP = stream.ReadValueS32(); //148
-                BountyCompleteEventGold = stream.ReadValueS32(); //152
+                LoreRewardTier3 = stream.ReadValueS32();
+                TimedDungeonBonusXP = stream.ReadValueS32();
+                WaveFightBonusXP = stream.ReadValueS32();
+                HordeBonusXP = stream.ReadValueS32();
+                ZapperBonusXP = stream.ReadValueS32();
+                GoblinHuntBonusXP = stream.ReadValueS32();
+                TimedDungeonBonusGold = stream.ReadValueS32();
+                WaveFightBonusGold = stream.ReadValueS32();
+                HordeBonusGold = stream.ReadValueS32();
+                ZapperBonusGold = stream.ReadValueS32();
+                GoblinHuntBonusGold = stream.ReadValueS32();
+                BountyKillUniqueXP = stream.ReadValueS32();
+                BountyKillUniqueGold = stream.ReadValueS32();
+                BountyKillBossXP = stream.ReadValueS32();
+                BountyKillBossGold = stream.ReadValueS32();
+                BountyCompleteEventXP = stream.ReadValueS32();
+                BountyCompleteEventGold = stream.ReadValueS32();
                 BountyClearDungeonXP = stream.ReadValueS32();
                 BountyClearDungeonGold = stream.ReadValueS32();
                 BountyCampsXP = stream.ReadValueS32();
@@ -914,7 +821,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class ExperienceAltTable : ISerializableData
         {
-            //Total Length: 128
             public long L0 { get; private set; }
             public int I1 { get; private set; }
             public int I2 { get; private set; }
@@ -949,10 +855,9 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public int I29 { get; private set; }
             public int I30 { get; private set; }
 
-
             public void Read(Stream stream)
             {
-                L0 = stream.ReadValueS64(); //584
+                L0 = stream.ReadValueS64();
 
                 I1 = stream.ReadValueS32();
                 I2 = stream.ReadValueS32();
@@ -988,9 +893,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 I30 = stream.ReadValueS32();
             }
         }
-        public class HelpCodesTable : ISerializableData //unused
+        public class HelpCodesTable : ISerializableData
         {
-            //Total Length: 16
             public int S0 { get; private set; }
             public int S1 { get; private set; }
             public long S2 { get; private set; }
@@ -1000,14 +904,10 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 S0 = stream.ReadValueS32();
                 S1 = stream.ReadValueS32();
                 S2 = stream.ReadValueS64();
-                // this.S0 = stream.ReadString(256, true);
-                // this.S1 = stream.ReadString(256, true);
-                // this.S2 = stream.ReadString(128, true);
             }
         }
         public class MonsterLevelTable : ISerializableData
         {
-            //Total Length: 240
             public int LvlMin { get; private set; }
             public float Str { get; private set; }
             public float Dex { get; private set; }
@@ -1134,7 +1034,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class AffixTable : ISerializableData
         {
-            //Total Length: 544
             public int Hash { get; private set; }
             public string Name { get; private set; }
             public int I0 { get; set; }
@@ -1201,7 +1100,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 IdentifyCost = stream.ReadValueS32();
                 OverrideLevelReq = stream.ReadValueS32();
                 CrafterRequiredLevel = stream.ReadValueS32();
-                ItemEffectType = (DamageAffixType)stream.ReadValueS32(); //340
+                ItemEffectType = (DamageAffixType)stream.ReadValueS32();
                 ItemEffectLevel = stream.ReadValueS32();
                 ConvertsTo = stream.ReadValueS32();
                 LegendaryUprankAffix = stream.ReadValueS32();
@@ -1209,7 +1108,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 SNORareNameSuffixStringList = stream.ReadValueS32();
                 AffixFamily0 = stream.ReadValueS32();
                 AffixFamily1 = stream.ReadValueS32();
-                PlayerClass = (Class)stream.ReadValueS32();  //372
+                PlayerClass = (Class)stream.ReadValueS32();
                 ExclusionCategory = stream.ReadValueS32();
 
                 ExcludedCategories = new int[6];
@@ -1223,13 +1122,12 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                     LegendaryAllowedTypes[i] = stream.ReadValueS32();
 
                 AllowedQualityLevels = stream.ReadValueS32();
-                AffixType = (AffixType)stream.ReadValueS32();  //600
+                AffixType = (AffixType)stream.ReadValueS32();
                 AssociatedAffix = stream.ReadValueS32();
 
                 AttributeSpecifier = new AttributeSpecifier[4];
                 for (int i = 0; i < 4; i++)
                     AttributeSpecifier[i] = new AttributeSpecifier(stream);
-                //704
                 stream.Position += 72;
                 AffixGroup = stream.ReadValueS32();
                 stream.Position += 4;
@@ -1237,7 +1135,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class HeroTable : ISerializableData
         {
-            //Total Length: 504
             public string Name { get; private set; }
 
             public int I0 { get; private set; }
@@ -1283,13 +1180,13 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public float ProjRate { get; private set; }
             public float CritDamageCap { get; private set; }
             public float CritPercentBase { get; private set; }
-            public float CritPercentCap { get; private set; } //Resistance?
-            public float DodgeRatingBase { get; private set; } //ResistanceTotal?
-            public float GetHitMaxBase { get; private set; } //CastingSpeed?
+            public float CritPercentCap { get; private set; }
+            public float DodgeRatingBase { get; private set; }
+            public float GetHitMaxBase { get; private set; }
             public float GetHitMaxPerLevel { get; private set; }
             public float GetHitRecoveryBase { get; private set; }
             public float GetHitRecoveryPerLevel { get; private set; }
-            public float ResistPhysical { get; private set; } //HitChance?
+            public float ResistPhysical { get; private set; }
 
             public float ResistFire { get; private set; }
             public float ResistLightning { get; private set; }
@@ -1307,10 +1204,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public float Freeze_Capacity { get; private set; }
             public float Thaw_Rate { get; private set; }
 
-
             public void Read(Stream stream)
             {
-                //stream.Position += 4;
                 Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
@@ -1328,42 +1223,41 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 SecondaryResource = (Resource)stream.ReadValueS32();
                 CoreAttribute = (PrimaryAttribute)stream.ReadValueS32();
                 PlayerAwarenessRadius = stream.ReadValueF32();
-                IsRanged = stream.ReadValueS32(); //320
-                //HitpointsMax HitpointsFactorLevel
-                Strength = stream.ReadValueF32(); //336
-                Dexterity = stream.ReadValueF32(); //340
-                Intelligence = stream.ReadValueF32(); //352
-                Vitality = stream.ReadValueF32(); //356
-                HitpointsMax = stream.ReadValueF32(); //360
-                HitpointsFactorLevel = stream.ReadValueF32(); //364
-                HPRegen = stream.ReadValueF32(); //372
-                ClassDamageReductionPercent = stream.ReadValueF32(); //376
-                ClassDamageReductionPercentPVP = stream.ReadValueF32(); //380
-                PrimaryResourceBase = stream.ReadValueF32(); //408
-                PrimaryResourceFactorLevel = stream.ReadValueF32(); //484
-                PrimaryResourceRegen = stream.ReadValueF32(); //488
-                SecondaryResourceBase = stream.ReadValueF32(); //492
-                SecondaryResourceFactorLevel = stream.ReadValueF32(); //500
-                SecondaryResourceRegen = stream.ReadValueF32(); //536
-                Armor = stream.ReadValueF32(); //540
-                Dmg = stream.ReadValueF32(); //548
-                WalkingRate = stream.ReadValueF32(); //584
-                RunningRate = stream.ReadValueF32(); //588
-                SprintRate = stream.ReadValueF32(); //592
-                ProjRate = stream.ReadValueF32(); //596
-                CritDamageCap = stream.ReadValueF32(); //600
-                CritPercentBase = stream.ReadValueF32(); //604
-                CritPercentCap = stream.ReadValueF32(); //612
-                DodgeRatingBase = stream.ReadValueF32(); //616
-                GetHitMaxBase = stream.ReadValueF32(); //680
-                GetHitMaxPerLevel = stream.ReadValueF32(); //692
-                GetHitRecoveryBase = stream.ReadValueF32(); //696
-                GetHitRecoveryPerLevel = stream.ReadValueF32(); //700
-                ResistPhysical = stream.ReadValueF32(); //704
-                ResistFire = stream.ReadValueF32(); //720
-                ResistLightning = stream.ReadValueF32(); //724
-                ResistCold = stream.ReadValueF32(); //728
-                ResistPoison = stream.ReadValueF32(); //772
+                IsRanged = stream.ReadValueS32();
+                Strength = stream.ReadValueF32();
+                Dexterity = stream.ReadValueF32();
+                Intelligence = stream.ReadValueF32();
+                Vitality = stream.ReadValueF32();
+                HitpointsMax = stream.ReadValueF32();
+                HitpointsFactorLevel = stream.ReadValueF32();
+                HPRegen = stream.ReadValueF32();
+                ClassDamageReductionPercent = stream.ReadValueF32();
+                ClassDamageReductionPercentPVP = stream.ReadValueF32();
+                PrimaryResourceBase = stream.ReadValueF32();
+                PrimaryResourceFactorLevel = stream.ReadValueF32();
+                PrimaryResourceRegen = stream.ReadValueF32();
+                SecondaryResourceBase = stream.ReadValueF32();
+                SecondaryResourceFactorLevel = stream.ReadValueF32();
+                SecondaryResourceRegen = stream.ReadValueF32();
+                Armor = stream.ReadValueF32();
+                Dmg = stream.ReadValueF32();
+                WalkingRate = stream.ReadValueF32();
+                RunningRate = stream.ReadValueF32();
+                SprintRate = stream.ReadValueF32();
+                ProjRate = stream.ReadValueF32();
+                CritDamageCap = stream.ReadValueF32();
+                CritPercentBase = stream.ReadValueF32();
+                CritPercentCap = stream.ReadValueF32();
+                DodgeRatingBase = stream.ReadValueF32();
+                GetHitMaxBase = stream.ReadValueF32();
+                GetHitMaxPerLevel = stream.ReadValueF32();
+                GetHitRecoveryBase = stream.ReadValueF32();
+                GetHitRecoveryPerLevel = stream.ReadValueF32();
+                ResistPhysical = stream.ReadValueF32();
+                ResistFire = stream.ReadValueF32();
+                ResistLightning = stream.ReadValueF32();
+                ResistCold = stream.ReadValueF32();
+                ResistPoison = stream.ReadValueF32();
                 ResistArcane = stream.ReadValueF32();
                 ResistChill = stream.ReadValueF32();
                 ResistStun = stream.ReadValueF32();
@@ -1391,11 +1285,9 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 Essence = 8
             }
 
-
         }
-        public class MovementStyle : ISerializableData //0 byte file
+        public class MovementStyle : ISerializableData
         {
-            //Total Length: 384
             [PersistentPropertyAttribute("Name")]
             public string Name { get; private set; }
 
@@ -1539,7 +1431,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class LabelGBIDTable : ISerializableData
         {
-            //Total Length: 264
             public string Name { get; private set; }
             public int I0 { get; private set; }
             public int I1 { get; private set; }
@@ -1548,7 +1439,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                //stream.Position += 4;
                 Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
@@ -1556,9 +1446,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 I3 = stream.ReadValueS32();
             }
         }
-        public class LootDistributionTableEntry : ISerializableData //0 byte file
+        public class LootDistributionTableEntry : ISerializableData
         {
-            //Total Length: 92
             [PersistentPropertyAttribute("I0")]
             public int I0 { get; private set; }
 
@@ -1657,7 +1546,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class RareItemNamesTable : ISerializableData
         {
-            //Total Length: 272
             public string Name { get; private set; }
             public int I0 { get; private set; }
             public int I1 { get; private set; }
@@ -1679,7 +1567,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class MonsterAffixesTable : ISerializableData
         {
-            //Total Length: 792
             public string Name { get; private set; }
             public int Hash { get; private set; }
             public int I0 { get; private set; }
@@ -1707,15 +1594,14 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                //584
                 Name = stream.ReadFixedAsciiString(256);
                 Hash = StringHashHelper.HashItemName(Name);
-                I0 = stream.ReadValueS32(); //
+                I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 I2 = stream.ReadValueS32();
                 I3 = stream.ReadValueS32();
                 I4 = stream.ReadValueS32();
-                MonsterAffix = (MonsterAffix)stream.ReadValueS32(); //
+                MonsterAffix = (MonsterAffix)stream.ReadValueS32();
                 Resistance = (Resistance)stream.ReadValueS32();
                 AffixType = (AffixType)stream.ReadValueS32();
                 I5 = stream.ReadValueS32();
@@ -1723,7 +1609,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 I7 = stream.ReadValueS32();
                 I8 = stream.ReadValueS32();
 
-                Attributes = new AttributeSpecifier[10]; //888
+                Attributes = new AttributeSpecifier[10];
                 for (int i = 0; i < 10; i++)
                     Attributes[i] = new AttributeSpecifier(stream);
 
@@ -1731,22 +1617,18 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 for (int i = 0; i < 10; i++)
                     MinionAttributes[i] = new AttributeSpecifier(stream);
                 stream.Position += 4;
-                SNOOnSpawnPowerMinion = stream.ReadValueS32(); //804 - 1372
+                SNOOnSpawnPowerMinion = stream.ReadValueS32();
                 SNOOnSpawnPowerChampion = stream.ReadValueS32();
                 SNOOnSpawnPowerRare = stream.ReadValueS32();
 
                 BS = new byte[99];
                 for (int i = 0; i < BS.Length; i++)
                     BS[i] = stream.ReadValueU8();
-                //99 byte's
-                //1482 + 1 - 899
                 stream.Position += 5;
-                //1488
             }
         }
         public class MonsterNamesTable : ISerializableData
         {
-            //Total Length: 392
             public string Name { get; private set; }
             public int Hash { get; private set; }
             public int I0 { get; private set; }
@@ -1759,7 +1641,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             {
                 Name = stream.ReadFixedAsciiString(256);
                 Hash = StringHashHelper.HashItemName(Name);
-                I0 = stream.ReadValueS32(); //
+                I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
                 AffixType = (AffixType)stream.ReadValueS32();
                 S0 = stream.ReadFixedAsciiString(128);
@@ -1769,7 +1651,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class SocketedEffectTable : ISerializableData
         {
-            //Total Length: 1416
             public string Name { get; private set; }
             public int I0 { get; private set; }
             public int I1 { get; private set; }
@@ -1795,9 +1676,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 S0 = stream.ReadFixedAsciiString(1024);
             }
         }
-        public class ItemDropTableEntry : ISerializableData //0 byte file
+        public class ItemDropTableEntry : ISerializableData
         {
-            //Total Length: 1140
             [PersistentProperty("Name")]
             public string Name { get; private set; }
 
@@ -1812,9 +1692,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                     I0[i] = stream.ReadValueS32();
             }
         }
-        public class ItemLevelModifier : ISerializableData //0 byte file
+        public class ItemLevelModifier : ISerializableData
         {
-            //Total Length: 92
             [PersistentPropertyAttribute("I0")]
             public int I0 { get; private set; }
 
@@ -1916,9 +1795,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 I11 = stream.ReadValueS32();
             }
         }
-        public class QualityClass : ISerializableData //0 byte file
+        public class QualityClass : ISerializableData
         {
-            //Total Length: 352
             [PersistentProperty("Name")]
             public string Name { get; private set; }
             public int I0 { get; private set; }
@@ -1976,7 +1854,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class HirelingTable : ISerializableData
         {
-            //Total Length: 824
             public string Name { get; private set; }
             public int I0 { get; private set; }
             public int I1 { get; private set; }
@@ -2001,7 +1878,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public void Read(Stream stream)
             {
-                //
                 Name = stream.ReadFixedAsciiString(256);
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();
@@ -2026,7 +1902,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class SetItemBonusTable : ISerializableData
         {
-            //Total Length: 464
             public string Name { get; private set; }
             public int I0 { get; private set; }
             public int I1 { get; private set; }
@@ -2047,9 +1922,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             }
 
         }
-        public class EliteModifier : ISerializableData //0 byte file
+        public class EliteModifier : ISerializableData
         {
-            //Total Length: 344
 
             [PersistentProperty("Name")]
             public string Name { get; private set; }
@@ -2122,7 +1996,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
             public float I2 { get; private set; }
 
-
             public void Read(Stream stream)
             {
                 Name = stream.ReadFixedAsciiString(256);
@@ -2154,9 +2027,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 I2 = stream.ReadValueS32();
             }
         }
-        public class ItemTier : ISerializableData //0 byte file
+        public class ItemTier : ISerializableData
         {
-            //Total Length: 32
 
             [PersistentPropertyAttribute("Head")]
             public int Head { get; private set; }
@@ -2197,7 +2069,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class PowerFormulaTable : ISerializableData
         {
-            //Total Length: 1268
             public string S0 { get; private set; }
             public float[] F0 { get; private set; }
 
@@ -2211,7 +2082,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class RecipeTable : ISerializableData
         {
-            //Total Length: 332
             public int Hash { get; private set; }
             public string Name { get; private set; }
             public int GBID { get; private set; }
@@ -2243,7 +2113,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class ScriptedAchievementEventsTable : ISerializableData
         {
-            //Total Length: 264
             [PersistentPropertyAttribute("Name")]
             public string Name { get; private set; }
             public int GBID { get; private set; }
@@ -2288,23 +2157,22 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 Name = stream.ReadFixedAsciiString(256);
                 Hash = stream.ReadValueS32();
                 if (Hash == 0)
-                { 
+                {
                     Hash = StringHashHelper.HashItemName(Name);
                 }
                 I1 = stream.ReadValueS32();
                 I2 = stream.ReadValueS32();
                 stream.Position += 4;
-                AttributeSpecifiers = new AttributeSpecifier[4]; //856
+                AttributeSpecifiers = new AttributeSpecifier[4];
                 for (int i = 0; i < 4; i++)
                     AttributeSpecifiers[i] = new AttributeSpecifier(stream);
                 if (GameDataFormat.IsInstalledGame)
-                    stream.Position += 4 * 24; // 2.8.0 added a second array of four attribute specifiers here
-                Category = stream.ReadValueS32(); //368 + 584 = 952
+                    stream.Position += 4 * 24;
+                Category = stream.ReadValueS32();
                 Index = stream.ReadValueS32();
                 HeroClass = (Class)stream.ReadValueS32();
                 IconName = stream.ReadFixedAsciiString(256);
                 stream.Position += 4;
-                //640 + 584 = 1224
             }
         }
         public class LegacyItemConversionTable : ISerializableData
@@ -2395,7 +2263,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 IngredientsCount = stream.ReadValueS32();
                 Page = stream.ReadValueS32();
                 Hidden = stream.ReadValueS32();
-                //stream.Position += 8;
             }
         }
         public class CurrencyConversionTable : ISerializableData
@@ -2419,13 +2286,12 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 LinkedItemsGBIDs = new int[5];
                 for (int i = 0; i < LinkedItemsGBIDs.Length; i++)
                     LinkedItemsGBIDs[i] = stream.ReadValueS32();
-                SortOrder = stream.ReadValueS32(); //872
+                SortOrder = stream.ReadValueS32();
                 Hidden = stream.ReadValueS32();
                 AutoPickup = stream.ReadValueS32();
                 stream.Position += 4;
             }
         }
-
 
         [Flags]
         public enum ItemFlags
@@ -2592,7 +2458,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public struct RecipeIngredient
         {
-            //Length: 8
             public int ItemsGBID { get; private set; }
             public int Count { get; private set; }
 
@@ -2614,7 +2479,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 TypeValue = stream.ReadValueS32();
                 Quantity = stream.ReadValueS32();
                 if (GameDataFormat.IsInstalledGame)
-                    stream.Position += 8; // 2.8.0 adds two fields; ingredients are 20 bytes
+                    stream.Position += 8;
             }
         }
         public class LootRunQuestTierEntry
@@ -2634,7 +2499,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
         public class AttributeSpecifier
         {
-            //Length: 24
             public int AttributeId { get; private set; }
             public int SNOParam { get; private set; }
             public int[] Formula { get; private set; }

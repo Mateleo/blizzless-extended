@@ -10,8 +10,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
     public class PlayerQuestMessage : GameMessage
     {
         public int PlayerIndex;
-        public int /* sno */ SnoQuest;
-        public int /* sno */ SnoLevelArea;
+        public int  SnoQuest;
+        public int  SnoLevelArea;
 
         public override void Parse(GameBitBuffer buffer)
         {

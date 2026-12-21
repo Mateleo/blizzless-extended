@@ -35,7 +35,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			this.haveDrop = haveDrop;
 		}
 
-		public void ReceiveDamage(Actor source, float damage /* critical, type */)
+		public void ReceiveDamage(Actor source, float damage )
 		{
 			if (SNO == ActorSno._trout_highlands_goatman_totem_gharbad && World.Game.CurrentSideQuest != 225253) return;
 
@@ -47,7 +47,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}, this);
 
 			Attributes[GameAttributes.Hitpoints_Cur] = Math.Max(Attributes[GameAttributes.Hitpoints_Cur] - damage, 0);
-			//Attributes[GameAttribute.Last_Damage_ACD] = unchecked((int)source.DynamicID);
 
 			Attributes.BroadcastChangedIfRevealed();
 
@@ -59,7 +58,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public void Die(Actor source = null)
 		{
-			if (World == null) return; // already destroyed by an earlier hit
+			if (World == null) return;
 			base.OnTargeted(null, null);
 			if (haveDrop)
 			{
@@ -117,7 +116,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.Could_Have_Ragdolled] = true;
 			Attributes.BroadcastChangedIfRevealed();
 
-			//handling quest triggers
 			if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)SNO))
 			{
 				var trigger = World.Game.QuestProgress.QuestTriggers[(int)SNO];
@@ -125,7 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				{
 					World.Game.QuestProgress.UpdateCounter((int)SNO);
 					if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
-						trigger.QuestEvent.Execute(World); // launch a questEvent
+						trigger.QuestEvent.Execute(World);
 				}
 				else
 					if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.MonsterFromGroup)
@@ -140,13 +138,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				{
 					World.Game.SideQuestProgress.UpdateSideCounter((int)SNO);
 					if (trigger.Count == World.Game.SideQuestProgress.QuestTriggers[(int)SNO].Counter)
-						trigger.QuestEvent.Execute(World); // launch a questEvent
+						trigger.QuestEvent.Execute(World);
 				}
 			}
 
 			Destroy();
 		}
-
 
 		public override void OnTargeted(Player player, TargetMessage message)
 		{

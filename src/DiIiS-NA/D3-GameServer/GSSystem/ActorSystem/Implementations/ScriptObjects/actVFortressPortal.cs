@@ -72,24 +72,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 				IsPing = false,
 				PlayerUseFlags = 0
 			});
-			/*
-			player.InGameClient.SendMessage(new MapMarkerInfoMessage
-			{
-				HashedName = StringHashHelper.HashItemName(string.Format("{0}-{1}", this.ActorSNO.Name, this.GlobalID)),
-				Place = new WorldPlace { Position = this.Position, WorldID = this.World.GlobalID },
-				ImageInfo = 339889,
-				Label = -1,
-				snoStringList = -1,
-				snoKnownActorOverride = this.ActorSNO.Id,
-				snoQuestSource = -1,
-				Image = -1,
-				Active = true,
-				CanBecomeArrow = false,
-				RespectsFoW = false,
-				IsPing = false,
-				PlayerUseFlags = 0
-			});
-			//*/
 			return true;
 		}
 	}

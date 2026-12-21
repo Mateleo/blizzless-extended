@@ -2,7 +2,6 @@
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 
-
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 {
 	public abstract class Buff : PowerContext
@@ -53,7 +52,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public override bool Stack(Buff buff)
 		{
 			TimedBuff newbuff = (TimedBuff)buff;
-			// update buff if new timeout is longer than current one, or if new buff has no timeout
 			if (newbuff.Timeout == null || Timeout != null && newbuff.Timeout.TimeoutTick > Timeout.TimeoutTick)
 				Timeout = newbuff.Timeout;
 
@@ -63,7 +61,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public override bool DeStack(Buff buff)
 		{
 			TimedBuff newbuff = (TimedBuff)buff;
-			// update buff if new timeout is longer than current one, or if new buff has no timeout
 			if (newbuff.Timeout == null || Timeout != null && newbuff.Timeout.TimeoutTick > Timeout.TimeoutTick)
 				Timeout = newbuff.Timeout;
 
@@ -82,7 +79,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public PowerBuff()
 		{
-			// try to load buff options from attribute
 			var attributes = (ImplementsPowerBuff[])GetType().GetCustomAttributes(typeof(ImplementsPowerBuff), true);
 			foreach (var attr in attributes)
 			{
@@ -125,7 +121,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			}
 			Target.Attributes.BroadcastChangedIfRevealed();
 
-			//this.StackCount = 0;
 		}
 
 		public override bool Stack(Buff buff)

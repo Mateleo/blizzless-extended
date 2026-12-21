@@ -40,7 +40,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 
 		public override void Update(int tickCounter)
 		{
-			// if power executed, wait for attack/cooldown to finish.
 			if (_powerRan)
 			{
 				if (_powerFinishTimer.TimedOut)
@@ -49,7 +48,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 				return;
 			}
 
-			// A target can die or change worlds between selection and the attack.
 			if (Owner is Minion { QuestFollower: true } && _target != null &&
 				(_target.Dead || _target.World != Owner.World))
 			{
@@ -57,10 +55,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 				return;
 			}
 
-			// try to get nearest target if no target yet acquired
 			if (_target == null)
 			{
-				if (Owner is Minion || Owner is Hireling) // assume minions are player controlled and are targeting monsters
+				if (Owner is Minion || Owner is Hireling)
 				{
 					if ((Owner.World.Game.PvP || Owner.World.IsPvP) && (Owner as Minion).Master != null)
 						_target = Owner.GetPlayersInRange(MaxTargetRange)
@@ -74,7 +71,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 							(monster) => PowerMath.Distance2D(monster.Position, Owner.Position))
 							.FirstOrDefault();
 				}
-				else  // monsters targeting players
+				else
 				{
 					_target = Owner.GetPlayersInRange(MaxTargetRange).OrderBy(
 						(player) => PowerMath.Distance2D(player.Position, Owner.Position))
@@ -86,45 +83,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 			{
 				float targetDistance = PowerMath.Distance2D(_target.Position, Owner.Position);
 
-				// A minion's brain already chose a target within the power's reach, which a bow has more of.
 				float maxRange = Owner is Minion ? Math.Max(MaxTargetRange, _baseAttackRadius + _target.ActorData.Cylinder.Ax2) : MaxTargetRange;
 
-				// if target has moved out of range, deselect it as the target
 				if (targetDistance > maxRange)
 				{
 					_target = null;
 				}
-				else if (targetDistance < _baseAttackRadius + _target.ActorData.Cylinder.Ax2)  // run power if within range
+				else if (targetDistance < _baseAttackRadius + _target.ActorData.Cylinder.Ax2)
 				{
-					// stop any movement
 					_ownerMover.Move(Owner.Position, Owner.WalkSpeed);
 					if (Owner is Monster)
 					{
-						/*(this.Owner as Monster).CorrectedPosition = new Core.Types.Math.Vector3D(this.Owner.Position.X, this.Owner.Position.Y, _target.Position.Z);
-						//if()
-						
-						if (this.Owner.World.WorldSNO.Id == 1 ||
-							this.Owner.World.WorldSNO.Id == 1)
-							this.Owner.World.BroadcastIfRevealed(plr => new ACDTranslateSyncMessage() { ActorId = this.Owner.DynamicID(plr), Position = (this.Owner as Monster).CorrectedPosition, Snap = false }, this.Owner);
-						else
-							this.Owner.World.BroadcastIfRevealed(plr => new ACDTranslateSyncMessage() { ActorId = this.Owner.DynamicID(plr), Position = this.Owner.Position, Snap = false }, this.Owner);
-						//*/
 					}
-					/*
-					//this.Target.Position = new Core.Types.Math.Vector3D(this.Target.Position.X, this.Target.Position.Y, this.Context.User.Position.Z);
-
-									plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.ACD. ACDTranslateSyncMessage()
-									{
-										ActorId = this.Target.DynamicID(plr),
-										Position = new Core.Types.Math.Vector3D(this.Target.Position.X, this.Target.Position.Y, this.Context.User.Position.Z),
-										Snap = false
-									});
-									//this.Target.World.BroadcastIfRevealed(plr => new MessageSystem.Message.Definitions.ACD.ACDTranslateSyncMessage() { ActorId = this.Target.DynamicID(plr), Position = this.Target.Position, Snap = false }, this.Target);
-									
-					//*/
 					var accepted = Owner.World.PowerManager.RunPower(Owner, _power, _target, _target.Position);
 					_powerFinishTimer = new SecondsTickTimer(Owner.World.Game,
-						_power.EvalTag(PowerKeys.AttackSpeed));// + _power.EvalTag(PowerKeys.CooldownTime));
+						_power.EvalTag(PowerKeys.AttackSpeed));
 					if (accepted && Owner is Minion { QuestFollower: true } escort) escort.LastAttackTick = tickCounter;
 					_powerRan = true;
 				}
@@ -134,14 +107,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 				}
 			}
 
-			// Nobody left to attack: waiting here for the next monster would freeze the minion where it stands.
 			if (_target == null && Owner is Minion)
 				Done = true;
 		}
 
 		public override void Cancel(int tickCounter)
 		{
-			// TODO: make this per-power instead?
 			if (_powerRan)
 				Owner.World.PowerManager.CancelAllPowers(Owner);
 

@@ -20719,7 +20719,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			ActorSno._p73_swarmrift_spawner,
 			ActorSno._p73_fallenlunatic_a_nonspawner,
 		};
-		// all '_vo' and 'voiceo' actors except 'voodoomask` and and cosmetic pets
 		private static readonly ActorSno[] _soundActors = new ActorSno[]
 		{
 			ActorSno._lustmissle_volume,
@@ -20742,7 +20741,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			ActorSno._x1_malthael_boss_orb_collapse_volume,
 			ActorSno._p43_ad_valor_bloodstone_volume,
 		};
-		// all 'door' actors
 		private static readonly ActorSno[] _doors = new ActorSno[]
         {
 			ActorSno._trdun_cath_wooddoor_a,
@@ -20989,7 +20987,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			ActorSno._p6_church_door_01,
 			ActorSno._p1_cesspools_door_breakable_mb313,
 		};
-		// all 'barricade' actors except doors
 		private static readonly ActorSno[] barricades = new ActorSno[]
         {
 			ActorSno._trdun_cath_barricade_a,
@@ -21055,7 +21052,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			ActorSno._p6_moor_barricade_client,
 			ActorSno._trout_wagon_barricade_mb313,
 		};
-		// all 'woodwraith' actors except 'lore_bestiary_woodwraith'
 		private static readonly ActorSno[] woodwraiths = new ActorSno[]
 		{
 			ActorSno._woodwraith_b_03,
@@ -21097,7 +21093,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			ActorSno._ls_woodwraith,
 			ActorSno._p73_woodwraith_a,
 		};
-		// all 'wasp' actors except 'lore_bestiary_sandwasp'
 		private static readonly ActorSno[] wasps = new ActorSno[]
 		{
 			ActorSno._sandwasp_a,
@@ -21126,8 +21121,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			ActorSno._p6_necro_revive_sandwasp_actor,
 			ActorSno._p73_sandwasp_a,
 		};
-		// TODO: cleanup
-		// all 'uber' actors
 		private static readonly ActorSno[] uberWorldActors = new ActorSno[]
 		{
 			ActorSno._uber_maghda,
@@ -21185,7 +21178,6 @@ namespace DiIiS_NA.D3_GameServer.Core.Types.SNO
 			ActorSno._kanai_cube_uber_fx_3d_cube,
 			ActorSno._kanai_cube_uber_fx,
 		};
-		// all 'adventuremode' actors
 		private static readonly ActorSno[] AdventureModeActors = new ActorSno[]
 		{
 			ActorSno._x1_lore_adventuremode_zknephalem,

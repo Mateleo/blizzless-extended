@@ -46,13 +46,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		private Vector3D _prevUpdatePosition;
 		private Vector3D _launchPosition;
 		private bool _onArrivalCalled;
-		private bool _spawned;  
+		private bool _spawned;
 
 		public Projectile(PowerContext context, ActorSno actorSNO, Vector3D position)
 			: base(context.World, actorSNO)
 		{
-			//this.Field2 = 0x0;
-			//this.Field7 = -1;  // TODO: test if this is necessary
 
 			Field2 = 0x8;
 			Field7 = -1;
@@ -65,18 +63,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			Context = context;
 			Position = new Vector3D(position);
-			// offset position by mpq collision data
 			Position.Z += ActorData.Cylinder.Ax1 - ActorData.Cylinder.Position.Z;
-			// 2 second default timeout for projectiles
 			Timeout = new SecondsTickTimer(context.World.Game, 3f);
 
-			// copy in important effect params from user
 			Attributes[GameAttributes.Rune_A, context.PowerSNO] = context.User.Attributes[GameAttributes.Rune_A, context.PowerSNO];
 			Attributes[GameAttributes.Rune_B, context.PowerSNO] = context.User.Attributes[GameAttributes.Rune_B, context.PowerSNO];
 			Attributes[GameAttributes.Rune_C, context.PowerSNO] = context.User.Attributes[GameAttributes.Rune_C, context.PowerSNO];
 			Attributes[GameAttributes.Rune_D, context.PowerSNO] = context.User.Attributes[GameAttributes.Rune_D, context.PowerSNO];
 			Attributes[GameAttributes.Rune_E, context.PowerSNO] = context.User.Attributes[GameAttributes.Rune_E, context.PowerSNO];
-
 
 			if (Context.User.Attributes[GameAttributes.Displays_Team_Effect] == true)
 				Attributes[GameAttributes.Displays_Team_Effect] = true;
@@ -99,7 +93,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			TranslateFacing(targetPosition, true);
 			targetPosition = new Vector3D(targetPosition);
-			//targetPosition.Z = this.Context.User.Position.Z + 5f + this.ActorData.Cylinder.Ax1 - this.ActorData.Cylinder.Position.Z;
 			targetPosition.Z += ActorData.Cylinder.Ax1 - ActorData.Cylinder.Position.Z;
 
 			if (Attributes[GameAttributes.Projectile_Speed] <= 0)
@@ -125,7 +118,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				SNOPowerPassability = -1
 			});
 
-			//Logger.Debug("Projectile launched, id: {0}", this.DynamicID);
 		}
 
 		public void Launch(Vector3D targetPosition, float speed)
@@ -138,8 +130,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			TranslateFacing(targetPosition, true);
 			targetPosition = new Vector3D(targetPosition);
-			//targetPosition.Z = this.Context.User.Position.Z + 5f + this.ActorData.Cylinder.Ax1 - this.ActorData.Cylinder.Position.Z;
-			
+
 			targetPosition.Z += ActorData.Cylinder.Ax1 - ActorData.Cylinder.Position.Z;
 
 			if (Attributes[GameAttributes.Projectile_Speed] <= 0)
@@ -165,12 +156,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				SNOPowerPassability = -1
 			});
 
-			//Logger.Debug("Projectile launched, id: {0}", this.DynamicID);
 		}
 
 		public void LaunchCircle(Vector3D centerPosition, float radius, float speed, float duration)
 		{
-			// Start on the circle, at the projectile's own angle from the center (east when it starts at the center).
 			var dx = Position.X - centerPosition.X;
 			var dy = Position.Y - centerPosition.Y;
 			var angle = dx * dx + dy * dy < 0.01f ? 0f : (float)Math.Atan2(dy, dx);
@@ -180,10 +169,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			_launchPosition = Position;
 
 			Attributes[GameAttributes.Projectile_Speed] = speed;
-
-			//targetPosition = new Vector3D(targetPosition);
-			//targetPosition.Z = this.Context.User.Position.Z + 5f + this.ActorData.Cylinder.Ax1 - this.ActorData.Cylinder.Position.Z;
-			//targetPosition.Z += this.ActorData.Cylinder.Ax1 - this.ActorData.Cylinder.Position.Z;
 
 			if (Attributes[GameAttributes.Projectile_Speed] <= 0)
 			{
@@ -203,7 +188,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			_mover.MoveCircle(centerPosition, radius, Attributes[GameAttributes.Projectile_Speed], duration);
 
-			//Logger.Debug("Projectile launched, id: {0}", this.DynamicID);
 		}
 
 		public void LaunchArc(Vector3D destination, float arcHeight, float arcGravity, float visualBounce = 0f)
@@ -231,7 +215,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public void LaunchChain(Actor Caster, Vector3D TargetPos, Action<Actor, int> OnTargetHit, float Speed = 1f, int numTargets = 0, float ChainRadius = 10f)
 		{
-			Position.Z += 5f;  // fix height
+			Position.Z += 5f;
 			ChainCurrent = Caster;
 			ChainTargetsRemain = numTargets;
 
@@ -299,11 +283,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				return;
 			}
 
-			// check if we collided with anything since last update
-
 			float radius = ActorData.Cylinder.Ax2 * RadiusMod;
 			Circle startCircle = new Circle(_prevUpdatePosition.X, _prevUpdatePosition.Y, radius);
-			// make a velocity representing the change to the current position
 			Vector2F velocity = PowerMath.VectorWithoutZ(Position - _prevUpdatePosition);
 
 			Actor hit = null;
@@ -329,7 +310,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 					CollidedActors.Add(hit);
 					OnCollision(hit);
 				}
-				//Logger.Trace("Projectile collided, actor: {0}", hit.ActorSNO.Name);
 			}
 		}
 
@@ -338,8 +318,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public void Update(int tickCounter)
 		{
 			if (!_spawned) return;
-
-			// gotta make sure the actor hasn't been deleted after processing each handler
 
 			if (_lastSpeed != Attributes[GameAttributes.Projectile_Speed])
 			{
@@ -350,7 +328,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				}
 			}
 
-			// move first, then test the path covered by this update; testing first lagged every hit by an update
 			if (World != null)
 			{
 				_prevUpdatePosition = Position;
@@ -371,7 +348,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 					OnArrival();
 				}
 				if (World != null && DestroyOnArrival &&
-					Arrived) // double check arrival in case OnArrival() re-launched
+					Arrived)
 					Destroy();
 			}
 

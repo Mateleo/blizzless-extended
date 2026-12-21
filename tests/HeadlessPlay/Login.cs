@@ -7,10 +7,6 @@ using DiIiS_NA.REST.Manager;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Posts to the REST login endpoint the client's battle.net login page uses, on a private port:
-/// addresses typed in another case (#39) and malformed login bodies (#25).
-/// </summary>
 internal static class Login
 {
     const string Password = "Headless1";
@@ -19,8 +15,6 @@ internal static class Login
     {
         var port = o.Port + 2;
         var rest = new SocketManager<RestSession>();
-        // Production never stops this listener, and closing it throws from its accept loop, so it stays
-        // open until the harness exits.
         if (!Scenarios.Expect(rest.StartNetwork("127.0.0.1", port), $"the REST listener starts on port {port}")) return false;
         var tag = Guid.NewGuid().ToString("N")[..8];
         var email = $"Case.{tag}@Headless";
@@ -29,13 +23,11 @@ internal static class Login
 
         var ok = Scenarios.Expect(LogsIn(port, email), $"{email} logs in as typed at creation");
         ok &= Scenarios.Expect(LogsIn(port, email.ToLowerInvariant()), $"{email.ToLowerInvariant()} logs in");
-        // After a restart the account is only in the database.
         AccountManager.LoadedAccounts.TryRemove(created.PersistentID, out _);
         var found = AccountManager.GetAccountByEmail(email.ToUpperInvariant());
         ok &= Scenarios.Expect(found?.PersistentID == created.PersistentID,
             $"an account that is not loaded is found by {email.ToUpperInvariant()} (got {found?.Email ?? "nothing"})");
 
-        // Edge cases on AccountManager lookups: missing, empty/null, and duplicate loaded accounts must not throw.
         ok &= Scenarios.Expect(AccountManager.GetAccountByEmail(null) == null, "GetAccountByEmail(null) returns null");
         ok &= Scenarios.Expect(AccountManager.GetAccountByEmail("") == null, "GetAccountByEmail(\"\") returns null");
         ok &= Scenarios.Expect(AccountManager.GetAccountByEmail($"missing.{tag}@headless") == null, "GetAccountByEmail(missing) returns null");
@@ -64,10 +56,6 @@ internal static class Login
         return ok;
     }
 
-    /// <summary>
-    /// Accounts made before addresses were stored in lower case keep the address as typed in their row and salted
-    /// ticket, and such data can hold the same address twice in two cases. No lookup may throw on them.
-    /// </summary>
     static bool LegacyAccounts(int port, string tag)
     {
         var ok = true;
@@ -89,7 +77,6 @@ internal static class Login
         ok &= Scenarios.Expect(AccountManager.GetAccountByEmail(mixed.ToUpperInvariant())?.PersistentID == legacy.PersistentID,
             $"it is found by {mixed.ToUpperInvariant()}");
 
-        // The same address twice, in two cases, with one password: lookups pick one or refuse, never throw.
         var twice = $"Twice.{tag}@Headless";
         var first = Legacy(twice);
         var second = Legacy(twice.ToUpperInvariant());
@@ -98,7 +85,6 @@ internal static class Login
         try
         {
             byEmail = AccountManager.GetAccountByEmail(twice.ToLowerInvariant());
-            // Both loaded now, as after a login of each: the loaded-account scan sees two matches too.
             AccountManager.GetAccountByPersistentID(first.PersistentID);
             AccountManager.GetAccountByPersistentID(second.PersistentID);
             byEmail = AccountManager.GetAccountByEmail(twice) ?? byEmail;
@@ -114,40 +100,42 @@ internal static class Login
         return ok;
     }
 
-    /// <summary>
-    /// A battle.net call the server cannot handle (an unknown method, a handler that throws) is logged and dropped:
-    /// nothing escapes the channel handler.
-    /// </summary>
     static bool RpcDispatch(DiIiS_NA.LoginServer.AccountsSystem.Account account)
     {
         var ok = true;
-        var client = new OfflineBattleClient.RecordingBattleClient(
-            System.Reflection.DispatchProxy.Create<DotNetty.Transport.Channels.Sockets.ISocketChannel, OfflineBattleClient.NullChannel>());
-        var read = typeof(DiIiS_NA.LoginServer.Battle.BattleClient).GetMethod("ChannelRead0",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        var service = DiIiS_NA.LoginServer.ServicesSystem.Service.GetByID(0x1); // AuthenticationServer
+        var client = new OfflineBattleClient.RecordingBattleClient(new OfflineBattleClient.NullTransport());
+        var service = DiIiS_NA.LoginServer.ServicesSystem.Service.GetByID(0x1);
         var verify = service.DescriptorForType.Methods.First(m => m.Name == "VerifyWebCredentials");
-        Exception Call(uint methodId, Google.ProtocolBuffers.IMessage request, DotNetty.Transport.Channels.IChannelHandlerContext ctx)
+        Exception Call(uint methodId, Google.ProtocolBuffers.IMessage request, DiIiS_NA.LoginServer.Base.IBNetTransport transport)
         {
             var header = bgs.protocol.Header.CreateBuilder().SetServiceId(0).SetServiceHash(233634817).SetMethodId(methodId)
                 .SetToken(1).SetSize((uint)request.SerializedSize).Build();
-            try { read.Invoke(client, new object[] { ctx, new DiIiS_NA.LoginServer.Base.BNetPacket(header, request.ToByteArray()) }); }
-            catch (System.Reflection.TargetInvocationException e) { return e.InnerException; }
+            var target = ReferenceEquals(transport, client.Transport)
+                ? client
+                : new OfflineBattleClient.RecordingBattleClient(transport);
+            try { target.HandlePacket(new DiIiS_NA.LoginServer.Base.BNetPacket(header, request.ToByteArray())); }
+            catch (Exception e) { return e; }
             return null;
         }
         var stale = bgs.protocol.authentication.v1.VerifyWebCredentialsRequest.CreateBuilder()
             .SetWebCredentials(Google.ProtocolBuffers.ByteString.CopyFromUtf8("stale asa nobody@headless")).Build();
-        var context = System.Reflection.DispatchProxy.Create<DotNetty.Transport.Channels.IChannelHandlerContext, OfflineBattleClient.NullContext>();
 
-        var e1 = Call(999, stale, context);
+        var e1 = Call(999, stale, client.Transport);
         ok &= Scenarios.Expect(e1 == null, $"an unknown method id is dropped ({e1?.GetType().Name})");
-        var e2 = Call(DiIiS_NA.LoginServer.Battle.BattleClient.GetMethodId(verify), stale, context);
+        var e2 = Call(DiIiS_NA.LoginServer.Battle.BattleClient.GetMethodId(verify), stale, client.Transport);
         ok &= Scenarios.Expect(e2 == null && client.Account == null && client.LogonResults.Contains(2u),
             $"a logon with a stale ticket is refused with error 2 (results [{string.Join(",", client.LogonResults)}], {e2?.GetType().Name})");
-        // No channel context: answering the call throws inside the handler.
-        var e3 = Call(DiIiS_NA.LoginServer.Battle.BattleClient.GetMethodId(verify), stale, null);
+        var e3 = Call(DiIiS_NA.LoginServer.Battle.BattleClient.GetMethodId(verify), stale, new ThrowingTransport());
         ok &= Scenarios.Expect(e3 == null, $"a handler that throws is caught by the dispatcher ({e3?.GetType().Name})");
         return ok;
+    }
+
+    sealed class ThrowingTransport : DiIiS_NA.LoginServer.Base.IBNetTransport
+    {
+        public bool Active => true;
+        public System.Net.EndPoint RemoteAddress => null;
+        public void SendPacket(DiIiS_NA.LoginServer.Base.BNetPacket packet) => throw new InvalidOperationException("Simulated transport fault");
+        public Task CloseAsync() => Task.CompletedTask;
     }
 
     static bool LogsIn(int port, string accountName)

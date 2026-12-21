@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc
     [Message(new[] { Opcodes.PetAwayMessage }, Consumers.Player)]
     public class PetAwayMessage : GameMessage
     {
-        public uint ActorID; // Actor's DynamicID
+        public uint ActorID;
 
         public PetAwayMessage(Opcodes id) : base(id) { }
 

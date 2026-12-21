@@ -11,16 +11,15 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
-	//5747
 	[HandledSNO(
-		ActorSno._trdun_cath_chandelier_trap, ActorSno._trdun_cath_braizer_trap // trDun_cath_Chandilier_Trap.acr 
+		ActorSno._trdun_cath_chandelier_trap, ActorSno._trdun_cath_braizer_trap
 	)]
 	class CathedralLamp : Gizmo
 	{
 		public CathedralLamp(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			
+
 		}
 
 		public void ReceiveDamage(Actor source, float damage)
@@ -58,7 +57,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						new PlayAnimationMessageSpec()
 						{
 							Duration = 10,
-							AnimationSNO = AnimationSet.TagMapAnimDefault[AnimationSetKeys.DeathDefault], //{DeathDefault = 10217}
+							AnimationSNO = AnimationSet.TagMapAnimDefault[AnimationSetKeys.DeathDefault],
 							PermutationIndex = 0,
 							AnimationTag = 0,
 							Speed = 1
@@ -81,9 +80,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 				Destroy();
 			});
-			
-		}
 
+		}
 
 		public override void OnTargeted(Player player, TargetMessage message)
 		{

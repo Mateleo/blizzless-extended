@@ -24,10 +24,6 @@ using static DiIiS_NA.GameServer.GSSystem.SkillsSystem.Skills;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>
-	/// One Challenge Rift build: the hero everyone plays that week (class, worn items, skills, passives, Kanai's Cube
-	/// powers) and the fixed Greater Rift it runs (tileset, tier) with the time to beat.
-	/// </summary>
 	public sealed record ChallengeBuild(
 		ToonClass Class,
 		bool Female,
@@ -44,14 +40,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Items.Where(i => i.Slot == slot).Select(i => StringHashHelper.HashItemName(i.Item)).DefaultIfEmpty(-1).First();
 	}
 
-	/// <summary>
-	/// The challenge of one week. Challenges change every Tuesday 00:00 UTC; challenge 1 started on
-	/// <see cref="Epoch"/>, and the builds rotate in order. The rift is generated from <see cref="Seed"/>, so every
-	/// attempt and every player that week meets the same layout, monsters and guardian.
-	/// </summary>
 	public sealed class ChallengeRiftWeek
 	{
-		public static readonly DateTime Epoch = new(2026, 1, 6, 0, 0, 0, DateTimeKind.Utc); // a Tuesday
+		public static readonly DateTime Epoch = new(2026, 1, 6, 0, 0, 0, DateTimeKind.Utc);
 
 		public int Number { get; }
 		public DateTime StartUtc => Epoch.AddDays(7 * (Number - 1));
@@ -64,42 +55,29 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public static ChallengeRiftWeek At(DateTime utc) => new((int)Math.Floor((utc - Epoch).TotalDays / 7) + 1);
 		public static ChallengeRiftWeek ForNumber(int number) => new(number);
 		public static ChallengeRiftWeek Current => At(UtcNow());
-		/// <summary>The clock that picks the week (the checks move it to play every build).</summary>
 		public static Func<DateTime> UtcNow = () => DateTime.UtcNow;
 	}
 
-	/// <summary>One run of a Challenge Rift game: started at the obelisk, timed from the first step into the rift.</summary>
 	public sealed class ChallengeRun
 	{
 		public WorldSno Floor;
-		/// <summary>The game tick of the first step into the rift, null before it.</summary>
 		public int? StartTick;
 		public bool Finished;
 		public int CompletionMs;
 		public bool BeatTarget;
-		/// <summary>What a kill's rift progress is multiplied by (see ChallengeRifts.ShareToKill).</summary>
 		public float ProgressScale = 1;
 		public HashSet<ulong> Rewarded = new();
 	}
 
-	/// <summary>
-	/// Challenge Rifts (#186). The client's Challenge Rifts mode creates a game of type 6 (Game.Mode.ChallengeRift)
-	/// that starts in the Challenge Hub. Each player there plays the week's build on the account's hidden challenge
-	/// hero (DBToon.ChallengeHero, never listed or saved into the real hero), rebuilt at every join. The obelisk opens
-	/// the week's seeded Greater Rift; killing its guardian stops the clock, shows the Challenge Rift victory screen
-	/// against the time to beat and, the first time a player beats it that week, mails the Challenge Rift cache
-	/// (ChallengeRiftRewardBag) to the hero they came in with. Challenge rifts give no experience and no loot.
-	/// </summary>
 	public static class ChallengeRifts
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger(nameof(ChallengeRifts));
 
-		/// <summary>The weekly quest: 1 kill monsters, 3 kill the guardian, 10 talk (End or EndFail), 5 done.</summary>
 		public const int QuestSno = 416175;
 		private const float ShareToKill = 0.5f;
-		private const int TimedEvent = 0x0005D6EA; // the rift clock
+		private const int TimedEvent = 0x0005D6EA;
 		public const int RiftLevelArea = 288482;
-		public const int HubLevelArea = 415369; // Weekly_Challenge_Hub
+		public const int HubLevelArea = 415369;
 		public const int ConversationEnd = 470872, ConversationEndFail = 473881, ConversationBossAlert = 472123,
 			ConversationStartBanter = 472131;
 		public static readonly int RewardBagGbid = StringHashHelper.HashItemName("ChallengeRiftRewardBag");
@@ -123,10 +101,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private static (EquipmentSlotId, string)[] SetGear(string set, string mainHand, string offHand) =>
 			Gear($"{set}Helm", $"{set}Shoulders", $"{set}Chest", $"{set}Gloves", $"{set}Pants", $"{set}Boots", mainHand, offHand);
 
-		/// <summary>The builds, one per week in turn. Every item name is checked against the game data (`challengerift`).</summary>
 		public static readonly ChallengeBuild[] Builds =
 		{
-			// The witch doctor a real 2.8.0 challenge served (its skills and items, 5:18 to beat).
 			new(ToonClass.WitchDoctor, false, "Zunimassa",
 				Gear("P68_Unique_Helm_Set_04", "P68_Unique_Shoulder_Set_04", "P68_Unique_Chest_Set_04", "P68_Unique_Gloves_Set_04",
 					"P68_Unique_Pants_Set_04", "P68_Unique_Boots_Set_04", "Unique_Sword_1H_112_x1", "P68_Unique_Mojo_003"),
@@ -181,10 +157,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#region Hero
 
-		/// <summary>
-		/// The account's challenge hero, rebuilt for the week's build: level 70, no item, the build's skills and passives.
-		/// Its gear is cooked by <see cref="Outfit"/> once the player exists. One hidden hero per account and class.
-		/// </summary>
 		public static Toon PrepareHero(Toon entering, ChallengeRiftWeek week)
 		{
 			var build = week.Build;
@@ -223,7 +195,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				DBSessions.SessionUpdate(dbToon);
 			}
 
-			// Last time's gear and whatever it picked up go; the build's gear is cooked again (Outfit).
 			foreach (var item in DBSessions.SessionQueryWhere<DBInventory>(i => i.DBToon != null && i.DBToon.Id == dbToon.Id))
 				DBSessions.SessionDelete(item);
 
@@ -254,7 +225,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private static void ResetRow(DBToon dbToon, ChallengeBuild build)
 		{
 			dbToon.ChallengeHero = true;
-			// Deleted and archived: no hero list, deleted-hero restore or fallen-hero list shows it.
 			dbToon.Deleted = true;
 			dbToon.Archieved = true;
 			dbToon.Name = build.HeroName;
@@ -269,23 +239,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			dbToon.ParagonBonuses = HeroParagonPoints.ToArray();
 		}
 
-		/// <summary>The challenge heroes' own Paragon level: every account plays the same hero, whatever its Paragon.</summary>
 		public const int HeroParagon = 2800;
 
-		/// <summary>
-		/// Life per Vitality at level 70 in the real game. Other heroes join with 10 here, which leaves a finished hero
-		/// about 150,000 life: one pack kills it in seconds, and nobody can swap the challenge hero's gear for more.
-		/// </summary>
 		public const float HeroLifePerVitality = 100;
 
-		// Paragon points spent, tab by tab: Core (main attribute, Vitality, movement speed, resource), then the 50 points
-		// each of the four Offense, Defense and Utility bonuses take.
 		private static readonly ushort[] HeroParagonPoints = { 1400, 700, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50 };
 
-		/// <summary>
-		/// Gives the player's challenge hero the build's gear, cooked in a scope seeded from the week, so everyone plays
-		/// the same rolls. Saved like any worn item: the inventory loads it when the player enters the hub.
-		/// </summary>
 		public static void Outfit(Player player, ChallengeRiftWeek week)
 		{
 			var account = player.Toon.GameAccount.DBGameAccount;
@@ -297,7 +256,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						Logger.Warn("Challenge Rift {0}: no item {1} in the game data", week.Number, name);
 						continue;
 					}
-					// A challenge hero is a finished one: ancient items, well rolled.
 					var item = Enumerable.Range(0, RollsPerItem).Select(_ => ItemGenerator.Cook(player, name, 1)).MaxBy(i => Worth(player, i));
 					item.Owner = player;
 					item.SetInventoryLocation((int)slot, 0, 0);
@@ -308,7 +266,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private const int RollsPerItem = 60;
 
-		/// <summary>How good a roll is for the hero: weapon damage first, then the main attribute, criticals, speed and toughness.</summary>
 		private static float Worth(Player player, Item item)
 		{
 			var a = item.Attributes;
@@ -318,7 +275,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				DiIiS_NA.Core.MPQ.FileFormats.GameBalance.PrimaryAttribute.Dexterity => a[GameAttributes.Dexterity_Item],
 				_ => a[GameAttributes.Intelligence_Item]
 			};
-			// Physical weapon damage feeds every skill; an element's only the skills of that element (HitPayload).
 			var weapon = Enumerable.Range(0, 7).Sum(t =>
 				(a[GameAttributes.Damage_Weapon_Min_Total, t] + a[GameAttributes.Damage_Weapon_Delta_Total, t] / 2) * (t == 0 ? 1 : 0.2f));
 			return weapon * 2
@@ -331,23 +287,19 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		#region Run
 
-		/// <summary>The obelisk was clicked: build the week's rift (again) and open its portal beside the obelisk.</summary>
 		public static void StartRun(Player player, Actor obelisk)
 		{
 			var game = player.World.Game;
 			if (!game.IsChallengeRift || game.RiftOpening || player.World.SNO != WorldSno.weekly_challenge_hub) return;
 			var week = game.Challenge;
 			var hub = player.World;
-			// Every attempt meets a fresh copy of the same floor: the last run's floor is dropped first, once nobody
-			// is left in it.
 			var oldFloor = game.GetWorldIfLoaded(week.Build.Floor);
 			if (oldFloor != null && oldFloor.Players.Any()) return;
 			game.RiftOpening = true;
+			game.RiftState.BeginOpen(true, true);
 			if (oldFloor != null) game.RemoveWorld(oldFloor);
 			ClosePortal(game);
 
-			// Set before the floor is generated: its monsters take the tier's health and damage as they spawn, and the
-			// client is told the floor is X1_LR_Level_01.
 			game.NephalemGreater = true;
 			game.NephalemGreaterLevel = Math.Clamp(week.Build.Tier - 1, 0, Game.GreaterRiftLevels.Count - 1);
 			game.GreaterRiftTimed = false;
@@ -369,6 +321,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					Logger.Warn("Challenge Rift {0}: floor {1} could not be generated", week.Number, week.Build.Floor);
 					game.NephalemGreater = false;
 					game.NephalemGreaterLevel = -1;
+					game.RiftState.Reset();
 					return;
 				}
 				OpenPortal(game, hub, floor, obelisk);
@@ -378,11 +331,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private static void OpenPortal(Game game, World hub, World floor, Actor obelisk)
 		{
 			var week = game.Challenge;
-			// Killing ShareToKill of what stands on the floor brings the guardian, whatever the floor's size.
 			var progress = floor.Monsters.Where(m => !m.Dead && m.Visible).Sum(m => m.Quality + 1);
 			game.ChallengeRun = new ChallengeRun { Floor = floor.SNO, ProgressScale = Math.Max(1f, 650f / Math.Max(1f, progress * ShareToKill)) };
 
-			// The floor's own ways out lead back to the hub; no waypoint.
 			foreach (var actor in floor.Actors.Values.ToArray())
 				if (actor is Portal portal)
 				{
@@ -397,10 +348,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				else if (actor is ActorSystem.Implementations.Waypoint) actor.Destroy();
 
 			var tags = new TagMap();
-			tags.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)floor.SNO, 0)); // world
-			tags.Add(new TagKeySNO(526853), new TagMapEntry(526853, RiftLevelArea, 0)); // zone
-			tags.Add(new TagKeySNO(526851), new TagMapEntry(526851, Player.RiftEntryPoint(floor), 0)); // entry point
+			tags.Add(new TagKeySNO(526850), new TagMapEntry(526850, (int)floor.SNO, 0));
+			tags.Add(new TagKeySNO(526853), new TagMapEntry(526853, RiftLevelArea, 0));
+			tags.Add(new TagKeySNO(526851), new TagMapEntry(526851, Player.RiftEntryPoint(floor), 0));
 			game.ActiveNephalemPortal = true;
+			game.RiftState.FinishOpen(0);
 			SetObeliskUsable(hub, false);
 			new Portal(hub, ActorSno._x1_openworld_challenge_rifts_portal, tags).EnterWorld(obelisk.Position);
 			Logger.Info("Challenge Rift {0}: {1} tier {2} open (seed {3})", week.Number, floor.SNO, week.Build.Tier, week.Seed);
@@ -411,11 +363,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			foreach (var obelisk in hub.Actors.Values.OfType<ActorSystem.Implementations.ChallengeObelisk>()) obelisk.SetUsable(usable);
 		}
 
-		/// <summary>The hub's portal closes and the obelisk can start another run.</summary>
 		private static void ClosePortal(Game game)
 		{
 			if (game.GetWorldIfLoaded(WorldSno.weekly_challenge_hub) is not { } hub) return;
 			game.ActiveNephalemPortal = false;
+			game.RiftState.Reset();
 			foreach (var portal in hub.GetActorsBySNO(ActorSno._x1_openworld_challenge_rifts_portal)) portal.Destroy();
 			SetObeliskUsable(hub, true);
 		}
@@ -426,10 +378,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			else if (world.SNO == world.Game.ChallengeRun?.Floor) OnEnterFloor(player);
 		}
 
-		/// <summary>
-		/// A player steps into the floor: they join the run, and the first one starts its clock. The last one out of the
-		/// hub closes the portal, so coming back there before the guardian is dead means starting again at the obelisk.
-		/// </summary>
 		private static void OnEnterFloor(Player player)
 		{
 			var game = player.World.Game;
@@ -446,7 +394,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			player.Attributes.BroadcastChangedIfRevealed();
 			if (!run.Finished)
 			{
-				// What ShowGreaterRift sends, less the Greater Rift quest: the challenge has its own.
 				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.RiftStartedMessage));
 				player.SendRiftState();
 				player.InGameClient.SendMessage(new IntDataMessage(Opcodes.DungeonFinderSeedMessage) { Field0 = game.Challenge.Seed });
@@ -460,13 +407,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					{
 						snoTimedEvent = TimedEvent,
 						StartTime = run.StartTick.Value,
-						// the clock bar runs out with the time to beat
 						ExpirationTime = run.StartTick.Value + (int)(game.Challenge.Build.TargetMs / (float)game.UpdateFrequency * game.TickRate),
 						ArtificiallyElapsedTime = 0
 					}
 				});
 				player.InGameClient.SendMessage(new SNODataMessage(Opcodes.DungeonFinderSetTimedEvent) { Field0 = TimedEvent });
-				// Too late to beat the time: the run goes on, but the client would keep its countdown at 00 on screen.
 				var left = game.Challenge.Build.TargetMs / 1000f - (game.TickCounter - run.StartTick.Value) * game.UpdateFrequency / game.TickRate / 1000f;
 				if (left > 0)
 					player.AddTimedAction(left, _ =>
@@ -479,7 +424,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (game.ActiveNephalemPortal && game.GetWorldIfLoaded(WorldSno.weekly_challenge_hub)?.Players.Values.Any(p => p != player) != true) ClosePortal(game);
 		}
 
-		/// <summary>Back in the hub: no rift on the HUD any more, and the obelisk is free once nobody is left in the rift.</summary>
 		private static void OnEnterHub(Player player)
 		{
 			var game = player.World.Game;
@@ -493,7 +437,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (game.ActiveNephalemPortal && game.GetWorldIfLoaded(run.Floor)?.Players.Values.Any(p => p != player) != true) ClosePortal(game);
 		}
 
-		/// <summary>The progress bar is full: the guardian comes, the same one every attempt.</summary>
 		public static void OnProgressFull(Game game, Player plr)
 		{
 			plr.InGameClient.SendMessage(new QuestCounterMessage
@@ -506,20 +449,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public static IDisposable GuardianSeed(Game game) =>
 			game.IsChallengeRift ? RandomHelper.Seeded(unchecked(game.Challenge.Seed * 31 + 17)) : null;
 
-		/// <summary>
-		/// The guardian died: the clock stops, everyone in the run gets the victory screen against the time to beat,
-		/// and a way back to the hub opens.
-		/// </summary>
 		public static void OnGuardianKilled(Actor guardian)
 		{
 			var world = guardian.World;
 			var game = world.Game;
 			game.ActiveNephalemKilledBoss = true;
+			game.RiftState.KillGuardian();
 			if (game.ChallengeRun is not { Finished: false } run) return;
 			var week = game.Challenge;
 			run.Finished = true;
 			var ticks = game.TickCounter - (run.StartTick ?? game.TickCounter);
-			// 60 game ticks a second (UpdateFrequency 50 ms, TickRate 3)
 			run.CompletionMs = (int)(ticks * game.UpdateFrequency / game.TickRate);
 			run.BeatTarget = run.CompletionMs <= week.Build.TargetMs;
 			game.GreaterRiftTimed = run.BeatTarget;
@@ -563,7 +502,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						.SetChallengeRiftRewardState(reward)
 						.Build().ToByteArray()
 				});
-				// "You finished with N minutes and N seconds remaining": what was left of the time to beat
 				var leftMs = week.Build.TargetMs - run.CompletionMs;
 				if (run.BeatTarget)
 					plr.InGameClient.SendMessage(new DisplayGameTextMessage(Opcodes.DisplayGameTextMessage)
@@ -578,10 +516,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			ClosePortal(game);
 		}
 
-		/// <summary>
-		/// The victory screen's reward state: 0 not earned (slower than the time to beat), 1 earned now (the cache is
-		/// mailed to the hero the player came in with), 2 already earned this week.
-		/// </summary>
 		private static int Reward(Player plr, ChallengeRiftWeek week, ChallengeRun run)
 		{
 			var gameAccount = plr.Toon.GameAccount;
@@ -623,15 +557,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				snoQuest = QuestSno, snoLevelArea = RiftLevelArea, StepID = step, DisplayButton = true, Failed = false
 			});
 
-		/// <summary>Opening the cache: gold, blood shards, Death's Breath, Forgotten Souls and crafting and bounty materials.</summary>
 		public static void OpenCache(Player player)
 		{
 			var account = player.InGameClient.BnetClient.Account.GameAccount;
-			account.CraftItem1 += 500; // Reusable Parts
-			account.CraftItem2 += 500; // Arcane Dust
-			account.CraftItem3 += 500; // Veiled Crystal
-			account.CraftItem4 += 50; // Death's Breath
-			account.CraftItem5 += 5; // Forgotten Souls
+			account.CraftItem1 += 500;
+			account.CraftItem2 += 500;
+			account.CraftItem3 += 500;
+			account.CraftItem4 += 50;
+			account.CraftItem5 += 5;
 			account.HoradricA1Res += 5;
 			account.HoradricA2Res += 5;
 			account.HoradricA3Res += 5;

@@ -1,11 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using CrystalMpq;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
-using Newtonsoft.Json;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
@@ -24,7 +22,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int SNOAltNpc2 { get; private set; }
         public int SNOAltNpc3 { get; private set; }
         public int SNOAltNpc4 { get; private set; }
-        public int LineUID { get; private set; }              // not total nodes :-(
+        public int LineUID { get; private set; }
         public List<ConversationTreeNode> RootTreeNodes { get; private set; }
         public byte[] CompiiledScript { get; private set; }
         public int SNOBossEncounter { get; private set; }
@@ -34,31 +32,30 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         {
             Stream stream = file.Open();
 
-            Header = new Header(stream); //0
-            //+16
-            ConversationType = (ConversationTypes)stream.ReadValueS32(); //12
-            ConversationIcon = stream.ReadValueS32(); //16
-            snoConvPiggyback = stream.ReadValueS32(); //20
+            Header = new Header(stream);
+            ConversationType = (ConversationTypes)stream.ReadValueS32();
+            ConversationIcon = stream.ReadValueS32();
+            snoConvPiggyback = stream.ReadValueS32();
 
             snoConvUnlocks = new int[3];
-            for (int i = 0; i < snoConvUnlocks.Length; i++) //24
+            for (int i = 0; i < snoConvUnlocks.Length; i++)
                 snoConvUnlocks[i] = stream.ReadValueS32();
 
-            Flags = stream.ReadValueS32(); //36
-            SetPlayerFlags = stream.ReadString(128, true); //40
-            SNOPrimaryNpc = stream.ReadValueS32(); //168
-            SNOAltNpc1 = stream.ReadValueS32(); //172
-            SNOAltNpc2 = stream.ReadValueS32(); //176
-            SNOAltNpc3 = stream.ReadValueS32(); //180
-            SNOAltNpc4 = stream.ReadValueS32(); //184
-            LineUID = stream.ReadValueS32(); //188-192
+            Flags = stream.ReadValueS32();
+            SetPlayerFlags = stream.ReadString(128, true);
+            SNOPrimaryNpc = stream.ReadValueS32();
+            SNOAltNpc1 = stream.ReadValueS32();
+            SNOAltNpc2 = stream.ReadValueS32();
+            SNOAltNpc3 = stream.ReadValueS32();
+            SNOAltNpc4 = stream.ReadValueS32();
+            LineUID = stream.ReadValueS32();
             stream.Position += 8;
-            RootTreeNodes = stream.ReadSerializedData<ConversationTreeNode>(); // 200
+            RootTreeNodes = stream.ReadSerializedData<ConversationTreeNode>();
             stream.Position = stream.Position;
-            CompiiledScript = stream.ReadSerializedByteArray(); //216
+            CompiiledScript = stream.ReadSerializedByteArray();
             stream.Position = stream.Position;
-            SNOBossEncounter = stream.ReadValueS32(); //264
-            Pad = stream.ReadValueS32(); //268
+            SNOBossEncounter = stream.ReadValueS32();
+            Pad = stream.ReadValueS32();
             stream.Close();
         }
 
@@ -74,12 +71,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             s.Append("Flags:" + Flags + "   ");
             s.Append("LineUID:" + LineUID + "   ");
             s.Append("Pad:" + Pad + "   ");
-            //s.AppendLine("I6:" + I6);
-
-            //s.AppendLine("SNOQuest:" + SNOQuest);
-            //s.AppendLine("SNOConvPiggyBack:" + SNOConvPiggyback);
-            //s.AppendLine("SNOConvUnlock:" + SNOConvUnlock);
-            //s.AppendLine("CompiledScript:" + (CompiledScript.Length != 0).ToString());
 
             foreach (var node in RootTreeNodes)
                 node.AsText(s, 0);
@@ -87,21 +78,19 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
     }
 
-
     public class ConversationTreeNode : ISerializableData
     {
         public int ConvNodeType { get; private set; }
         public int Flags { get; private set; }
-        public int LineID { get; private set; }              // clasid ? 
+        public int LineID { get; private set; }
         public Speaker LineSpeaker { get; private set; }
         public Speaker SpeakerTarget { get; private set; }
         public int AnimationTag { get; private set; }
         public int Gender { get; private set; }
         public int PlayerClass { get; private set; }
         public int DisplayTimeAdjustment { get; private set; }
-        public int ClassFilter { get; private set; }        // only used on nodes with i0 == 5, selects the displaylocalconvline
+        public int ClassFilter { get; private set; }
         public ConvLocalDisplayTimes[] CompressedDisplayTimes = new ConvLocalDisplayTimes[19];
-        //public string Comment { get; private set; }
         public int GBIDConvVarCheck { get; private set; }
         public TypeConv ConvVarCheckOp { get; private set; }
         public int ConvVarCheckVal { get; private set; }
@@ -117,7 +106,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
         public void Read(Stream stream)
         {
-            //288
             ConvNodeType = stream.ReadValueS32();
             Flags = stream.ReadValueS32();
             LineID = stream.ReadValueS32();
@@ -128,18 +116,17 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             PlayerClass = stream.ReadValueS32();
             DisplayTimeAdjustment = stream.ReadValueS32();
             ClassFilter = stream.ReadValueS32();
-            for (int i = 0; i < CompressedDisplayTimes.Length; i++) //40 //328
+            for (int i = 0; i < CompressedDisplayTimes.Length; i++)
                 CompressedDisplayTimes[i] = new ConvLocalDisplayTimes(stream);
-            GBIDConvVarCheck = stream.ReadValueS32(); //1104
+            GBIDConvVarCheck = stream.ReadValueS32();
 
             ConvVarCheckOp = (TypeConv)stream.ReadValueS32();
             ConvVarCheckVal = stream.ReadValueS32();
             GBIDConvVarSet = stream.ReadValueS32();
-            ConvVarSetOp = (Ref)stream.ReadValueS32(); //1408
+            ConvVarSetOp = (Ref)stream.ReadValueS32();
             ConvVarSetVal = stream.ReadValueS32();
             BranchIndex = stream.ReadValueS32();
             Weight = stream.ReadValueS32();
-            //strea3.Position += 4;       // these are unaccounted for...xml offsets just skips ahead
             stream.Position += (2 * 4);
             TrueNodes = stream.ReadSerializedData<ConversationTreeNode>();
             stream.Position += (2 * 4);
@@ -160,11 +147,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             s.AppendLine("DisplayTimeAdjustment:" + DisplayTimeAdjustment);
             s.Append(' ', pad); s.AppendLine("LineSpeaker:" + LineSpeaker);
             s.Append(' ', pad); s.AppendLine("SpeakerTarget:" + SpeakerTarget);
-            //s.Append(' ', pad); s.AppendLine("Comment:" + Comment);
 
             s.Append(' ', pad); s.AppendLine("ConvLocalDisplayTimes: not shown");
-            //for (int i = 0; i < ConvLocalDisplayTimes.Length; i++)
-            //    ConvLocalDisplayTimes[i].AsText(s, pad);
 
             if (TrueNodes.Count > 0)
             {
@@ -212,7 +196,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         }
     }
 
-
     public enum ConversationTypes
     {
         FollowerSoundset = 0,
@@ -230,7 +213,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         QuestFloat = 12,
         QuestEvent = 13
     }
-
 
     public enum Speaker
     {

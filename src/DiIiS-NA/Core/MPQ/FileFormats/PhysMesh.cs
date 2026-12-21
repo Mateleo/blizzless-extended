@@ -1,6 +1,5 @@
-﻿using CrystalMpq;
 using System.IO;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using System.Collections.Generic;
@@ -15,19 +14,16 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int CollisionMeshCount { get; private set; }
         public List<CollisionMesh> CollisionMeshes { get; private set; }
         public int I1 { get; private set; }
-        //public string S0 { get; private set; }
-        //public string S1 { get; private set; }
 
         public PhysMesh(IAssetFile file)
         {
             var stream = file.Open();
-            Header = new Header(stream); //0
-            //+16
-            I0 = stream.ReadValueS32(); //28
-            CollisionMeshCount = stream.ReadValueS32(); //32
-            CollisionMeshes = stream.ReadSerializedData<CollisionMesh>(); //36
+            Header = new Header(stream);
+            I0 = stream.ReadValueS32();
+            CollisionMeshCount = stream.ReadValueS32();
+            CollisionMeshes = stream.ReadSerializedData<CollisionMesh>();
             stream.Position += 12;
-            I1 = stream.ReadValueS32(); //26
+            I1 = stream.ReadValueS32();
             stream.Close();
         }
     }
@@ -51,24 +47,21 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
         public void Read(Stream stream)
         {
-            //64
             stream.Position += (4 * 6);
-            F0 = new Float3(stream); //88
-            F1 = new Float3(stream); //100
-            F2 = new Float3(stream); //112
-            DominoNodeCount = stream.ReadValueS32(); //124
-            VerticeCount = stream.ReadValueS32(); //128
-            DominoTriangleCount = stream.ReadValueS32(); //132
-            DominoEdgeCount = stream.ReadValueS32(); //136
+            F0 = new Float3(stream);
+            F1 = new Float3(stream);
+            F2 = new Float3(stream);
+            DominoNodeCount = stream.ReadValueS32();
+            VerticeCount = stream.ReadValueS32();
+            DominoTriangleCount = stream.ReadValueS32();
+            DominoEdgeCount = stream.ReadValueS32();
             stream.Position += 4;
-            Vertices = stream.ReadSerializedData<Float4>(); //96 - 160
-            DominoTriangles = stream.ReadSerializedData<MeshTriangle>(); //104 - 168
-            DominoNodes = stream.ReadSerializedData<MeshNode>(); //112 - 176
+            Vertices = stream.ReadSerializedData<Float4>();
+            DominoTriangles = stream.ReadSerializedData<MeshTriangle>();
+            DominoNodes = stream.ReadSerializedData<MeshNode>();
 
-            //stream.Position += 4 * 2;
-            I6 = stream.ReadValueS32(); //120 - 184
-            I7 = stream.ReadValueS32(); //124 - 188
-            //176
+            I6 = stream.ReadValueS32();
+            I7 = stream.ReadValueS32();
         }
     }
 
@@ -144,9 +137,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             I5 = stream.ReadValueS32();
             I6 = stream.ReadValueS16();
             I7 = stream.ReadValueS16();
-            // i6 is a word, but struct is 28 bytes - DarkLotus
-            //<Field Type="DT_WORD#30" Offset="24" Flags="1" EncodedBits="16" />
-            //<Field Offset="28" Flags="0" />
 
         }
     }

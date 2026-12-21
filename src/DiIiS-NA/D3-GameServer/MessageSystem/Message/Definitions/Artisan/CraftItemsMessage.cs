@@ -9,7 +9,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
     [Message(Opcodes.CraftItemsMessage, Consumers.Inventory)]
     public class CraftItemsMessage : GameMessage
     {
-        public int /* gbid */ GBIDRecipe;
+        public int  GBIDRecipe;
         public int Count;
 
         public override void Parse(GameBitBuffer buffer)
@@ -35,7 +35,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

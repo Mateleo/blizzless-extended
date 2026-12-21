@@ -22,7 +22,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			Attributes[GameAttributes.Disabled] = false;
 			Attributes[GameAttributes.TeamID] = 10;
 			WalkSpeed = 0.1f;
-			//Logger.Debug("Jondar, tagSNO: {0}", tags[MarkerKeys.OnActorSpawnedScript].Id);
 		}
 
 		public override int Quality

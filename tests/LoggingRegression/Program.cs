@@ -6,7 +6,6 @@ AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
 {
     Ansi = AnsiSupport.No,
     Out = new AnsiConsoleOutput(writer),
-    // Spectre detects CI hosts (GITHUB_ACTIONS and others) and turns colours back on; the checks compare plain text.
     Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false }
 });
 
@@ -27,7 +26,6 @@ if (!output.Contains(malformed) ||
 
 Console.WriteLine("PASS malformed markup falls back to literal text and valid markup still renders");
 
-// Old session folders are pruned to [Logging] KeepSessions (current run included); other entries stay.
 var root = Path.Combine(Path.GetTempPath(), $"logprune-{Environment.ProcessId}");
 Directory.CreateDirectory(root);
 for (var i = 1; i <= 25; i++)
@@ -56,7 +54,7 @@ var withoutText = typeof(DiIiS_NA.GameServer.MessageSystem.GameMessage).Assembly
     {
         try { ((DiIiS_NA.GameServer.MessageSystem.GameMessage)Activator.CreateInstance(t)!).AsText(); return false; }
         catch (NotImplementedException) { return true; }
-        catch { return false; } // other failures come from unset fields of an empty message, not from a missing text form
+        catch { return false; }
     });
 if (withoutText != 0)
     throw new InvalidOperationException($"{withoutText} message classes still throw NotImplementedException from AsText()");

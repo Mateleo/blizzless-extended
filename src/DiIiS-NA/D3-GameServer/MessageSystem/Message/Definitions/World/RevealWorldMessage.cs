@@ -9,15 +9,15 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
     [Message(Opcodes.RevealWorldMessage)]
     public class RevealWorldMessage : GameMessage
     {
-        public uint WorldID; // World's DynamicID
-        public int /* sno */ WorldSNO;
+        public uint WorldID;
+        public int  WorldSNO;
         public int OriginX;
         public int OriginY;
         public int StitchSizeInFeetX;
         public int StitchSizeInFeetY;
         public int WorldSizeInFeetX;
         public int WorldSizeInFeetY;
-        public int /* sno */ snoDungeonFinderSourceWorld;
+        public int  snoDungeonFinderSourceWorld;
 
         public RevealWorldMessage() : base(Opcodes.RevealWorldMessage) { }
 
@@ -65,7 +65,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World
             b.Append(' ', --pad);
             b.AppendLine("}");
         }
-
 
     }
 }

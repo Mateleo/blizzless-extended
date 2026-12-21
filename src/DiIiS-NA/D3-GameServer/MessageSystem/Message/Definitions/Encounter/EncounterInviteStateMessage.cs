@@ -13,7 +13,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter
         public byte PendingPlayers;
         public byte DeclinedPlayers;
 
-        // Each byte is a mask of player indexes; the client shows it beside the party portraits.
         public EncounterInviteStateMessage(Opcodes id) : base(id) { }
 
         public override void Parse(GameBitBuffer buffer)

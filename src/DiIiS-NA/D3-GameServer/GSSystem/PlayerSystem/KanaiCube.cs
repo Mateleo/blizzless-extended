@@ -17,31 +17,24 @@ using static DiIiS_NA.Core.MPQ.FileFormats.GameBalance;
 
 namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 {
-	/// <summary>
-	/// Kanai's Cube transmutes (<see cref="TransmuteItemsMessage"/>). The client sends only what's in the cube, so the
-	/// recipe is worked out from those items and materials, using the game's TransmuteRecipes table.
-	/// </summary>
 	internal static partial class KanaiCube
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
-		// TransmuteResultsMessage.Type
 		private const int ResultItem = 1;
 		private const int ResultCurrency = 2;
 		private const int ResultPower = 0;
 
-		// Error codes the client shows for a failed transmute (TransumteFailedMessage), from its table of errors
 		private const int Done = 0;
-		private const int ErrorSocketedItem = 160; // TransmuteCannotUseItemWithFilledSockets
-		private const int ErrorUnidentifiedItem = 161; // TransmuteCannotUseUnidentifiedItem
-		private const int ErrorMissingCoreIngredients = 162; // TransmuteMissingCoreIngredients
-		private const int ErrorTransmuteFailed = 164; // TransmuteFailed
+		private const int ErrorSocketedItem = 160;
+		private const int ErrorUnidentifiedItem = 161;
+		private const int ErrorMissingCoreIngredients = 162;
+		private const int ErrorTransmuteFailed = 164;
 		private const int ErrorPowerAlreadyExtracted = 165;
 		private const int ErrorPowerUnavailable = 166;
-		private const int ErrorCannotFindItem = 170; // TransmuteFailedCannotFindItem
-		private const int ErrorNotEnoughItemsInSet = 173; // TransmuteFailedNotEnoughItemsInSet
+		private const int ErrorCannotFindItem = 170;
+		private const int ErrorNotEnoughItemsInSet = 173;
 
-		// TransmuteRecipeIngredient.Type values, from the recipes that use them
 		private const int IngredientItemGbid = 1;
 		private const int IngredientLegendary = 2;
 		private const int IngredientLegendaryPower = 3;
@@ -120,10 +113,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			player.GrantCriteria(74987258962046);
 		}
 
-		/// <summary>
-		/// Whether the cube holds exactly the recipe's items and materials (as on live, materials count only when they
-		/// were put in the cube, which the recipe page's Fill does), and the player has enough of the materials.
-		/// </summary>
 		private static bool Matches(Player player, TransmuteRecipesTable recipe, List<Item> items, HashSet<int> currencies)
 		{
 			var ingredients = recipe.TransmuteRecipeIngredients.Take(recipe.IngredientsCount).ToList();
@@ -164,19 +153,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				IngredientItemGbid => item.GBHandle.GBID == ingredient.TypeValue,
 				IngredientLegendary => IsEquippable(item) && item.Quality >= 9,
 				IngredientLegendaryPower => IsEquippable(item) && item.Quality >= 9 && GetPower(item.GBHandle.GBID) != null,
-				// Level 70: the level requirement, which comes from the item's affixes; its base item can be lower.
 				IngredientRare => IsEquippable(item) && item.Quality is >= 6 and <= 8 &&
 				                  Math.Max(item.ItemLevel, item.Attributes[GameAttributes.Requirement, 57]) >= 70,
 				IngredientSetItem => IsEquippable(item) && item.ItemDefinition.SNOSet != -1,
 				IngredientNonLegendary => IsEquippable(item) && item.Quality < 9,
-				_ => false // not handled yet
+				_ => false
 			};
 		}
 
 		private static bool IsEquippable(Item item) =>
 			Item.IsArmor(item.ItemType) || Item.IsWeapon(item.ItemType) || Item.IsOffhand(item.ItemType) || Item.IsAccessory(item.ItemType);
 
-		/// <summary>Swaps the transmuted item for <paramref name="result"/> and takes the recipe's materials.</summary>
 		private static int Replace(Player player, TransmuteRecipesTable recipe, Item item, Item result)
 		{
 			if (result == null)
@@ -195,11 +182,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return Done;
 		}
 
-		/// <summary>
-		/// A legendary of the rare's equipment type, for the player's class or, if none of that type drops for it, a class
-		/// one drops for (<see cref="ItemGenerator.LegendaryClassFor"/>). Rare helms, chests and belts are of
-		/// "Generic" types (GenericHelm) that no legendary has; their legendaries are of the parent type (Helm).
-		/// </summary>
 		private static Item UpgradedRare(Player player, Item rare)
 		{
 			var type = rare.ItemType;
@@ -208,10 +190,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return ItemGenerator.GenerateRandomEquip(player, 70, 9, type: type, ownerClass: ItemGenerator.LegendaryClassFor(player, type, 70));
 		}
 
-		/// <summary>
-		/// Another piece of the item's set, at random. As on live, sets of two pieces (Focus and Restraint) can't be
-		/// converted.
-		/// </summary>
 		private static int ConvertSetItem(Player player, TransmuteRecipesTable recipe, Item item)
 		{
 			var pieces = SetPieces(item.ItemDefinition.SNOSet);
@@ -222,20 +200,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				ItemGenerator.CreateItemForClass(player, piece, ItemGenerator.ClassFor(player, ItemGroup.FromHash(piece.ItemTypesGBID)), 9));
 		}
 
-		/// <summary>
-		/// The pieces of a set, one version of each (versions of a piece share its actor): the version that drops, if
-		/// one does.
-		/// </summary>
 		private static List<ItemTable> SetPieces(int set) => ItemGenerator.AllowedItems.Values
 			.Where(def => def.SNOSet == set && UniqueItems.UniqueItemStats.ContainsKey(def.Hash))
 			.GroupBy(def => def.SNOActor)
 			.Select(versions => versions.OrderByDescending(ItemGenerator.DropWeight).First())
 			.ToList();
 
-		/// <summary>
-		/// Turns the recipe's 100 crafting materials into the kind that matches the item's quality: Reusable Parts for a
-		/// normal item, Arcane Dust for a magic one, Veiled Crystal for a rare one.
-		/// </summary>
 		private static int ConvertCraftingMaterials(Player player, TransmuteRecipesTable recipe, Item item)
 		{
 			var target = item.Quality switch
@@ -299,7 +269,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		private static string CurrencyName(int gbid) => ItemGenerator.GetItemDefinition(gbid)?.Name ?? gbid.ToString();
 
-		/// <summary>Ends the transmute with the client's error <paramref name="error"/>, as live does.</summary>
 		private static void Fail(Player player, int error, string reason)
 		{
 			if (error == ErrorTransmuteFailed)

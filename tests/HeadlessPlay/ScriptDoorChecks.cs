@@ -12,14 +12,8 @@ using Scene = DiIiS_NA.GameServer.GSSystem.MapSystem.Scene;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Doors the client can't click must not be shown shut where nothing will open them: the server's navmesh walks
-/// through them, so only the client would stop the hero (#188). Each door is spawned next to the hero from one of its
-/// markers in the game data, as loading its scene does (some of those scenes turn up rarely or never in a layout).
-/// </summary>
 internal static class ScriptDoorChecks
 {
-    // (door, whether the marker used says it starts operated)
     static readonly (ActorSno Door, bool Operated)[] Open =
     {
         (ActorSno._trdun_cath_gate_d_udderchaos, true),
@@ -33,7 +27,6 @@ internal static class ScriptDoorChecks
         (ActorSno._a3dun_crater_st_demon_chainpylon_fire_mistressofpain, true),
         (ActorSno._a4dun_diablo_bone_gate, true),
         (ActorSno._trdun_cath_gate_b_skeletonking, true),
-        // Only an encounter the server doesn't run would open these.
         (ActorSno._p43_ad_westm_door_giant_lowering, false),
         (ActorSno._x1_fortress_crystal_prison_shield, false),
     };
@@ -46,8 +39,6 @@ internal static class ScriptDoorChecks
         (ActorSno._trdun_cath_gate_d, false, "the hero can click it"),
     };
 
-    static readonly System.Reflection.FieldInfo UpdateLock = typeof(DiIiS_NA.GameServer.GSSystem.GameSystem.Game)
-        .GetField("_updateLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 
     public static bool Run(Options o)
     {
@@ -81,7 +72,7 @@ internal static class ScriptDoorChecks
 
         // A quest step that still opens it must not make the client play the opening again from shut.
         var opened = bot.Client.MarkInbox();
-        lock (UpdateLock.GetValue(s.Game)!)
+        lock (s.Game.UpdateLock)
             door.Open();
         Thread.Sleep(200);
         ok &= Scenarios.Expect(!bot.Client.MessagesAfter(opened).OfType<PlayAnimationMessage>().Any(m => m.ActorID == id),
@@ -98,7 +89,7 @@ internal static class ScriptDoorChecks
         if (marker == null) return (null, null);
         var bot = s.Bots[0];
         var mark = bot.Client.MarkInbox();
-        lock (UpdateLock.GetValue(s.Game)!)
+        lock (s.Game.UpdateLock)
         {
             var door = (Door)ActorFactory.Create(bot.Player.World, sno, marker.TagMap);
             door.EnterWorld(bot.Player.Position);
@@ -108,7 +99,7 @@ internal static class ScriptDoorChecks
 
     static void Remove(Session s, Door door)
     {
-        lock (UpdateLock.GetValue(s.Game)!)
+        lock (s.Game.UpdateLock)
             door?.Destroy();
     }
 }

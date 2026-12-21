@@ -9,10 +9,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// Nephalem rifts (#19, #20): every rift tileset is populated, and opening a rift from the obelisk gives a
-/// portal that leads into a rift world with monsters and the rift's quest progress.
-/// </summary>
 internal static class RiftChecks
 {
     static readonly WorldSno[] Tilesets =
@@ -58,8 +54,6 @@ internal static class RiftChecks
             ok &= Scenarios.Expect(count > 0, $"the rift the hero entered ({riftWorld}) has {count} monsters");
         }
 
-        // Every tileset a rift can pick, generated in several new games (DRLG tilesets lay out differently each
-        // time): monsters, and the start point the rift portal enters at (Player.RiftEntryPoint, 172 when present).
         var generations = int.TryParse(System.Environment.GetEnvironmentVariable("HEADLESS_RIFT_GENERATIONS"), out var n) ? n : 8;
         foreach (var tileset in Tilesets)
         {
@@ -77,7 +71,6 @@ internal static class RiftChecks
                 $"({without172} without start point 172)");
         }
 
-        // A crypt layout without start point 172: the rift portal still takes the hero in.
         for (var attempt = 0; attempt < 16; attempt++)
         {
             using var fresh = new Session(o, HostSetup.EnsureToons(o, 1, $"rift{Guid.NewGuid():N}"), act: 3000);

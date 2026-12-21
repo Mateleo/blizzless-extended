@@ -10,11 +10,9 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 {
-    [HandledSNO(ActorSno._p2_hq_zoltunkulle)] //Zoltun
-    //[HandledSNO(431095)] //Wardrobe
+    [HandledSNO(ActorSno._p2_hq_zoltunkulle)]
     public class ZoltunNPC : Artisan
     {
-        // A hero who has the cube gets its window, not the conversation.
         protected override int ConversationIconFor(Player player, int icon) => player?.KanaiUnlocked == true ? 0 : icon;
 
         public ZoltunNPC(World world, ActorSno sno, TagMap tags)
@@ -24,8 +22,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
             {
 
                 Conversations.Add(new ConversationInteraction(430146));
-                //[430335] [Worlds] a3dun_ruins_frost_city_a_02
-                //[428493] [Worlds] a3dun_ruins_frost_city_a_01
             }
         }
 
@@ -37,10 +33,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 
         public override void OnTargeted(Player player, TargetMessage message)
         {
-            // TODO: check behavior for campaign mode
             if (World.Game.CurrentAct == 3000 && player.KanaiUnlocked)
             {
-                // works as ArtisanShortcut if we've found a cube. maybe only after all conversations
                 OnCraft(player);
             } else
             {
@@ -56,7 +50,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
                 else
                 {
                     if (Interactions.Count == 0)
-                        Interactions.Add(new CraftInteraction()); 
+                        Interactions.Add(new CraftInteraction());
                 }
             return base.OnReveal(player);
         }

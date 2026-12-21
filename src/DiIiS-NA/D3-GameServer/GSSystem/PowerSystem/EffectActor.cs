@@ -34,7 +34,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				Scale = 1f;
 			Position = position;
 
-			// copy in important effect params from user
 			if (context != null)
 				if (context.PowerSNO != 0)
 				{

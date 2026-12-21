@@ -1,5 +1,4 @@
-﻿using DiIiS_NA.Core.Discord;
-using DiIiS_NA.Core.Logging;
+﻿using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer.ClientSystem.Base;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using System;
@@ -12,12 +11,12 @@ namespace DiIiS_NA.GameServer.ClientSystem
 {
 	public sealed class GameServer : Server
 	{
-		private new static readonly Logger Logger = LogManager.CreateLogger("GS"); // hide the Server.Logger so that tiny-logger can show the actual server as log source.
+		private new static readonly Logger Logger = LogManager.CreateLogger("GS");
 
 		public static GsBackend GSBackend { get; set; }
 
 		public static int MaintenanceTime = -1;
-		public Bot DiscordBot { get; set; }
+		public DiIiS_NA.Core.Discord.Bot DiscordBot { get; set; }
 		public GameServer()
 		{
 			OnConnect += ClientManager.Instance.OnConnect;
@@ -33,8 +32,6 @@ namespace DiIiS_NA.GameServer.ClientSystem
 
 		public override void Run()
 		{
-			// The port the game server registers with the battle server (GameServerConfig.Port, 1345 by
-			// default) is the port clients are told to connect to, so listen on the same one.
 			int port = DiIiS_NA.GameServer.GameServerConfig.Instance.Port;
 
 			if (!Listen(Program.GameServerIp, port)) return;

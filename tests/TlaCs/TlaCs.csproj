@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    TlaCs: C#-native TLA+ modeling DSL, parallel explicit-state model checker,
+    C# -> TLA+ transpiler and JSONL runtime trace validator.
+    Pure library + CLI runner: it does not reference Blizzless.csproj, so any
+    test project can use it through a plain <ProjectReference>.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>TlaCs</RootNamespace>
+    <AssemblyName>TlaCs</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- State exploration allocates heavily from many threads; server GC roughly doubles parallel throughput.
+         Consumer executables (e.g. tests/FormalProofs) should set the same two properties. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The self-test transpiles the very models it model-checks. -->
+    <EmbeddedResource Include="SelfTest/SelfTestModels.cs" LogicalName="TlaCs.SelfTest.SelfTestModels.cs" />
+  </ItemGroup>
+</Project>

@@ -18,11 +18,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		{
 		}
 
-
 		protected override bool OnReveal(Player player)
 		{
 			return base.OnReveal(player);
-			//return false;
 		}
 
 		protected override bool OnUnreveal(Player player)

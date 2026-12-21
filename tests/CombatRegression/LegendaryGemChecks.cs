@@ -28,7 +28,6 @@ static class LegendaryGemChecks
             foreach (var rank in new[] { 0, 24, 25, 99, 99, 24, 0 })
             {
                 gem.Attributes[GameAttributes.Jewel_Rank] = rank;
-                // Reflection also lets this regression run against the pre-fix server binary.
                 typeof(Item).GetMethod("UpdateLegendaryGemAttributes")?.Invoke(gem, null);
                 Near(gem.Attributes[GameAttributes.Item_Power_Passive, DamagePower], .0375f * (rank + 1));
                 Near(gem.Attributes[GameAttributes.Item_Power_Passive, AncientPower], rank >= 25 ? 1 : 0);
@@ -127,8 +126,6 @@ static class LegendaryGemChecks
 
     static ItemTable Definition()
     {
-        // 2.8.0.99920 Items_Legendary.gam: base @624, per-rank @1248, secondary @1272,
-        // unlock @1296. The formulas are constant 0.0375, 0.0375, and 1 respectively.
         var dataPath = Environment.GetEnvironmentVariable("D3_LOD_GAMEBALANCE");
         byte[] bytes;
         var start = 0;

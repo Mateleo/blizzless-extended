@@ -18,9 +18,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			StartConversation(world, 195769);
 			var Adria = world.GetActorBySNO(ActorSno._adria_event47);
 			var Portal = world.GetActorBySNO(ActorSno._townportal_red);
-			//TODO: Связать с 13 и всю цепочку адрии надо сделать
 			foreach (var plr in world.Players.Values) {
-				Adria.Unreveal(plr); 
+				Adria.Unreveal(plr);
 				Portal.Unreveal(plr);
 			}
 			Adria.SetVisible(false);

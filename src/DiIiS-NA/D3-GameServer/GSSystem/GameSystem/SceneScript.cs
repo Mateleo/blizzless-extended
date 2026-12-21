@@ -8,12 +8,6 @@ using DiIiS_NA.GameServer.GSSystem.MapSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
-	/// <summary>
-	/// A story scene as a list of steps played on the game's own clock, under the game's update lock. It ends exactly once,
-	/// by running out of steps, by <see cref="Finish"/> (a hero skipped it) or because its condition no longer holds (the
-	/// party left, the quest moved on); whichever comes first drops the steps left and runs the closing action. A paused
-	/// game pauses the scene, and a closed game never plays the rest.
-	/// </summary>
 	public class SceneScript
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
@@ -22,7 +16,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		// is >= 15 units and client collision triggers. Keep every scripted leg comfortably below that threshold.
 		public const float MaxClientStep = 12f;
 
-		// A step returns how many ticks to wait before the next one, or null to be asked again on the next update.
 		private readonly LinkedList<Func<int?>> _steps = new();
 		private readonly Func<bool> _goesOn;
 		private readonly Action _closing;
@@ -31,13 +24,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public World World { get; }
 
-		/// <summary>The heroes watch this one through the scripted camera, and can skip it.</summary>
 		public bool IsCinematic { get; init; }
 
 		public bool Finished { get; private set; }
 
-		/// <param name="goesOn">Checked before every step; the scene ends as soon as it is false.</param>
-		/// <param name="closing">Runs once when the scene ends, however it ends.</param>
 		public SceneScript(World world, Func<bool> goesOn, Action closing = null)
 		{
 			World = world;
@@ -53,14 +43,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return 0;
 		});
 
-		/// <summary>Runs an action that returns how many ticks it takes, such as a walk, and waits for it.</summary>
 		public SceneScript ThenWait(Func<int> action) => Add(() => action());
 
-		/// <summary>Walks an actor in sub-legs of at most <see cref="MaxClientStep"/> units at <paramref name="speed"/> units/tick.</summary>
 		public SceneScript Walk(Actor actor, Vector3D to, float speed, int animationTag = -1) =>
 			Walk(() => actor, () => to, () => speed, animationTag);
 
-		/// <summary>Walks an actor (resolved at step time) in sub-legs of at most <see cref="MaxClientStep"/> units.</summary>
 		public SceneScript Walk(Func<Actor> actor, Func<Vector3D> to, Func<float> speed, int animationTag = -1) =>
 			AddWalk(actor, to, dist =>
 			{
@@ -68,7 +55,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				return s > 0f ? Math.Max(1, (int)Math.Ceiling(dist / s)) : 0;
 			}, animationTag);
 
-		/// <summary>Walks an actor to <paramref name="to"/> over <paramref name="totalTicks"/>, split into sub-legs of at most <see cref="MaxClientStep"/> units.</summary>
 		public SceneScript WalkTimed(Actor actor, Vector3D to, int totalTicks, int animationTag = -1) =>
 			AddWalk(() => actor, () => to, _ => Math.Max(1, totalTicks), animationTag);
 
@@ -119,7 +105,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			});
 		}
 
-		/// <summary>Waits until the condition holds, at most <paramref name="maxSeconds"/> when given.</summary>
 		public SceneScript WaitUntil(Func<bool> condition, float? maxSeconds = null)
 		{
 			int? giveUpAt = null;
@@ -140,7 +125,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		internal void Update(int tick)
 		{
-			// The clock runs on while the game is paused; the scene doesn't.
 			_resumeAt += Math.Max(0, tick - _tick - 30);
 			_tick = tick;
 			try
@@ -160,14 +144,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					}
 
 					var wait = _steps.First.Value();
-					if (Finished) return; // the step itself may end the scene
+					if (Finished) return;
 					if (wait == null)
 					{
 						_resumeAt = tick + 1;
 						return;
 					}
 					_steps.RemoveFirst();
-					// From the planned time rather than from now, so that late updates don't add up.
 					_resumeAt += wait.Value;
 				}
 			}

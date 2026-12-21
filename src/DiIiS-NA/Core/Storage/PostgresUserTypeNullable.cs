@@ -17,13 +17,10 @@ namespace DiIiS_NA.Core.Storage
 
 		public void NullSafeSet(DbCommand cmd, object value, int index, ISessionImplementor session)
 		{
-			//object valueToSet = (value == null || Convert.ToInt64(value) == 0) ? DBNull.Value : (object)Convert.ToInt64(value);
 			if (value == null || Convert.ToInt64(value) == 0)
 				NHibernateUtil.Int64.NullSafeSet(cmd, null, index, session);
 			else
 				NHibernateUtil.Int64.NullSafeSet(cmd, Convert.ToInt64(value), index, session);
-			//cmd.Parameters[index] = valueToSet;
-			//NHibernateUtil.Int64.NullSafeSet(cmd, valueToSet, index);
 		}
 
 		public Type ReturnedType

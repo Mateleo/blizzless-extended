@@ -28,10 +28,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			public int Count;
 			public int Counter;
 			public QuestEvent QuestEvent;
-			/// <summary>Only kills in this world count, when set.</summary>
 			public WorldSno? World;
 		}
-		
+
 		public class Quest
 		{
 			public bool Completed;
@@ -55,12 +54,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			public int Limit;
 			public int Counter;
-			
+
 			public static Objective Default() => new () { Limit = 1, Counter = 0 };
 			public static Objective WithLimit(int limit) => new () { Limit = limit, Counter = 0 };
 		}
 
-		// key can be ActorSno (also multiplied), DestLevelAreaSno, ConversationSno
 		public Dictionary<int, QuestTrigger> QuestTriggers { get; set; }
 		public Dictionary<int, QuestTrigger> GlobalQuestTriggers { get; set; }
 
@@ -78,7 +76,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 
 		}
-
 
 		protected void SetRiftTimer(float duration, World world, QuestEvent qevent, int idSno = 0)
 		{
@@ -124,7 +121,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				HashedName = StringHashHelper.HashItemName("QuestMarker"),
 				Place = new WorldPlace { Position = target.Position, WorldID = target.World.GlobalID },
-				ImageInfo = 81058, 
+				ImageInfo = 81058,
 				Label = -1,
 				snoStringList = -1,
 				snoKnownActorOverride = -1,
@@ -174,7 +171,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             }
         }
 
-		//opening gates or door(for getting pass)
 		protected bool Open(World world, ActorSno sno)
 		{
 			var doors = world.GetAllDoors(sno);
@@ -183,8 +179,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				door.Open();
             return true;
 		}
-		
-		//opening all doors
+
 		protected bool OpenAll(World world)
 		{
 			var doors = world.GetAllDoors();
@@ -193,7 +188,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				door.Open();
 			return true;
 		}
-		
+
 		protected void ListenKillBonus(ActorSno monsterSno, int monsterCount, QuestEvent qevent)
 		{
 			QuestTriggers.TryAdd((int)monsterSno,
@@ -268,7 +263,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			GlobalQuestTriggers[dataId] = trigger;
 		}
 
-		//Launch Conversations.
 		protected bool StartConversation(World world, Int32 conversationId)
 		{
 			foreach (var plr in world.Players)
@@ -281,16 +275,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			return Game.Players.Values.Any(player => player.HaveFollower(sno));
 		}
 
-		/// <summary>The party's follower, whichever hero it follows; null when there is none.</summary>
 		protected Minion Follower(ActorSno sno) => Game.Players.Values
 			.SelectMany(player => player.Followers.Where(f => f.Value == sno).Select(f => player.World?.GetActorByGlobalId(f.Key)))
 			.OfType<Minion>().FirstOrDefault();
 
-		/// <summary>
-		/// Has a story character follow the party, unless they do already. A world can hold the same character several
-		/// times, one for each part of the story; the quest range says which of them leaves their place to come along.
-		/// </summary>
-		/// <param name="leader">The hero to follow; the first one in the world when null.</param>
 		protected void EnsureFollower(World world, ActorSno sno, int questRange, Player leader = null)
 		{
 			leader ??= world.Players.Values.FirstOrDefault() ?? Game.Players.Values.FirstOrDefault();
@@ -314,10 +302,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		private readonly Dictionary<(WorldSno, ActorSno), Actor> _followerSources = new();
 
-		/// <summary>
-		/// The character a follower is made from, and who leaves their place for it. Once chosen it stays the same one:
-		/// taking another at every quest step would empty the world of them.
-		/// </summary>
 		private Actor FollowerSource(World world, ActorSno sno)
 		{
 			if (_followerSources.TryGetValue((world.SNO, sno), out var known) && known.World == world) return known;
@@ -342,7 +326,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				}
 		}
 
-		//Not Operable Rumford (To disable giving u the same quest while ur in the event)
 		public static bool SetActorOperable(World world, ActorSno sno, bool status)
 		{
 			var actor = world.GetActorBySNO(sno);
@@ -392,13 +375,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		public uint ConversationSNOId { get; set; }
 
-
 		public QuestEvent(uint conversationSNOId)
 		{
 			ConversationSNOId = conversationSNOId;
 		}
 
-		// One-shot triggers can remain registered until a later objective advances the step.
 		public virtual bool IsConsumed => false;
 
 		public abstract void Execute(World world);
@@ -420,8 +401,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					}
 			}
 		}
-
-
 
 		public static void RemoveConversations(Actor actor)
 		{

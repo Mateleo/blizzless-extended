@@ -1,5 +1,4 @@
-﻿using DiIiS_NA.Core.Discord.Modules;
-using DiIiS_NA.Core.Logging;
+﻿using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
@@ -16,10 +15,6 @@ using DiIiS_NA.LoginServer.GuildSystem;
 using DiIiS_NA.LoginServer.Toons;
 using DiIiS_NA.REST;
 using DiIiS_NA.REST.Manager;
-using DotNetty.Handlers.Logging;
-using DotNetty.Transport.Bootstrapping;
-using DotNetty.Transport.Channels;
-using DotNetty.Transport.Channels.Sockets;
 using Npgsql;
 using System;
 using System.Data.Common;
@@ -80,20 +75,15 @@ namespace DiIiS_NA
 
         public void MergeCancellationWith(params CancellationToken[] tokens) =>
             CancellationTokenSource.CreateLinkedTokenSource(tokens);
-        static void WriteBanner()
-        {
-            void RightTextRule(string text, string ruleStyle) => AnsiConsole.Write(new Rule(text).RuleStyle(ruleStyle));
-            string Url(string url) => $"[link={url}]{url}[/]";
-            RightTextRule("[dodgerblue1]Blizz[/][deepskyblue2]less[/]", "steelblue1");
-            RightTextRule($"[dodgerblue3]Build [/][deepskyblue3]{BUILD}[/]", "steelblue1_1");
-            RightTextRule($"[dodgerblue3]Stage [/][deepskyblue3]{STAGE}[/]", "steelblue1_1");
-            RightTextRule($"[deepskyblue3]{TypeBuild}[/]", "steelblue1_1");
-            RightTextRule($"Diablo III [red]RoS 2.7.4.84161[/] - {Url("https://github.com/blizzless/blizzless-diiis")}",
-                "red");
-            AnsiConsole.MarkupLine("");
-            AnsiConsole.MarkupLine("");
-        }
-        
+		private static void WriteBanner()
+		{
+			void RightTextRule(string text, string ruleStyle) => AnsiConsole.Write(new Rule(text).RuleStyle(ruleStyle));
+			string Url(string url) => $"[link={url}]{url}[/]";
+			RightTextRule("[dodgerblue1]Blizzless[/] [deepskyblue2]Extended[/] [white]2.0[/]", "steelblue1");
+			RightTextRule($"Diablo III [red]RoS 2.8.0.99920[/] - {Url("https://github.com/Mateleo/blizzless-extended")}", "red");
+			AnsiConsole.MarkupLine("");
+		}
+
         static async Task StartAsync(string[] args)
         {
             AppDomain.CurrentDomain.UnhandledException += UnhandledExceptionHandler;
@@ -127,10 +117,8 @@ namespace DiIiS_NA
                     try
                     {
                         var uptime = (DateTime.Now - StartupTime);
-                        // get total memory from process
                         var totalMemory =
                             (double)((double)Process.GetCurrentProcess().WorkingSet64 / 1024 / 1024 / 1024);
-                        // get CPU time
                         using var proc = Process.GetCurrentProcess();
                         var cpuTime = proc.TotalProcessorTime;
                         var text =
@@ -150,7 +138,7 @@ namespace DiIiS_NA
                             await Task.Delay(TimeSpan.FromMinutes(1));
                         }
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         await Task.Delay(TimeSpan.FromMinutes(5));
                     }
@@ -203,7 +191,6 @@ namespace DiIiS_NA
                 Logger.Success("Database connection has been $[underline bold italic]$successfully established$[/]$.");
             }
 
-            //*/
             StartWatchdog();
 
             AccountManager.PreLoadAccounts();
@@ -235,30 +222,19 @@ namespace DiIiS_NA
             Logger.Success(
                 $"$[darkgreen]$REST$[/]$ server started - {RestConfig.Instance.IP}:{RestConfig.Instance.Port}");
 
-            //BGS
             var loginConfig = LoginServerConfig.Instance;
-            ServerBootstrap serverBootstrap = new ServerBootstrap();
-            IEventLoopGroup boss = new MultithreadEventLoopGroup(1),
-                worker = new MultithreadEventLoopGroup();
-            serverBootstrap.LocalAddress(loginConfig.BindIP, loginConfig.Port);
+            await using var bnetServer = new BNetServer(loginConfig.BindIP, loginConfig.Port);
+            bnetServer.Start();
             Logger.Success(
                 $"Blizzless server $[underline]$started$[/]$ - $[lightseagreen]${loginConfig.BindIP}:{loginConfig.Port}$[/]$");
-            BattleBackend = new BattleBackend(loginConfig.BindIP, loginConfig.WebPort);
+            BattleBackend = new BattleBackend();
 
-            //Diablo 3 Game-Server
             if (_diabloCoreEnabled)
                 StartGameServer();
             else Logger.Fatal("Game server is disabled in the configs.");
 
             try
             {
-                serverBootstrap.Group(boss, worker)
-                    .Channel<TcpServerSocketChannel>()
-                    .Handler(new LoggingHandler(LogLevel.DEBUG))
-                    .ChildHandler(new ConnectHandler());
-
-                IChannel boundChannel = await serverBootstrap.BindAsync(loginConfig.Port);
-
                 DiIiS_NA.GameServer.GSSystem.PowerSystem.CombatMeter.Start();
 
                 Logger.Info("$[bold deeppink4]$Gracefully$[/]$ shutdown with $[red3_1]$CTRL+C$[/]$ or $[deeppink4]$!q[uit]$[/]$.");
@@ -290,9 +266,9 @@ namespace DiIiS_NA
                     {
                         if (IsTargetEnabled("ansi"))
                             Console.Clear();
-                        
+
                         MPQStorage.Data.SnoBreakdown(
-                            line.Equals("!sno 1", StringComparison.OrdinalIgnoreCase) || 
+                            line.Equals("!sno 1", StringComparison.OrdinalIgnoreCase) ||
                             line.Equals("!sno true", StringComparison.OrdinalIgnoreCase)
                         );
                         continue;
@@ -307,7 +283,7 @@ namespace DiIiS_NA
                     Logger.Info(
                         $"Server is shutting down in 1 minute, $[blue]${PlayerManager.OnlinePlayers.Count} players$[/]$ are still online.");
                     PlayerManager.SendWhisper("Server is shutting down in 1 minute.");
-                 
+
                     await Task.Delay(TimeSpan.FromMinutes(1));
                 }
 
@@ -321,47 +297,26 @@ namespace DiIiS_NA
             finally
             {
                 Logger.Trace("Shutdown in progress !");
-                await Task.WhenAll(
-                    boss.ShutdownGracefullyAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1)),
-                    worker.ShutdownGracefullyAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1)));
             }
         }
 
         private static bool _shuttingDown = false;
         public static void Shutdown(Exception exception = null)
-        
+
         {
             Logger.Trace("Shutdown here");
-            Logger.Trace("Stack trace at shutdown: " + Environment.StackTrace); // Log the stack trace
+            Logger.Trace("Stack trace at shutdown: " + Environment.StackTrace);
             if (_shuttingDown) return;
             _shuttingDown = true;
             if (!IsCancellationRequested())
                 Cancel();
-         
+
             AnsiTarget.StopIfRunning(IsTargetEnabled("ansi"));
             if (exception != null)
             {
-                AnsiConsole.WriteLine(
-                    "An unhandled exception occured at initialization. Please report this to the developers.");
+                AnsiConsole.WriteLine("An unhandled exception occurred at initialization. Please report this to the developers.");
                 AnsiConsole.WriteException(exception);
             }
-
-            AnsiConsole.Progress().Start(ctx =>
-            {
-                var task = ctx.AddTask("[darkred_1]Shutting down[/] [white]in[/] [red underline]10 seconds[/]");
-                for (int i = 1; i < 11; i++)
-                {
-                    task.Description = $"[darkred_1]Shutting down[/] [white]in[/] [red underline]{11 - i} seconds[/]";
-                    for (int j = 0; j < 10; j++)
-                    {
-                        task.Increment(1);
-                        Thread.Sleep(100);
-                    }
-                }
-
-                task.Description = $"[darkred_1]Shutting down now.[/]";
-                task.StopTask();
-            });
 
             Environment.Exit(exception is null ? 0 : -1);
         }
@@ -398,7 +353,7 @@ namespace DiIiS_NA
         private static void InitLoggers()
         {
             LogManager.Enabled = true;
-            
+
             if (TargetsEnabled("ansi") > 1 || (IsTargetEnabled("console") && IsTargetEnabled("ansi")))
             {
                 AnsiConsole.MarkupLine("[underline red on white]Fatal:[/] [red]It is impossible to have both ANSI and Console targets activated concurrently.[/]");
@@ -425,9 +380,6 @@ namespace DiIiS_NA
                     LogManager.AttachLogTarget(target);
             }
         }
-        // The first LINQ query on the world database costs ~400 ms while NHibernate builds its query plans. World
-        // generation runs these exact queries inside a game tick, so without this the first Nephalem Rift after a
-        // start stalled the game for that long on top of its generation.
         private static void WarmUpWorldQueries()
         {
             try
@@ -469,8 +421,9 @@ namespace DiIiS_NA
                 Logger.Trace("Discord bot Disabled..");
             }
             DiIiS_NA.GameServer.GSSystem.GeneratorsSystem.SpawnGenerator.RegenerateDensity();
-            Logger.Trace("We are here first");
-            DiIiS_NA.GameServer.ClientSystem.GameServer.GSBackend = new GsBackend(LoginServerConfig.Instance.BindIP, LoginServerConfig.Instance.WebPort);
+            var gsBackend = new GsBackend(BattleBackend);
+            DiIiS_NA.GameServer.ClientSystem.GameServer.GSBackend = gsBackend;
+            BattleBackend.GameServerBackend = gsBackend;
         }
 
         static bool SetTitle(string text)
@@ -485,11 +438,10 @@ namespace DiIiS_NA
                 return false;
             }
         }
-        
+
         [DllImport("kernel32.dll", ExactSpelling = true)]
         static extern IntPtr GetConsoleWindow();
 
-        // Thread.Sleep defaults to ~15.6 ms granularity on Windows; the 50 ms game loop needs 1 ms to keep time.
         [DllImport("winmm.dll", ExactSpelling = true)]
         static extern uint timeBeginPeriod(uint uPeriod);
 
@@ -509,7 +461,7 @@ namespace DiIiS_NA
                     ShowWindow(GetConsoleWindow(), MAXIMIZE);
                 }
             }
-            catch{ /*ignore*/ }
+            catch{  }
         }
     }
 }

@@ -1,10 +1,9 @@
-﻿using FluentNHibernate.Data;
-
+﻿
 namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 {
-	public class DBAchievements : Entity
+	public class DBAchievements
 	{
-		public new virtual ulong Id { get; set; }
+		public virtual ulong Id { get; set; }
 		public virtual DBGameAccount DBGameAccount { get; set; }
 		public virtual ulong AchievementId { get; set; }
 		public virtual int CompleteTime { get; set; }

@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.ItemCreation
 		public void CreateAttributes(Item item)
 		{
 			item.Attributes[GameAttributes.Item_Quality_Level] = 1;
-			item.Attributes[GameAttributes.Seed] = RandomHelper.Next(); //unchecked((int)2286800181);
+			item.Attributes[GameAttributes.Seed] = RandomHelper.Next();
 		}
 	}
 }

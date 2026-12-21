@@ -26,7 +26,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 	internal static class MonsterAffixHelpers
 	{
-		/// <summary>Finds a walkable position near <paramref name="center"/> within [<paramref name="minR"/>, <paramref name="maxR"/>].</summary>
 		public static Vector3D WalkableNear(MapSystem.World world, Vector3D center, float minR, float maxR)
 		{
 			if (world == null || center == null) return center;
@@ -47,10 +46,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			return center;
 		}
 
-		/// <summary>
-		/// True when a hero is near enough to see what <paramref name="actor"/> does. An elite keeps its affix buffs for
-		/// life and they tick wherever it stands, unlike the elite itself: they make effects only while this holds (#204).
-		/// </summary>
 		public static bool HeroNear(Actor actor)
 		{
 			if (actor?.World == null) return false;
@@ -60,7 +55,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			return false;
 		}
 
-		/// <summary>Returns living packmates of <paramref name="actor"/> within <paramref name="radius"/>.</summary>
 		public static List<Monster> GetPackmates(Actor actor, float radius)
 		{
 			var result = new List<Monster>();
@@ -80,7 +74,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			return result;
 		}
 
-		/// <summary>2D Euclidean distance from point <paramref name="p"/> to line segment [<paramref name="a"/>, <paramref name="b"/>].</summary>
 		public static float DistanceToSegment2D(Vector3D p, Vector3D a, Vector3D b)
 		{
 			float dx = b.X - a.X;
@@ -95,7 +88,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			return (float)Math.Sqrt(ex * ex + ey * ey);
 		}
 
-		/// <summary>Spawns a timed periodic ground hazard using the given <paramref name="ctx"/>.</summary>
 		public static EffectActor SpawnGroundDot(PowerContext ctx, ActorSno sno, Vector3D pos, float duration, float interval, float radius, float dmgMult, DamageType dmgType, Action<EffectActor, TargetList> onTick = null)
 		{
 			var center = new Vector3D(pos);
@@ -111,7 +103,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(231115)] // MonsterAffix_PlaguedCast
+	[ImplementsPowerSNO(231115)]
 	public class MonsterAffixPlagued : MonsterAffixSkill
 	{
 		public override float CooldownTime => 5f;
@@ -124,7 +116,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(231149)] // MonsterAffix_FrozenCast
+	[ImplementsPowerSNO(231149)]
 	public class MonsterAffixFrozen : MonsterAffixSkill
 	{
 		public override float CooldownTime => 12f;
@@ -156,7 +148,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(155959)] // MonsterAffix_TeleporterCast
+	[ImplementsPowerSNO(155959)]
 	public class MonsterAffixTeleporter : MonsterAffixSkill
 	{
 		public override float CooldownTime => 10f;
@@ -174,7 +166,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(120305)] // MonsterAffix_VortexCast
+	[ImplementsPowerSNO(120305)]
 	public class MonsterAffixVortex : MonsterAffixSkill
 	{
 		public override float CooldownTime => 10f;
@@ -196,7 +188,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(156105)] // MonsterAffix_DesecratorCast
+	[ImplementsPowerSNO(156105)]
 	public class MonsterAffixDesecrator : MonsterAffixSkill
 	{
 		public override float CooldownTime => 6f;
@@ -214,7 +206,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(226294)] // MonsterAffix_WallerCast
+	[ImplementsPowerSNO(226294)]
 	public class MonsterAffixWaller : MonsterAffixSkill
 	{
 		public override float CooldownTime => 10f;
@@ -248,10 +240,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(231118)] // MonsterAffix_WallerRareCast
+	[ImplementsPowerSNO(231118)]
 	public class MonsterAffixWallerRare : MonsterAffixWaller { }
 
-	[ImplementsPowerSNO(70650)] // MonsterAffix_ExtraHealth
+	[ImplementsPowerSNO(70650)]
 	public class MonsterAffixExtraHealth : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -296,7 +288,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(226438)] // MonsterAffix_ShieldingCast
+	[ImplementsPowerSNO(226438)]
 	public class MonsterAffixShielding : MonsterAffixSkill
 	{
 		public override float CooldownTime => 12f;
@@ -320,7 +312,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(70849)] // MonsterAffix_Fast
+	[ImplementsPowerSNO(70849)]
 	public class MonsterAffixFast : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -363,7 +355,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(222744)] // MonsterAffix_JailerCast
+	[ImplementsPowerSNO(222744)]
 	public class MonsterAffixJailer : MonsterAffixSkill
 	{
 		public override float CooldownTime => 12f;
@@ -431,7 +423,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(81420)] // MonsterAffix_Electrified
+	[ImplementsPowerSNO(81420)]
 	public class MonsterAffixElectrified : MonsterAffixSkill
 	{
 		public override float CooldownTime => 10f;
@@ -498,7 +490,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(70655)] // MonsterAffix_Knockback
+	[ImplementsPowerSNO(70655)]
 	public class MonsterAffixKnockback : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -533,15 +525,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(285770)] // MonsterAffix_ReflectsDamageCast
+	[ImplementsPowerSNO(285770)]
 	public class MonsterAffixReflectsDamage : MonsterAffixSkill
 	{
-		// The power's data: SF_2 Cooldown Min 9, SF_3 Cooldown Delta 3.
 		public override float CooldownTime => 9f + (float)FastRandom.Instance.NextDouble() * 3f;
 
-		/// <summary>What one hit on a shielded monster deals back to its attacker. The power's SF_0, "Reflect Damage
-		/// Amount = 0.6 * mDamageMin#Physical": a share of the monster's own minimum physical damage, whatever the
-		/// size of the hit. (The spawn power 230877 still carries "Reflect % = 0.10", the pre-2.0 rule.)</summary>
 		public static float ReflectAmount(Actor monster) => 0.6f * monster.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
 
 		public override IEnumerable<TickTimer> Main()
@@ -553,7 +541,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(0)]
 		public class ReflectDamageBuff : PowerBuff
 		{
-			// The power's data: SF_5 Warmup Time 1, then SF_1 Buff Duration 4.
 			const float WarmupSeconds = 1f, ActiveSeconds = 4f;
 			private TickTimer _warmup;
 
@@ -577,8 +564,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (hit.Context.PowerSNO is 285770 or 230877) return;
 					var amount = ReflectAmount(Target);
 					if (amount <= 0f) return;
-					// Hit back once this hit is over: an attack made from inside the hit is too deep for
-					// AttackPayload's recursion guard and was dropped.
 					var world = Target.World;
 					world.Game.EnqueueTickAction(() =>
 					{
@@ -590,7 +575,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(90314)] // MonsterAffix_Molten
+	[ImplementsPowerSNO(90314)]
 	public class MonsterAffixMolten : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -658,7 +643,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(214791)] // MonsterAffix_ArcaneEnchantedCast
+	[ImplementsPowerSNO(214791)]
 	public class MonsterAffixArcaneEnchanted : MonsterAffixSkill
 	{
 		public override float CooldownTime => 8f;
@@ -682,7 +667,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					var hitTargets = GetEnemiesInBeamDirection(origin, tip, 20f, 2.5f);
 					if (hitTargets.Actors.Count == 0 && User.World != null)
 					{
-						// Also strike directly under sentry pivot if target stands directly on it.
 						hitTargets = GetEnemiesInRadius(origin, 3f);
 					}
 					WeaponDamage(hitTargets, 0.4f, DamageType.Arcane);
@@ -692,7 +676,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(308318)] // X1_MonsterAffix_CorpseBomberCast
+	[ImplementsPowerSNO(308318)]
 	public class MonsterAffixPoisonEnchanted : MonsterAffixSkill
 	{
 		public override float CooldownTime => 10f;
@@ -726,10 +710,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(309248)] // X1_MonsterAffix_CorpseBomberRareCast
+	[ImplementsPowerSNO(309248)]
 	public class MonsterAffixPoisonEnchantedRare : MonsterAffixPoisonEnchanted { }
 
-	[ImplementsPowerSNO(336179)] // MonsterAffix_ThunderstormCast
+	[ImplementsPowerSNO(336179)]
 	public class MonsterAffixThunderstorm : MonsterAffixSkill
 	{
 		public override float CooldownTime => 9f;
@@ -748,7 +732,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(215757)] // MonsterAffix_MortarCast
+	[ImplementsPowerSNO(215757)]
 	public class MonsterAffixMortar : MonsterAffixSkill
 	{
 		public override float CooldownTime => 8f;
@@ -773,7 +757,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(343527)] // X1_MonsterAffix_OrbiterCast
+	[ImplementsPowerSNO(343527)]
 	public class MonsterAffixOrbiter : MonsterAffixSkill
 	{
 		public override float CooldownTime => 10f;
@@ -799,10 +783,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(345215)] // X1_MonsterAffix_OrbiterChampionCast
+	[ImplementsPowerSNO(345215)]
 	public class MonsterAffixOrbiterChampion : MonsterAffixOrbiter { }
 
-	[ImplementsPowerSNO(328053)] // X1_MonsterAffix_LightningStormCast (FrozenPulse)
+	[ImplementsPowerSNO(328053)]
 	public class MonsterAffixFrozenPulse : MonsterAffixSkill
 	{
 		public override float CooldownTime => 10f;
@@ -831,7 +815,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(337107)] // X1_MonsterAffix_TeleportMinesCast (Wormhole)
+	[ImplementsPowerSNO(337107)]
 	public class MonsterAffixWormhole : MonsterAffixSkill
 	{
 		public override float CooldownTime => 12f;
@@ -860,7 +844,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(71239)] // MonsterAffix_Healthlink
+	[ImplementsPowerSNO(71239)]
 	public class MonsterAffixHealthLink : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -908,7 +892,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(226289)] // MonsterAffix_Avenger_Champion
+	[ImplementsPowerSNO(226289)]
 	public class MonsterAffixAvenger : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -950,7 +934,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(226497)] // MonsterAffix_Linked (FireChains)
+	[ImplementsPowerSNO(226497)]
 	public class MonsterAffixFireChains : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -982,7 +966,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				var damaged = new HashSet<uint>();
 				foreach (var peer in peers)
 				{
-					if (Target.GlobalID > peer.GlobalID) continue; // Burn each pair once.
+					if (Target.GlobalID > peer.GlobalID) continue;
 					float midX = (Target.Position.X + peer.Position.X) * 0.5f;
 					float midY = (Target.Position.Y + peer.Position.Y) * 0.5f;
 					float halfLen = PowerMath.Distance2D(Target.Position, peer.Position) * 0.5f + 4f;
@@ -1002,7 +986,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(376860)] // MonsterAffix_MissileDampeningCast
+	[ImplementsPowerSNO(376860)]
 	public class MonsterAffixMissileDampening : MonsterAffixSkill
 	{
 		public override float CooldownTime => 15f;
@@ -1052,7 +1036,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(455436)] // MonsterAffix_Juggernaut
+	[ImplementsPowerSNO(455436)]
 	public class MonsterAffixJuggernaut : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -1105,7 +1089,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(247258)] // MonsterAffix_Nightmarish
+	[ImplementsPowerSNO(247258)]
 	public class MonsterAffixNightmarish : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -1137,7 +1121,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(70309)] // MonsterAffix_Vampiric
+	[ImplementsPowerSNO(70309)]
 	public class MonsterAffixVampiric : MonsterAffixSkill
 	{
 		public override float CooldownTime => 30f;
@@ -1169,7 +1153,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
 
-	[ImplementsPowerSNO(264185)] // MonsterAffix_IllusionistCast
+	[ImplementsPowerSNO(264185)]
 	public class MonsterAffixIllusionist : MonsterAffixSkill
 	{
 		private static readonly ConditionalWeakTable<Actor, List<Monster>> _clones = new();

@@ -18,6 +18,41 @@ using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 
 namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 {
+	internal static class MonsterAffixRules
+	{
+		public static int AffixCountForLevel(int level) => level < 30 ? 1 : level < 50 ? 2 : level < 60 ? 3 : 4;
+
+		public static List<T> Select<T>(
+			IEnumerable<T> pool,
+			int targetCount,
+			Func<T, int> weight,
+			Func<T, bool> isDefensive,
+			Func<T, bool> isCrowdControl,
+			Func<T, int> hash,
+			Func<int, int> nextInt,
+			ICollection<T> seed = null)
+		{
+			var selected = seed != null ? new List<T>(seed) : new List<T>();
+			var selectedHashes = new HashSet<int>(selected.Select(hash));
+			var remaining = pool.Where(a => !selectedHashes.Contains(hash(a)) && weight(a) > 0).ToList();
+
+			while (selected.Count < targetCount)
+			{
+				bool hasDef = selected.Any(isDefensive);
+				bool hasCc = selected.Any(isCrowdControl);
+				remaining.RemoveAll(a => (isDefensive(a) && hasDef) || (isCrowdControl(a) && hasCc));
+				int total = remaining.Sum(weight);
+				if (total <= 0) break;
+				int roll = nextInt(total);
+				var pick = remaining.First(a => (roll -= weight(a)) < 0);
+				selected.Add(pick);
+				remaining.Remove(pick);
+			}
+
+			return selected;
+		}
+	}
+
 	static class MonsterAffixGenerator
 	{
 		public static readonly Logger Logger = LogManager.CreateLogger();
@@ -50,7 +85,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							continue;
 						}
 
-						// Active 2.8.0 random monster affixes have AffixType.Random and positive weight (I2 > 0).
 						if (affixDef.AffixType == AffixType.Random && affixDef.I2 > 0)
 							AffixList.Add(affixDef);
 					}
@@ -82,23 +116,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 		public static IReadOnlyList<MonsterAffixesTable> AllRandomAffixes => AffixList;
 
-		/// <summary>
-		/// How many random affixes an elite rolls. Since 2.0 it follows the monster's level, not the difficulty:
-		/// one below level 30, two below 50, three below 60, then four.
-		/// </summary>
-		public static int AffixCountForLevel(int level) => level < 30 ? 1 : level < 50 ? 2 : level < 60 ? 3 : 4;
+		public static int AffixCountForLevel(int level) => MonsterAffixRules.AffixCountForLevel(level);
 
 		public static int AffixCount(Actor monster) => AffixCountForLevel(monster?.Attributes[GameAttributes.Level] ?? 1);
 
 		public static bool IsMarkerAffix(int affixGbid) => MarkerHashes.Contains(affixGbid);
 
-		/// <summary>A defensive affix (Avenger, Health Link, Horde, Illusionist, Juggernaut, Missile Dampening, Shielding...): an elite rolls at most one.</summary>
 		public static bool IsDefensive(MonsterAffixesTable def) => def.I7 == 1;
 
-		/// <summary>A crowd-control affix (Jailer, Knockback, Nightmarish, Vortex): an elite rolls at most one.</summary>
 		public static bool IsCrowdControl(MonsterAffixesTable def) => def.I8 == 1;
 
-		/// <summary>Whether a rare's minions inherit the affix: only those with a minion power (Arcane Enchanted, Molten, Plagued...).</summary>
 		public static bool MinionsInherit(MonsterAffixesTable def) => def.SNOOnSpawnPowerMinion > 0;
 
 		public static MonsterAffixesTable FindAffix(string name) =>
@@ -142,23 +169,19 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		{
 			if (monster == null) return new List<Affix>();
 
-			var selectedGroups = new List<MonsterAffixesTable>();
+			var seed = new List<MonsterAffixesTable>();
 			if (!string.IsNullOrEmpty(requiredAffixName) && DefsByName.TryGetValue(requiredAffixName, out var required))
-				selectedGroups.Add(required);
+				seed.Add(required);
 
-			// Weighted picks without repeats, at most one defensive and one crowd-control affix: the rest are offensive.
-			var pool = AffixList.Where(a => !selectedGroups.Contains(a) && IsEligibleForActor(a, monster)).ToList();
-			while (selectedGroups.Count < affixesCount)
-			{
-				pool.RemoveAll(a => IsDefensive(a) && selectedGroups.Any(IsDefensive) ||
-				                    IsCrowdControl(a) && selectedGroups.Any(IsCrowdControl));
-				var total = pool.Sum(a => a.I2);
-				if (total <= 0) break;
-				var roll = FastRandom.Instance.Next(total);
-				var pick = pool.First(a => (roll -= a.I2) < 0);
-				selectedGroups.Add(pick);
-				pool.Remove(pick);
-			}
+			var selectedGroups = MonsterAffixRules.Select(
+				AffixList.Where(a => IsEligibleForActor(a, monster)),
+				affixesCount,
+				a => a.I2,
+				IsDefensive,
+				IsCrowdControl,
+				a => a.Hash,
+				total => FastRandom.Instance.Next(total),
+				seed);
 
 			var markerName = MarkerNameForActor(monster);
 			if (markerName != null && DefsByName.TryGetValue(markerName, out var markerDef))
@@ -212,8 +235,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					ActivateAffixPower(monster, spawnPower, isIllusion);
 			}
 
-			// If the monster was already revealed before affixes were attached (e.g. WorldGenerator.LoadActor
-			// calls EnterWorld prior to Generate/CopyAffixes), push the updated RareMonsterNamesMessage now.
 			if (monster is Monster mob && (mob is Champion or Rare or RareMinion or Unique) && mob.World != null && BuildRareMonsterAffixesArray(mob)[0] != -1)
 			{
 				mob.World.BroadcastIfRevealed(plr => mob.CreateRareNamesMessage(plr), mob);
@@ -250,115 +271,112 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			switch (spawnPower)
 			{
-				// Cast/active affix powers
-				case 90566: // Plagued
+				case 90566:
 					brain?.AddPresetPower(231115);
 					break;
-				case 90144: // Frozen (Champion)
-				case 231157: // Frozen (Rare)
+				case 90144:
+				case 231157:
 					brain?.AddPresetPower(231149);
 					break;
-				case 155958: // Teleporter
+				case 155958:
 					brain?.AddPresetPower(155959);
 					break;
-				case 221131: // Desecrator (Champion)
-				case 156106: // Desecrator (Rare)
+				case 221131:
+				case 156106:
 					brain?.AddPresetPower(156105);
 					break;
-				case 226293: // Waller (Champion)
+				case 226293:
 					brain?.AddPresetPower(226294);
 					break;
-				case 231117: // Waller (Rare)
+				case 231117:
 					brain?.AddPresetPower(231118);
 					break;
-				case 226437: // Shielding
+				case 226437:
 					brain?.AddPresetPower(226438);
 					break;
-				case 221132: // Vortex (Champion)
-				case 120306: // Vortex (Rare)
+				case 221132:
+				case 120306:
 					brain?.AddPresetPower(120305);
 					break;
-				case 222745: // Jailer (Champion)
-				case 222743: // Jailer (Rare)
+				case 222745:
+				case 222743:
 					brain?.AddPresetPower(222744);
 					break;
-				case 221130: // Arcane Enchanted (Champion)
-				case 214594: // Arcane Enchanted (Rare)
-				case 221219: // Arcane Enchanted (Minion)
+				case 221130:
+				case 214594:
+				case 221219:
 					brain?.AddPresetPower(214791);
 					break;
-				case 308319: // Poison Enchanted (Champion)
+				case 308319:
 					brain?.AddPresetPower(308318);
 					break;
-				case 309247: // Poison Enchanted (Rare)
+				case 309247:
 					brain?.AddPresetPower(309248);
 					break;
-				case 336178: // Thunderstorm (Champion)
-				case 336177: // Thunderstorm (Rare)
+				case 336178:
+				case 336177:
 					brain?.AddPresetPower(336179);
 					break;
-				case 215756: // Mortar
+				case 215756:
 					brain?.AddPresetPower(215757);
 					break;
-				case 345214: // Orbiter (Champion)
+				case 345214:
 					brain?.AddPresetPower(345215);
 					break;
-				case 343528: // Orbiter (Rare)
+				case 343528:
 					brain?.AddPresetPower(343527);
 					break;
-				case 349751: // Frozen Pulse (Champion)
-				case 328052: // Frozen Pulse (Rare)
+				case 349751:
+				case 328052:
 					brain?.AddPresetPower(328053);
 					break;
-				case 337106: // Wormhole
+				case 337106:
 					brain?.AddPresetPower(337107);
 					break;
-				case 71108: // Illusionist
+				case 71108:
 					if (!isIllusion)
 						brain?.AddPresetPower(264185);
 					break;
 
-				// Hybrid passive/cast affixes
-				case 81420: // Electrified
-				case 109899: // Electrified (Minion)
+				case 81420:
+				case 109899:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixElectrified.LightningsBuff(permanent: true));
 					break;
-				case 230877: // Reflects Damage
+				case 230877:
 					brain?.AddPresetPower(285770);
 					break;
 
-				// Permanent / reactive spawn buffs
-				case 90314: // Molten
+				case 90314:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixMolten.MoltenBuff());
 					break;
-				case 70650: // Extra Health
+				case 70650:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixExtraHealth.ExtraHealthBuff(permanent: true));
 					break;
-				case 70849: // Fast
+				case 70849:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixFast.FastBuff(permanent: true));
 					break;
-				case 70655: // Knockback
+				case 70655:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixKnockback.KnockbackTriggerBuff(permanent: true));
 					break;
-				case 226289: // Avenger
+				case 226289:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixAvenger.AvengerBuff());
 					break;
-				case 71239: // Health Link
+				case 71239:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixHealthLink.HealthLinkBuff());
 					break;
-				case 226497: // Fire Chains (Linked)
+				case 226497:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixFireChains.FireChainsBuff());
 					break;
-				case 91028: // Missile Dampening
+				case 91028:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixMissileDampening.MissileDampeningBuff(permanent: true));
 					break;
-				case 455436: // Juggernaut
+				case 455436:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixJuggernaut.JuggernautBuff());
 					break;
-				case 247258: // Nightmarish
+				case 247258:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixNightmarish.NightmarishBuff());
 					break;
-				case 70309: // Vampiric
+				case 70309:
 					world?.BuffManager.AddBuff(monster, monster, new MonsterAffixVampiric.VampiricBuff());
 					break;
 			}

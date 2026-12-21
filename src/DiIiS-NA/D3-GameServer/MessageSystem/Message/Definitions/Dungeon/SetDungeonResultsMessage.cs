@@ -9,13 +9,13 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Dungeon
     [Message(Opcodes.SetDungeonResultsMessage)]
     public class SetDungeonResultsMessage : GameMessage
     {
-        public int /* sno */ SNOQuestKill;
+        public int  SNOQuestKill;
         public int QuestKillMonsterCounter;
-        public int /* sno */ SNOQuestBonus1;
+        public int  SNOQuestBonus1;
         public bool QuestBonus1Success;
-        public int /* sno */ SNOQuestBonus2;
+        public int  SNOQuestBonus2;
         public bool QuestBonus2Success;
-        public int /* sno */ SNOQuestMastery;
+        public int  SNOQuestMastery;
         public bool QuestMasterySuccess;
         public bool QuestKillSuccess;
         public bool ShowTotalTime;
@@ -58,7 +58,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Dungeon
 
         public override void AsText(StringBuilder b, int pad)
         {
-            //throw new NotImplementedException();
         }
     }
 }

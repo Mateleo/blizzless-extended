@@ -14,7 +14,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Trade
         public int Data2;
         public long Data64;
         public int ActorID;
-        // MaxLength = 5
         public int[] arrItems;
 
         public override void Parse(GameBitBuffer buffer)

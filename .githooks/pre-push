@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${ALLOW_MAIN_PUSH:-0}" == "1" ]]; then
+  exit 0
+fi
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [[ "$remote_ref" == "refs/heads/main" ]]; then
+    echo "Blocked: direct pushes to 'main' are disabled. Open a release PR from 'dev' instead (or set ALLOW_MAIN_PUSH=1)." >&2
+    exit 1
+  fi
+done

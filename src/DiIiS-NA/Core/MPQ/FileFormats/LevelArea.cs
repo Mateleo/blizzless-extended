@@ -1,7 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
-using CrystalMpq;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.Core.Storage;
@@ -28,12 +27,11 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             SNOLevelArea1 = stream.ReadValueS32();
             stream.Position += 8;
             if (stream.Position + 8 != stream.Length)
-                LevelAreaServerData = stream.ReadSerializedData<LevelAreaServerData>(); //32 - 48
+                LevelAreaServerData = stream.ReadSerializedData<LevelAreaServerData>();
 
             stream.Close();
         }
     }
-
 
     public class LevelAreaServerData : ISerializableData
     {
@@ -59,7 +57,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
 
         public GizmoLocSet(Stream stream)
         {
-            //stream.Position = 0;
             SpawnType = new GizmoLocSpawnType[52];
             for (int i = 0; i < 52; i++)
                 SpawnType[i] = new GizmoLocSpawnType(stream);
@@ -76,8 +73,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         {
             stream.Position += 8;
             SpawnEntry = stream.ReadSerializedData<GizmoLocSpawnEntry>();
-            //this.Description = stream.ReadString(80, true);
-            //this.Comment = stream.ReadString(256, true);
         }
     }
 
@@ -87,7 +82,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int ForceRandomFacing { get; private set; }
         public float Weight { get; private set; }
         public int MaxTimesPicked { get; private set; }
-
 
         public void Read(Stream stream)
         {
@@ -102,7 +96,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
     {
         public int Min { get; private set; }
         public int Max { get; private set; }
-        //public SNOHandle SNOHandle { get; private set; }
         public int SnoRequiredQuest { get; private set; }
         public int SnoCondition { get; private set; }
         public int Flags { get; private set; }
@@ -114,7 +107,6 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         {
             Min = stream.ReadValueS32();
             Max = stream.ReadValueS32();
-            //this.SNOHandle = new SNOHandle(stream);
             SnoRequiredQuest = stream.ReadValueS32();
             SnoCondition = stream.ReadValueS32();
             Flags = stream.ReadValueS32();

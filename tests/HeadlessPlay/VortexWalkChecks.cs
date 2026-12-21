@@ -8,10 +8,6 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace HeadlessPlay;
 
-/// <summary>
-/// #159: the act1 walk from Old Tristram's gate to Adria's cellar failed whenever a Vortex pack stood near the road,
-/// because the bot planned its route again only once. Here the hero is pulled back several times on that same walk.
-/// </summary>
 internal static class VortexWalkChecks
 {
     const int VortexCast = 120305;
@@ -29,7 +25,6 @@ internal static class VortexWalkChecks
 
         lock (s.Game.UpdateLock)
         {
-            // The pulls are the test, not whether a level-one hero survives them.
             player.Attributes[GameAttributes.Hitpoints_Max] = 500000f;
             player.Attributes[GameAttributes.Hitpoints_Cur] = player.Attributes[GameAttributes.Hitpoints_Max_Total];
             player.Attributes.BroadcastChangedIfRevealed();
@@ -46,7 +41,6 @@ internal static class VortexWalkChecks
         var walking = true;
         var puller = Task.Run(() =>
         {
-            // Each champion appears where the hero walked past a moment ago and casts the real Vortex at them.
             var anchor = new Vector3D(player.Position);
             while (Volatile.Read(ref walking) && pulled < Pulls)
             {

@@ -8,7 +8,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override void Init()
 		{
 			base.Init();
-			Timeout = WaitSeconds(3f);  // TODO: calculate this based on spawn animation length
+			Timeout = WaitSeconds(3f);
 		}
 
 		public override bool Apply()
@@ -16,7 +16,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			base.Apply();
 
 			Target.HasLoot = false;
-			// lookup and play spawn animation, otherwise fail
 			if (Target.AnimationSet != null && Target.AnimationSet.TagExists(AnimationTags.Spawn))
 			{
 				Target.PlayActionAnimation(Target.AnimationSet.GetAniSNO(AnimationTags.Spawn));

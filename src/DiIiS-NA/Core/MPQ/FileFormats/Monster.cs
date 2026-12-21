@@ -1,10 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
-using Gibbed.IO;
+using DiIiS_NA.Core.MPQ;
 
 namespace DiIiS_NA.Core.MPQ.FileFormats
 {
@@ -55,16 +54,16 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int SummonMaxConcurrent { get; private set; }
         public int SummonMaxTotal { get; private set; }
         public int[] AIBehavior { get; private set; }
-        public int[] GBIdMovementStyles { get; private set; } // 8
-        public int[] SNOSummonActor { get; private set; } //6
+        public int[] GBIdMovementStyles { get; private set; }
+        public int[] SNOSummonActor { get; private set; }
         public int RandomAffixes { get; private set; }
-        public int[] GBIdAffixes { get; private set; } // 4
-        public int[] GBIdDisallowedAffixes { get; private set; } // 6
+        public int[] GBIdAffixes { get; private set; }
+        public int[] GBIdDisallowedAffixes { get; private set; }
         public int AITargetStyleNormal { get; private set; }
         public int AITargetStyleChampion { get; private set; }
         public int AITargetStyleRare { get; private set; }
         public MonsterPowerType PowerType { get; private set; }
-        public string Name { get; private set; } // 128
+        public string Name { get; private set; }
         public TagMap TagMap { get; private set; }
         public int MinionSpawnGroupCount { get; private set; }
         public List<MonsterMinionSpawnGroup> MonsterMinionSpawngroup { get; private set; }
@@ -78,34 +77,33 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         {
             var stream = file.Open();
             Header = new Header(stream);
-            Flags = stream.ReadValueS32(); //12
-            ActorSNO = stream.ReadValueS32(); //16
-            LookIndex = stream.ReadValueS32(); //20
-            Type = (MonsterType)stream.ReadValueS32(); //40 - 24
-            Race = (MonsterRace)stream.ReadValueS32(); //44 - 28
-            Size = (MonsterSize)stream.ReadValueS32(); //48 - 32
-            Monsterdef = new MonsterDef(stream); //52 - 36
-            Resists = (Resistance)stream.ReadValueS32(); //56
-            DefaultCountMin = stream.ReadValueS32(); //60
-            DefaultCountDelta = stream.ReadValueS32(); //64
-            AttributeModifiers = new float[146]; //68
+            Flags = stream.ReadValueS32();
+            ActorSNO = stream.ReadValueS32();
+            LookIndex = stream.ReadValueS32();
+            Type = (MonsterType)stream.ReadValueS32();
+            Race = (MonsterRace)stream.ReadValueS32();
+            Size = (MonsterSize)stream.ReadValueS32();
+            Monsterdef = new MonsterDef(stream);
+            Resists = (Resistance)stream.ReadValueS32();
+            DefaultCountMin = stream.ReadValueS32();
+            DefaultCountDelta = stream.ReadValueS32();
+            AttributeModifiers = new float[146];
             for (int i = 0; i < 146; i++)
             {
                 AttributeModifiers[i] = stream.ReadValueF32();
             }
-            HPChampion = stream.ReadValueF32(); //652
+            HPChampion = stream.ReadValueF32();
             HPDeltaChampion = stream.ReadValueF32();
             HPRare = stream.ReadValueF32();
             HPDeltaRare = stream.ReadValueF32();
             HPMinion = stream.ReadValueF32();
-            HPDeltaMinion = stream.ReadValueF32(); //672
+            HPDeltaMinion = stream.ReadValueF32();
 
             GoldGranted = stream.ReadValueS32();
             HealthDropNormal = new HealthDropInfo(stream);
             HealthDropChampion = new HealthDropInfo(stream);
             HealthDropRare = new HealthDropInfo(stream);
             HealthDropMinion = new HealthDropInfo(stream);
-            // 716
             SNOSkillKit = stream.ReadValueS32();
             SkillDeclarations = new SkillDeclaration[8];
             for (int i = 0; i < 8; i++)
@@ -117,13 +115,11 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             {
                 MonsterSkillDeclarations[i] = new MonsterSkillDeclaration(stream);
             }
-            // 912
             SNOTreasureClassFirstKill = stream.ReadValueS32();
             SNOTreasureClass = stream.ReadValueS32();
             SNOTreasureClassRare = stream.ReadValueS32();
             SNOTreasureClassChampion = stream.ReadValueS32();
             SNOTreasureClassChampionLight = stream.ReadValueS32();
-            // 932
             NoDropScalar = stream.ReadValueF32();
             FleeChance = stream.ReadValueF32();
             FleeCooldownMin = stream.ReadValueF32();
@@ -132,7 +128,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             SummonLifetime = stream.ReadValueF32();
             SummonMaxConcurrent = stream.ReadValueS32();
             SummonMaxTotal = stream.ReadValueS32();
-            SNOInventory = stream.ReadValueS32(); //3D0 - 976 + 28 =1004
+            SNOInventory = stream.ReadValueS32();
             SNOSecondaryInventory = stream.ReadValueS32();
             SNOLore = stream.ReadValueS32();
             AIBehavior = new int[6];
@@ -166,25 +162,22 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             {
                 GBIdDisallowedAffixes[i] = stream.ReadValueS32();
             }
-            // 1096
             AITargetStyleNormal = stream.ReadValueS32();
             AITargetStyleChampion = stream.ReadValueS32();
             AITargetStyleRare = stream.ReadValueS32();
-            PowerType = (MonsterPowerType)stream.ReadValueS32(); //1152
-            //0x468
+            PowerType = (MonsterPowerType)stream.ReadValueS32();
             stream.Position += (3 * 4);
-            TagMap = stream.ReadSerializedItem<TagMap>(); //1180
+            TagMap = stream.ReadSerializedItem<TagMap>();
             stream.Position = 1196;
-            MinionSpawnGroupCount = stream.ReadValueS32(); //1196
+            MinionSpawnGroupCount = stream.ReadValueS32();
             stream.Position += (3 * 4);
-            MonsterMinionSpawngroup = stream.ReadSerializedData<MonsterMinionSpawnGroup>(); //1212
-            ChampionSpawnGroupCount = stream.ReadValueS32(); //1220
-            MonsterChampionSpawngroup = stream.ReadSerializedData<MonsterChampionSpawnGroup>(); //1236
-            Name = stream.ReadString(128, true); //1244
-            DoesNotDropNecroCorpse = stream.ReadValueS32(); //1344
-            Pad = stream.ReadValueS32(); //1344
+            MonsterMinionSpawngroup = stream.ReadSerializedData<MonsterMinionSpawnGroup>();
+            ChampionSpawnGroupCount = stream.ReadValueS32();
+            MonsterChampionSpawngroup = stream.ReadSerializedData<MonsterChampionSpawnGroup>();
+            Name = stream.ReadString(128, true);
+            DoesNotDropNecroCorpse = stream.ReadValueS32();
+            Pad = stream.ReadValueS32();
             snoAIStateAttackerCapReached = stream.ReadValueS32();
-
 
             stream.Close();
         }
@@ -291,7 +284,7 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             }
         }
 
-        public enum MonsterPowerType // No idea what this is called - DarkLotus
+        public enum MonsterPowerType
         {
             Mana = 0,
             Arcanum = 1,

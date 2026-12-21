@@ -175,7 +175,6 @@ namespace DiIiS_NA.Core.Extensions
 			{
 				switch (b)
 				{
-					// C# does not use \a or \v
 					case 0x07: builder.Append("\\a"); break;
 					case (byte)'\b': builder.Append("\\b"); break;
 					case (byte)'\f': builder.Append("\\f"); break;

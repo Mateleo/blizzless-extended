@@ -33,7 +33,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public Waypoint(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			//this.Attributes[GameAttribute.MinimapIconOverride] = 129569;
 			Attributes[GameAttributes.MinimapActive] = true;
 		}
 
@@ -57,11 +56,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 			var proximity = new RectangleF(Position.X - 1f, Position.Y - 1f, 2f, 2f);
 			var scenes = World.QuadTree.Query<Scene>(proximity);
-			if (scenes.Count == 0) return; // TODO: fixme! /raist
+			if (scenes.Count == 0) return;
 
-			var scene = scenes[0]; // Parent scene /fasbat
+			var scene = scenes[0];
 
-			if (scenes.Count == 2) // What if it's a subscene? /fasbat
+			if (scenes.Count == 2)
 			{
 				if (scenes[1].ParentChunkID != 0xFFFFFFFF)
 					scene = scenes[1];
@@ -107,17 +106,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					}
 			}, this);
 
-			// The map's "you are here" arrow follows the last waypoint level area; without this it shows the
-			// first waypoint of the world (New Tristram's at the Old Ruins).
 			if (SNOLevelArea != -1) player.SendLastWaypointLevelArea(SNOLevelArea);
 			player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.OpenWaypointSelectionWindowMessage)
 			{
 				ActorID = DynamicID(player)
 			});
 
-			//this.Attributes[Net.GS.Message.GameAttribute.Gizmo_Has_Been_Operated] = true;
-
-			//handling quest triggers (special for Waypoints)
 			if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)SNO))
 			{
 				var trigger = World.Game.QuestProgress.QuestTriggers[(int)SNO];
@@ -127,7 +121,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
 						try
 						{
-							trigger.QuestEvent.Execute(World); // launch a questEvent
+							trigger.QuestEvent.Execute(World);
 						}
 						catch (Exception e)
 						{
@@ -150,35 +144,35 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					SyncedData = new GameSyncedData
 					{
 						GameSyncedFlags = World.Game.IsSeasoned ? World.Game.IsHardcore ? 3 : 2 : World.Game.IsHardcore ? 1 : 0,
-						Act = 3000,       //act id
-						InitialMonsterLevel = player.InGameClient.Game.InitialMonsterLevel, //InitialMonsterLevel
-						RandomWeatherSeed = player.InGameClient.Game.WeatherSeed, //RandomWeatherSeed
-						OpenWorldMode = World.Game.Modes.Mode, //OpenWorldMode
-						OpenWorldModeAct = World.Game.Modes.Act, //OpenWorldModeAct
-						OpenWorldModeParam = World.Game.Modes.Param, //OpenWorldModeParam
-						OpenWorldTransitionTime = World.Game.Modes.TransitionTick ?? 0, //OpenWorldTransitionTime
-						OpenWorldDefaultAct = 1, //OpenWorldDefaultAct
-						OpenWorldBonusAct = -1, //OpenWorldBonusAct
-						RiftOpen = 0, //RiftOpen
-						LootRunOpen = -1, //LootRunOpen //0 - Great Portal
-						OpenLootRunLevel = -1, //OpenLootRunLevel
-						LootRunBossDead = 0, //LootRunBossDead
-						HunterPlayerIdx = 0, //HunterPlayerIdx
-						LootRunBossActive = -1, //LootRunBossActive
-						TieredLootRunFailed = -1, //TieredLootRunFailed
-						LootRunChallengeCompleted = -1, //LootRunChallengeCompleted
-						SetDungeonActive = -1, //SetDungeonActive
-						Pregame = 0, //Pregame
-						PregameEnd = 0, //PregameEnd
-						RoundStart = 0, //RoundStart
-						RoundEnd = 0, //RoundEnd
-						PVPGameOver = 0x0, //PVPGameOver
+						Act = 3000,
+						InitialMonsterLevel = player.InGameClient.Game.InitialMonsterLevel,
+						RandomWeatherSeed = player.InGameClient.Game.WeatherSeed,
+						OpenWorldMode = World.Game.Modes.Mode,
+						OpenWorldModeAct = World.Game.Modes.Act,
+						OpenWorldModeParam = World.Game.Modes.Param,
+						OpenWorldTransitionTime = World.Game.Modes.TransitionTick ?? 0,
+						OpenWorldDefaultAct = 1,
+						OpenWorldBonusAct = -1,
+						RiftOpen = 0,
+						LootRunOpen = -1,
+						OpenLootRunLevel = -1,
+						LootRunBossDead = 0,
+						HunterPlayerIdx = 0,
+						LootRunBossActive = -1,
+						TieredLootRunFailed = -1,
+						LootRunChallengeCompleted = -1,
+						SetDungeonActive = -1,
+						Pregame = 0,
+						PregameEnd = 0,
+						RoundStart = 0,
+						RoundEnd = 0,
+						PVPGameOver = 0x0,
 						field_v273 = 0x0,
-						TeamWins = new[] { 0x0, 0x0 }, //TeamWins
-						TeamScore = new[] { 0x0, 0x0 }, //TeamScore
-						PVPGameResult = new[] { 0x0, 0x0 }, //PVPGameResult
+						TeamWins = new[] { 0x0, 0x0 },
+						TeamScore = new[] { 0x0, 0x0 },
+						PVPGameResult = new[] { 0x0, 0x0 },
 						PartyGuideHeroId = World.Game.Votes.GuideHeroId,
-						TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 }, //TiredRiftPaticipatingHeroID
+						TiredRiftPaticipatingHeroID = new long[] { 0x0, 0x0, 0x0, 0x0 },
 
 					}
 				});
@@ -194,7 +188,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						Failed = false
 					});
 
-					
 				}
 
 				if (SNOLevelArea != -1) player.SendLastWaypointLevelArea(SNOLevelArea);

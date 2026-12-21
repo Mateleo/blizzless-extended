@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game
 {
-    //[Message(Opcodes.RequestJoinBNetGameMessage)]
     public class RequestJoinBNetGameMessage : GameMessage
     {
         public GameId Field0;
@@ -15,7 +14,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game
         public int _Field2;
         public int Field2 { get { return _Field2; } set { if (value < -1 || value > 22) throw new ArgumentOutOfRangeException(); _Field2 = value; } }
 
-        
         public override void Parse(GameBitBuffer buffer)
         {
             Field0 = new GameId();

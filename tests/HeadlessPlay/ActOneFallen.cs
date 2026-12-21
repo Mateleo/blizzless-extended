@@ -65,7 +65,6 @@ internal static class ActOneFallen
         return Talk(s, ActorSno._captainrumfoord, 198521, 7, 72095);
     }
 
-    /// <summary>Every bot walks to the nearest waypoint, and takes it to New Tristram.</summary>
     internal static string WaypointToTown(Session s)
     {
         foreach (var bot in s.Bots)

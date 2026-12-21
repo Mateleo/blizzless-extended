@@ -13,7 +13,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
             public int LastPlayedAct;
             public int HighestUnlockedAct;
             public int PlayedFlags;
-            public int Field3; // added in 2.8.0; meaning unknown
+            public int Field3;
             public PlayerSavedData PlayerSavedData;
             public PlayerQuestRewardHistoryEntry[] tQuestRewardHistory;
 
@@ -62,10 +62,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
                 b.Append(' ', pad);
                 b.AppendLine("Field3: 0x" + Field3.ToString("X8") + " (" + Field3 + ")");
                 b.Append(' ', pad);
-                //b.AppendLine("PlayerFlags: 0x" + PlayerFlags.ToString("X8") + " (" + PlayerFlags + ")");
                 PlayerSavedData.AsText(b, pad);
                 b.Append(' ', pad);
-                //b.AppendLine("QuestRewardHistoryEntriesCount: 0x" + QuestRewardHistoryEntriesCount.ToString("X8") + " (" + QuestRewardHistoryEntriesCount + ")");
                 b.Append(' ', pad);
                 b.AppendLine("tQuestRewardHistory:");
                 b.Append(' ', pad);
@@ -81,7 +79,6 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Fields
                 b.Append(' ', --pad);
                 b.AppendLine("}");
             }
-
 
         }
     }

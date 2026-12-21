@@ -21,8 +21,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         }
         private static readonly DiIiS_NA.Core.Logging.Logger Logger = DiIiS_NA.Core.Logging.LogManager.CreateLogger();
 
-        // Two callers: a party member's Resume Game asks to rejoin the party game itself (#123), and a party leader
-        // pulls a member who just joined the party into the leader's game, naming that member in PlayerList.
         public override void JoinGame(IRpcController controller, JoinGameRequest request, Action<JoinGameResponse> done)
         {
             var client = ((HandlerController) controller).Client;
@@ -63,7 +61,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             SendMatchmakingResult(joiners, id, game, gameCreateParams, client, 0);
         }
 
-        /// <summary>Tells each client the game server address and game to enter.</summary>
         private static void SendMatchmakingResult(System.Collections.Generic.IEnumerable<DiIiS_NA.LoginServer.Battle.BattleClient> clients,
             RequestId id, GameDescriptor game, bgs.protocol.v2.Attribute gameCreateParams,
             DiIiS_NA.LoginServer.Battle.BattleClient matchmaker, int delayMs)
@@ -71,12 +68,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             string gameServerIp = Program.GameServerIp;
             if (GameServer.NATConfig.Instance.Enabled)
                 gameServerIp = Program.PublicGameServerIp;
-            uint gameServerPort = (uint)DiIiS_NA.GameServer.GameServerConfig.Instance.Port; // same value GameServer.Run() listens on
+            uint gameServerPort = (uint)DiIiS_NA.GameServer.GameServerConfig.Instance.Port;
 
             MatchmakingResultNotification.Builder notification = MatchmakingResultNotification.CreateBuilder();
             ConnectInfo.Builder connectInfo = ConnectInfo.CreateBuilder();
             connectInfo.SetAddress(Address.CreateBuilder().SetAddress_(gameServerIp).SetPort(gameServerPort));
-            connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("Token").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetUintValue(0xEEF4364684EE186E))); // FIXME
+            connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("Token").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetUintValue(0xEEF4364684EE186E)));
             connectInfo.AddAttribute(gameCreateParams);
 
             GameHandle.Builder gh = GameHandle.CreateBuilder();
@@ -91,7 +88,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             gh.SetGameInstanceId((uint)game.BnetEntityId.Low);
 
             connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("SGameId").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetIntValue((long)game.BnetEntityId.Low)));
-            connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("SWorldId").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetIntValue((long)71150))); // FIXME
+            connectInfo.AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("SWorldId").SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetIntValue((long)71150)));
 
             notification.SetRequestId(id);
             notification.SetResult(0);
@@ -194,7 +191,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 queued.MakeRpc((lid) => GameRequestListener.CreateStub(queued).OnQueueUpdate(new HandlerController() { ListenerId = lid }, queueUpdate, callback => { }));
             #endregion
 
-
             var gameFound = GameFactoryManager.FindGame(((HandlerController) controller).Client, request, ++GameFactoryManager.RequestIdCounter);
             var clients = (from player in request.Options.PlayerList select GameAccountManager.GetAccountByPersistentID(player.GameAccount.Id) into gameAccount where gameFound != null select gameAccount.LoggedInClient).ToList();
 
@@ -214,14 +210,14 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 var joinNotification = bgs.protocol.channel.v1.JoinNotification.CreateBuilder().SetChannelState(channelStatePermission).Build();
 
                 (((HandlerController) controller).Client).MakeTargetedRpc((((HandlerController) controller).Client).CurrentChannel, (lid) => bgs.protocol.channel.v1.ChannelListener.CreateStub((((HandlerController) controller).Client)).OnUpdateChannelState(new HandlerController() { ListenerId = lid }, notificationPermission, callback => { }));
-            }            
+            }
             if (gameFound == null)
                 return;
             if (gameFound.Started)
                 gameFound.JoinGame(queuedClients, gameFound.DynamicId);
             else
                 gameFound.StartGame(queuedClients, gameFound.DynamicId);
-            
+
             var notificationFound = bgs.protocol.notification.v1.Notification.CreateBuilder()
                 .SetSenderId(bgs.protocol.EntityId.CreateBuilder().SetHigh((ulong)EntityIdHelper.HighIdType.GameAccountId).SetLow(0).Build())
                 .SetTargetId((((HandlerController) controller).Client).Account.GameAccount.BnetEntityId)
@@ -234,8 +230,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             (((HandlerController) controller).Client).MakeRpc((lid) =>
                 bgs.protocol.notification.v1.NotificationListener.CreateStub((((HandlerController) controller).Client)).OnNotificationReceived(new HandlerController() { ListenerId = lid }, notificationFound.Build(), callback => { }));
 
-
-            // The game's params, not the request's: a resumed game starts from the hero's save (GameDescriptor).
             if (gameFound.GameCreateParams != null)
                 attributeOfServer = bgs.protocol.v2.Attribute.CreateBuilder().SetName("GameCreateParams")
                     .SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetBlobValue(gameFound.GameCreateParams.ToByteString()))

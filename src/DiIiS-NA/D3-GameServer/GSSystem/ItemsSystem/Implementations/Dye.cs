@@ -18,7 +18,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.Implementations
 
 		public override void OnRequestUse(Player player, Item target, int actionId, WorldPlace worldPlace)
 		{
-			//Debug.Assert(target != null);
 			if (target == null) return;
 
 			target.Attributes[GameAttributes.DyeType] = Attributes[GameAttributes.DyeType];
@@ -31,10 +30,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem.Implementations
 			if (GBHandle.GBID == 1866876233 || GBHandle.GBID == 1866876234) return;
 
 			if (Attributes[GameAttributes.ItemStackQuantityLo] <= 1)
-				player.Inventory.DestroyInventoryItem(this); // No more dyes!
+				player.Inventory.DestroyInventoryItem(this);
 			else
 			{
-				UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]); // Just remove one
+				UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]);
 				Attributes.SendChangedMessage(player.InGameClient);
 			}
 		}

@@ -1,6 +1,5 @@
-﻿using System.Text;
+using System.Text;
 using System.IO;
-using CrystalMpq;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.GameServer.MessageSystem;
 
@@ -20,20 +19,12 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			Quaternion = Q;
 			Vector3D = V;
 		}
-		/// <summary>
-		/// Reads PRTransform from given MPQFileStream.
-		/// </summary>
-		/// <param name="stream">The MPQFileStream to read from.</param>
 		public PRTransform(Stream stream)
 		{
 			Quaternion = new Quaternion(stream);
 			Vector3D = new Vector3D(stream);
 		}
 
-		/// <summary>
-		/// Reads PRTransform from given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to parse from.</param>
 		public void Parse(GameBitBuffer buffer)
 		{
 			Quaternion = new Quaternion();
@@ -42,10 +33,6 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 			Vector3D.Parse(buffer);
 		}
 
-		/// <summary>
-		/// Encodes PRTransform to given GameBitBuffer.
-		/// </summary>
-		/// <param name="buffer">The GameBitBuffer to write.</param>
 		public void Encode(GameBitBuffer buffer)
 		{
 			Quaternion.Encode(buffer);

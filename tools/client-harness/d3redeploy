@@ -1,18 +1,33 @@
 #!/bin/bash
 # d3redeploy [--no-build]: rebuild and restart the server under two running clients, then log both back in,
 # re-form the party (client 1 = leader invites, client 2 accepts) and Resume Game, all through native UI clicks.
+# D3SRC=<server checkout> publishes that checkout (e.g. an agent worktree's server/) into the live
+# ~/mimas-dev/d3offline/server/publish instead of running `d3off build` on the main checkout.
+# Under `clientlock run` the lock is fd 9. Whatever may leave a daemon behind (.NET build servers, tmux) gets it
+# closed (9>&-), or that daemon keeps the real-client lock held after this script ends.
 cd ~/mimas-dev/d3offline || exit 1
 D=tools/d3c
 systemctl --user stop d3auto d3follow 2>/dev/null
-if [ "$1" != "--no-build" ]; then ./d3off build >/dev/null 2>&1 || { echo "build failed"; exit 1; }; fi
+if [ "$1" != "--no-build" ] && [ -n "$D3SRC" ]; then
+  [ -f "$D3SRC/src/DiIiS-NA/Blizzless.csproj" ] || { echo "D3SRC has no src/DiIiS-NA/Blizzless.csproj"; exit 1; }
+  [ -f "$D3SRC/src/DiIiS-NA/libs/libCascLib.so" ] || cp server/src/DiIiS-NA/libs/libCascLib.so "$D3SRC/src/DiIiS-NA/libs/"
+  st=$(mktemp -d server/publish-build.XXXXXX)
+  PATH="$HOME/.dotnet:$PATH" DOTNET_ROOT="$HOME/.dotnet" dotnet publish "$D3SRC/src/DiIiS-NA/Blizzless.csproj" -c Release \
+    -o "$st" --nologo -r linux-x64 --self-contained false >"$st.log" 2>&1 9>&- || { echo "build failed: $st.log"; exit 1; }
+  for c in config.ini database.Account.config database.Worlds.config config.mods.json; do
+    [ -f server/publish/$c ] && cp -p server/publish/$c "$st/$c"
+  done
+  cp -a --remove-destination "$st/." server/publish/ && rm -r "$st" "$st.log"
+  echo "published $D3SRC ($(git -C "$D3SRC" log --oneline -1))"
+elif [ "$1" != "--no-build" ]; then ./d3off build >/dev/null 2>&1 9>&- || { echo "build failed"; exit 1; }; fi
 ./d3off server stop >/dev/null 2>&1
-./d3off server start 2>&1 | tail -1
+./d3off server start 2>&1 9>&- | tail -1
 # logins sent before the BNet port listens fail with error 1002
 # (the ports open ~20 s before the server has loaded its data); wait for the game server's start line
 t0=$(date +%s)
 for _ in $(seq 120); do
   L=$(ls -td server/publish/logs/*/ 2>/dev/null | head -1)
-  [ -n "$L" ] && [ $(stat -c %Y "$L") -ge $((t0 - 30)) ] && grep -q "Game Server Started" "$L"packet.log 2>/dev/null && break; sleep 1
+  [ -n "$L" ] && [ "$(stat -c %Y "$L")" -ge $((t0 - 30)) ] && grep -q "Game Server Started" "$L"packet.log 2>/dev/null && break; sleep 1
 done
 sleep 3
 # Network Disconnect / Lost Connection (1016) dialogs -> OK; an in-game client shows two, one after the other
@@ -25,9 +40,10 @@ $D 1 click 1245 675; sleep 2      # social panel
 $D 1 click 1219 167; sleep 3      # invite-to-party icon on first friend row
 $D 2 click 1151 618; sleep 3      # accept checkmark on the invite toast
 $D 1 click 1263 12; sleep 1       # close social panel
-$D 1 click 157 343                # leader (client 1, Taren): Resume Game
+H=${D3HERO:-Taren}                # client 1's selected hero (checked through the pilot endpoint)
+$D 1 click 157 343                # leader (client 1): Resume Game
 for _ in $(seq 60); do
-  curl -sf "http://127.0.0.1:8083/debug/pilot?name=Taren" | grep -q '"world":"' && break; sleep 2
+  curl -sf "http://127.0.0.1:8083/debug/pilot?name=$H" | grep -q '"world":"' && break; sleep 2
 done
 sleep 5
-curl -s "http://127.0.0.1:8083/debug/pilot?name=Taren" | python3 -c 'import json,sys;d=json.load(sys.stdin);print("in game:",d["quest"],d["step"],d["player"]["world"])'
+curl -s "http://127.0.0.1:8083/debug/pilot?name=$H" | python3 -c 'import json,sys;d=json.load(sys.stdin);print("in game:",d["quest"],d["step"],d["player"]["world"]) if "quest" in d else print("'"$H"' not in game:",d)'
