@@ -3,6 +3,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
@@ -20,9 +21,10 @@ internal static class TriggeredCalloutChecks
     private const int DefiledFalse1 = 123267;
     private const int DefiledRightOne = 123303;
     private const int FolScoundrelWortham = 135145;
+    private const int EliteSighted = 355439;
     private const int InactiveQuestRange = 192863;
 
-    public static bool Run(Options o) => ArrivalBark(o) & TriggerVolumes(o) & AdventureStoryModeOnly(o);
+    public static bool Run(Options o) => ArrivalBark(o) & TriggerVolumes(o) & EliteCallout(o) & AdventureStoryModeOnly(o);
 
     static bool ArrivalBark(Options o)
     {
@@ -163,6 +165,31 @@ internal static class TriggeredCalloutChecks
                 $"NPC with TriggeredConversation plays {GuardIntro}");
         }
 
+        return ok;
+    }
+
+    static bool EliteCallout(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"tce{Guid.NewGuid():N}"), act: 0, quest: 87700, step: -1, level: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var world = bot.Player.World;
+        var origin = new Vector3D(bot.Player.Position.X, bot.Player.Position.Y, bot.Player.Position.Z);
+        var ok = true;
+
+        // Two packs: the first is called out once, the second falls within the pause between two callouts.
+        foreach (var (pack, expected) in new[] { (1, 1), (2, 0) })
+        {
+            var place = new Vector3D(origin.X + 100f * pack, origin.Y, origin.Z);
+            for (var n = 0; n < 3; n++)
+                new Champion(world, ActorSno._zombie_a, new TagMap()) { GroupId = pack, AdjustPosition = false }
+                    .EnterWorld(new Vector3D(place.X, place.Y + 4f * n, place.Z));
+            var mark = bot.Client.MarkInbox();
+            WalkAcross(s, bot, place, 38f, 20f);
+            LineAfter(s, bot, mark, EliteSighted, TimeSpan.FromSeconds(3));
+            var lines = Lines(bot, mark, EliteSighted).Count();
+            ok &= Scenarios.Expect(lines == expected, $"champion pack {pack} is called out {expected} times ({lines})");
+        }
         return ok;
     }
 

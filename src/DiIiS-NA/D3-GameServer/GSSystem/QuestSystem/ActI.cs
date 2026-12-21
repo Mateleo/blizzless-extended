@@ -384,6 +384,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 15,
                 OnAdvance = () =>
                 {
+                    PlaceDyingGuard();
                     PrepareCainsPassage();
                     ListenTeleport(60714, new RunScript(() => CainIntroCinematic.Play(Game.GetWorld(WorldSno.trdun_cain_intro))));
                 }
