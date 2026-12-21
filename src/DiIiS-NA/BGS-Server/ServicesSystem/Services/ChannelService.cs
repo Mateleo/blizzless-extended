@@ -115,7 +115,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 								{
 									Mode.SetAct(toonByClient.CurrentAct)
 										.SetSnoQuest(toonByClient.CurrentQuestId)
-										.SetQuestStepId(toonByClient.CurrentQuestStepId);
+										.SetQuestStepId(currentToon.CampaignQuestStep); // the menu's step; the game starts at the saved one
 								}
 								else
 								{
@@ -153,7 +153,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 							.SetHandicapLevel(dbToon.CurrentDifficulty)
 							.SetAct(dbToon.CurrentAct)
 							.SetSnoQuest(dbToon.CurrentQuestId)
-							.SetQuestStepId(dbToon.CurrentQuestStepId)
+							.SetQuestStepId(toon.CampaignQuestStep)
 							.SetResumeFromSaveHeroId(toon.D3EntityId)
 							.SetDeprecatedOpenToFriends(true)
 							.SetDeprecatedOpenToFriendsMessage("TestGame")

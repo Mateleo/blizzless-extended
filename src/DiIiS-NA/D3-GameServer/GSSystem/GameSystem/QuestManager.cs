@@ -205,6 +205,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				if (!Game.Empty)
 				{
 					SaveQuestProgress(true);
+					RevealQuestProgress(); // The completion step takes the finished objectives off the client's tracker.
 					Logger.QuestInfo(
 						$"{Emoji.Known.NextTrackButton} Quest Advance ".StyleAnsi("white") +
 						$"Game #{Game.GameId.StyleAnsi("underline")} " +
@@ -276,8 +277,14 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					Logger.WarnException(e, "Advance() exception caught:");
 				}
 
-				Advance();
-				return; // The nested advance already published and saved the new objective.
+				// A quest opens on its unassigned step, where retail waits for the conversation that assigns it. A script
+				// that listens for one stays here, which also leaves the reward window of the finished quest on screen:
+				// the client closes it as soon as a conversation starts (#251).
+				if (Game.QuestProgress.QuestTriggers.Count == 0)
+				{
+					Advance();
+					return; // The nested advance already published and saved the new objective.
+				}
 			}
 
 			if (!Game.Empty)
@@ -409,16 +416,15 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		public void AdvanceTo(int snoQuest, int stepId)
 		{
 			var quest = Quests[snoQuest];
-			if (stepId == -1)
-				stepId = quest.Steps[-1].NextStep;
 			if (quest.NextQuest != -1 && quest.Steps.TryGetValue(stepId, out var step) && step.NextStep == -1 &&
-				Quests.TryGetValue(quest.NextQuest, out var nextQuest))
+				Quests.ContainsKey(quest.NextQuest))
 			{
 				snoQuest = quest.NextQuest;
-				stepId = nextQuest.Steps[-1].NextStep;
+				stepId = -1;
 			}
 			int cycle = 0;
-			while (!(Game.CurrentQuest == snoQuest && Game.CurrentStep == stepId) && Game.Working)
+			// Step -1 is the start of the quest: its unassigned step, or its first objective when nothing assigns it.
+			while (!(Game.CurrentQuest == snoQuest && (stepId == -1 || Game.CurrentStep == stepId)) && Game.Working)
 			{
 				Advance();
 				cycle++;
