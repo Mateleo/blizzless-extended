@@ -55,7 +55,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			void TakePost(ActorSno sno, Vector3D post)
 			{
 				var guard = town.GetActorsBySNO(sno).FirstOrDefault(a => a.Visible);
-				if (guard is not Living { Brain: AggressiveNPCBrain brain } ) return;
+				if (guard is not Living { Brain: AggressiveNPCBrain brain }) return;
 				brain.TakePost(gate.Position + post, gate.Position + post + (RumfordFaces - RumfordPost));
 			}
 		}
