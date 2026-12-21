@@ -47,6 +47,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - Added `ServerTrace` live trace replay (`CHECK_TRACES=1`) and checksum-pinned TLC cross-checking (`tools/tla-check.sh`) in GitHub Actions CI.
 - Isolated `tools/check.sh` (`fast`, `ci`, `play`) with disposable PostgreSQL 17 containers, temporary configs, `flock`-coordinated port blocks, scenario selection, and timing reports (`CHECK_TIMINGS=1`).
 - Added repeatable packet fragmentation tests, `act1handoff`, fresh party rejoin notifications, and two-way waypoint inventory checks.
+- Added [docs/retail-parity.md](docs/retail-parity.md): the data-driven mechanisms behind recurring retail-parity bugs (triggered conversations, hero callouts, conversation eligibility, quest ranges, scripted encounters, interaction locks) and the Act I opening beats pinned from retail footage, plus a retail-parity section in [AGENTS.md](AGENTS.md).
 
 ---
 

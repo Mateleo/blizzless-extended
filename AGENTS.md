@@ -74,6 +74,17 @@ to fetch a PR into a disposable worktree, test-merge it onto `dev`, run
 print a Markdown verification report without touching the current checkout. Pass
 `--keep-worktree` for manual inspection or `--post-comment` to post the report.
 
+## Retail-parity bugs
+
+For tester reports that compare this server with retail (barks, menu rows, NPCs
+present at the wrong story step, scripted fights), read
+[docs/retail-parity.md](docs/retail-parity.md) first. The tester's retail clip
+and the game data are the spec. Name the cause in the PR as *instance* or
+*mechanism* (a row of its "Mechanism gaps" table), fix the mechanism when you
+can, and add or update the beat row. Write the regression check from that row,
+not from your own implementation. File anything else you notice as a new issue
+instead of leaving it in a log.
+
 ## Real-client checks
 
 Headless bot scenarios verify protocol, gameplay logic, and timing, but cannot
