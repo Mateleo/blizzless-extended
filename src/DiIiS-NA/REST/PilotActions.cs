@@ -17,6 +17,7 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using HitEffect = DiIiS_NA.GameServer.GSSystem.PowerSystem.DamageType.HitEffectType;
@@ -30,7 +31,7 @@ namespace DiIiS_NA.REST
 	// game's update lock; what the client would send (skills, clicks, casts) goes through Game.Route like a packet.
 	public static class PilotActions
 	{
-		public const string Verbs = "state actors tp spawn attr skill interact cast events";
+		public const string Verbs = "state actors tp spawn attr skill interact waypoint cast events";
 		const int TickTimeoutMs = 5000;
 		const float InteractRange = 15f;
 		static readonly ConcurrentDictionary<int, CastJob> Jobs = new();
@@ -55,6 +56,7 @@ namespace DiIiS_NA.REST
 					"attr" => Attr(player, game, q),
 					"skill" => Skill(player, game, q),
 					"interact" => Interact(player, game, q),
+					"waypoint" => Waypoint(player, game, q),
 					"cast" => Cast(player, game, q),
 					_ => throw new Failure($"unknown verb '{verb}'", "verbs: " + Verbs),
 				});
@@ -501,6 +503,53 @@ namespace DiIiS_NA.REST
 				}
 				return result;
 			});
+		}
+
+		// ---------------------------------------------------------------- waypoints
+
+		// Waypoint travel as the waypoint window sends it (TryWaypointMessage); the Adventure Mode map's teleport (477)
+		// carries the same index to the same Player.TeleportToWaypoint.
+		static Dictionary<string, object> Waypoint(Player player, Game game, IReadOnlyDictionary<string, string> q)
+		{
+			var to = Get(q, "to");
+			return OnTick(game, () =>
+			{
+				var rows = game.MapWaypoints().Select((w, i) => new Dictionary<string, object>
+				{
+					["index"] = i, ["world"] = ((WorldSno)w.SNOWorld).ToString(), ["la"] = w.SNOLevelArea,
+				}).ToList();
+				if (to == null) return Ok(new() { ["act"] = game.CurrentAct, ["waypoints"] = rows });
+				var index = WaypointIndex(rows, to);
+				Busy(player);
+				var from = player.World;
+				game.Route(player.InGameClient, WaypointTrip(index));
+				var result = Ok(new(rows[index]));
+				if ((string)rows[index]["world"] != from.SNO.ToString())
+				{
+					result["pending"] = true;
+					result["hint"] = "the hero is on the way: events kind=world,loaded wait=10";
+				}
+				return result;
+			});
+		}
+
+		// to= is a map index, a level area SNO or a world name (the first of its waypoints).
+		public static int WaypointIndex(IReadOnlyList<Dictionary<string, object>> rows, string to)
+		{
+			for (var i = 0; i < rows.Count; i++)
+				if (rows[i]["la"].ToString() == to) return i;
+			if (int.TryParse(to, out var n) && n >= 0 && n < rows.Count) return n;
+			for (var i = 0; i < rows.Count; i++)
+				if (string.Equals((string)rows[i]["world"], to, StringComparison.OrdinalIgnoreCase)) return i;
+			throw new Failure($"no waypoint '{to}' on this game's map", rows.Count == 0 ? "this game's map has no waypoints"
+				: Suggest(rows.Select(r => (string)r["world"]).Distinct(), to) + "; waypoint with no to= lists them");
+		}
+
+		public static TryWaypointMessage WaypointTrip(int index)
+		{
+			var m = GameMessage.Allocate<TryWaypointMessage>(Opcodes.TryWaypointMessage);
+			(m.ActorDyID, m.nWaypoint) = (0, index);
+			return m;
 		}
 
 		// ---------------------------------------------------------------- casts

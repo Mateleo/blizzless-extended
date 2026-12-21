@@ -105,6 +105,22 @@ static class PilotApiChecks
             portal.Position = new Vector3D(50, 0, 0);
             if (!Why().Contains("tp actor=42")) throw new Exception(Why());
         });
+        check("pilot API: waypoint finds the map index by level area, index or world name; the trip reaches the player", () =>
+        {
+            var rows = new List<Dictionary<string, object>>
+            {
+                new() { ["index"] = 0, ["world"] = "x1_tristram_adventure_mode_hub", ["la"] = 332339 },
+                new() { ["index"] = 1, ["world"] = "trout_town", ["la"] = 19952 },
+                new() { ["index"] = 2, ["world"] = "trout_town", ["la"] = 19953 },
+            };
+            int At(string to) => PilotActions.WaypointIndex(rows, to);
+            if (At("19953") != 2 || At("1") != 1 || At("TROUT_TOWN") != 1 || At("x1_tristram_adventure_mode_hub") != 0)
+                throw new Exception($"{At("19953")} {At("1")} {At("TROUT_TOWN")}");
+            try { At("trout"); throw new Exception("no failure"); }
+            catch (PilotActions.Failure f) when (f.Hint.Contains("trout_town")) { }
+            var trip = PilotActions.WaypointTrip(2);
+            if (trip.Consumer != Consumers.Player || trip.nWaypoint != 2) throw new Exception($"trip routes to {trip.Consumer}, waypoint {trip.nWaypoint}");
+        });
         check("fixed attributes: adding one twice replaces it, and it survives a reset like a loading screen's", () =>
         {
             var (_, player) = TargetingChecks.Fixture();
