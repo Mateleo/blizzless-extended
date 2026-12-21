@@ -747,6 +747,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			return false;
 		}
 
+		public bool HasReachedStep(int questSno, int step) => RangeStarted(questSno, step);
+
 		private bool RangeStarted(int questSno, int step)
 		{
 			if (questSno == -1) return true;

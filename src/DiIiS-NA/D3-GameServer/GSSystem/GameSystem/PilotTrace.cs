@@ -110,6 +110,19 @@ public static class PilotTrace
         Add(player, "interact", new() { ["actor"] = actor.GlobalID, ["sno"] = actor.SNO.ToString(), ["type"] = actor.GetType().Name });
     }
 
+    public static void OnConversation(Player player, int sno, Actor speaker, string type, string source)
+    {
+        if (!Enabled || player == null) return;
+        Add(player, "conv", new()
+        {
+            ["sno"] = sno,
+            ["speaker"] = speaker?.GlobalID,
+            ["speaker_sno"] = speaker?.SNO.ToString(),
+            ["type"] = type,
+            ["source"] = source,
+        });
+    }
+
     public static void OnWorld(Actor actor, MapSystem.World from, MapSystem.World to)
     {
         if (!Enabled || actor is not Player p) return;
@@ -120,12 +133,6 @@ public static class PilotTrace
     public static void OnLoaded(Player p)
     {
         if (Enabled && p.World != null) Add(p, "loaded", new() { ["world"] = p.World.SNO.ToString() });
-    }
-
-    public static void OnConversation(Player p, int snoConversation, string type, string source)
-    {
-        if (!Enabled || p == null) return;
-        Add(p, "conv", new() { ["sno"] = snoConversation, ["type"] = type, ["source"] = source });
     }
 
     public static string PowerName(int power) => PowerLoader.NameOf(power);

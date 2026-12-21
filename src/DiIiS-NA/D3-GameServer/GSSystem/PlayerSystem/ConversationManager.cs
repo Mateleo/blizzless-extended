@@ -56,6 +56,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private ConversationManager manager;
 		private readonly ActorSystem.Actor speakerOverride;
 		private readonly bool requirePresentSpeakers;
+		private readonly string source;
 		private int currentUniqueLineID;
 		private int startTick = 0;
 		private ConversationTreeNode currentLineNode = null;
@@ -91,7 +92,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				case Speaker.Player:
 					return player;
 				case Speaker.PrimaryNPC:
-					if (speakerOverride != null && speakerOverride.World == player.World && speakerOverride.SNO == (ActorSno)asset.SNOPrimaryNpc)
+					if (speakerOverride != null && speakerOverride.World == player.World &&
+						(speakerOverride.SNO == (ActorSno)asset.SNOPrimaryNpc ||
+						 speakerOverride is ActorSystem.InteractiveNPC npc && npc.OffersConversation(SNOId)))
 						return speakerOverride;
 					return GetActorBySNO((ActorSno)asset.SNOPrimaryNpc)
 						?? (requirePresentSpeakers && speakerOverride != null && speakerOverride.World == player.World ? speakerOverride : null);
@@ -151,10 +154,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
-		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null, bool requirePresentSpeakers = false)
+		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null, bool requirePresentSpeakers = false, string source = "script")
 		{
 			this.speakerOverride = speakerOverride;
 			this.requirePresentSpeakers = requirePresentSpeakers;
+			this.source = source;
 			SNOId = snoConversation;
 			this.player = player;
 			this.manager = manager;
@@ -529,6 +533,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			startTick = player.World.Game.TickCounter;
 			endTick = startTick + duration;
 
+			GameSystem.PilotTrace.OnConversation(player, SNOId, speaker, asset.ConversationType.ToString(), source);
+
 			player.InGameClient.SendMessage(new PlayConvLineMessage()
 			{
 				ActorID = speaker.DynamicID(player),
@@ -679,12 +685,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 #if DEBUG
 				Logger.Warn("Conversation started: {0}", snoConversation);
 #endif
-				Conversation newConversation = new Conversation(snoConversation, player, this, speakerOverride, requirePresentSpeakers);
+				Conversation newConversation = new Conversation(snoConversation, player, this, speakerOverride, requirePresentSpeakers, source);
 				newConversation.ConversationEnded += new EventHandler(ConversationEnded);
 				if (!openConversations.TryAdd(snoConversation, newConversation))
 					return false;
 
-				GameSystem.PilotTrace.OnConversation(player, snoConversation, asset.ConversationType.ToString(), source);
 				newConversation.Start();
 
 				#region Conversation start events
