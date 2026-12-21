@@ -410,6 +410,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_newtristram_gate_town_nw, false);
                     Game.GetWorld(WorldSno.trdun_cain_intro).UnlockNpcs(CainFight);
+                    RescuedCain(Game.GetWorld(WorldSno.trdun_cain_intro))?.SetScriptVisibility(null);
                     ListenConversation(17667, new Advance());
                 }
             });
