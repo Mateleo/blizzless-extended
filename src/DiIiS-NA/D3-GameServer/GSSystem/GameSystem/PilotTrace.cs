@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -23,13 +24,21 @@ public static class PilotTrace
     static readonly Queue<Event> Events = new();
     static readonly Stopwatch Clock = Stopwatch.StartNew();
     static long _seq;
-    static bool? _enabled;
+    static int _enabled = -1;   // -1: not read from the config yet
 
     public static bool Enabled
     {
-        get => _enabled ??= RestConfig.Instance.PilotDebug;
-        set => _enabled = value;
+        get
+        {
+            var v = Volatile.Read(ref _enabled);
+            if (v < 0) Volatile.Write(ref _enabled, v = RestConfig.Instance.PilotDebug ? 1 : 0);
+            return v == 1;
+        }
+        set => Volatile.Write(ref _enabled, value ? 1 : 0);
     }
+
+    // JSON has no NaN or infinity.
+    static double Round(double v, int digits) => double.IsFinite(v) ? Math.Round(v, digits) : 0;
 
     public static long Now => Clock.ElapsedMilliseconds;
     public static long Last { get { lock (Gate) return _seq; } }
@@ -74,20 +83,20 @@ public static class PilotTrace
         Add(hero, "hit", new()
         {
             ["dir"] = Owner(attacker) != null ? "out" : "in", ["power"] = power, ["name"] = PowerName(power),
-            ["target"] = target.GlobalID, ["target_sno"] = target.SNO.ToString(), ["dmg"] = Math.Round(damage, 1), ["outcome"] = outcome,
+            ["target"] = target.GlobalID, ["target_sno"] = target.SNO.ToString(), ["dmg"] = Round(damage, 1), ["outcome"] = outcome,
         });
     }
 
     public static void OnResource(Player player, int resource, float from, float to)
     {
         if (!Enabled) return;
-        Add(player, "res", new() { ["res"] = ((Resource)resource).ToString(), ["from"] = Math.Round(from, 2), ["to"] = Math.Round(to, 2), ["delta"] = Math.Round(to - from, 2) });
+        Add(player, "res", new() { ["res"] = ((Resource)resource).ToString(), ["from"] = Round(from, 2), ["to"] = Round(to, 2), ["delta"] = Round(to - from, 2) });
     }
 
     public static void OnMove(Actor actor, Vector3D to, int animation)
     {
         if (!Enabled || actor is not Player p || to == null) return;
-        Add(p, "move", new() { ["anim"] = animation, ["dist"] = Math.Round(PowerMath.Distance2D(p.Position, to), 2), ["x"] = Math.Round(to.X, 1), ["y"] = Math.Round(to.Y, 1) });
+        Add(p, "move", new() { ["anim"] = animation, ["dist"] = Round(PowerMath.Distance2D(p.Position, to), 2), ["x"] = Round(to.X, 1), ["y"] = Round(to.Y, 1) });
     }
 
     public static void OnInteract(Player player, Actor actor)
@@ -99,7 +108,7 @@ public static class PilotTrace
     public static void OnWorld(Actor actor, MapSystem.World from, MapSystem.World to)
     {
         if (!Enabled || actor is not Player p) return;
-        Add(p, "world", new() { ["from"] = from?.SNO.ToString(), ["to"] = to?.SNO.ToString(), ["x"] = Math.Round(p.Position.X, 1), ["y"] = Math.Round(p.Position.Y, 1) });
+        Add(p, "world", new() { ["from"] = from?.SNO.ToString(), ["to"] = to?.SNO.ToString(), ["x"] = Round(p.Position.X, 1), ["y"] = Round(p.Position.Y, 1) });
     }
 
     // The client finished loading the hero's world: it can act again.

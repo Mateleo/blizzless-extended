@@ -114,6 +114,29 @@ static class PilotApiChecks
             player.Attributes.BroadcastChangedIfRevealed();
             if (!player.Attributes[GameAttributes.Invulnerable]) throw new Exception("the fixed value was not re-applied");
         });
+        check("pilot API: invulnerable=1 sent twice keeps the hero invulnerable", () =>
+        {
+            var (_, player) = TargetingChecks.Fixture();
+            PilotActions.SetInvulnerable(player, true);
+            PilotActions.SetInvulnerable(player, true);
+            player.Attributes[GameAttributes.Invulnerable] = false;
+            player.Attributes.BroadcastChangedIfRevealed();
+            if (!player.Attributes[GameAttributes.Invulnerable]) throw new Exception("the second call turned it off");
+            PilotActions.SetInvulnerable(player, false);
+            if (player.Attributes[GameAttributes.Invulnerable]) throw new Exception("off did not turn it off");
+        });
+        check("pilot API: a level up the server cannot do is refused, not looped on under the game lock", () =>
+        {
+            var (_, player) = TargetingChecks.Fixture();
+            string Refusal(int level)
+            {
+                try { PilotActions.LevelUp(player, level); return "accepted"; }
+                catch (PilotActions.Failure f) { return f.Message; }
+            }
+            if (!Refusal(71).Contains("above 70")) throw new Exception(Refusal(71));
+            player.Dead = true;
+            if (!Refusal(70).Contains("dead")) throw new Exception(Refusal(70));
+        });
         check("pilot API: powers resolve by name, and an unknown name gets suggestions", () =>
         {
             if (PilotActions.PowerArg("EvasiveFire") != 377450 || PilotActions.PowerArg("evasivefire") != 377450 || PilotActions.PowerArg("377450") != 377450)

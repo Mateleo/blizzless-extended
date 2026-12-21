@@ -143,11 +143,11 @@ cleanup() {
       git -C "$repo_root" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
     fi
     rm -rf "$tmp"
-    git -C "$repo_root" worktree prune
+    git -C "$repo_root" worktree prune || true
   else
     echo ""
     echo "Kept review worktree at: $wt"
-    echo "Cleanup when done: git -C \"$repo_root\" worktree remove --force \"$wt\" && rm -rf \"$tmp\""
+    echo "Cleanup when done: git -C \"$wt\" submodule deinit --all --force && git -C \"$repo_root\" worktree remove --force \"$wt\" && rm -rf \"$tmp\""
   fi
 }
 trap cleanup EXIT

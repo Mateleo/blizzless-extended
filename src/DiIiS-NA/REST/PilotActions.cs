@@ -49,7 +49,7 @@ namespace DiIiS_NA.REST
 				var (player, game) = Hero(q);
 				return Json(verb switch
 				{
-					"actors" => Actors(player, q),
+					"actors" => OnTick(game, () => Actors(player, q)),
 					"tp" => Teleport(player, game, q),
 					"spawn" => Spawn(player, game, q),
 					"attr" => Attr(player, game, q),
@@ -242,7 +242,7 @@ namespace DiIiS_NA.REST
 				var from = player.World;
 				game.RunWithWorld(sno, world =>
 				{
-					if (world == null) return;
+					if (world == null || !game.Players.Values.Contains(player)) return;
 					var start = world.StartingPoints.FirstOrDefault()?.Position ?? player.Position;
 					var spot = x != null && y != null ? world.NearestWalkable(x.Value, y.Value, 0f, 40f) ?? new Vector3D(x.Value, y.Value, start.Z) : start;
 					player.ArriveAt(world, spot);
@@ -376,28 +376,50 @@ namespace DiIiS_NA.REST
 				if (level > 0)
 				{
 					if (target is not Player hero) throw new Failure("level applies to heroes", "drop actor= to level the hero");
-					if (level < hero.Level) throw new Failure($"{hero.Toon.Name} is level {hero.Level} already", "levels only go up; pick another hero for a lower level");
-					while (hero.Level < level && hero.ExperienceNext > 0) hero.UpdateExp(hero.ExperienceNext);
-					hero.Toon.GameAccount.NotifyUpdate();
+					LevelUp(hero, level);
 				}
 				foreach (var (spec, value) in sets) WriteAttr(target, spec.Attr, spec.Key, value);
 				foreach (var (res, value) in resources)
 					target.Attributes[GameAttributes.Resource_Cur, res] = value is "max" or "full"
 						? target.Attributes[GameAttributes.Resource_Max_Total, res]
 						: float.Parse(value, CultureInfo.InvariantCulture);
-				// Fixed, like !invulnerable: loading screens and resurrection reset the plain attribute.
-				if (invulnerable is "1" or "true" && !target.Attributes.FixedMap.Contains(FixedAttribute.Invulnerable))
-					target.Attributes.FixedMap.Add(FixedAttribute.Invulnerable, a => a[GameAttributes.Invulnerable] = true);
-				else if (invulnerable != null)
-				{
-					target.Attributes.FixedMap.Remove(FixedAttribute.Invulnerable);
-					target.Attributes[GameAttributes.Invulnerable] = false;
-				}
+				if (invulnerable != null) SetInvulnerable(target, invulnerable is "1" or "true");
 				target.Attributes.BroadcastChangedIfRevealed();
 				var result = Ok(target is Player p ? HeroSnapshot(p) : Describe(target, player));
 				if (gets.Count > 0) result["get"] = gets.ToDictionary(g => g.s, g => ReadAttr(target, g.Item2.Attr, g.Item2.Key));
 				return result;
 			});
+		}
+
+		// Runs under the game lock: every way out of the loop must be certain (UpdateExp ignores a dead hero).
+		public static void LevelUp(Player hero, int level)
+		{
+			if (level > Program.MAX_LEVEL) throw new Failure($"level {level} is above {Program.MAX_LEVEL}", $"level={Program.MAX_LEVEL}");
+			if (hero.Dead) throw new Failure("the hero is dead and gains no experience", "add revive=1");
+			if (level < hero.Level) throw new Failure($"{hero.Toon.Name} is level {hero.Level} already", "levels only go up; pick another hero for a lower level");
+			while (hero.Level < level)
+			{
+				var was = hero.Level;
+				hero.UpdateExp(Math.Max(1, hero.ExperienceNext));
+				if (hero.Level == was) throw new Failure($"the server stopped the level up at {was}", "see the server log");
+			}
+			hero.Toon.GameAccount.NotifyUpdate();
+		}
+
+		// Fixed, like !invulnerable: loading screens and resurrection reset the plain attribute.
+		public static void SetInvulnerable(Actor actor, bool on)
+		{
+			if (on)
+			{
+				if (!actor.Attributes.FixedMap.Contains(FixedAttribute.Invulnerable))
+					actor.Attributes.FixedMap.Add(FixedAttribute.Invulnerable, a => a[GameAttributes.Invulnerable] = true);
+			}
+			else
+			{
+				actor.Attributes.FixedMap.Remove(FixedAttribute.Invulnerable);
+				actor.Attributes[GameAttributes.Invulnerable] = false;
+			}
+			actor.Attributes.BroadcastChangedIfRevealed();
 		}
 
 		// ---------------------------------------------------------------- client messages
@@ -489,8 +511,8 @@ namespace DiIiS_NA.REST
 			public int Power;
 			public uint? Target;
 			public Vector3D At;
-			public int Sent;
-			public string Ended;
+			public volatile int Sent;
+			public volatile string Ended;
 		}
 
 		static Dictionary<string, object> Cast(Player player, Game game, IReadOnlyDictionary<string, string> q)
@@ -501,37 +523,41 @@ namespace DiIiS_NA.REST
 				foreach (var j in stopped) j.Ended ??= "stopped";
 				return Ok(new() { ["stopped"] = stopped.Select(j => j.Id).ToList() });
 			}
-			int power;
-			if (Get(q, "slot") is { } s)
-			{
-				var slot = (int)Num(q, "slot", 0);
-				if (slot < 0 || slot >= player.SkillSet.ActiveSkills.Length) throw new Failure("slot must be 0..5", "or give power=<name>");
-				power = player.SkillSet.ActiveSkills[slot].snoSkill;
-				if (power < 0) throw new Failure($"slot {s} is empty", "assign one first: skill slot=0 power=<name>");
-			}
-			else power = PowerArg(Get(q, "power") ?? throw new Failure("missing slot= or power=", "e.g. cast slot=0 actor=<id> secs=5 rate=10"));
 			var secs = Math.Clamp(Num(q, "secs", 3f), 0.1f, 30f);
 			var rate = Math.Clamp(Num(q, "rate", 10f), 1f, 60f);
-			OnTick(game, () => { Busy(player); return 0; });
-			var job = new CastJob { Id = Interlocked.Increment(ref _jobIds), Player = player, Power = power };
-			if (Get(q, "actor") != null)
+			var named = Get(q, "slot") == null ? PowerArg(Get(q, "power") ?? throw new Failure("missing slot= or power=", "e.g. cast slot=0 actor=<id> secs=5 rate=10")) : -1;
+			var (job, world) = OnTick(game, () =>
 			{
-				var a = ActorArg(player, q);
-				if (WhyNotClickable(player, a, 200f) is { } why) throw new Failure($"cannot target {a.SNO} {a.GlobalID}: {why}", "spawn a target or tp closer");
-				job.Target = a.GlobalID;
-			}
-			else job.At = new Vector3D(Num(q, "x", player.Position.X), Num(q, "y", player.Position.Y), player.Position.Z);
+				Busy(player);
+				var power = named;
+				if (Get(q, "slot") is { } s)
+				{
+					var slot = (int)Num(q, "slot", 0);
+					if (slot < 0 || slot >= player.SkillSet.ActiveSkills.Length) throw new Failure("slot must be 0..5", "or give power=<name>");
+					power = player.SkillSet.ActiveSkills[slot].snoSkill;
+					if (power < 0) throw new Failure($"slot {s} is empty", "assign one first: skill slot=0 power=<name>");
+				}
+				var j = new CastJob { Id = Interlocked.Increment(ref _jobIds), Player = player, Power = power };
+				if (Get(q, "actor") != null)
+				{
+					var a = ActorArg(player, q);
+					if (WhyNotClickable(player, a, 200f) is { } why) throw new Failure($"cannot target {a.SNO} {a.GlobalID}: {why}", "spawn a target or tp closer");
+					j.Target = a.GlobalID;
+				}
+				else j.At = new Vector3D(Num(q, "x", player.Position.X), Num(q, "y", player.Position.Y), player.Position.Z);
+				return (j, player.World);
+			});
+			var power = job.Power;
 			Jobs[job.Id] = job;
-			_ = Task.Run(() => RunCast(job, game, secs, rate));
+			_ = Task.Run(() => RunCast(job, game, world, secs, rate));
 			return Ok(new() { ["job"] = job.Id, ["power"] = power, ["name"] = PowerLoader.NameOf(power), ["secs"] = R(secs), ["rate"] = R(rate),
 				["since"] = PilotTrace.Last, ["hint"] = "the job ends with a 'job' event: events kind=job wait=10" });
 		}
 
-		static async Task RunCast(CastJob job, Game game, float secs, float rate)
+		static async Task RunCast(CastJob job, Game game, World world, float secs, float rate)
 		{
 			var clock = Stopwatch.StartNew();
 			var period = TimeSpan.FromMilliseconds(1000f / rate);
-			var world = job.Player.World;
 			while (job.Ended == null && clock.Elapsed.TotalSeconds < secs)
 			{
 				game.EnqueueTickAction(() =>
