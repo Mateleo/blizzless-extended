@@ -419,9 +419,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region Movement/Translation
 
-		public void TranslateFacing(Vector3D target, bool immediately = false)
+		public float FacingAngle => 2f * (float)Math.Atan2(RotationAxis.Z, RotationW);
+
+		public void TranslateFacing(Vector3D target, bool immediately = false) =>
+			TranslateFacing(Movement.MovementHelpers.GetFacingAngle(this, target), immediately);
+
+		public void TranslateFacing(float facingAngle, bool immediately = false)
 		{
-			float facingAngle = Movement.MovementHelpers.GetFacingAngle(this, target);
 			SetFacingRotation(facingAngle);
 
 			if (World == null) return;

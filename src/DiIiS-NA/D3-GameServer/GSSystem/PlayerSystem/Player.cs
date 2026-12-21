@@ -2629,7 +2629,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (!powerHandled)
         {
             var actor = World.GetActorByGlobalId(message.TargetID);
-            if (actor == null) return;
+            if (actor == null || actor is InteractiveNPC && World.EncounterLocks.IsLocked((int)actor.SNO)) return;
 
 #if DEBUG
             Logger.Warn("OnTargetedActor ID: {0}, Name: {1}, NumInWorld: {2}", actor.SNO, actor.Name,
