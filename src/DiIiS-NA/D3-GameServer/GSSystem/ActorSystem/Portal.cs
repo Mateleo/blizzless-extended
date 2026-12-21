@@ -1210,11 +1210,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				if (Destination.DestLevelAreaSNO == 81178) return false;
 				if (Destination.DestLevelAreaSNO == 210451 && !(World.Game.CurrentQuest == 121792 || World.Game.CurrentQuest == 57339)) return false;
 				if (Destination.DestLevelAreaSNO == 19789 && World.SNO == WorldSno.a1trdun_level07) return false;
-				if (Destination.WorldSNO == (int)WorldSno.x1_tristram_adventure_mode_hub && Destination.StartingPointActorTag == 483 && World.SNO == WorldSno.trout_town)
-				{
-					Destination.WorldSNO = (int)WorldSno.trout_town;
-					Destination.StartingPointActorTag = 338;
-				}
 			}
 
 			if (World.SNO == WorldSno.a3dun_crater_st_level04)
@@ -1467,6 +1462,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				startingPoint = GetSmartStartingPoint(world);
 			if (startingPoint == null && landing == null && destination.StartingPointActorTag == -1)
 				startingPoint = world.Actors.Values.OfType<StartingPoint>().OrderBy(sp => sp.SNO != ActorSno._start_location_0).FirstOrDefault();
+			// trOut_Tristram_E09_S15 places tag 485 at y=0, which is on the scene seam of the hub with no tile to its north;
+			// step inside the open Northwest Gate so the hero can walk immediately.
+			if (landing == null && world.SNO == WorldSno.x1_tristram_adventure_mode_hub && startingPoint?.TargetId == 485 && startingPoint.Position.Y <= 1f)
+				landing = new Vector3D(startingPoint.Position.X, startingPoint.Position.Y + 20f, startingPoint.Position.Z);
 			if (landing != null)
 			{
 				if (world == sourceWorld) player.Teleport(landing);

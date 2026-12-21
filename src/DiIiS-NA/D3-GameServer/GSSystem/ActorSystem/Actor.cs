@@ -676,7 +676,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			bool hasQuestRange = _questRange != null;
 			bool inRange = hasQuestRange && World != null && World.Game.QuestManager.IsInQuestRange(_questRange);
 			bool advPersistent = hasQuestRange && World != null && World.Game.CurrentAct == 3000 && !(this is Monster) &&
-				_questRange.Enitys.Any(e => e != null && (e.End.SNOQuest == -1 || e.End.StepID < 0));
+				World.Game.QuestManager.IsOpenInAdventureMode(_questRange);
 			Visible = GameServer.GSSystem.StateMachines.QuestVisibilityEvaluator.IsVisible(
 				World != null, Hidden, _scriptVisibility, hasQuestRange, inRange, advPersistent);
 
