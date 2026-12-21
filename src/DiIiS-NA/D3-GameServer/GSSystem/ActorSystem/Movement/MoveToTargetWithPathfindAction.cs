@@ -56,7 +56,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			float contact = Owner.ActorData.Cylinder.Ax2 + Target.ActorData.Cylinder.Ax2;
 			float travel = Math.Max(0f, MovementHelpers.GetDistance(Owner.Position, Target.Position) - Math.Min(contact, AttackRadius * 0.5f));
 			Vector3D destPoint = PowerMath.TranslateDirection2D(Owner.Position, Target.Position, Owner.Position, Math.Min(travel, Owner.WalkSpeed * 30));
-			var points = RankSteps(PowerMath.GenerateSpreadPositions(Owner.Position, destPoint, 30f, 6), destPoint, Neighbours(MovementHelpers.GetDistance(Owner.Position, destPoint)));
+			var points = RankSteps(PowerMath.GenerateSpreadPositions(Owner.Position, destPoint, 30f, 6), Owner.Position, Target.Position, destPoint, Neighbours(MovementHelpers.GetDistance(Owner.Position, destPoint)));
 			foreach (var point in points)
 			{
 				bool point_accessible = true;
@@ -128,18 +128,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 
 		}
 
-		// Where the monsters around stand or are about to stand, and how far to keep from them.
+		// Where the monsters around stand or are about to stand, and how far to keep from them. A big one doesn't make way for small ones.
 		private List<(Vector3D Place, float Spacing)> Neighbours(float step)
 		{
 			if (Owner is not Monster) return new();
-			return Owner.GetObjectsInRange<Monster>(step + NeighbourRange).Where(other => other != Owner && !other.Dead && other.Visible)
+			return Owner.GetObjectsInRange<Monster>(step + NeighbourRange).Where(other => other != Owner && !other.Dead && other.Visible && other.ActorData.Cylinder.Ax2 >= Owner.ActorData.Cylinder.Ax2 * 0.5f)
 				.Select(other => ((other.Brain?.CurrentAction as MoveToTargetWithPathfindAction)?._step?.End ?? other.Position,
 					Owner.ActorData.Cylinder.Ax2 + other.ActorData.Cylinder.Ax2)).ToList();
 		}
 
 		// The step closest to the goal that doesn't end inside another monster; in a crowd, the one that overlaps least.
-		public static List<Vector3D> RankSteps(IEnumerable<Vector3D> steps, Vector3D goal, IReadOnlyCollection<(Vector3D Place, float Spacing)> neighbours) =>
-			steps.OrderBy(step => neighbours.Select(other => MathF.Round(other.Spacing - PowerMath.Distance2D(other.Place, step))).Append(0f).Max())
+		// Overlaps are rounded, so that brushing past someone isn't worth a detour. Steps away from the target come last:
+		// they are only for walking around walls.
+		public static List<Vector3D> RankSteps(IEnumerable<Vector3D> steps, Vector3D from, Vector3D target, Vector3D goal, IReadOnlyCollection<(Vector3D Place, float Spacing)> neighbours) =>
+			steps.OrderBy(step => PowerMath.Distance2D(step, target) >= PowerMath.Distance2D(from, target))
+				.ThenBy(step => neighbours.Select(other => MathF.Round(other.Spacing - PowerMath.Distance2D(other.Place, step))).Append(0f).Max())
 				.ThenBy(step => MovementHelpers.GetDistance(step, goal)).ToList();
 
 		public override void Update(int tickCounter)
