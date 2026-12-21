@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
@@ -25,14 +26,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			if (Game.CurrentQuest != FallenStar || Game.CurrentStep != -1) return;
 			var town = Game.GetWorld(WorldSno.trout_town);
 			town.LockNpcs(GateFight, ActorSno._captainrumfoord);
-			var spawners = town.GetActorsBySNO(ActorSno._spawner_zombieskinny_a_immediate)
-				.Where(s => s.Tags.ContainsKey(MarkerKeys.QuestRange) && s.Tags[MarkerKeys.QuestRange].Id == GateAttackAmbientZombies).ToList();
-			var left = spawners.Count;
+			var attackers = GateSpawners(town).Select(spawner => town.SpawnMonster(ActorSno._zombieskinny_a, spawner.Position)).OfType<Living>().ToList();
+			var left = attackers.Count;
 			if (left == 0) RumfordHasTimeToTalk(town);
-			foreach (var spawner in spawners)
-				if (town.SpawnMonster(ActorSno._zombieskinny_a, spawner.Position) is Living risen)
-					risen.OnKilled = () => { if (--left == 0) RumfordHasTimeToTalk(town); };
+			foreach (var risen in attackers) risen.OnKilled = () => { if (--left == 0) RumfordHasTimeToTalk(town); };
 		}
+
+		static IEnumerable<Actor> GateSpawners(World town) => town.GetActorsBySNO(ActorSno._spawner_zombieskinny_a_immediate)
+			.Where(s => s.Tags.ContainsKey(MarkerKeys.QuestRange) && s.Tags[MarkerKeys.QuestRange].Id == GateAttackAmbientZombies);
 
 		void RumfordHasTimeToTalk(World town)
 		{
@@ -45,6 +46,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		void GuardsReturnToTheGate()
 		{
 			var town = Game.GetWorld(WorldSno.trout_town);
+			// The posts are relative to the gate's scene, which a guard may have left while fighting.
+			if (GateSpawners(town).FirstOrDefault()?.CurrentScene is not { } gate) return;
 			TakePost(ActorSno._captainrumfoord, RumfordPost);
 			TakePost(ActorSno._tristramguard_c_gateattack, RightGuardPost);
 			TakePost(ActorSno._tristramguard_c, LeftGuardPost);
@@ -52,8 +55,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			void TakePost(ActorSno sno, Vector3D post)
 			{
 				var guard = town.GetActorsBySNO(sno).FirstOrDefault(a => a.Visible);
-				if (guard is not Living { Brain: AggressiveNPCBrain brain } || guard.CurrentScene is not { } scene) return;
-				brain.TakePost(scene.Position + post, scene.Position + post + (RumfordFaces - RumfordPost));
+				if (guard is not Living { Brain: AggressiveNPCBrain brain } ) return;
+				brain.TakePost(gate.Position + post, gate.Position + post + (RumfordFaces - RumfordPost));
 			}
 		}
 	}

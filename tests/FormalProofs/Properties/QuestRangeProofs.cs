@@ -85,6 +85,15 @@ public static class QuestRangeProofs
                 throw new InvalidOperationException("Unbounded (-1,-1)->(-1,-1) QuestRange must be active");
         }, iter: 150);
 
+        // Act I ranges in Act II: 144594 ends inside a quest (117779#-3 to 73236#69); a range without an end stays open.
+        var actTwo = (Game)RuntimeHelpers.GetUninitializedObject(typeof(Game));
+        actTwo.CurrentAct = 100;
+        var quests = new QuestManager(actTwo);
+        if (quests.IsInQuestRange(BuildQuestRange(144594, 117779, -3, 73236, 69)))
+            throw new InvalidOperationException("A range that ended inside an Act I quest is active in Act II");
+        if (!quests.IsInQuestRange(BuildQuestRange(999999, 72095, -3, -1, -1)))
+            throw new InvalidOperationException("An open range that started in Act I is not active in Act II");
+
         Console.WriteLine("PASS CsCheck QuestRange & QuestVisibilityEvaluator (192 truth-table + 150 samples)");
     }
 }

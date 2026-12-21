@@ -802,7 +802,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					_ => HasCompletedStep(quest, step),
 				};
 
-			return step is -3 or -1 && Game.CurrentAct != 3000 && Game.ActOfCampaignQuest(questSno) is { } act && act < Game.CurrentAct;
+			return Game.CurrentAct != 3000 && Game.ActOfCampaignQuest(questSno) is { } act && act < Game.CurrentAct;
 		}
 
 		private static bool HasCompletedStep(QuestRegistry.Quest quest, int step) =>
