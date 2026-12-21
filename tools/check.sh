@@ -13,7 +13,7 @@ case "$mode" in
       [[ "$scenario" =~ ^[[:alnum:]_]+$ ]] || { echo "Expected a scenario name, got $scenario" >&2; exit 2; }
     done
     if (( ! ${#scenarios[@]} )); then
-      scenarios=(smoke party rejoin full logout combat inventory crafting vendor hardcore questresume rifts act1conv)
+      scenarios=(smoke party rejoin full logout combat inventory crafting vendor hardcore questresume rifts act1conv act1handoff)
     fi
     game=$(realpath "${2:-${D3_GAME_DIR:-../game}}")
     [[ -f "$game/.build.info" ]] || { echo "Missing game data in $game" >&2; exit 2; } ;;
@@ -22,10 +22,13 @@ esac
 trap 'echo "FAILED at line $LINENO: $BASH_COMMAND. Reproduce with tools/check.sh $mode" >&2' ERR
 
 echo "Linting shell and Python harnesses"
-shellcheck -S warning play.sh tools/*.sh tools/client-harness/{d3auto,d3c,d3follow,d3redeploy} tests/HeadlessPlay/*.sh
+shellcheck -S warning play.sh tools/*.sh tools/client-harness/{isolated-client,d3auto,d3c,d3follow,d3redeploy} tests/HeadlessPlay/*.sh
 python3 -m py_compile tools/client-harness/{*.py,d3pilot}
 python3 -m unittest discover -s tools/client-harness -v
 
+# Unix-domain sockets used by the meter must fit Linux sun_path.
+TMPDIR=${TMPDIR:-/tmp}
+if (( ${#TMPDIR} > 32 )); then export TMPDIR=/tmp; fi
 tmp=$(mktemp -d)
 container=
 cleanup() {
@@ -74,9 +77,16 @@ headless() {
     cat "$tmp/run.log" >&2
     return "$status"
   }
+  if [[ ${CHECK_TIMINGS:-0} == 1 ]]; then
+    grep -E "held the update lock|more than Game.UpdateFrequency" "$tmp/logs/headless.log" || true
+  fi
   grep -E 'scenario .* passed in |ALL PASSED' "$tmp/run.log" || cat "$tmp/run.log"
 }
 headless login
 if [[ "$mode" == play ]]; then
+  if [[ ${CHECK_TRACES:-0} == 1 ]]; then export DIIIS_TLA_TRACE="$tmp/traces"; fi
   headless --game "$game" "${scenarios[@]}"
+  if [[ ${CHECK_TRACES:-0} == 1 ]]; then
+    dotnet run --project tests/FormalProofs -c Release --no-build -- --replay-live "$tmp/traces"
+  fi
 fi
