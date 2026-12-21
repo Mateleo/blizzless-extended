@@ -752,7 +752,8 @@ namespace DiIiS_NA.LoginServer.Toons
 		// (#244). Resuming a game still starts at the exact saved step. The data lists the steps in the order they are played.
 		private static int MenuStep(int quest, int step)
 		{
-			var steps = ((Core.MPQ.FileFormats.Quest)MPQStorage.Data.Assets[SNOGroup.Quest][quest].Data).QuestSteps;
+			if (!MPQStorage.Data.Assets[SNOGroup.Quest].TryGetValue(quest, out var asset)) return -1;
+			var steps = ((Core.MPQ.FileFormats.Quest)asset.Data).QuestSteps;
 			var at = steps.FindIndex(s => s.ID == step);
 			return steps.Take(at + 1).LastOrDefault(s => s.IsCheckpoint)?.ID ?? -1;
 		}
