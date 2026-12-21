@@ -44,6 +44,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 
 		public void MarkAsRead(Player player) => _plays.AddOrUpdate(player.HeroKey, 1, (_, plays) => plays + 1);
 
+		// The row of a quest step that is over: grey, also for a hero who joined after it.
+		private bool IsFinishedQuestRow(InteractiveNPC npc) => FromList && npc.ImportantConversationSNO != ConversationSNO &&
+			Conversation?.ConversationType == DiIiS_NA.Core.MPQ.FileFormats.ConversationTypes.QuestEvent;
+
 		public NPCInteraction AsNPCInteraction(InteractiveNPC npc, Player player)
 		{
 			return new NPCInteraction()
@@ -51,7 +55,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 				Type = NPCInteractionType.Conversation,
 				ConversationSNO = ConversationSNO,
 				Field2 = -1,
-				State = IsReadBy(player) ? NPCInteractionState.Used : NPCInteractionState.New,
+				State = IsReadBy(player) || IsFinishedQuestRow(npc) ? NPCInteractionState.Used : NPCInteractionState.New,
 			};
 		}
 	}
