@@ -13,7 +13,7 @@ case "$mode" in
       [[ "$scenario" =~ ^[[:alnum:]_]+$ ]] || { echo "Expected a scenario name, got $scenario" >&2; exit 2; }
     done
     if (( ! ${#scenarios[@]} )); then
-      scenarios=(smoke party rejoin full logout combat inventory crafting vendor hardcore questresume rifts act1conv act1handoff)
+      scenarios=(smoke party rejoin full logout combat inventory crafting vendor hardcore questresume rifts act1conv act1handoff waypoints northgate portaldest westmgate)
     fi
     game=$(realpath "${2:-${D3_GAME_DIR:-../game}}")
     [[ -f "$game/.build.info" ]] || { echo "Missing game data in $game" >&2; exit 2; } ;;
