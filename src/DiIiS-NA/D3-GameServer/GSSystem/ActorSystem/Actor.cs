@@ -151,6 +151,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public int? MarkerSetIndex { get; private set; }
 
 		private int _snoTriggeredConversation = -1;
+		private int _snoTriggeredConversationList = -1;
+		private DiIiS_NA.Core.MPQ.FileFormats.QuestRange _questRange2;
+		private float _triggerDistance = -1f;
+		private float _triggerBoxX = -1f;
+		private float _triggerBoxY = -1f;
+		private float _triggerBoxZ = -1f;
+		private bool _isOneShotTrigger;
+		private bool _isBoxTrigger;
+		private bool _isTriggerGizmo;
+		private int _triggerCooldownTicks = 900;
+		private System.Collections.Concurrent.ConcurrentDictionary<ulong, bool> _triggeredHeroes;
+		private System.Collections.Concurrent.ConcurrentDictionary<ulong, bool> _heroesInTrigger;
+		private System.Collections.Concurrent.ConcurrentDictionary<ulong, int> _lastTriggerTickByHero;
 
 		protected Actor(World world, ActorSno sno, TagMap tags, bool isMarker = false)
 			: base(world, world.IsPvP ? World.NewActorPvPID : world.Game.NewActorGameId)
@@ -1116,6 +1129,91 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public virtual void OnPlayerApproaching(Player player)
 		{
+			if (_snoTriggeredConversation <= 0 && _snoTriggeredConversationList <= 0) return;
+			TryTriggerConversation(player);
+		}
+
+		private void TryTriggerConversation(Player player)
+		{
+			if (player?.World == null || World == null || Position == null || player.Position == null || Hidden) return;
+			if (Tags != null && Tags.ContainsKey(MarkerKeys.StoryModeOnly) && Tags[MarkerKeys.StoryModeOnly] == 1 &&
+			    World.Game.CurrentAct == 3000 && !World.IsPvP) return;
+			if (_questRange != null && !World.Game.QuestManager.IsInQuestRange(_questRange)) return;
+			if (_questRange2 != null && !World.Game.QuestManager.IsInQuestRange(_questRange2)) return;
+			if (!_isTriggerGizmo && !IsRevealedToPlayer(player)) return;
+
+			var heroKey = player.HeroKey;
+			if (!IsInTriggerVolume(player))
+			{
+				_heroesInTrigger?.TryRemove(heroKey, out _);
+				return;
+			}
+
+			var convSno = ResolveTriggeredConversationSno();
+			if (convSno <= 0) return;
+
+			if (_isOneShotTrigger)
+			{
+				_triggeredHeroes ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
+				if (_triggeredHeroes.ContainsKey(heroKey)) return;
+				if (!player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
+				_triggeredHeroes.TryAdd(heroKey, true);
+				return;
+			}
+
+			_heroesInTrigger ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
+			if (!_heroesInTrigger.TryAdd(heroKey, true)) return;
+
+			_lastTriggerTickByHero ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, int>();
+			var now = World.Game.TickCounter;
+			if (_lastTriggerTickByHero.TryGetValue(heroKey, out var lastTick) && now - lastTick < _triggerCooldownTicks)
+				return;
+
+			if (player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger"))
+				_lastTriggerTickByHero[heroKey] = now;
+			else
+				_heroesInTrigger.TryRemove(heroKey, out _);
+		}
+
+		private int ResolveTriggeredConversationSno()
+		{
+			if (_snoTriggeredConversation > 0) return _snoTriggeredConversation;
+			if (_snoTriggeredConversationList > 0 &&
+			    MPQStorage.Data.Assets[SNOGroup.ConversationList].TryGetValue(_snoTriggeredConversationList, out var asset) &&
+			    asset.Data is DiIiS_NA.Core.MPQ.FileFormats.ConversationList list &&
+			    list.ConversationListEntries != null)
+			{
+				foreach (var entry in list.ConversationListEntries)
+					if (entry.SNOConversation > 0 && MPQStorage.Data.Assets[SNOGroup.Conversation].ContainsKey(entry.SNOConversation))
+						return entry.SNOConversation;
+			}
+			return -1;
+		}
+
+		private bool IsInTriggerVolume(Player player)
+		{
+			float dx = player.Position.X - _position.X;
+			float dy = player.Position.Y - _position.Y;
+			float dz = player.Position.Z - _position.Z;
+
+			if (_isBoxTrigger)
+			{
+				float qz = RotationAxis?.Z ?? 0f;
+				float qw = RotationW;
+				float yaw = 2f * MathF.Atan2(qz, qw);
+				float c = MathF.Cos(-yaw);
+				float s = MathF.Sin(-yaw);
+				float lx = dx * c - dy * s;
+				float ly = dx * s + dy * c;
+				float def = Scale > 0f ? Scale : 10f;
+				float hx = _triggerBoxX > 0f ? _triggerBoxX : def;
+				float hy = _triggerBoxY > 0f ? _triggerBoxY : def;
+				float hz = _triggerBoxZ > 0f ? _triggerBoxZ : MathF.Max(def, 15f);
+				return MathF.Abs(lx) <= hx && MathF.Abs(ly) <= hy && MathF.Abs(dz) <= hz;
+			}
+
+			float r = _triggerDistance > 0f ? _triggerDistance : (_isTriggerGizmo ? (Scale > 0f ? Scale : 10f) : 15f);
+			return dx * dx + dy * dy <= r * r && MathF.Abs(dz) <= MathF.Max(r, 15f);
 		}
 
 		#endregion
@@ -1182,8 +1280,52 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Logger.Warn("Actor {0} - Conversation list {1} not found!", NameSNO, snoConversationList);
 			}
 
+			if (Tags.ContainsKey(MarkerKeys.QuestRange2))
+			{
+				int snoQuestRange2 = Tags[MarkerKeys.QuestRange2].Id;
+				if (MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(snoQuestRange2, out var qr2))
+					_questRange2 = qr2.Data as DiIiS_NA.Core.MPQ.FileFormats.QuestRange;
+			}
+
 			if (Tags.ContainsKey(MarkerKeys.TriggeredConversation))
-				_snoTriggeredConversation = Tags[MarkerKeys.TriggeredConversation].Id;
+			{
+				int snoConv = Tags[MarkerKeys.TriggeredConversation].Id;
+				if (MPQStorage.Data.Assets[SNOGroup.Conversation].ContainsKey(snoConv))
+					_snoTriggeredConversation = snoConv;
+			}
+
+			if (Tags.ContainsKey(MarkerKeys.TriggeredConversation1))
+			{
+				int snoConv1 = Tags[MarkerKeys.TriggeredConversation1].Id;
+				if (MPQStorage.Data.Assets[SNOGroup.Conversation].ContainsKey(snoConv1) && _snoTriggeredConversation <= 0)
+					_snoTriggeredConversation = snoConv1;
+				else if (MPQStorage.Data.Assets[SNOGroup.ConversationList].ContainsKey(snoConv1))
+					_snoTriggeredConversationList = snoConv1;
+			}
+
+			if (_snoTriggeredConversation > 0 || _snoTriggeredConversationList > 0)
+			{
+				var actorTags = ActorData.TagMap;
+				_isTriggerGizmo = actorTags.ContainsKey(ActorKeys.GizmoGroup) && actorTags[ActorKeys.GizmoGroup] == GizmoGroup.Trigger;
+				_isBoxTrigger = actorTags.ContainsKey(ActorKeys.TriggerShape) && actorTags[ActorKeys.TriggerShape] == 1;
+				_isOneShotTrigger = actorTags.ContainsKey(ActorKeys.TriggerOneShot) && actorTags[ActorKeys.TriggerOneShot] == 1;
+				if (!_isOneShotTrigger && _snoTriggeredConversation > 0 &&
+				    MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(_snoTriggeredConversation, out var convAsset) &&
+				    convAsset.Data is DiIiS_NA.Core.MPQ.FileFormats.Conversation conv &&
+				    (conv.Flags & 0x4000) != 0)
+					_isOneShotTrigger = true;
+				int cooldownSec = actorTags.ContainsKey(ActorKeys.TriggerCooldown) && actorTags[ActorKeys.TriggerCooldown] > 0
+					? actorTags[ActorKeys.TriggerCooldown] : 15;
+				_triggerCooldownTicks = cooldownSec * 60;
+				_triggerDistance = Tags.ContainsKey(MarkerKeys.TriggerDistance) && Tags[MarkerKeys.TriggerDistance] > 0
+					? Tags[MarkerKeys.TriggerDistance] : -1f;
+				_triggerBoxX = Tags.ContainsKey(MarkerKeys.TriggerBoxX) && Tags[MarkerKeys.TriggerBoxX] > 0
+					? Tags[MarkerKeys.TriggerBoxX] : -1f;
+				_triggerBoxY = Tags.ContainsKey(MarkerKeys.TriggerBoxY) && Tags[MarkerKeys.TriggerBoxY] > 0
+					? Tags[MarkerKeys.TriggerBoxY] : -1f;
+				_triggerBoxZ = Tags.ContainsKey(MarkerKeys.TriggerBoxZ) && Tags[MarkerKeys.TriggerBoxZ] > 0
+					? Tags[MarkerKeys.TriggerBoxZ] : -1f;
+			}
 		}
 
 		#endregion

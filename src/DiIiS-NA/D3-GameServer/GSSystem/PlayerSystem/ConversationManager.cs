@@ -6,6 +6,7 @@ using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
@@ -54,6 +55,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private Player player;
 		private ConversationManager manager;
 		private readonly ActorSystem.Actor speakerOverride;
+		private readonly bool requirePresentSpeakers;
+		private readonly string source;
 		private int currentUniqueLineID;
 		private int startTick = 0;
 		private ConversationTreeNode currentLineNode = null;
@@ -70,8 +73,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				return 1;
 			}
 
-			return node.CompressedDisplayTimes[(int)manager.ClientLanguage]
-				.Languages[player.Toon.VoiceClassId * 2 + (player.Toon.Gender == 0 ? 0 : 1)];
+			return System.Math.Max(1, node.CompressedDisplayTimes[(int)manager.ClientLanguage]
+				.Languages[player.Toon.VoiceClassId * 2 + (player.Toon.Gender == 0 ? 0 : 1)]);
 		}
 
 		private ActorSystem.Actor GetSpeaker(Speaker speaker)
@@ -93,10 +96,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						(speakerOverride.SNO == (ActorSno)asset.SNOPrimaryNpc ||
 						 speakerOverride is ActorSystem.InteractiveNPC npc && npc.OffersConversation(SNOId)))
 						return speakerOverride;
-					return GetActorBySNO((ActorSno)asset.SNOPrimaryNpc);
+					return GetActorBySNO((ActorSno)asset.SNOPrimaryNpc)
+						?? (requirePresentSpeakers && speakerOverride is not (null or ActorSystem.Gizmo) && speakerOverride.World == player.World ? speakerOverride : null);
 				case Speaker.EnchantressFollower:
+					return player.ActiveHireling is Enchantress en && en.World == player.World ? en : null;
 				case Speaker.ScoundrelFollower:
+					return player.ActiveHireling is Scoundrel sc && sc.World == player.World ? sc : null;
 				case Speaker.TemplarFollower:
+					return player.ActiveHireling is Templar tm && tm.World == player.World ? tm : null;
 				case Speaker.None:
 					return null;
 			}
@@ -130,6 +137,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 			else
 			{
+				if (requirePresentSpeakers) return null;
 				result = SearchFunc(sno);
 				if (result == null)
 				{
@@ -146,9 +154,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
-		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null)
+		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null, bool requirePresentSpeakers = false, string source = "script")
 		{
 			this.speakerOverride = speakerOverride;
+			this.requirePresentSpeakers = requirePresentSpeakers;
+			this.source = source;
 			SNOId = snoConversation;
 			this.player = player;
 			this.manager = manager;
@@ -478,27 +488,44 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		private void PlayLine(int lineIndex)
 		{
-			if (asset.RootTreeNodes[lineIndex].ConvNodeType == 6)
+			while (lineIndex < asset.RootTreeNodes.Count)
 			{
-				currentLineNode = null;
+				var root = asset.RootTreeNodes[lineIndex];
+				if (root.ConvNodeType == 6)
+				{
+					if (GetSpeaker(root.LineSpeaker) == null || root.ChildNodes == null || root.ChildNodes.Count == 0)
+					{
+						lineIndex++;
+						LineIndex = lineIndex;
+						continue;
+					}
+					var child = root.ChildNodes.FirstOrDefault(c => c.ConvNodeType == 3) ?? root.ChildNodes[0];
+					currentLineNode = child.ConvNodeType == 4 ? child.ChildNodes.PickRandom() : child;
+				}
+				else if (root.ConvNodeType == 4)
+					currentLineNode = root.ChildNodes.PickRandom();
+				else
+					currentLineNode = root;
+
+				var speaker = GetSpeaker(currentLineNode.LineSpeaker);
+				if (speaker == null)
+				{
+					Logger.Debug("Conversation {0}: no {1} to say line {2}.", SNOId, currentLineNode.LineSpeaker, currentLineNode.LineID);
+					lineIndex++;
+					LineIndex = lineIndex;
+					continue;
+				}
+				PlayResolvedLine(lineIndex, speaker);
 				return;
 			}
 
-			if (asset.RootTreeNodes[lineIndex].ConvNodeType == 4)
-				currentLineNode = asset.RootTreeNodes[lineIndex].ChildNodes.PickRandom();
-			else
-				currentLineNode = asset.RootTreeNodes[lineIndex];
+			currentLineNode = null;
+			EndConversation();
+		}
 
+		private void PlayResolvedLine(int lineIndex, ActorSystem.Actor speaker)
+		{
 			currentUniqueLineID = manager.GetNextUniqueLineID();
-
-			var speaker = GetSpeaker(currentLineNode.LineSpeaker);
-			if (speaker == null)
-			{
-				Logger.Debug("Conversation {0}: no {1} to say line {2}.", SNOId, currentLineNode.LineSpeaker, currentLineNode.LineID);
-				currentLineNode = null;
-				endTick = Math.Max(1, player.World.Game.TickCounter);
-				return;
-			}
 			if (!speaker.IsRevealedToPlayer(player))
 				speaker.Reveal(player);
 
@@ -506,7 +533,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			startTick = player.World.Game.TickCounter;
 			endTick = startTick + duration;
 
-			GameSystem.PilotTrace.OnConversation(player, SNOId, speaker);
+			GameSystem.PilotTrace.OnConversation(player, SNOId, speaker, asset.ConversationType.ToString(), source);
 
 			player.InGameClient.SendMessage(new PlayConvLineMessage()
 			{
@@ -610,37 +637,138 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (openConversations.TryGetValue(snoConversation, out var conversation)) conversation.Stop();
 		}
 
-		public void StartConversation(int snoConversation, ActorSystem.Actor speakerOverride = null)
+		private readonly struct ScheduledConversation
 		{
-			if (!MPQStorage.Data.Assets[SNOGroup.Conversation].ContainsKey(snoConversation))
+			public readonly int ConversationSNO;
+			public readonly int TriggerTick;
+			public readonly Func<bool> Guard;
+			public readonly string Source;
+
+			public ScheduledConversation(int conversationSno, int triggerTick, Func<bool> guard, string source)
+			{
+				ConversationSNO = conversationSno;
+				TriggerTick = triggerTick;
+				Guard = guard;
+				Source = source;
+			}
+		}
+
+		private readonly ConcurrentQueue<ScheduledConversation> _scheduledQueue = new();
+		private readonly System.Collections.Generic.List<ScheduledConversation> _scheduled = new();
+
+		public void Schedule(int snoConversation, int delayTicks, Func<bool> guard = null, string source = "scheduled")
+		{
+			var now = player.World?.Game?.TickCounter ?? 0;
+			_scheduledQueue.Enqueue(new ScheduledConversation(snoConversation, now + Math.Max(0, delayTicks), guard, source));
+		}
+
+		public bool StartConversation(int snoConversation, ActorSystem.Actor speakerOverride = null) =>
+			StartConversation(snoConversation, speakerOverride, requirePresentSpeakers: false, source: "script");
+
+		public bool StartConversation(int snoConversation, ActorSystem.Actor speakerOverride, bool requirePresentSpeakers, string source = "script")
+		{
+			if (!MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(snoConversation, out var assetEntry) ||
+			    assetEntry.Data is not DiIiS_NA.Core.MPQ.FileFormats.Conversation asset)
 			{
 				Logger.Warn("Conversation not found: {0}", snoConversation);
-				return;
+				return false;
 			}
 
-			if (snoConversation != 131349)
-				if (!openConversations.ContainsKey(snoConversation))
-				{
+			if (asset.ConversationType == ConversationTypes.FollowerCallout && !HasAvailableFollowerSpeaker(asset))
+				return false;
+
+			if (requirePresentSpeakers && !HasPlayableRootSpeaker(asset, speakerOverride))
+				return false;
+
+			if (snoConversation != 131349 && !openConversations.ContainsKey(snoConversation))
+			{
 #if DEBUG
-					Logger.Warn("Conversation started: {0}", snoConversation);
+				Logger.Warn("Conversation started: {0}", snoConversation);
 #endif
-					Conversation newConversation = new Conversation(snoConversation, player, this, speakerOverride);
-					newConversation.Start();
-					newConversation.ConversationEnded += new EventHandler(ConversationEnded);
+				Conversation newConversation = new Conversation(snoConversation, player, this, speakerOverride, requirePresentSpeakers, source);
+				newConversation.ConversationEnded += new EventHandler(ConversationEnded);
+				if (!openConversations.TryAdd(snoConversation, newConversation))
+					return false;
 
-					openConversations.TryAdd(snoConversation, newConversation);
+				newConversation.Start();
 
-					#region Conversation start events
+				#region Conversation start events
 
-					switch (snoConversation)
-					{
-						case 198199:
+				switch (snoConversation)
+				{
+					case 198199:
 
-							break;
-					}
-
-					#endregion
+						break;
 				}
+
+				#endregion
+				return true;
+			}
+
+			return false;
+		}
+
+		private bool HasActiveFollower(Speaker speaker) => speaker switch
+		{
+			Speaker.TemplarFollower => player.ActiveHireling is Templar t && t.World == player.World,
+			Speaker.ScoundrelFollower => player.ActiveHireling is Scoundrel s && s.World == player.World,
+			Speaker.EnchantressFollower => player.ActiveHireling is Enchantress e && e.World == player.World,
+			_ => false
+		};
+
+		private bool HasAvailableFollowerSpeaker(DiIiS_NA.Core.MPQ.FileFormats.Conversation asset)
+		{
+			if (asset.RootTreeNodes == null || asset.RootTreeNodes.Count == 0)
+				return false;
+
+			foreach (var node in asset.RootTreeNodes)
+			{
+				if (HasActiveFollower(node.LineSpeaker)) return true;
+				if (node.ChildNodes != null && node.ChildNodes.Any(c => HasActiveFollower(c.LineSpeaker))) return true;
+			}
+
+			return false;
+		}
+
+		private bool HasPlayableRootSpeaker(DiIiS_NA.Core.MPQ.FileFormats.Conversation asset, ActorSystem.Actor speakerOverride)
+		{
+			if (asset.RootTreeNodes == null || asset.RootTreeNodes.Count == 0 || player.World == null)
+				return false;
+
+			bool IsAvailable(Speaker sp) => sp switch
+			{
+				Speaker.Player => true,
+				Speaker.TemplarFollower or Speaker.ScoundrelFollower or Speaker.EnchantressFollower => HasActiveFollower(sp),
+				Speaker.PrimaryNPC => HasNpcInWorld(asset.SNOPrimaryNpc, speakerOverride),
+				Speaker.AltNPC1 => HasNpcInWorld(asset.SNOAltNpc1, null),
+				Speaker.AltNPC2 => HasNpcInWorld(asset.SNOAltNpc2, null),
+				Speaker.AltNPC3 => HasNpcInWorld(asset.SNOAltNpc3, null),
+				Speaker.AltNPC4 => HasNpcInWorld(asset.SNOAltNpc4, null),
+				_ => false
+			};
+
+			foreach (var node in asset.RootTreeNodes)
+			{
+				if (node.ConvNodeType == 4 && node.ChildNodes != null)
+				{
+					if (node.ChildNodes.Any(c => IsAvailable(c.LineSpeaker))) return true;
+					continue;
+				}
+				if (node.ConvNodeType == 6 && node.ChildNodes is not { Count: > 0 }) continue;
+				if (IsAvailable(node.LineSpeaker)) return true;
+			}
+
+			return false;
+		}
+
+		private bool HasNpcInWorld(int snoNpc, ActorSystem.Actor speakerOverride)
+		{
+			if (speakerOverride != null && speakerOverride.World == player.World &&
+			    (speakerOverride.SNO == (ActorSno)snoNpc || speakerOverride is not ActorSystem.Gizmo))
+				return true;
+			if (snoNpc <= 0 || player.World == null) return false;
+			var target = (ActorSno)snoNpc;
+			return player.World.Actors.Values.Any(a => a.SNO == target && a.IsRevealedToPlayer(player));
 		}
 
 		void ConversationEnded(object sender, EventArgs e)
@@ -803,6 +931,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void Update(int tickCounter)
 		{
+			while (_scheduledQueue.TryDequeue(out var pending))
+				_scheduled.Add(pending);
+
+			for (int i = _scheduled.Count - 1; i >= 0; i--)
+			{
+				var item = _scheduled[i];
+				if (tickCounter < item.TriggerTick) continue;
+				_scheduled.RemoveAt(i);
+				if (item.Guard == null || item.Guard())
+					StartConversation(item.ConversationSNO, null, requirePresentSpeakers: false, source: item.Source);
+			}
+
 			foreach (var pair in openConversations)
 				pair.Value.Update(tickCounter);
 		}

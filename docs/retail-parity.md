@@ -27,8 +27,8 @@ fixing one issue in it does not. Each row has a `parity-mechanism` issue; M4–M
 
 | # | Gap | Evidence | Issues it explains |
 |---|---|---|---|
-| M1 (#237) | **Triggered conversations are never played.** 189 scene markers carry `TriggeredConversation` (528128/528129), often with `TriggerDistance`: trigger volumes (`SphereTrigger`, `BoxTrigger`, `ProximityTrigger`, `CampfireTrigger`) and NPCs (`TristramGuard_Bow02_West` → 79978). Examples: `PlayerCathedralEntered` (77312), follower level-area callouts (`Fol_*`), `Leah_CainsRoom`. | `Actor.cs:1180` stores the tag in `_snoTriggeredConversation`; nothing reads it. | Likely part of #234; every missing "on entering X" line from the hero, followers or NPCs. |
-| M2 (#238) | **Hero callouts are mostly missing.** The data has 61 `PlayerCallout` conversations; server code starts 3 of them. Some are not referenced by any data file and are fired by retail's server code, e.g. `Player_EnteredGame_Float` (100913). | `rg` for the ids in `src/`; `d3data refs 100913` finds nothing. | #235 |
+| M1 (#237) | **Triggered conversations are never played.** 189 scene markers carry `TriggeredConversation` (528128/528129), often with `TriggerDistance`: trigger volumes (`SphereTrigger`, `BoxTrigger`, `ProximityTrigger`, `CampfireTrigger`) and NPCs (`TristramGuard_Bow02_West` → 79978). Examples: `PlayerCathedralEntered` (77312), follower level-area callouts (`Fol_*`), `Leah_CainsRoom`. | **Fixed in M1:** `Actor.cs` reads `528128`, `528129` (20 values, none in `SNOGroup.Conversation`), `528384` (`TriggerDistance`), box dims (`524292`/`524293`/`524294`), `QuestRange` (`524544`/`544768`), `StoryModeOnly` (`526341`), and actor tags `65840` (one-shot), `65868` (shape), `65822` (cooldown). `ConversationManager` resolves active followers, handles `ConvNodeType == 6` branches, and skips stand-in spawns for triggered floats. Verified by `HeadlessPlay triggeredcallouts`. | Likely part of #234; every missing "on entering X" line from the hero, followers or NPCs. |
+| M2 (#238) | **Hero callouts are mostly missing.** The data has 61 `PlayerCallout` conversations; server code starts 3 of them. Some are not referenced by any data file and are fired by retail's server code, e.g. `Player_EnteredGame_Float` (100913). | **Audited below (all 61 classified).** 5 data-triggered (`528128`) now play through M1; 4 code-triggered wired (`100913`, `130225`, `134565`, `205783`); remaining 52 have no aligned CASC ref outside `.cnv`/`.scn` and need retail footage or event hooks before wiring. | #235 |
 | M3 (#239) | **Conversation eligibility is approximate.** Lists are synthesized per actor type, not per marker; the quest-step gate can't use `I3` as an exact step (retail plays 136980, 108743, 136945, 108687 at step 42 while their rows say 46). `AmbientFloat` lines of later steps leaked in, and menu rows of other copies of the same actor showed up. **Rule (implemented in `ConversationEligibility`):** (1) per-marker list scoping (never merged per actor type; untagged roles declare their own list explicitly); (2) quest/step gating via `SpecialEventFlag`, `SNOQuestRange`, active `HadConversation` trigger, and retail-pinned `ConversationGate` overrides (never exact `I3` matching); (3) strict type partitioning (`AmbientFloat` = proximity bark only, never a menu row even with a stray `MenuLabel`; `AmbientGossip` = click float only; menu types require a non-empty `MenuLabel` to render as menu rows); (4) at most one `AmbientFloat` bark per visit so walking away after a bark never fires a second line. | `ConversationEligibility.cs`, `InteractiveNPC.UpdateConversationList` / `OnPlayerApproaching`; `mpqdata.db` CL `18151` | #234 (fixed) |
 | M4 | **Hand-written quest steps contradict the data's `QuestRange`s.** Actor visibility is set in `ActI.cs`/`ActII.cs`… step callbacks instead of following each marker's `QuestRange`. | `ActI.cs:96-98` hide the mayor and his cart at 87700 step 42, while their `QuestRange` 91615 `Tristram_WagonBlock` keeps them from 87700#-1 to 72095#-3. The Blacksmith's `QuestRange` 80977 starts at 72095#32. | #215, part of #233 |
 | M5 | **Scripted encounters are hand-built and start late.** The opening fight is spawned only after talking to Rumford. | `ActI.cs:48` (step -1) only listens for conversation 151087; the waves start at step 66 (`ActI.cs:61`). | #233 |
@@ -43,7 +43,7 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 
 | Beat | Quest/step | Where | Retail | Ids | Source | Status |
 |---|---|---|---|---|---|---|
-| Hero arrival line | 87700, unassigned step | `trOUT_Town`, Overlook Road spawn | ~3 s after a new game starts, after a few steps, the hero says "This place reeks of the dead. The fallen star must be near." Once. | conv 100913 `Player_EnteredGame_Float` (PlayerCallout, class/gender lines). No data reference. | #235, streamable `0l4i4s` t=3.0 s | missing (M2) |
+| Hero arrival line | 87700, unassigned step | `trOUT_Town`, Overlook Road spawn | ~3 s after a new game starts, after a few steps, the hero says "This place reeks of the dead. The fallen star must be near." Once. | conv 100913 `Player_EnteredGame_Float` (PlayerCallout, class/gender lines). No data reference. | #235, streamable `0l4i4s` t=3.0 s | fixed (M2, `Player.cs` first step on Overlook Road + 60 ticks) |
 | Rumford at the gate | 87700, unassigned step | New Tristram gate | Rumford and his guards are already fighting the last undead when the hero arrives. Gold `!` over Rumford and on the minimap. | conv 151087 completes the step | #233, streamable `009c70` | wrong (M5) |
 | After the gate fight | 87700 step 66 → 42 | gate | No yellow ring under Rumford. Guards go back to their posts; Rumford goes back to his spot, back to the gate, facing the forest. Rumford can't be talked to (the objective points to the inn). | | #233, streamable `nkkrm7` | wrong (M5, M6) |
 | Mayor and cart block the road | 87700 → 72095#-3 | town square | Mayor Holus, his cart and Nek the Brawler are there. No Blacksmith yet. | `QuestRange` 91615 `Tristram_WagonBlock`; Blacksmith `QuestRange` 80977 starts at 72095#32 | #215, streamable `j9z208` | wrong (M4) |
@@ -55,3 +55,79 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 | Leah's inn fight | 87700 step 75 | Slaughtered Calf Inn | Leah is inside. During the fight nobody in the inn can be talked to or traded with, and there are no blue asterisks. | | #224 | wrong (M6) |
 
 Add a section per story segment as issues come in. Keep each row short: the clip and the ids carry the detail.
+
+## `PlayerCallout` (type 5) classification (M2 / #238)
+
+All 61 `PlayerCallout` conversations scanned against 51,763 CASC files (`*.qst`, `*.mrk`, `*.scn`, `*.lvl`, `*.wrl`, `*.qsr`, `*.enc`, `*.act`, `*.cnd`, `*.acr`, `*.glo`, `*.gam`, `*.cnv`) for 4-byte aligned references outside `.cnv`/`.scn` and against `markers.tsv` tags `528128`/`528129`:
+
+- **5 data-triggered (`528128`):** play through M1 (`77312`, `101585`, `123267`, `123303`, `294218`).
+- **4 code-triggered (wired):** `100913` (#235), `130225`, `134565`, `205783`.
+- **52 unknown (pending):** no aligned CASC reference outside `.cnv`/`.scn`; do not guess hooks without retail footage or matching event code.
+
+| ID | Name | Trigger / Source | Status |
+|---|---|---|---|
+| 77312 | `PlayerCathedralEntered` | data (M1 `528128`: trDun_Cath_S_02_Stranger:3461:BoxTrigger (One Shot)) | wired (M1) |
+| 86044 | `Event_House1000Undead_End` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 86917 | `Event_FamilyThatBurrows` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 96958 | `TristramSummonersKilled` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 100913 | `Player_EnteredGame_Float` | code (`Player.cs`, Act I Q87700 step -1, +60 ticks after first step on Overlook Road; #235) | wired |
+| 101585 | `TownAttackCultistKilled` | data (M1 `528128`: trOut_TownAttack_E10_S15:90008:TownAttackCultistMelee) | wired (M1) |
+| 111968 | `FesteringWoods_Ambush_PlayerEntersArea` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 114636 | `OasisSwarmWave_PlayerEnd` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 114739 | `OasisSwarmWave_PlayerIntro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 123267 | `DefiledCrypts_False1` | data (M1 `528128`: trdun_Crypt_E_DungeonStone_Exit_01:4893:ProximityTrigger, trdun_Crypt_N_DungeonStone_Exit_01:4893:ProximityTrigger (+2)) | wired (M1) |
+| 123280 | `DefiledCrypts_False2` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 123303 | `DefiledCrypts_TheRightOne` | data (M1 `528128`: trDun_Crypt_NW_Special_01:103772:ConductorProxyMaster) | wired (M1) |
+| 130225 | `PlayerSwordOfJusticeCaveCallout` | code (`ActI.cs:1094,1637`, Q117779 step 3 / Q73236 step 69) | wired |
+| 130329 | `Event_OldTristCellar_QuillDemonChase_PlayerCallout1` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131124 | `Player_SwordOfJustice_Callout_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131508 | `Player_FarmAmbushFlyer_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131510 | `Player_PuppyLove_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131511 | `Player_RoadsideAssistance_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131512 | `Player_TheOldMan_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131513 | `Player_TheOldMan_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131827 | `Player_VendorCurios_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131925 | `Player_HellportalSummoningMachine_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131927 | `Player_HellPortalSummoningMachine_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 132451 | `Player_CathedralFront` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 132531 | `Player_SwordOfJustice_Callout_CultistsDead` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 134565 | `Player_MaghdaMansion_Mid` | code (`ActI.cs:1870`, chained after conv 134968) | wired |
+| 134578 | `Player_MaghdaMansion_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 134607 | `Player_SpiderCavesGoblinCocooned_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 134777 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 134987 | `Event_A1OldTristram_ZombieTree_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 135416 | `Player_QuillDemonFamily_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 137582 | `Player_SpiderCaveStomachAcheCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 137626 | `Player_SpiderCaveHermitCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 138273 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 138837 | `Quest_trOut_Nephalem_Powers_FoundFirstKey` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 138850 | `Quest_trOut_Nephalem_Powers_FoundSecondtKey` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 138921 | `Player_FesteringWoodsAmbush_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 138995 | `Player_SkeletonMassGrave_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 139142 | `Player_SpiderCavesGoblinCocooned_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 139637 | `Player_GoatmanPyre_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 139658 | `Player_GoatmanPyre_CalloutOutro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 139993 | `Player_RabbitHole_Callout2` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 140361 | `Event_GameHunters_PlayerCalloutOutro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 140446 | `Player_QuillDemonFamily_Outro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 140481 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Outro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 140533 | `Player_Tinkerer_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 146440 | `Fol_TP_Borderlands3b` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 156702 | `Event_OldTristram_BlackMushroom` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 158354 | `Fol_TP_BorderlandsAlcarnus1a` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 184813 | `A2_CoiledSerpent_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 195284 | `Player_ThousandPounderFloat` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 203241 | `Fol_Player_TP_Wrld_38` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 203560 | `A4_Corruption_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 204930 | `Player_ZKHeadDungeonTrigger` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 205516 | `Player_AngelCorpse_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 205783 | `Player_DemonGateEnd` | code (`ActIV.cs:624`, phase 3 boss death) | wired |
+| 207515 | `Player_TorturedAngel_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 294218 | `X1_Abattoir_EntranceBanter` | data (M1 `528128`: x1_abattoir_E_Entrance_01:3462:BoxTrigger, x1_abattoir_N_Entrance_01:3462:BoxTrigger (+2)) | wired (M1) |
+| 344958 | `X1_Westm_KingEvent02_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 344976 | `X1_Westm_KingEvent02_PlayerCallout02` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 377054 | `x1_Catacombs_AdriaBossIntro_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+
+### Note on tag `528129` (`TriggeredConversation1`)
+
+The 20 unique values of tag `528129` across the 189 triggered markers are not Conversation SNOs. Two of them (`140617` `Fol_Hero_Camp_Act1`, `104412` `TemplarIntro_Exposition`) are listed in `mpqdata.db`'s `TOC` table as `ConversationList`; the other 18 are in neither the TOC nor the conversation data. CASC carries no `ConversationList` assets, so `Actor.cs` resolves `528129` only when a matching asset exists in `SNOGroup.ConversationList` (or `SNOGroup.Conversation`) instead of failing on missing conversation ids.
