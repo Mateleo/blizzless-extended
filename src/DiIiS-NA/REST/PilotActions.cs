@@ -238,7 +238,7 @@ namespace DiIiS_NA.REST
 					var spot = PowerMath.TranslateDirection2D(a.Position, away, a.Position, dist);
 					spot.Z = a.Position.Z;
 					player.ArriveAt(player.World, player.World.NearestWalkable(spot.X, spot.Y, 0f, 15f) ?? spot);
-					player.RunWorldArrivalActions();
+					Arrive(player);
 					return Ok(new() { ["world"] = player.World.SNO.ToString(), ["at"] = Pos(player.Position), ["d"] = R(PowerMath.Distance2D(a.Position, player.Position)) });
 				});
 			}
@@ -260,10 +260,22 @@ namespace DiIiS_NA.REST
 					result = Ok(new() { ["world"] = world.SNO.ToString(), ["at"] = Pos(player.Position) });
 				});
 				// Another world, generated now or later: the client loads it before the hero can act.
-				if (result != null && player.World == from) return result;
+				if (result != null && player.World == from)
+				{
+					Arrive(player);
+					return result;
+				}
 				return Ok(new() { ["pending"] = true, ["world"] = sno.ToString(),
 					["hint"] = "the client is loading the world: the hero can act after its loaded event (events kind=loaded wait=10)" });
 			});
+		}
+
+		// What a walk to that spot would have triggered.
+		static void Arrive(Player player)
+		{
+			player.RunWorldArrivalActions();
+			foreach (var actor in player.GetActorsInRange())
+				actor.OnPlayerApproaching(player);
 		}
 
 		// ---------------------------------------------------------------- spawn
