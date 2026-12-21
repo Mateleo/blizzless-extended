@@ -67,7 +67,7 @@ internal static class ActOne
                     "Killed the first Wretched Mother")) continue;
             if (options.ActOneStep != 55 && !Check("87700/27 → 55", count, () => ActOneFallen.KillWretchedQueen(s),
                     "Killed the Wretched Queen")) continue;
-            if (Check("87700/55 → 72095/7", count, () => ActOneFallen.Finish(s), "Rumford started Rescue Cain"))
+            if (Check("87700/55 → 72095/7", count, () => ActOneFallen.Finish(s), "Reported to Rumford, and Leah assigned Rescue Cain"))
                 RunRescue(s, count);
         }
         rows.Add("| Act II handoff | — | NOT RUN | — | Later checkpoints are not enabled for this route |");
@@ -97,13 +97,13 @@ internal static class ActOne
         }
 
         void FinishRescue(Session s, int count) =>
-            Check("72095/32 → 72221/41", count, () => ActOneCainRescue.Finish(s), "Reported to Leah and started A Shattered Crown");
+            Check("72095/32 → 72221/41", count, () => ActOneCainRescue.Finish(s), "Reported to Leah, and Cain assigned A Shattered Crown");
 
         void RunCrown(Session s, int count)
         {
             if (options.ActOneStep == 54)
             {
-                Check("72221/54 → 72061/30", count, () => ActOneCrown.TurnInCrown(s), "Haedrig completed A Shattered Crown");
+                Check("72221/54 → 72061/30", count, () => ActOneCrown.TurnInCrown(s), "Haedrig completed A Shattered Crown, and Cain assigned Reign of the Black King");
                 return;
             }
             if (options.ActOneStep == 37)
@@ -134,7 +134,7 @@ internal static class ActOne
             if (!Check("72221/59 → 61", count, () => ActOneCrown.DefeatChancellor(s), "Defeated Chancellor Eamon")) return;
             if (!Check("72221/61 → 54", count, () => ActOneCrown.TakeCrown(s), "Recovered Leoric's crown")) return;
             if (!Check("72221/54 return to town", count, () => ActOneCrown.ReturnToTown(s), "Every bot decoded New Tristram entry from its town portal")) return;
-            if (Check("72221/54 → 72061/30", count, () => ActOneCrown.TurnInCrown(s), "Haedrig completed A Shattered Crown"))
+            if (Check("72221/54 → 72061/30", count, () => ActOneCrown.TurnInCrown(s), "Haedrig completed A Shattered Crown, and Cain assigned Reign of the Black King"))
                 RunKing(s, count);
         }
 

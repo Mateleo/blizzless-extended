@@ -108,7 +108,8 @@ internal static class ActOneCainRescue
         const int shatteredCrown = 72221;
         const int talkToHaedrig = 41;
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
-        var failure = ActOneStory.OneLeahAndOneCain(s) ?? ActOneFallen.Talk(s, ActorSno._leah, 198617, talkToHaedrig, shatteredCrown);
+        var failure = ActOneStory.OneLeahAndOneCain(s) ?? ActOneFallen.TurnIn(s, ActorSno._leah, 198617,
+            ActorSno._cain, 198691, talkToHaedrig, shatteredCrown);
         if (failure != null) return failure;
         foreach (var bot in s.Bots)
         {
