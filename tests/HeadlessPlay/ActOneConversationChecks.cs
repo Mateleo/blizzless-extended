@@ -318,6 +318,8 @@ internal static class ActOneConversationChecks
             where entry.SpecialEventFlag != -1 && entry.SNOConversation != 181330 && Has(npc, entry.SNOConversation)
             select $"{npc.SNO}: {entry.SNOConversation}").ToArray();
         return Scenarios.Expect(npcs.Length > 5 && campaign.Length == 0, $"the {npcs.Length} NPCs of the Adventure Mode town have no campaign conversation ({string.Join("; ", campaign)})")
+            & Scenarios.Expect(!s.Bot0.Player.World.Actors.Values.Any(a => a.Visible && a.Tags != null && a.Tags.ContainsKey(MarkerKeys.QuestRange) &&
+                a.Tags[MarkerKeys.QuestRange].Id == 91615), "Mayor Holus's cart doesn't block the road in Adventure Mode")
             & Menus(s, "the Adventure Mode town", 6);
     }
 
