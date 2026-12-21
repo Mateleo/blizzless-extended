@@ -139,6 +139,7 @@ internal static class TriggeredCalloutChecks
         gatedTags.Add(MarkerKeys.QuestRange, new TagMapEntry(MarkerKeys.QuestRange.ID, InactiveQuestRange, 2));
         AddFloat(gatedTags, MarkerKeys.TriggerDistance, 15f);
         var gated = SpawnTrigger(world, ActorSno._spheretrigger__one_shot_, new Vector3D(origin.X + 480f, origin.Y, origin.Z), gatedTags);
+        ok &= Scenarios.Expect(gated != null, "QuestRange-gated trigger spawns");
         if (gated != null)
         {
             player.Conversations.Stop(DefiledRightOne);
@@ -151,6 +152,7 @@ internal static class TriggeredCalloutChecks
         }
 
         var guard = SpawnTrigger(world, ActorSno._tristramgateguardr_event, new Vector3D(origin.X + 560f, origin.Y, origin.Z), ConvTags(GuardIntro));
+        ok &= Scenarios.Expect(guard != null, "Gate guard NPC spawns");
         if (guard != null)
         {
             bot.Player.Teleport(new Vector3D(guard.Position.X + 20f, guard.Position.Y, guard.Position.Z));

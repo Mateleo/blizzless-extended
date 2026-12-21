@@ -97,7 +97,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						 speakerOverride is ActorSystem.InteractiveNPC npc && npc.OffersConversation(SNOId)))
 						return speakerOverride;
 					return GetActorBySNO((ActorSno)asset.SNOPrimaryNpc)
-						?? (requirePresentSpeakers && speakerOverride != null && speakerOverride.World == player.World ? speakerOverride : null);
+						?? (requirePresentSpeakers && speakerOverride is not (null or ActorSystem.Gizmo) && speakerOverride.World == player.World ? speakerOverride : null);
 				case Speaker.EnchantressFollower:
 					return player.ActiveHireling is Enchantress en && en.World == player.World ? en : null;
 				case Speaker.ScoundrelFollower:
@@ -754,6 +754,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					if (node.ChildNodes.Any(c => IsAvailable(c.LineSpeaker))) return true;
 					continue;
 				}
+				if (node.ConvNodeType == 6 && node.ChildNodes is not { Count: > 0 }) continue;
 				if (IsAvailable(node.LineSpeaker)) return true;
 			}
 
