@@ -236,6 +236,7 @@ namespace DiIiS_NA.REST
 					var spot = PowerMath.TranslateDirection2D(a.Position, away, a.Position, dist);
 					spot.Z = a.Position.Z;
 					player.ArriveAt(player.World, player.World.NearestWalkable(spot.X, spot.Y, 0f, 15f) ?? spot);
+					player.RunWorldArrivalActions();
 					return Ok(new() { ["world"] = player.World.SNO.ToString(), ["at"] = Pos(player.Position), ["d"] = R(PowerMath.Distance2D(a.Position, player.Position)) });
 				});
 			}
