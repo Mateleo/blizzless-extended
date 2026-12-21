@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+msg_file=$1
+if grep -qiE '^Co-Authored-By:.*(claude|anthropic|codex|openai|gemini|copilot|antigravity|\bai\b)' "$msg_file"; then
+  echo "Rejected: remove AI Co-Authored-By attribution lines from the commit message." >&2
+  exit 1
+fi

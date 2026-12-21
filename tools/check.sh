@@ -17,12 +17,15 @@ case "$mode" in
     fi
     game=$(realpath "${2:-${D3_GAME_DIR:-../game}}")
     [[ -f "$game/.build.info" ]] || { echo "Missing game data in $game" >&2; exit 2; } ;;
-  *) echo "usage: tools/check.sh [fast|ci|play [GAME_DIR [SCENARIO ...]]]" >&2; exit 2 ;;
+  full)
+    game=$(realpath "${2:-${D3_GAME_DIR:-../game}}")
+    [[ -f "$game/.build.info" ]] || { echo "Missing game data in $game" >&2; exit 2; } ;;
+  *) echo "usage: tools/check.sh [fast|ci|play [GAME_DIR [SCENARIO ...]]|full [GAME_DIR]]" >&2; exit 2 ;;
 esac
 trap 'echo "FAILED at line $LINENO: $BASH_COMMAND. Reproduce with tools/check.sh $mode" >&2' ERR
 
 echo "Linting shell and Python harnesses"
-shellcheck -S warning play.sh tools/*.sh tools/client-harness/{d3auto,d3c,d3follow,d3redeploy} tests/HeadlessPlay/*.sh
+shellcheck -S warning play.sh tools/*.sh tools/client-harness/{d3auto,d3c,d3follow,d3redeploy} tests/HeadlessPlay/*.sh .githooks/*
 python3 -m py_compile tools/client-harness/{*.py,d3pilot}
 python3 -m unittest discover -s tools/client-harness -v
 
@@ -30,12 +33,18 @@ python3 -m unittest discover -s tools/client-harness -v
 TMPDIR=${TMPDIR:-/tmp}
 if (( ${#TMPDIR} > 32 )); then export TMPDIR=/tmp; fi
 tmp=$(mktemp -d)
-container=
+containers_file="$tmp/containers.list"
+: > "$containers_file"
 cleanup() {
-  if [[ -n "$container" ]]; then docker rm -f "$container" >/dev/null; fi
+  if [[ -f "$containers_file" ]]; then
+    while IFS= read -r cid; do
+      [[ -n "$cid" ]] && docker rm -f "$cid" >/dev/null 2>&1 || true
+    done < "$containers_file"
+  fi
   rm -rf "$tmp"
 }
 trap cleanup EXIT
+
 build() { dotnet build "$@" -c Release -warnaserror --nologo -v quiet; }
 build tests/Blizzless-Tests.sln
 echo "Running TlaCs self-test"
@@ -46,47 +55,125 @@ for suite in LoggingRegression CascStructOffsets CombatRegression CubeRegression
 done
 if [[ "$mode" == fast ]]; then exit 0; fi
 
-echo "Starting isolated PostgreSQL 17"
-cp -a tests/HeadlessPlay/bin/Release/net10.0/linux-x64 "$tmp/headless"
-password=$(cat /proc/sys/kernel/random/uuid)
-container=$(docker run --rm -d --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$password" postgres:17)
-port=$(docker port "$container" 5432/tcp)
-timeout 60 docker exec "$container" sh -c 'until pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.2; done'
-docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres < db/initdb/dump.sql >/dev/null
-cp src/DiIiS-NA/{config.ini,config.mods.json} "$tmp/"
-for db in Account Worlds; do
-  database=postgres
-  if [[ "$db" == Worlds ]]; then database=worlds; fi
-  connection="Server=127.0.0.1;Port=${port##*:};Database=$database;User ID=postgres;Password=$password"
-  sed -E "s|Server=[^<]+|$connection|" "src/DiIiS-NA/database.$db.config" > "$tmp/database.$db.config"
-  grep -Fq "$connection" "$tmp/database.$db.config" || { echo "Failed to isolate $db database" >&2; exit 1; }
-done
-dotnet run --project tests/CubeRegression -c Release --no-build -- \
-  --only="isolated database" --database-config="$tmp/database.Account.config"
-# Reserve four ports per worker (login uses +2 and depot uses +3).
-for ((attempt=0; attempt<2000; attempt++)); do
-  base=$((24000 + ($$ + attempt) % 2000 * 4))
-  exec 9>>"/tmp/diiis-$UID-$base.lock"
-  if flock -n 9; then break; fi
-done
-(( attempt < 2000 )) || { echo "No free HeadlessPlay slots" >&2; exit 1; }
-headless() {
-  local status
-  timeout 10m dotnet "$tmp/headless/HeadlessPlay.dll" --publish "$tmp" --port "$base" --fresh "$@" >"$tmp/run.log" 2>&1 || {
-    status=$?
-    cat "$tmp/run.log" >&2
-    return "$status"
-  }
-  if [[ ${CHECK_TIMINGS:-0} == 1 ]]; then
-    grep -E "held the update lock|more than Game.UpdateFrequency" "$tmp/logs/headless.log" || true
-  fi
-  grep -E 'scenario .* passed in |ALL PASSED' "$tmp/run.log" || cat "$tmp/run.log"
+start_isolated_env() {
+  local workdir=$1
+  mkdir -p "$workdir"
+  cp -a tests/HeadlessPlay/bin/Release/net10.0/linux-x64 "$workdir/headless"
+  local password container port
+  password=$(cat /proc/sys/kernel/random/uuid)
+  container=$(docker run --rm -d --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$password" postgres:17)
+  echo "$container" >> "$containers_file"
+  port=$(docker port "$container" 5432/tcp)
+  timeout 60 docker exec "$container" sh -c 'until pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.2; done'
+  docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres < db/initdb/dump.sql >/dev/null
+  cp src/DiIiS-NA/{config.ini,config.mods.json} "$workdir/"
+  local db database connection
+  for db in Account Worlds; do
+    database=postgres
+    if [[ "$db" == Worlds ]]; then database=worlds; fi
+    connection="Server=127.0.0.1;Port=${port##*:};Database=$database;User ID=postgres;Password=$password"
+    sed -E "s|Server=[^<]+|$connection|" "src/DiIiS-NA/database.$db.config" > "$workdir/database.$db.config"
+    grep -Fq "$connection" "$workdir/database.$db.config" || { echo "Failed to isolate $db database" >&2; exit 1; }
+  done
+  echo "$container" > "$workdir/container.id"
 }
-headless login
-if [[ "$mode" == play ]]; then
-  if [[ ${CHECK_TRACES:-0} == 1 ]]; then export DIIIS_TLA_TRACE="$tmp/traces"; fi
-  headless --game "$game" "${scenarios[@]}"
-  if [[ ${CHECK_TRACES:-0} == 1 ]]; then
-    dotnet run --project tests/FormalProofs -c Release --no-build -- --replay-live "$tmp/traces"
+
+run_headless_slot() {
+  local workdir=$1 slot_seed=$2
+  shift 2
+  local attempt base lock_fd
+  for ((attempt=0; attempt<2000; attempt++)); do
+    base=$((24000 + (slot_seed + attempt) % 2000 * 4))
+    exec {lock_fd}>>"/tmp/diiis-$UID-$base.lock"
+    if flock -n "$lock_fd"; then break; fi
+    exec {lock_fd}>&-
+  done
+  (( attempt < 2000 )) || { echo "No free HeadlessPlay slots" >&2; exit 1; }
+  local status=0
+  timeout 25m dotnet "$workdir/headless/HeadlessPlay.dll" --publish "$workdir" --port "$base" --fresh "$@" >"$workdir/run.log" 2>&1 || status=$?
+  exec {lock_fd}>&-
+  if (( status != 0 )); then
+    cat "$workdir/run.log" >&2
+    return "$status"
   fi
+  if [[ ${CHECK_TIMINGS:-0} == 1 ]]; then
+    grep -E "held the update lock|more than Game.UpdateFrequency" "$workdir/logs/headless.log" || true
+  fi
+  grep -E 'scenario .* passed in |ALL PASSED' "$workdir/run.log" || cat "$workdir/run.log"
+}
+
+echo "Starting isolated PostgreSQL 17"
+start_isolated_env "$tmp/main"
+dotnet run --project tests/CubeRegression -c Release --no-build -- \
+  --only="isolated database" --database-config="$tmp/main/database.Account.config"
+run_headless_slot "$tmp/main" $$ login
+
+if [[ "$mode" == play ]]; then
+  if [[ ${CHECK_TRACES:-0} == 1 ]]; then export DIIIS_TLA_TRACE="$tmp/main/traces"; fi
+  run_headless_slot "$tmp/main" $$ --game "$game" "${scenarios[@]}"
+  if [[ ${CHECK_TRACES:-0} == 1 ]]; then
+    dotnet run --project tests/FormalProofs -c Release --no-build -- --replay-live "$tmp/main/traces"
+  fi
+elif [[ "$mode" == full ]]; then
+  jobs=${CHECK_JOBS:-2}
+  [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo "CHECK_JOBS must be a positive integer, got $jobs" >&2; exit 2; }
+  if (( jobs > 4 )); then jobs=4; fi
+
+  mapfile -t all_scenarios < <(grep -oE '^\s*\["[a-z0-9]+"\] =' tests/HeadlessPlay/Scenarios.cs | grep -oE '[a-z0-9]+')
+  multi_ref=(smoke party rejoin itemcmd)
+  multi=()
+  single=()
+  for s in "${all_scenarios[@]}"; do
+    case "$s" in assets|autoplay|login) continue ;; esac
+    if printf '%s\n' "${multi_ref[@]}" | grep -qx "$s"; then
+      multi+=("$s")
+    else
+      single+=("$s")
+    fi
+  done
+
+  echo "Running full HeadlessPlay suite (${#multi[@]} multi-bot + ${#single[@]} single-bot scenarios) across $jobs parallel worker(s)"
+  pids=()
+  worker_dirs=()
+  for ((w=0; w<jobs; w++)); do
+    wdir="$tmp/w$w"
+    worker_dirs+=("$wdir")
+    if (( w > 0 )); then
+      start_isolated_env "$wdir"
+    else
+      wdir="$tmp/main"
+      worker_dirs[0]="$wdir"
+    fi
+    slice=()
+    for ((i=w; i<${#single[@]}; i+=jobs)); do
+      slice+=("${single[$i]}")
+    done
+    (
+      set -Eeuo pipefail
+      if [[ ${CHECK_TRACES:-0} == 1 ]]; then export DIIIS_TLA_TRACE="$wdir/traces"; fi
+      if (( w == 0 && ${#multi[@]} > 0 )); then
+        run_headless_slot "$wdir" $(($$ + w * 97)) --game "$game" --bots 2 "${multi[@]}"
+      fi
+      if (( ${#slice[@]} > 0 )); then
+        run_headless_slot "$wdir" $(($$ + w * 97 + 13)) --game "$game" "${slice[@]}"
+      fi
+      if [[ ${CHECK_TRACES:-0} == 1 && -d "$wdir/traces" ]]; then
+        dotnet run --project tests/FormalProofs -c Release --no-build -- --replay-live "$wdir/traces"
+      fi
+    ) >"$wdir/worker.out" 2>&1 &
+    pids+=($!)
+  done
+
+  failed=0
+  for ((w=0; w<jobs; w++)); do
+    if ! wait "${pids[$w]}"; then
+      failed=1
+      echo "=== Worker $w FAILED ===" >&2
+      cat "${worker_dirs[$w]}/worker.out" >&2
+    else
+      echo "=== Worker $w PASSED ==="
+      cat "${worker_dirs[$w]}/worker.out"
+    fi
+  done
+  (( failed == 0 )) || exit 1
 fi

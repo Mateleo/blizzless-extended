@@ -1,0 +1,41 @@
+name: Retail Parity Bug (Act / Quest / NPC / UI)
+description: Report a difference between Blizzless Extended and retail Diablo III 2.8.0
+title: "[Bug] Act "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please include a short retail clip (Streamable / YouTube) or screenshot whenever possible so contributors can match the exact timing, lines, markers, and menus.
+  - type: input
+    id: segment
+    attributes:
+      label: Act / Quest / Location
+      placeholder: "e.g. Act I — The Fallen Star (87700), New Tristram / Slaughtered Calf Inn"
+    validations:
+      required: true
+  - type: textarea
+    id: retail
+    attributes:
+      label: Retail behavior (expected)
+      description: What happens on retail Diablo III? Include quotes, menu rows, icons, and timing.
+      placeholder: "At t=3s after spawning on Overlook Road, the hero says..."
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Blizzless Extended behavior (actual)
+      description: What happens on this server right now?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Retail clip / Screenshots
+      description: Paste Streamable URLs, timestamps, or drag screenshots here.
+  - type: input
+    id: version
+    attributes:
+      label: Server version / commit
+      placeholder: "e.g. v2.0.0 or dev commit SHA"

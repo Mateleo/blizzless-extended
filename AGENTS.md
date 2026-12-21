@@ -32,6 +32,8 @@ code already says), `.editorconfig` formatting, and **0 warnings** in Release.
 - Configuration and database isolation use `DIIIS_CONFIG_DIR` and `DIIIS_DB_*`
   environment variables (`IniDocument`, in-process `IBattleBackend` /
   `IGameServerBackend`). Never touch a live database from tests.
+- Enable the shared Git hooks once per clone (`git config core.hooksPath .githooks`)
+  to block AI `Co-Authored-By` lines and accidental direct pushes to `main`.
 
 ## Verification
 
@@ -48,6 +50,10 @@ Run from the server repository root on Linux:
   Omit scenario names to run the default 14-scenario suite. Each invocation
   creates a disposable PostgreSQL container, config, and logs, and coordinates
   port blocks with `flock`, so multiple agents can run `play` concurrently.
+- `tools/check.sh full /absolute/path/to/game` — everything in `ci` plus all
+  HeadlessPlay scenarios split across `CHECK_JOBS` (default 2, max 4) parallel
+  isolated containers. Use this as the pre-release gate instead of sequential
+  runs.
 - `CHECK_TRACES=1 tools/check.sh play /absolute/path/to/game smoke inventory` —
   records live `ServerTrace` transitions and replays them against the formal
   models. A scenario only validates the models it exercises.

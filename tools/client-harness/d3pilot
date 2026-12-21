@@ -11,6 +11,9 @@ commands:
   to SNO[,SNO] [NEAR]        walk to the nearest actor whose SNO contains the text, then click it
   clear [RADIUS] [SECS]      fight until no monster within RADIUS
   follow LEADER [SECS]       stay near LEADER and fight (for the second client)
+  rift [SECS] [GIVE_UP]      hunt every floor of the open Nephalem Rift, floor by floor, until the guardian is dead
+  hunt [SECS] [GIVE_UP]      walk to the monster nearest by walking distance and kill it, until none a walk reaches
+                             is left; a target not closed in on for GIVE_UP seconds (60) is skipped
 """
 import json
 import re, math, os, subprocess, sys, time, urllib.request
@@ -36,6 +39,8 @@ class Pilot:
         self.last_potion = 0
         self.last_skill = 0
         self.win = None
+        # spots the hero got stuck at (a gate the client keeps shut, a prop): (x, y, r) per world, sent as block=
+        self.blocks, self.blocks_world = [], None
 
     # ---------------------------------------------------------------- input
     def x(self, *args):
@@ -69,12 +74,16 @@ class Pilot:
     # ---------------------------------------------------------------- state
     def state(self, **q):
         q = {"name": self.hero, **{k: v for k, v in q.items() if v is not None}}
+        if self.blocks:
+            q["block"] = ",".join(f"{x:.1f}:{y:.1f}:{r:.1f}" for x, y, r in self.blocks)
         url = f"http://127.0.0.1:{PORT}/debug/pilot?" + "&".join(f"{k}={v}" for k, v in q.items())
         for _ in range(5):
             try:
-                with urllib.request.urlopen(url, timeout=5) as r:
+                with urllib.request.urlopen(url, timeout=10) as r:
                     s = json.loads(r.read())
                 if "error" not in s:
+                    if s["player"]["world"] != self.blocks_world:  # another world (a new rift floor): its own spots
+                        self.blocks, self.blocks_world = [], s["player"]["world"]
                     return s
             except Exception:
                 pass
@@ -107,8 +116,9 @@ class Pilot:
         now = time.time()
         if not hasattr(self, "seen"):
             self.seen, self.ignored = {}, {}
+        # with reach, a monster no walk gets to (pd null: on a ledge, behind a wall) is left alone
         foes = [m for m in s["monsters"] if m["d"] <= radius and m["hp"] > 0 and m.get("vis", True)
-                and self.ignored.get(m["id"], 0) < now]
+                and self.ignored.get(m["id"], 0) < now and ("pd" not in m or m["pd"] is not None)]
         if not foes:
             return False
         m = foes[0]
@@ -211,6 +221,14 @@ class Pilot:
             last_pos = pos
             if still in (2, 6):
                 self.release(); self.open_doors(s)
+            if still >= 10 and path and len(self.blocks) < 40:
+                # ~3.5 s pressing along the route without moving, doors tried: the client doesn't let the hero through
+                # here (a gate it keeps shut, a prop the navmesh misses). Mark the route a few steps ahead as blocked so
+                # the server routes around it, and so a hunt counts what lies only beyond it as unreachable.
+                ahead = next((q_ for q_ in path if math.hypot(q_[0] - p["x"], q_[1] - p["y"]) >= 3.5), path[-1])
+                self.blocks.append((ahead[0], ahead[1], 3.5))
+                log(f"stuck at {p['x']:.0f},{p['y']:.0f}: blocking {ahead[0]:.0f},{ahead[1]:.0f} ({len(self.blocks)} blocked)")
+                still = 5; path = None
             time.sleep(0.35)
         self.release()
         return "timeout"
@@ -304,6 +322,16 @@ class Pilot:
         log("no target here; back to the last waypoint", key)
         return self.take_waypoint(key)
 
+    def settled(self, timeout=60):
+        """The state once the hero is in a world again (a world change, or the server not answering for a moment)."""
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            s = self.state()
+            if s and not s["player"]["between"]:
+                return s
+            time.sleep(0.5)
+        return self.state() or {"player": {"world": None, "between": True}}
+
     def to(self, names, near=7.0, timeout=300):
         s = self.state(find=names)
         if not s or not s["actors"]:
@@ -342,8 +370,7 @@ class Pilot:
         self.release()
         for lift in (60, 40, 90, 60):
             sx, sy = self.screen(s["player"], a, lift=lift); self.click(sx, sy); time.sleep(5)
-            while (s := self.state())["player"]["between"]:
-                time.sleep(0.5)
+            s = self.settled()
             if s["player"]["world"] != world:
                 log("now in", s["player"]["world"]); return "ok"
         return "stuck"
@@ -366,8 +393,7 @@ class Pilot:
                 s = self.state(find=a["sno"])
                 if s["player"]["world"] != world or s["player"]["between"]:
                     time.sleep(1.5)
-                    while (s := self.state())["player"]["between"]:
-                        time.sleep(0.5)
+                    s = self.settled()
                     if s["player"]["world"] != world:
                         log("now in", s["player"]["world"]); return "ok"
                 time.sleep(0.4)
@@ -381,11 +407,13 @@ class Pilot:
         return "ok" if s["player"]["world"] != world else "stuck"
 
     def accept_boss_vote(self):
-        """A boss portal asks every party member to Accept (Boss Event dialog, 60 s): answer it on both clients."""
+        """A boss portal asks this client to start the fight ("Attention!" window) and the other party member to join
+        it (Boss Event dialog), 60 s each: accept on both clients."""
         d3c = os.path.join(os.path.dirname(os.path.abspath(__file__)), "d3c")
         log("boss event: accepting on both clients")
         for n in ("1", "2"):
-            subprocess.run([d3c, n, "click", "543", "609"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            x, y = ("585", "432") if n == str(self.client) else ("543", "609")
+            subprocess.run([d3c, n, "click", x, y], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(6)
 
     def use(self, a, near=7.0, lift=45):
@@ -520,15 +548,141 @@ class Pilot:
                 return
         time.sleep(5)
 
-    def clear(self, radius=30, timeout=120):
+    def clear(self, radius=30, timeout=120, reach=None):
+        """Fight until no monster within RADIUS; with REACH (a flood size in cells), only monsters a walk gets to."""
         t0 = time.time(); self.focus()
         while time.time() - t0 < timeout:
-            s = self.state()
+            s = self.state(reach=reach)
             if s is None or self.upkeep(s) == "dead":
                 return "dead"
             if not self.fight(s, radius):
                 self.release(); return "ok"
             time.sleep(0.4)
+        self.release(); return "timeout"
+
+    def hunt(self, secs=900, give_up=60, world=None):
+        """Clear a whole level (a rift floor): walk to the monster nearest by walking distance, fight, repeat.
+
+        The server's reach=1 orders monsters by walking distance over the navmesh and marks the ones no walk gets to
+        (on a ledge, behind a wall, past the map's edge) with pd=null: those are never chased. A target the hero hasn't
+        closed in on (walking distance or its hit points) for GIVE_UP seconds, or that two walks ended out of reach of,
+        is skipped for the rest of the hunt. Progress orbs dropped nearby are walked over."""
+        t0 = time.time(); self.focus()
+        if not hasattr(self, "seen"):
+            self.seen, self.ignored = {}, {}
+        skip = set(); fails = {}; track = {}  # id -> [best pd, best hp, time of the last progress]
+        orbs_tried = set(); last_world = None
+
+        def drop(m, why):
+            log(f"skipping {m['sno']} {m['id']} for this hunt: {why}")
+            skip.add(m["id"]); self.ignored[m["id"]] = float("inf"); track.pop(m["id"], None)
+
+        while time.time() - t0 < secs:
+            s = self.state(mr=5000, reach=1, find="rifts_orb", r=60)
+            if s is None:
+                time.sleep(1); continue
+            if self.upkeep(s) == "dead":
+                time.sleep(3); self.revive(); continue
+            p = s["player"]
+            if p["between"] or p["conv"]:
+                self.release(); time.sleep(1); continue
+            if s.get("rift", {}).get("guardianKilled"):
+                self.release(); log("hunt: the rift guardian is dead"); return "guardian killed"
+            if world and p["world"] != world and not p["between"]:
+                self.release(); log("hunt: left", world, "for", p["world"]); return "left"
+            if p["world"] != last_world:  # a new floor: new ids, new layout
+                last_world = p["world"]; skip.clear(); fails.clear(); track.clear()
+            # progress orbs (rift elites): pick up the near ones by walking over them
+            orbs = [a for a in s["actors"] if "rifts_orb" in a["sno"] and a["d"] < 50 and a["id"] not in orbs_tried]
+            if orbs:
+                o = orbs[0]; orbs_tried.add(o["id"])
+                log(f"orb {o['sno']} {o['d']:.0f} away")
+                self.goto(o["x"], o["y"], near=1.5, timeout=20, fight_radius=12)
+                continue
+            r = s.get("reach", {})
+            foes = [m for m in s["monsters"] if m["id"] not in skip and m.get("pd", 0) is not None]
+            if not foes:
+                self.release()
+                log(f"hunt done: {r.get('monsters', 0)} monsters left, {r.get('unreachable', 0)} unreachable, {len(skip)} skipped")
+                return "clear"
+            m = foes[0]
+            pd = m.get("pd") if m.get("pd") is not None else m["d"]
+            now = time.time()
+            best = track.setdefault(m["id"], [pd, m["hp"], now])
+            if pd < best[0] - 5 or m["hp"] < best[1]:
+                best[0], best[1], best[2] = min(pd, best[0]), min(m["hp"], best[1]), now
+            elif now - best[2] > give_up:
+                drop(m, f"no progress for {give_up:.0f} s ({pd:.0f} walk, {m['d']:.0f} straight, hp {m['hp']:.0f})"); continue
+            if m["d"] < 25 and pd < 35:
+                self.clear(30, min(60, give_up), reach=3000)
+                continue
+            log("hunt", m["sno"], f"{pd:.0f} walk / {m['d']:.0f} straight,", r.get("monsters"), "listed,", r.get("unreachable"), "unreachable")
+            res = self.goto(m["x"], m["y"], near=15, timeout=min(60, give_up), fight_radius=18, target_id=None)
+            if res == "dead":
+                continue  # the hero died on the way: not the target's fault
+            after = self.state(mr=5000, reach=1) or {"monsters": []}
+            near = next((x for x in after["monsters"] if x["id"] == m["id"]), None)
+            if near is None:
+                continue  # killed (by us or the other hero) or gone
+            if near.get("pd") is None:
+                drop(m, "no walk reaches it any more"); continue
+            # a "successful" walk that ends out of reach (the monster on a ledge below) counts as a failure too
+            if res != "ok" or near["d"] >= 25:
+                fails[m["id"]] = fails.get(m["id"], 0) + 1
+                if fails[m["id"]] >= 2:
+                    drop(m, f"walk ended {near['d']:.0f} away twice ({res})")
+        self.release(); return "timeout"
+
+    def rift(self, secs=5400, give_up=60):
+        """Clear the open Nephalem Rift: hunt each floor, take the way to the next floor when a floor runs out, until
+        the guardian is dead. Returns "guardian killed", "no rift" or "timeout"."""
+        t0 = time.time(); self.focus(); idle_since = None
+        while time.time() - t0 < secs:
+            s = self.state()
+            if s is None:
+                time.sleep(2); continue
+            rift = s.get("rift", {})
+            if rift.get("guardianKilled"):
+                self.release(); log("rift: guardian killed"); return "guardian killed"
+            if not rift.get("open"):
+                self.release(); log("rift: no open rift"); return "no rift"
+            p = s["player"]
+            if p["between"]:
+                time.sleep(1); continue
+            if "lr_tileset" not in p["world"]:
+                # in town (a Zoltun ruins floor starts on the town portal: one click at the hero's feet goes back):
+                # back through the rift portal, then a step off the arrival point before hunting
+                log("rift: in", p["world"], "- back to the rift")
+                if self.portal("lr_tileset", timeout=120) == "ok":
+                    time.sleep(2); self.click(CX + 150, CY + 80); time.sleep(1.5)
+                else:
+                    time.sleep(5)
+                continue
+            log(f"rift: {p['world']}, progress {rift.get('progress', 0):.0f}/650, guardian {rift.get('guardian')}")
+            r = self.hunt(secs - (time.time() - t0), give_up, world=p["world"])
+            if r == "guardian killed":
+                return r
+            if r != "clear":
+                continue
+            s = self.state(find="portal,dungeon_stone")
+            if s is None or s.get("rift", {}).get("guardianKilled"):
+                continue
+            if s["rift"].get("guardian"):
+                # the guardian is spawning or fighting the other hero somewhere: look again shortly
+                idle_since = idle_since or time.time()
+                if time.time() - idle_since > 30:
+                    self.release(); self.click(CX + 50, CY + 30); idle_since = time.time()  # stay active
+                time.sleep(3); continue
+            world = s["player"]["world"]
+            exits = [a for a in s["actors"] if "lr_tileset" in a.get("to", "") and a["to"] != world]
+            if exits:
+                log(f"rift: floor cleared, to {exits[0]['to']}")
+                self.enter(exits[0], world, timeout=600); continue
+            stones = [a for a in s["actors"] if "dungeon_stone" in a["sno"]]
+            if stones:
+                log("rift: floor cleared, through the dungeon stone")
+                self.enter(stones[0], world, timeout=600); continue
+            log("rift: floor cleared and no way on; waiting"); time.sleep(10)
         self.release(); return "timeout"
 
     def teleport_to_leader(self):
@@ -611,6 +765,10 @@ def main():
             print(pl.portal(args[0]))
         elif cmd == "clear":
             print(pl.clear(float(args[0]) if args else 30, float(args[1]) if len(args) > 1 else 120))
+        elif cmd == "rift":
+            print(pl.rift(float(args[0]) if args else 5400, float(args[1]) if len(args) > 1 else 60))
+        elif cmd == "hunt":
+            print(pl.hunt(float(args[0]) if args else 900, float(args[1]) if len(args) > 1 else 60))
         elif cmd == "follow":
             pl.follow(args[0], float(args[1]) if len(args) > 1 else 3600)
         else:

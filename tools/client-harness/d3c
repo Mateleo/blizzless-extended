@@ -50,13 +50,21 @@ case "$CMD" in
     if systemctl --user is-active -q $UNIT; then echo "$UNIT already running"; exit 0; fi
     systemctl --user reset-failed $UNIT 2>/dev/null || true
     rm -f "$GAMEDIR/Data/data/RepairMarker.psv" "$GAMEDIR/Data/data/CASCRepair.mrk"
+    # Client 2 is only seen through screenshots: cap it (D3C2_FPS, default 30) instead of the 61 FPS client 1
+    # streams at. D3 rewrites D3Prefs.txt on exit, so set it before every launch.
+    if [ "$N" = 2 ]; then
+      PREFS="$PFX/drive_c/users/steamuser/Documents/Diablo III/D3Prefs.txt"
+      [ -f "$PREFS" ] && sed -i "s/^MaxForegroundFPS \".*\"/MaxForegroundFPS \"${D3C2_FPS:-30}\"/" "$PREFS"
+    fi
     : > $ROOT/logs/$UNIT.log
+    extra_env=()
+    for kv in ${D3C_ENV:-}; do extra_env+=("--setenv=$kv"); done
     systemd-run --user --unit=$UNIT --working-directory="$GAMEDIR/x64" \
       -p StandardOutput=append:$ROOT/logs/$UNIT.log -p StandardError=append:$ROOT/logs/$UNIT.log \
       --setenv=XDG_RUNTIME_DIR=$RT --setenv=DISPLAY=$XD --setenv=HOME=$HOME \
       --setenv=PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin \
       --setenv=PULSE_SERVER=unix:/run/user/1000/pulse/native --setenv=GAMEID=umu-default \
-      --setenv=PROTONPATH=$PROTON --setenv=WINEPREFIX=$PFX \
+      --setenv=PROTONPATH=$PROTON --setenv=WINEPREFIX=$PFX --setenv=PROTON_USE_XALIA=0 "${extra_env[@]}" \
       /usr/bin/umu-run "Diablo III64.exe" -launch >/dev/null
     echo "started $UNIT on $XD; waiting for the window"
     for _ in $(seq 90); do [ -n "$(win)" ] && break; sleep 1; done
