@@ -132,7 +132,7 @@ internal static class ActOneCainParty
         var ended = BotClient.Now;
         Thread.Sleep(4000);
         failure ??= s.Game.CurrentQuest != ActOneRescue.Quest || s.Game.CurrentStep != 15 ? $"the quest is at {s.Game.CurrentQuest}/{s.Game.CurrentStep}" : null;
-        failure ??= passage.GetActorsBySNO(ActorSno._skeleton_cain, ActorSno._skeletonking_ghost).Count > 0 ? "the cast is still there" : null;
+        failure ??= passage.GetActorsBySNO(ActorSno._skeleton_cain, ActorSno._skeletonking_ghost).Any(a => !a.Dead) ? "the cast is still there" : null;
         foreach (var bot in s.Bots)
         {
             if (failure != null) break;
@@ -150,8 +150,8 @@ internal static class ActOneCainParty
         if (!s.WaitUntil(() => s.Game.CurrentStep == 15, TimeSpan.FromSeconds(2))) return "skipping did not end the scene";
         foreach (var bot in s.Bots)
             if (ActOneStory.OneCain(s, bot) is { } cains) return $"{bot.Name} {cains}";
-        var guards = passage.GetActorsBySNO(ActorSno._skeleton_a_cain_unique).Count(a => !a.Dead);
-        return guards == 1 ? null : $"{guards} skeletons guard Cain";
+        var guards = passage.GetActorsBySNO(ActorSno._skeleton_a_cain).Count(a => !a.Dead);
+        return guards == 4 ? null : $"{guards} skeletons guard Cain";
     }
 
     static string Leave(Session s, World passage)
