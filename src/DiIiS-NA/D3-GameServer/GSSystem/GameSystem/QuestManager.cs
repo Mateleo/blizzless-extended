@@ -727,6 +727,13 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				quest.Steps.TryGetValue(step, out var questStep) && questStep.Completed ||
 				Game.CurrentQuest == snoQuest && Game.CurrentStep == step);
 
+		// Adventure Mode sits after Act V: open-ended ranges (-1) and ranges spanning to an act finale (-3) stay active,
+		// while mid-act ranges (e.g. Mayor Holus blocking cart 91615) and pre-finale blockers (263283) do not.
+		public bool IsOpenInAdventureMode(QuestRange range) =>
+			range != null && (range.Header.SNOId is 312431 or 214766 || range.Enitys.Any(e => e != null && (
+				e.End.SNOQuest == -1 ||
+				e.End.StepID == -3 && Game.IsFinalQuestOfAct(e.End.SNOQuest))));
+
 		public bool IsInQuestRange(QuestRange range)
 		{
 			if (range.Header.SNOId == 312431) return (Game.CurrentAct == 3000);

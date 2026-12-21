@@ -1045,6 +1045,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			_questsOrderA4.Contains(questSno) ? 300 :
 			_questsOrderA5.Contains(questSno) ? 400 : null;
 
+		public bool IsFinalQuestOfAct(int questSno) =>
+			questSno == _questsOrderA1[^1] ||
+			questSno == _questsOrderA2[^1] ||
+			questSno == _questsOrderA3[^1] ||
+			questSno == _questsOrderA4[^1] ||
+			questSno == _questsOrderA5[^1];
+
 		public void SetQuestProgress(int currQuest, int step)
 		{
 
@@ -1953,6 +1960,45 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return _worlds[worldSno].Actors.Values.OfType<Monster>().Count(m => m.OriginalLevelArea != -1 && !m.Dead) <
 			       5;
 		}
+
+		private static readonly (int ActSno, WorldSno Town)[] AdventureActTowns =
+		{
+			(70015, WorldSno.x1_tristram_adventure_mode_hub),
+			(70016, WorldSno.caout_refugeecamp),
+			(70017, WorldSno.a3dun_hub_keep),
+			(70018, WorldSno.a4dun_heaven_hub_keep),
+			(236915, WorldSno.x1_westmarch_hub),
+		};
+
+		private static Dictionary<int, WorldSno> _adventureTownByLevelArea;
+		private static readonly object _adventureTownLock = new();
+
+		public WorldSno AdventureTownForLevelArea(int levelArea)
+		{
+			if (_adventureTownByLevelArea == null)
+			{
+				lock (_adventureTownLock)
+				{
+					if (_adventureTownByLevelArea == null)
+					{
+						var map = new Dictionary<int, WorldSno>();
+						foreach (var (actSno, town) in AdventureActTowns)
+						{
+							if (!MPQStorage.Data.Assets[SNOGroup.Act].TryGetValue(actSno, out var asset) || asset.Data is not Act act)
+								continue;
+							foreach (var wp in act.WayPointInfo)
+								if (wp.SNOWorld != -1 && wp.SNOLevelArea != -1)
+									map.TryAdd(wp.SNOLevelArea, town);
+						}
+						_adventureTownByLevelArea = map;
+					}
+				}
+			}
+			return _adventureTownByLevelArea.TryGetValue(levelArea, out var result) ? result : WorldSno.__NONE;
+		}
+
+		public static bool IsAdventureTown(WorldSno worldSno) =>
+			Array.Exists(AdventureActTowns, entry => entry.Town == worldSno);
 
 		public WaypointInfo GetWayPointInfoById(int id)
 		{

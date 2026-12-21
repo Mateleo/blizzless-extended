@@ -2936,6 +2936,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 PlayerIndex = PlayerIndex,
                 LevelAreaSNO = levelArea
             });
+            if (game.CurrentAct == 3000)
+            {
+                var actTown = game.AdventureTownForLevelArea(levelArea);
+                if (actTown != WorldSno.__NONE)
+                {
+                    LastTownWorld = actTown;
+                    game.PrepareWorldAsync(actTown);
+                }
+            }
             SendLastWaypointLevelArea(levelArea);
             Logger.Debug("---Waypoint Debug End---");
         });
@@ -2956,6 +2965,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     // Tells the client which level area the player last used a waypoint in. The map picks its act from this
     // level area's name, and the 2.8.0 client crashes opening the map if it was never sent.
     // The level area, or -1 for the waypoint in the player's current world.
+    public WorldSno LastTownWorld { get; set; } = WorldSno.__NONE;
+
     public void SendLastWaypointLevelArea(int levelArea = -1)
     {
         if (levelArea == -1)
@@ -3849,8 +3860,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         actor.ActorType != ActorType.CustomBrain && !IsHubPortalToItself(actor) && World == actor.World && World != null &&
         Position != null && (WholeWorldReveals.Contains(World.SNO) || PowerMath.Distance2D(Position, actor.Position) <= RevealRange);
 
-    private bool IsHubPortalToItself(Actor actor) => World?.SNO == WorldSno.x1_tristram_adventure_mode_hub &&
-        actor is Portal { Destination.WorldSNO: (int)WorldSno.x1_tristram_adventure_mode_hub };
+    private bool IsHubPortalToItself(Actor actor) =>
+        actor is Portal portal &&
+        (World?.SNO == WorldSno.x1_tristram_adventure_mode_hub && portal.Destination?.WorldSNO == (int)WorldSno.x1_tristram_adventure_mode_hub ||
+         World?.SNO == WorldSno.trout_town && portal.Destination is { WorldSNO: (int)WorldSno.trout_town, StartingPointActorTag: 484 });
 
     public void RevealActorsToPlayer()
     {
@@ -3865,13 +3878,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 continue;
 
             if (IsHubPortalToItself(actor)) continue;
-            if (World.SNO == WorldSno.trout_town && actor is Portal portal1)
-                if (portal1.Destination.WorldSNO == (int)WorldSno.trout_town &&
-                    portal1.Destination.DestLevelAreaSNO == 19947)
-                {
-                    portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
-                    portal1.Destination.StartingPointActorTag = 483;
-                }
 
             if (actor.ActorType != ActorType.ClientEffect && actor.ActorType != ActorType.AxeSymbol &&
                 actor.ActorType != ActorType.CustomBrain) actor.Reveal(this);
@@ -4024,6 +4030,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public override void OnTeleport()
     {
         Unreveal(this);
+        if (InGameClient.Game.CurrentAct == 3000 && Game.IsAdventureTown(World.SNO))
+            LastTownWorld = World.SNO;
         BeforeChangeWorld();
         RevealScenesToPlayer();
         RevealPlayersToPlayer();
