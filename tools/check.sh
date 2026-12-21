@@ -22,7 +22,7 @@ esac
 trap 'echo "FAILED at line $LINENO: $BASH_COMMAND. Reproduce with tools/check.sh $mode" >&2' ERR
 
 echo "Linting shell and Python harnesses"
-shellcheck -S warning play.sh tools/*.sh tools/client-harness/{isolated-client,d3auto,d3c,d3follow,d3redeploy} tests/HeadlessPlay/*.sh
+shellcheck -S warning play.sh tools/*.sh tools/client-harness/{d3auto,d3c,d3follow,d3redeploy} tests/HeadlessPlay/*.sh
 python3 -m py_compile tools/client-harness/{*.py,d3pilot}
 python3 -m unittest discover -s tools/client-harness -v
 

@@ -29,6 +29,8 @@ namespace DiIiS_NA.LoginServer.AccountsSystem;
 
 public class GameAccount : PersistentRPCObject
 {
+    internal readonly object DbLock = new();
+
     TSource GetField<TSource>(Func<DBGameAccount, TSource> execute) => DBSessions.GetField(PersistentID, execute);
 
     void SetField(Action<DBGameAccount> execute, [CallerMemberName] string methodName = "")
@@ -48,7 +50,7 @@ public class GameAccount : PersistentRPCObject
         get => _owner ??= AccountManager.GetAccountByPersistentID(AccountId);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 var dbGAcc = DBGameAccount;
                 dbGAcc.DBAccount = value.DBAccount;
@@ -240,7 +242,7 @@ public class GameAccount : PersistentRPCObject
                     .SetPattern(4173846786)
                     .SetUseSigilVariant(true);
 
-                lock (DBGameAccount)
+                lock (DbLock)
                 {
                     SetField(x=>x.Banner = res.Build().ToByteArray());
                 }
@@ -256,7 +258,7 @@ public class GameAccount : PersistentRPCObject
         set
         {
             _bannerConfiguration = value;
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x=>x.Banner = value.ToByteArray());
             }
@@ -300,7 +302,7 @@ public class GameAccount : PersistentRPCObject
             if (value == null)
             {
                 _currentToonId = 0;
-                lock (DBGameAccount)
+                lock (DbLock)
                 {
                     SetField(x => x.LastPlayedHero = null);
                 }
@@ -309,7 +311,7 @@ public class GameAccount : PersistentRPCObject
             }
             if (value.GameAccount.PersistentID != PersistentID) return;
             _currentToonId = value.PersistentID;
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x=>x.LastPlayedHero = value.DbToon);
             }
@@ -333,7 +335,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(s => s.HardcoreGold) : GetField(s => s.Gold);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -351,7 +353,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardcoreBloodShards) : GetField(x=>x.BloodShards);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -372,7 +374,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -390,7 +392,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardcoreStashSize) : GetField(x=>x.StashSize);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -407,7 +409,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardSeasonStashSize) : GetField(x=>x.SeasonStashSize);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -424,7 +426,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? DBGameAccount.HardPvPTotalKilled : DBGameAccount.PvPTotalKilled;
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 if (CurrentToon.IsHardcore)
                     DBGameAccount.HardPvPTotalKilled = value;
@@ -438,7 +440,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? DBGameAccount.HardPvPTotalWins : DBGameAccount.PvPTotalWins;
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 if (CurrentToon.IsHardcore)
                     DBGameAccount.HardPvPTotalWins = value;
@@ -457,7 +459,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 if (CurrentToon.IsHardcore)
                     DBGameAccount.HardPvPTotalGold = value;
@@ -471,7 +473,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardAltarNodes) : GetField(x=>x.AltarNodes);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -489,7 +491,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem1) : GetField(x=>x.CraftItem1);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -507,7 +509,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem2) : GetField(x=>x.CraftItem2);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -525,7 +527,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem3) : GetField(x=>x.CraftItem3);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -543,7 +545,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem4) : GetField(x=>x.CraftItem4);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -561,7 +563,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardCraftItem5) : GetField(x=>x.CraftItem5);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -579,7 +581,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardBigPortalKey) : GetField(x=>x.BigPortalKey);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -597,7 +599,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardLeorikKey) : GetField(x=>x.LeorikKey);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -615,7 +617,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardVialofPutridness) : GetField(x=>x.VialofPutridness);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -633,7 +635,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardIdolofTerror) : GetField(x=>x.IdolofTerror);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -651,7 +653,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHeartofFright) : GetField(x=>x.HeartofFright);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -669,7 +671,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA1) : GetField(x=>x.HoradricA1);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -687,7 +689,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA2) : GetField(x=>x.HoradricA2);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -705,7 +707,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA3) : GetField(x=>x.HoradricA3);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -723,7 +725,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA4) : GetField(x=>x.HoradricA4);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -741,7 +743,7 @@ public class GameAccount : PersistentRPCObject
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardHoradricA5) : GetField(x=>x.HoradricA5);
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(update =>
                 {
@@ -773,7 +775,7 @@ public class GameAccount : PersistentRPCObject
                     .AddAutoJoinChannelsDeprecated("D3_GeneralChat")
                     .Build();
 
-                lock (DBGameAccount)
+                lock (DbLock)
                 {
                     SetField(x => x.UISettings = res.ToByteArray());
                 }
@@ -787,7 +789,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x => x.UISettings = value.ToByteArray());
             }
@@ -807,7 +809,7 @@ public class GameAccount : PersistentRPCObject
                     .SetVersion(43)
                     .Build();
 
-                lock (DBGameAccount)
+                lock (DbLock)
                 {
                     SetField(x => x.UIPrefs = res.ToByteArray());
                 }
@@ -821,7 +823,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x => x.UIPrefs = value.ToByteArray());
             }
@@ -887,7 +889,7 @@ public class GameAccount : PersistentRPCObject
         get => GetField(x => x.SeenTutorials) ?? System.Array.Empty<byte>();
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x => x.SeenTutorials = value ?? System.Array.Empty<byte>());
             }
@@ -1033,7 +1035,7 @@ public class GameAccount : PersistentRPCObject
         }
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 if (CurrentToon != null && CurrentToon.IsHardcore)
                     SetField(x => x.HardPlatinum = value);
@@ -1163,7 +1165,7 @@ public class GameAccount : PersistentRPCObject
         get => (GameAccountFlags)DBGameAccount.Flags | GameAccountFlags.HardcoreAdventureModeUnlocked;
         set
         {
-            lock (DBGameAccount)
+            lock (DbLock)
             {
                 SetField(x => x.Flags = (int)value);
             }

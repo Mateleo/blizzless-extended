@@ -34,7 +34,7 @@ namespace DiIiS_NA.GameServer.GSSystem.StateMachines
 
 		public RiftLifecycleStateMachine(string instance = "")
 		{
-			_instance = instance ?? "";
+			_instance = ServerTrace.ResolveInstance(instance);
 			if (ServerTrace.Enabled)
 				ServerTrace.RecordInit(ModelName, _instance, Snapshot());
 		}

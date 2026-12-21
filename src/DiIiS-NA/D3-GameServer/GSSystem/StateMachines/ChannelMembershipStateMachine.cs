@@ -27,7 +27,7 @@ namespace DiIiS_NA.LoginServer.ChannelSystem
 		{
 			IsChatChannel = isChatChannel;
 			MaxMembers = maxMembers;
-			_instance = instance ?? "";
+			_instance = ServerTrace.ResolveInstance(instance);
 			if (ServerTrace.Enabled)
 				ServerTrace.RecordInit(ModelName, _instance, Snapshot());
 		}

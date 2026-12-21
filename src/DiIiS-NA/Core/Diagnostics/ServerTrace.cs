@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 
 namespace DiIiS_NA.Core.Diagnostics
 {
@@ -15,9 +17,15 @@ namespace DiIiS_NA.Core.Diagnostics
 		};
 
 		private static readonly ConcurrentDictionary<string, object> ModelLocks = new(StringComparer.Ordinal);
+		private static long _nextInstanceId;
 		private static string _traceDir = NormalizeDir(Environment.GetEnvironmentVariable("DIIIS_TLA_TRACE"));
 
 		public static bool Enabled => _traceDir != null;
+
+		public static string ResolveInstance(string instance) =>
+			!string.IsNullOrEmpty(instance) ? instance
+			: Enabled ? Interlocked.Increment(ref _nextInstanceId).ToString(CultureInfo.InvariantCulture)
+			: "";
 
 		internal static void SetDirectory(string dir) => _traceDir = NormalizeDir(dir);
 

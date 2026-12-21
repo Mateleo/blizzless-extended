@@ -2314,7 +2314,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         savedTutorials.CopyTo(seenTutorials, 0);
         seenTutorials[index / 8] |= (byte)(1 << (index % 8));
 
-        lock (Toon.GameAccount.DBGameAccount)
+        lock (Toon.GameAccount.DbLock)
         {
             var gameAccount = Toon.GameAccount.DBGameAccount;
             gameAccount.SeenTutorials = seenTutorials;
@@ -2420,7 +2420,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private void OnStashIconsAssign(GameClient client, StashIconStateAssignMessage message)
     {
         if (message.StashIcons.Length != 4) return;
-        lock (Toon.GameAccount.DBGameAccount)
+        lock (Toon.GameAccount.DbLock)
         {
             var dbGAcc = Toon.GameAccount.DBGameAccount;
             dbGAcc.StashIcons = message.StashIcons;
@@ -5384,6 +5384,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
 
             var remaining = ExperienceNext - award;
+            var monsterLevel = World.Game.MonsterLevel;
+            var leveled = false;
             while (remaining <= 0)
             {
                 if (Level >= Program.MAX_LEVEL)
@@ -5417,10 +5419,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 }
 
                 Level++;
+                leveled = true;
                 Attributes[GameAttributes.Level]++;
+
                 Toon.LevelUp();
-                if (World.Game.MonsterLevel + 1 == Attributes[GameAttributes.Level])
-                    World.Game.UpdateLevel(Attributes[GameAttributes.Level]);
+                if (monsterLevel + 1 == Attributes[GameAttributes.Level])
+                    monsterLevel++;
 
                 foreach (var plr in World.Game.Players.Values)
                     plr.InGameClient?.SendMessage(new PlayerLevel()
@@ -5501,7 +5505,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Level - 35, 0);
 
                 Attributes.BroadcastChangedIfRevealed();
-                SaveStats();
 
                 PlayEffect(Effect.LevelUp, null, false);
                 World.PowerManager.RunPower(this, 85954);
@@ -5549,6 +5552,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 }
             }
 
+            // One award can cross multiple levels. Refresh stats and world scaling once at the final level.
+            if (leveled)
+                SaveStats();
+            if (monsterLevel > World.Game.MonsterLevel)
+                World.Game.UpdateLevel(monsterLevel);
+
             if (Level == Program.MAX_LEVEL)
                 SetParagonExperience(remaining);
             else
@@ -5558,7 +5567,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
             Attributes.BroadcastChangedIfRevealed();
             Toon.GameAccount.NotifyUpdate();
-
         }
     }
 

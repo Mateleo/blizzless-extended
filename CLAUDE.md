@@ -1,3 +1,3 @@
-Run `tools/check.sh` after edits. Use `tools/check.sh ci` for the PR checks and `tools/check.sh play /path/to/DiabloIII` for gameplay changes. See [Testing](CONTRIBUTING.md#testing) for prerequisites and coverage.
+Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
 
-For bug fixes, reproduce the failure first. Report what failed, what changed, and which checks passed. Call out any changes to expected behavior.
+Run `tools/check.sh fast` after edits, `tools/check.sh ci` for PR checks, and `tools/check.sh play /path/to/DiabloIII [SCENARIO ...]` for gameplay changes. For bug fixes, reproduce the failure first, report what failed, what changed, and which checks passed, and call out any behavior changes.

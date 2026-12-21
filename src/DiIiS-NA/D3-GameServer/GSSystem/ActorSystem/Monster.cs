@@ -95,16 +95,22 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			#endif
 		}
 
-		public void UpdateStats()
+		internal static (int HealthLevel, float Bonus, GameBalance Levels) ScalingFor(GameSystem.Game game)
 		{
+			var players = game.ConnectedPlayers;
+			var average = players.IsEmpty ? 1f : players.Average(p => p.Level + p.ParagonLevel * 1.05f);
+			var levels = (GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data;
+			return (players.Length > 1 ? players[0].Level : game.InitialMonsterLevel,
+				1f + 0.1f * MathF.Log10(average + 1f),
+				levels);
+		}
 
-            var monsterLevels = (GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data;
+		public void UpdateStats() => UpdateStats(ScalingFor(World.Game));
+
+		internal void UpdateStats((int HealthLevel, float Bonus, GameBalance Levels) scaling)
+		{
+			var (monsterLevel, bonus, monsterLevels) = scaling;
 			Attributes[GameAttributes.Level] = World.Game.MonsterLevel;
-			int monsterLevel = HealthLevel();
-
-			var players = World.Game.ConnectedPlayers;
-			var averageLevel = players.IsEmpty ? 1f : players.Average(p => p.Level + p.ParagonLevel * 1.05f);
-			var bonus = 1f + 0.1f * MathF.Log10(averageLevel + 1f);
 
 			lock (_adjustLock)
 			{
@@ -115,11 +121,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					_hitpointsRolled = true;
 				}
 				_baseHitpointsMax = SoloHitpointsMax(monsterLevels, monsterLevel);
-				var healthFraction = firstRoll
-					? 1f
-					: Attributes[GameAttributes.Hitpoints_Max_Total] > 0f
-						? Attributes[GameAttributes.Hitpoints_Cur] / Attributes[GameAttributes.Hitpoints_Max_Total]
-						: 1f;
+				float healthFraction;
+				if (firstRoll)
+				{
+					healthFraction = 1f;
+				}
+				else
+				{
+					var maxHp = Attributes[GameAttributes.Hitpoints_Max_Total];
+					healthFraction = maxHp > 0f ? Attributes[GameAttributes.Hitpoints_Cur] / maxHp : 1f;
+				}
 				Attributes[GameAttributes.Hitpoints_Max] = _baseHitpointsMax * PartyHealthMultiplier(_adjustedPlayers);
 				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = bonus;
 				Attributes[GameAttributes.Hitpoints_Cur] = healthFraction * Attributes[GameAttributes.Hitpoints_Max_Total];

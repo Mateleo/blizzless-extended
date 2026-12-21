@@ -208,7 +208,7 @@ namespace DiIiS_NA.LoginServer.Battle
 			{
 				var gAcc = GameAccountManager.GetAccountByPersistentID(gameAccountId);
 				if (gAcc == null) return;
-				lock (gAcc.DBGameAccount)
+				lock (gAcc.DbLock)
 				{
 					var dbGAcc = gAcc.DBGameAccount;
 					dbGAcc.PvPTotalKilled += (ulong)kills;

@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.0.0](#patch-200)** *(in progress)*: code quality cleanup, English-only codebase, zero-warning build, and contributor guidelines.
+- **[Patch 2.0.0](#patch-200)** *(in progress)*: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
 - **[Patch 1.8.0](#patch-180)** improves quest follower movement, fixes duplicate Mystic appearances in Westmarch and adds campaign regression checks across all five acts.
 - **[Patch 1.7.0](#patch-170)**: New Tristram villagers and Act I NPCs use their own per-marker conversation lists, barks, gossip bubbles and per-hero icons; Leah and Deckard Cain follow Act I's story as on live, with the ledge scene, Leoric's ghost, Adria's cellar and town NPC visibility fixed.
 - **[Patch 1.6.1](#patch-161)**: Mystic enchant tooltips show the chosen value, full elemental resistances apply on game join, far Electrified/Molten elites no longer slow down the game, public-game party edge cases and Challenge Hub / Set Dungeon UI polish are fixed, and achievement updates stay thread-safe.
@@ -27,16 +27,26 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 2.0.0
 
-### Code quality
+### Code quality and modernization
 
 - Removed redundant comments and dead commented-out code across the server and tests, keeping only high-signal protocol and concurrency notes.
 - Standardized all remaining code, `#region` labels, log messages, and filenames to English.
-- Resolved all C# compiler and NuGet package warnings (replacing unused Entity Framework Core SQLite with `Microsoft.Data.Sqlite`), added `.editorconfig`, and added [CONTRIBUTING.md](CONTRIBUTING.md).
+- Resolved all C# compiler and NuGet package warnings, centralized build and package management (`Directory.Build.props`, `Directory.Packages.props`, `tests/Blizzless-Tests.sln`), added `.editorconfig`, [CONTRIBUTING.md](CONTRIBUTING.md), and [AGENTS.md](AGENTS.md).
+- Replaced legacy dependencies (`Nini`, `WatsonTcp`, `Gibbed.IO`, `Newtonsoft.Json`, `SharpZipLib`, `Spectre.Console`, `EntityFrameworkCore.Sqlite`) with stdlib/modern equivalents (`IniDocument`, direct in-process `IBattleBackend`/`IGameServerBackend` dispatch, `System.Text.Json`, `System.IO.Compression`, `Microsoft.Data.Sqlite`), removing startup/shutdown sleeps and enabling environment-isolated configuration and databases (`DIIIS_CONFIG_DIR`, `DIIIS_DB_*`).
+- Refactored the DRLG world generator with explicit grid collision tracking and cap selection, hardened `BNetTransport` FIFO packet ordering and `BNetServer` HTTP-to-WebSocket handoff, and removed private-field reflection across 16 `HeadlessPlay` test files.
 
-### Testing
+### Concurrency and performance
 
-- Pull requests and pushes to `dev` and `main` now run [the same checks as local builds](CONTRIBUTING.md#testing), including linting, combat and Cube regressions, PostgreSQL migration and REST login.
-- Added repeatable packet fragmentation tests. HeadlessPlay now checks for a fresh party notification after every rejoin and verifies inventory on both legs of a waypoint trip.
+- Replaced 41 broken locks on transient `GameAccount.DBGameAccount` queries with a per-account `GameAccount.DbLock`.
+- Collapsed `Inventory.UpdateCurrencies()` from 17 separate PostgreSQL queries per call down to 1.
+- Published Act I quest handoffs once without duplicate objectives, fixed `InventoryGridModel.Resize` orphaned cell cleanup, fixed `GenerationStallChecks` reset ordering, and hoisted monster scaling and multi-level stat/world refreshes out of inner loops.
+
+### Formal verification and testing
+
+- Added `tests/TlaCs` (C# TLA+ model checker, deterministic `.tla`/`.cfg` transpiler, and JSONL trace validator) and `tests/FormalProofs` covering 7 production state machines (`RiftLifecycle`, `PartyVote`, `PlayerSlot`, `QuestVisibilityAndLock`, `ChanneledSkill`, `ChannelMembership`, `InventoryGrid`) plus 8 `CsCheck` property-based suites.
+- Added `ServerTrace` live trace replay (`CHECK_TRACES=1`) and checksum-pinned TLC cross-checking (`tools/tla-check.sh`) in GitHub Actions CI.
+- Isolated `tools/check.sh` (`fast`, `ci`, `play`) with disposable PostgreSQL 17 containers, temporary configs, `flock`-coordinated port blocks, scenario selection, and timing reports (`CHECK_TIMINGS=1`).
+- Added repeatable packet fragmentation tests, `act1handoff`, fresh party rejoin notifications, and two-way waypoint inventory checks.
 
 ---
 

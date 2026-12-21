@@ -420,7 +420,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 			private set
 			{
-				lock (GameAccount.DBGameAccount)
+				lock (GameAccount.DbLock)
 				{
 					_cachedParagonLevel = value;
 					var dbGAcc = GameAccount.DBGameAccount;
@@ -460,7 +460,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => (IsHardcore ? GameAccount.DBGameAccount.ExperienceHardcore : GameAccount.DBGameAccount.Experience);
 			set
 			{
-				lock (GameAccount.DBGameAccount)
+				lock (GameAccount.DbLock)
 				{
 					var dbGAcc = GameAccount.DBGameAccount;
 					if (IsHardcore)

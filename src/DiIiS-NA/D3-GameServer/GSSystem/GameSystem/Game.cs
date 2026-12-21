@@ -1016,9 +1016,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (Players.Count < 1)
 				return;
 			MonsterLevel = Players.Values.Select(p => p.Level).Max();
-			foreach (var wld in _worlds)
-			foreach (var monster in wld.Value.Monsters)
-				monster.UpdateStats();
+			RefreshMonsterStats();
 		}
 
 		public void EnablePerfTest(int charId)
@@ -1302,12 +1300,19 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
+		private void RefreshMonsterStats()
+		{
+			var scaling = Monster.ScalingFor(this);
+			foreach (var world in _worlds.Values)
+			foreach (var monster in world.Monsters)
+				if (!monster.Dead)
+					monster.UpdateStats(scaling);
+		}
+
 		public void UpdateLevel(int level)
 		{
 			MonsterLevel = level;
-			foreach (var wld in _worlds)
-			foreach (var monster in wld.Value.Monsters)
-				monster.UpdateStats();
+			RefreshMonsterStats();
 		}
 
 		public void SetDifficulty(int diff)
@@ -1324,9 +1329,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			GoldModifier = (1f + row.GoldMod) * mods.Rate.Gold;
 			Logger.Info($"$[italic]$Updated Game #$[underline]${GameId}$[/]$ difficulty to {Difficulty}.$[/]$");
 
-			foreach (var wld in _worlds)
-			foreach (var monster in wld.Value.Monsters)
-				monster.UpdateStats();
+			RefreshMonsterStats();
 			foreach (var plr in Players.Values)
 				plr.InGameClient.SendMessage(
 					new MessageSystem.Message.Definitions.Misc.HandicapMessage(Opcodes.HandicapMessage)

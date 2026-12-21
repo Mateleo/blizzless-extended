@@ -23,7 +23,7 @@ namespace DiIiS_NA.GameServer.GSSystem.StateMachines
 		public InventoryGridModel(int rows, int columns, string instance = "")
 		{
 			_cells = new uint[Math.Max(0, rows), Math.Max(0, columns)];
-			_instance = ServerTrace.Enabled && string.IsNullOrEmpty(instance) ? Guid.NewGuid().ToString("N") : instance ?? "";
+			_instance = ServerTrace.ResolveInstance(instance);
 			if (ServerTrace.Enabled)
 				ServerTrace.RecordInit(ModelName, _instance, Snapshot());
 		}

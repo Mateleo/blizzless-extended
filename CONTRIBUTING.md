@@ -42,7 +42,8 @@ dotnet publish src/DiIiS-NA/Blizzless.csproj -c Release -o publish
 | `src/DiIiS-NA/` | Battle.net (`BGS-Server`), game server (`D3-GameServer`), REST/depot (`REST`), storage and CASC loader (`Core`) |
 | `src/DiIiSNet/` | Generated protobuf message types (`BZNET.csproj`). Do not hand-edit generated boilerplate |
 | `src/Shared/` | Shared types between the server and tools (e.g. CombatMeter protocol) |
-| `tests/` | Regression suites (`LoggingRegression`, `CascStructOffsets`, `CombatRegression`, `CubeRegression`) and `HeadlessPlay` |
+| `tests/` | Regression suites (`LoggingRegression`, `CascStructOffsets`, `CombatRegression`, `CubeRegression`), formal proofs (`TlaCs`, `FormalProofs`), and `HeadlessPlay` |
+| `specs/tla/` | Generated TLA+ specifications and configs cross-checked with TLC in CI |
 | `tools/` | Native CascLib build scripts, client launcher scripts, protocol inspection scripts, and `client-harness` campaign audit |
 | `docs/` | Protocol, coverage, combat, and campaign audit notes |
 | `db/` | PostgreSQL initialization schema (`db/initdb/dump.sql`) |
@@ -79,9 +80,9 @@ Run these commands from the server checkout on Linux with Bash, Python 3, ShellC
 
 | Command | What it verifies |
 | --- | --- |
-| `tools/check.sh` | ShellCheck, Python syntax and campaign audit tests, Release builds with warnings treated as errors, logging, native CascLib layout, combat and Cube regressions |
-| `tools/check.sh ci` | Everything above plus the database initialization script, Cube migration and reload, and REST login over loopback. GitHub Actions runs this on pull requests and pushes to `dev` and `main`. |
-| `tools/check.sh play /path/to/DiabloIII` | All CI checks plus bot journeys over TCP using local game data. The game path defaults to `D3_GAME_DIR` or `../game`. |
+| `tools/check.sh` | ShellCheck, Python syntax and campaign audit tests, Release builds with warnings treated as errors, `TlaCs` self-tests, logging, native CascLib layout, combat, Cube regressions, and `FormalProofs` (7 TLA+ models, spec drift check, trace replay, and `CsCheck` property tests) |
+| `tools/check.sh ci` | Everything above plus the database initialization script, Cube migration and reload, and REST login over loopback. GitHub Actions runs this (plus TLC cross-checking via `tools/tla-check.sh`) on pull requests and pushes to `dev` and `main`. |
+| `tools/check.sh play /path/to/DiabloIII` | All CI checks plus bot journeys over TCP using local game data. Supports `CHECK_TRACES=1` (live server trace replay against formal models) and `CHECK_TIMINGS=1` (slow update-lock reporting). The game path defaults to `D3_GAME_DIR` or `../game`. |
 
 The first command needs no game files, Docker or database. The other two start and remove a private PostgreSQL 17 container with Docker. The test server uses temporary configuration and a fresh account database. Login runs on its own without loading game data. The gameplay scenarios use a stub battle backend.
 
