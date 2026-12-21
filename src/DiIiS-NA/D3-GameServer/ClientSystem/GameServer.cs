@@ -16,6 +16,7 @@ namespace DiIiS_NA.GameServer.ClientSystem
 		public static GsBackend GSBackend { get; set; }
 
 		public static int MaintenanceTime = -1;
+		public DiIiS_NA.Core.Discord.Bot DiscordBot { get; set; }
 		public GameServer()
 		{
 			OnConnect += ClientManager.Instance.OnConnect;
