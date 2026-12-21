@@ -1,7 +1,7 @@
 # Native UI audit (real 2.8.0 client)
 
 Every button and menu of the real client checked against this server. Each entry was clicked on a real
-client (`tools/d3c`) with two accounts in a party, without `!commands`.
+client (driven by the d3offline workspace's `tools/d3c`) with two accounts in a party, without `!commands`.
 
 Legend: **OK** works natively · **BUG #n** filed · **FIXED #n / commit** fixed in this pass · **—** not tested yet.
 

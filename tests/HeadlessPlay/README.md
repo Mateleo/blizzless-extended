@@ -24,13 +24,13 @@ stub backend on 21346) and never connects to the live battle server, so it can r
 From the repository root, `tools/check.sh ci` runs the `login` scenario with a temporary PostgreSQL container. Running `login` alone skips game initialization and accepts an omitted `--game`. Use `tools/check.sh play /path/to/DiabloIII` for the gameplay suite with a fresh database.
 
 ```bash
-cd server/publish
-~/.dotnet/dotnet run --project ../tests/HeadlessPlay -c Release -- \
-  --publish . --game ../../game [--fresh] [--bots 2] [--act 0] [--class Barbarian] smoke party rejoin
+dotnet publish src/DiIiS-NA -c Release -o /tmp/publish
+dotnet run --project tests/HeadlessPlay -c Release -- \
+  --publish /tmp/publish --game /path/to/DiabloIII [--fresh] [--bots 2] [--act 0] [--class Barbarian] smoke party rejoin
 ```
 
-or `./d3off bot [scenario ...]` from the workspace. Exit code 0 means every scenario passed. The server
-log goes to `publish/logs/headless.log`; `-v` also echoes it. `HEADLESS_FIRST_CHANCE=1` prints every
+Exit code 0 means every scenario passed. The server log goes to `<publish>/logs/headless.log`; `-v` also
+echoes it. `HEADLESS_FIRST_CHANCE=1` prints every
 first-chance exception thrown in server code, which finds exceptions swallowed by background tasks.
 
 See [campaign regression checks](../../docs/campaign-audit.md) for the all-act gate,

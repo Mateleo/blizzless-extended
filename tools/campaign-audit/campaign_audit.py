@@ -189,13 +189,15 @@ def record(path, heroes, seconds, shots):
     previous = {}
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
+    host = os.getenv("D3PILOT_HOST", "127.0.0.1")
     port = int(os.getenv("D3PILOT_PORT", "8083"))
+    d3c = os.getenv("D3C", "d3c")
     end = time.monotonic() + seconds
     with open(path, "x", buffering=1) as output:
         while time.monotonic() < end:
             for client, hero in enumerate(heroes, 1):
                 query = urlencode({"name": hero, "campaign": 1})
-                with urlopen(f"http://127.0.0.1:{port}/debug/pilot?{query}", timeout=5) as response:
+                with urlopen(f"http://{host}:{port}/debug/pilot?{query}", timeout=5) as response:
                     frame = json.load(response)
                 if frame.get("loading"):
                     continue
@@ -205,8 +207,7 @@ def record(path, heroes, seconds, shots):
                 stage = frame["game"], frame["world"], frame["quest"], frame["step"]
                 if shots and previous.get(hero) != stage:
                     filename = shots / f'{frame["time"]}-c{client}-{frame["quest"]}-{frame["step"]}.png'
-                    subprocess.run(["bash", str(Path(__file__).with_name("d3c")), str(client),
-                                    "shot", str(filename)], check=True, timeout=10)
+                    subprocess.run([d3c, str(client), "shot", str(filename)], check=True, timeout=10)
                 previous[hero] = stage
             time.sleep(.25)
 
