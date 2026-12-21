@@ -15,8 +15,6 @@ internal static class WestmarchGateChecks
     static readonly WorldSno[] Floors = { WorldSno.x1_lr_tileset_westmarch, WorldSno.x1_lr_tileset_westmarch_large, WorldSno.x1_lr_tileset_westmarchfire,
         WorldSno.x1_lr_tileset_westmarchfire_large };
 
-    static readonly System.Reflection.FieldInfo UpdateLock = typeof(DiIiS_NA.GameServer.GSSystem.GameSystem.Game)
-        .GetField("_updateLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 
     public static bool Run(Options o)
     {
@@ -50,7 +48,7 @@ internal static class WestmarchGateChecks
         var bot = s.Bots[0];
         var near = w.NearestWalkable(gate.Position.X, gate.Position.Y, 6f, 20f) ?? gate.Position;
         var mark = bot.Client.MarkInbox();
-        lock (UpdateLock.GetValue(s.Game)!)
+        lock (s.Game.UpdateLock)
             if (bot.Player.World == w) bot.Player.Teleport(near); else bot.Player.ChangeWorld(w, near);
         var revealed = s.WaitUntil(() => bot.Player.World == w && !bot.Player.BetweenWorlds && gate.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(10));
         if (!Scenarios.Expect(revealed, $"{w.SNO}: {gate.SNO} at {gate.Position} is revealed")) return false;

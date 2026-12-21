@@ -87,7 +87,7 @@ internal static class PartyVoteChecks
         (PartyVotes.RiftAnswerTime, PartyVotes.RiftContinueTime) = (answer, carryOn);
 
         var cost = (int)Game.GreaterRiftLevels[0].EmpowerCost;
-        lock (RiftPartyChecks.UpdateLock.GetValue(game)!) yes.Player.Inventory.AddGoldAmount(cost);
+        lock (game.UpdateLock) yes.Player.Inventory.AddGoldAmount(cost);
         var gold = yes.Player.Inventory.GetGoldAmount();
         Ask();
         Answer(yes, true, empower: true);
@@ -101,7 +101,7 @@ internal static class PartyVoteChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => leader.Toon.GameAccount.BigPortalKey == 0 && yes.Toon.GameAccount.BigPortalKey == 0, TimeSpan.FromSeconds(15)) &&
             no.Toon.GameAccount.BigPortalKey == 1, "Continue opens the Greater Rift and charges the two who accepted");
         // Each keystone is spent before that hero's gold, in one tick action: under the game's lock that action is over (#207).
-        lock (RiftPartyChecks.UpdateLock.GetValue(game)!)
+        lock (game.UpdateLock)
             ok &= Scenarios.Expect(yes.Player.EmpoweredRift && !leader.Player.EmpoweredRift && gold - yes.Player.Inventory.GetGoldAmount() == cost,
                 $"the member who ticked Empower paid for it ({gold - yes.Player.Inventory.GetGoldAmount()} of {cost} gold), the leader did not");
         if (!RiftPartyChecks.Enter(s, yes, ActorSno._x1_openworld_tiered_rifts_portal, "party vote")) return false;

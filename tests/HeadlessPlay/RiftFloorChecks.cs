@@ -94,7 +94,7 @@ internal static class RiftFloorChecks
             {
                 var bot = s.Bots[0];
                 var near = world.NearestWalkable(exitActor.Position.X, exitActor.Position.Y, 4f, 20f) ?? exitActor.Position;
-                lock (UpdateLock.GetValue(s.Game)!)
+                lock (s.Game.UpdateLock)
                     bot.Player.ChangeWorld(world, near);
                 s.WaitUntil(() => bot.Player.World == world && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
                 Thread.Sleep(1500);
@@ -102,7 +102,7 @@ internal static class RiftFloorChecks
                 ok &= FloorTold(s, bot, mark, WorldSno.x1_lr_level_01, $"{first}: floor 1");
                 ok &= PortalTold(s, bot, mark, exitActor, WorldSno.x1_lr_level_02, $"{first}: the way to the second floor");
                 var floor2 = s.Game.GetWorld(second);
-                lock (UpdateLock.GetValue(s.Game)!)
+                lock (s.Game.UpdateLock)
                     bot.Player.ChangeWorld(floor2, floor2.GetStartingPointById(Player.RiftEntryPoint(floor2)));
                 s.WaitUntil(() => bot.Player.World == floor2 && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
                 ok &= FloorTold(s, bot, mark, WorldSno.x1_lr_level_02, $"{first}: floor 2");
@@ -133,7 +133,7 @@ internal static class RiftFloorChecks
             var warps = w.Actors.Values.OfType<WarpToPortal>().ToArray();
             if (warps.Length == 0) continue;
             Log.Info($"   westmarch floor {attempt} has {warps.Length} gateway portals");
-            lock (UpdateLock.GetValue(s.Game)!)
+            lock (s.Game.UpdateLock)
                 bot.Player.ChangeWorld(w, w.GetStartingPointById(Player.RiftEntryPoint(w)));
             s.WaitUntil(() => bot.Player.World == w && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
             Thread.Sleep(1500);
@@ -143,7 +143,7 @@ internal static class RiftFloorChecks
                 var near = w.NearestWalkable(warp.Position.X, warp.Position.Y, 6f, 14f);
                 if (near == null) continue;
                 var exit = warp.FarSide(near);
-                lock (UpdateLock.GetValue(s.Game)!) bot.Player.Teleport(near);
+                lock (s.Game.UpdateLock) bot.Player.Teleport(near);
                 s.WaitUntil(() => !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(5));
                 s.WaitUntil(() => warp.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(5));
                 bot.Use(-1, warp);
@@ -168,8 +168,6 @@ internal static class RiftFloorChecks
             $"spawn tables: every monster exists ({string.Join(", ", missing.Select(x => $"{x.sno} in level area {x.la}"))})");
     }
 
-    static readonly System.Reflection.FieldInfo UpdateLock = typeof(DiIiS_NA.GameServer.GSSystem.GameSystem.Game)
-        .GetField("_updateLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 
     static bool SecondFloorOnly(Options o, List<DiIiS_NA.LoginServer.Toons.Toon> toons)
     {
@@ -181,14 +179,14 @@ internal static class RiftFloorChecks
         bot.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = -1, Field1 = false });
         if (!RiftPartyChecks.Enter(s, bot, ActorSno._x1_openworld_lootrunportal, "second floor only")) return false;
         var second = s.Game.GetWorld(s.Game.WorldOfPortalNephalemSec);
-        lock (UpdateLock.GetValue(s.Game)!)
+        lock (s.Game.UpdateLock)
             bot.Player.ChangeWorld(second, second.GetStartingPointById(Player.RiftEntryPoint(second)));
         s.WaitUntil(() => bot.Player.World == second && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
         Thread.Sleep(1500);
         var ok = true;
         for (var round = 0; round < 3000 && !s.Game.ActiveNephalemKilledMobs; round++)
         {
-            lock (UpdateLock.GetValue(s.Game)!)
+            lock (s.Game.UpdateLock)
             {
                 var left = second.Actors.Values.OfType<Monster>().Where(m => !m.Dead && m.Visible && !m.Hidden &&
                     !m.Attributes[DiIiS_NA.GameServer.MessageSystem.GameAttributes.God] &&

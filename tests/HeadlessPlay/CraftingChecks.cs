@@ -19,7 +19,6 @@ namespace HeadlessPlay;
 
 internal static class CraftingChecks
 {
-    static readonly System.Reflection.FieldInfo UpdateLock = typeof(DiIiS_NA.GameServer.GSSystem.GameSystem.Game).GetField("_updateLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 
     public static bool Run(Options o)
     {
@@ -48,7 +47,7 @@ internal static class CraftingChecks
         var town = player.World;
         void MoveTo(DiIiS_NA.GameServer.GSSystem.MapSystem.World w)
         {
-            lock (UpdateLock.GetValue(s.Game)!)
+            lock (s.Game.UpdateLock)
                 player.ChangeWorld(w, w.StartingPoints.First().Position);
             s.WaitUntil(() => player.World == w && !player.BetweenWorlds, TimeSpan.FromSeconds(15));
             Thread.Sleep(1000);

@@ -85,7 +85,7 @@ internal static class AltarChecks
     {
         var (bot, player, game) = (s.Bot0, s.Bot0.Player, s.Game);
         var account = player.Toon.GameAccount;
-        var gate = RiftPartyChecks.UpdateLock.GetValue(game)!;
+        var gate = game.UpdateLock;
         var errors = BotLogTarget.ErrorCount;
         EndgameChecks.LevelTo(player, 70);
         var altar = player.World.GetActorBySNO(ActorSno._p75_darkalchemy_gizmo_altar);

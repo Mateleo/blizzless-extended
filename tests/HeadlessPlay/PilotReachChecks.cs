@@ -21,8 +21,6 @@ internal static class PilotReachChecks
         WorldSno.x1_lr_tileset_corruptspire,
     };
 
-    static readonly System.Reflection.FieldInfo UpdateLock = typeof(Game)
-        .GetField("_updateLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 
     static JsonElement Pilot(Bot bot, string query) =>
         JsonDocument.Parse(PilotDebug.Handle($"{PilotDebug.Route}?name={bot.Name}&{query}")).RootElement;
@@ -83,7 +81,7 @@ internal static class PilotReachChecks
             }
             var world = s.Game.GetWorld(first);
             s.WaitUntil(() => s.Game.ActiveNephalemPortal, TimeSpan.FromSeconds(20));
-            lock (UpdateLock.GetValue(s.Game)!)
+            lock (s.Game.UpdateLock)
                 bot.Player.ChangeWorld(world, world.GetStartingPointById(Player.RiftEntryPoint(world)));
             s.WaitUntil(() => bot.Player.World == world && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
             Thread.Sleep(1500);
@@ -151,7 +149,7 @@ internal static class PilotReachChecks
             var spot = Unwalkable(world, bot.Player.Position, 10f);
             if (!Scenarios.Expect(spot != null, $"{first}: found a spot off the navmesh")) { ok = false; continue; }
             Actor stray;
-            lock (UpdateLock.GetValue(s.Game)!)
+            lock (s.Game.UpdateLock)
             {
                 stray = world.SpawnMonster(ActorSno._zombieskinny_a, spot);
                 (stray as Living)?.Brain?.Kill();

@@ -442,9 +442,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			var gameWatch = Stopwatch.StartNew();
 			long nextMeterSnapshot = 0;
 			var schedule = new GameUpdateSchedule(UpdateFrequency, TickRate);
+			var tickWatch = new Stopwatch();
 			while (Working)
 			{
-				Stopwatch tickWatch = new Stopwatch();
 				tickWatch.Restart();
 				bool shouldClose = false;
 				long lockAcquiredMs = 0, tickActionsMs = 0, worldsMs = 0;
@@ -475,9 +475,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						WorldGenerator?.PopulatePendingLayouts(TimeSpan.FromMilliseconds(8));
 						tickActionsMs = tickWatch.ElapsedMilliseconds - lockAcquiredMs;
 
-						foreach (var pair in _worlds.Where(pair => pair.Value.HasPlayersIn))
+						foreach (var pair in _worlds)
 						{
 							if (!Working) break;
+							if (!pair.Value.HasPlayersIn) continue;
 							try
 							{
 								pair.Value.Update(_tickCounter);
@@ -613,6 +614,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public void Route(GameClient client, GameMessage message)
 		{
+			double elapsedMs;
 			lock (_updateLock)
 			{
 				var handled = Stopwatch.GetTimestamp();
@@ -646,9 +648,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				}
 				finally
 				{
-					RecordStall(Stopwatch.GetElapsedTime(handled).TotalMilliseconds);
+					elapsedMs = Stopwatch.GetElapsedTime(handled).TotalMilliseconds;
+					RecordStall(elapsedMs);
 				}
 			}
+			if (elapsedMs > UpdateFrequency)
+				Logger.Debug("Game {0}: {1} held the update lock for {2:0.0} ms", GameId, message?.GetType().Name, elapsedMs);
 		}
 
 		public void Consume(GameClient client, GameMessage message)

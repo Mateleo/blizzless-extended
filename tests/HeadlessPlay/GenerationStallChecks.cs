@@ -46,11 +46,12 @@ internal static class GenerationStallChecks
                 Thread.Sleep(1);
                 var now = System.Diagnostics.Stopwatch.GetTimestamp();
                 var tick = _game.TickCounter;
-                if (Interlocked.Exchange(ref _resetAt, 0) != 0)
+                if (Interlocked.Read(ref _resetAt) != 0)
                 {
                     Interlocked.Exchange(ref _worstTicks, 0);
                     since = now;
                     last = tick;
+                    Interlocked.Exchange(ref _resetAt, 0); // Acknowledge only after clearing the previous sample.
                     continue;
                 }
                 var gap = now - since;
@@ -103,7 +104,7 @@ internal static class GenerationStallChecks
         var ok = true;
         var bot = s.Bot0;
         var town = bot.Player.World;
-        var gate = RiftPartyChecks.UpdateLock.GetValue(s.Game)!;
+        var gate = s.Game.UpdateLock;
         foreach (var first in RiftFloors)
         {
             Player.NextRiftFirstFloor = first;
@@ -145,7 +146,7 @@ internal static class GenerationStallChecks
     {
         var ok = true;
         var bot = s.Bot0;
-        var gate = RiftPartyChecks.UpdateLock.GetValue(s.Game)!;
+        var gate = s.Game.UpdateLock;
         var infos = new[] { 70015, 70016, 70017, 70018, 236915 }
             .SelectMany(a => ((Act)MPQStorage.Data.Assets[SNOGroup.Act][a].Data).WayPointInfo)
             .Where(w => w.SNOWorld != -1 && (w.Flags == 3 || w.Flags == 2)).ToList();

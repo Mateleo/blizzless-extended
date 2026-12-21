@@ -45,7 +45,7 @@ internal static class ChallengeRiftChecks
             var game = s.Game;
             var bot = s.Bot0;
             var p = bot.Player;
-            var gate = RiftPartyChecks.UpdateLock.GetValue(game)!;
+            var gate = game.UpdateLock;
             ok &= Scenarios.Expect(game.IsChallengeRift && game.Challenge.Number == week.Number && p.World.SNO == WorldSno.weekly_challenge_hub &&
                                    game.CurrentAct != 3000,
                 $"a mode 6 game created at act 3000 is Challenge Rift {game.Challenge?.Number} and starts in {p.World.SNO}, " +

@@ -36,7 +36,7 @@ internal static class GreaterRiftChecks
         using var s = new Session(o, HostSetup.EnsureToons(o, size, $"tier{Guid.NewGuid():N}"), act: 3000, difficulty: 1);
         s.JoinAll(TimeSpan.FromSeconds(90));
         var game = s.Game;
-        var gate = RiftPartyChecks.UpdateLock.GetValue(game)!;
+        var gate = game.UpdateLock;
         var leader = s.Bot0;
         var hub = leader.Player.World;
         var ok = true;

@@ -101,7 +101,7 @@ internal static class VendorChecks
 
         void Offer()
         {
-            lock (RiftPartyChecks.UpdateLock.GetValue(game)!) game.OfferBossEncounter(leoric, yes.Player);
+            lock (game.UpdateLock) game.OfferBossEncounter(leoric, yes.Player);
         }
 
         Offer();

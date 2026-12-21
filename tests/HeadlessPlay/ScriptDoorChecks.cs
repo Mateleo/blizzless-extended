@@ -39,8 +39,6 @@ internal static class ScriptDoorChecks
         (ActorSno._trdun_cath_gate_d, false, "the hero can click it"),
     };
 
-    static readonly System.Reflection.FieldInfo UpdateLock = typeof(DiIiS_NA.GameServer.GSSystem.GameSystem.Game)
-        .GetField("_updateLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 
     public static bool Run(Options o)
     {
@@ -74,7 +72,7 @@ internal static class ScriptDoorChecks
 
         // A quest step that still opens it must not make the client play the opening again from shut.
         var opened = bot.Client.MarkInbox();
-        lock (UpdateLock.GetValue(s.Game)!)
+        lock (s.Game.UpdateLock)
             door.Open();
         Thread.Sleep(200);
         ok &= Scenarios.Expect(!bot.Client.MessagesAfter(opened).OfType<PlayAnimationMessage>().Any(m => m.ActorID == id),
@@ -91,7 +89,7 @@ internal static class ScriptDoorChecks
         if (marker == null) return (null, null);
         var bot = s.Bots[0];
         var mark = bot.Client.MarkInbox();
-        lock (UpdateLock.GetValue(s.Game)!)
+        lock (s.Game.UpdateLock)
         {
             var door = (Door)ActorFactory.Create(bot.Player.World, sno, marker.TagMap);
             door.EnterWorld(bot.Player.Position);
@@ -101,7 +99,7 @@ internal static class ScriptDoorChecks
 
     static void Remove(Session s, Door door)
     {
-        lock (UpdateLock.GetValue(s.Game)!)
+        lock (s.Game.UpdateLock)
             door?.Destroy();
     }
 }

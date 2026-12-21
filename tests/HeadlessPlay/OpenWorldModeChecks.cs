@@ -29,7 +29,7 @@ internal static class OpenWorldModeChecks
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"owm{Guid.NewGuid():N}"), act: 3000);
         s.JoinAll(TimeSpan.FromSeconds(90));
         var (game, bot, player) = (s.Game, s.Bot0, s.Bot0.Player);
-        var gate = RiftPartyChecks.UpdateLock.GetValue(game)!;
+        var gate = game.UpdateLock;
         var ok = true;
         EndgameChecks.LevelTo(player, 70);
         void Open(int tier) => bot.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = tier });

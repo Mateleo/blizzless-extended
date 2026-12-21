@@ -10,8 +10,7 @@ internal static class BarbarianChecks
         s.JoinAll(TimeSpan.FromSeconds(90));
         var player = s.Bot0.Player;
         var ok = true;
-        var gate = typeof(DiIiS_NA.GameServer.GSSystem.GameSystem.Game).GetField("_updateLock",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(s.Game)!;
+        var gate = s.Game.UpdateLock;
         lock (gate)
         {
             player.SetAttributesByItems();

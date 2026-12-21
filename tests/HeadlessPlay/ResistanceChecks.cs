@@ -53,7 +53,7 @@ internal static class ResistanceChecks
         var again = Shown(next);
         ok &= Scenarios.Expect(Elements.All(e => Same(again.GetValueOrDefault(e), joined.GetValueOrDefault(e))), "the same as on join");
 
-        lock (RiftPartyChecks.UpdateLock.GetValue(next.Game)!)
+        lock (next.Game.UpdateLock)
         {
             hero.Attributes[GameAttributes.Resistance_Percent_All] += 0.2f;
             hero.Attributes.BroadcastChangedIfRevealed();

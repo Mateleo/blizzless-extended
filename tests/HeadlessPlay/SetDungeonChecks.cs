@@ -130,7 +130,7 @@ internal static class SetDungeonChecks
         return SetDungeons.Wears(player, dungeon);
     }
 
-    static object Lock(Game game) => RiftPartyChecks.UpdateLock.GetValue(game)!;
+    static object Lock(Game game) => game.UpdateLock;
 
     static Actor Beside(Player player, ActorSno sno)
     {
