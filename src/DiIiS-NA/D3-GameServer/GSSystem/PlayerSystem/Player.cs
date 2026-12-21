@@ -1585,6 +1585,27 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             plr.InGameClient?.SendMessage(GetPlayerBanner());
     }
 
+    public void PlayArrivalAnimation()
+    {
+        var start = World?.StartingPoints.FirstOrDefault(point => point.ArrivalAnimationTag > 0 && PowerMath.Distance2D(point.Position, Position) < 5f);
+        if (start != null && AnimationSet.Animations.TryGetValue(start.ArrivalAnimationTag, out var arrival))
+            PlayActionAnimation(arrival);
+    }
+
+    private const int EliteSighted = 355439;
+    private const int EliteCalloutCooldown = 60 * 60;
+    private readonly HashSet<uint> _sightedElites = new();
+    private int _nextEliteCalloutTick;
+
+    // "A foe worth killing!": once per pack, and not again within a minute.
+    public void SightElite(Monster elite)
+    {
+        if (!_sightedElites.Add(elite.GroupId != 0 ? (uint)elite.GroupId : elite.GlobalID)) return;
+        var now = World.Game.TickCounter;
+        if (now < _nextEliteCalloutTick || !Conversations.StartConversation(EliteSighted)) return;
+        _nextEliteCalloutTick = now + EliteCalloutCooldown;
+    }
+
     public void TeleportToPlayer(int playerIndex)
     {
         var target = World?.Game?.Players.Values.FirstOrDefault(p => p.PlayerIndex == playerIndex);

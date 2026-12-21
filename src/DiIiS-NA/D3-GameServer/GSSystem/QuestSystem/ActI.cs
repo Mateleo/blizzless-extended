@@ -358,7 +358,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 23,
                 OnAdvance = () =>
                 {
-                    ListenProximity(ActorSno._trdun_cath_cathedraldoorexterior, new Advance());
+                    ListenProximity(ActorSno._trdun_cath_cathedraldoorexterior, new RunScript(() =>
+                    {
+                        StartConversation(Game.GetWorld(WorldSno.trout_town), 132451);
+                        Game.QuestManager.Advance();
+                    }));
                 }
             });
 
