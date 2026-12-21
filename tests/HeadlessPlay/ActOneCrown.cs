@@ -177,7 +177,7 @@ internal static class ActOneCrown
     {
         const int nextQuest = 72061;
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
-        var failure = ActOneFallen.Talk(s, ActorSno._pt_blacksmith, 196041, 30, nextQuest, approachRadius: 8f);
+        var failure = ActOneFallen.TurnIn(s, ActorSno._pt_blacksmith, 196041, ActorSno._cain, 80681, 30, nextQuest, approachRadius: 8f);
         if (failure != null) return $"{failure}; leader's artisan unlocked={s.Bot0.Player.BlacksmithUnlocked}";
         return s.WaitUntil(() => s.Bots.All(bot =>
             bot.Client.MessagesAfter(marks[bot]).OfType<QuestUpdateMessage>()

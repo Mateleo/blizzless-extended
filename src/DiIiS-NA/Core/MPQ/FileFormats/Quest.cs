@@ -269,6 +269,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public string Name { get; private set; }
         public int ID { get; private set; }
         public int I1 { get; private set; }
+        /// <summary>The quest can be started here from the quest menu: only these steps have a menu title and text.</summary>
+        public bool IsCheckpoint => (I1 & 1) != 0;
         public Enum1 Enum1 { get; private set; }
         public int[] SNORewardRecipe = new int[7];
         public int SNORewardTreasureClass { get; private set; }

@@ -41,6 +41,16 @@ internal static class LastPlayedModeChecks
         ok &= Scenarios.Expect(hero.Digest.LastPlayedQuest == 72061 && hero.Digest.LastPlayedQuestStep == 44,
             $"the hero digest names the campaign quest 72061/44 (got {hero.Digest.LastPlayedQuest}/{hero.Digest.LastPlayedQuestStep})");
 
+        // The quest menu has a title for checkpoints only: 72221/43 (the cellar fight) shows as Haedrig Eamon, step 41 (#244).
+        foreach (var (quest, step, menu) in new[] { (72221, 43, 41), (72221, 41, 41), (72221, 59, 37), (72221, 64, -1), (72221, -1, -1), (87700, 75, 42) })
+        {
+            lock (db) { db.CurrentQuestId = quest; db.CurrentQuestStepId = step; }
+            var shown = hero.Digest;
+            var listed = shown.QuestHistoryList.FirstOrDefault(q => q.SnoQuest == quest)?.HighestPlayedQuestStep;
+            ok &= Scenarios.Expect(listed == menu && shown.LastPlayedQuestStep == menu,
+                $"the quest menu shows {quest}/{step} as step {menu} (got {listed}, last played {shown.LastPlayedQuestStep})");
+        }
+
         lock (db) { db.CurrentAct = 3000; db.CurrentQuestId = 312429; db.CurrentQuestStepId = 1; }
         var digest = hero.Digest;
         var fallen = digest.QuestHistoryList.FirstOrDefault(q => q.SnoQuest == 87700);
