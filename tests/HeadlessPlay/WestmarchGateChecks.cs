@@ -50,7 +50,8 @@ internal static class WestmarchGateChecks
 
     static Door Place(Session s, World w, ActorSno sno)
     {
-        var marker = Scene.PreCachedMarkers.Values.SelectMany(m => m).FirstOrDefault(m => m.Type == MarkerType.Actor && m.SNOHandle.Id == (int)sno);
+        var marker = Scene.PreCachedMarkers.Values.SelectMany(m => m).FirstOrDefault(m => m.Type == MarkerType.Actor && m.SNOHandle.Id == (int)sno &&
+            !m.TagMap.ContainsKey(MarkerKeys.OpenQuestRange));   // a rift-floor gate, not a quest's
         if (marker == null) return null;
         var spot = w.StartingPoints.FirstOrDefault()?.Position ?? w.Actors.Values.FirstOrDefault()?.Position;
         if (spot == null) return null;

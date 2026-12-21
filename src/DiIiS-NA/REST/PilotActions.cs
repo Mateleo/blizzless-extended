@@ -533,16 +533,20 @@ namespace DiIiS_NA.REST
 			});
 		}
 
-		// to= is a map index, a level area SNO or a world name (the first of its waypoints).
+		// to= is a map index, a level area SNO or a world name (the first of its waypoints). A campaign map keeps its unused
+		// slots (world __NONE) so later indices match the client's; travel to one would do nothing, so it is refused.
 		public static int WaypointIndex(IReadOnlyList<Dictionary<string, object>> rows, string to)
 		{
+			var none = WorldSno.__NONE.ToString();
+			bool Usable(int i) => (string)rows[i]["world"] != none;
 			for (var i = 0; i < rows.Count; i++)
-				if (rows[i]["la"].ToString() == to) return i;
-			if (int.TryParse(to, out var n) && n >= 0 && n < rows.Count) return n;
+				if (Usable(i) && rows[i]["la"].ToString() == to) return i;
+			if (int.TryParse(to, out var n) && n >= 0 && n < rows.Count)
+				return Usable(n) ? n : throw new Failure($"waypoint {n} is an unused slot of this act's map", "waypoint with no to= lists them");
 			for (var i = 0; i < rows.Count; i++)
-				if (string.Equals((string)rows[i]["world"], to, StringComparison.OrdinalIgnoreCase)) return i;
+				if (Usable(i) && string.Equals((string)rows[i]["world"], to, StringComparison.OrdinalIgnoreCase)) return i;
 			throw new Failure($"no waypoint '{to}' on this game's map", rows.Count == 0 ? "this game's map has no waypoints"
-				: Suggest(rows.Select(r => (string)r["world"]).Distinct(), to) + "; waypoint with no to= lists them");
+				: Suggest(rows.Select(r => (string)r["world"]).Where(w => w != none).Distinct(), to) + "; waypoint with no to= lists them");
 		}
 
 		public static TryWaypointMessage WaypointTrip(int index)
