@@ -201,6 +201,11 @@ namespace DiIiS_NA.REST
 				d["blocked_by"] = BlockingDoor(a)?.GlobalID;
 			}
 			if (a is Door door) d["open"] = door.isOpened;
+			if (a is InteractiveNPC)
+			{
+				d["icon"] = a.Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex];
+				d["interactive"] = a.Attributes[GameAttributes.NPC_Has_Interact_Options, player.PlayerIndex];
+			}
 			return d;
 		}
 
