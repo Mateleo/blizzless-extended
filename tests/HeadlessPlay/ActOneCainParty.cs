@@ -54,8 +54,9 @@ internal static class ActOneCainParty
         passed &= Interrupt(o, "skipped at the ledge", 8, SkipAsSecondHero);
         passed &= Interrupt(o, "skipped during Leoric's speech", 21, SkipAsSecondHero);
         passed &= Interrupt(o, "left by the whole party", 10, Leave);
-        foreach (var step in new[] { 7, 28, 49, 39, 41 })
+        foreach (var step in new[] { 7, 28, 49, 39 })
             passed &= Resume(o, step, "Leah comes along", ActOneStory.LeahCameAlong);
+        passed &= Resume(o, 41, "Leah climbs into the cellar first", ActOneStory.LeahGoesDownFirst);
         passed &= Resume(o, 43, "Daltyn attacks, once", s => EnterCellar(s) ?? ActOneStory.LeahIsInTheCellar(s) ??
             ActOneStory.DaltynAndTheRisenAttack(s) ?? LeaveCellar(s) ?? EnterCellar(s) ?? FiveEnemies(s));
         passed &= Resume(o, 45, "Leah is at the book", s => EnterCellar(s) ?? LeahReads(s));

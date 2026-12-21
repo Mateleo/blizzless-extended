@@ -304,7 +304,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 51,
                 OnAdvance = () =>
                 {
-                    BringLeahAlong();
+                    LeahGoesDownFirst();
                     ListenTeleport(62968, new Advance());
                     PrepareCellar();
                     Game.AddOnLoadWorldAction(WorldSno.trout_adriascellar, () =>
@@ -323,7 +323,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     PrepareCellar();
-                    ListenInteract(ActorSno._trout_oldtristram_adriacellar_cauldron, 1, new Advance());
+                    ExploreCellar();
+                    ListenProximity(ActorSno._trout_oldtristram_adriacellar_cauldron, new Advance());
                 }
             });
 

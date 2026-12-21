@@ -106,7 +106,7 @@ internal static class ActOneStory
         var gate = s.Bot0.Player.World.GetActorBySNO(ActorSno._trout_oldtristram_exit_gate, true) as Door;
         if (!s.WaitUntil(() => gate?.isOpened == true, TimeSpan.FromSeconds(10))) return "The Old Tristram gate did not open";
         Thread.Sleep(200);
-        return LeahOpenedTheGate(s.Bot0, since, gate);
+        return LeahOpenedTheGate(s.Bot0, since, gate) ?? LeahSays(s, since, 167034);
     }
 
     static string LeahOpenedTheGate(Bot bot, TimeSpan since, Door gate)
@@ -130,6 +130,13 @@ internal static class ActOneStory
         return s.WaitUntil(() => leah.IsRevealedToPlayer(s.Bot0.Player) && Distance(leah.Position, s.Bot0.Player.Position) < 40f,
             TimeSpan.FromSeconds(10)) ? null : $"Leah stayed behind at {leah.Position}, {Distance(leah.Position, s.Bot0.Player.Position):0} units away";
     }
+
+    public static string LeahSays(Session s, TimeSpan since, int conversation) => ForEachBot(s, bot =>
+        s.WaitUntil(() => Spoken(bot, since, conversation) != null, TimeSpan.FromSeconds(10)) ? null : $"Leah does not say {conversation}");
+
+    public static string LeahGoesDownFirst(Session s) =>
+        LeahSays(s, TimeSpan.Zero, 167051) ?? (s.WaitUntil(() => Follower(s.Bot0.Player.World, ActorSno._leah) == null, TimeSpan.FromSeconds(20))
+            ? null : "Leah does not climb down into the cellar");
 
     #endregion
 
