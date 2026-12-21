@@ -9,6 +9,7 @@ using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
+using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.REST;
@@ -103,6 +104,15 @@ static class PilotApiChecks
             if (PilotActions.AssignSkill(0, -1, 0).Consumer != Consumers.Player) throw new Exception("skill assignment has no consumer");
             portal.Position = new Vector3D(50, 0, 0);
             if (!Why().Contains("tp actor=42")) throw new Exception(Why());
+        });
+        check("fixed attributes: adding one twice replaces it, and it survives a reset like a loading screen's", () =>
+        {
+            var (_, player) = TargetingChecks.Fixture();
+            for (var i = 0; i < 2; i++)
+                player.Attributes.FixedMap.Add(FixedAttribute.Invulnerable, a => a[GameAttributes.Invulnerable] = true);
+            player.Attributes[GameAttributes.Invulnerable] = false;
+            player.Attributes.BroadcastChangedIfRevealed();
+            if (!player.Attributes[GameAttributes.Invulnerable]) throw new Exception("the fixed value was not re-applied");
         });
         check("pilot API: powers resolve by name, and an unknown name gets suggestions", () =>
         {

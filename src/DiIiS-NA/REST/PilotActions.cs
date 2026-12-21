@@ -12,6 +12,7 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
+using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
@@ -339,7 +340,7 @@ namespace DiIiS_NA.REST
 			return new()
 			{
 				["level"] = p.Level, ["aps"] = R(p.Attributes[GameAttributes.Attacks_Per_Second_Total]),
-				["hp"] = R(p.Attributes[GameAttributes.Hitpoints_Cur]), ["invulnerable"] = p.Attributes[GameAttributes.Invulnerable],
+				["hp"] = R(p.Attributes[GameAttributes.Hitpoints_Cur]), ["invulnerable"] = p.Attributes[GameAttributes.Invulnerable], ["dead"] = p.Dead,
 				["resources"] = res,
 				["skills"] = p.SkillSet.ActiveSkills.Select((s, i) => new Dictionary<string, object>
 					{ ["slot"] = i, ["power"] = s.snoSkill, ["name"] = PowerLoader.NameOf(s.snoSkill), ["rune"] = s.snoRune }).ToList(),
@@ -364,9 +365,11 @@ namespace DiIiS_NA.REST
 			}).ToList();
 			var level = (int)Num(q, "level", 0f);
 			var invulnerable = Get(q, "invulnerable");
+			var revive = Get(q, "revive") is "1" or "true";
 			return OnTick(game, () =>
 			{
 				Actor target = Get(q, "actor") != null ? ActorArg(player, q) : player;
+				if (revive && player.Dead) player.Revive(player.Position);
 				if (level > 0)
 				{
 					if (target is not Player hero) throw new Failure("level applies to heroes", "drop actor= to level the hero");
@@ -379,7 +382,14 @@ namespace DiIiS_NA.REST
 					target.Attributes[GameAttributes.Resource_Cur, res] = value is "max" or "full"
 						? target.Attributes[GameAttributes.Resource_Max_Total, res]
 						: float.Parse(value, CultureInfo.InvariantCulture);
-				if (invulnerable != null) target.Attributes[GameAttributes.Invulnerable] = invulnerable is "1" or "true";
+				// Fixed, like !invulnerable: loading screens and resurrection reset the plain attribute.
+				if (invulnerable is "1" or "true" && !target.Attributes.FixedMap.Contains(FixedAttribute.Invulnerable))
+					target.Attributes.FixedMap.Add(FixedAttribute.Invulnerable, a => a[GameAttributes.Invulnerable] = true);
+				else if (invulnerable != null)
+				{
+					target.Attributes.FixedMap.Remove(FixedAttribute.Invulnerable);
+					target.Attributes[GameAttributes.Invulnerable] = false;
+				}
 				target.Attributes.BroadcastChangedIfRevealed();
 				var result = Ok(target is Player p ? HeroSnapshot(p) : Describe(target, player));
 				if (gets.Count > 0) result["get"] = gets.ToDictionary(g => g.s, g => ReadAttr(target, g.Item2.Attr, g.Item2.Key));
@@ -426,6 +436,14 @@ namespace DiIiS_NA.REST
 			return m;
 		}
 
+		// The server ignores every click of a dead, loading or paused hero.
+		static void Busy(Player player)
+		{
+			if (player.Dead) throw new Failure("the hero is dead", "attr revive=1; set attr invulnerable=1 first, it stays on through loading screens");
+			if (player.Attributes[GameAttributes.Disabled] || player.Attributes[GameAttributes.Loading])
+				throw new Failure("the hero is disabled (loading a world, or the game is paused)", "events kind=world wait=10, or d3 shot to see a menu");
+		}
+
 		// Why the real client could not click the actor, or null when it could.
 		public static string WhyNotClickable(Player player, Actor a, float range)
 		{
@@ -443,6 +461,7 @@ namespace DiIiS_NA.REST
 			return OnTick(game, () =>
 			{
 				var a = ActorArg(player, q);
+				Busy(player);
 				if (WhyNotClickable(player, a, range) is { } why)
 					throw new Failure($"cannot interact with {a.SNO} {a.GlobalID}: {why}", "actors shows visible/revealed/blocked_by for every actor");
 				var from = player.World;
@@ -489,6 +508,7 @@ namespace DiIiS_NA.REST
 			else power = PowerArg(Get(q, "power") ?? throw new Failure("missing slot= or power=", "e.g. cast slot=0 actor=<id> secs=5 rate=10"));
 			var secs = Math.Clamp(Num(q, "secs", 3f), 0.1f, 30f);
 			var rate = Math.Clamp(Num(q, "rate", 10f), 1f, 60f);
+			OnTick(game, () => { Busy(player); return 0; });
 			var job = new CastJob { Id = Interlocked.Increment(ref _jobIds), Player = player, Power = power };
 			if (Get(q, "actor") != null)
 			{
@@ -515,6 +535,7 @@ namespace DiIiS_NA.REST
 					if (job.Ended != null) return;
 					if (!game.Players.Values.Contains(job.Player)) { job.Ended = "hero left the game"; return; }
 					if (job.Player.World != world) { job.Ended = "hero changed world"; return; }
+					if (job.Player.Dead) { job.Ended = "hero died"; return; }
 					Actor target = null;
 					if (job.Target is { } id)
 					{
