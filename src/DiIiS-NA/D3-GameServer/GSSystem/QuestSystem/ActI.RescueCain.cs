@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
@@ -7,6 +8,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.Act_I;
 using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
@@ -19,7 +21,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		static readonly Vector3D LeahBookLocation = new(71.57f, 67.17f, 0f);
 		static readonly Vector3D CainBookshelf = new(85.64f, 158.13f, 0.26f);
-		static readonly Vector3D CainExitPortal = new(72.58f, 158.03f, 0.05f);
+		static readonly Vector3D SecondWaveTrigger = new(113.85f, 217.74f, 6.54f);
+		const float SecondWaveRange = 35f;
+		const string CainFight = "cain-fight", CainWaitsForLeah = "cain-waits-for-leah";
 
 		SceneScript _gateScene, _daltynFight, _gardenScene;
 
@@ -214,14 +218,32 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 		}
 
-		void SpawnCainsGuard()
+		// Leoric's skeletons hold Cain; more rise as the heroes come to his rescue, and Headcleaver comes last with his own.
+		void DefendCain()
 		{
+			if (!IsRescuing(15)) return;
 			var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
-			if (!IsRescuing(15) || passage.GetActorsBySNO(ActorSno._skeleton_a_cain_unique).Any(actor => !actor.Dead)) return;
-			var skeleton = passage.SpawnMonster(ActorSno._skeleton_a_cain_unique, new Vector3D(99.131f, 211.501f, 0.1f));
-			if (skeleton == null) return;
-			skeleton.Attributes[GameAttributes.Quest_Monster] = true;
-			skeleton.Attributes.BroadcastChangedIfRevealed();
+			var cain = RescuedCain(passage);
+			cain?.SetScriptVisibility(null);
+			passage.LockNpcs(CainFight, ActorSno._cain_intro);
+
+			List<Monster> Alive() => passage.GetActorsBySNO(ActorSno._skeleton_a_cain, ActorSno._skeleton_a_cain_unique).OfType<Monster>().Where(guard => !guard.Dead).ToList();
+			if (Alive().Count == 0) LeoricsGuards.RaiseAll(passage, LeoricsGuards.AroundCain);
+
+			var siege = new LeoricsGuards.Siege();
+			Game.Play(new SceneScript(passage, () => IsRescuing(15)).WaitUntil(() =>
+			{
+				siege.Update(cain);
+				return false;
+			}));
+			Game.Play(new SceneScript(passage, () => IsRescuing(15))
+				.WaitUntil(() => Alive().Count == 0 || passage.Players.Values.Any(hero => MovementHelpers.GetDistance(hero.Position, SecondWaveTrigger) < SecondWaveRange))
+				.Then(() => StartConversation(passage, 87604))
+				.Then(() => LeoricsGuards.RaiseAll(passage, LeoricsGuards.SecondWave))
+				.WaitUntil(() => Alive().Count == 0)
+				.Then(() => LeoricsGuards.RaiseAll(passage, LeoricsGuards.Headcleaver))
+				.WaitUntil(() => Alive().Count == 0)
+				.Then(() => Game.QuestManager.Advance()));
 		}
 
 		void CainOpensThePassage()
@@ -242,11 +264,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Leave(cain);
 				})
 				.Wait(0.3f)
-				.Then(() => Say(cain, 72496))
 				.Walk(cain, CainBookshelf, 0.12f)
+				.Then(() => Say(cain, 72496))
+				.Wait(1.3f)
 				.Then(OpenBookshelf)
-				.Wait(2f)
-				.Walk(cain, CainExitPortal, 0.12f));
+				.WaitUntil(() => Said(72496), 8f)
+				.Then(() => FadeOut(cain))
+				.Wait(FadeSeconds));
 		}
 
 		void CainLeadsToTristram()
@@ -260,8 +284,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				return;
 			}
 
-			bool Said(int conversation) => Game.Players.Values.All(player => !player.Conversations.IsOpen(conversation));
-
 			_gardenScene = Game.Play(new SceneScript(town, () => IsRescuing(19), () =>
 				{
 					Leave(cain);
@@ -272,8 +294,22 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				.Wait(0.3f)
 				.Then(() => Say(cain, 72498))
 				.Walk(cain, MovementHelpers.OnGround(town, waypoint.Position), 0.095f)
+				.Then(() => cain.TranslateFacing(town.Players.Values.MinBy(hero => MovementHelpers.GetDistance(hero.Position, cain.Position))?.Position ?? cain.Position))
 				.WaitUntil(() => Said(72498), 8f)
-				.Wait(0.5f));
+				.Wait(0.5f)
+				.Then(() => FadeOut(cain))
+				.Wait(FadeSeconds));
+		}
+
+		bool Said(int conversation) => Game.Players.Values.All(player => !player.Conversations.IsOpen(conversation));
+
+		const float FadeSeconds = 1f;
+
+		static void FadeOut(Actor actor)
+		{
+			actor.Attributes[GameAttributes.Scripted_Fade_Time] = FadeSeconds;
+			actor.Attributes[GameAttributes.Hidden] = true;
+			actor.Attributes.BroadcastChangedIfRevealed();
 		}
 
 		static void Leave(Actor actor)

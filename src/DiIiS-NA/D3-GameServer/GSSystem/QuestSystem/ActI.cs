@@ -396,10 +396,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     {
                         var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
                         SetActorOperable(passage, ActorSno._trdun_skeletonking_intro_sealed_door, false);
-                        RescuedCain(passage)?.SetScriptVisibility(null);
-                        SpawnCainsGuard();
+                        DefendCain();
                     });
-                    ListenKill(ActorSno._skeleton_a_cain_unique, 1, new Advance());
                 }
             });
 
@@ -411,6 +409,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_newtristram_gate_town_nw, false);
+                    Game.GetWorld(WorldSno.trdun_cain_intro).UnlockNpcs(CainFight);
                     ListenConversation(17667, new Advance());
                 }
             });
@@ -444,6 +443,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     });
                     _gardenScene?.Finish();
                     DestroyFollower(ActorSno._leah);
+                    Game.GetWorld(WorldSno.trout_town).LockNpcs(CainWaitsForLeah, ActorSno._cain);
                     ListenConversation(198617, new Advance());
                 }
             });
@@ -455,6 +455,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = -1,
                 OnAdvance = () =>
                 {
+                    Game.GetWorld(WorldSno.trout_town).UnlockNpcs(CainWaitsForLeah);
                     UnlockTeleport(2);
                     PlayCutscene(1);
                 }

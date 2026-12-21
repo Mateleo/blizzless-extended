@@ -21,7 +21,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		const int CainRunning = 80920, LeoricTaunt = 17692;
 		const int CollapseShake = 81546;
 		const int RunTag = 70768;
-		const float CollapseSeconds = 3.033f, LedgeGoneSeconds = 2f, GhostDespawnSeconds = 1.7f;
+		const float CollapseSeconds = 3.033f, GhostDespawnSeconds = 1.7f;
 
 		static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f);
 		static readonly Vector3D PastTheBridge = new(119.26f, 151.13f, 0.66f);
@@ -43,6 +43,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		readonly Actor _cainRunning, _cainRescued, _bridge;
 		readonly Monster[] _skeletons;
 		readonly List<Player> _watching = new();
+		readonly Queue<Actor> _guardSpawners;
+		readonly LeoricsGuards.Siege _siege = new();
 		Actor _ghost;
 		bool _faded;
 
@@ -54,6 +56,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			_cainRunning = cains.FirstOrDefault(cain => cain.Position.Y <= 140f);
 			_bridge = world.GetActorBySNO(ActorSno._test_cainintro_greybox_bridge_trout_tempworking);
 			_skeletons = world.GetActorsBySNO(ActorSno._skeleton_cain).OfType<Monster>().OrderBy(s => s.Position.X).ToArray();
+			_guardSpawners = new(LeoricsGuards.Spawners(world, LeoricsGuards.AroundCain));
 		}
 
 		public static void Play(World world) => new CainIntroCinematic(world).Play();
@@ -67,38 +70,53 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			_cainRunning?.SetScriptVisibility(true);
 			foreach (var skeleton in _skeletons) skeleton.Brain?.DeActivate();
 
+			// Timed on the tester's retail clip of #248 (streamable yxncty), from the collapse at 16.2 s to the fade at 40.0 s.
 			scene.Wait(1f)
 				.Then(StartCamera)
 				.Wait(0.5f)
 				.Then(FocusCamera)
-				.Wait(1.5f)
+				.Wait(2f)
 				.Then(() => Say(CainRunning))
-				.WalkTimed(_cainRunning, BridgeEdge, 246, RunTag)
-				.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookup))
-				.Wait(1.3f)
-				.Then(() => Chase(scene, 6.0f))
 				.Wait(1.9f)
-				.WalkTimed(_cainRunning, PastTheBridge, 162, RunTag)
-				.WalkTimed(_cainRunning, CainRunTo, 83, RunTag)
+				.WalkTimed(_cainRunning, BridgeEdge, 102, RunTag)
+				.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookup))
+				.Then(() => Chase(scene, 4.9f))
+				.Wait(2.8f)
+				.WalkTimed(_cainRunning, PastTheBridge, 92, RunTag)
+				.WalkTimed(_cainRunning, CainRunTo, 46, RunTag)
 				.Wait(0.4f)
 				.Then(Collapse)
-				.Wait(LedgeGoneSeconds)
+				.Wait(0.25f)
 				.Then(DropSkeletons)
-				.Wait(CollapseSeconds - LedgeGoneSeconds)
-				.Then(ShowCollapsedLedge)
+				.Wait(1.15f)
 				.Then(RaiseGhost)
-				.Wait(1f)
 				.Then(() => Say(LeoricTaunt))
-				.Wait(12.3f)
+				.Wait(CollapseSeconds - 1.4f)
+				.Then(ShowCollapsedLedge)
+				.Wait(15.1f)
 				.Then(() => _ghost?.PlayActionAnimation(AnimationSno.skeletonking_ghost_summon_short_01))
-				.Wait(2.9f)
+				.Wait(0.5f)
+				.Then(RaiseGuard)
+				.Wait(1.1f)
+				.Then(RaiseGuard)
+				.Wait(0.9f)
+				.Then(RaiseGuard)
+				.Wait(0.3f)
 				.Then(() => _ghost?.PlayActionAnimation(AnimationSno.skeletonking_ghost_despawn))
-				.Wait(GhostDespawnSeconds)
+				.Wait(0.4f)
+				.Then(RaiseGuard)
+				.Wait(GhostDespawnSeconds - 0.4f)
 				.Then(() => Remove(_ghost))
+				.Wait(1.4f)
 				.Then(FadeOut)
 				.Wait(1f);
 
 			_world.Game.Play(scene);
+			_world.Game.Play(new SceneScript(_world, () => !scene.Finished).WaitUntil(() =>
+			{
+				_siege.Update(_cainRunning);
+				return false;
+			}));
 		}
 
 		bool IsFindingCain => _world.Game.CurrentQuest == Quest && _world.Game.CurrentStep == FindCain;
@@ -162,7 +180,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 
 		void DropSkeletons()
 		{
-			foreach (var skeleton in _skeletons) Remove(skeleton);
+			foreach (var skeleton in _skeletons.Where(skeleton => skeleton.World != null && !skeleton.Dead)) skeleton.Kill();
+		}
+
+		void RaiseGuard()
+		{
+			if (_guardSpawners.TryDequeue(out var spawner)) LeoricsGuards.Raise(spawner);
 		}
 
 		void ShowCollapsedLedge() => _bridge?.SetIdleAnimation(AnimationSno.trdun_cath_cain_intro_bridge_end);
@@ -208,12 +231,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 				player.Conversations.Stop(CainRunning);
 				player.Conversations.Stop(LeoricTaunt);
 			}
-			DropSkeletons();
+			foreach (var skeleton in _skeletons.Where(skeleton => !skeleton.Dead)) Remove(skeleton);
 			ShowCollapsedLedge();
 			Remove(_ghost);
 			Remove(_cainRunning);
 			_cainRescued?.SetScriptVisibility(null);
-			if (IsFindingCain) _world.Game.QuestManager.Advance();
+			if (IsFindingCain)
+			{
+				while (_guardSpawners.Count > 0) RaiseGuard();
+				_world.Game.QuestManager.Advance();
+			}
 			foreach (var player in _watching.Where(p => p.World != null))
 				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage));
 		}

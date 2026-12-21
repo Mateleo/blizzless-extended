@@ -259,9 +259,9 @@ internal static class ActOneStory
             ends.Add(walks[^1].Move.Position);
             if (walks[0].At < cainWalks[0].At) return "A skeleton set out before Cain";
             if (Jump(bot, start, stop, skeleton.Id) is { } jump) return $"A skeleton was moved by {jump}";
-            if (Vanished(bot, start, skeleton.Id) is not { } gone) return "A skeleton survived the collapse";
-            if (gone < collapse + TimeSpan.FromSeconds(1.5) || gone > collapse + TimeSpan.FromSeconds(3.1))
-                return $"A skeleton vanished {(gone - collapse).TotalSeconds:0.00} s after the bridge began to fall";
+            if (Animated(bot, start, skeleton.Id, AnimationSno.skeleton_death) is not { } gone) return "A skeleton survived the collapse";
+            if (gone < collapse || gone > collapse + TimeSpan.FromSeconds(1))
+                return $"A skeleton died {(gone - collapse).TotalSeconds:0.00} s after the bridge began to fall";
         }
         if (SkeletonSpots.Any(spot => ends.Count(end => Distance(end, spot) <= 1f) != 1)) return $"The skeletons stopped at {string.Join("; ", ends)}";
 
@@ -287,6 +287,10 @@ internal static class ActOneStory
         Log.Info($"{bot.Name}, seconds into the ledge scene: " + string.Join(", ", order.Select(o => $"{o.What} {(o.At.Value - start).TotalSeconds:0.0}")));
         return null;
     }
+
+    public static (int Guards, int Uniques) LeoricsGuardsRaisedFor(Bot bot) => (
+        Appeared(bot, TimeSpan.Zero, ActorSno._skeleton_a_cain).Select(a => a.Id).Distinct().Count(),
+        Appeared(bot, TimeSpan.Zero, ActorSno._skeleton_a_cain_unique).Select(a => a.Id).Distinct().Count());
 
     public static string OneCain(Session s, Bot bot)
     {
