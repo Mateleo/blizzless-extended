@@ -3,11 +3,21 @@ set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$PATH:$HOME/.dotnet" DOTNET_CLI_TELEMETRY_OPTOUT=1
 mode=${1:-fast}
+# Config reads arbitrary DIIIS_SECTION_KEY overrides. Use only the test configuration.
+for key in "${!DIIIS_@}"; do unset "$key"; done
 case "$mode" in
   fast|ci) ;;
-  play) game=$(realpath "${2:-${D3_GAME_DIR:-../game}}")
+  play)
+    scenarios=("${@:3}")
+    for scenario in "${scenarios[@]}"; do
+      [[ "$scenario" =~ ^[[:alnum:]_]+$ ]] || { echo "Expected a scenario name, got $scenario" >&2; exit 2; }
+    done
+    if (( ! ${#scenarios[@]} )); then
+      scenarios=(smoke party rejoin full logout combat inventory crafting vendor hardcore questresume rifts act1conv)
+    fi
+    game=$(realpath "${2:-${D3_GAME_DIR:-../game}}")
     [[ -f "$game/.build.info" ]] || { echo "Missing game data in $game" >&2; exit 2; } ;;
-  *) echo "usage: tools/check.sh [fast|ci|play [GAME_DIR]]" >&2; exit 2 ;;
+  *) echo "usage: tools/check.sh [fast|ci|play [GAME_DIR [SCENARIO ...]]]" >&2; exit 2 ;;
 esac
 trap 'echo "FAILED at line $LINENO: $BASH_COMMAND. Reproduce with tools/check.sh $mode" >&2' ERR
 
@@ -35,7 +45,6 @@ if [[ "$mode" == fast ]]; then exit 0; fi
 
 echo "Starting isolated PostgreSQL 17"
 cp -a tests/HeadlessPlay/bin/Release/net10.0/linux-x64 "$tmp/headless"
-unset DIIIS_DB_HOST DIIIS_STORAGE_ROOT DIIIS_STORAGE_GAMEDATAPATH DIIIS_GAMESERVER_PORT
 password=$(cat /proc/sys/kernel/random/uuid)
 container=$(docker run --rm -d --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$password" postgres:17)
 port=$(docker port "$container" 5432/tcp)
@@ -51,10 +60,23 @@ for db in Account Worlds; do
 done
 dotnet run --project tests/CubeRegression -c Release --no-build -- \
   --only="isolated database" --database-config="$tmp/database.Account.config"
+# Reserve four ports per worker (login uses +2 and depot uses +3).
+for ((attempt=0; attempt<2000; attempt++)); do
+  base=$((24000 + ($$ + attempt) % 2000 * 4))
+  exec 9>>"/tmp/diiis-$UID-$base.lock"
+  if flock -n 9; then break; fi
+done
+(( attempt < 2000 )) || { echo "No free HeadlessPlay slots" >&2; exit 1; }
 headless() {
-  timeout 10m dotnet "$tmp/headless/HeadlessPlay.dll" --publish "$tmp" --port "$((24000 + $$ % 2000 * 3))" --fresh "$@"
+  local status
+  timeout 10m dotnet "$tmp/headless/HeadlessPlay.dll" --publish "$tmp" --port "$base" --fresh "$@" >"$tmp/run.log" 2>&1 || {
+    status=$?
+    cat "$tmp/run.log" >&2
+    return "$status"
+  }
+  grep -E 'scenario .* passed in |ALL PASSED' "$tmp/run.log" || cat "$tmp/run.log"
 }
 headless login
 if [[ "$mode" == play ]]; then
-  headless --game "$game" smoke party rejoin full logout combat inventory crafting vendor hardcore questresume rifts
+  headless --game "$game" "${scenarios[@]}"
 fi

@@ -17,9 +17,11 @@ public static class Runner
         foreach (var name in o.Scenarios)
         {
             Log.Info($"=== scenario {name} ===");
+            var timer = System.Diagnostics.Stopwatch.StartNew();
             bool ok;
             try { ok = Scenarios.All[name](o); }
             catch (Exception ex) { Log.Fail($"{name}: {ex}"); ok = false; }
+            Log.Info($"scenario {name} {(ok ? "passed" : "failed")} in {timer.ElapsedMilliseconds} ms");
             if (!ok) failed.Add(name);
         }
         Log.Info(failed.Count == 0 ? $"ALL PASSED ({o.Scenarios.Count} scenarios). Server log: {o.LogFile}"
