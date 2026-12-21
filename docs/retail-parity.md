@@ -53,6 +53,7 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 | Malachi the Healer | 87700 step 42 | square | Approach: "Zakarum has fallen to disgrace..." Nothing on walking away at this stage. | 108743 `Tristram_PriestLastRites`; gated until 87700#46: 137270 `tristram_PriestProphecy1` | #234, streamable `8rafjs` t=39.0 s, 47–55 s | fixed (M3) |
 | Inn villager by the door | 87700 step 42 | Slaughtered Calf Inn | Menu: *Tristram's Families* only. No asterisks in the inn. | 160629 | #216, #225 | fixed in 1.7.0 |
 | Leah's inn fight | 87700 step 75 | Slaughtered Calf Inn | Leah is inside. During the fight nobody in the inn can be talked to or traded with, and there are no blue asterisks. | | #224 | wrong (M6) |
+| Quest hand-ins | each quest's completion → the next one's unassigned step | New Tristram | The *Quest Complete* window stays until dismissed, the finished objectives leave the tracker, and the next quest waits with a gold `!` over its giver. | Leah 198541 and 198713; Cain 198691, 80681 and 198706; the Stranger 120357 (menu labels "QUEST: …") | `quests.txt` unassigned steps (`HadConversation`); #251 screenshots | #251 fixed (`QuestManager.Advance`) |
 
 Add a section per story segment as issues come in. Keep each row short: the clip and the ids carry the detail.
 
