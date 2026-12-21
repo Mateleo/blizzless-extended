@@ -119,11 +119,11 @@ public static class Scenarios
         using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 0, quest: 87700, step: 26, level: 1);
         s.JoinAll(JoinTimeout);
         var game = s.Game;
-        var resumed = Expect(game.CurrentQuest == 72095 && game.CurrentStep == 7 &&
+        var resumed = Expect(game.CurrentQuest == 72095 && game.CurrentStep == -1 && game.QuestProgress.QuestTriggers.ContainsKey(198541) &&
                 game.QuestManager.Quests[87700].Completed && !game.QuestManager.Quests[72095].Completed,
-            $"completed Fallen Star resumes at Rescue Cain 72095/7 (actual {game.CurrentQuest}/{game.CurrentStep})");
+            $"completed Fallen Star resumes where Leah assigns Rescue Cain, 72095/-1 (actual {game.CurrentQuest}/{game.CurrentStep})");
         return resumed && Expect(s.WaitUntil(() => s.Bot0.Client.Inbox.OfType<QuestUpdateMessage>()
-                .Any(m => m.snoQuest == 72095 && m.StepID == 7), TimeSpan.FromSeconds(5)),
+                .Any(m => m.snoQuest == 72095 && m.StepID == -1), TimeSpan.FromSeconds(5)),
             "the resumed bot receives the Rescue Cain checkpoint") && ResumeActV(o) && ResumeHighlands(o);
     }
 

@@ -15,14 +15,29 @@ internal static class PortalDestinationChecks
     static bool CathedralEntry(Options o)
     {
         var landed = new List<string>();
+        var eventPortals = new List<string>();
+        var deadEnds = 0;
         for (var n = 0; n < 10; n++)
         {
             using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 0, quest: 72095, step: 23, level: 5);
             var cath = s.Game.GetWorld(WorldSno.a1trdun_level01);
             var sp = cath.GetStartingPointById(172);
             landed.Add(cath.QuadTree.Query<DiIiS_NA.GameServer.GSSystem.MapSystem.Scene>(sp.Bounds).First().SceneSNO.Name);
+            foreach (var sno in new[] { WorldSno.a1trdun_level01, WorldSno.a1trdun_level04, WorldSno.a1trdun_level05_templar, WorldSno.a1trdun_level06 })
+            {
+                var level = s.Game.GetWorld(sno);
+                deadEnds += level.Scenes.Values.Count(scene => scene.SceneSNO.Id == 32999);
+                eventPortals.AddRange(level.GetActorsBySNO(ActorSno._g_portal_townportal_red).Select(p => $"{sno} at {p.Position}"));
+            }
+            if (n > 0) continue;
+            var tristram = s.Game.GetWorld(WorldSno.p43_ad_oldtristram);
+            if (!Scenarios.Expect(tristram.GetActorsBySNO(ActorSno._trout_griswold_sign).Count > 0,
+                    "the event's Old Tristram keeps its own markers (Griswold's sign)")) return false;
         }
-        return Scenarios.Expect(landed.All(n => n == "trDun_Cath_S_02_Stranger"),
+        // The dead end trDun_Cath_W_Dead_End_01 also holds the event's red portal, which leads nowhere here (#245).
+        return Scenarios.Expect(deadEnds > 0 && eventPortals.Count == 0,
+                $"no Darkening of Tristram portal in the campaign Cathedrals, {deadEnds} dead ends generated ({string.Join(", ", eventPortals)})") &&
+            Scenarios.Expect(landed.All(n => n == "trDun_Cath_S_02_Stranger"),
             $"the ruins portal lands in the Stranger's room in 10 generated Cathedrals ({string.Join(", ", landed.Distinct())})");
     }
 
