@@ -225,7 +225,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			var guard = ActorFactory.Create(level, ActorSno._tristramguard_c_unarmed, new TagMap
 			{
-				{ MarkerKeys.TriggeredConversation, new TagMapEntry(MarkerKeys.TriggeredConversation.ID, DyingGuardLine, 2) }
+				{ MarkerKeys.TriggeredConversation, new TagMapEntry(MarkerKeys.TriggeredConversation.ID, DyingGuardLine, 2) },
+				{ ActorKeys.TriggerOneShot, new TagMapEntry(ActorKeys.TriggerOneShot.ID, 1, 0) }
 			});
 			guard.EnterWorld(spot);
 		});

@@ -1315,7 +1315,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				var actorTags = ActorData.TagMap;
 				_isTriggerGizmo = actorTags.ContainsKey(ActorKeys.GizmoGroup) && actorTags[ActorKeys.GizmoGroup] == GizmoGroup.Trigger;
 				_isBoxTrigger = actorTags.ContainsKey(ActorKeys.TriggerShape) && actorTags[ActorKeys.TriggerShape] == 1;
-				_isOneShotTrigger = actorTags.ContainsKey(ActorKeys.TriggerOneShot) && actorTags[ActorKeys.TriggerOneShot] == 1;
+				_isOneShotTrigger = new[] { actorTags, Tags }.Any(tags => tags.ContainsKey(ActorKeys.TriggerOneShot) && tags[ActorKeys.TriggerOneShot] == 1);
 				if (!_isOneShotTrigger && _snoTriggeredConversation > 0 &&
 				    MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(_snoTriggeredConversation, out var convAsset) &&
 				    convAsset.Data is DiIiS_NA.Core.MPQ.FileFormats.Conversation conv &&
