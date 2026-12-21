@@ -2008,6 +2008,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public WaypointInfo GetWayPointInfoById(int id)
 		{
 			Logger.MethodTrace($"id {id}");
+			var wayPointInfo = MapWaypoints();
+			return id >= 0 && id < wayPointInfo.Count ? wayPointInfo[id] : null;
+		}
+
+		// The waypoints the client's map offers in this game, indexed as TryWaypointMessage.nWaypoint counts them.
+		public List<WaypointInfo> MapWaypoints()
+		{
 			bool isOpenWorld = CurrentAct == 3000;
 			ImmutableArray<WaypointInfo> actData;
 			if (isOpenWorld)
@@ -2018,15 +2025,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					.Union(((Act)MPQStorage.Data.Assets[SNOGroup.Act][236915].Data).WayPointInfo)
 					.Where(w => w.SNOWorld != -1).ToImmutableArray();
 			else
-			{
 				actData = ((Act)MPQStorage.Data.Assets[SNOGroup.Act][CurrentActSnoId].Data).WayPointInfo
 					.ToImmutableArray();
 
-			}
-
-			var wayPointInfo = actData.Where(w => w.Flags == 3 || (isOpenWorld ? (w.Flags == 2) : (w.Flags == 1)))
-				.ToList();
-			return id >= 0 && id < wayPointInfo.Count ? wayPointInfo[id] : null;
+			return actData.Where(w => w.Flags == 3 || (isOpenWorld ? (w.Flags == 2) : (w.Flags == 1))).ToList();
 		}
 
 		#endregion

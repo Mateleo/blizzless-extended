@@ -71,7 +71,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `afk` | 1-2 | The AFK kick with `AfkTimeoutSeconds = 4`: an idle player is removed; outside a rift an idle party member is removed while the other plays; with an open Nephalem Rift the idle member stays while the other plays, and both go once nobody does; `AfkTimeoutSeconds = 0` turns the kick off |
 | `lastmode` | 1 | A hero entering an Adventure game gets last played mode 1 in its ToonSettings, a campaign game 0, in memory and in the database: the client resumes a hero in that mode, and a new hero with none came back in Campaign Act V after a restart; an adventure game keeps the hero's campaign quest, and a hero saved at the open-world quest is offered The Fallen Star |
 | `northgate` | 1 | Down the north-gate ladder into the Weeping Hollow and back up the far ladder, whose adventure-hub destination is redirected in the campaign (#14) |
-| `monsterz` | 1 | Diagnostic, not in the gate: in every waypoint world of the act, no two monsters stand at the same spot at different heights, and monsters off the navmesh height are listed (#38) |
+| `monsterz` | 1 | Run by `full`: in every waypoint world of the act, no two monsters stand at the same spot at different heights, and monsters off the navmesh height are listed (#38) |
 | `sidedungeons` | 1 | Side dungeons without layout data are built from their tileset or their own scene: the Act V bog caves, the Portal Roulette worlds and the Act II cellars generate, the hero stands in them, and the way out of a bog cave lands beside the portal taken in (#99) |
 | `gardens` | 1 | Adventure Mode's Gardens of Hope 2nd and 3rd tiers, which have no layout data, are built from their scenes' grid in several games: each in its own level area, their waypoints land there, and the portals chain 1st floor, 2nd tier, 3rd tier and Crystal Arch both ways; the campaign floors are unchanged (#161) |
 | `scriptdoors` | 1 | Doors the client can't click that nothing opens are shown open (#188): each is spawned beside the hero from its own marker in the game data, told to the client with no collision and the open animation, and opening it again plays nothing; clickable doors, quest gates and markers that don't start open stay shut |
@@ -99,6 +99,23 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `setdungeon` | 1 | A totem turns away a hero without the set and offers the dungeon (468) to one who wears it; Accept (469) opens it. Kills, both objectives, the basic tier, mastery, results (527), achievements, the time limit, a lost set piece, fatal damage, the way out and a second visit |
 | `setdungeonparty` | 3 | The invitation (310) and its answers (313, 312), continue without the one who declined (314) or cancel (315), no answer, a player who leaves during the vote, kills shared and the owner leaving |
 | `setdungeongoals` | 7 | Both objectives of every dungeon (the one of `setdungeon` apart), with that set's skills on its own monsters. `SETDUNGEON=<part of a key>` picks the dungeons |
+| `presence` | 1 | A hero joining an Adventure game is told its own level area in a type-1 trickle after the act transition, so the client's rich presence leaves "In Menus" without the hero moving (#107, #169) |
+| `campaignreset` | 1 | Battle.net's campaign reset (GameUtilities v2) restarts only the caller's own hero at The Fallen Star in Campaign mode, clears its quest history and keeps its siblings and other accounts' heroes |
+| `hardcore` | 1 | A hardcore hero that dies is saved dead with its time of death, listed among the fallen heroes and kept out of play; a softcore hero's death changes nothing |
+| `act1handoff` | 2 | The end of Rescue Cain in a party: both heroes are handed the next quest (A Shattered Crown) exactly once |
+| `advwaypoints` | 1 | Every Adventure Mode map waypoint of the five acts (TeleportToWaypoint, 477) lands in its world |
+| `portaldest` | 1 | The Old Ruins portal lands in the Stranger's room of ten generated Cathedrals; the Blood Marsh catacomb entrances each have a portal back that lands in the marsh |
+| `questmarkers` | 1 | Map markers follow the quest: the Ancient Waterway entrance in Dahlgur Oasis, then both Flow Control levers inside |
+| `westmgate` | 1 | Westmarch gates on rift floors start open (shown open, no collision); Gideon's Court's quest gate starts open in Adventure Mode and shut at the start of the Act V campaign (its quest range, #252) |
+| `riftfloors` | 1 | Rift floors on several tilesets: the way to the second floor exists and is shown, no campaign voice-over monsters, the second floor completes only with its last monster, no server errors |
+| `riftparty` | 2 | A Nephalem Rift in a party: a member's kills fill the progress and the guardian spawns beside that member while the leader is in town |
+| `greaterrift` | 1 | Greater Rift refusals (no keystone, under level 70, a locked tier, an Empowered rift without the gold), each told in chat with the rift canceled; the tier table; the guardian at full progress |
+| `urshi` | 1 | Urshi's legendary gem upgrades: the success odds by level gap, rank and upgrade counts, and refused attempts past the allowance |
+| `difficulties` | 1 | Torment VI before level 70 and Torment XVI at 70; each difficulty's monster health and damage, item level and drop flags |
+| `kadala70` | 1 | Kadala for a geared level 70 Necromancer: 17 slots including the phylactery, gambles pay blood shards and give level 70 items of magic quality or better |
+| `paragon` | 1 | GM-only commands are refused to users; `!levelup` to 70, the first Paragon levels and large experience awards are saved and shared with the account's other heroes |
+| `crafting` | 1 | Salvaging a magic item gives crafting materials, deletes its row, and the item does not come back after a trip to another world and back; Kadala's blood-shard gambles |
+| `barbarian` | 1 | Attack speed buffs (Frenzy's bonus, a percent buff) survive a gear refresh and end cleanly; casting Revenge on a free cast without a target uses the free cast up |
 | `autoplay` | `--autoplay-bots` (1) | Diagnostic, not in the gate: play the campaign from the quest data until `--autoplay-until <quest>`; see below |
 
 For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
