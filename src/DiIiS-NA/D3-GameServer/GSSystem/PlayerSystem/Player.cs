@@ -149,6 +149,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public bool EventWeatherEnabled { get; set; }
 
     public bool BlacksmithUnlocked { get; set; }
+
+    // The unlock is per account, but Haedrig only sets up shop in New Tristram once this campaign has reached that
+    // point of A Shattered Crown; a retail hero on an unlocked account finds his spot empty in The Fallen Star (#215).
+    public bool HasBlacksmith => InGameClient.Game.CurrentAct == 3000 ||
+        BlacksmithUnlocked && (InGameClient.Game.CurrentAct != 0 || InGameClient.Game.QuestManager.HasReachedStep(72221, 35));
     public bool JewelerUnlocked { get; set; }
     public bool MysticUnlocked { get; set; }
     public bool KanaiUnlocked { get; set; }
@@ -3333,7 +3338,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         var unlocked = InGameClient.Game.CurrentAct == 3000 || type switch
         {
-            ArtisanType.Blacksmith => BlacksmithUnlocked,
+            ArtisanType.Blacksmith => HasBlacksmith,
             ArtisanType.Jeweler => JewelerUnlocked,
             ArtisanType.Mystic => MysticUnlocked,
             _ => false

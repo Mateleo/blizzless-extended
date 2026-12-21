@@ -740,10 +740,13 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				e.End.SNOQuest == -1 ||
 				e.End.StepID == -3 && Game.IsFinalQuestOfAct(e.End.SNOQuest))));
 
+		const int TristramWagonBlock = 91615;
+
 		public bool IsInQuestRange(QuestRange range)
 		{
 			if (range.Header.SNOId == 312431) return (Game.CurrentAct == 3000);
 			if (range.Header.SNOId == 214766) return true;
+			if (range.Header.SNOId == TristramWagonBlock && Game.CurrentAct == 3000) return false;
 
 			foreach (var rangeEntry in range.Enitys)
 				if (rangeEntry != null && RangeStarted(rangeEntry.Start.SNOQuest, rangeEntry.Start.StepID) &&
@@ -759,11 +762,15 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		{
 			if (questSno == -1) return true;
 			if (Quests.TryGetValue(questSno, out var quest))
-				return step == -1
-					? quest.Completed || Game.CurrentQuest == questSno || quest.Steps.Values.Any(s => s.Completed)
-					: HasCompletedStep(quest, step) || IsCurrentStep(questSno, step);
+				return step switch
+				{
+					-3 => quest.Completed,
+					-1 => quest.Completed || Game.CurrentQuest == questSno || quest.Steps.Values.Any(s => s.Completed),
+					_ => HasCompletedStep(quest, step) || IsCurrentStep(questSno, step),
+				};
 
-			return step == -1 && (Game.ActOfCampaignQuest(questSno) is not { } act || act < Game.CurrentAct);
+			return (step == -1 || step == -3 && Game.CurrentAct != 3000) &&
+				(Game.ActOfCampaignQuest(questSno) is not { } act || act < Game.CurrentAct);
 		}
 
 		private bool RangeEnded(int questSno, int step)
@@ -777,7 +784,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					_ => HasCompletedStep(quest, step),
 				};
 
-			return step is -3 or -1 && Game.CurrentAct != 3000 && Game.ActOfCampaignQuest(questSno) is { } act && act < Game.CurrentAct;
+			return Game.CurrentAct != 3000 && Game.ActOfCampaignQuest(questSno) is { } act && act < Game.CurrentAct;
 		}
 
 		private static bool HasCompletedStep(QuestRegistry.Quest quest, int step) =>

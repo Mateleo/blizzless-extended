@@ -56,6 +56,13 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
             if (player.CurrentArtisan == null)
                 logger.Error("Unhandled SNO {}", SNO);
         }
+
+        protected override void QuestProgress()
+        {
+            base.QuestProgress();
+            RefreshRevealState();
+        }
+
         protected override bool OnReveal(Player player)
         {
             if (World.Game.CurrentAct != 3000)
@@ -65,7 +72,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
                     case ActorSno._pt_blacksmith_repairshortcut:
                     case ActorSno._pt_blacksmith_forgeweaponshortcut:
                     case ActorSno._pt_blacksmith_forgearmorshortcut:
-                        if (!player.BlacksmithUnlocked)
+                        if (!player.HasBlacksmith)
                             return false;
                         break;
                     case ActorSno._pt_jeweler_combineshortcut:

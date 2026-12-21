@@ -47,7 +47,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			if (hidden.Contains(SNO) ||
 				(SNO == ActorSno._x1_westm_door_cloister_locked && World.Game.CurrentQuest != 251355) ||
-				((SNO == ActorSno._trout_newtristram_blocking_cart || SNO == ActorSno._cain_intro_bridge_invisi_wall) && World.Game.CurrentQuest != 87700))
+				(SNO == ActorSno._cain_intro_bridge_invisi_wall && _questRange == null))
 				return false;
 
 			if (!triggered)

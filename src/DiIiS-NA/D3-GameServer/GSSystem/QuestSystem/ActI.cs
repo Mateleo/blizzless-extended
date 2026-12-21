@@ -89,15 +89,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var world = Game.GetWorld(WorldSno.trout_town);
                     StartConversation(world, 151102);
 
-                    try
-                    {
-                        SetActorOperable(world, ActorSno._captainrumfoord, true);
-                        if (world.GetActorBySNO(ActorSno._tristram_mayor, true) != null)
-                            world.GetActorBySNO(ActorSno._tristram_mayor, true).Hidden = true;
-                        if (world.GetActorBySNO(ActorSno._trout_newtristram_blocking_cart, true) != null)
-                            world.GetActorBySNO(ActorSno._trout_newtristram_blocking_cart, true).Hidden = true;
-                    }
-                    catch { }
+                    SetActorOperable(world, ActorSno._captainrumfoord, true);
                     UnlockTeleport(0);
                     if (world.GetActorsBySNO(ActorSno._trout_newtristram_gate_town).FirstOrDefault(d => d.Visible) != null)
                         Open(world, ActorSno._trout_newtristram_gate_town);
@@ -356,12 +348,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 23,
                 OnAdvance = () =>
                 {
-                    var world = Game.GetWorld(WorldSno.trout_town);
                     ListenProximity(ActorSno._trdun_cath_cathedraldoorexterior, new Advance());
-                    SetActorVisible(world, ActorSno._tristram_mayor, false);
-                    var cart = world.GetActorBySNO(ActorSno._trout_newtristram_blocking_cart, true);
-                    if (cart != null)
-                        cart.Hidden = true;
                 }
             });
 

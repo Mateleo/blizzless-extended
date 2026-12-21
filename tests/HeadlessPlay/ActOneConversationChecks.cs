@@ -26,7 +26,7 @@ internal static class ActOneConversationChecks
     const int BurningBodiesTopic = 17693, LeahAndCainTopic = 86674, CorpsewagonBark = 136945, PanickedGuardBark = 108687;
     const int MalachiLastRites = 108743, MalachiProphecy1 = 137270;
 
-    public static bool Run(Options o) => Town(o) & Rumford(o) & Adventure(o);
+    public static bool Run(Options o) => Town(o) & TownState(o) & Rumford(o) & Adventure(o);
 
     static bool Town(Options o)
     {
@@ -59,6 +59,48 @@ internal static class ActOneConversationChecks
         s.Bot0.Player.Teleport(entrance);
         var failure = ActOneFallen.Talk(s, ActorSno._leah, 151123, 75);
         return ok & Scenarios.Expect(failure == null, $"clicking Leah starts her quest conversation{(failure == null ? "" : $": {failure}")}");
+    }
+
+    // #215: the markers' QuestRanges decide who is in New Tristram, and Haedrig waits for his quest even when the
+    // account already unlocked him.
+    static bool TownState(Options o)
+    {
+        const int wagonBlock = 91615, wagonUnblock = 116077, brawling = 275450;
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"ats{Guid.NewGuid():N}"), act: 0, quest: 87700, step: 42, level: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var town = bot.Player.World;
+        bot.Player.BlacksmithUnlocked = true;
+
+        bool Shown(Actor actor)
+        {
+            bot.Player.Teleport(Beside(actor, 6f));
+            return s.WaitUntil(() => actor.IsRevealedToPlayer(bot.Player), TimeSpan.FromSeconds(3));
+        }
+        bool Ranged(ActorSno sno, int range) => Shown(town.GetActorsBySNO(sno)
+            .Single(a => a.Tags.ContainsKey(MarkerKeys.QuestRange) && a.Tags[MarkerKeys.QuestRange].Id == range));
+
+        var ok = true;
+        void At(string when, bool blocked, bool haedrig)
+        {
+            ok &= Scenarios.Expect(Ranged(ActorSno._tristram_mayor, wagonBlock) == blocked, $"{when}: Mayor Holus {(blocked ? "stands" : "no longer stands")} on the road");
+            ok &= Scenarios.Expect(Ranged(ActorSno._trout_newtristram_blocking_cart, wagonBlock) == blocked, $"{when}: his cart {(blocked ? "blocks" : "no longer blocks")} it");
+            ok &= Scenarios.Expect(Ranged(ActorSno._cain_intro_bridge_invisi_wall, wagonBlock) == blocked, $"{when}: the wall by the cart is {(blocked ? "up" : "gone")}");
+            ok &= Scenarios.Expect(Ranged(ActorSno._trout_newtristram_blocking_cart, wagonUnblock) == !blocked, $"{when}: the moved cart is {(blocked ? "not there yet" : "in the square")}");
+            ok &= Scenarios.Expect(Shown(town.GetActorBySNO(ActorSno._pt_blacksmith, true)) == haedrig, $"{when}: Haedrig is {(haedrig ? "" : "not ")}at his forge");
+        }
+
+        At("The Fallen Star", blocked: true, haedrig: false);
+        var nek = (InteractiveNPC)town.GetActorBySNO(ActorSno._pvp_dueling_npc, true);
+        ok &= Scenarios.Expect(Shown(nek) && Has(nek, brawling), "Nek the Brawler is there and offers brawling");
+        var (menu, _) = Click(s, bot, nek);
+        ok &= Scenarios.Expect(menu?.tNPCInteraction.Any(i => i.ConversationSNO == brawling) == true, $"clicking Nek opens his menu ({Describe(menu)})");
+
+        s.Game.QuestManager.AdvanceTo(72095, 47);
+        At("Rescue Cain, on the way to the Cathedral", blocked: true, haedrig: false);
+        s.Game.QuestManager.AdvanceTo(72221, 35);
+        At("Haedrig back from the crypt", blocked: false, haedrig: true);
+        return ok;
     }
 
     static bool CorpseCartGuard(Session s)
@@ -276,6 +318,8 @@ internal static class ActOneConversationChecks
             where entry.SpecialEventFlag != -1 && entry.SNOConversation != 181330 && Has(npc, entry.SNOConversation)
             select $"{npc.SNO}: {entry.SNOConversation}").ToArray();
         return Scenarios.Expect(npcs.Length > 5 && campaign.Length == 0, $"the {npcs.Length} NPCs of the Adventure Mode town have no campaign conversation ({string.Join("; ", campaign)})")
+            & Scenarios.Expect(!s.Bot0.Player.World.Actors.Values.Any(a => a.Visible && a.Tags != null && a.Tags.ContainsKey(MarkerKeys.QuestRange) &&
+                a.Tags[MarkerKeys.QuestRange].Id == 91615), "Mayor Holus's cart doesn't block the road in Adventure Mode")
             & Menus(s, "the Adventure Mode town", 6);
     }
 
