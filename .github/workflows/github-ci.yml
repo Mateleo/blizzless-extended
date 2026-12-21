@@ -43,6 +43,13 @@ jobs:
       - name: Lint, build, regressions, PostgreSQL and REST login
         run: tools/check.sh ci
 
+      - name: Cross-check generated specifications with TLC 1.8.0
+        run: |
+          export TLA2TOOLS_JAR="$RUNNER_TEMP/tla2tools.jar"
+          curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o "$TLA2TOOLS_JAR"
+          echo "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7  $TLA2TOOLS_JAR" | sha256sum -c -
+          tools/tla-check.sh --tlc-only
+
   docker:
     runs-on: ubuntu-latest
     steps:

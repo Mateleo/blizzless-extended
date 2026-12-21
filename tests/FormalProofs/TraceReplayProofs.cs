@@ -1,3 +1,4 @@
+using Grid = FormalProofs.Models.InventoryGridTlaModel;
 using DiIiS_NA.Core.Diagnostics;
 using DiIiS_NA.GameServer.GSSystem.StateMachines;
 using DiIiS_NA.LoginServer.ChannelSystem;
@@ -7,6 +8,24 @@ namespace FormalProofs;
 
 public static class TraceReplayProofs
 {
+    // Exhaustive exploration uses a 3x2 grid. Live replay checks aggregate
+    // counts for arbitrary dimensions. Cell placement is tested separately.
+    internal static readonly TraceOptions LiveOptions = new()
+    {
+        AdditionalInitialState = state => state is Grid
+            { Rows: >= 0, Columns: >= 0, ItemCount: 0, OccupiedCells: 0 },
+        RuntimeTransition = (action, before, after, input) =>
+        {
+            if (action != "Resize" || before is not Grid old || after is not Grid next) return false;
+            var removed = old.ItemCount - next.ItemCount;
+            var cells = old.OccupiedCells - next.OccupiedCells;
+            return input.GetProperty("rows").GetInt32() == next.Rows && next.Rows >= 0 &&
+                   input.GetProperty("columns").GetInt32() == next.Columns && next.Columns >= 0 &&
+                   removed >= 0 && cells >= removed && cells <= 2L * removed &&
+                   (removed == 0 || next.Rows < old.Rows || next.Columns < old.Columns);
+        }
+    };
+
     public static void Run()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"tla-trace-{Environment.ProcessId}-{Guid.NewGuid():N}");
@@ -94,6 +113,19 @@ public static class TraceReplayProofs
                     throw new InvalidOperationException(result.Format(path));
                 Console.WriteLine($"PASS trace replay {model} ({result.Records} transitions)");
             }
+
+            // Interleaving two unnamed production grids must retain distinct histories.
+            ServerTrace.SetDirectory(dir);
+            var pack = new InventoryGridModel(6, 10);
+            var stash = new InventoryGridModel(0, 7);
+            Assert(pack.TryPlace(1, 4, 0, 1, 2), "place before shrink");
+            stash.Resize(10, 7);
+            pack.Resize(5, 10);
+            ServerTrace.SetDirectory(null);
+            var lines = File.ReadAllLines(Path.Combine(dir, "InventoryGrid.jsonl"));
+            Assert(TraceValidator.Validate(lines, LiveOptions).Passed, "live grid replay");
+            Assert(!TraceValidator.Validate(lines.SkipLast(1).Append(lines[^1].Replace(
+                "\"rows\":5", "\"rows\":6")), LiveOptions).Passed, "invalid resize rejected");
         }
         finally
         {

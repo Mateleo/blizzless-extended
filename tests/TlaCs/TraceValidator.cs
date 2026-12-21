@@ -12,6 +12,11 @@ public sealed class TraceOptions
     /// <summary>Check that the first record of each (model, instance) starts in an Init state.</summary>
     public bool CheckInit { get; set; } = true;
 
+    // Runtime instances can have dimensions outside the finite exploration bounds.
+    public Func<object, bool>? AdditionalInitialState { get; set; }
+
+    public Func<string?, object, object, JsonElement, bool>? RuntimeTransition { get; set; }
+
     /// <summary>Check that each record's "before" equals the previous "after" of the same (model, instance).</summary>
     public bool CheckContinuity { get; set; } = true;
 
@@ -126,7 +131,7 @@ public static class TraceValidator
         if (actionName is "Init" or "init")
         {
             var keys = InitKeys(model, initKeys);
-            if (!keys.Contains(afterKey))
+            if (!keys.Contains(afterKey) && options.AdditionalInitialState?.Invoke(after) != true)
             {
                 Fail($"{modelName}: 'after' is not an initial state: {model.Key(afterEnc)}{ClosestInit(model, afterEnc)}");
             }
@@ -146,7 +151,7 @@ public static class TraceValidator
                 Fail($"{modelName}: 'before' does not continue the previous record's 'after': {string.Join(" ", model.Diff(prevAfter, beforeEnc))}");
             }
         }
-        else if (options.CheckInit && !InitKeys(model, initKeys).Contains(beforeKey))
+        else if (options.CheckInit && !InitKeys(model, initKeys).Contains(beforeKey) && options.AdditionalInitialState?.Invoke(before) != true)
         {
             Fail($"{modelName}: first record does not start in an initial state: {beforeKey}{ClosestInit(model, beforeEnc)}");
         }
@@ -154,6 +159,10 @@ public static class TraceValidator
         last[instance] = afterEnc;
         CheckInvariants(model, before, "before", Fail);
         CheckInvariants(model, after, "after", Fail);
+
+        root.TryGetProperty("args", out var argsEl);
+        // Runtime-only actions still require continuity and both invariant checks.
+        if (options.RuntimeTransition?.Invoke(actionName, before, after, argsEl) == true) return;
 
         // Legal transition?
         var candidates = model.Actions.Where(a => actionName is null or "*" || a.Name == actionName).ToList();
@@ -163,7 +172,6 @@ public static class TraceValidator
             return;
         }
 
-        root.TryGetProperty("args", out var argsEl);
         bool legal = false;
         bool anyEnabled = false;
         (int Diffs, string Label, List<string> Diff)? closest = null;

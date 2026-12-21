@@ -23,7 +23,7 @@ namespace DiIiS_NA.GameServer.GSSystem.StateMachines
 		public InventoryGridModel(int rows, int columns, string instance = "")
 		{
 			_cells = new uint[Math.Max(0, rows), Math.Max(0, columns)];
-			_instance = instance ?? "";
+			_instance = ServerTrace.Enabled && string.IsNullOrEmpty(instance) ? Guid.NewGuid().ToString("N") : instance ?? "";
 			if (ServerTrace.Enabled)
 				ServerTrace.RecordInit(ModelName, _instance, Snapshot());
 		}
@@ -111,6 +111,7 @@ namespace DiIiS_NA.GameServer.GSSystem.StateMachines
 
 		public void Resize(int rows, int columns)
 		{
+			var before = Snapshot();
 			var next = new uint[Math.Max(0, rows), Math.Max(0, columns)];
 			int copyRows = Math.Min(Rows, next.GetLength(0));
 			int copyCols = Math.Min(Columns, next.GetLength(1));
@@ -131,6 +132,8 @@ namespace DiIiS_NA.GameServer.GSSystem.StateMachines
 					_placements.Remove(kv.Key);
 				}
 			}
+			if (ServerTrace.Enabled)
+				ServerTrace.Record(ModelName, _instance, "Resize", new { rows = Rows, columns = Columns }, before, Snapshot());
 		}
 
 		public (int Row, int Col)? FindSlot(uint itemId, int minRow, int maxRow, int width, int height)

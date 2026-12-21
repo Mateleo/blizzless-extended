@@ -21,6 +21,21 @@ static string FindServerRoot()
     throw new DirectoryNotFoundException("Could not locate server root containing tests/FormalProofs/Models");
 }
 
+if (args is ["--replay-live", var directory])
+{
+    ModelRegistry.RegisterAssembly(typeof(Program).Assembly);
+    var paths = Directory.GetFiles(directory, "*.jsonl");
+    if (paths.Length == 0) throw new InvalidOperationException("No server traces recorded");
+    var passed = true;
+    foreach (var path in paths)
+    {
+        var result = TraceValidator.ValidateFile(path, TraceReplayProofs.LiveOptions);
+        Console.WriteLine(result.Format(path));
+        passed &= result.Passed && result.Records > 0;
+    }
+    return passed ? 0 : 1;
+}
+
 if (args.Length > 0 && args[0] is "check" or "transpile" or "validate-trace" or "list-models" or "self-test")
     return TlaCli.Run(args, typeof(Program).Assembly);
 
@@ -36,25 +51,17 @@ if (args.Length > 0 && args[0] == "--transpile")
 
 ModelRegistry.RegisterAssembly(typeof(Program).Assembly);
 
-var modelConfigs = new (string Name, bool CheckDeadlock)[]
-{
-    ("RiftLifecycle", true),
-    ("PartyVote", true),
-    ("PlayerSlot", true),
-    ("QuestVisibilityAndLock", true),
-    ("ChanneledSkill", true),
-    ("ChannelMembership", false), // Dissolved is an intentional terminal state.
-    ("InventoryGrid", true),
-};
+string[] models = ["RiftLifecycle", "PartyVote", "PlayerSlot", "QuestVisibilityAndLock",
+                   "ChanneledSkill", "ChannelMembership", "InventoryGrid"];
 
 int failures = 0;
 Console.WriteLine("== TLA+ Model Checking (TlaCs)");
-foreach (var (name, checkDeadlock) in modelConfigs)
+foreach (var name in models)
 {
     var model = ModelRegistry.Find(name);
     var res = ModelChecker.Check(model, new CheckOptions
     {
-        CheckDeadlock = checkDeadlock,
+        CheckDeadlock = true,
         CheckLiveness = true
     });
     if (!res.Passed || res.Warnings.Count > 0)
@@ -64,7 +71,7 @@ foreach (var (name, checkDeadlock) in modelConfigs)
     }
     else
     {
-        Console.WriteLine($"PASS TlaCs {name} (states={res.StatesExplored}, transitions={res.TransitionsExplored}, depth={res.MaxDepthReached}, {res.ElapsedMs}ms, deadlockCheck={checkDeadlock})");
+        Console.WriteLine($"PASS TlaCs {name} (states={res.StatesExplored}, transitions={res.TransitionsExplored}, depth={res.MaxDepthReached}, {res.ElapsedMs}ms)");
     }
 }
 
@@ -73,7 +80,7 @@ int specRc = TlaCli.Run(new[] { "transpile", "--source", modelsDir, "--out", spe
 if (specRc != 0)
     failures++;
 else
-    Console.WriteLine($"PASS specs/tla verified against Models/ ({modelConfigs.Length} specs)");
+    Console.WriteLine($"PASS specs/tla verified against Models/ ({models.Length} specs)");
 
 Console.WriteLine("== Runtime Trace Replay Proofs");
 TraceReplayProofs.Run();

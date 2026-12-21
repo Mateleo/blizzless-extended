@@ -51,6 +51,14 @@ public sealed class ChannelMembershipModel
         return true;
     }
 
+    // A dissolved channel can only stutter. Keep deadlock checks on for live channels.
+    [TlaAction]
+    public bool RemainDissolved()
+    {
+        Tla.Guard(Dissolved);
+        return true;
+    }
+
     [TlaInvariant]
     public bool MemberCountBounded() => MemberCount >= 0 && MemberCount <= 4;
 

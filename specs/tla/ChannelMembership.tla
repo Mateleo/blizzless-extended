@@ -33,11 +33,16 @@ Dissolve ==
     /\ HasOwner' = FALSE
     /\ UNCHANGED <<MemberCount>>
 
+RemainDissolved ==
+    /\ Dissolved
+    /\ UNCHANGED vars
+
 Next ==
     \/ AddMember
     \/ SetOwner
     \/ RemoveMember
     \/ Dissolve
+    \/ RemainDissolved
 
 Spec == Init /\ [][Next]_vars
         /\ WF_vars(Dissolve)
