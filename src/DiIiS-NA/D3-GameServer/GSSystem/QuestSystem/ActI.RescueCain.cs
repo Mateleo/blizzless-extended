@@ -249,7 +249,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		void CainOpensThePassage()
 		{
 			var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
-			var cain = passage.GetActorBySNO(ActorSno._cain_intro, true);
+			var cain = RescuedCain(passage);
 			if (!passage.HasPlayersIn || cain == null) return;
 
 			void OpenBookshelf()
