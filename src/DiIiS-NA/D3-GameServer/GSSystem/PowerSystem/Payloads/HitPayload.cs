@@ -661,6 +661,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 		}
 
+		private void Record(float damage, float oldHp, float newHp, string outcome)
+		{
+			CombatMeter.Record(MeterHit, damage, oldHp, newHp, outcome);
+			GameSystem.PilotTrace.OnHit(Context.User, Target, Context.PowerSNO, damage, outcome);
+		}
+
 		public void Apply()
 		{
 			if (Target == null) return;
@@ -674,7 +680,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			if ((Target.Attributes[GameAttributes.Invulnerable] || Target.Attributes[GameAttributes.Immunity]) && Target.World != null)
 			{
-				CombatMeter.Record(MeterHit, 0, 0, 0, "Immune");
+				Record(0, 0, 0, "Immune");
 				if (Target is not Minion)
 					Target.World.BroadcastIfRevealed(plr => new FloatingNumberMessage()
 					{
@@ -699,7 +705,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 					if (IsDodged)
 					{
-						CombatMeter.Record(MeterHit, 0, 0, 0, "Dodged");
+						Record(0, 0, 0, "Dodged");
 						playerActor.World.BroadcastIfRevealed(plr2 => new FloatingNumberMessage()
 						{
 							ActorID = Target.DynamicID(plr2),
@@ -836,7 +842,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			Target.Attributes[GameAttributes.Hitpoints_Cur] = newHp;
 			if (newHp < oldHp)
 				Target.World.BuffManager.GetFirstBuff<SquirtsBuff>(Target)?.OnHealthDamage();
-			CombatMeter.Record(MeterHit, TotalDamage, oldHp, newHp);
+			Record(TotalDamage, oldHp, newHp, "Hit");
 			Target.Attributes.BroadcastChangedIfRevealed();
 			GameSystem.SetDungeonRun.OnHit(this);
 

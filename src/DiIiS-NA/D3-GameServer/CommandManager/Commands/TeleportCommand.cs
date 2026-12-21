@@ -36,42 +36,7 @@ public class TeleportCommand : CommandGroup
                 position = world.NearestWalkable(x, y, 0f, 40f) ?? new Core.Types.Math.Vector3D(x, y, position.Z);
             }
 
-            if (world != invokerClient.InGameClient.Player.World)
-            {
-                invokerClient.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(MessageSystem.Opcodes.LoadingWarping));
-                invokerClient.InGameClient.Player.ChangeWorld(world, position);
-            }
-            else
-                invokerClient.InGameClient.Player.Teleport(position);
-
-            var proximity = new System.Drawing.RectangleF(invokerClient.InGameClient.Player.Position.X - 1f,
-                invokerClient.InGameClient.Player.Position.Y - 1f, 2f, 2f);
-            var scenes =
-                invokerClient.InGameClient.Player.World.QuadTree.Query<GSSystem.MapSystem.Scene>(proximity);
-            if (scenes.Count == 0) return "";
-
-            var scene = scenes[0];
-
-            if (scenes.Count == 2)
-                if (scenes[1].ParentChunkID != 0xFFFFFFFF)
-                    scene = scenes[1];
-
-            var levelArea = scene.Specification.SNOLevelAreas[0];
-
-            var game = invokerClient.InGameClient.Player.World.Game;
-            foreach (var triggers in new[] { game.QuestProgress.QuestTriggers, game.SideQuestProgress.QuestTriggers,
-                         game.SideQuestProgress.GlobalQuestTriggers })
-                if (triggers.TryGetValue(levelArea, out var trigger) && trigger.TriggerType == QuestStepObjectiveType.EnterLevelArea)
-                    try
-                    {
-                        trigger.QuestEvent.Execute(invokerClient.InGameClient.Player.World);
-                    }
-                    catch
-                    {
-                    }
-
-            foreach (var bounty in invokerClient.InGameClient.Player.World.Game.QuestManager.Bounties)
-                bounty.CheckLevelArea(levelArea);
+            invokerClient.InGameClient.Player.ArriveAt(world, position);
             return $"Teleported to: {MPQStorage.Data.Assets[SNOGroup.Worlds][worldId].Name} [id: {worldId}]";
         }
 

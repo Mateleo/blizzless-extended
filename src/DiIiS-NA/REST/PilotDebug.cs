@@ -34,6 +34,8 @@ namespace DiIiS_NA.REST
 					var kv = part.Split('=', 2);
 					query[Uri.UnescapeDataString(kv[0])] = kv.Length > 1 ? Uri.UnescapeDataString(kv[1]) : "";
 				}
+			var verb = (q >= 0 ? path[..q] : path)[Route.Length..].Trim('/');
+			if (verb is not ("" or "state")) return PilotActions.Handle(verb, query);
 			query.TryGetValue("name", out var name);
 			Player player = null;
 			Game game = null;

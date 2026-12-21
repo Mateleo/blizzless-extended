@@ -2633,6 +2633,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 #endif
             if (actor.GBHandle.Type == 1 && actor.Attributes[GameAttributes.TeamID] == 10)
                 ExpBonusData.MonsterAttacked(InGameClient.Game.TickCounter);
+            PilotTrace.OnInteract(this, actor);
             actor.OnTargeted(this, message);
         }
 
@@ -2872,6 +2873,41 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             {
             }
         }), message.snoPower);
+    }
+
+    // Puts the hero at a position of a world (another world loads like a portal trip), then runs the arrival
+    // triggers a walk in would: the level area's EnterLevelArea quest steps and bounties. Used by !tp and the pilot API.
+    public void ArriveAt(World world, Vector3D position)
+    {
+        if (world != World)
+        {
+            InGameClient.SendMessage(new SimpleMessage(Opcodes.LoadingWarping));
+            ChangeWorld(world, position);
+        }
+        else
+            Teleport(position);
+
+        var proximity = new System.Drawing.RectangleF(Position.X - 1f, Position.Y - 1f, 2f, 2f);
+        var scenes = World.QuadTree.Query<Scene>(proximity);
+        if (scenes.Count == 0) return;
+        var scene = scenes.Count == 2 && scenes[1].ParentChunkID != 0xFFFFFFFF ? scenes[1] : scenes[0];
+        var levelArea = scene.Specification.SNOLevelAreas[0];
+        var game = World.Game;
+        foreach (var triggers in new[] { game.QuestProgress.QuestTriggers, game.SideQuestProgress.QuestTriggers,
+                     game.SideQuestProgress.GlobalQuestTriggers })
+            if (triggers.TryGetValue(levelArea, out var trigger) &&
+                trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
+                try
+                {
+                    trigger.QuestEvent.Execute(World);
+                }
+                catch (Exception e)
+                {
+                    Logger.WarnException(e, "EnterLevelArea trigger on arrival:");
+                }
+
+        foreach (var bounty in game.QuestManager.Bounties)
+            bounty.CheckLevelArea(levelArea);
     }
 
     private void TeleportToWaypoint(int waypointId)
@@ -6051,6 +6087,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (Math.Abs(current - Attributes[GameAttributes.Resource_Cur, resourceID]) < Globals.FLOAT_TOLERANCE) return;
 
+        PilotTrace.OnResource(this, resourceID, current, Attributes[GameAttributes.Resource_Cur, resourceID]);
         Attributes.BroadcastChangedIfRevealed();
     }
 

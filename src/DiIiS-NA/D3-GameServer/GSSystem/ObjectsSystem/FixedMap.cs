@@ -23,11 +23,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
         public void Add(FixedAttribute name, Action<GameAttributeMap> action,
             Action removedAction = null)
         {
-            _attributeMap.Add(name, action);
             if (removedAction != null)
-            {
-                _removedAttributeMap.Add(name, removedAction);
-            }
+                _removedAttributeMap[name] = removedAction;
 
             if (Contains(name))
             {

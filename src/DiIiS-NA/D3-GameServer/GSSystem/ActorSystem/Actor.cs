@@ -240,6 +240,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (World != null)
 			{
 				World.Enter(this);
+				GameSystem.PilotTrace.OnWorld(this, null, World);
 				if ((this is Monster && AdjustPosition) || this is Item)
 					if (!World.CheckLocationForFlag(position, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 						Unstuck();
@@ -278,6 +279,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (this is Player)
 				world.BroadcastIfRevealed(ACDWorldPositionMessage, this);
 			AfterChangeWorld();
+			GameSystem.PilotTrace.OnWorld(this, prevWorld, world);
 
 			if (this is Player plr)
 			{
