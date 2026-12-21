@@ -48,6 +48,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		private int _questTargetIcon = Icons.Quest;
 
+		protected virtual float DefaultBarkDistance => BarkDistance;
+
 		protected virtual bool? AlwaysInteractive => null;
 
 		protected virtual int ConversationIconFor(Player player, int icon) => icon;
@@ -89,10 +91,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region conversation list
 
-		const int HealerBlessing = 181330;
-		const int WorthamFerryConversation = 72817;
-		static readonly int[] WorthamFerrySteps = { 20, 59, 11, 16, 63, 65, 67 };
-
 		private bool IsQuestTrigger(int snoConversation) =>
 			IsTrigger(World.Game.QuestProgress, snoConversation, QuestStepObjectiveType.HadConversation) ||
 			IsTrigger(World.Game.SideQuestProgress, snoConversation, QuestStepObjectiveType.HadConversation);
@@ -107,24 +105,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private bool IsEligible(ConversationListEntry entry)
 		{
 			var game = World.Game;
-			if (entry.SNOConversation == HealerBlessing) return true;
-			if (entry.SpecialEventFlag != -1 && entry.SpecialEventFlag != game.CurrentAct) return false;
-
-			if (entry.SNOConversation == WorthamFerryConversation && game.CurrentQuest == 73236 &&
-				WorthamFerrySteps.Contains(game.CurrentStep))
-				return true;
-
-			if (entry.SNOQuestRange > 0 &&
-				DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(entry.SNOQuestRange, out var range) &&
-				!game.QuestManager.IsInQuestRange(range.Data as QuestRange))
-				return false;
-
-			if (IsQuestTrigger(entry.SNOConversation)) return true;
-			if (entry.SNOQuestRange == -3 && game.CurrentSideQuest == -1 && game.CurrentSideStep == -1) return true;
-			if (entry.SNOQuestActive == -1) return true;
-			if (entry.ConditionReqs == 1) return false;
-			return entry.SNOQuestActive == game.CurrentQuest || entry.SNOQuestActive == game.CurrentSideQuest;
+			var state = new ConversationQuestState(
+				game.CurrentAct,
+				game.CurrentQuest,
+				game.CurrentStep,
+				game.CurrentSideQuest,
+				game.CurrentSideStep,
+				game.QuestManager.HasReachedStep,
+				rangeSno => DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(rangeSno, out var range) &&
+					game.QuestManager.IsInQuestRange(range.Data as QuestRange),
+				IsQuestTrigger);
+			return ConversationEligibility.IsEligible(ConversationListSno, entry, state);
 		}
+
+		internal bool OffersConversation(int snoConversation) =>
+			Conversations.Concat(AmbientGossips).Concat(AmbientFloats).Any(c => c.ConversationSNO == snoConversation);
 
 		public void UpdateConversationList()
 		{
@@ -141,9 +136,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (!IsEligible(entry)) continue;
 					var type = ConversationMetadata.Get(entry.SNOConversation)?.ConversationType;
 					if (type == null) continue;
-					if (type == ConversationTypes.AmbientFloat) floats.Add(entry.SNOConversation);
-					else if (type == ConversationTypes.AmbientGossip) gossips.Add(entry.SNOConversation);
-					else if (ConversationMetadata.IsMenuType(type.Value)) topics.Add(entry.SNOConversation);
+					switch (ConversationEligibility.Classify(type.Value))
+					{
+						case ConversationSlot.AmbientFloat: floats.Add(entry.SNOConversation); break;
+						case ConversationSlot.AmbientGossip: gossips.Add(entry.SNOConversation); break;
+						case ConversationSlot.Menu: topics.Add(entry.SNOConversation); break;
+					}
 				}
 			AmbientFloats = Renew(AmbientFloats, floats);
 			AmbientGossips = Renew(AmbientGossips, gossips);
@@ -252,6 +250,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		#endregion
 
 		private readonly ConcurrentDictionary<(ulong Hero, int Conversation), bool> _barked = new();
+		private readonly ConcurrentDictionary<ulong, bool> _inBarkRange = new();
 
 		public override void OnPlayerApproaching(Player player)
 		{
@@ -260,9 +259,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			if (AmbientFloats.Count == 0 || !Visible || Hidden) return;
 			var distance = Tags != null && Tags.ContainsKey(MarkerKeys.TriggerDistance) && Tags[MarkerKeys.TriggerDistance] > 0
-				? Tags[MarkerKeys.TriggerDistance] : BarkDistance;
-			if (player.Position.DistanceSquared(ref _position) > distance * distance) return;
-			if (!IsRevealedToPlayer(player)) return;
+				? Tags[MarkerKeys.TriggerDistance] : DefaultBarkDistance;
+			if (player.Position.DistanceSquared(ref _position) > distance * distance || !IsRevealedToPlayer(player))
+			{
+				_inBarkRange.TryRemove(player.HeroKey, out _);
+				return;
+			}
+			// Fire at most one AmbientFloat per visit so walking away after the first line does not trigger a second one.
+			if (!_inBarkRange.TryAdd(player.HeroKey, true)) return;
 			if (player.PlayerIndex is >= 0 and < PlayerSlots && Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex] == Icons.Quest) return;
 
 			var floats = AmbientFloats;
@@ -276,8 +280,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		}
 
 		private static bool IsTopic(ConversationInteraction conversation) =>
-			conversation.Conversation != null && ConversationMetadata.IsMenuType(conversation.Conversation.ConversationType) &&
-			ConversationMetadata.HasMenuLabel(conversation.ConversationSNO);
+			conversation.Conversation != null &&
+			ConversationEligibility.IsMenuRow(conversation.Conversation.ConversationType, ConversationMetadata.HasMenuLabel(conversation.ConversationSNO));
 
 		public override void OnTargeted(Player player, TargetMessage message)
 		{

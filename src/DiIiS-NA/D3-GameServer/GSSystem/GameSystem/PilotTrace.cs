@@ -110,6 +110,12 @@ public static class PilotTrace
         Add(player, "interact", new() { ["actor"] = actor.GlobalID, ["sno"] = actor.SNO.ToString(), ["type"] = actor.GetType().Name });
     }
 
+    public static void OnConversation(Player player, int sno, Actor speaker)
+    {
+        if (!Enabled) return;
+        Add(player, "conv", new() { ["sno"] = sno, ["speaker"] = speaker?.GlobalID, ["speaker_sno"] = speaker?.SNO.ToString() });
+    }
+
     public static void OnWorld(Actor actor, MapSystem.World from, MapSystem.World to)
     {
         if (!Enabled || actor is not Player p) return;

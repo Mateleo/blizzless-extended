@@ -89,7 +89,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				case Speaker.Player:
 					return player;
 				case Speaker.PrimaryNPC:
-					if (speakerOverride != null && speakerOverride.World == player.World && speakerOverride.SNO == (ActorSno)asset.SNOPrimaryNpc)
+					if (speakerOverride != null && speakerOverride.World == player.World &&
+						(speakerOverride.SNO == (ActorSno)asset.SNOPrimaryNpc ||
+						 speakerOverride is ActorSystem.InteractiveNPC npc && npc.OffersConversation(SNOId)))
 						return speakerOverride;
 					return GetActorBySNO((ActorSno)asset.SNOPrimaryNpc);
 				case Speaker.EnchantressFollower:
@@ -503,6 +505,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			var duration = GetDuration();
 			startTick = player.World.Game.TickCounter;
 			endTick = startTick + duration;
+
+			GameSystem.PilotTrace.OnConversation(player, SNOId, speaker);
 
 			player.InGameClient.SendMessage(new PlayConvLineMessage()
 			{

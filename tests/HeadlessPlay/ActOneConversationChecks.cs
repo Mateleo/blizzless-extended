@@ -22,6 +22,9 @@ internal static class ActOneConversationChecks
     const int Villager = 84536;
     const int OutdoorList = 86756, InnList = 221184;
     const int MayorBark = 136980, OutdoorGossip = 101029, FamiliesTopic = 160629, HistoryTopic = 160538, GuardBark = 151107;
+    const int CorpseCartGuardSno = 182479, CorpseCartList = 18151, HaedrigGuardSno = 5997, MalachiSno = 141246, MalachiList = 181329;
+    const int BurningBodiesTopic = 17693, LeahAndCainTopic = 86674, CorpsewagonBark = 136945, PanickedGuardBark = 108687;
+    const int MalachiLastRites = 108743, MalachiProphecy1 = 137270;
 
     public static bool Run(Options o) => Town(o) & Rumford(o) & Adventure(o);
 
@@ -34,6 +37,9 @@ internal static class ActOneConversationChecks
         if (!ok) return false;
 
         var arrival = s.Bots.ToDictionary(b => b, b => new Vector3D(b.Player.Position));
+        ok &= CorpseCartGuard(s);
+        ok &= HaedrigSpotGuard(s);
+        ok &= Malachi(s);
         ok &= OutdoorVillager(s);
         ok &= Guard(s);
         ok &= Menus(s, "New Tristram", 6);
@@ -53,6 +59,76 @@ internal static class ActOneConversationChecks
         s.Bot0.Player.Teleport(entrance);
         var failure = ActOneFallen.Talk(s, ActorSno._leah, 151123, 75);
         return ok & Scenarios.Expect(failure == null, $"clicking Leah starts her quest conversation{(failure == null ? "" : $": {failure}")}");
+    }
+
+    static bool CorpseCartGuard(Session s)
+    {
+        var bot = s.Bot0;
+        var npc = FindNpc(bot, CorpseCartGuardSno, CorpseCartList);
+        if (!Scenarios.Expect(npc != null, $"the corpse-cart guard ({CorpseCartGuardSno}, list {CorpseCartList})")) return false;
+        var ok = Scenarios.Expect(Has(npc, BurningBodiesTopic) && Has(npc, CorpsewagonBark) && !Has(npc, LeahAndCainTopic),
+            "corpse-cart guard offers 17693 and barks 136945, without 86674 at step 42");
+
+        bot.Player.Teleport(Beside(npc, 60f));
+        var mark = bot.Client.MarkInbox();
+        WalkUp(s, bot, npc);
+        var line = LineAfter(s, bot, mark, CorpsewagonBark);
+        ok &= Scenarios.Expect(line != null && line.ActorID == npc.DynamicID(bot.Player),
+            $"corpse-cart guard speaks 136945 on approach (actor {line?.ActorID}, want {npc.DynamicID(bot.Player)})");
+
+        var (menu, _) = Click(s, bot, npc);
+        return ok & Scenarios.Expect(menu is { Type: NPCInteractOptionsType.Normal, tNPCInteraction.Length: 1 } &&
+                menu.tNPCInteraction[0] is { Type: NPCInteractionType.Conversation, ConversationSNO: BurningBodiesTopic },
+            $"clicking corpse-cart guard offers only \"The Burning Bodies\" ({Describe(menu)})");
+    }
+
+    static bool HaedrigSpotGuard(Session s)
+    {
+        var bot = s.Bot0;
+        var npc = bot.Player.World.GetActorsBySNO((ActorSno)HaedrigGuardSno).OfType<InteractiveNPC>()
+            .FirstOrDefault(n => n.Visible && !n.Hidden);
+        if (!Scenarios.Expect(npc != null, $"the guard near Haedrig's spot ({HaedrigGuardSno})")) return false;
+        var ok = Scenarios.Expect(npc.AmbientFloats.Any(c => c.ConversationSNO == PanickedGuardBark) &&
+                npc.Conversations.All(c => c.ConversationSNO != PanickedGuardBark),
+            "guard near Haedrig's spot carries 108687 as a bark only (never a menu row)");
+        ok &= Scenarios.Expect(!Options(npc, bot) && Icon(npc, bot) == 0,
+            "guard near Haedrig's spot has no icon and cannot be clicked");
+
+        bot.Player.Teleport(Beside(npc, 60f));
+        var mark = bot.Client.MarkInbox();
+        WalkUp(s, bot, npc);
+        var line = LineAfter(s, bot, mark, PanickedGuardBark);
+        ok &= Scenarios.Expect(line != null && line.ActorID == npc.DynamicID(bot.Player),
+            "guard near Haedrig's spot speaks 108687 on approach");
+
+        var (menu, _) = Click(s, bot, npc, TimeSpan.FromMilliseconds(400));
+        return ok & Scenarios.Expect(menu == null, $"clicking guard near Haedrig's spot opens no menu ({Describe(menu)})");
+    }
+
+    static bool Malachi(Session s)
+    {
+        var bot = s.Bot0;
+        var npc = FindNpc(bot, MalachiSno, MalachiList);
+        if (!Scenarios.Expect(npc != null, $"Malachi the Healer ({MalachiSno}, list {MalachiList})")) return false;
+        var ok = Scenarios.Expect(npc.AmbientFloats.Any(c => c.ConversationSNO == MalachiLastRites) &&
+                npc.AmbientFloats.All(c => c.ConversationSNO != MalachiProphecy1),
+            "Malachi carries 108743 and not 137270 at step 42");
+
+        bot.Player.Teleport(Beside(npc, 60f));
+        var mark = bot.Client.MarkInbox();
+        WalkUp(s, bot, npc);
+        ok &= Scenarios.Expect(LineAfter(s, bot, mark, MalachiLastRites)?.ActorID == npc.DynamicID(bot.Player),
+            "Malachi speaks 108743 on approach");
+
+        s.WaitUntil(() => !bot.Player.Conversations.IsOpen(MalachiLastRites), TimeSpan.FromSeconds(20));
+        var afterMark = bot.Client.MarkInbox();
+        bot.MoveTo(Beside(npc, 12f));
+        Thread.Sleep(500);
+        bot.Player.Teleport(Beside(npc, 60f));
+        WalkUp(s, bot, npc);
+        Thread.Sleep(1000);
+        return ok & Scenarios.Expect(!Lines(bot, afterMark, MalachiProphecy1).Any(),
+            "Malachi does not speak 137270 when walking away or returning at step 42");
     }
 
     static bool OutdoorVillager(Session s)
@@ -177,6 +253,12 @@ internal static class ActOneConversationChecks
         var rumford = s.Bot0.Player.World.GetActorsBySNO(ActorSno._captainrumfoord).OfType<InteractiveNPC>().FirstOrDefault(n => n.Visible && !n.Hidden);
         if (!Scenarios.Expect(rumford != null && Icon(rumford, s.Bot0) == 2 && rumford.ImportantConversationSNO == 198503, $"Captain Rumford wears the quest icon for 198503 ({rumford?.ImportantConversationSNO})"))
             return false;
+        var cartGuard = FindNpc(s.Bot0, CorpseCartGuardSno, CorpseCartList);
+        ok &= Scenarios.Expect(cartGuard != null && Has(cartGuard, BurningBodiesTopic) && Has(cartGuard, LeahAndCainTopic),
+            "corpse-cart guard unlocks 86674 alongside 17693 by step 50");
+        var malachi = FindNpc(s.Bot0, MalachiSno, MalachiList);
+        ok &= Scenarios.Expect(malachi != null && Has(malachi, MalachiProphecy1),
+            "Malachi unlocks 137270 by step 50");
         var failure = ActOneFallen.Talk(s, ActorSno._captainrumfoord, 198503, 60);
         ok &= Scenarios.Expect(failure == null, $"clicking him starts it and the quest goes on{(failure == null ? "" : $": {failure}")}");
         ok &= Scenarios.Expect(s.WaitUntil(() => Icon(rumford, s.Bot0) != 2, Wait), $"his quest icon goes away ({Icon(rumford, s.Bot0)})");
