@@ -753,11 +753,14 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		{
 			if (questSno == -1) return true;
 			if (Quests.TryGetValue(questSno, out var quest))
-				return step == -1
-					? quest.Completed || Game.CurrentQuest == questSno || quest.Steps.Values.Any(s => s.Completed)
-					: HasCompletedStep(quest, step) || IsCurrentStep(questSno, step);
+				return step switch
+				{
+					-3 => quest.Completed,
+					-1 => quest.Completed || Game.CurrentQuest == questSno || quest.Steps.Values.Any(s => s.Completed),
+					_ => HasCompletedStep(quest, step) || IsCurrentStep(questSno, step),
+				};
 
-			return step == -1 && (Game.ActOfCampaignQuest(questSno) is not { } act || act < Game.CurrentAct);
+			return step is -3 or -1 && (Game.ActOfCampaignQuest(questSno) is not { } act || act < Game.CurrentAct);
 		}
 
 		private bool RangeEnded(int questSno, int step)
