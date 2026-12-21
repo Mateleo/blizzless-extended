@@ -206,6 +206,7 @@ namespace DiIiS_NA.REST
 			{
 				d["icon"] = a.Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex];
 				d["interactive"] = a.Attributes[GameAttributes.NPC_Has_Interact_Options, player.PlayerIndex];
+				d["topics"] = string.Join(" ", ((InteractiveNPC)a).Topics.Select(t => t.ConversationSNO).Order());
 			}
 			return d;
 		}

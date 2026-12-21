@@ -289,6 +289,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 		}
 
+		internal IEnumerable<ConversationInteraction> Topics => Conversations.Where(IsTopic);
+
 		private static bool IsTopic(ConversationInteraction conversation) =>
 			conversation.Conversation != null &&
 			ConversationEligibility.IsMenuRow(conversation.Conversation.ConversationType, ConversationMetadata.HasMenuLabel(conversation.ConversationSNO));
@@ -337,7 +339,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 
-			var topics = Conversations.Where(IsTopic).Take(MaxMenuEntries - interactions.Count).ToList();
+			var topics = Topics.Take(MaxMenuEntries - interactions.Count).ToList();
 			if (topics.Count == 0 && interactions.Count == 0)
 			{
 				if (Conversations.Count > 0)
