@@ -95,7 +95,10 @@ namespace DiIiS_NA.REST
 				{
 					var to = Dest(a);
 					var dest = to != null ? $",\"to\":\"{(DiIiS_NA.D3_GameServer.Core.Types.SNO.WorldSno)to.WorldSNO}\",\"la\":{to.DestLevelAreaSNO},\"vis\":{(a.IsRevealedToPlayer(player) ? "true" : "false")},\"shown\":{B(a.Visible)}" : "";
-					return $"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"type\":\"{a.GetType().Name}\",{P(a.Position)},\"d\":{F(D(a))}{dest}}}";
+					var convs = a is InteractiveNPC npc
+						? $",\"convs\":[{string.Join(",", npc.Conversations.ToArray().Select(c => c.ConversationSNO))}],\"floats\":[{string.Join(",", npc.AmbientFloats.ToArray().Select(c => c.ConversationSNO))}]"
+						: "";
+					return $"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"type\":\"{a.GetType().Name}\",{P(a.Position)},\"d\":{F(D(a))}{dest}{convs}}}";
 				})));
 			sb.Append("]");
 
