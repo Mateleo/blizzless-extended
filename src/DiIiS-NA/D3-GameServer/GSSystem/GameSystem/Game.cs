@@ -1029,17 +1029,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		}
 
-		private readonly int[] _questsOrderA1 =
+		private static readonly int[] _questsOrderA1 =
 			{ 87700, 72095, 72221, 72061, 117779, 72738, 73236, 72546, 72801, 136656 };
 
-		private readonly int[] _questsOrderA2 =
+		private static readonly int[] _questsOrderA2 =
 			{ 80322, 93396, 74128, 57331, 78264, 78266, 57335, 57337, 121792, 57339 };
 
-		private readonly int[] _questsOrderA3 = { 93595, 93684, 93697, 203595, 101756, 101750, 101758 };
+		private static readonly int[] _questsOrderA3 = { 93595, 93684, 93697, 203595, 101756, 101750, 101758 };
 
-		private readonly int[] _questsOrderA4 = { 112498, 113910, 114795, 114901 };
+		private static readonly int[] _questsOrderA4 = { 112498, 113910, 114795, 114901 };
 
-		private readonly int[] _questsOrderA5 = { 251355, 284683, 285098, 257120, 263851, 273790, 269552, 273408 };
+		private static readonly int[] _questsOrderA5 = { 251355, 284683, 285098, 257120, 263851, 273790, 269552, 273408 };
 
 		private readonly int[] _questsOrderOpenWorld = { 312429 };
 
