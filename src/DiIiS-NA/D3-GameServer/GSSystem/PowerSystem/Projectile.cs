@@ -103,11 +103,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			Attributes[GameAttributes.DestroyWhenPathBlocked] = true;
 
-			if (!_spawned)
-			{
-				EnterWorld(Position);
-				_spawned = true;
-			}
+			SpawnOnce();
 
 			_lastSpeed = Attributes[GameAttributes.Projectile_Speed];
 
@@ -118,6 +114,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				SNOPowerPassability = -1
 			});
 
+		}
+
+		private void SpawnOnce()
+		{
+			if (_spawned) return;
+			EnterWorld(Position);
+			_spawned = true;
+			GameSystem.PilotTrace.OnProjectile(this);
 		}
 
 		public void Launch(Vector3D targetPosition, float speed)
@@ -141,11 +145,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			Attributes[GameAttributes.DestroyWhenPathBlocked] = true;
 
-			if (!_spawned)
-			{
-				EnterWorld(Position);
-				_spawned = true;
-			}
+			SpawnOnce();
 
 			_lastSpeed = Attributes[GameAttributes.Projectile_Speed];
 
@@ -178,11 +178,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			Attributes[GameAttributes.DestroyWhenPathBlocked] = false;
 
-			if (!_spawned)
-			{
-				EnterWorld(Position);
-				_spawned = true;
-			}
+			SpawnOnce();
 
 			_lastSpeed = Attributes[GameAttributes.Projectile_Speed];
 
@@ -197,11 +193,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			_launchPosition = Position;
 
 			TranslateFacing(destination, true);
-			if (!_spawned)
-			{
-				EnterWorld(Position);
-				_spawned = true;
-			}
+			SpawnOnce();
 
 			_mover.MoveArc(destination, arcHeight, arcGravity, new MessageSystem.Message.Definitions.ACD.ACDTranslateArcMessage
 			{

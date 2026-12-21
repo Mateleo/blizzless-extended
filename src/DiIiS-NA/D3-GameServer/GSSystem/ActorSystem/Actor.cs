@@ -278,6 +278,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (this is Player)
 				world.BroadcastIfRevealed(ACDWorldPositionMessage, this);
 			AfterChangeWorld();
+			GameSystem.PilotTrace.OnWorld(this, prevWorld, world);
 
 			if (this is Player plr)
 			{

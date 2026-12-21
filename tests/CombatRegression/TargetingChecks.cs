@@ -92,7 +92,7 @@ static class TargetingChecks
         });
     }
 
-    static void WithProbe(Action run)
+    internal static void WithProbe(Action run)
     {
         var implementations = (Dictionary<int, Type>)typeof(PowerLoader)
             .GetField("_implementations", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
@@ -101,7 +101,7 @@ static class TargetingChecks
         finally { implementations.Remove(0); }
     }
 
-    static (World, Player) Fixture()
+    internal static (World, Player) Fixture()
     {
         var world = Empty<World>();
         SetField(world, "<WorldSNO>k__BackingField", new SNOHandle(0));
@@ -123,7 +123,7 @@ static class TargetingChecks
         return (world, player);
     }
 
-    static Actor Target(World world, uint id, Vector3D position)
+    internal static Actor Target(World world, uint id, Vector3D position)
     {
         var actor = Empty<EffectActor>();
         actor.World = world;
@@ -136,8 +136,8 @@ static class TargetingChecks
         return actor;
     }
 
-    static T Empty<T>() => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
-    static void SetField(object target, string name, object value)
+    internal static T Empty<T>() => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
+    internal static void SetField(object target, string name, object value)
     {
         for (var type = target.GetType(); type != null; type = type.BaseType)
         {
