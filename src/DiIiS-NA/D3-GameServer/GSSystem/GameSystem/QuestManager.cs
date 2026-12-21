@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using D3.Quests;
+using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.Extensions;
 using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.Helpers.Math;
@@ -757,6 +758,23 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		}
 
 		public bool HasReachedStep(int questSno, int step) => RangeStarted(questSno, step);
+
+		public int PreviousQuest => Game.CurrentQuest == -1 ? -1
+			: Quests.Where(quest => quest.Value.NextQuest == Game.CurrentQuest).Select(quest => quest.Key).FirstOrDefault(-1);
+
+		// Whether the current quest has already waited for this conversation, or, until the current quest begins, the previous one.
+		public bool IsRecentQuestConversation(int snoConversation) =>
+			HasWaitedFor(Game.CurrentQuest, snoConversation) || Game.CurrentStep == -1 && HasWaitedFor(PreviousQuest, snoConversation);
+
+		private bool HasWaitedFor(int questSno, int snoConversation)
+		{
+			if (!DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.Quest].TryGetValue(questSno, out var asset) || asset.Data is not DiIiS_NA.Core.MPQ.FileFormats.Quest quest) return false;
+			return RangeEnded(questSno, -1) && WaitsFor(quest.QuestUnassignedStep) ||
+				quest.QuestSteps.Any(step => RangeEnded(questSno, step.ID) && WaitsFor(step));
+
+			bool WaitsFor(IQuestStep step) => step.StepObjectiveSets.Any(set => set.StepObjectives.Any(objective =>
+				objective.ObjectiveType == QuestStepObjectiveType.HadConversation && objective.SNOName1.Id == snoConversation));
+		}
 
 		private bool RangeStarted(int questSno, int step)
 		{

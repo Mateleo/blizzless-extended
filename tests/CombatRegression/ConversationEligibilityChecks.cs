@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 
@@ -6,6 +7,7 @@ internal static class ConversationEligibilityChecks
 {
     public static void Run(Action<string, Action> check)
     {
+        RunMenus(check);
         check("M3 classification keeps AmbientFloat and AmbientGossip out of menus", () =>
         {
             if (ConversationEligibility.Classify(ConversationTypes.AmbientFloat) != ConversationSlot.AmbientFloat)
@@ -59,16 +61,47 @@ internal static class ConversationEligibilityChecks
         });
     }
 
-    static ConversationQuestState State(int act, int quest, int step, int triggerSno = -1) =>
+    static void RunMenus(Action<string, Action> check) => check("Leah's and Cain's menus hold what retail offers (#236, #248, #250)", () =>
+    {
+        ConversationListEntry Topic(int sno, int quest) => new(ConversationTypes.TalkMenuGossip, 0, quest, sno, -1, 0);
+        ConversationListEntry QuestRow(int sno, int quest) => new(ConversationTypes.QuestEvent, 1, quest, sno, -1, 0);
+        ConversationListEntry[] leah =
+        {
+            Topic(72416, 87700), Topic(155050, -1), Topic(129872, 72095), Topic(129904, -1), Topic(167540, 72095), Topic(152219, 72095),
+            QuestRow(151167, 87700), QuestRow(198588, 72095), QuestRow(198617, 72095)
+        };
+        ConversationListEntry[] cain =
+        {
+            Topic(179303, 72095), Topic(73171, 72095), Topic(154319, -1), Topic(154420, -1), Topic(154570, 72221), Topic(175194, -1),
+            Topic(175291, -1), QuestRow(198691, 72095)
+        };
+        Menu("Leah after the inn fight", 151709, leah, State(0, 87700, 50, recent: 151167), 151167);
+        // The hut's steps are numbered 28, 49, 39, 41, 51, 43, 45, 47: 47 stands for "49 is done".
+        Menu("Leah in Adria's cellar", 166675, leah, State(0, 72095, 47, previous: 87700, recent: 198588) with
+            { HasReachedStep = (quest, step) => quest == 87700 || quest == 72095 && step is -1 or 49 or 47 }, 72416, 167540, 198588);
+        Menu("Leah in town", 72208, leah, State(0, 72221, -1, previous: 72095, recent: 198617), 155050, 167540, 152219, 198617);
+        Menu("Cain in town", 72227, cain, State(0, 72221, 41, previous: 72095, recent: 198691), 73171, 154319, 154570, 175291, 198691);
+    });
+
+    static void Menu(string who, int listSno, ConversationListEntry[] entries, ConversationQuestState state, params int[] retail)
+    {
+        var got = entries.Where(entry => ConversationEligibility.IsEligible(listSno, entry, state)).Select(entry => entry.SNOConversation);
+        if (!got.Order().SequenceEqual(retail.Order())) throw new Exception($"{who}: {string.Join(", ", got)} instead of {string.Join(", ", retail)}");
+    }
+
+    static ConversationQuestState State(int act, int quest, int step, int triggerSno = -1,
+        int previous = -1, params int[] recent) =>
         new(
             act,
             quest,
             step,
             CurrentSideQuest: -1,
             CurrentSideStep: -1,
-            HasReachedStep: (q, s) => q == quest && step >= s,
+            PreviousQuest: previous,
+            HasReachedStep: (q, s) => q == quest && step >= s || q == previous,
             IsInQuestRange: _ => true,
-            IsQuestTrigger: sno => sno == triggerSno);
+            IsQuestTrigger: sno => sno == triggerSno,
+            IsRecentQuestConversation: sno => Array.IndexOf(recent, sno) >= 0);
 
     static void Expect(bool want, int listSno, ConversationListEntry entry, ConversationQuestState state, string label)
     {
