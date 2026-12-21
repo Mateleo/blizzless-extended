@@ -248,7 +248,7 @@ namespace DiIiS_NA.REST
 					result = Ok(new() { ["world"] = world.SNO.ToString(), ["at"] = Pos(player.Position) });
 				});
 				return result ?? Ok(new() { ["pending"] = true, ["world"] = sno.ToString(),
-					["hint"] = "the world is being generated: wait for it with events kind=world wait=10" });
+					["hint"] = "the world is being generated: the hero can act after its loaded event (events kind=loaded wait=10)" });
 			});
 		}
 
@@ -441,7 +441,7 @@ namespace DiIiS_NA.REST
 		{
 			if (player.Dead) throw new Failure("the hero is dead", "attr revive=1; set attr invulnerable=1 first, it stays on through loading screens");
 			if (player.Attributes[GameAttributes.Disabled] || player.Attributes[GameAttributes.Loading])
-				throw new Failure("the hero is disabled (loading a world, or the game is paused)", "events kind=world wait=10, or d3 shot to see a menu");
+				throw new Failure("the hero is disabled (loading a world, or the game is paused)", "events kind=world,loaded wait=10, or d3 shot to see a menu");
 		}
 
 		// Why the real client could not click the actor, or null when it could.
@@ -470,7 +470,7 @@ namespace DiIiS_NA.REST
 				if (player.World == from && a is Portal or BossPortal)
 				{
 					result["pending"] = true;
-					result["hint"] = "a portal trip finishes on a later tick: events kind=world wait=10";
+					result["hint"] = "a portal trip finishes on a later tick: events kind=world,loaded wait=10";
 				}
 				return result;
 			});

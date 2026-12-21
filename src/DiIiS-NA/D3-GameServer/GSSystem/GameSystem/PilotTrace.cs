@@ -102,6 +102,12 @@ public static class PilotTrace
         Add(p, "world", new() { ["from"] = from?.SNO.ToString(), ["to"] = to?.SNO.ToString(), ["x"] = Math.Round(p.Position.X, 1), ["y"] = Math.Round(p.Position.Y, 1) });
     }
 
+    // The client finished loading the hero's world: it can act again.
+    public static void OnLoaded(Player p)
+    {
+        if (Enabled && p.World != null) Add(p, "loaded", new() { ["world"] = p.World.SNO.ToString() });
+    }
+
     public static string PowerName(int power) => PowerLoader.NameOf(power);
 
     // Events after `since`, optionally of one hero and of some kinds; waits up to `waitMs` for the first match.
