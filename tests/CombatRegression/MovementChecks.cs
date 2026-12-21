@@ -46,6 +46,23 @@ static class MovementChecks
             step.Finish();
             Assert(Near(monster.Position, -10, 0), "The walk pulled the monster out of its knockback");
         });
+
+        check("a chasing monster steps beside the one already standing there", () =>
+        {
+            var goal = new Vector3D(20, 0, 0);
+            var steps = new[] { new Vector3D(20, 6, 0), new Vector3D(20, 0, 0), new Vector3D(20, -12, 0) };
+            var free = MoveToTargetWithPathfindAction.RankSteps(steps, goal, Array.Empty<(Vector3D, float)>());
+            Assert(Near(free[0], 20, 0), "With nobody around it didn't take the straight step");
+            var taken = MoveToTargetWithPathfindAction.RankSteps(steps, goal, new[] { (goal, 5f) });
+            Assert(Near(taken[0], 20, 6), $"It stepped to {taken[0].X}, {taken[0].Y}");
+        });
+
+        check("in a crowd a chasing monster takes the step that overlaps least", () =>
+        {
+            var steps = new[] { new Vector3D(0, 0, 0), new Vector3D(0, 4, 0) };
+            var ranked = MoveToTargetWithPathfindAction.RankSteps(steps, new Vector3D(0, 0, 0), new[] { (new Vector3D(0, 0, 0), 6f) });
+            Assert(ranked.Count == 2 && Near(ranked[0], 0, 4), "It chose the step inside the other monster");
+        });
     }
 
     static (Game, Actor) Fixture(Vector3D position, float walkSpeed)
