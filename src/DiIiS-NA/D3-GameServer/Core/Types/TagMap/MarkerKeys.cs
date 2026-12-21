@@ -45,6 +45,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeySNO DestinationLevelArea = new TagKeySNO(526853);
 
 		public static TagKeyInt SavepointId = new TagKeyInt(526976);
+		public static TagKeyInt ArrivalAnimation = new TagKeyInt(527872);
 
 		public static TagKeySNO TriggeredConversation = new TagKeySNO(528128);
 		public static TagKeySNO TriggeredConversation1 = new TagKeySNO(528129);

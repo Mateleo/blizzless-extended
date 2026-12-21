@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using MonsterFF = DiIiS_NA.Core.MPQ.FileFormats.Monster;
 using GameBalance = DiIiS_NA.Core.MPQ.FileFormats.GameBalance;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.MPQ.FileFormats;
@@ -84,6 +85,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes[GameAttributes.Attacks_Per_Second] = GameModsConfig.Instance.Monster.AttacksPerSecond;
 
 			UpdateStats();
+		}
+
+		private const float EliteSightRange = 40f;
+
+		public override void OnPlayerApproaching(Player player)
+		{
+			base.OnPlayerApproaching(player);
+			if (this is Champion or Rare && !Dead && !IsIllusion && Visible && IsRevealedToPlayer(player) &&
+			    PowerMath.Distance2D(Position, player.Position) < EliteSightRange)
+				player.SightElite(this);
 		}
 
 		public override void OnTargeted(Player player, TargetMessage message)
