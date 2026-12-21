@@ -410,6 +410,16 @@ namespace DiIiS_NA
             GameServer = new DiIiS_NA.GameServer.ClientSystem.GameServer();
             GameServerThread = new Thread(GameServer.Run) { Name = "GameServerThread", IsBackground = true };
             GameServerThread.Start();
+            if (Core.Discord.Config.Instance.Enabled)
+            {
+                Logger.Info("Starting Discord bot handler..");
+                GameServer.DiscordBot = new Core.Discord.Bot();
+                GameServer.DiscordBot.MainAsync().GetAwaiter().GetResult();
+            }
+            else
+            {
+                Logger.Trace("Discord bot Disabled..");
+            }
             DiIiS_NA.GameServer.GSSystem.GeneratorsSystem.SpawnGenerator.RegenerateDensity();
             var gsBackend = new GsBackend(BattleBackend);
             DiIiS_NA.GameServer.ClientSystem.GameServer.GSBackend = gsBackend;
