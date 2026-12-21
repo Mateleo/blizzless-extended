@@ -10,6 +10,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.REST;
 
 // The pilot API the scenario harness drives (tools/d3 in the d3offline workspace): its event trace, its argument
@@ -97,6 +98,9 @@ static class PilotApiChecks
             if (!Why().Contains("never revealed")) throw new Exception(Why());
             player.RevealedObjects[42] = 7;
             if (Why() != "clickable") throw new Exception(Why());
+            var click = PilotActions.Click(player, portal, -1);
+            if (click.Consumer != Consumers.Player || click.TargetID != 7) throw new Exception($"click routes to {click.Consumer}, target {click.TargetID}");
+            if (PilotActions.AssignSkill(0, -1, 0).Consumer != Consumers.Player) throw new Exception("skill assignment has no consumer");
             portal.Position = new Vector3D(50, 0, 0);
             if (!Why().Contains("tp actor=42")) throw new Exception(Why());
         });

@@ -398,7 +398,7 @@ namespace DiIiS_NA.REST
 			if (rune is < -1 or > 4) throw new Failure("rune must be -1..4", "-1 = no rune, 0..4 = runes a..e");
 			return OnTick(game, () =>
 			{
-				game.Route(player.InGameClient, new AssignSkillMessage { Id = (int)Opcodes.AssignSkillMessage, SNOSkill = power, RuneIndex = rune, SkillIndex = slot });
+				game.Route(player.InGameClient, AssignSkill(power, rune, slot));
 				var now = player.SkillSet.ActiveSkills[slot];
 				if (now.snoSkill != power)
 					throw new Failure($"the server kept {PowerLoader.NameOf(now.snoSkill) ?? now.snoSkill.ToString()} on slot {slot}",
@@ -407,15 +407,24 @@ namespace DiIiS_NA.REST
 			});
 		}
 
-		static TargetMessage Click(Player player, Actor target, int power, Vector3D at = null) => new()
+		// Allocate sets the message's consumer, as for a parsed packet: Game.Route drops messages without one.
+		public static AssignSkillMessage AssignSkill(int power, int rune, int slot)
 		{
-			Id = (int)Opcodes.TargetMessage,
-			Type = 0,
-			TargetID = target == null ? 0xFFFFFFFF : target.DynamicID(player),
-			Place = new WorldPlace { Position = target?.Position ?? at ?? player.Position, WorldID = player.World.GlobalID },
-			PowerSNO = power,
-			annItemBeingUsed = -1,
-		};
+			var m = GameMessage.Allocate<AssignSkillMessage>(Opcodes.AssignSkillMessage);
+			(m.SNOSkill, m.RuneIndex, m.SkillIndex) = (power, rune, slot);
+			return m;
+		}
+
+		public static TargetMessage Click(Player player, Actor target, int power, Vector3D at = null)
+		{
+			var m = GameMessage.Allocate<TargetMessage>(Opcodes.TargetMessage);
+			m.Type = 0;
+			m.TargetID = target == null ? 0xFFFFFFFF : target.DynamicID(player);
+			m.Place = new WorldPlace { Position = target?.Position ?? at ?? player.Position, WorldID = player.World.GlobalID };
+			m.PowerSNO = power;
+			m.annItemBeingUsed = -1;
+			return m;
+		}
 
 		// Why the real client could not click the actor, or null when it could.
 		public static string WhyNotClickable(Player player, Actor a, float range)
