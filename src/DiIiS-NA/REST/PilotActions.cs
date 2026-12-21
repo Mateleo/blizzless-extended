@@ -239,6 +239,7 @@ namespace DiIiS_NA.REST
 			return OnTick(game, () =>
 			{
 				Dictionary<string, object> result = null;
+				var from = player.World;
 				game.RunWithWorld(sno, world =>
 				{
 					if (world == null) return;
@@ -247,8 +248,10 @@ namespace DiIiS_NA.REST
 					player.ArriveAt(world, spot);
 					result = Ok(new() { ["world"] = world.SNO.ToString(), ["at"] = Pos(player.Position) });
 				});
-				return result ?? Ok(new() { ["pending"] = true, ["world"] = sno.ToString(),
-					["hint"] = "the world is being generated: the hero can act after its loaded event (events kind=loaded wait=10)" });
+				// Another world, generated now or later: the client loads it before the hero can act.
+				if (result != null && player.World == from) return result;
+				return Ok(new() { ["pending"] = true, ["world"] = sno.ToString(),
+					["hint"] = "the client is loading the world: the hero can act after its loaded event (events kind=loaded wait=10)" });
 			});
 		}
 
@@ -464,13 +467,14 @@ namespace DiIiS_NA.REST
 				Busy(player);
 				if (WhyNotClickable(player, a, range) is { } why)
 					throw new Failure($"cannot interact with {a.SNO} {a.GlobalID}: {why}", "actors shows visible/revealed/blocked_by for every actor");
-				var from = player.World;
+				var (from, at) = (player.World, new Vector3D(player.Position));
 				game.Route(player.InGameClient, Click(player, a, -1));
 				var result = Ok(new() { ["actor"] = Describe(a, player), ["world"] = player.World.SNO.ToString() });
-				if (player.World == from && a is Portal or BossPortal)
+				// The client loads the new world (or the trip starts on a later tick) before the hero can act again.
+				if (a is Portal or BossPortal && (player.World != from || PowerMath.Distance2D(player.Position, at) < 1f))
 				{
 					result["pending"] = true;
-					result["hint"] = "a portal trip finishes on a later tick: events kind=world,loaded wait=10";
+					result["hint"] = "the hero is on the way: events kind=world,loaded wait=10";
 				}
 				return result;
 			});
