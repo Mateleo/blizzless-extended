@@ -39,7 +39,7 @@ Run from the repository root on Linux:
   self-tests, offline regressions (`LoggingRegression`, `CascStructOffsets`, `CombatRegression`,
   `CubeRegression`), and `FormalProofs`. No Docker or game data.
 - `tools/check.sh ci` — `fast` + disposable PostgreSQL 17 migration, Cube reload check, REST login.
-- `tools/check.sh play /abs/path/to/game [SCENARIO ...]` — `ci` + TCP bot scenarios (default suite of 14) in a
+- `tools/check.sh play /abs/path/to/game [SCENARIO ...]` — `ci` + TCP bot scenarios (default suite of 18) in a
   disposable database; safe to run concurrently.
 - `tools/check.sh full /abs/path/to/game` — `ci` + every HeadlessPlay scenario across `CHECK_JOBS` (default 2,
   max 4) isolated containers. The pre-release gate.

@@ -86,7 +86,7 @@ Run these commands from the server checkout on Linux with Bash, Python 3, ShellC
 
 The first command needs no game files, Docker or database. The other two start and remove a private PostgreSQL 17 container with Docker. The test server uses temporary configuration and a fresh account database. Login runs on its own without loading game data. The gameplay scenarios use a stub battle backend.
 
-The gameplay run covers entering a world, party scaling, repeated rejoins, a full party, logout, combat, inventory across a round trip, crafting, vendors, hardcore death, quest resume and rifts. Run the relevant scenario directly when debugging. For example, with a configured local publish directory and PostgreSQL running, use `dotnet run --project tests/HeadlessPlay -c Release -- --publish publish --game /path/to/DiabloIII inventory`.
+The gameplay run covers entering a world, party scaling, repeated rejoins, a full party, logout, combat, inventory across a round trip, crafting, vendors, hardcore death, quest resume, rifts, the Act I conversations and handoff, waypoint travel, the north-gate ladder, portal destinations, and quest gates that must start shut in Campaign. Run the relevant scenario directly when debugging. For example, with a configured local publish directory and PostgreSQL running, use `dotnet run --project tests/HeadlessPlay -c Release -- --publish publish --game /path/to/DiabloIII inventory`.
 
 For bug fixes, reproduce the failure first. Keep the expected outcome independent of the implementation. A passing run after a failure needs an explanation. Include the failing case, seed when applicable, and final commands in the PR.
 

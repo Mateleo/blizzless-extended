@@ -40,15 +40,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		bool StartsOpen()
 		{
 			if (SNO == ActorSno._trout_oldtristram_exit_gate && World.Game.CurrentAct == 3000) return true;
+			// In Campaign the quest scripts open these doors as the story reaches them (Leah's gate, the Cathedral bookshelf,
+			// Gideon's Court); only Adventure Mode, which has no story to open them, reads the open quest range here.
 			if (Tags?.ContainsKey(MarkerKeys.OpenQuestRange) == true)
 			{
 				int qrSno = Tags[MarkerKeys.OpenQuestRange].Id;
-				if (qrSno > 0 && MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(qrSno, out var asset) &&
-				    asset.Data is DiIiS_NA.Core.MPQ.FileFormats.QuestRange range)
-					return World.Game.CurrentAct == 3000
-						? World.Game.QuestManager.IsOpenInAdventureMode(range)
-						: World.Game.QuestManager.IsInQuestRange(range);
-				return false;
+				return World.Game.CurrentAct == 3000 && qrSno > 0 &&
+				       MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(qrSno, out var asset) &&
+				       asset.Data is DiIiS_NA.Core.MPQ.FileFormats.QuestRange range &&
+				       World.Game.QuestManager.IsOpenInAdventureMode(range);
 			}
 			if (SNO is ActorSno._x1_westm_door_gate or ActorSno._x1_westm_door_gate_soul
 			    or ActorSno._x1_fortress_crystal_prison_shield or ActorSno._p43_ad_westm_door_giant_lowering) return true;
