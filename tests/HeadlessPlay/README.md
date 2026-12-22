@@ -57,6 +57,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
 | `act1cain` | 2 (then 1 for resumes) | Rescue Cain story checks (#220): Leah opens the Old Ruins gate, follows into Adria's cellar and fights Daltyn and the Risen before walking to the book; Leoric's Passage collapse, visible Leoric, single Cain, bookshelf exit, Garden Cain walk to the waypoint, and one Leah and one Cain in New Tristram; skipping or leaving the ledge scene ends it cleanly, and quest resumes restore Leah, Daltyn and town NPCs |
 | `act1conv` | 2 | What the people of New Tristram say (#216): each NPC has its own marker's conversations; they call out once to each hero who comes near; a click plays a line or opens a menu that holds only titled topics, new or heard for that hero; quest and other icons per hero; no campaign conversations in Adventure Mode |
+| `jointemplar` | 1 and 2 | Reign of the Black King (#286): killing Jondar completes step 42 and opens Join the Templar (56) before conversation 104676 plays; the exit bone wall stands until 104676 ends, which advances to 44, breaks the wall, removes the quest follower, unlocks waypoint 3 and the Templar (solo swap / party no-swap), and saves resumed at 72061/56 or 72061/44 complete cleanly |
 | `walkpull` | 1 | On the walk from Old Tristram's gate to Adria's cellar, champions cast Vortex at the hero four times; the bot plans its route again after each pull and still arrives (#159) |
 | `inventory` | 1 | A new hero's backpack and equipment are kept, and still known to the client, after a waypoint into another world and back, with the same item IDs and counts (#36) |
 | `affixes` | 1 | Legendaries with a fixed weapon or elemental damage affix roll no further random damage affix (#23) |
@@ -137,8 +138,8 @@ at `37` or `54` can reach the turn-in without that unlock (#69); they do not rep
 continuous Crown run.
 `--act1-quest 72061 --act1-step 30` tests the New Tristram waypoint trip to the
 Cathedral Garden and checks that each bot decodes step `28`. It continues through the Hall of
-Leoric and the next two Cathedral levels, frees the templar, opens his stash and kills Jondar,
-ending at step `44` (step `56` advances straight to `44`).
+Leoric and the next two Cathedral levels, frees the templar, opens his stash, kills Jondar
+(step `56`), hears his conversation and ends at step `44`.
 Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
