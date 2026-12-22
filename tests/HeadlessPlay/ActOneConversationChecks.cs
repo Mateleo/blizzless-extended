@@ -26,7 +26,35 @@ internal static class ActOneConversationChecks
     const int BurningBodiesTopic = 17693, LeahAndCainTopic = 86674, CorpsewagonBark = 136945, PanickedGuardBark = 108687;
     const int MalachiLastRites = 108743, MalachiProphecy1 = 137270;
 
-    public static bool Run(Options o) => Town(o) & TownState(o) & Rumford(o) & Adventure(o);
+    public static bool Run(Options o) => Town(o) & TownState(o) & Mayor(o) & Rumford(o) & Adventure(o);
+
+    // #306: Mayor Holus can be talked to for as long as his cart blocks the road; the first click plays the talk and only
+    // the next one opens the menu, with the row used.
+    static bool Mayor(Options o)
+    {
+        const int moveTheCart = 108672, wagonBlock = 91615;
+        var ok = true;
+        foreach (var (quest, step) in new[] { (87700, 42), (72095, -1) })
+        {
+            using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"acm{Guid.NewGuid():N}"), act: 0, quest: quest, step: step, level: 1);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            var bot = s.Bot0;
+            var mayor = bot.Player.World.GetActorsBySNO(ActorSno._tristram_mayor).OfType<InteractiveNPC>()
+                .Single(a => a.Tags[MarkerKeys.QuestRange].Id == wagonBlock);
+            bot.Player.Teleport(Beside(mayor, 6f));
+            var shown = s.WaitUntil(() => mayor.IsRevealedToPlayer(bot.Player), TimeSpan.FromSeconds(3));
+            ok &= Scenarios.Expect(shown && Options(mayor, bot), $"{quest}: Mayor Holus stands on the road and can be clicked");
+
+            var (menu, line) = Click(s, bot, mayor);
+            ok &= Scenarios.Expect(menu == null && line?.PlayLineParams.SNOConversation == moveTheCart,
+                $"{quest}: the first click plays \"Move the Cart\" without a menu ({Describe(menu)}, line {line?.PlayLineParams.SNOConversation})");
+            if (line == null) continue;
+            (menu, _) = Click(s, bot, mayor);
+            ok &= Scenarios.Expect(menu?.tNPCInteraction is [{ ConversationSNO: moveTheCart, State: NPCInteractionState.Used }],
+                $"{quest}: the next click opens the menu with \"Move the Cart\" used ({Describe(menu)})");
+        }
+        return ok;
+    }
 
     static bool Town(Options o)
     {
@@ -62,7 +90,8 @@ internal static class ActOneConversationChecks
     }
 
     // #215: the markers' QuestRanges decide who is in New Tristram, and Haedrig waits for his quest even when the
-    // account already unlocked him.
+    // account already unlocked him. #305: his anvil, carts and crates stand there all along, and the client only gets
+    // the smithy's data, which dresses the station up, with Haedrig.
     static bool TownState(Options o)
     {
         const int wagonBlock = 91615, wagonUnblock = 116077, brawling = 275450;
@@ -71,6 +100,15 @@ internal static class ActOneConversationChecks
         var bot = s.Bot0;
         var town = bot.Player.World;
         bot.Player.BlacksmithUnlocked = true;
+        var joined = bot.Client.MarkInbox();
+        bot.Player.LoadCrafterData();
+
+        ActorSno[] station =
+        {
+            ActorSno._pt_blacksmith_repairshortcut, ActorSno._pt_blacksmith_forgeweaponshortcut, ActorSno._pt_blacksmith_forgearmorshortcut
+        };
+        bool Dressed(GameMessage mark) => s.WaitUntil(() => bot.Client.MessagesAfter(mark)
+            .Any(m => m.Id == (int)Opcodes.CraftingDataBlacksmithInitialMessage), TimeSpan.FromSeconds(3));
 
         bool Shown(Actor actor)
         {
@@ -88,9 +126,16 @@ internal static class ActOneConversationChecks
             ok &= Scenarios.Expect(Ranged(ActorSno._cain_intro_bridge_invisi_wall, wagonBlock) == blocked, $"{when}: the wall by the cart is {(blocked ? "up" : "gone")}");
             ok &= Scenarios.Expect(Ranged(ActorSno._trout_newtristram_blocking_cart, wagonUnblock) == !blocked, $"{when}: the moved cart is {(blocked ? "not there yet" : "in the square")}");
             ok &= Scenarios.Expect(Shown(town.GetActorBySNO(ActorSno._pt_blacksmith, true)) == haedrig, $"{when}: Haedrig is {(haedrig ? "" : "not ")}at his forge");
+            foreach (var sno in station)
+            {
+                var prop = (InteractiveNPC)town.GetActorBySNO(sno, true);
+                ok &= Scenarios.Expect(Shown(prop) && Options(prop, bot) == haedrig,
+                    $"{when}: {sno} stands at the forge and {(haedrig ? "can" : "cannot")} be clicked");
+            }
         }
 
         At("The Fallen Star", blocked: true, haedrig: false);
+        ok &= Scenarios.Expect(!Dressed(joined), "The Fallen Star: the smithy stays packed up");
         var nek = (InteractiveNPC)town.GetActorBySNO(ActorSno._pvp_dueling_npc, true);
         ok &= Scenarios.Expect(Shown(nek) && Has(nek, brawling), "Nek the Brawler is there and offers brawling");
         var (menu, _) = Click(s, bot, nek);
@@ -98,8 +143,10 @@ internal static class ActOneConversationChecks
 
         s.Game.QuestManager.AdvanceTo(72095, 47);
         At("Rescue Cain, on the way to the Cathedral", blocked: true, haedrig: false);
+        var packed = bot.Client.MarkInbox();
         s.Game.QuestManager.AdvanceTo(72221, 35);
         At("Haedrig back from the crypt", blocked: false, haedrig: true);
+        ok &= Scenarios.Expect(Dressed(packed), "Haedrig back from the crypt: the client gets the smithy's data");
         return ok;
     }
 

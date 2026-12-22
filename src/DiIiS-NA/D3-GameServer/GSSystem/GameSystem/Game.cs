@@ -27,6 +27,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Text;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.StateMachines;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
@@ -502,6 +503,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						QuestTimer?.Update(_tickCounter);
 						UpdateScenes();
 						SetDungeon.Update();
+						PlaythroughWatch.Tick(this);
 					}
 				}
 
@@ -1350,7 +1352,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public void UnlockTeleport(int waypointId)
 		{
+			if (OpenedWaypoints.Contains(waypointId)) return;
 			OpenedWaypoints.Add(waypointId);
+			foreach (var waypoint in Worlds.SelectMany(world => world.GetAllWaypoints()).Where(w => w.WaypointId == waypointId))
+				foreach (var player in waypoint.World.Players.Values.Where(waypoint.IsRevealedToPlayer))
+					player.InGameClient.SendMessage(waypoint.Activated(player, player, false));
 		}
 
 		public Actor GetHearthPortal()

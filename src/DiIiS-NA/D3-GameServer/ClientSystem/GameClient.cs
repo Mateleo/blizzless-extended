@@ -166,6 +166,7 @@ namespace DiIiS_NA.GameServer.ClientSystem
 		private int _lastReplicatedTick;
 		public virtual void SendMessage(GameMessage message)
 		{
+			GSSystem.GameSystem.PlaythroughWatch.OnMessage(Player, message);
 			lock (_outgoingBuffer)
 			{
 				if (Game.TickCounter > _lastReplicatedTick && TickingEnabled && message is not GameTickMessage  && !Player.BetweenWorlds)

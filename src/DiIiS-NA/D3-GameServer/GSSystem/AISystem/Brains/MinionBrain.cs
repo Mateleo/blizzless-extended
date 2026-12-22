@@ -28,6 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		private bool Feared = false;
 		private Actor _target { get; set; }
 		private bool _warnedNoPowers;
+		private TickTimer _noWayRetry;
 
 		public struct Cooldown
 		{
@@ -109,15 +110,17 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					CurrentAction.Cancel(tickCounter);
 					CurrentAction = null;
 				}
-				if (CurrentAction is MoveToPointAction move && MovementHelpers.GetDistance(move.Heading, goal) > 16f)
+				if (CurrentAction is MoveToPointAction move && MovementHelpers.GetDistance(move.Goal, goal) > 16f)
 				{
 					move.Cancel(tickCounter);
 					CurrentAction = null;
 				}
-				if (CurrentAction == null && distance > 20f)
+				if (CurrentAction == null && distance > 20f && _noWayRetry is not { TimedOut: false })
 				{
-					CurrentAction = new MoveToPointAction(Body, new Vector3D(goal.X, goal.Y, goal.Z));
-					return;
+					if (WalkTo(new Vector3D(goal.X, goal.Y, goal.Z))) return;
+					// Behind a closed door: catch up in one step instead of walking through walls.
+					_noWayRetry = new SecondsTickTimer(Body.World.Game, 1f);
+					if (distance > leash) Body.Teleport(new Vector3D(goal.X, goal.Y, goal.Z));
 				}
 			}
 
@@ -139,17 +142,17 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					if (Body.World.IsPvP)
 						targets = (Body as Minion).Master.GetObjectsInRange<Player>(30f).Where(p => p.GlobalID != (Body as Minion).Master.GlobalID).Cast<Actor>().ToList();
 
+					int powerToUse = targets.Count != 0 ? PickPowerToUse() : -1;
+					float attackRange = powerToUse > 0 ? AttackRange(powerToUse) : 0f;
+					targets.RemoveAll(t => !CanAttack(t, attackRange));
 					if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) < leash)
 					{
 						var elite = targets.FirstOrDefault(target => target is Champion or Rare or RareMinion);
 						_target = elite ?? targets.First();
 
-						int powerToUse = PickPowerToUse();
 						if (powerToUse > 0)
 						{
 							PowerScript power = PowerLoader.CreateImplementationForPowerSNO(powerToUse);
-							power.User = Body;
-							float attackRange = Body.ActorData.Cylinder.Ax2 + (power.EvalTag(PowerKeys.AttackRadius) > 0f ? (powerToUse == 30592 ? 10f : power.EvalTag(PowerKeys.AttackRadius)) : 35f);
 							float targetDistance = PowerMath.Distance2D(_target.Position, Body.Position);
 							if (targetDistance < attackRange + _target.ActorData.Cylinder.Ax2)
 							{
@@ -180,18 +183,31 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					else
 					{
 						var distToMaster = PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position);
-						if ((distToMaster > 8f) || (distToMaster < 3f))
+						var escorting = Body is Minion { QuestFollower: true };
+						if (distToMaster > 8f || (distToMaster < 3f && !escorting))
 						{
 							var Rand = FastRandom.Instance;
 							var position = (Body as Minion).Master.Position;
 							float angle = (float)(Rand.NextDouble() * Math.PI * 2);
 							float radius = 3f + (float)Rand.NextDouble() * (8f - 3f);
 							var near = new Vector3D(position.X + (float)Math.Cos(angle) * radius, position.Y + (float)Math.Sin(angle) * radius, position.Z);
-							CurrentAction = new MoveToPointAction(Body, near);
+							if (!escorting) CurrentAction = new MoveToPointAction(Body, near);
+							else WalkTo(MovementHelpers.IsWalkableLine(Body.World, Body.Position, near) ? near : position);
 						}
 					}
 				}
 			}
+		}
+
+		private bool WalkTo(Vector3D goal)
+		{
+			// An escort with no floor under it has none to keep to: it walks straight back.
+			var path = MovementHelpers.IsWalkableLine(Body.World, Body.Position, Body.Position)
+				? MovementHelpers.FindPath(Body.World, Body.Position, goal)
+				: new[] { goal };
+			if (path == null) return false;
+			CurrentAction = new MoveToPointAction(Body, path[0]) { Goal = goal };
+			return true;
 		}
 
 		protected virtual int PickPowerToUse()

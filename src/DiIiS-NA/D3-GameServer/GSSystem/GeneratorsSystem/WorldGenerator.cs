@@ -90,6 +90,23 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 		private const float ImmediateLayoutRange = 60f;
 
+		// Retail places a few elite packs per campaign level area, however large: at most three in any area of a full
+		// Act I video (Hard), estimated as one per eight scenes (#222).
+		private readonly HashSet<Scene> _eliteScenes = new();
+		private readonly HashSet<Scene> _plannedScenes = new();
+
+		private void PlanElitePacks(List<Scene> scenes)
+		{
+			// Adventure Mode and rifts keep the chance per pack: their progress counts on elites.
+			if (Game.CurrentAct == 3000) return;
+			var spawnable = scenes.Where(s => !s.SceneData.NoSpawn).OrderBy(_ => FastRandom.Instance.Next()).ToList();
+			lock (_lazyLock)
+			{
+				_plannedScenes.UnionWith(spawnable);
+				_eliteScenes.UnionWith(spawnable.Take(Math.Min(3, (spawnable.Count + 4) / 8)));
+			}
+		}
+
 		public void CheckLevelArea(World world, int levelAreaSNO, Vector3D near = null)
 		{
 			if (SpawnGenerator.Spawns.ContainsKey(levelAreaSNO) && SpawnGenerator.Spawns[levelAreaSNO].LazyLoad)
@@ -1679,6 +1696,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				if (world.DRLGEmuActive)
 				{
 					int wid = SyntheticTilesets.SpawnTable(world.SNO) ?? (int)world.SNO;
+					if (SpawnGenerator.Spawns.ContainsKey(wid)) PlanElitePacks(levelAreas.First().Value);
 					foreach (var scene in levelAreas.First().Value)
 					{
 						if (!SpawnGenerator.Spawns.ContainsKey(wid)) break;
@@ -1760,6 +1778,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				}
 				else
 				{
+					if (SpawnGenerator.Spawns.ContainsKey(la)) PlanElitePacks(levelAreas[la]);
 					foreach (var scene in levelAreas[la])
 					{
 						if (!SpawnGenerator.Spawns.ContainsKey(la)) break;
@@ -1877,7 +1896,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 				if ((scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.NoSpawn) == 0)
 				{
-					bool isElite = (FastRandom.Instance.NextDouble() < 0.03);
+					bool planned, due;
+					lock (_lazyLock)
+					{
+						planned = _plannedScenes.Contains(scene);
+						due = _eliteScenes.Remove(scene);
+					}
+					var dueChampion = due && FastRandom.Instance.NextDouble() < 0.5;
+					bool isElite = planned ? due && !dueChampion : FastRandom.Instance.NextDouble() < 0.03;
 					if (isElite)
 					{
 						#region elite spawn
@@ -1923,7 +1949,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					#endregion
 					else
 					{
-						bool isChampion = (FastRandom.Instance.NextDouble() < 0.07);
+						bool isChampion = planned ? dueChampion : FastRandom.Instance.NextDouble() < 0.07;
 						if (!isChampion)
 						#region default spawn
 						{
