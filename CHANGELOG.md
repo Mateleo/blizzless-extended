@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.1.1](#patch-211)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
+- **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
 - **[Patch 2.1.0](#patch-210)**: Act I plays much closer to the live game: the gate attack, Cain's rescue, Adria's hut, hero and NPC lines, conversation menus and quest markers, plus monsters that no longer pile up.
 - **[Patch 2.0.0](#patch-200)**: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
 - **[Patch 1.8.0](#patch-180)** improves quest follower movement, fixes duplicate Mystic appearances in Westmarch and adds campaign regression checks across all five acts.
@@ -27,7 +27,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Patch 2.1.1
+# Patch 2.2.0
 
 *December 22, 2026*
 
@@ -50,6 +50,7 @@ More of Act I now matches the live game. These fixes come from playing the whole
 - Resuming a campaign or joining a friend's game shows the yellow quest ring right away, not only after the next objective or loading screen.
 - Entering a game no longer shows a "You have reached Paragon Level" banner when no Paragon level was gained; your Paragon level still appears on your portrait and your points remain available in the Paragon window (#285).
 - Gaining a Paragon level now displays the new Paragon level in the level-up banner instead of the previous one (#285).
+- **Altar of Rites:** the pet that salvages rare and lower items now takes off-hand items such as orbs, mojos and phylacteries too.
 - Quest followers such as Leah now announce "is now following you!" once when they join instead of repeating the chat line on every teleport, world change, or quest step, while keeping their top-left portrait (#287).
 
 ---

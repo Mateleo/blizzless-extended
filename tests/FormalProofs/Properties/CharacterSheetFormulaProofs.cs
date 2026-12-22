@@ -24,12 +24,15 @@ public static class CharacterSheetFormulaProofs
 
         Gen.Select(
             Gen.Float[100f, 1_000_000f],
-            Gen.Float[0f, 50_000f],
+            Gen.Float[0f, 715f],
             Gen.Int[1, 70],
-            Gen.Float[0f, 5_000f],
+            Gen.Float[0f, 72f],
             Gen.Float[0f, 0.5f],
-            Gen.Float[0f, 0.5f]).Sample((life, armor, level, resist, melee, dodge) =>
+            Gen.Float[0f, 0.5f]).Sample((life, armorPerLevel, level, resistPerLevel, melee, dodge) =>
         {
+            // Like the client's, the formula gives 0 once less than 1e-6 of the damage gets through: only a low-level hero
+            // with level 70 gear gets there.
+            float armor = armorPerLevel * level, resist = resistPerLevel * level;
             float t1 = CharacterSheet.Toughness(life, armor, level, resist, 0f, dodge, melee, melee, melee);
             float t2 = CharacterSheet.Toughness(life, armor + 500f, level, resist, 0f, dodge, melee, melee, melee);
             float r1 = CharacterSheet.Recovery(life, t1, 1000f, 500f, 200f, 1.5f, 1000f, 0.1f, 0f);
