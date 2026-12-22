@@ -37,6 +37,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Companions join where they stand:** when Leah starts to follow you, she sets off from where you spoke with her instead of vanishing and reappearing inside your hero. This goes for every companion who was standing near you (#307).
 - **Companions stay inside the walls:** Leah and every other story companion now walk around walls and buildings, such as Adria's hut, instead of through them (#307).
 - **Minimap quest markers:** the New Tristram waypoint pulses when the quest sends you to it, the Old Tristram Gate is ringed before it opens, and markers set by the story itself in Acts I, II and V and in Adventure Mode are no longer erased right away (#307).
+- **Waypoints are lit:** an open waypoint now glows, such as the ones in New Tristram and The Old Ruins (#307).
 
 ---
 

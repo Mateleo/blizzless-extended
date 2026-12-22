@@ -7,10 +7,11 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 
 namespace HeadlessPlay;
 
-// The Legacy of Cain (#307): how Leah joins and follows, and what the minimap shows.
+// The Legacy of Cain (#307): how Leah joins and follows, and what the minimap and the waypoints show.
 internal static class LegacyOfCainChecks
 {
     const int Quest = 72095, CathedralLevel1 = 19780;
@@ -109,6 +110,9 @@ internal static class LegacyOfCainChecks
         lock (s.Game.UpdateLock) player.ArriveAt(town, new Vector3D(waypoint.Position.X + 8f, waypoint.Position.Y, waypoint.Position.Z));
         s.Bot0.MoveTo(new Vector3D(waypoint.Position.X + 7f, waypoint.Position.Y, waypoint.Position.Z));
         var ok = Marked(s, waypoint, "the New Tristram waypoint");
+        ok &= Scenarios.Expect(s.WaitUntil(() => waypoint.TryGetDynamicID(player, out var id) &&
+                s.Bot0.Client.Inbox.OfType<WaypointActivatedMessage>().Any(m => m.WaypointDyID == id), TimeSpan.FromSeconds(10)),
+            "the open waypoint is lit for the hero");
 
         lock (s.Game.UpdateLock) s.Game.QuestManager.Advance();
         var gate = town.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).FirstOrDefault(d => d.Visible);
