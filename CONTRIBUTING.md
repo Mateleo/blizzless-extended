@@ -99,6 +99,7 @@ For campaign changes, run the campaign regression checks documented in [docs/cam
 3. Add or extend a regression test (`HeadlessPlay`, `CombatRegression`, `CubeRegression`, or `tools/campaign-audit`) for bug fixes and new protocol/gameplay behavior.
 4. Run the offline test suite and relevant game-data checks before opening the PR, and note in the PR description what you verified.
 5. Update `CHANGELOG.md` (and `docs/` files such as `docs/client-message-coverage.md` or `docs/bgs-coverage.md` when protocol coverage changes).
+   Write patch notes for players, in plain words: what they will notice in the game, not how the code changed. Leave out class names, ids and internals, and link the issue or PR for details. Keep developer-only changes to a short section at the end.
 6. Never commit Diablo III game files, CASC extracts, personal captures/screenshots, certificates, or credentials.
 
 ## License
