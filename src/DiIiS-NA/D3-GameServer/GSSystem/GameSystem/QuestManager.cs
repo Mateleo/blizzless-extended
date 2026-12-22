@@ -177,6 +177,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		{
 			int oldQuest = Game.CurrentQuest;
 			int oldStep = Game.CurrentStep;
+			PlaythroughWatch.OnStepComplete(Game, oldQuest, oldStep, Quests[oldQuest].Steps[oldStep].NextStep);
 			Quests[Game.CurrentQuest].Steps[Game.CurrentStep].Completed = true;
 			Game.CurrentStep = Quests[Game.CurrentQuest].Steps[Game.CurrentStep].NextStep;
 			Game.QuestProgress.QuestTriggers.Clear();

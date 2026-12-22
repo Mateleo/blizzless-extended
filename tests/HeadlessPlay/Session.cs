@@ -171,6 +171,7 @@ public sealed class Session : IDisposable
         foreach (var b in Bots) b.Leave();
         trace?.GetAwaiter().GetResult();
         stopTrace.Dispose();
+        foreach (var finding in PlaythroughWatch.Findings(Game)) Log.Info($"FINDING {finding}");
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (!Game.Players.IsEmpty && DateTime.UtcNow < deadline) Thread.Sleep(50);
     }

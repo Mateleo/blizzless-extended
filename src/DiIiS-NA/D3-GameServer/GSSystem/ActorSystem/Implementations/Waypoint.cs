@@ -242,6 +242,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				}, this);
 
 				World.Game.UnlockTeleport(WaypointId);
+				GameSystem.PlaythroughWatch.OnWaypointActivated(World.Game, WaypointId);
 
 				foreach (var game_player in World.Game.Players)
 					game_player.Value.UpdateHeroState();

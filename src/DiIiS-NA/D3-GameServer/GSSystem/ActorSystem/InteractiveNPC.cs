@@ -120,6 +120,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			return ConversationEligibility.IsEligible(ConversationListSno, entry, state);
 		}
 
+		internal bool HasConversationList => ConversationList != null;
+		internal bool ListedForTalk => _questRange != null && World.Game.QuestManager.IsInQuestRange(_questRange) &&
+			ConversationList != null && ConversationList.ConversationListEntries.Any(entry =>
+				ConversationMetadata.Get(entry.SNOConversation) is { } c && ConversationMetadata.IsMenuType(c.ConversationType));
+
 		internal bool OffersConversation(int snoConversation) =>
 			Conversations.Concat(AmbientGossips).Concat(AmbientFloats).Any(c => c.ConversationSNO == snoConversation);
 

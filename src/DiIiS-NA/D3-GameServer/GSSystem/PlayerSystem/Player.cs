@@ -4455,13 +4455,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private PlayerSavedData GetSavedData()
     {
+        var waypoints = GameModsConfig.Instance.Quest.UnlockAllWaypoints ? 0x0000ffff : World.Game.WaypointFlags;
+        PlaythroughWatch.OnSavedData(this, waypoints);
         return new PlayerSavedData()
         {
             HotBarButtons = SkillSet.HotBarSkills,
             HotBarButton = PotionButton(),
             SkillSlotEverAssigned = 0x0F,
             PlaytimeTotal = Toon.TimePlayed,
-            WaypointFlags = GameModsConfig.Instance.Quest.UnlockAllWaypoints ? 0x0000ffff : World.Game.WaypointFlags,
+            WaypointFlags = waypoints,
             HirelingData = new HirelingSavedData()
             {
                 HirelingInfos = HirelingInfo,

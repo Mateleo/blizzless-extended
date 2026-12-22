@@ -54,7 +54,11 @@ internal static class Autopilot
         s.JoinAll(JoinTimeout);
         var pilot = new Pilot(s, o);
         try { return pilot.Play(); }
-        finally { pilot.Stop(); }
+        finally
+        {
+            pilot.ReportFindings();
+            pilot.Stop();
+        }
     }
 
     sealed class Pilot
@@ -89,6 +93,15 @@ internal static class Autopilot
             }
         }
 
+        int findings;
+
+        // What the playthrough detectors saw since the last call.
+        public void ReportFindings()
+        {
+            var all = PlaythroughWatch.Findings(game);
+            for (; findings < all.Count; findings++) Write($"FINDING {all[findings]}");
+        }
+
         public bool Play()
         {
             s.FastTravelSteps = o.AutoplayFast;
@@ -110,6 +123,7 @@ internal static class Autopilot
             Write($"START {current.CurrentQuest}/{current.CurrentStep}");
             while (true)
             {
+                ReportFindings();
                 var now = (game.CurrentQuest, game.CurrentStep);
                 var loadActions = LoadActionCounts();
                 var destinations = PortalDestinations();
