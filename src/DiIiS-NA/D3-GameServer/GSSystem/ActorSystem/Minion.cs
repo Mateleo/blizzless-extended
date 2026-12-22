@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Pet;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -32,6 +33,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public bool QuestFollower = false;
 		public int? LastAttackTick { get; internal set; }
 		private int _lastResourceUpdateTick;
+		private readonly HashSet<uint> _announcedToPlayers = new();
 
 		public override int Quality
 		{
@@ -163,12 +165,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (!ListedAsPet) return true;
 			if (QuestFollower)
 			{
+				// The 2.8.0 client (FUN_1401c08e0) unconditionally prints "<Name> is now following you!"
+				// on PetMessage Type 0x18. On re-reveals (teleports, world changes, re-entering range),
+				// Type 0x1b binds the new actor ID to the same named top-left portrait (FUN_14028d970,
+				// FUN_140290270) without re-announcing.
+				int petType = _announcedToPlayers.Add(player.GlobalID) ? 0x18 : 0x1b;
 				player.InGameClient.SendMessage(new PetMessage()
 				{
 					Owner = player.PlayerIndex,
 					Index = 1,
 					PetId = DynamicID(player),
-					Type = 0x18,
+					Type = petType,
 				});
 			}
 			else

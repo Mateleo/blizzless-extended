@@ -32,6 +32,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - Entering a game no longer shows a "You have reached Paragon Level" banner when no Paragon level was gained; your Paragon level still appears on your portrait and your points remain available in the Paragon window (#285).
 - Gaining a Paragon level now displays the new Paragon level in the level-up banner instead of the previous one (#285).
+- Quest followers such as Leah now announce "is now following you!" once when they join instead of repeating the chat line on every teleport, world change, or quest step, while keeping their top-left portrait (#287).
 
 ---
 

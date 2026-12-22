@@ -139,8 +139,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 91,
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.caout_town);
-					DestroyFollower(ActorSno._enchantressnpc);
-					AddFollower(world, ActorSno._enchantressnpc);
+					AddUniqueFollower(world, ActorSno._enchantressnpc);
 					var Leader = (world.GetActorBySNO(ActorSno._caldeumguard_cleaver_a_jarulf) as InteractiveNPC);
 					Leader.OfferConversation(164197);
 					ListenConversation(164197, new Advance());
@@ -155,8 +154,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.caout_town);
-					DestroyFollower(ActorSno._enchantressnpc);
-					AddFollower(world, ActorSno._enchantressnpc);
+					AddUniqueFollower(world, ActorSno._enchantressnpc);
 					var Leader = (world.GetActorBySNO(ActorSno._caldeumguard_cleaver_a_jarulf) as InteractiveNPC);
 					Leader.WithdrawConversations();
 					ListenProximity(ActorSno._caldeumtortured_poor_male_a_ritualvictim, new CompleteObjective(0));
@@ -170,8 +168,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 117,
 				OnAdvance = new Action(() => {
-					DestroyFollower(ActorSno._enchantressnpc);
-					AddFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
+					AddUniqueFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
 					ListenProximity(ActorSno._caout_mine_rope_short, new Advance());
 				})
 			});
@@ -182,8 +179,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 10,
 				OnAdvance = new Action(() => {
-					DestroyFollower(ActorSno._enchantressnpc);
-					AddFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
+					AddUniqueFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
 					ListenProximity(ActorSno._enchantressnpc, new LaunchConversation(86196));
 					ListenConversation(86196, new Advance());
 				})
@@ -517,8 +513,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (Game.CurrentQuest == 57331 && Game.CurrentStep == 2)
 						{
 							var world = Game.GetWorld(WorldSno.a2_belial_room_intro);
-							DestroyFollower(ActorSno._leah);
-							AddFollower(world, ActorSno._leah);
+							AddUniqueFollower(world, ActorSno._leah);
 							Open(world, ActorSno._a2dun_cald_belial_room_gate_a);
 						}
 					});
@@ -540,8 +535,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							world.ShowOnlyNumNPC(ActorSno._asheara, -1);
 							world.ShowOnlyNumNPC(ActorSno._leah, -1);
 							world.ShowOnlyNumNPC(ActorSno._adria, -1);
-							DestroyFollower(ActorSno._leah);
-							AddFollower(Game.GetWorld(WorldSno.a2_belial_room_intro), ActorSno._leah);
+							AddUniqueFollower(Game.GetWorld(WorldSno.a2_belial_room_intro), ActorSno._leah);
 							script = new SpawnSnakemanDefenders();
 							script.Execute(world);
 
@@ -561,8 +555,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						if (Game.CurrentQuest == 57331 && Game.CurrentStep == 34)
 						{
-							DestroyFollower(ActorSno._leah);
-							AddFollower(Game.GetWorld(WorldSno.a2_belial_room_intro), ActorSno._leah);
+							AddUniqueFollower(Game.GetWorld(WorldSno.a2_belial_room_intro), ActorSno._leah);
 
 							foreach (var act in Game.GetWorld(WorldSno.a2dun_cald).GetActorsBySNO(ActorSno._temp_snakeportal_center))
 								act.Destroy();
@@ -949,8 +942,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						if (Game.CurrentQuest == 57335 && Game.CurrentStep == 62)
 						{
-							DestroyFollower(ActorSno._intro_jeweler);
-							AddFollower(world, ActorSno._intro_jeweler);
+							AddUniqueFollower(world, ActorSno._intro_jeweler);
 						}
 					});
 					bool Killed = true;
@@ -978,8 +970,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						if (Game.CurrentQuest == 57335 && Game.CurrentStep == 64)
 						{
-							DestroyFollower(ActorSno._intro_jeweler);
-							AddFollower(Game.GetWorld(WorldSno.a2dun_aqd_oasis_level00), ActorSno._intro_jeweler);
+							AddUniqueFollower(Game.GetWorld(WorldSno.a2dun_aqd_oasis_level00), ActorSno._intro_jeweler);
 						}
 					});
 					ListenInteract(ActorSno._a2dun_aqd_jeweler_altar, 1, new Advance());
@@ -996,8 +987,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						if (Game.CurrentQuest == 57335 && Game.CurrentStep == 44)
 						{
-							DestroyFollower(ActorSno._intro_jeweler);
-							AddFollower(Game.GetWorld(WorldSno.a2dun_aqd_oasis_level00), ActorSno._intro_jeweler);
+							AddUniqueFollower(Game.GetWorld(WorldSno.a2dun_aqd_oasis_level00), ActorSno._intro_jeweler);
 						}
 					});
 					ListenTeleport(175330, new Advance());
@@ -1311,10 +1301,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						door.Destroy();
 					foreach (var guard in world.GetActorsBySNO(ActorSno._caldeumguard_spear_b_nowander))
 						guard.Destroy();
-					DestroyFollower(ActorSno._leah);
-					DestroyFollower(ActorSno._adria);
-					AddFollower(Game.GetWorld(WorldSno.a2_belial_room_intro), ActorSno._leah);
-					AddFollower(Game.GetWorld(WorldSno.caout_refugeecamp), ActorSno._adria);
+					AddUniqueFollower(Game.GetWorld(WorldSno.a2_belial_room_intro), ActorSno._leah);
+					AddUniqueFollower(Game.GetWorld(WorldSno.caout_refugeecamp), ActorSno._adria);
 					Game.AddOnLoadWorldAction(WorldSno.a2dun_cald_uprising, () =>
 					{
 						script = new SpawnBelialDefenders();
