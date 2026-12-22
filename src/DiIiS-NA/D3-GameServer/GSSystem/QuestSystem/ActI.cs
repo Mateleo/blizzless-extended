@@ -1,6 +1,8 @@
 ﻿using DiIiS_NA.Core.Logging;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
 using DiIiS_NA.GameServer.Core.Types.Math;
@@ -1545,17 +1547,30 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 63,
                 OnAdvance = () =>
                 {
+                    var berserkers = new ConcurrentDictionary<uint, byte>();
+                    // Step 16 has two CASC objectives: Save Wortham (0) and Kill the Dark Berserkers (1, cnt 3).
+                    ListenKill(ActorSno._townattack_berserker, 3, new Advance(), WorldSno.trout_townattack,
+                        taskIndex: 1, targetIds: berserkers);
                     Game.AddOnLoadWorldAction(WorldSno.trout_townattack, () =>
                     {
                         if (Game.CurrentQuest == 73236 && Game.CurrentStep == 16)
                         {
                             var world = Game.GetWorld(WorldSno.trout_townattack);
-                            world.SpawnMonster(ActorSno._townattack_berserker, new Vector3D { X = 577.724f, Y = 562.869f, Z = 70.1f });
-                            world.SpawnMonster(ActorSno._townattack_berserker, new Vector3D { X = 565.886f, Y = 577.66f, Z = 70.1f });
-                            world.SpawnMonster(ActorSno._townattack_berserker, new Vector3D { X = 581.308f, Y = 581.079f, Z = 70.1f });
+                            foreach (var pos in new Vector3D[]
+                            {
+                                new() { X = 577.724f, Y = 562.869f, Z = 70.1f },
+                                new() { X = 565.886f, Y = 577.66f, Z = 70.1f },
+                                new() { X = 581.308f, Y = 581.079f, Z = 70.1f },
+                            })
+                            {
+                                var berserker = world.SpawnMonster(ActorSno._townattack_berserker, pos);
+                                if (berserker == null) continue;
+                                berserker.Attributes[GameAttributes.Quest_Monster] = true;
+                                berserker.Attributes.BroadcastChangedIfRevealed();
+                                berserkers.TryAdd(berserker.GlobalID, 0);
+                            }
                         }
                     });
-                    ListenKill(ActorSno._townattack_berserker, 3, new Advance());
                 }
             });
 
@@ -1566,14 +1581,19 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 65,
                 OnAdvance = () =>
                 {
+                    ListenConversation(120372, new Advance());
                     Game.AddOnLoadWorldAction(WorldSno.trout_townattack, () =>
                     {
                         if (Game.CurrentQuest == 73236 && Game.CurrentStep == 63)
                         {
-                            StartConversation(Game.GetWorld(WorldSno.trout_townattack), 120372);
+                            var world = Game.GetWorld(WorldSno.trout_townattack);
+                            if (world?.GetActorBySNO(ActorSno._priest) is InteractiveNPC priest)
+                            {
+                                priest.OfferConversation(120372);
+                                Game.QuestManager.AutoSetQuestMarker();
+                            }
                         }
                     });
-                    ListenConversation(120372, new Advance());
                 }
             });
 

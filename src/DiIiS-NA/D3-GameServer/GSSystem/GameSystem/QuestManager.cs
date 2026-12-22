@@ -513,7 +513,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				Advance();
 		}
 
-		public void NotifyQuest(int value, bool complete)
+		public void NotifyQuest(int value, bool complete, int taskIndex = 0)
 		{
 			foreach (var player in Game.Players.Values)
 				player.InGameClient.SendMessage(new QuestCounterMessage()
@@ -521,7 +521,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					snoQuest = Game.CurrentQuest,
 					snoLevelArea = -1,
 					StepID = Game.CurrentStep,
-					TaskIndex = 0,
+					TaskIndex = taskIndex,
 					Counter = value,
 					Checked = complete ? 1 : 0,
 				});
