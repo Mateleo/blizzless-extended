@@ -1,6 +1,7 @@
 ﻿using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions;
+using DiIiS_NA.GameServer.MessageSystem;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,6 +33,11 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem
 		{
 			Actions.Enqueue(action);
 		}
+
+		// Friendly attackers only: an untargetable or walled-off target never takes the hit and would be shot at forever.
+		protected bool CanAttack(Actor target) =>
+			!target.Hidden && !target.Attributes[GameAttributes.Untargetable] &&
+			Body.World.HasClearShot(Body.Position, target.Position);
 
 		public virtual void Update(int tickCounter)
 		{

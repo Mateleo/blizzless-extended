@@ -1216,6 +1216,22 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return square is { } s && (s.Flags & flags) == flags;
 		}
 
+		/// <summary>Whether a projectile can fly over this spot.</summary>
+		public bool LetsProjectilesPass(Vector3D location) =>
+			CheckLocationForFlag(location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) ||
+			CheckLocationForFlag(location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowProjectile);
+
+		public bool HasClearShot(Vector3D from, Vector3D to)
+		{
+			const float step = 2.5f;
+			float dx = to.X - from.X, dy = to.Y - from.Y;
+			var distance = (float)Math.Sqrt(dx * dx + dy * dy);
+			for (var d = step; d < distance - step; d += step)
+				if (!LetsProjectilesPass(new Vector3D(from.X + dx * d / distance, from.Y + dy * d / distance, from.Z)))
+					return false;
+			return true;
+		}
+
 		public float GetZForLocation(Vector3D location, float defaultZ)
 		{
 			var square = NavSquareAt(location, out var scene);

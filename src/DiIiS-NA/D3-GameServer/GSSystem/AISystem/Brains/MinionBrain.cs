@@ -130,7 +130,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				{
 					List<Actor> targets = (Body as Minion).Master
 						.GetObjectsInRange<Monster>(40f)
-						.Where(m => !m.Dead && m.Visible && m.SNO.IsTargetable())
+						.Where(m => !m.Dead && m.Visible && m.SNO.IsTargetable() && CanAttack(m))
 						.OrderBy(m => PowerMath.Distance2D(m.Position, Body.Position))
 						.Cast<Actor>()
 						.ToList();

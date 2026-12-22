@@ -94,7 +94,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				if (_powerDelay == null)
 					_powerDelay = new SecondsTickTimer(Body.World.Game, 1f);
 
-				var targets = Owner.GetObjectsInRange<Monster>(40f).Where(p => !p.Dead && p.Visible).OrderBy(m => PowerMath.Distance2D(m.Position, Body.Position)).ToList();
+				var targets = Owner.GetObjectsInRange<Monster>(40f).Where(p => !p.Dead && p.Visible && CanAttack(p)).OrderBy(m => PowerMath.Distance2D(m.Position, Body.Position)).ToList();
 				if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, Owner.Position) < 80f)
 				{
 					int powerToUse = PickPowerToUse();

@@ -75,7 +75,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 				if (_powerDelay.TimedOut)
 				{
-					var monsters = Body.GetObjectsInRange<Monster>(40f).Where(m => m.Visible & !m.Dead).ToList();
+					var monsters = Body.GetObjectsInRange<Monster>(40f).Where(m => m.Visible && !m.Dead && CanAttack(m)).ToList();
 					if (monsters.Count != 0)
 					{
 						_target = monsters[0];
