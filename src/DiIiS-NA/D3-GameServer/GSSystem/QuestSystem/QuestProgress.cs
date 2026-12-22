@@ -166,6 +166,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             }
         }
 
+		// Step scripts run before OnQuestProgress updates actor visibility, and a Spawner's never changes after it is
+		// created, so a marker actor only gives the position: its visibility says nothing about the new step.
+		protected static Actor SpawnAt(World world, ActorSno sno, ActorSno marker)
+		{
+			var place = world.GetActorBySNO(marker, true) ?? world.GetActorBySNO(marker);
+			if (place != null) return world.SpawnMonster(sno, place.Position);
+			Logger.Error("Quest spawn of {0}: {1} is not in {2}", sno, marker, world.SNO);
+			return null;
+		}
+
 		protected bool Open(World world, ActorSno sno)
 		{
 			var doors = world.GetAllDoors(sno);
