@@ -27,6 +27,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+- **Fewer elite packs in the campaign.** A level area now holds at most three champion or rare packs, as in the live game, where the biggest areas held up to eleven (#222). Adventure Mode and rifts are unchanged.
+
+---
+
 # Patch 2.2.0
 
 *December 22, 2026*
