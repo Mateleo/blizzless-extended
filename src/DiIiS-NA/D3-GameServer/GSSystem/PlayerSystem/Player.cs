@@ -5471,6 +5471,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 if (!AltarOfRites.Has(this, AltarOfRites.LastingPools)) Attributes[GameAttributes.Rest_Experience_Lo] -= multipliedExp;
             }
 
+            var previousLevel = Level;
             var remaining = ExperienceNext - award;
             var monsterLevel = World.Game.MonsterLevel;
             var leveled = false;
@@ -5641,6 +5642,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
 
             // One award can cross multiple levels. Refresh stats and world scaling once at the final level.
+            var skillsAssigned = leveled && SkillSet != null && SkillSet.AutoAssignUnlockedSkills(previousLevel, Level);
+            if (skillsAssigned)
+                SetAttributesSkillSets();
             if (leveled)
                 SaveStats();
             if (monsterLevel > World.Game.MonsterLevel)
@@ -5654,6 +5658,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Attributes[GameAttributes.Experience_Next_Lo] = (int)remaining;
             }
             Attributes.BroadcastChangedIfRevealed();
+            if (skillsAssigned && InGameClient != null)
+                UpdateHeroState();
             Toon.GameAccount.NotifyUpdate();
         }
     }

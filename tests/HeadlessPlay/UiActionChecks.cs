@@ -1,8 +1,11 @@
 ﻿using System.Reflection;
 using DiIiS_NA.Core.Helpers.Hash;
+using DiIiS_NA.Core.MPQ;
+using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans;
+using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -50,6 +53,7 @@ internal static class UiActionChecks
         ok &= IdentifyAll(s);
         ok &= UnlockedDyes(s);
         ok &= DropStackPortion(s);
+        ok &= LevelUpSkillUnlock(s);
         return ok;
     }
 
@@ -445,6 +449,50 @@ internal static class UiActionChecks
         bot.Client.Send(new SimpleMessage(Opcodes.EquipmentManagerClosedMessage));
         Thread.Sleep(500);
         ok &= Scenarios.Expect(weapon.EquipmentSlot == (int)EquipmentSlotId.Main_Hand && bot.Client.Connected, "equipping an empty loadout changes nothing");
+        return ok;
+    }
+
+    static bool LevelUpSkillUnlock(Session s)
+    {
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var kit = (SkillKit)MPQStorage.Data.Assets[SNOGroup.SkillKit][player.Toon.HeroTable.SNOSKillKit0].Data;
+        var lvl2Skill = kit.ActiveSkillEntries.Single(e => e.ReqLevel == 2).SNOPower;
+        var lvl4Skill = kit.ActiveSkillEntries.Single(e => e.ReqLevel == 4).SNOPower;
+        var slot0Before = player.SkillSet.ActiveSkills[0].snoSkill;
+
+        var mark = bot.Client.MarkInbox();
+        player.UpdateExp(player.ExperienceNext);
+        var ok = Scenarios.Expect(player.Level == 2 &&
+                player.SkillSet.ActiveSkills[1].snoSkill == lvl2Skill &&
+                player.SkillSet.HotBarSkills[1].SNOSkill == lvl2Skill &&
+                player.Attributes[GameAttributes.Skill, lvl2Skill] == 1,
+            $"level 2 auto-assigns {lvl2Skill} to slot 1 ({player.SkillSet.ActiveSkills[1].snoSkill})");
+        ok &= Scenarios.Expect(bot.Client.WaitFor<HeroStateMessage>(m => bot.Client.MessagesAfter(mark).Contains(m) &&
+                m.State.PlayerSavedData.ActiveSkills[1].snoSkill == lvl2Skill &&
+                m.State.PlayerSavedData.HotBarButtons[1].SNOSkill == lvl2Skill, Wait) != null,
+            "and sends the updated bar in HeroStateMessage");
+        ok &= Scenarios.Expect(s.WaitUntil(() => player.Toon.DbActiveSkills.Skill1 == lvl2Skill, Wait),
+            $"and persists slot 1 ({player.Toon.DbActiveSkills.Skill1})");
+
+        // Level 3 unlocks a second Primary skill; slot 0 must stay untouched.
+        player.UpdateExp(player.ExperienceNext);
+        ok &= Scenarios.Expect(player.Level == 3 && player.SkillSet.ActiveSkills[0].snoSkill == slot0Before,
+            $"level 3 keeps slot 0 as {slot0Before} ({player.SkillSet.ActiveSkills[0].snoSkill})");
+
+        // Level 4 unlocks slot 2 (key 1).
+        mark = bot.Client.MarkInbox();
+        player.UpdateExp(player.ExperienceNext);
+        ok &= Scenarios.Expect(player.Level == 4 &&
+                player.SkillSet.ActiveSkills[2].snoSkill == lvl4Skill &&
+                player.SkillSet.HotBarSkills[2].SNOSkill == lvl4Skill &&
+                player.SkillSet.ActiveSkills[1].snoSkill == lvl2Skill,
+            $"level 4 auto-assigns {lvl4Skill} to slot 2 without touching slot 1 ({player.SkillSet.ActiveSkills[2].snoSkill})");
+        ok &= Scenarios.Expect(bot.Client.WaitFor<HeroStateMessage>(m => bot.Client.MessagesAfter(mark).Contains(m) &&
+                m.State.PlayerSavedData.ActiveSkills[2].snoSkill == lvl4Skill, Wait) != null,
+            "and sends HeroStateMessage for slot 2");
+        ok &= Scenarios.Expect(s.WaitUntil(() => player.Toon.DbActiveSkills.Skill2 == lvl4Skill, Wait),
+            $"and persists slot 2 ({player.Toon.DbActiveSkills.Skill2})");
         return ok;
     }
 }
