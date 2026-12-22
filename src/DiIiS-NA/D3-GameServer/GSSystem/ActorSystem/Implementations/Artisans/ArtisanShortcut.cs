@@ -35,6 +35,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 
         public override void OnTargeted(Player player, TargetMessage message)
         {
+            if (!CanInteract(player)) return;
             player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.OpenArtisanWindowMessage) { ActorID = DynamicID(player) });
             player.CurrentArtisan = SNO switch
             {
@@ -63,18 +64,30 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
             RefreshRevealState();
         }
 
+        // The stations' anvil, carts and crates are these actors, so they stand there before the artisan does and are
+        // only clickable once the artisan is there (#305).
+        protected override bool CanInteract(Player player) => World.Game.CurrentAct == 3000 || player == null || SNO switch
+        {
+            ActorSno._pt_blacksmith_repairshortcut or
+            ActorSno._pt_blacksmith_forgeweaponshortcut or
+            ActorSno._pt_blacksmith_forgearmorshortcut => player.HasBlacksmith,
+
+            ActorSno._pt_jeweler_combineshortcut or
+            ActorSno._pt_jeweler_addsocketshortcut or
+            ActorSno._pt_jeweler_removegemshortcut => player.JewelerUnlocked,
+
+            ActorSno._pt_mystic_identifyshortcut or
+            ActorSno._pt_mystic_enhanceshortcut => player.MysticUnlocked,
+
+            _ => true,
+        };
+
         protected override bool OnReveal(Player player)
         {
             if (World.Game.CurrentAct != 3000)
             {
                 switch (SNO)
                 {
-                    case ActorSno._pt_blacksmith_repairshortcut:
-                    case ActorSno._pt_blacksmith_forgeweaponshortcut:
-                    case ActorSno._pt_blacksmith_forgearmorshortcut:
-                        if (!player.HasBlacksmith)
-                            return false;
-                        break;
                     case ActorSno._pt_jeweler_combineshortcut:
                     case ActorSno._pt_jeweler_addsocketshortcut:
                     case ActorSno._pt_jeweler_removegemshortcut:

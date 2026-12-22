@@ -3376,6 +3376,17 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return trainHelper.IdleAnimationTag;
     }
 
+    // The client dresses a station's actors when it creates them, so new crafting data needs them sent again.
+    public void RedressArtisanStations()
+    {
+        LoadCrafterData();
+        foreach (var actor in World.Actors.Values.Where(a => a is ArtisanShortcut or ArtisanWorkshop && a.IsRevealedToPlayer(this)).ToArray())
+        {
+            actor.Unreveal(this);
+            actor.Reveal(this);
+        }
+    }
+
     public void UpdateArtisanWorkshops()
     {
         foreach (var workshop in World.Actors.Values.OfType<ArtisanWorkshop>())
@@ -4831,7 +4842,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             .Build();
         _learnedTransmogs = UnserializeBytes(_mysticData.LearnedRecipes);
 
-        if (BlacksmithUnlocked || InGameClient.Game.CurrentAct == 3000)
+        // The client dresses the smithy from this data: without it New Tristram shows retail's packed-up station.
+        if (HasBlacksmith)
             InGameClient.SendMessage(new GenericBlobMessage(Opcodes.CraftingDataBlacksmithInitialMessage)
             { Data = blacksmith.ToByteArray() });
 

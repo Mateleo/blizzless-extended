@@ -27,6 +27,14 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+### Act I story
+
+- **The blacksmith's corner of New Tristram:** before Haedrig sets up shop, his anvil, cart, crates and covered wagon stand there packed, instead of leaving only their shadows, and even if your account already unlocked the Blacksmith. They open when he arrives (#305).
+
+---
+
 # Patch 2.2.0
 
 *December 22, 2026*

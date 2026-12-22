@@ -581,8 +581,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             {
                                 plr.BlacksmithUnlocked = true;
                                 plr.GrantAchievement(74987243307766);
-                                plr.LoadCrafterData();
                             }
+                            plr.RedressArtisanStations();
                         }
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_newtristram_gate_town_nw, true);
                 }

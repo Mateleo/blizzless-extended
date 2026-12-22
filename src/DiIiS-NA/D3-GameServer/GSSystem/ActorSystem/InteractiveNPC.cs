@@ -52,6 +52,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		protected virtual bool? AlwaysInteractive => null;
 
+		protected virtual bool CanInteract(Player player) => true;
+
 		protected virtual int ConversationIconFor(Player player, int icon) => icon;
 
 		public InteractiveNPC(MapSystem.World world, ActorSno sno, TagMap tags)
@@ -222,7 +224,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				var icon = locked ? Icons.None : ConversationIconFor(player, IconOfConversations(player));
 				if (Attributes[GameAttributes.Conversation_Icon, slot] != icon)
 					Attributes[GameAttributes.Conversation_Icon, slot] = icon;
-				var interactive = !locked && (AlwaysInteractive ?? (icon != Icons.None || Conversations.Count > 0 || AmbientGossips.Count > 0 ||
+				var interactive = !locked && CanInteract(player) && (AlwaysInteractive ?? (icon != Icons.None || Conversations.Count > 0 || AmbientGossips.Count > 0 ||
 					IsQuestTarget || Interactions.Any(i => player == null || i.IsOffered(player))));
 				if (Attributes[GameAttributes.NPC_Has_Interact_Options, slot] != interactive)
 					Attributes[GameAttributes.NPC_Has_Interact_Options, slot] = interactive;
