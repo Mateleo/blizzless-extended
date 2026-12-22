@@ -45,6 +45,14 @@ internal static class ConversationEligibilityChecks
             Expect(true, 221184, new(ConversationTypes.TalkMenuGossip, 0, 87700, 160629, 42, 0), step42, "160629 at 87700#42");
         });
 
+        check("A marker's standing story talk ignores the quest its row was captured in (#306)", () =>
+        {
+            var cain = State(act: 0, quest: 72095, step: -1, previous: 87700);
+            var cart = new ConversationListEntry(ConversationTypes.QuestStandard, 0, 87700, 108672, 46, 0);
+            Expect(false, 108677, cart, cain, "Move the Cart without a standing marker");
+            Expect(true, 108677, cart, cain with { IsStandingTalk = true }, "Move the Cart while the cart blocks the road");
+        });
+
         check("M3 gated Act I lines unlock at 87700 step 46+ and stay out of Adventure Mode", () =>
         {
             var step46 = State(act: 0, quest: 87700, step: 46);

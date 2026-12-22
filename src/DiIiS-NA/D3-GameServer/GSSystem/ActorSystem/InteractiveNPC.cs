@@ -102,6 +102,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private static bool IsTrigger(QuestSystem.QuestRegistry quests, int sno, QuestStepObjectiveType type) =>
 			quests != null && quests.QuestTriggers.TryGetValue(sno, out var trigger) && trigger.TriggerType == type;
 
+		// A marker's own list with nothing but one story talk (Mayor Holus before his cart) lasts as long as the marker's
+		// QuestRange; the row's quest is only the one it was captured in (#306).
+		private bool IsStandingTalk(ConversationListEntry entry) =>
+			_questRange != null && ConversationList.ConversationListEntries.Count == 1 &&
+			ConversationMetadata.Get(entry.SNOConversation)?.ConversationType == ConversationTypes.QuestStandard &&
+			World.Game.QuestManager.IsInQuestRange(_questRange);
+
 		private bool IsEligible(ConversationListEntry entry)
 		{
 			var game = World.Game;
@@ -116,7 +123,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				rangeSno => DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(rangeSno, out var range) &&
 					game.QuestManager.IsInQuestRange(range.Data as QuestRange),
 				IsQuestTrigger,
-				game.QuestManager.IsRecentQuestConversation);
+				game.QuestManager.IsRecentQuestConversation,
+				IsStandingTalk(entry));
 			return ConversationEligibility.IsEligible(ConversationListSno, entry, state);
 		}
 
@@ -339,6 +347,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Talk(player, important);
 					return;
 				}
+			}
+
+			// A story talk the hero hasn't heard plays on the click itself; its menu row is for hearing it again (#306).
+			var unheard = interactions.Count > 0 ? null : Topics.FirstOrDefault(c =>
+				c.Conversation.ConversationType == ConversationTypes.QuestStandard && !c.IsReadBy(player));
+			if (unheard != null)
+			{
+				Talk(player, unheard);
+				return;
 			}
 
 			var topics = Topics.Take(MaxMenuEntries - interactions.Count).ToList();
