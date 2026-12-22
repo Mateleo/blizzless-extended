@@ -6152,7 +6152,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (Toon.Class == ToonClass.Barbarian)
         {
-            if (Attributes[GameAttributes.Resource_Cur, 2] < Attributes[GameAttributes.Resource_Max_Total, 2])
+            if (Attributes[GameAttributes.Resource_Cur, (int)GameBalance.HeroTable.Resource.Fury] < Attributes[GameAttributes.Resource_Max_Total, (int)GameBalance.HeroTable.Resource.Fury])
                 _fullFuryFirstTick = InGameClient.Game.TickCounter;
 
             if (InGameClient.Game.TickCounter - _fullFuryFirstTick >= 18000)

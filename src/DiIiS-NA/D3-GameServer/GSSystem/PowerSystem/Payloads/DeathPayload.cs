@@ -31,6 +31,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using static DiIiS_NA.Core.MPQ.FileFormats.Monster.MonsterType;
+using Resource = DiIiS_NA.Core.MPQ.FileFormats.GameBalance.HeroTable.Resource;
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 {
 	public class DeathPayload : Payload
@@ -88,7 +89,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (playerTarget.SkillSet.HasPassive(156484) && playerTarget.World.BuffManager.GetFirstBuff<NearDeathExperienceCooldownBuff>(playerTarget) == null)
 				{
 					playerTarget.Attributes[GameAttributes.Hitpoints_Cur] = playerTarget.Attributes[GameAttributes.Hitpoints_Max_Total] * 0.35f;
-					playerTarget.Attributes[GameAttributes.Resource_Cur, 3] = playerTarget.Attributes[GameAttributes.Resource_Max_Total, 3] * 0.35f;
+					playerTarget.Attributes[GameAttributes.Resource_Cur, (int)Resource.Spirit] = playerTarget.Attributes[GameAttributes.Resource_Max_Total, (int)Resource.Spirit] * 0.35f;
 					playerTarget.Attributes.BroadcastChangedIfRevealed();
 					playerTarget.World.BuffManager.AddBuff(playerTarget, playerTarget, new NearDeathExperienceCooldownBuff());
 					return;
@@ -458,8 +459,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 					if (rangedPlayer.Toon.Class == ToonClass.Monk)
 					{
-						if (rangedPlayer.Attributes[GameAttributes.Resource_Cur, 3] <
-						    rangedPlayer.Attributes[GameAttributes.Resource_Max_Total, 3])
+						if (rangedPlayer.Attributes[GameAttributes.Resource_Cur, (int)Resource.Spirit] <
+						    rangedPlayer.Attributes[GameAttributes.Resource_Max_Total, (int)Resource.Spirit])
 							rangedPlayer.AddAchievementCounter(74987243307550, 1);
 					}
 
@@ -505,7 +506,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				    20f + rangedPlayer.Attributes[GameAttributes.Gold_PickUp_Radius])
 				{
 					rangedPlayer.AddHP(rangedPlayer.Attributes[GameAttributes.Hitpoints_Max_Total] / 100f);
-					rangedPlayer.GeneratePrimaryResource(rangedPlayer.Attributes[GameAttributes.Resource_Max_Total, 0] / 100f);
+					rangedPlayer.GeneratePrimaryResource(rangedPlayer.Attributes[GameAttributes.Resource_Max_Total, (int)Resource.Mana] / 100f);
 					foreach (var cdBuff in rangedPlayer.World.BuffManager.GetBuffs<CooldownBuff>(rangedPlayer))
 						cdBuff.Reduce(60);
 				}

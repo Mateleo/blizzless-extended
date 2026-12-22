@@ -2,6 +2,7 @@
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.LoginServer.Battle;
+using Resource = DiIiS_NA.Core.MPQ.FileFormats.GameBalance.HeroTable.Resource;
 
 namespace DiIiS_NA.GameServer.CommandManager;
 
@@ -24,7 +25,7 @@ public class ResourcefulCommand : CommandGroup
 
         player.Attributes.FixedMap.Add(FixedAttribute.Resourceful, (attributes) =>
         {
-            attributes[GameAttributes.Resource_Cur, 1] = 100;
+            attributes[GameAttributes.Resource_Cur, (int)Resource.Arcanum] = 100;
         });
 
         player.Attributes.BroadcastChangedIfRevealed();

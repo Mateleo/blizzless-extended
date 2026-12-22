@@ -100,8 +100,11 @@ For campaign changes, run the campaign regression checks documented in [docs/cam
 4. Run the offline test suite and relevant game-data checks before opening the PR, and note in the PR description what you verified.
 5. Update `CHANGELOG.md` (and `docs/` files such as `docs/client-message-coverage.md` or `docs/bgs-coverage.md` when protocol coverage changes).
    Write patch notes for players, in plain words: what they will notice in the game, not how the code changed. Leave out class names, ids and internals, and link the issue or PR for details. Keep developer-only changes to a short section at the end.
-6. Never commit Diablo III game files, CASC extracts, personal captures/screenshots, certificates, or credentials.
+6. Add before/after screenshots or a short clip, strongly preferred for anything a player can see. Drag them into the PR description rather than committing them.
+7. Never commit Diablo III game files, CASC extracts, certificates, or credentials.
+
+The `pr-policy` check reads the description and the file list within seconds of opening the PR. For pull requests from forks it fails when `src/` changes without a test, when the description doesn't name the `tools/check.sh` mode you ran, or when it asks operators to run `ALTER TABLE`. Editing the description reruns it. When a change really can't be tested, explain why and a maintainer can add the `policy-exempt` label.
 
 ## License
 
-Contributions are licensed under [AGPL-3.0](LICENSE). Please also read [disclaimer.md](disclaimer.md).
+Contributions are licensed under [AGPL-3.0](LICENSE).

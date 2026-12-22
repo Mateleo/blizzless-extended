@@ -19,6 +19,14 @@ Describe how you reproduced the bug or verified the new behavior (include failin
 - [ ] `tools/tla-check.sh` (required when modifying `tests/FormalProofs/Models/` or `specs/tla/`)
 - [ ] Verified with the real Diablo III 2.8.0 client (required for UI / client-rendered behavior)
 
+## Before / after
+
+<!-- Strongly preferred for anything a player can see: drag screenshots or a short clip here (same place, same actions). -->
+
+| Before (`dev`) | After (this PR) |
+| --- | --- |
+|  |  |
+
 ## Checklist
 
 - [ ] Base branch is `dev`

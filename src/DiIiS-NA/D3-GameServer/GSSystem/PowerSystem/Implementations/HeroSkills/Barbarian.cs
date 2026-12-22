@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DiIiS_NA.Core.Extensions;
+using Resource = DiIiS_NA.Core.MPQ.FileFormats.GameBalance.HeroTable.Resource;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
@@ -1019,7 +1020,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			GeneratePrimaryResource(ScriptFormula(18));
 
-			float _resourcePool = User.Attributes[GameAttributes.Resource_Cur, 2];
+			float _resourcePool = User.Attributes[GameAttributes.Resource_Cur, (int)Resource.Fury];
 
 			var proj = new Projectile(
 				this,
