@@ -759,13 +759,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 110,
 				OnAdvance = new Action(() => {
-					var world = Game.GetWorld(WorldSno.x1_bog_adriaritual);
-
-					Portal Dest = null;
-					foreach (Portal prtl in world.GetActorsBySNO(ActorSno._g_portal_square_blue))
-						if (prtl.Destination.WorldSNO == (int)WorldSno.x1_catacombs_level01) Dest = prtl;
-
-					if (Dest != null)
 					UnlockTeleport(5);
 					ListenTeleport(283567, new AdvanceWithNotify());
 				})
