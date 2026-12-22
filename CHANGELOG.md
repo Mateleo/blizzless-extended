@@ -58,6 +58,7 @@ Act I now plays much closer to the live game, from the attack on New Tristram's 
 ### Combat
 
 - Monsters chasing you spread out instead of piling up on one spot, in every act (#269).
+- Fixed a rare server error when a monster disappears just as a hero teleports.
 
 ### Adventure Mode
 

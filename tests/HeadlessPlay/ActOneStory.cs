@@ -106,7 +106,9 @@ internal static class ActOneStory
         var gate = s.Bot0.Player.World.GetActorBySNO(ActorSno._trout_oldtristram_exit_gate, true) as Door;
         if (!s.WaitUntil(() => gate?.isOpened == true, TimeSpan.FromSeconds(10))) return "The Old Tristram gate did not open";
         Thread.Sleep(200);
-        return LeahOpenedTheGate(s.Bot0, since, gate) ?? LeahSays(s, since, 167034);
+        // Only the first bot is sure to be there: the others may still be on their way, out of earshot.
+        return LeahOpenedTheGate(s.Bot0, since, gate) ??
+            (s.WaitUntil(() => Spoken(s.Bot0, since, 167034) != null, TimeSpan.FromSeconds(10)) ? null : "Leah does not say 167034");
     }
 
     static string LeahOpenedTheGate(Bot bot, TimeSpan since, Door gate)

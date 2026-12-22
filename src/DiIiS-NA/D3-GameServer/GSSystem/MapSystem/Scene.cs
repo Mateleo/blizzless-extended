@@ -40,7 +40,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		/// Markers the Darkening of Tristram event adds to scenes it shares with other worlds (marker sets labelled
 		/// "p43_..."): its portals, start points and lava pools belong to its own worlds only (#245).
 		/// </summary>
-		private static readonly Dictionary<int, List<Marker>> EventMarkers = new();
+		public static readonly Dictionary<int, List<Marker>> EventMarkers = new();
 		private const string EventLabel = "p43_", EventWorlds = "p43_ad_";
 
 		public SNOHandle SceneSNO { get; private set; }

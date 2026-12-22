@@ -83,7 +83,7 @@ internal static class ScriptDoorChecks
 
     static (Door Door, GameMessage Mark) Spawn(Session s, ActorSno sno, bool operated)
     {
-        var marker = Scene.PreCachedMarkers.Values.SelectMany(m => m).FirstOrDefault(m =>
+        var marker = Scene.PreCachedMarkers.Values.Concat(Scene.EventMarkers.Values).SelectMany(m => m).FirstOrDefault(m =>
             m.Type == MarkerType.Actor && m.SNOHandle.Id == (int)sno &&
             (m.TagMap.ContainsKey(MarkerKeys.StartsOperated) && m.TagMap[MarkerKeys.StartsOperated] == 1) == operated);
         if (marker == null) return (null, null);
