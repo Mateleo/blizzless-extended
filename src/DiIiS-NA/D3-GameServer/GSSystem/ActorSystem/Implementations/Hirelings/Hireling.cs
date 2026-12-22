@@ -15,6 +15,7 @@ using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Hireling;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using Resource = DiIiS_NA.Core.MPQ.FileFormats.GameBalance.HeroTable.Resource;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 {
@@ -102,7 +103,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			Attributes[GameAttributes.Level_Cap] = 70;
 			Attributes[GameAttributes.Movement_Scalar] = 1;
 			Attributes[GameAttributes.Resource_Max, 0] = 1.0f;
-			Attributes[GameAttributes.Resource_Cur, 0] = 1.0f;
+			Attributes[GameAttributes.Resource_Cur, (int)Resource.Mana] = 1.0f;
 			Attributes[GameAttributes.Resource_Type_Primary] = 0;
 			Attributes[GameAttributes.Running_Rate] = 0.3598633f;
 			Attributes[GameAttributes.Sprinting_Rate] = 0.3598633f;

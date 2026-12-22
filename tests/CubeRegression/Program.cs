@@ -151,6 +151,8 @@ if (args.Contains("--assets"))
 }
 else if (databaseConfig != null)
     Check("isolated database migration and slot persistence", () => DatabaseChecks.Run(databaseConfig, cube, null));
+if (databaseConfig != null)
+    Check("isolated database upgrade keeps existing players loadable", () => SchemaUpgradeChecks.Run(databaseConfig));
 if (selected == 0) Console.Error.WriteLine($"No Cube checks matched --only={filter}");
 Environment.ExitCode = selected > 0 && failures == 0 ? 0 : 1;
 

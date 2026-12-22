@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DiIiS_NA.Core.Extensions;
+using Resource = DiIiS_NA.Core.MPQ.FileFormats.GameBalance.HeroTable.Resource;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
@@ -1126,7 +1127,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				User.Attributes[GameAttributes.Movement_Scalar_Uncapped_Bonus] += 0.2f;
 				if (Rune_D > 0)
 				{
-					regenBonus = ScriptFormula(9) * User.Attributes[GameAttributes.Resource_Max_Total, 0];
+					regenBonus = ScriptFormula(9) * User.Attributes[GameAttributes.Resource_Max_Total, (int)Resource.Mana];
 					User.Attributes[GameAttributes.Resource_Regen_Percent_Per_Second, 0] += regenBonus;
 				}
 				if (Rune_E > 0)

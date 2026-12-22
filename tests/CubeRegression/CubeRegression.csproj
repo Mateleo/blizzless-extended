@@ -10,4 +10,7 @@
       <HintPath>../../src/DiIiS-NA/libs/Google.ProtocolBuffers.dll</HintPath>
     </Reference>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../db/initdb/dump.sql" Link="dump.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -972,64 +972,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     break;
             }
 
-            var Moneys = D3.Items.CurrencySavedData.CreateBuilder();
-            var GoldData = D3.Items.CurrencyData.CreateBuilder().SetId(0)
-                .SetCount((long)player.Inventory.GetGoldAmount()).Build();
-            var BloodShardData =
-                D3.Items.CurrencyData.CreateBuilder().SetId(1).SetCount(playerAcc.BloodShards).Build();
-            var PlatinumData =
-                D3.Items.CurrencyData.CreateBuilder().SetId(2).SetCount(playerAcc.Platinum).Build();
-
-            var Craft1Data =
-                D3.Items.CurrencyData.CreateBuilder().SetId(3).SetCount(playerAcc.CraftItem1)
-                    .Build();
-            var Craft2Data =
-                D3.Items.CurrencyData.CreateBuilder().SetId(4).SetCount(playerAcc.CraftItem2).Build();
-            var Craft3Data =
-                D3.Items.CurrencyData.CreateBuilder().SetId(5).SetCount(playerAcc.CraftItem3)
-                    .Build();
-            var Craft4Data =
-                D3.Items.CurrencyData.CreateBuilder().SetId(6).SetCount(playerAcc.CraftItem4)
-                    .Build();
-            var Craft5Data =
-                D3.Items.CurrencyData.CreateBuilder().SetId(7).SetCount(playerAcc.CraftItem5)
-                    .Build();
-
-            var Horadric1Data = D3.Items.CurrencyData.CreateBuilder().SetId(8)
-                .SetCount(playerAcc.HoradricA1Res).Build();
-            var Horadric2Data = D3.Items.CurrencyData.CreateBuilder().SetId(9)
-                .SetCount(playerAcc.HoradricA2Res).Build();
-            var Horadric3Data = D3.Items.CurrencyData.CreateBuilder().SetId(10)
-                .SetCount(playerAcc.HoradricA3Res).Build();
-            var Horadric4Data = D3.Items.CurrencyData.CreateBuilder().SetId(11)
-                .SetCount(playerAcc.HoradricA4Res).Build();
-            var Horadric5Data = D3.Items.CurrencyData.CreateBuilder().SetId(12)
-                .SetCount(playerAcc.HoradricA5Res).Build();
-
-            var Craft8Data = D3.Items.CurrencyData.CreateBuilder().SetId(13)
-                .SetCount(playerAcc.HeartofFright).Build();
-            var Craft9Data = D3.Items.CurrencyData.CreateBuilder().SetId(14)
-                .SetCount(playerAcc.VialofPutridness).Build();
-            var Craft10Data = D3.Items.CurrencyData.CreateBuilder().SetId(15)
-                .SetCount(playerAcc.IdolofTerror).Build();
-            var Craft11Data =
-                D3.Items.CurrencyData.CreateBuilder().SetId(16).SetCount(playerAcc.LeorikKey).Build();
-
-            var Craft7Data = D3.Items.CurrencyData.CreateBuilder().SetId(20)
-                .SetCount(playerAcc.BigPortalKey).Build();
-
-            D3.Items.CurrencyData[] consumables =
-            {
-                GoldData, BloodShardData, PlatinumData, Craft1Data, Craft2Data, Craft3Data, Craft4Data, Craft5Data,
-                Craft7Data, Horadric1Data, Horadric2Data, Horadric3Data, Horadric4Data, Horadric5Data, Craft8Data,
-                Craft9Data, Craft10Data, Craft11Data
-            };
-
-            foreach (var consumable in consumables) Moneys.AddCurrency(consumable);
-
-            player.InGameClient.SendMessage(
-                new MessageSystem.Message.Definitions.Base.GenericBlobMessage(Opcodes.CurrencyDataFull)
-                { Data = Moneys.Build().ToByteArray() });
+            player.Inventory.UpdateCurrencies();
         }
 
         public virtual void OnRequestUse(Player player, Item target, int actionId, WorldPlace worldPlace)
