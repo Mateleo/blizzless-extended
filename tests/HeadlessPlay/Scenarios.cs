@@ -101,6 +101,7 @@ public static class Scenarios
         ["advwaypoints"] = AdventureWaypointChecks.Run,
         ["bountyach"] = BountyAchievementChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,
+        ["belialportal"] = BossPortalChecks.Belial,
         ["vendor"] = VendorChecks.Run,
         ["partyvotes"] = PartyVoteChecks.Run,
         ["setdungeonmaps"] = SetDungeonChecks.Maps,
