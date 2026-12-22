@@ -1,14 +1,21 @@
 ﻿using DiIiS_NA.Core.Helpers.Math;
 using DiIiS_NA.Core.Logging;
+using DiIiS_NA.Core.MPQ;
+using DiIiS_NA.Core.MPQ.FileFormats;
+using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
+using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.LoginServer.Toons;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 {
+	public readonly record struct SkillUnlockEntry(int Power, int Group, int ReqLevel);
+
 	public class SkillSet
 	{
 		public ToonClass ToonClass { get; }
@@ -83,18 +90,117 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 		{
 			Logger.MethodTrace(string.Format("Update index {0} skill {1} rune {2}", hotBarIndex, SNOSkill, SNORune));
 			if (hotBarIndex is < 0 or > 5 || Player.World.Game.PvP) return;
-			Player.UpdateSavedSkills(row =>
+			Player.UpdateSavedSkills(row => SetSavedSkill(row, hotBarIndex, SNOSkill, SNORune));
+		}
+
+		private static void SetSavedSkill(DBActiveSkills row, int hotBarIndex, int snoSkill, int snoRune)
+		{
+			switch (hotBarIndex)
 			{
-				switch (hotBarIndex)
+				case 0: row.Skill0 = snoSkill; row.Rune0 = snoRune; break;
+				case 1: row.Skill1 = snoSkill; row.Rune1 = snoRune; break;
+				case 2: row.Skill2 = snoSkill; row.Rune2 = snoRune; break;
+				case 3: row.Skill3 = snoSkill; row.Rune3 = snoRune; break;
+				case 4: row.Skill4 = snoSkill; row.Rune4 = snoRune; break;
+				case 5: row.Skill5 = snoSkill; row.Rune5 = snoRune; break;
+			}
+		}
+
+		public static Dictionary<int, int> GroupSlots(IReadOnlyList<SkillUnlockEntry> kit, int slotCount = 6)
+		{
+			var slots = new Dictionary<int, int>();
+			if (kit == null || kit.Count == 0 || slotCount <= 0) return slots;
+
+			var firstUnlock = new Dictionary<int, (int Level, int Order)>();
+			for (var i = 0; i < kit.Count; i++)
+			{
+				var entry = kit[i];
+				if (entry.Power <= 0 || entry.ReqLevel <= 0) continue;
+				if (!firstUnlock.TryGetValue(entry.Group, out var cur) || entry.ReqLevel < cur.Level)
+					firstUnlock[entry.Group] = (entry.ReqLevel, cur.Level == 0 ? i : cur.Order);
+			}
+
+			var slot = 0;
+			foreach (var group in firstUnlock.OrderBy(kv => kv.Value.Level).ThenBy(kv => kv.Value.Order))
+			{
+				if (slot >= slotCount) break;
+				slots[group.Key] = slot++;
+			}
+
+			return slots;
+		}
+
+		public static List<(int Slot, int Power)> SelectUnlockedAssignments(
+			IReadOnlyList<SkillUnlockEntry> kit, int previousLevel, int newLevel, ReadOnlySpan<int> currentSlots)
+		{
+			var assigned = new List<(int Slot, int Power)>();
+			if (kit == null || kit.Count == 0 || newLevel <= previousLevel || currentSlots.Length == 0)
+				return assigned;
+
+			var slotOfGroup = GroupSlots(kit, currentSlots.Length);
+			if (slotOfGroup.Count == 0) return assigned;
+
+			var slots = currentSlots.ToArray();
+			for (var level = previousLevel + 1; level <= newLevel; level++)
+			{
+				for (var i = 0; i < kit.Count; i++)
 				{
-					case 0: row.Skill0 = SNOSkill; row.Rune0 = SNORune; break;
-					case 1: row.Skill1 = SNOSkill; row.Rune1 = SNORune; break;
-					case 2: row.Skill2 = SNOSkill; row.Rune2 = SNORune; break;
-					case 3: row.Skill3 = SNOSkill; row.Rune3 = SNORune; break;
-					case 4: row.Skill4 = SNOSkill; row.Rune4 = SNORune; break;
-					case 5: row.Skill5 = SNOSkill; row.Rune5 = SNORune; break;
+					var entry = kit[i];
+					if (entry.ReqLevel != level || entry.Power <= 0) continue;
+					if (!slotOfGroup.TryGetValue(entry.Group, out var slot)) continue;
+					if (slots[slot] != -1 || Array.IndexOf(slots, entry.Power) >= 0) continue;
+
+					slots[slot] = entry.Power;
+					assigned.Add((slot, entry.Power));
 				}
-			});
+			}
+
+			return assigned;
+		}
+
+		public bool AutoAssignUnlockedSkills(int previousLevel, int newLevel)
+		{
+			if (newLevel <= previousLevel || Player?.Toon?.HeroTable == null) return false;
+			var assets = MPQStorage.Data?.Assets;
+			if (assets == null ||
+				!assets.TryGetValue(SNOGroup.SkillKit, out var kits) ||
+				!kits.TryGetValue(Player.Toon.HeroTable.SNOSKillKit0, out var asset) ||
+				asset.Data is not SkillKit kit)
+				return false;
+
+			var entries = new SkillUnlockEntry[kit.ActiveSkillEntries.Count];
+			for (var i = 0; i < kit.ActiveSkillEntries.Count; i++)
+			{
+				var e = kit.ActiveSkillEntries[i];
+				entries[i] = new SkillUnlockEntry(e.SNOPower, e.SkillGroup, e.ReqLevel);
+			}
+
+			Span<int> current = stackalloc int[ActiveSkills.Length];
+			for (var i = 0; i < ActiveSkills.Length; i++)
+				current[i] = ActiveSkills[i].snoSkill;
+
+			var assignments = SelectUnlockedAssignments(entries, previousLevel, newLevel, current);
+			if (assignments.Count == 0) return false;
+
+			foreach (var (slot, power) in assignments)
+			{
+				ActiveSkills[slot].snoSkill = power;
+				ActiveSkills[slot].snoRune = -1;
+				HotBarSkills[slot].SNOSkill = power;
+				HotBarSkills[slot].ItemAnn = -1;
+				HotBarSkills[slot].RuneType = -1;
+			}
+
+			if (!Player.World.Game.PvP)
+			{
+				Player.UpdateSavedSkills(row =>
+				{
+					foreach (var (slot, power) in assignments)
+						SetSavedSkill(row, slot, power, -1);
+				});
+			}
+
+			return true;
 		}
 
 		public void SwitchUpdateSkills(int SkillIndex, int SNOSkill, int SNORune, Toon toon)

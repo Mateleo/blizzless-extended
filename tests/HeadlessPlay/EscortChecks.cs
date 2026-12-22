@@ -95,6 +95,53 @@ internal static class EscortChecks
                     !actors.Any(a => a.GetProperty("id").GetUInt32() == source.GlobalID && a.GetProperty("known").GetBoolean()),
                     $"{act}/{b.Name}: pilot snapshot agrees with the client");
             }
+            var tpMarks = s.Bots.ToDictionary(b => b, b => b.Client.MarkInbox());
+            lock (s.Game.UpdateLock) owner.Teleport(new Vector3D(owner.Position));
+            foreach (var b in s.Bots)
+                ok &= Scenarios.Expect(s.WaitUntil(() => escort.TryGetDynamicID(b.Player, out var pet) &&
+                    b.Client.MessagesAfter(tpMarks[b]).OfType<PetMessage>().Any(m => m.PetId == pet && m.Type == 27),
+                    TimeSpan.FromSeconds(4)) &&
+                    !b.Client.MessagesAfter(tpMarks[b]).OfType<PetMessage>().Any(m => m.Type == 24),
+                    $"{act}/{b.Name}: teleport keeps {source.SNO} portrait without re-announcing");
+
+            if (act == 0)
+            {
+                var inn = s.Game.GetWorld(WorldSno.trout_tristram_inn);
+                var innPos = inn.StartingPoints.First().Position;
+                var returnPos = new Vector3D(owner.Position);
+                var cwMarks = s.Bots.ToDictionary(b => b, b => b.Client.MarkInbox());
+                lock (s.Game.UpdateLock)
+                    foreach (var b in s.Bots)
+                        b.Player.ChangeWorld(inn, new Vector3D(innPos));
+                foreach (var b in s.Bots)
+                    ok &= Scenarios.Expect(s.WaitUntil(() => escort.World == inn &&
+                        escort.TryGetDynamicID(b.Player, out var pet) &&
+                        b.Client.MessagesAfter(cwMarks[b]).OfType<PetMessage>().Any(m => m.PetId == pet && m.Type == 27),
+                        TimeSpan.FromSeconds(5)) &&
+                        !b.Client.MessagesAfter(cwMarks[b]).OfType<PetMessage>().Any(m => m.Type == 24),
+                        $"{act}/{b.Name}: world change keeps {source.SNO} portrait without re-announcing");
+
+                var backMarks = s.Bots.ToDictionary(b => b, b => b.Client.MarkInbox());
+                lock (s.Game.UpdateLock)
+                    foreach (var b in s.Bots)
+                        b.Player.ChangeWorld(world, new Vector3D(returnPos));
+                foreach (var b in s.Bots)
+                    ok &= Scenarios.Expect(s.WaitUntil(() => escort.World == world &&
+                        escort.TryGetDynamicID(b.Player, out var pet) &&
+                        b.Client.MessagesAfter(backMarks[b]).OfType<PetMessage>().Any(m => m.PetId == pet && m.Type == 27),
+                        TimeSpan.FromSeconds(5)) &&
+                        !b.Client.MessagesAfter(backMarks[b]).OfType<PetMessage>().Any(m => m.Type == 24),
+                        $"{act}/{b.Name}: return world change keeps {source.SNO} portrait without re-announcing");
+            }
+
+            var uniqueMarks = s.Bots.ToDictionary(b => b, b => b.Client.MarkInbox());
+            lock (s.Game.UpdateLock) s.Game.QuestProgress.AddUniqueFollower(world, source.SNO);
+            ok &= Scenarios.Expect(world.GetActorsBySNO(source.SNO).OfType<Minion>()
+                .Count(m => m.QuestFollower && m.Master == owner) == 1 &&
+                escort.World == world &&
+                s.Bots.All(b => !b.Client.MessagesAfter(uniqueMarks[b]).OfType<PetMessage>().Any(m => m.Type == 24)),
+                $"{act}: AddUniqueFollower keeps existing {source.SNO} without re-announcing");
+
             var ids = s.Bots.ToDictionary(b => b, b => escort.TryGetDynamicID(b.Player, out var id) ? id : 0);
             var start = new Vector3D(owner.Position.X + 55, owner.Position.Y, owner.Position.Z);
             var catchUp = s.Bots.ToDictionary(b => b, b => b.Client.MarkInbox());
@@ -127,11 +174,12 @@ internal static class EscortChecks
                     MovementHelpers.GetDistance(previous, owner.Position) < 15,
                     $"{act}/{b.Name}: catch-up packets reach owner in short legs (longest {longest:0.0})");
             }
+            var destroyMarks = s.Bots.ToDictionary(b => b, b => b.Client.MarkInbox());
             lock (s.Game.UpdateLock) owner.DestroyFollower(source.SNO);
             foreach (var b in s.Bots)
                 ok &= Scenarios.Expect(s.WaitUntil(() => ids[b] != 0 &&
-                    b.Client.MessagesAfter(before[b].mark).OfType<PetDetachMessage>().Any(m => m.PetId == ids[b]) &&
-                    b.Client.MessagesAfter(before[b].mark).OfType<ACDDestroyActorMessage>().Any(m => m.ActorId == ids[b]),
+                    b.Client.MessagesAfter(destroyMarks[b]).OfType<PetDetachMessage>().Any(m => m.PetId == ids[b]) &&
+                    b.Client.MessagesAfter(destroyMarks[b]).OfType<ACDDestroyActorMessage>().Any(m => m.ActorId == ids[b]),
                     TimeSpan.FromSeconds(3)), $"{act}/{b.Name}: detached and removed {source.SNO}");
         }
         return ok;

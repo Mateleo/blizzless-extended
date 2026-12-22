@@ -57,6 +57,10 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
 | `act1cain` | 2 (then 1 for resumes) | Rescue Cain story checks (#220): Leah opens the Old Ruins gate, follows into Adria's cellar and fights Daltyn and the Risen before walking to the book; Leoric's Passage collapse, visible Leoric, single Cain, bookshelf exit, Garden Cain walk to the waypoint, and one Leah and one Cain in New Tristram; skipping or leaving the ledge scene ends it cleanly, and quest resumes restore Leah, Daltyn and town NPCs |
 | `act1conv` | 2 | What the people of New Tristram say (#216): each NPC has its own marker's conversations; they call out once to each hero who comes near; a click plays a line or opens a menu that holds only titled topics, new or heard for that hero; quest and other icons per hero; no campaign conversations in Adventure Mode |
+| `jointemplar` | 1 and 2 | Reign of the Black King (#286): killing Jondar completes step 42 and opens Join the Templar (56) before conversation 104676 plays; the exit bone wall stands until 104676 ends, which advances to 44, breaks the wall, removes the quest follower, unlocks waypoint 3 and the Templar (solo swap / party no-swap), and saves resumed at 72061/56 or 72061/44 complete cleanly |
+| `wortham` | 1 | The Doom in Wortham (#292): step 16 counts only its 3 spawned Dark Berserkers on objective index 1 (0/3 → 3/3) while ignoring ambient `_townattack_berserker` kills; step 63 shows *Talk to the Priest* without auto-starting conversation 120372, the Priest offers 120372 with a quest icon, talking through it advances to step 65 and clears the offer, and saves resumed at 73236/63 or 73236/16 restore the offer and spawns |
+| `angel` | 1 | The Imprisoned Angel (#294): step 17 spawns 6 distinct `_ghost_jail_prisoner` actors with minimap quest markers, frees each once from 1/6 to 6/6 while clearing its marker and ignoring re-clicks or untracked prisoners, advances to *Kill the Warden* (19) only on the 6th, works when resumed at 72801/17, and spawns no stray prisoners when resumed at 72801/19 |
+| `spiderqueen` | 1 | Trailing the Coven (#293): entering Caverns of Araneae sends `QuestCounterMessage` (checked) for step 8 before advancing to 17; entering the Chamber of Queen Araneae opens Talk to the woman trapped in the web (31) with Queen Araneae hidden and inactive (no boss bar); approaching `_a2dun_spider_queen_web_door` plays conversation 191494 (`WebGuyIntro`) and its end advances to 19, waking a single Queen Araneae in the arena whose death advances to 21 and enables the Pool of Venom; saves resumed at 72546/31 and 72546/19 complete cleanly |
 | `walkpull` | 1 | On the walk from Old Tristram's gate to Adria's cellar, champions cast Vortex at the hero four times; the bot plans its route again after each pull and still arrives (#159) |
 | `inventory` | 1 | A new hero's backpack and equipment are kept, and still known to the client, after a waypoint into another world and back, with the same item IDs and counts (#36) |
 | `affixes` | 1 | Legendaries with a fixed weapon or elemental damage affix roll no further random damage affix (#23) |
@@ -103,6 +107,8 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `campaignreset` | 1 | Battle.net's campaign reset (GameUtilities v2) restarts only the caller's own hero at The Fallen Star in Campaign mode, clears its quest history and keeps its siblings and other accounts' heroes |
 | `hardcore` | 1 | A hardcore hero that dies is saved dead with its time of death, listed among the fallen heroes and kept out of play; a softcore hero's death changes nothing |
 | `act1handoff` | 2 | The end of Rescue Cain in a party: both heroes are handed the next quest (A Shattered Crown) exactly once |
+| `oldruins` | 1 | The Fallen Star's hunt: Wretched Mothers never crowd a scene and stop being quest targets after three kills, a resumed game marks the Wretched Queen, and the hero remarks on Old Tristram |
+| `rumford` | 1 | A game loaded at The Legacy of Cain: Captain Rumford stays at his place in town and offers only his two gossip topics (#299) |
 | `advwaypoints` | 1 | Every Adventure Mode map waypoint of the five acts (TeleportToWaypoint, 477) lands in its world |
 | `portaldest` | 1 | The Old Ruins portal lands in the Stranger's room of ten generated Cathedrals; the Blood Marsh catacomb entrances each have a portal back that lands in the marsh |
 | `questmarkers` | 1 | Map markers follow the quest: the Ancient Waterway entrance in Dahlgur Oasis, then both Flow Control levers inside |
@@ -137,8 +143,8 @@ at `37` or `54` can reach the turn-in without that unlock (#69); they do not rep
 continuous Crown run.
 `--act1-quest 72061 --act1-step 30` tests the New Tristram waypoint trip to the
 Cathedral Garden and checks that each bot decodes step `28`. It continues through the Hall of
-Leoric and the next two Cathedral levels, frees the templar, opens his stash and kills Jondar,
-ending at step `44` (step `56` advances straight to `44`).
+Leoric and the next two Cathedral levels, frees the templar, opens his stash, kills Jondar
+(step `56`), hears his conversation and ends at step `44`.
 Give each run a separate `--log` file outside the live publish directory.
 
 Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
@@ -154,8 +160,11 @@ From the repository root, use a new results directory, an unused game port and
 a dedicated test database. The database is retained after the run.
 
 ```sh
-tests/HeadlessPlay/solo-act1.sh /tmp/solo-01 --publish publish --game ../game --db diiis_solo01 --port 21925
+tests/HeadlessPlay/solo-act1.sh /tmp/solo-01 --game ../game --port 21925
 ```
+
+Without `--publish` it starts its own disposable PostgreSQL 17 container (removed on exit) and writes the
+configuration into the results directory; pass `--publish DIR` (and `--db NAME`) to use an existing setup.
 
 This starts a single assisted hero at The Fallen Star and plays through the Act II
 handoff (80322). Assistance grants invulnerability and boosted damage. The runner

@@ -5,6 +5,8 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Hireling;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
@@ -142,8 +144,210 @@ internal static class ActOneKing
 
     public static string OpenStash(Session s) => Interact(s, ActorSno._templarintro_stash, 42);
 
-    public static string KillJondar(Session s) =>
-        ActOne.Fight(s, 44, null, false, TimeSpan.FromSeconds(90), true, ActorSno._adventurer_d_templarintrounique);
+    const int TemplarDestroysWall = 104676;
+
+    public static string KillJondar(Session s)
+    {
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        var failure = ActOne.Fight(s, 56, null, false, TimeSpan.FromSeconds(90), true, ActorSno._adventurer_d_templarintrounique);
+        return failure ?? ExpectStep(s, marks, 56);
+    }
+
+    public static string JoinTemplar(Session s)
+    {
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        var leader = s.Bot0;
+        if (!s.WaitUntil(() => leader.Client.Inbox.OfType<PlayConvLineMessage>()
+                .Any(m => m.PlayLineParams.SNOConversation == TemplarDestroysWall), TimeSpan.FromSeconds(10)))
+            return $"Conversation {TemplarDestroysWall} did not start during 72061/56";
+        if (!AdvanceConversation(s, leader, TemplarDestroysWall, TimeSpan.FromSeconds(15)))
+            return $"Conversation {TemplarDestroysWall} did not finish";
+        var stepFailure = ExpectStep(s, marks, 44);
+        if (stepFailure != null) return stepFailure;
+        var world = s.Game.GetWorld(WorldSno.a1trdun_level05_templar);
+        if (world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door).Any())
+            return "Bone wall remained after Join the Templar completed";
+        return null;
+    }
+
+    public static bool JoinTemplarScenario(Options o) =>
+        JoinTemplarLive(o) & JoinTemplarResume(o) & JoinTemplarAfterResume(o);
+
+    static bool JoinTemplarLive(Options o)
+    {
+        var toons = HostSetup.EnsureToons(o, 1, $"jtl{Guid.NewGuid():N}");
+        using var s = new Session(o, toons, act: 0, quest: Quest, step: 42, level: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var quest = s.Game.QuestManager.Quests[Quest];
+        var ok = Scenarios.Expect(!quest.Steps[56].Saveable && quest.Steps[44].Saveable,
+            $"72061/56 is not saveable ({quest.Steps[56].Saveable}) and 72061/44 is saveable ({quest.Steps[44].Saveable})");
+
+        var world = s.Game.GetWorld(WorldSno.a1trdun_level05_templar);
+        var jondar = world.GetActorsBySNO(ActorSno._adventurer_d_templarintrounique).OfType<Monster>().FirstOrDefault(m => !m.Dead);
+        if (!Scenarios.Expect(jondar != null, "Jondar exists in a1trdun_level05_templar")) return false;
+        var besideJondar = new Vector3D(jondar.Position.X + 4f, jondar.Position.Y, jondar.Position.Z);
+        if (!EnterTemplarFloor(s, bot, world, besideJondar)) return false;
+
+        lock (s.Game.UpdateLock)
+        {
+            player.Attributes[GameAttributes.Invulnerable] = true;
+            jondar.Attributes[GameAttributes.Hitpoints_Cur] = 1f;
+            jondar.Attributes.BroadcastChangedIfRevealed();
+        }
+        var mark = bot.Client.MarkInbox();
+        var fightDeadline = DateTime.UtcNow.AddSeconds(20);
+        while (!jondar.Dead && DateTime.UtcNow < fightDeadline)
+        {
+            if (MovementHelpers.GetDistance(player.Position, jondar.Position) > 5f)
+                bot.MoveTo(new Vector3D(jondar.Position.X + 3f, jondar.Position.Y, jondar.Position.Z));
+            if (jondar.TryGetDynamicID(player, out _))
+                bot.Use(player.SkillSet.HotBarSkills[0].SNOSkill, jondar);
+            Thread.Sleep(150);
+        }
+        ok &= Scenarios.Expect(jondar.Dead, $"Jondar died (HP {jondar.Attributes[GameAttributes.Hitpoints_Cur]:0}, dist={MovementHelpers.GetDistance(player.Position, jondar.Position):0.0}, loading={player.Attributes[GameAttributes.Loading]}, disabled={player.Attributes[GameAttributes.Disabled]}, skill={player.SkillSet.HotBarSkills[0].SNOSkill})");
+
+        var got56 = s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<QuestUpdateMessage>()
+            .Any(m => m.snoQuest == Quest && m.StepID == 56 && !m.Failed), TimeSpan.FromSeconds(5));
+        var gotLine = s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>()
+            .Any(m => m.PlayLineParams.SNOConversation == TemplarDestroysWall), TimeSpan.FromSeconds(5));
+        ok &= Scenarios.Expect(got56, $"killing Jondar opened 72061/56 (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        ok &= Scenarios.Expect(gotLine, $"conversation {TemplarDestroysWall} started during 72061/56");
+        if (!got56 || !gotLine) return false;
+
+        var msgs = bot.Client.MessagesAfter(mark).ToList();
+        var idx56 = msgs.FindIndex(m => m is QuestUpdateMessage q && q.snoQuest == Quest && q.StepID == 56);
+        var idxConv = msgs.FindIndex(m => m is PlayConvLineMessage c && c.PlayLineParams.SNOConversation == TemplarDestroysWall);
+        var idx44Early = msgs.FindIndex(m => m is QuestUpdateMessage q && q.snoQuest == Quest && q.StepID == 44);
+        ok &= Scenarios.Expect(idx56 >= 0 && idxConv > idx56,
+            $"72061/56 arrived before conversation {TemplarDestroysWall} (idx56={idx56}, idxConv={idxConv})");
+        ok &= Scenarios.Expect(idx44Early < 0 && s.Game.CurrentStep == 56,
+            $"72061/56 stays open while {TemplarDestroysWall} plays (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep}, idx44={idx44Early})");
+        ok &= Scenarios.Expect(world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door).Any(w => w.Position.Z <= -23f),
+            "the exit bone wall stands until conversation 104676 ends");
+        ok &= Scenarios.Expect(player.HaveFollower(ActorSno._templarnpc_imprisoned),
+            "Kormac stays as quest follower while conversation 104676 plays");
+
+        var ended = AdvanceConversation(s, bot, TemplarDestroysWall, TimeSpan.FromSeconds(15));
+        ok &= Scenarios.Expect(ended, $"conversation {TemplarDestroysWall} finished cleanly");
+
+        var got44 = s.WaitUntil(() => s.Game.CurrentQuest == Quest && s.Game.CurrentStep == 44 &&
+            bot.Client.MessagesAfter(mark).OfType<QuestUpdateMessage>()
+                .Any(m => m.snoQuest == Quest && m.StepID == 44 && !m.Failed), TimeSpan.FromSeconds(5));
+        ok &= Scenarios.Expect(got44, $"ending {TemplarDestroysWall} advanced 72061/56 → 44 (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+
+        var after = bot.Client.MessagesAfter(mark).ToList();
+        var spokenLines = after.OfType<PlayConvLineMessage>()
+            .Where(m => m.PlayLineParams.SNOConversation == TemplarDestroysWall)
+            .Select(m => m.PlayLineParams.LineID).Distinct().ToHashSet();
+        ok &= Scenarios.Expect(spokenLines.Contains(1) && spokenLines.Contains(7) && spokenLines.Contains(8) && spokenLines.Contains(9),
+            $"all four lines of {TemplarDestroysWall} played (got [{string.Join(",", spokenLines)}])");
+        ok &= Scenarios.Expect(!world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door).Any(),
+            "bone wall was destroyed when conversation 104676 ended");
+        ok &= Scenarios.Expect(!player.HaveFollower(ActorSno._templarnpc_imprisoned),
+            "Kormac quest follower was removed when 72061/56 ended");
+        ok &= Scenarios.Expect(s.Game.OpenedWaypoints.Contains(3),
+            $"waypoint 3 unlocked (waypoints: {string.Join(",", s.Game.OpenedWaypoints)})");
+        ok &= Scenarios.Expect(player.HirelingTemplarUnlocked, "Templar hireling unlocked");
+        ok &= Scenarios.Expect(after.OfType<HirelingNewUnlocked>().Any(m => m.NewClass == 1),
+            "solo player received HirelingNewUnlocked for Templar");
+        ok &= Scenarios.Expect(after.OfType<HirelingSwapMessage>().Any(m => m.NewClass == 1),
+            "solo player received HirelingSwapMessage for Templar");
+        return ok;
+    }
+
+    static bool JoinTemplarResume(Options o)
+    {
+        var toons = HostSetup.EnsureToons(o, 2, $"jtr{Guid.NewGuid():N}");
+        using var s = new Session(o, toons, act: 0, quest: Quest, step: 56, level: 10);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var ok = Scenarios.Expect(s.Game.CurrentQuest == Quest && s.Game.CurrentStep == 56,
+            $"resumed save opens at 72061/56 (actual {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        ok &= Scenarios.Expect(s.Game.OpenedWaypoints.Contains(3),
+            $"resumed 72061/56 has waypoint 3 unlocked ({string.Join(",", s.Game.OpenedWaypoints)})");
+        ok &= Scenarios.Expect(s.Game.QuestProgress.QuestTriggers.ContainsKey(TemplarDestroysWall),
+            $"resumed 72061/56 listens for conversation {TemplarDestroysWall}");
+
+        var world = s.Game.GetWorld(WorldSno.a1trdun_level05_templar);
+        var mark0 = s.Bot0.Client.MarkInbox();
+        var mark1 = s.Bots[1].Client.MarkInbox();
+        var start = world.StartingPoints.FirstOrDefault()?.Position ?? new Vector3D(120f, 120f, 0f);
+        if (!EnterTemplarFloor(s, s.Bot0, world, start)) return false;
+
+        var restarted = s.WaitUntil(() => s.Bot0.Client.MessagesAfter(mark0).OfType<PlayConvLineMessage>()
+            .Any(m => m.PlayLineParams.SNOConversation == TemplarDestroysWall), TimeSpan.FromSeconds(5));
+        ok &= Scenarios.Expect(restarted, $"entering a1trdun_level05_templar restarts {TemplarDestroysWall} on resumed 72061/56");
+        if (!restarted) return false;
+
+        ok &= Scenarios.Expect(AdvanceConversation(s, s.Bot0, TemplarDestroysWall, TimeSpan.FromSeconds(15)),
+            $"restarted {TemplarDestroysWall} finished on resumed 72061/56");
+        var got44 = s.WaitUntil(() => s.Game.CurrentQuest == Quest && s.Game.CurrentStep == 44 &&
+            s.Bot0.Client.MessagesAfter(mark0).OfType<QuestUpdateMessage>().Any(m => m.snoQuest == Quest && m.StepID == 44) &&
+            s.Bots[1].Client.MessagesAfter(mark1).OfType<QuestUpdateMessage>().Any(m => m.snoQuest == Quest && m.StepID == 44),
+            TimeSpan.FromSeconds(5));
+        ok &= Scenarios.Expect(got44, $"resumed 72061/56 completed to 44 for both party members (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        ok &= Scenarios.Expect(!world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door).Any(),
+            "resumed 72061/56 destroyed the bone wall on completion");
+        ok &= Scenarios.Expect(s.Bots.All(b => b.Player.HirelingTemplarUnlocked),
+            "both party members unlocked Templar");
+        ok &= Scenarios.Expect(s.Bot0.Client.MessagesAfter(mark0).OfType<HirelingNoSwapMessage>().Any(m => m.NewClass == 1) &&
+            s.Bots[1].Client.MessagesAfter(mark1).OfType<HirelingNoSwapMessage>().Any(m => m.NewClass == 1),
+            "party members received HirelingNoSwapMessage for Templar");
+        return ok;
+    }
+
+    static bool JoinTemplarAfterResume(Options o)
+    {
+        var toons = HostSetup.EnsureToons(o, 1, $"jta{Guid.NewGuid():N}");
+        using var s = new Session(o, toons, act: 0, quest: Quest, step: 44, level: 10);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var ok = Scenarios.Expect(s.Game.OpenedWaypoints.Contains(3),
+            $"resumed 72061/44 has waypoint 3 unlocked ({string.Join(",", s.Game.OpenedWaypoints)})");
+        var world = s.Game.GetWorld(WorldSno.a1trdun_level05_templar);
+        var start = world.StartingPoints.FirstOrDefault()?.Position ?? new Vector3D(120f, 120f, 0f);
+        if (!EnterTemplarFloor(s, s.Bot0, world, start)) return false;
+        ok &= Scenarios.Expect(s.WaitUntil(() => !world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door).Any(), TimeSpan.FromSeconds(5)),
+            "resumed 72061/44 destroys the bone wall on entering a1trdun_level05_templar");
+        return ok;
+    }
+
+    static bool EnterTemplarFloor(Session s, Bot bot, World world, Vector3D pos)
+    {
+        var player = bot.Player;
+        lock (s.Game.UpdateLock) player.ChangeWorld(world, new Vector3D(pos.X, pos.Y, pos.Z));
+        if (!Scenarios.Expect(s.WaitUntil(() => player.World == world && !player.BetweenWorlds, TimeSpan.FromSeconds(15)),
+                $"{bot.Name} entered a1trdun_level05_templar"))
+            return false;
+        if (player.Attributes[GameAttributes.Loading]) bot.CompleteLoad();
+        s.WaitUntil(() => !player.Attributes[GameAttributes.Loading], TimeSpan.FromSeconds(5));
+        bot.MoveTo(new Vector3D(player.Position.X + 1f, player.Position.Y, player.Position.Z));
+        return true;
+    }
+
+    static bool AdvanceConversation(Session s, Bot bot, int convSno, TimeSpan timeout)
+    {
+        var advanced = new HashSet<int>();
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (bot.Client.Inbox.OfType<EndConversationMessage>().Any(m => m.SNOConversation == convSno))
+                return true;
+            foreach (var line in bot.Client.Inbox.OfType<PlayConvLineMessage>()
+                .Where(m => m.PlayLineParams.SNOConversation == convSno))
+            {
+                if (advanced.Add(line.PlayLineParams.LineID))
+                    bot.Client.Send(new AdvanceConvMessage
+                    {
+                        Id = (int)Opcodes.AdvanceConvMessage,
+                        SNOConversation = convSno,
+                        PlayLineParamsId = line.PlayLineParams.LineID,
+                    });
+            }
+            Thread.Sleep(50);
+        }
+        return false;
+    }
 
     static string Interact(Session s, ActorSno sno, int nextStep)
     {

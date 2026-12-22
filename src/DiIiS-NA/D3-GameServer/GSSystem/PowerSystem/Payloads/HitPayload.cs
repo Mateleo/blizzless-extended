@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using D3Offline.CombatMeter;
+using Resource = DiIiS_NA.Core.MPQ.FileFormats.GameBalance.HeroTable.Resource;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 {
@@ -282,7 +283,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								break;
 							case ToonClass.Barbarian:
 								if (plr.SkillSet.HasPassive(205187))
-									if (plr.Attributes[GameAttributes.Resource_Max_Total, 2] == plr.Attributes[GameAttributes.Resource_Cur, 2])
+									if (plr.Attributes[GameAttributes.Resource_Max_Total, (int)Resource.Fury] == plr.Attributes[GameAttributes.Resource_Cur, (int)Resource.Fury])
 										TotalDamage *= 1.25f;
 
 								if (plr.SkillSet.HasPassive(205133))

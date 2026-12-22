@@ -24,6 +24,9 @@ case "$mode" in
 esac
 trap 'echo "FAILED at line $LINENO: $BASH_COMMAND. Reproduce with tools/check.sh $mode" >&2' ERR
 
+echo "Checking source guards"
+tools/source-guards.sh
+
 echo "Linting shell and Python harnesses"
 shellcheck -S warning play.sh tools/*.sh tests/HeadlessPlay/*.sh .githooks/*
 python3 -m py_compile tools/campaign-audit/*.py

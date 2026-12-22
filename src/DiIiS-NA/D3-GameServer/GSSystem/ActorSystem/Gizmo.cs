@@ -35,16 +35,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (Attributes[GameAttributes.Disabled] == true) return;
 			Logger.Trace("(OnTargeted) Gizmo has been activated! Id: {0}, Type: {1}", SNO, ActorData.TagMap[ActorKeys.GizmoGroup]);
 
-			if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)SNO))
+			if (World.Game.QuestProgress.QuestTriggers.TryGetValue((int)SNO, out var questTrigger))
 			{
-				var trigger = World.Game.QuestProgress.QuestTriggers[(int)SNO];
-				if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor)
+				if (questTrigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor &&
+					(questTrigger.World is not { } triggerWorld || triggerWorld == World.SNO) &&
+					(questTrigger.TargetIds == null || questTrigger.TargetIds.TryRemove(GlobalID, out _)))
 				{
 					World.Game.QuestProgress.UpdateCounter((int)SNO);
-					if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
+					if (questTrigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
 						try
 						{
-							trigger.QuestEvent.Execute(World);
+							questTrigger.QuestEvent.Execute(World);
 						}
 						catch (Exception e)
 						{

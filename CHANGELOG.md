@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
 - **[Patch 2.1.0](#patch-210)**: Act I plays much closer to the live game: the gate attack, Cain's rescue, Adria's hut, hero and NPC lines, conversation menus and quest markers, plus monsters that no longer pile up.
 - **[Patch 2.0.0](#patch-200)**: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
 - **[Patch 1.8.0](#patch-180)** improves quest follower movement, fixes duplicate Mystic appearances in Westmarch and adds campaign regression checks across all five acts.
@@ -23,6 +24,34 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.2.0
+
+*December 22, 2026*
+
+More of Act I now matches the live game. These fixes come from playing the whole act next to retail footage.
+
+### Act I story
+
+- **The Fallen Star:** the hunt around Old Tristram is closer to the live game's: the yellow ring points to the Wretched Queen, and your hero remarks on Old Tristram when you reach The Old Ruins (#223).
+- **The Legacy of Cain:** when you load the game at this quest, Captain Rumford stays at his place in New Tristram instead of walking off to the gate, and his menu shows *Captain Daltyn* and *Tell Me About Yourself* without the finished rows of The Fallen Star (#299).
+- **Wretched Mothers** no longer come several to a pack: about eight between the barricade and The Old Ruins instead of thirty. Quill Fiends now appear in The Old Ruins (#222).
+- **The Imprisoned Angel:** freeing each of the six prisoners' remains in the Cursed Hold now clears its minimap quest marker as the tracker counts from 1/6 to 6/6, leaves the other jail skeletons intact, and no longer spawns stray prisoners when resuming at *Kill the Warden* (#294).
+- **The Doom in Wortham:** *Kill the Dark Berserkers* now counts only the three berserkers spawned by that step from 0/3 to 3/3 on the tracker, and *Talk to the Priest* now shows up and waits for you to speak with the priest outside the chapel before opening the cellar (#292).
+- **Join the Templar:** defeating Jondar now completes *Find and kill Jondar* and shows *Join the Templar* while Kormac speaks before breaking the bone wall and moving on to *Search for the Royal Crypts* (#286).
+- **Trailing the Coven (Chamber of Queen Araneae):** entering the Caverns of Araneae now checks off *Enter the Caverns of Araneae above Wortham*; entering the chamber shows *Talk to the woman trapped in the web* without a premature boss bar, plays Karyna's `WebGuyIntro` conversation before advancing to *Kill Queen Araneae*, and wakes a single Queen Araneae for the fight (#293).
+
+### Gameplay and UI
+
+- **New active skills** go straight onto your skill bar when you level up, if their slot is still empty (#284).
+- **Ray of Frost** no longer loses its beam after many casts in the same area (#218).
+- Resuming a campaign or joining a friend's game shows the yellow quest ring right away, not only after the next objective or loading screen.
+- Entering a game no longer shows a "You have reached Paragon Level" banner when no Paragon level was gained; your Paragon level still appears on your portrait and your points remain available in the Paragon window (#285).
+- Gaining a Paragon level now displays the new Paragon level in the level-up banner instead of the previous one (#285).
+- **Altar of Rites:** the pet that salvages rare and lower items now takes off-hand items such as orbs, mojos and phylacteries too.
+- Quest followers such as Leah now announce "is now following you!" once when they join instead of repeating the chat line on every teleport, world change, or quest step, while keeping their top-left portrait (#287).
 
 ---
 

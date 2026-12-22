@@ -28,7 +28,7 @@
 **Blizzless Extended** is a heavily reworked fork of [Blizzless DiIiS](https://github.com/blizzless/blizzless-diiis), the open-source Diablo III server. Upstream is stuck on the old 2.7.4 client and Windows. Here you play with the game you already have installed from Battle.net, today's version, and run the server wherever you like. Create a hero, play the campaign start to finish, farm rifts and gamble with Kadala, solo or with friends on your LAN.
 
 > [!NOTE]
-> You need your own copy of Diablo III. Nothing here connects to Blizzard's servers. Read the [disclaimer](disclaimer.md).
+> You need your own copy of Diablo III. Nothing here connects to Blizzard's servers.
 
 ## ✨ What's new
 
@@ -315,4 +315,4 @@ Found a bug? Open an [issue](https://github.com/Mateleo/blizzless-extended/issue
 
 Built on [Blizzless DiIiS](https://github.com/blizzless/blizzless-diiis) and the 2.8.0 work in [Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis). All credit for the original server goes to the DiIiS developers. Game data is read with [CascLib](https://github.com/ladislav-zezula/CascLib).
 
-Not affiliated with or endorsed by Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment, Inc. See the [disclaimer](disclaimer.md). Licensed under [AGPL-3.0](LICENSE).
+Not affiliated with or endorsed by Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment, Inc. Licensed under [AGPL-3.0](LICENSE).

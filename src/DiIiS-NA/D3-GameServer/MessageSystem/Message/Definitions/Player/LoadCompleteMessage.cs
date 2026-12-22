@@ -34,6 +34,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
 
             client.Player.Attributes.BroadcastChangedIfRevealed();
             player.PlayArrivalAnimation();
+            // A joining or resuming hero has missed the markers sent with the step, and the client drops those sent while it loads.
+            player.World?.Game?.QuestManager.SetQuestMarkers(player);
             GSSystem.GameSystem.PilotTrace.OnLoaded(player);
 
             Task.Delay(TimeSpan.FromSeconds(ArrivalBuffTicks / 60.0)).ContinueWith(_ =>

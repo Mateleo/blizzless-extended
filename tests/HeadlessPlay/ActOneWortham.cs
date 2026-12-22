@@ -1,0 +1,254 @@
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
+using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
+
+namespace HeadlessPlay;
+
+internal static class ActOneWortham
+{
+    const int Quest = 73236;
+    const int PriestConversation = 120372;
+    static readonly Vector3D ChapelSquare = new(575f, 575f, 70.1f);
+
+    public static bool Run(Options o) =>
+        WorthamLive(o) & WorthamStep63Resume(o) & WorthamStep16Resume(o);
+
+    static bool WorthamLive(Options o)
+    {
+        var toons = HostSetup.EnsureToons(o, 1, $"wth{Guid.NewGuid():N}");
+        using var s = new Session(o, toons, act: 0, quest: Quest, step: 11, level: 22);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var world = s.Game.GetWorld(WorldSno.trout_townattack);
+        if (!EnterWortham(s, bot, world, ChapelSquare)) return false;
+
+        var ok = true;
+        var urzel = s.WaitUntil(() => world.GetActorsBySNO(ActorSno._townattack_summoner_unique)
+            .OfType<Monster>().Any(m => !m.Dead), TimeSpan.FromSeconds(5))
+            ? world.GetActorsBySNO(ActorSno._townattack_summoner_unique).OfType<Monster>().FirstOrDefault(m => !m.Dead)
+            : null;
+        ok &= Scenarios.Expect(urzel != null, "Urzel Mordreg spawned for 73236/11");
+        if (urzel == null) return false;
+
+        Monster ambientBerserker;
+        lock (s.Game.UpdateLock)
+        {
+            player.Attributes[GameAttributes.Invulnerable] = true;
+            ambientBerserker = world.SpawnMonster(ActorSno._townattack_berserker, new Vector3D(570f, 570f, 70.1f)) as Monster;
+        }
+        ok &= Scenarios.Expect(ambientBerserker != null, "ambient _townattack_berserker spawned before step 16");
+        if (ambientBerserker == null) return false;
+
+        var priestBefore = world.GetActorBySNO(ActorSno._priest);
+        ok &= Scenarios.Expect(priestBefore is InteractiveNPC && !priestBefore.Visible,
+            $"Wortham priest is an InteractiveNPC and hidden before step 63 (type={priestBefore?.GetType().Name}, visible={priestBefore?.Visible})");
+
+        var before16 = bot.Client.MarkInbox();
+        ok &= KillTarget(s, bot, urzel, "Urzel Mordreg");
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentQuest == Quest && s.Game.CurrentStep == 16 &&
+            bot.Client.MessagesAfter(before16).OfType<QuestUpdateMessage>()
+                .Any(m => m.snoQuest == Quest && m.StepID == 16 && !m.Failed), TimeSpan.FromSeconds(5)),
+            $"killing Urzel Mordreg opened 73236/16 (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        if (!ok) return false;
+
+        var stepBerserkers = world.GetActorsBySNO(ActorSno._townattack_berserker)
+            .OfType<Monster>()
+            .Where(m => !m.Dead && m.GlobalID != ambientBerserker.GlobalID && m.Attributes[GameAttributes.Quest_Monster])
+            .ToList();
+        ok &= Scenarios.Expect(stepBerserkers.Count == 3,
+            $"step 16 spawned 3 quest-marked Dark Berserkers (got {stepBerserkers.Count})");
+        if (stepBerserkers.Count != 3) return false;
+
+        // Killing an ambient berserker left over from the town fight must not increment the counter.
+        var beforeAmbient = bot.Client.MarkInbox();
+        ok &= KillTarget(s, bot, ambientBerserker, "ambient Dark Berserker");
+        Thread.Sleep(300);
+        var ambientCounters = bot.Client.MessagesAfter(beforeAmbient).OfType<QuestCounterMessage>()
+            .Where(m => m.snoQuest == Quest && m.StepID == 16).ToList();
+        ok &= Scenarios.Expect(ambientCounters.Count == 0 && s.Game.CurrentStep == 16,
+            $"ambient Dark Berserker kill did not count (counters={ambientCounters.Count}, step={s.Game.CurrentStep})");
+
+        // Each of the 3 step-16 berserkers increments TaskIndex 1 (Kill the Dark Berserkers) 1/3 -> 2/3 -> 3/3.
+        var beforeKills = bot.Client.MarkInbox();
+        for (int i = 0; i < stepBerserkers.Count; i++)
+        {
+            var expected = i + 1;
+            var expectedChecked = expected == 3 ? 1 : 0;
+            var beforeKill = bot.Client.MarkInbox();
+            ok &= KillTarget(s, bot, stepBerserkers[i], $"step-16 Dark Berserker #{expected}");
+            var gotCounter = s.WaitUntil(() => bot.Client.MessagesAfter(beforeKill).OfType<QuestCounterMessage>()
+                .Any(m => m.snoQuest == Quest && m.StepID == 16 && m.TaskIndex == 1 &&
+                    m.Counter == expected && m.Checked == expectedChecked), TimeSpan.FromSeconds(5));
+            ok &= Scenarios.Expect(gotCounter,
+                $"berserker #{expected} sent QuestCounterMessage(TaskIndex=1, Counter={expected}, Checked={expectedChecked})");
+            if (expected < 3)
+                ok &= Scenarios.Expect(s.Game.CurrentStep == 16,
+                    $"step 16 stays open after {expected}/3 kills (step={s.Game.CurrentStep})");
+        }
+
+        var task0Counters = bot.Client.MessagesAfter(beforeKills).OfType<QuestCounterMessage>()
+            .Where(m => m.snoQuest == Quest && m.StepID == 16 && m.TaskIndex == 0).ToList();
+        ok &= Scenarios.Expect(task0Counters.Count == 0,
+            $"no QuestCounterMessage sent for TaskIndex 0 (Save Wortham) during step 16 (got {task0Counters.Count})");
+
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentQuest == Quest && s.Game.CurrentStep == 63 &&
+            bot.Client.MessagesAfter(beforeKills).OfType<QuestUpdateMessage>()
+                .Any(m => m.snoQuest == Quest && m.StepID == 63 && !m.Failed), TimeSpan.FromSeconds(5)),
+            $"killing 3rd berserker opened 73236/63 Talk to the Priest (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        if (!ok) return false;
+
+        // Conversation 120372 must NOT auto-start when entering step 63.
+        Thread.Sleep(800);
+        var autoStarted = bot.Client.MessagesAfter(beforeKills).OfType<PlayConvLineMessage>()
+            .Any(m => m.PlayLineParams.SNOConversation == PriestConversation);
+        ok &= Scenarios.Expect(!autoStarted, "conversation 120372 did not auto-start on entering step 63");
+
+        ok &= VerifyAndTalkToPriest(s, bot, world, "live 73236/63");
+        return ok;
+    }
+
+    static bool WorthamStep63Resume(Options o)
+    {
+        var toons = HostSetup.EnsureToons(o, 1, $"wr63{Guid.NewGuid():N}");
+        using var s = new Session(o, toons, act: 0, quest: Quest, step: 63, level: 22);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var ok = Scenarios.Expect(s.Game.CurrentQuest == Quest && s.Game.CurrentStep == 63,
+            $"resumed save opens at 73236/63 (actual {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        ok &= Scenarios.Expect(s.Game.QuestProgress.QuestTriggers.ContainsKey(PriestConversation),
+            $"resumed 73236/63 listens for conversation {PriestConversation}");
+
+        var world = s.Game.GetWorld(WorldSno.trout_townattack);
+        var mark = bot.Client.MarkInbox();
+        if (!EnterWortham(s, bot, world, ChapelSquare)) return false;
+
+        Thread.Sleep(800);
+        var autoStarted = bot.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>()
+            .Any(m => m.PlayLineParams.SNOConversation == PriestConversation);
+        ok &= Scenarios.Expect(!autoStarted, "resumed 73236/63 did not auto-start conversation 120372 on entering Wortham");
+
+        ok &= VerifyAndTalkToPriest(s, bot, world, "resumed 73236/63");
+        return ok;
+    }
+
+    static bool WorthamStep16Resume(Options o)
+    {
+        var toons = HostSetup.EnsureToons(o, 1, $"wr16{Guid.NewGuid():N}");
+        using var s = new Session(o, toons, act: 0, quest: Quest, step: 16, level: 22);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var ok = Scenarios.Expect(s.Game.CurrentQuest == Quest && s.Game.CurrentStep == 16,
+            $"resumed save opens at 73236/16 (actual {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+
+        var world = s.Game.GetWorld(WorldSno.trout_townattack);
+        if (!EnterWortham(s, bot, world, ChapelSquare)) return false;
+
+        var spawned = s.WaitUntil(() => world.GetActorsBySNO(ActorSno._townattack_berserker)
+            .OfType<Monster>().Count(m => !m.Dead && m.Attributes[GameAttributes.Quest_Monster]) == 3,
+            TimeSpan.FromSeconds(5));
+        ok &= Scenarios.Expect(spawned, "resumed 73236/16 spawned 3 quest-marked Dark Berserkers on arrival");
+        return ok;
+    }
+
+    static bool VerifyAndTalkToPriest(Session s, Bot bot, World world, string label)
+    {
+        var player = bot.Player;
+        var priest = world.GetActorBySNO(ActorSno._priest) as InteractiveNPC;
+        var ok = Scenarios.Expect(priest != null && priest.Visible && !priest.Hidden,
+            $"{label}: Wortham priest is visible InteractiveNPC (found={priest != null}, visible={priest?.Visible}, hidden={priest?.Hidden})");
+        if (priest == null) return false;
+
+        ok &= Scenarios.Expect(priest.Conversations.Any(c => c.ConversationSNO == PriestConversation),
+            $"{label}: priest offers conversation {PriestConversation} (offered=[{string.Join(",", priest.Conversations.Select(c => c.ConversationSNO))}])");
+        ok &= Scenarios.Expect(priest.Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex] == 2 &&
+            priest.Attributes[GameAttributes.NPC_Has_Interact_Options, player.PlayerIndex],
+            $"{label}: priest has quest icon (2) and interact options (icon={priest.Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex]}, interact={priest.Attributes[GameAttributes.NPC_Has_Interact_Options, player.PlayerIndex]})");
+
+        bot.MoveTo(new Vector3D(priest.Position.X + 3f, priest.Position.Y, priest.Position.Z));
+        ok &= Scenarios.Expect(s.WaitUntil(() => priest.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5)),
+            $"{label}: priest revealed to {bot.Name}");
+        if (!ok) return false;
+
+        var beforeTalk = bot.Client.MarkInbox();
+        bot.Use(-1, priest);
+        var started = s.WaitUntil(() => bot.Client.MessagesAfter(beforeTalk).OfType<PlayConvLineMessage>()
+            .Any(m => m.PlayLineParams.SNOConversation == PriestConversation), TimeSpan.FromSeconds(5));
+        ok &= Scenarios.Expect(started, $"{label}: clicking priest started conversation {PriestConversation}");
+        if (!started) return false;
+
+        ok &= Scenarios.Expect(AdvanceConversation(s, bot, PriestConversation, TimeSpan.FromSeconds(15)),
+            $"{label}: conversation {PriestConversation} finished cleanly");
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentQuest == Quest && s.Game.CurrentStep == 65 &&
+            bot.Client.MessagesAfter(beforeTalk).OfType<QuestUpdateMessage>()
+                .Any(m => m.snoQuest == Quest && m.StepID == 65 && !m.Failed), TimeSpan.FromSeconds(5)),
+            $"{label}: ending {PriestConversation} advanced to 73236/65 (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        ok &= Scenarios.Expect(!priest.Conversations.Any(c => c.ConversationSNO == PriestConversation) &&
+            priest.Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex] == 0,
+            $"{label}: priest withdrew {PriestConversation} and cleared quest icon after step 63");
+        return ok;
+    }
+
+    static bool EnterWortham(Session s, Bot bot, World world, Vector3D pos)
+    {
+        var player = bot.Player;
+        lock (s.Game.UpdateLock) player.ChangeWorld(world, new Vector3D(pos.X, pos.Y, pos.Z));
+        if (!Scenarios.Expect(s.WaitUntil(() => player.World == world && !player.BetweenWorlds, TimeSpan.FromSeconds(15)),
+                $"{bot.Name} entered trout_townattack"))
+            return false;
+        if (player.Attributes[GameAttributes.Loading]) bot.CompleteLoad();
+        s.WaitUntil(() => !player.Attributes[GameAttributes.Loading], TimeSpan.FromSeconds(5));
+        bot.MoveTo(new Vector3D(player.Position.X + 1f, player.Position.Y, player.Position.Z));
+        return true;
+    }
+
+    static bool KillTarget(Session s, Bot bot, Monster target, string name)
+    {
+        var player = bot.Player;
+        lock (s.Game.UpdateLock)
+        {
+            target.Attributes[GameAttributes.Hitpoints_Cur] = 1f;
+            target.Attributes.BroadcastChangedIfRevealed();
+        }
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (!target.Dead && DateTime.UtcNow < deadline)
+        {
+            if (MovementHelpers.GetDistance(player.Position, target.Position) > 5f)
+                bot.MoveTo(new Vector3D(target.Position.X + 3f, target.Position.Y, target.Position.Z));
+            if (target.TryGetDynamicID(player, out _))
+                bot.Use(player.SkillSet.HotBarSkills[0].SNOSkill, target);
+            Thread.Sleep(150);
+        }
+        return Scenarios.Expect(target.Dead,
+            $"{name} died (HP={target.Attributes[GameAttributes.Hitpoints_Cur]:0}, dist={MovementHelpers.GetDistance(player.Position, target.Position):0.0})");
+    }
+
+    static bool AdvanceConversation(Session s, Bot bot, int convSno, TimeSpan timeout)
+    {
+        var advanced = new HashSet<int>();
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (bot.Client.Inbox.OfType<EndConversationMessage>().Any(m => m.SNOConversation == convSno))
+                return true;
+            foreach (var line in bot.Client.Inbox.OfType<PlayConvLineMessage>()
+                .Where(m => m.PlayLineParams.SNOConversation == convSno))
+            {
+                if (advanced.Add(line.PlayLineParams.LineID))
+                    bot.Client.Send(new AdvanceConvMessage
+                    {
+                        Id = (int)Opcodes.AdvanceConvMessage,
+                        SNOConversation = convSno,
+                        PlayLineParamsId = line.PlayLineParams.LineID,
+                    });
+            }
+            Thread.Sleep(50);
+        }
+        return false;
+    }
+}

@@ -7,20 +7,26 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using DiIiS_NA.Core.MPQ;
+using SkillKit = DiIiS_NA.Core.MPQ.FileFormats.SkillKit;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
+using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
+using GameBalance = DiIiS_NA.Core.MPQ.FileFormats.GameBalance;
 using HitEffect = DiIiS_NA.GameServer.GSSystem.PowerSystem.DamageType.HitEffectType;
 using Resource = DiIiS_NA.Core.MPQ.FileFormats.GameBalance.HeroTable.Resource;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
@@ -32,7 +38,7 @@ namespace DiIiS_NA.REST
 	// game's update lock; what the client would send (skills, clicks, casts) goes through Game.Route like a packet.
 	public static class PilotActions
 	{
-		public const string Verbs = "state actors tp spawn attr skill interact waypoint cast events";
+		public const string Verbs = "state actors tp spawn attr gear skill interact waypoint cast events";
 		const int TickTimeoutMs = 5000;
 		const float InteractRange = 15f;
 		static readonly ConcurrentDictionary<int, CastJob> Jobs = new();
@@ -55,6 +61,7 @@ namespace DiIiS_NA.REST
 					"tp" => Teleport(player, game, q),
 					"spawn" => Spawn(player, game, q),
 					"attr" => Attr(player, game, q),
+					"gear" => Gear(player, game, q),
 					"skill" => Skill(player, game, q),
 					"interact" => Interact(player, game, q),
 					"waypoint" => Waypoint(player, game, q),
@@ -445,12 +452,92 @@ namespace DiIiS_NA.REST
 			actor.Attributes.BroadcastChangedIfRevealed();
 		}
 
+		// ---------------------------------------------------------------- gear
+
+		// Main hand first: the off hand depends on it.
+		static readonly EquipmentSlotId[] GearSlots =
+		{
+			EquipmentSlotId.Main_Hand, EquipmentSlotId.Off_Hand, EquipmentSlotId.Helm, EquipmentSlotId.Chest,
+			EquipmentSlotId.Hands, EquipmentSlotId.Belt, EquipmentSlotId.Feet, EquipmentSlotId.Shoulders, EquipmentSlotId.Legs,
+			EquipmentSlotId.Bracers, EquipmentSlotId.Ring_right, EquipmentSlotId.Ring_left, EquipmentSlotId.Neck,
+		};
+
+		static bool FitsSlot(GameBalance.ItemTypeTable type, EquipmentSlotId slot)
+		{
+			if (slot == EquipmentSlotId.Main_Hand && (!Item.IsWeapon(type) || Item.Is2H(type))) return false;
+			if (slot == EquipmentSlotId.Off_Hand && Item.IsWeapon(type)) return false;
+			return new[] { type.BodySlot1, type.BodySlot2, type.BodySlot3, type.BodySlot4 }.Any(s => (int)s == (int)slot);
+		}
+
+		// A class-appropriate item of the hero's level on every slot, as a player who loots on the way would wear. The
+		// moves are the client's own; what a slot held before is destroyed, or the bag would fill up after a few calls.
+		static Dictionary<string, object> Gear(Player player, Game game, IReadOnlyDictionary<string, string> q)
+		{
+			var quality = (int)Num(q, "quality", 6);
+			if (quality is < 1 or > 8) throw new Failure("quality must be 1..8", "3..5 = magic, 6..8 = rare (default 6)");
+			return OnTick(game, () =>
+			{
+				Busy(player);
+				var worn = new Dictionary<string, object>();
+				var missing = new List<string>();
+				foreach (var slot in GearSlots)
+				{
+					if (GearFor(player, slot, quality) is not { } item)
+					{
+						missing.Add(slot.ToString());
+						continue;
+					}
+					if (!player.Inventory.PickUp(item))
+					{
+						item.Destroy();
+						throw new Failure($"no room in the bag for {item.ItemDefinition.Name}", "empty the hero's bag first");
+					}
+					var old = player.Inventory.GetEquippedItems().FirstOrDefault(i => i.EquipmentSlot == (int)slot);
+					var move = GameMessage.Allocate<InventoryRequestMoveMessage>(Opcodes.InventoryRequestMoveMessage);
+					move.ItemID = item.DynamicID(player);
+					move.Location = new InvLoc { OwnerID = player.DynamicID(player), EquipmentSlot = (int)slot, Column = 0, Row = 0 };
+					game.Route(player.InGameClient, move);
+					if (!player.Inventory.GetEquippedItems().Contains(item))
+					{
+						player.Inventory.DestroyInventoryItem(item);
+						missing.Add(slot.ToString());
+						continue;
+					}
+					if (old != null) player.Inventory.DestroyInventoryItem(old);
+					worn[slot.ToString()] = $"{item.ItemDefinition.Name} (item level {item.ItemDefinition.ItemLevel})";
+				}
+				var result = Ok(HeroSnapshot(player));
+				result["worn"] = worn;
+				result["missing"] = missing;
+				result["damage"] = new[] { R(player.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0]), R(player.Attributes[GameAttributes.Damage_Weapon_Max_Total, 0]) };
+				return result;
+			});
+		}
+
+		static Item GearFor(Player player, EquipmentSlotId slot, int quality)
+		{
+			var types = ItemGenerator.AllowedItems.Values.Select(d => d.ItemTypesGBID).Distinct().Select(ItemGroup.FromHash)
+				.Where(t => t != null && FitsSlot(t, slot) && ItemGenerator.IsUsableBy(t, player.Toon.Class)).ToList();
+			// The generator picks up to three levels above the hero, so some rolls cannot be worn yet.
+			for (var i = 0; i < 40 && types.Count > 0; i++)
+			{
+				var item = ItemGenerator.GenerateRandomEquip(player, player.Level, quality, type: types[Random.Shared.Next(types.Count)],
+					ownerClass: player.Toon.Class, canBeUnidentified: false);
+				if (item == null) continue;
+				if (item.Attributes[GameAttributes.Requirement, 67] <= player.Level && player.Inventory.CheckItemSlots(item, (int)slot)) return item;
+				item.Destroy();
+			}
+			return null;
+		}
+
 		// ---------------------------------------------------------------- client messages
 
 		static Dictionary<string, object> Skill(Player player, Game game, IReadOnlyDictionary<string, string> q)
 		{
 			var slot = (int)Num(q, "slot", -1);
-			if (slot < 0 || slot >= player.SkillSet.ActiveSkills.Length) throw new Failure("slot must be 0..5", "0 = left click, 1 = right click, 2..5 = keys 1..4");
+			if (slot == -1 && Get(q, "power") == null)
+				return OnTick(game, () => { var d = Ok(HeroSnapshot(player)); d["kit"] = Kit(player); return d; });
+			if (slot < 0 || slot >= player.SkillSet.ActiveSkills.Length) throw new Failure("slot must be 0..5", "0 = left click, 1 = right click, 2..5 = keys 1..4; no slot and no power reads the bar and the class skill kit");
 			var power = PowerArg(Get(q, "power") ?? throw new Failure("missing power=<name or sno>", "e.g. skill slot=0 power=EvasiveFire rune=-1"));
 			var rune = (int)Num(q, "rune", -1);
 			if (rune is < -1 or > 4) throw new Failure("rune must be -1..4", "-1 = no rune, 0..4 = runes a..e");
@@ -463,6 +550,19 @@ namespace DiIiS_NA.REST
 						$"is {PowerLoader.NameOf(power) ?? power.ToString()} a {player.Toon.Class} skill unlocked at level {player.Level}? try attr level=70 first");
 				return Ok(HeroSnapshot(player));
 			});
+		}
+
+		// The class skill kit in unlock order: what the skill window offers at each level (no slot = read only).
+		static List<Dictionary<string, object>> Kit(Player player)
+		{
+			var kitSno = player.Toon.HeroTable.SNOSKillKit0;
+			if (!MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.SkillKit].TryGetValue(kitSno, out var asset) || asset.Data is not SkillKit kit)
+				return new();
+			return kit.ActiveSkillEntries.OrderBy(e => e.ReqLevel).Select(e => new Dictionary<string, object>
+			{
+				["power"] = e.SNOPower, ["name"] = PowerLoader.NameOf(e.SNOPower), ["category"] = e.Category.ToString(),
+				["group"] = e.SkillGroup, ["level"] = e.ReqLevel, ["unlocked"] = e.ReqLevel <= player.Level,
+			}).ToList();
 		}
 
 		// Allocate sets the message's consumer, as for a parsed packet: Game.Route drops messages without one.
@@ -524,6 +624,9 @@ namespace DiIiS_NA.REST
 					pick.ConversationSNO = conv;
 					game.Route(player.InGameClient, pick);
 				}
+				// The real client closes its menu when a row is clicked; a pick made here (or an urgent conversation the
+				// click started, which still opens the menu of the other topics) would leave it open.
+				if (Get(q, "conv") != null) player.InGameClient.SendMessage(new SimpleMessage(Opcodes.ForceNPCInteractClose));
 				var result = Ok(new() { ["actor"] = Describe(a, player), ["world"] = player.World.SNO.ToString() });
 				// The client loads the new world (or the trip starts on a later tick) before the hero can act again.
 				if (a is Portal or BossPortal && (player.World != from || PowerMath.Distance2D(player.Position, at) < 1f))

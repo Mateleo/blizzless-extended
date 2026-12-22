@@ -128,3 +128,10 @@ class CampaignAudit(unittest.TestCase):
         self.assertIn("2/3 _skeleton_cain", findings(frame(0, *cast, step=11), end))
         cast.append(actor("_skeleton_cain", 5))
         self.assertEqual("[]", findings(frame(0, *cast, step=11), end))
+
+    def test_join_templar_requires_visible_kormac(self):
+        start = frame(0, quest=72061, step=56, world="a1trdun_level05_templar")
+        end = frame(250, quest=72061, step=44, world="a1trdun_level05_templar")
+        self.assertIn("0/1 _templarnpc_imprisoned", findings(start, end))
+        kormac = actor("_templarnpc_imprisoned", escort=True, owner=8)
+        self.assertEqual("[]", findings(frame(0, kormac, quest=72061, step=56, world="a1trdun_level05_templar"), end))

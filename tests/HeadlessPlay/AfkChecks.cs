@@ -51,12 +51,16 @@ internal static class AfkChecks
                     "no rift: an idle party member is removed while the other plays");
             }
 
+            // The first rift of a process can take longer to open than the short timeout.
+            config.AfkTimeoutSeconds = 120;
             using (var s = new Session(o, toons, act: 3000))
             {
                 s.JoinAll(TimeSpan.FromSeconds(90));
                 var (idle, active) = (s.Bots[0], s.Bots[1]);
                 idle.Client.Send(new RiftStartAcceptedMessage(Opcodes.RiftStartAcceptedMessage) { Field0 = -1, Field1 = false });
                 ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.ActiveNephalemPortal, TimeSpan.FromSeconds(20)), "the rift opened");
+                KeepMoving(active, 1);
+                config.AfkTimeoutSeconds = Timeout;
                 KeepMoving(active, 2 * Timeout + 4);
                 ok &= Scenarios.Expect(!Removed(idle) && !Removed(active),
                     $"open rift: the idle member stays while the other plays ({2 * Timeout + 4} s)");

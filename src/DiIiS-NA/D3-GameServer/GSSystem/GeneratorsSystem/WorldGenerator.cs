@@ -191,7 +191,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				}
 				else
 				{
-					Logger.Warn("DRLG-Emu v{2} - World - {0} [{1}] is dynamic! DRLG Engine can't find container! Template system is started.", worldAsset.Name, worldAsset.SNOId, DRLGVersion);
+					Logger.Debug("DRLG-Emu v{2} - World - {0} [{1}] is dynamic! DRLG Engine can't find container! Template system is started.", worldAsset.Name, worldAsset.SNOId, DRLGVersion);
 					if (world.worldData.DRLGParams is { Count: > 0 })
 					{
 						world.NextLocation = new MessageSystem.Message.Fields.ResolvedPortalDestination
@@ -1865,6 +1865,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				packs_count += SpawnGenerator.Spawns[la].AdditionalDensity;
 
 			var groupId = 0;
+			// A quest monster in a random pool: retail has one Wretched Mother with her pack, not several per pack (#222).
+			const int wretchedMother = (int)ActorSno._zombiefemale_a_tristramquest_unique;
+			var motherPlaced = false;
 
 			for (int i = 0; i < packs_count; i++)
 			{
@@ -1884,7 +1887,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 						if (SpawnGenerator.Spawns[la].Range.Count > 0) randomRangedMonsterId = SpawnGenerator.Spawns[la].Range.PickRandom();
 						SNOHandle meleeMonsterHandle = (randomMeleeMonsterId == -1 ? null : new SNOHandle(randomMeleeMonsterId));
 						SNOHandle rangedMonsterHandle = (randomRangedMonsterId == -1 ? null : new SNOHandle(randomRangedMonsterId));
-						if (rangedMonsterHandle == null) rangedMonsterHandle = meleeMonsterHandle;
+						if (rangedMonsterHandle == null || randomRangedMonsterId == wretchedMother) rangedMonsterHandle = meleeMonsterHandle;
 						else
 							if (meleeMonsterHandle == null) meleeMonsterHandle = rangedMonsterHandle;
 						int maxMembers = 5;
@@ -1934,8 +1937,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							{
 								if (n == 0 || FastRandom.Instance.NextDouble() < 0.6)
 								{
+									var handle = meleeMonsterHandle == null ? rangedMonsterHandle : (rangedMonsterHandle == null ? meleeMonsterHandle : (FastRandom.Instance.NextDouble() < 0.65 ? meleeMonsterHandle : rangedMonsterHandle));
+									if (handle?.Id == wretchedMother)
+									{
+										if (motherPlaced) handle = meleeMonsterHandle;
+										motherPlaced = true;
+									}
 									LazyLoadActor(
-										(meleeMonsterHandle == null ? rangedMonsterHandle : (rangedMonsterHandle == null ? meleeMonsterHandle : (FastRandom.Instance.NextDouble() < 0.65 ? meleeMonsterHandle : rangedMonsterHandle))),
+										handle,
 										new PRTransform
 										{
 											Vector3D = ScatteredSpawnPosition(world, scene, x, y),

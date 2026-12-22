@@ -247,7 +247,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Consider(icon);
 			}
 			if (World.Game.QuestProgress != null && World.Game.QuestProgress.QuestTriggers.TryGetValue((int)SNO, out var trigger) &&
-				trigger.TriggerType == QuestStepObjectiveType.InteractWithActor && trigger.Counter < trigger.Count)
+				trigger.TriggerType == QuestStepObjectiveType.InteractWithActor && trigger.Counter < trigger.Count &&
+				(trigger.World is not { } triggerWorld || triggerWorld == World.SNO) &&
+				(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(GlobalID)))
 				Consider(_questTargetIcon);
 			return best < Icons.ByPriority.Length ? Icons.ByPriority[best] : Icons.None;
 
@@ -306,24 +308,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				UpdateConversationList();
 
 			var questEvent = false;
-			if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)SNO))
+			if (World.Game.QuestProgress.QuestTriggers.TryGetValue((int)SNO, out var trigger) &&
+				trigger.TriggerType == QuestStepObjectiveType.InteractWithActor &&
+				(trigger.World is not { } triggerWorld || triggerWorld == World.SNO) &&
+				(trigger.TargetIds == null || trigger.TargetIds.TryRemove(GlobalID, out _)))
 			{
-				var trigger = World.Game.QuestProgress.QuestTriggers[(int)SNO];
-				if (trigger.TriggerType == QuestStepObjectiveType.InteractWithActor)
-				{
-					World.Game.QuestProgress.UpdateCounter((int)SNO);
-					if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
-						try
-						{
-							questEvent = true;
-							trigger.QuestEvent.Execute(World);
-						}
-						catch (Exception e)
-						{
-							Logger.WarnException(e, "questEvent()");
-						}
-					UpdateConversationIcons();
-				}
+				World.Game.QuestProgress.UpdateCounter((int)SNO);
+				if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
+					try
+					{
+						questEvent = true;
+						trigger.QuestEvent.Execute(World);
+					}
+					catch (Exception e)
+					{
+						Logger.WarnException(e, "questEvent()");
+					}
+				UpdateConversationIcons();
 			}
 			if (World == null) return;
 

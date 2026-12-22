@@ -2849,6 +2849,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         Logger.WarnException(e, "questEvent()");
                     }
             }
+            if (World.Game.QuestProgress is QuestSystem.ActI act1) act1.HeroReaches(this, levelArea);
             if (levelArea != _trickleLevelArea)
             {
                 _trickleLevelArea = levelArea;
@@ -4155,11 +4156,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Inventory.SendVisualInventory(player);
 
         if (this == player)
+        {
             player.InGameClient.SendMessage(new PlayerActorSetInitialMessage()
             {
                 ActorId = DynamicID(player),
                 PlayerIndex = PlayerIndex
             });
+            Attributes.SendAttribute(player.InGameClient, GameAttributes.Paragon_Bonus_Points_Available);
+        }
 
         if (!base.OnReveal(player))
             Inventory.Reveal(player);
@@ -5471,6 +5475,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 if (!AltarOfRites.Has(this, AltarOfRites.LastingPools)) Attributes[GameAttributes.Rest_Experience_Lo] -= multipliedExp;
             }
 
+            var previousLevel = Level;
             var remaining = ExperienceNext - award;
             var monsterLevel = World.Game.MonsterLevel;
             var leveled = false;
@@ -5501,6 +5506,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Primary] - 1];
                     Attributes[GameAttributes.Resource_Cur, Attributes[GameAttributes.Resource_Type_Secondary] - 1] =
                         Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Secondary] - 1];
+                    Attributes.BroadcastChangedIfRevealed();
                     PlayEffect(Effect.ParagonLevelUp, null, false);
                     World.PowerManager.RunPower(this, 252038);
                     continue;
@@ -5641,6 +5647,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
 
             // One award can cross multiple levels. Refresh stats and world scaling once at the final level.
+            var skillsAssigned = leveled && SkillSet != null && SkillSet.AutoAssignUnlockedSkills(previousLevel, Level);
+            if (skillsAssigned)
+                SetAttributesSkillSets();
             if (leveled)
                 SaveStats();
             if (monsterLevel > World.Game.MonsterLevel)
@@ -5654,6 +5663,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Attributes[GameAttributes.Experience_Next_Lo] = (int)remaining;
             }
             Attributes.BroadcastChangedIfRevealed();
+            if (skillsAssigned && InGameClient != null)
+                UpdateHeroState();
             Toon.GameAccount.NotifyUpdate();
         }
     }
@@ -6152,7 +6163,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (Toon.Class == ToonClass.Barbarian)
         {
-            if (Attributes[GameAttributes.Resource_Cur, 2] < Attributes[GameAttributes.Resource_Max_Total, 2])
+            if (Attributes[GameAttributes.Resource_Cur, (int)GameBalance.HeroTable.Resource.Fury] < Attributes[GameAttributes.Resource_Max_Total, (int)GameBalance.HeroTable.Resource.Fury])
                 _fullFuryFirstTick = InGameClient.Game.TickCounter;
 
             if (InGameClient.Game.TickCounter - _fullFuryFirstTick >= 18000)

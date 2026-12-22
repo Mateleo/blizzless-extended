@@ -5,11 +5,13 @@ using System.Linq;
 using System.Text;
 using Scene = DiIiS_NA.Core.MPQ.FileFormats.Scene;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using ResolvedPortalDestination = DiIiS_NA.GameServer.MessageSystem.Message.Fields.ResolvedPortalDestination;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
@@ -54,9 +56,13 @@ namespace DiIiS_NA.REST
 			sb.Append("\"triggers\":[");
 			sb.Append(string.Join(",", game.QuestProgress.QuestTriggers.ToArray().Select(t =>
 				$"{{\"type\":\"{t.Value.TriggerType}\",\"key\":{t.Key},\"counter\":{t.Value.Counter},\"count\":{t.Value.Count}," +
-				$"\"targets\":[{string.Join(",", Targets(game, t.Value.TriggerType, t.Key, player).Take(6).Select(a =>
-					$"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"world\":\"{a.World.SNO}\",{P(a.Position)},\"shown\":{B(a.Visible)}}}"))}]}}")));
+				$"\"targets\":[{string.Join(",", Targets(game, t.Value, t.Key, player).Take(6).Select(a =>
+					$"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"world\":\"{a.World.SNO}\",{P(a.Position)},\"shown\":{B(a.Visible)}" +
+					(Dest(a) is { } to ? $",\"to\":\"{(WorldSno)to.WorldSNO}\"" : "") + "}"))}]" +
+				(t.Value.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea ? AreaSpot(game, t.Key, player) : "") + "}")));
 			sb.Append("],");
+			// Worlds whose on-load actions wait for a hero (Leah in the inn at 87700/42): where a target-less trigger appears.
+			sb.Append("\"pending\":[").Append(string.Join(",", PendingWorlds(game).Select(w => $"\"{w}\""))).Append("],");
 			float hp = player.Attributes[GameAttributes.Hitpoints_Cur] / Math.Max(1f, player.Attributes[GameAttributes.Hitpoints_Max_Total]);
 			sb.Append($"\"player\":{{\"world\":\"{world.SNO}\",\"wid\":{world.GlobalID},{P(pos)},\"hp\":{F(hp)},\"dead\":{B(player.Dead)}," +
 				$"\"level\":{player.Level},\"conv\":{B(player.Conversations.ConversationRunning())},\"between\":{B(player.BetweenWorlds)}," +
@@ -160,23 +166,52 @@ namespace DiIiS_NA.REST
 			};
 		}
 
-		static IEnumerable<Actor> Targets(Game game, DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType type, int key, Player player)
+		static IEnumerable<Actor> Targets(Game game, QuestRegistry.QuestTrigger trigger, int key, Player player)
 		{
-			Func<Actor, bool> match = type switch
+			Func<Actor, bool> match = trigger.TriggerType switch
 			{
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.HadConversation =>
 					a => a is InteractiveNPC npc && npc.Conversations.ToArray().Any(c => c.ConversationSNO == key),
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea =>
 					a => Dest(a)?.DestLevelAreaSNO == key,
+				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor =>
+					a => (int)a.SNO == key && !a.Dead &&
+						!a.Attributes[GameAttributes.Disabled] && !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated] &&
+						(trigger.World is not { } tw || tw == a.World.SNO) &&
+						(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID)),
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.KillMonster or
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.MonsterFromGroup or
-				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor or
-				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger => a => (int)a.SNO == key && !a.Dead,
+				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger =>
+					a => (int)a.SNO == key && !a.Dead &&
+						(trigger.World is not { } tw || tw == a.World.SNO) &&
+						(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID)),
 				_ => a => false,
 			};
 			return game.Worlds.ToArray().OrderBy(w => w == player.World ? 0 : 1)
 				.SelectMany(w => w.Actors.Values.ToArray().Where(a => (a.Visible || IsExit(a)) && !a.Hidden && match(a))
 					.OrderBy(a => w == player.World ? MovementHelpers.GetDistance(a.Position, player.Position) : 0f));
+		}
+
+		// A level area with no portal into it (Old Tristram's in trout_town, 72095/7): a walkable spot in its nearest
+		// scene of a loaded world, where the hero enters it on foot.
+		static string AreaSpot(Game game, int area, Player player)
+		{
+			foreach (var world in game.Worlds.ToArray().OrderBy(w => w == player.World ? 0 : 1))
+			{
+				var scene = world.Scenes.Values.ToArray().Where(sc => sc.Specification?.SNOLevelAreas?[0] == area)
+					.OrderBy(sc => MovementHelpers.GetDistance(new Vector3D(sc.Bounds.X + sc.Bounds.Width / 2, sc.Bounds.Y + sc.Bounds.Height / 2, 0), player.Position))
+					.FirstOrDefault();
+				if (scene == null) continue;
+				var spot = world.NearestWalkable(scene.Bounds.X + scene.Bounds.Width / 2, scene.Bounds.Y + scene.Bounds.Height / 2, 0f, 60f);
+				if (spot != null) return $",\"area\":{{\"world\":\"{world.SNO}\",{P(spot)}}}";
+			}
+			return "";
+		}
+
+		static IEnumerable<WorldSno> PendingWorlds(Game game)
+		{
+			try { return game.OnLoadWorldActions.ToArray().Where(kv => kv.Value.Count > 0).Select(kv => kv.Key).ToArray(); }
+			catch (InvalidOperationException) { return []; }   // changed by the game loop while read: the next poll has it
 		}
 
 		static ResolvedPortalDestination Dest(Actor a) => a switch

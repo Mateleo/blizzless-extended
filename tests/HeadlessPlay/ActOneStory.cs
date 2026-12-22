@@ -292,7 +292,15 @@ internal static class ActOneStory
 
     public static (int Guards, int Uniques) LeoricsGuardsRaisedFor(Bot bot) => (
         Appeared(bot, TimeSpan.Zero, ActorSno._skeleton_a_cain).Select(a => a.Id).Distinct().Count(),
-        Appeared(bot, TimeSpan.Zero, ActorSno._skeleton_a_cain_unique).Select(a => a.Id).Distinct().Count());
+        Uniques(bot));
+
+    // Headcleaver's random affixes can include Illusionist, whose two copies are smaller than he is.
+    static int Uniques(Bot bot)
+    {
+        var seen = bot.Client.Since(TimeSpan.Zero).Select(e => e.Message).OfType<ACDEnterKnownMessage>()
+            .Where(m => m.ActorSNOId == (int)ActorSno._skeleton_a_cain_unique).DistinctBy(m => m.ActorID).ToList();
+        return seen.Count(m => m.WorldLocation.Scale > seen.Max(o => o.WorldLocation.Scale) * 0.9f);
+    }
 
     public static string OneCain(Session s, Bot bot)
     {

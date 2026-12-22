@@ -513,7 +513,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				Advance();
 		}
 
-		public void NotifyQuest(int value, bool complete)
+		public void NotifyQuest(int value, bool complete, int taskIndex = 0)
 		{
 			foreach (var player in Game.Players.Values)
 				player.InGameClient.SendMessage(new QuestCounterMessage()
@@ -521,7 +521,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					snoQuest = Game.CurrentQuest,
 					snoLevelArea = -1,
 					StepID = Game.CurrentStep,
-					TaskIndex = 0,
+					TaskIndex = taskIndex,
 					Counter = value,
 					Checked = complete ? 1 : 0,
 				});
@@ -565,7 +565,11 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			{
 				IEnumerable<Actor> targets = trigger.TriggerType switch
 				{
-					QuestStepObjectiveType.InteractWithActor => world.GetActorsBySNO((ActorSno)sno).Where(a => a.Visible),
+					QuestStepObjectiveType.InteractWithActor => world.GetActorsBySNO((ActorSno)sno)
+						.Where(a => a.Visible && !a.Attributes[GameAttributes.Disabled] && !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated] &&
+							(trigger.World is not { } triggerWorld || triggerWorld == world.SNO) &&
+							(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID))),
+					QuestStepObjectiveType.KillMonster when trigger.Marked => world.GetActorsBySNO((ActorSno)sno).Where(a => !a.Dead).Take(1),
 					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
 					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
@@ -576,14 +580,14 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			}
 		}
 
-		static MapMarkerInfoMessage QuestMarker(int index, DiIiS_NA.GameServer.Core.Types.Math.Vector3D position, uint worldId, bool active) => new()
+		static MapMarkerInfoMessage QuestMarker(int index, DiIiS_NA.GameServer.Core.Types.Math.Vector3D position, uint worldId, bool active, int namedAfter = -1) => new()
 		{
 			HashedName = QuestMarkerHashes[index],
 			Place = new WorldPlace { Position = position, WorldID = worldId },
 			ImageInfo = active ? 81058 : -1,
 			Label = -1,
 			snoStringList = -1,
-			snoKnownActorOverride = -1,
+			snoKnownActorOverride = namedAfter,
 			snoQuestSource = -1,
 			Image = -1,
 			Active = active,
@@ -599,7 +603,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			var world = player.World;
 			var i = 0;
 			foreach (var actor in QuestMarkerTargets(world).Take(MaxQuestMarkers))
-				player.InGameClient.SendMessage(QuestMarker(i++, actor.Position, world.GlobalID, true));
+				player.InGameClient.SendMessage(QuestMarker(i++, actor.Position, world.GlobalID, true,
+					actor is Monster ? (int)actor.SNO : -1));
 			for (; i < MaxQuestMarkers; i++)
 				player.InGameClient.SendMessage(QuestMarker(i, player.Position, world.GlobalID, false));
 		}

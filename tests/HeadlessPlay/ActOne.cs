@@ -146,7 +146,8 @@ internal static class ActOne
             if (!Check("72061/6 → 37", count, () => ActOneKing.Descend(s, 87907, 37), "Opened the way down to the third Cathedral level")) return;
             if (!Check("72061/37 → 40", count, () => ActOneKing.FreeTemplar(s), "Defeated the cultists holding the templar")) return;
             if (!Check("72061/40 → 42", count, () => ActOneKing.OpenStash(s), "Opened the templar's stash")) return;
-            Check("72061/42 → 44", count, () => ActOneKing.KillJondar(s), "Defeated Jondar");
+            if (!Check("72061/42 → 56", count, () => ActOneKing.KillJondar(s), "Defeated Jondar")) return;
+            Check("72061/56 → 44", count, () => ActOneKing.JoinTemplar(s), "Heard the templar's conversation and broke the bone wall");
         }
 
         bool Check(string step, int bots, Func<string> run, string success)

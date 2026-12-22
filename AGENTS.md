@@ -31,6 +31,19 @@ protocol/wire/locking invariants, not what the code says), `.editorconfig` forma
 - Enable the shared hooks once per clone (`git config core.hooksPath .githooks`): they block AI
   `Co-Authored-By` lines and direct pushes to `main`.
 
+## Traps
+
+Each of these compiled, passed CI and was still wrong. `tools/source-guards.sh` and `CubeRegression` catch some.
+
+- `Actor.GlobalID` and `TickCounter` restart in every `Game`, so static state keyed by them mixes games.
+- `Resource_Cur` keys are `HeroTable.Resource` values: 1 is Arcanum, 6 is Discipline.
+- The server adds new mapped columns at startup (`SchemaUpdate`); operators never run SQL. Rows that already exist
+  read an undeclared default as 0, so declare `.Not.Nullable().Default("...")` with the entity's initial value.
+- `InventoryGrid.AddItem` drops the item on the floor when the bag is full. Check `HasFreeSpace` first.
+- `Hireling` is an `InteractiveNPC`, and `Actor.Quality` feeds damage, loot and rift progress. Check subclasses and
+  readers before changing a shared type or property.
+- Skill costs and formulas come from the installed 2.8.0.99920 data, not from memory of other patches.
+
 ## Verification
 
 Run from the repository root on Linux:

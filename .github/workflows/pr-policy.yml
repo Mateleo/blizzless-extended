@@ -1,0 +1,28 @@
+name: PR policy
+
+# Separate from Build so that editing the description or a label reruns only this check.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-policy:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Description, tests and target branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/pr-policy.sh "${{ github.event.pull_request.number }}"
+      - name: Source guards
+        if: ${{ !cancelled() }}
+        run: tools/source-guards.sh

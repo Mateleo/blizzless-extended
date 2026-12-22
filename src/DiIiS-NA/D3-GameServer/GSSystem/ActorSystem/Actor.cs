@@ -556,7 +556,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public void AddComplexEffect(int effectGroupSNO, Actor target)
 		{
-			if (target == null || target.World == null || World == null) return;
+			// The client keeps a slot for an effect that does not exist until it leaves the world, and draws no more beams once they run out (#218).
+			if (effectGroupSNO <= 0 || target?.World == null || World == null) return;
 
 			World.BroadcastIfRevealed(plr => new ComplexEffectAddMessage
 			{
@@ -830,7 +831,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					});
 				}
 
-				Attributes.SendMessage(player.InGameClient);
+				// On self-reveal, the 2.8.0 client runs HUD setup (FUN_140347330) during PlayerActorSetInitialMessage
+				// and enqueues the "You have reached Paragon Level N" banner if Paragon_Bonus_Points_Available (1315)
+				// is already > 0 on the ACD. Player.OnReveal sends it right after PlayerActorSetInitialMessage (#285).
+				Attributes.SendMessage(player.InGameClient,
+					this == player ? GameAttributes.Paragon_Bonus_Points_Available.Id : null);
 
 				if (this is Monster)
 				{

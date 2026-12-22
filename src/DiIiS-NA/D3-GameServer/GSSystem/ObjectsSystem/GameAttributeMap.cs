@@ -158,14 +158,29 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		}
 		#region message broadcasting
 
-		public void SendMessage(GameClient client)
+		public void SendMessage(GameClient client, int? excludeAttributeId = null)
 		{
 			lock (attrLock)
 			{
-				var list = GetMessageList(client);
-				foreach (var msg in list)
+				var keys = new HashSet<KeyId>(_attributeValues.Keys);
+				if (excludeAttributeId is { } excluded)
+					keys.RemoveWhere(k => k.Id == excluded);
+				foreach (var msg in GetMessageListFromEnumerator(keys, client))
 					client.SendMessage(msg);
 				_changedAttributes.Clear();
+			}
+		}
+
+		public void SendAttribute(GameClient client, GameAttribute attribute)
+		{
+			lock (attrLock)
+			{
+				var keys = new HashSet<KeyId>();
+				foreach (var key in _attributeValues.Keys)
+					if (key.Id == attribute.Id)
+						keys.Add(key);
+				foreach (var msg in GetMessageListFromEnumerator(keys, client))
+					client.SendMessage(msg);
 			}
 		}
 

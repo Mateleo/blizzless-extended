@@ -425,6 +425,18 @@ internal static class SetDungeonChecks
             }
         }
 
+        // Dive leaves the pets behind, unlike a real teleport.
+        public void Rally()
+        {
+            lock (Gate)
+                foreach (var pet in Player.Followers.Keys.Select(id => Player.World.GetActorByGlobalId(id)).OfType<Minion>().ToArray())
+                {
+                    pet.Brain.DeActivate();
+                    pet.Position = new Vector3D(Player.Position);
+                    pet.Brain.Activate();
+                }
+        }
+
         public Monster Herd(int count)
         {
             lock (Gate)
@@ -619,7 +631,7 @@ internal static class SetDungeonChecks
                 t.Player.Attributes[GameAttributes.Hitpoints_Cur] = t.Player.Attributes[GameAttributes.Hitpoints_Max_Total] / 2;
                 t.Player.AddPercentageHP(5);
             })),
-        ["Necro_Bone"] = ("Necromancer", Gains(t => { t.Player.SkillSet.ActiveSkills[0].snoSkill = Skills.Necromancer.ExtraSkills.CommandSkeleton; t.Dive(); }, 3000), Gains(t =>
+        ["Necro_Bone"] = ("Necromancer", Gains(t => { t.Player.SkillSet.ActiveSkills[0].snoSkill = Skills.Necromancer.ExtraSkills.CommandSkeleton; t.Dive(); t.Rally(); }, 3000), Gains(t =>
             {
                 t.Dive();
                 t.Kill(5);
