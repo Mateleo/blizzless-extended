@@ -17,6 +17,7 @@ public sealed class Options
     public string LogFile = "";
     public string CampaignTrace;
     public bool Verbose;
+    public bool Watch = true;
     public int Bots = 2;
     public string ActOneReport;
     public int ActOneQuest = 87700;
@@ -70,6 +71,7 @@ public sealed class Options
                 case "--autoplay-step": o.AutoplayStep = int.Parse(Next()); break;
                 case "--autoplay-level": o.AutoplayLevel = int.Parse(Next()); break;
                 case "-v": case "--verbose": o.Verbose = true; break;
+                case "--no-watch": o.Watch = false; break;
                 case "-h": case "--help": Usage(); return null;
                 default:
                     if (args[i].StartsWith('-')) { Console.Error.WriteLine($"unknown option {args[i]}"); Usage(); return null; }
@@ -100,7 +102,7 @@ public sealed class Options
     static void Usage() => Console.Error.WriteLine(
         "usage: HeadlessPlay --publish <server/publish> login (no game data needed)\n" +
         "       HeadlessPlay --publish <server/publish> --game <game dir> [--config-dir <dir>] [--db diiis_headless] [--port 21345]\n" +
-        "                    [--fresh] [--class Barbarian] [--act 0|100|200|300|400] [--difficulty 0] [--bots 2] [--campaign-trace <file.jsonl>] [-v]\n" +
+        "                    [--fresh] [--class Barbarian] [--act 0|100|200|300|400] [--difficulty 0] [--bots 2] [--campaign-trace <file.jsonl>] [--no-watch] [-v]\n" +
         "                    [--act1-quest <SNO>] [--act1-step <ID>] [--act1-report <file>] [--act1-fresh-heroes]\n" +
         "                    [--autoplay-bots 1] [--autoplay-until <quest SNO>] [--autoplay-report <file>] [--autoplay-stall 150]\n" +
         "                    [--autoplay-minutes 120] [--autoplay-quest <SNO> --autoplay-step <ID>] [--autoplay-no-assist] [--autoplay-gear] [--autoplay-fast] [scenario ...]   scenarios: " + string.Join(", ", HeadlessPlay.Scenarios.Names));

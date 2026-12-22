@@ -75,7 +75,9 @@ public static class PilotTrace
 
     public static void OnProjectile(Projectile projectile)
     {
-        if (!Enabled || Owner(projectile.Context?.User) is not { } p) return;
+        if (!Enabled) return;
+        PlaythroughWatch.OnProjectile(projectile);
+        if (Owner(projectile.Context?.User) is not { } p) return;
         Add(p, "proj", new() { ["power"] = projectile.Context.PowerSNO, ["name"] = PowerName(projectile.Context.PowerSNO), ["sno"] = projectile.SNO.ToString() });
     }
 
@@ -107,12 +109,14 @@ public static class PilotTrace
     public static void OnInteract(Player player, Actor actor)
     {
         if (!Enabled) return;
+        PlaythroughWatch.OnInteract(player, actor);
         Add(player, "interact", new() { ["actor"] = actor.GlobalID, ["sno"] = actor.SNO.ToString(), ["type"] = actor.GetType().Name });
     }
 
     public static void OnConversation(Player player, int sno, Actor speaker, string type, string source)
     {
         if (!Enabled || player == null) return;
+        PlaythroughWatch.OnConversation(player, sno);
         Add(player, "conv", new()
         {
             ["sno"] = sno,
@@ -140,7 +144,8 @@ public static class PilotTrace
     // Events after `since`, optionally of one hero and of some kinds; waits up to `waitMs` for the first match.
     public static (List<Event> Events, long Next, bool Dropped) Query(long since, string hero, ISet<string> kinds, int? power, int waitMs, int limit = 5000)
     {
-        bool Match(Event e) => e.Seq > since && (hero == null || string.Equals(e.Hero, hero, StringComparison.OrdinalIgnoreCase)) &&
+        // A playthrough finding is the game's, whichever hero it was filed under.
+        bool Match(Event e) => e.Seq > since && (hero == null || e.Kind == "finding" || string.Equals(e.Hero, hero, StringComparison.OrdinalIgnoreCase)) &&
                                (kinds == null || kinds.Contains(e.Kind)) &&
                                (power == null || e.Data.TryGetValue("power", out var p) && p is int i && i == power);
         var deadline = Now + Math.Clamp(waitMs, 0, 10000);

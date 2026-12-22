@@ -35,6 +35,10 @@ fixing one issue in it does not. Each row has a `parity-mechanism` issue; M4–M
 | M5 | **Scripted encounters are hand-built and start late.** | **Gate attack fixed (#233):** two Risen (markers with `QuestRange` 193432) attack as the hero arrives, and Rumford only has time for 151087 once they are dead (`ActI.FallenStar.cs`). Other encounters are still scripted by hand in `ActI.cs`… | #233, #250, #248 |
 | M6 | **No interaction lock during scripted beats.** | **Rule (implemented in `World.LockNpcs`/`UnlockNpcs`):** a locked NPC has no icon, can't be clicked and doesn't trade. Used for the gate fight and the inn fight (#224, #233, #236); new scripted fights must lock their NPCs the same way. | #224, #233, #236 |
 
+The playthrough detectors ([HeadlessPlay README](../tests/HeadlessPlay/README.md#playthrough-detectors)) report
+symptoms of these gaps in any run, headless or real client: `needed-npc` and `npc-not-interactable` (M3, M4, M6),
+`step-without-condition` (M4, M5). They do not replace a pinned beat.
+
 ## Pinned beats
 
 The expected retail behavior, one row per beat. HeadlessPlay checks for parity issues should assert these rows,

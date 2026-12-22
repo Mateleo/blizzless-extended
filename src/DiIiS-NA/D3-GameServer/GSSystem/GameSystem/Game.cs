@@ -502,6 +502,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						QuestTimer?.Update(_tickCounter);
 						UpdateScenes();
 						SetDungeon.Update();
+						PlaythroughWatch.Tick(this);
 					}
 				}
 

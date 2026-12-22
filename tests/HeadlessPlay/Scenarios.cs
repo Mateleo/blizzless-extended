@@ -34,6 +34,7 @@ public static class Scenarios
         ["smoke"] = Smoke,
         ["escorts"] = EscortChecks.Run,
         ["adria"] = EscortChecks.Adria,
+        ["detectors"] = PlaythroughWatchChecks.Run,
         ["waypoints"] = Waypoints,
         ["party"] = Party,
         ["rejoin"] = Rejoin,

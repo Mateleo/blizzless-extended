@@ -11,6 +11,8 @@ public static class Runner
 
         Log.Info($"booting server stack (db {o.Database}, game port {o.Port}, data {o.GameDataPath})");
         HostSetup.Boot(o);
+        // The playthrough detectors watch every game while the event trace is on.
+        DiIiS_NA.GameServer.GSSystem.GameSystem.PilotTrace.Enabled = o.Watch;
         if (o.CampaignTrace != null)
             CampaignTrace = TextWriter.Synchronized(new StreamWriter(o.CampaignTrace) { AutoFlush = true });
         var failed = new List<string>();
