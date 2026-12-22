@@ -57,6 +57,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		void GuardsReturnToTheGate()
 		{
+			// A game loaded into a later quest runs this too, when the Rumford on duty is the one in town (#299).
+			if (Game.CurrentQuest != FallenStar) return;
 			var town = Game.GetWorld(WorldSno.trout_town);
 			// The posts are relative to the gate's scene, which a guard may have left while fighting.
 			if (GateSpawners(town).FirstOrDefault()?.CurrentScene is not { } gate) return;

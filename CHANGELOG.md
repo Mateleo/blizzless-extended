@@ -31,6 +31,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### Act I story
 
 - **The Fallen Star:** the hunt around Old Tristram is closer to the live game's: the yellow ring points to the Wretched Queen, and your hero remarks on Old Tristram when you reach The Old Ruins (#223).
+- **The Legacy of Cain:** when you load the game at this quest, Captain Rumford stays at his place in New Tristram instead of walking off to the gate, and his menu shows *Captain Daltyn* and *Tell Me About Yourself* without the finished rows of The Fallen Star (#299).
 - **Wretched Mothers** no longer come several to a pack: about eight between the barricade and The Old Ruins instead of thirty. Quill Fiends now appear in The Old Ruins (#222).
 - **The Imprisoned Angel:** freeing each of the six prisoners' remains in the Cursed Hold now clears its minimap quest marker as the tracker counts from 1/6 to 6/6, leaves the other jail skeletons intact, and no longer spawns stray prisoners when resuming at *Kill the Warden* (#294).
 - **The Doom in Wortham:** *Kill the Dark Berserkers* now counts only the three berserkers spawned by that step from 0/3 to 3/3 on the tracker, and *Talk to the Priest* now shows up and waits for you to speak with the priest outside the chapel before opening the cellar (#292).

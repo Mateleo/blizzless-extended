@@ -57,6 +57,7 @@ public static class Scenarios
         ["act1conv"] = ActOneConversationChecks.Run,
         ["jointemplar"] = ActOneKing.JoinTemplarScenario,
         ["oldruins"] = ActOneRuins.Run,
+        ["rumford"] = ActOneRuins.RumfordInTown,
         ["wortham"] = ActOneWortham.Run,
         ["angel"] = ActOneAngel.Run,
         ["spiderqueen"] = ActOneCoven.SpiderQueenScenario,
