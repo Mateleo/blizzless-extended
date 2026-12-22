@@ -594,7 +594,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			{
 			}
 			else if (Target.World.Game.QuestProgress.QuestTriggers.TryGetValue((int)Target.SNO, out var questTrigger) &&
-			    questTrigger.World is { } triggerWorld && triggerWorld != Target.World.SNO)
+			    ((questTrigger.World is { } triggerWorld && triggerWorld != Target.World.SNO) ||
+			     (questTrigger.TargetIds != null && !questTrigger.TargetIds.ContainsKey(Target.GlobalID))))
 			{
 			}
 			else if (Target.World.Game.QuestProgress.QuestTriggers.ContainsKey((int)Target.SNO))

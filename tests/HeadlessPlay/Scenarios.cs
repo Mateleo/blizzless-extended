@@ -56,6 +56,7 @@ public static class Scenarios
         ["act1handoff"] = ActOneCainParty.Handoff,
         ["act1conv"] = ActOneConversationChecks.Run,
         ["jointemplar"] = ActOneKing.JoinTemplarScenario,
+        ["wortham"] = ActOneWortham.Run,
         ["triggeredcallouts"] = TriggeredCalloutChecks.Run,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,

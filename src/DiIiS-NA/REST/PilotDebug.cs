@@ -11,6 +11,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using ResolvedPortalDestination = DiIiS_NA.GameServer.MessageSystem.Message.Fields.ResolvedPortalDestination;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
@@ -55,7 +56,7 @@ namespace DiIiS_NA.REST
 			sb.Append("\"triggers\":[");
 			sb.Append(string.Join(",", game.QuestProgress.QuestTriggers.ToArray().Select(t =>
 				$"{{\"type\":\"{t.Value.TriggerType}\",\"key\":{t.Key},\"counter\":{t.Value.Counter},\"count\":{t.Value.Count}," +
-				$"\"targets\":[{string.Join(",", Targets(game, t.Value.TriggerType, t.Key, player).Take(6).Select(a =>
+				$"\"targets\":[{string.Join(",", Targets(game, t.Value, t.Key, player).Take(6).Select(a =>
 					$"{{\"id\":{a.GlobalID},\"sno\":\"{a.SNO}\",\"world\":\"{a.World.SNO}\",{P(a.Position)},\"shown\":{B(a.Visible)}" +
 					(Dest(a) is { } to ? $",\"to\":\"{(WorldSno)to.WorldSNO}\"" : "") + "}"))}]" +
 				(t.Value.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea ? AreaSpot(game, t.Key, player) : "") + "}")));
@@ -165,9 +166,9 @@ namespace DiIiS_NA.REST
 			};
 		}
 
-		static IEnumerable<Actor> Targets(Game game, DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType type, int key, Player player)
+		static IEnumerable<Actor> Targets(Game game, QuestRegistry.QuestTrigger trigger, int key, Player player)
 		{
-			Func<Actor, bool> match = type switch
+			Func<Actor, bool> match = trigger.TriggerType switch
 			{
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.HadConversation =>
 					a => a is InteractiveNPC npc && npc.Conversations.ToArray().Any(c => c.ConversationSNO == key),
@@ -176,7 +177,8 @@ namespace DiIiS_NA.REST
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.KillMonster or
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.MonsterFromGroup or
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor or
-				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger => a => (int)a.SNO == key && !a.Dead,
+				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger =>
+					a => (int)a.SNO == key && !a.Dead && (trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID)),
 				_ => a => false,
 			};
 			return game.Worlds.ToArray().OrderBy(w => w == player.World ? 0 : 1)
