@@ -2849,6 +2849,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         Logger.WarnException(e, "questEvent()");
                     }
             }
+            if (World.Game.QuestProgress is QuestSystem.ActI act1) act1.HeroReaches(this, levelArea);
             if (levelArea != _trickleLevelArea)
             {
                 _trickleLevelArea = levelArea;

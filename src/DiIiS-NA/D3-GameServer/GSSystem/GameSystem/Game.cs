@@ -874,6 +874,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 							DisplayButton = true,
 							Failed = false
 						});
+						// A joining hero misses the markers sent with the step's advance, and a resumed game has none to send.
+						QuestManager.SetQuestMarkers(joinedPlayer);
 					}
 
 					if (joinedPlayer.PlayerIndex == 0)

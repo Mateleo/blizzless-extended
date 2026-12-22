@@ -12,6 +12,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
                 if (actr.SNO == ActorSno._zombiefemale_a_tristramquest_unique)
                 {
                     actr.Attributes[GameAttributes.Quest_Monster] = false;
+                    actr.Attributes[GameAttributes.MinimapActive] = false;
                     actr.Attributes.BroadcastChangedIfRevealed();
                 }
         }

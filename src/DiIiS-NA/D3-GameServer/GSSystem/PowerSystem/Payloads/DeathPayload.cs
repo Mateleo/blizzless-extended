@@ -123,6 +123,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				Target.Attributes.BroadcastChangedIfRevealed();
 			}
 
+			if (Target is ActorSystem.Implementations.Monsters.WretchedMother && Target.Attributes[GameAttributes.MinimapActive])
+			{
+				Target.Attributes[GameAttributes.MinimapActive] = false;
+				Target.Attributes.BroadcastChangedIfRevealed();
+			}
+
 			if (new System.Diagnostics.StackTrace().FrameCount > 35)
 			{
 				Logger.Error("StackOverflowException prevented!: {0}", System.Environment.StackTrace);
@@ -610,6 +616,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				else if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.MonsterFromGroup)
 				{
 					Target.World.Game.QuestProgress.UpdateCounter((int)Target.SNO);
+					if (trigger.Count == Target.World.Game.QuestProgress.QuestTriggers[(int)Target.SNO].Counter)
+						trigger.QuestEvent.Execute(Target.World);
 				}
 			}
 			else if (Target.World.Game.SideQuestProgress.QuestTriggers.ContainsKey((int)Target.SNO))

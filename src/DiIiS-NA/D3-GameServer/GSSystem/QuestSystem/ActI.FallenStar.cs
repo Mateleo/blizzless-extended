@@ -6,6 +6,7 @@ using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
@@ -15,6 +16,20 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		const int FallenStar = 87700;
 		const int GateAttackAmbientZombies = 193432;
 		const string GateFight = "gate-fight", InnFight = "inn-fight";
+
+		const int OldRuins = 101351, OldTristramCallout = 174619;
+
+		public bool HuntsWretchedMothers => Game.CurrentQuest == FallenStar && Game.CurrentStep is not (55 or 26) &&
+			!(QuestTriggers.TryGetValue((int)ActorSno._zombiefemale_a_tristramquest_unique, out var bonus) && Game.CurrentStep == 27 && bonus.Counter >= bonus.Count);
+
+		// "Old Tristram. Diablo himself once walked this place.": no data file starts it; retail plays it about 4 s after
+		// the hero reaches The Old Ruins (#223).
+		public void HeroReaches(Player hero, int levelArea)
+		{
+			bool Hunting() => Game.CurrentQuest == FallenStar && Game.CurrentStep == 27;
+			if (levelArea != OldRuins || !Hunting() || !Game.TryMarkHeroCallout(hero.HeroKey, OldTristramCallout)) return;
+			hero.Conversations.Schedule(OldTristramCallout, 210, () => hero.World?.SNO == WorldSno.trout_town && Hunting(), source: "code:old-ruins");
+		}
 
 		// Scene markers of trOut_Tristram_E10_S15: Rumford_TalkLoc, Loc_RumfordFace, GateGuardMark3 and GateGuardMark4.
 		static readonly Vector3D RumfordPost = new(20.85f, 173.82f, 23.95f), RumfordFaces = new(26.1f, 196.33f, 24.49f);

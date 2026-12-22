@@ -187,7 +187,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     StartConversation(Game.GetWorld(WorldSno.trout_town), 156223);
-                    ListenKill(ActorSno._zombiefemale_unique_wretchedqueen, 1, new Advance());
+                    ListenKill(ActorSno._zombiefemale_unique_wretchedqueen, 1, new Advance(), marked: true);
                     ListenKillBonus(ActorSno._zombiefemale_a_tristramquest_unique, 3, new SideTarget());
                 }
             });
