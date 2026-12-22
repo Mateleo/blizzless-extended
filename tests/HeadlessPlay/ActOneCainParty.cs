@@ -54,8 +54,9 @@ internal static class ActOneCainParty
         passed &= Interrupt(o, "skipped at the ledge", 8, SkipAsSecondHero);
         passed &= Interrupt(o, "skipped during Leoric's speech", 21, SkipAsSecondHero);
         passed &= Interrupt(o, "left by the whole party", 10, Leave);
-        foreach (var step in new[] { 7, 28, 49, 39, 41 })
+        foreach (var step in new[] { 7, 28, 49, 39 })
             passed &= Resume(o, step, "Leah comes along", ActOneStory.LeahCameAlong);
+        passed &= Resume(o, 41, "Leah climbs into the cellar first", s => ReachHut(s) ?? ActOneStory.LeahGoesDownFirst(s));
         passed &= Resume(o, 43, "Daltyn attacks, once", s => EnterCellar(s) ?? ActOneStory.LeahIsInTheCellar(s) ??
             ActOneStory.DaltynAndTheRisenAttack(s) ?? LeaveCellar(s) ?? EnterCellar(s) ?? FiveEnemies(s));
         passed &= Resume(o, 45, "Leah is at the book", s => EnterCellar(s) ?? LeahReads(s));
@@ -71,6 +72,14 @@ internal static class ActOneCainParty
         s.WaitUntil(() => !s.Game.OnLoadWorldActions.TryGetValue(WorldSno.trout_town, out var actions) || actions.Count == 0, TimeSpan.FromSeconds(3));
         var failure = check(s);
         return Scenarios.Expect(failure == null, $"resumed at 72095/{step}: {what} ({failure ?? "yes"})");
+    }
+
+    static string ReachHut(Session s)
+    {
+        var portal = s.Bot0.Player.World.Portals.FirstOrDefault(p => p.Destination?.WorldSNO == (int)WorldSno.trout_adriascellar);
+        if (portal == null) return "Adria's cellar portal is missing";
+        lock (s.Game.UpdateLock) s.Bot0.Player.Teleport(portal.Position);
+        return null;
     }
 
     static string EnterCellar(Session s) => Move(s, WorldSno.trout_adriascellar);
@@ -123,7 +132,7 @@ internal static class ActOneCainParty
         var ended = BotClient.Now;
         Thread.Sleep(4000);
         failure ??= s.Game.CurrentQuest != ActOneRescue.Quest || s.Game.CurrentStep != 15 ? $"the quest is at {s.Game.CurrentQuest}/{s.Game.CurrentStep}" : null;
-        failure ??= passage.GetActorsBySNO(ActorSno._skeleton_cain, ActorSno._skeletonking_ghost).Count > 0 ? "the cast is still there" : null;
+        failure ??= passage.GetActorsBySNO(ActorSno._skeleton_cain, ActorSno._skeletonking_ghost).Any(a => !a.Dead) ? "the cast is still there" : null;
         foreach (var bot in s.Bots)
         {
             if (failure != null) break;
@@ -141,8 +150,8 @@ internal static class ActOneCainParty
         if (!s.WaitUntil(() => s.Game.CurrentStep == 15, TimeSpan.FromSeconds(2))) return "skipping did not end the scene";
         foreach (var bot in s.Bots)
             if (ActOneStory.OneCain(s, bot) is { } cains) return $"{bot.Name} {cains}";
-        var guards = passage.GetActorsBySNO(ActorSno._skeleton_a_cain_unique).Count(a => !a.Dead);
-        return guards == 1 ? null : $"{guards} skeletons guard Cain";
+        var guards = passage.GetActorsBySNO(ActorSno._skeleton_a_cain).Count(a => !a.Dead);
+        return guards == 4 ? null : $"{guards} skeletons guard Cain";
     }
 
     static string Leave(Session s, World passage)

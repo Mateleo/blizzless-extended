@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using D3.Quests;
+using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.Extensions;
 using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.Helpers.Math;
@@ -205,6 +206,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				if (!Game.Empty)
 				{
 					SaveQuestProgress(true);
+					RevealQuestProgress(); // The completion step takes the finished objectives off the client's tracker.
 					Logger.QuestInfo(
 						$"{Emoji.Known.NextTrackButton} Quest Advance ".StyleAnsi("white") +
 						$"Game #{Game.GameId.StyleAnsi("underline")} " +
@@ -276,8 +278,14 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					Logger.WarnException(e, "Advance() exception caught:");
 				}
 
-				Advance();
-				return; // The nested advance already published and saved the new objective.
+				// A quest opens on its unassigned step, where retail waits for the conversation that assigns it. A script
+				// that listens for one stays here, which also leaves the reward window of the finished quest on screen:
+				// the client closes it as soon as a conversation starts (#251).
+				if (Game.QuestProgress.QuestTriggers.Count == 0)
+				{
+					Advance();
+					return; // The nested advance already published and saved the new objective.
+				}
 			}
 
 			if (!Game.Empty)
@@ -409,16 +417,15 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		public void AdvanceTo(int snoQuest, int stepId)
 		{
 			var quest = Quests[snoQuest];
-			if (stepId == -1)
-				stepId = quest.Steps[-1].NextStep;
 			if (quest.NextQuest != -1 && quest.Steps.TryGetValue(stepId, out var step) && step.NextStep == -1 &&
-				Quests.TryGetValue(quest.NextQuest, out var nextQuest))
+				Quests.ContainsKey(quest.NextQuest))
 			{
 				snoQuest = quest.NextQuest;
-				stepId = nextQuest.Steps[-1].NextStep;
+				stepId = -1;
 			}
 			int cycle = 0;
-			while (!(Game.CurrentQuest == snoQuest && Game.CurrentStep == stepId) && Game.Working)
+			// Step -1 is the start of the quest: its unassigned step, or its first objective when nothing assigns it.
+			while (!(Game.CurrentQuest == snoQuest && (stepId == -1 || Game.CurrentStep == stepId)) && Game.Working)
 			{
 				Advance();
 				cycle++;
@@ -727,10 +734,20 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				quest.Steps.TryGetValue(step, out var questStep) && questStep.Completed ||
 				Game.CurrentQuest == snoQuest && Game.CurrentStep == step);
 
+		// Adventure Mode sits after Act V: open-ended ranges (-1) and ranges spanning to an act finale (-3) stay active,
+		// while mid-act ranges (e.g. Mayor Holus blocking cart 91615) and pre-finale blockers (263283) do not.
+		public bool IsOpenInAdventureMode(QuestRange range) =>
+			range != null && (range.Header.SNOId is 312431 or 214766 || range.Enitys.Any(e => e != null && (
+				e.End.SNOQuest == -1 ||
+				e.End.StepID == -3 && Game.IsFinalQuestOfAct(e.End.SNOQuest))));
+
+		const int TristramWagonBlock = 91615;
+
 		public bool IsInQuestRange(QuestRange range)
 		{
 			if (range.Header.SNOId == 312431) return (Game.CurrentAct == 3000);
 			if (range.Header.SNOId == 214766) return true;
+			if (range.Header.SNOId == TristramWagonBlock && Game.CurrentAct == 3000) return false;
 
 			foreach (var rangeEntry in range.Enitys)
 				if (rangeEntry != null && RangeStarted(rangeEntry.Start.SNOQuest, rangeEntry.Start.StepID) &&
@@ -740,15 +757,38 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			return false;
 		}
 
+		public bool HasReachedStep(int questSno, int step) => RangeStarted(questSno, step);
+
+		public int PreviousQuest => Game.CurrentQuest == -1 ? -1
+			: Quests.Where(quest => quest.Value.NextQuest == Game.CurrentQuest).Select(quest => quest.Key).FirstOrDefault(-1);
+
+		// Whether the current quest has already waited for this conversation, or, until the current quest begins, the previous one.
+		public bool IsRecentQuestConversation(int snoConversation) =>
+			HasWaitedFor(Game.CurrentQuest, snoConversation) || Game.CurrentStep == -1 && HasWaitedFor(PreviousQuest, snoConversation);
+
+		private bool HasWaitedFor(int questSno, int snoConversation)
+		{
+			if (!DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.Quest].TryGetValue(questSno, out var asset) || asset.Data is not DiIiS_NA.Core.MPQ.FileFormats.Quest quest) return false;
+			return RangeEnded(questSno, -1) && WaitsFor(quest.QuestUnassignedStep) ||
+				quest.QuestSteps.Any(step => RangeEnded(questSno, step.ID) && WaitsFor(step));
+
+			bool WaitsFor(IQuestStep step) => step.StepObjectiveSets.Any(set => set.StepObjectives.Any(objective =>
+				objective.ObjectiveType == QuestStepObjectiveType.HadConversation && objective.SNOName1.Id == snoConversation));
+		}
+
 		private bool RangeStarted(int questSno, int step)
 		{
 			if (questSno == -1) return true;
 			if (Quests.TryGetValue(questSno, out var quest))
-				return step == -1
-					? quest.Completed || Game.CurrentQuest == questSno || quest.Steps.Values.Any(s => s.Completed)
-					: HasCompletedStep(quest, step) || IsCurrentStep(questSno, step);
+				return step switch
+				{
+					-3 => quest.Completed,
+					-1 => quest.Completed || Game.CurrentQuest == questSno || quest.Steps.Values.Any(s => s.Completed),
+					_ => HasCompletedStep(quest, step) || IsCurrentStep(questSno, step),
+				};
 
-			return step == -1 && (Game.ActOfCampaignQuest(questSno) is not { } act || act < Game.CurrentAct);
+			return (step == -1 || step == -3 && Game.CurrentAct != 3000) &&
+				(Game.ActOfCampaignQuest(questSno) is not { } act || act < Game.CurrentAct);
 		}
 
 		private bool RangeEnded(int questSno, int step)
@@ -762,7 +802,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					_ => HasCompletedStep(quest, step),
 				};
 
-			return step is -3 or -1 && Game.CurrentAct != 3000 && Game.ActOfCampaignQuest(questSno) is { } act && act < Game.CurrentAct;
+			return Game.CurrentAct != 3000 && Game.ActOfCampaignQuest(questSno) is { } act && act < Game.CurrentAct;
 		}
 
 		private static bool HasCompletedStep(QuestRegistry.Quest quest, int step) =>

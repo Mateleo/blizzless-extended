@@ -746,7 +746,17 @@ namespace DiIiS_NA.LoginServer.Toons
 		}
 
 		public int CampaignQuest => _allQuests.Contains(DbToon.CurrentQuestId) ? DbToon.CurrentQuestId : 87700;
-		public int CampaignQuestStep => _allQuests.Contains(DbToon.CurrentQuestId) ? DbToon.CurrentQuestStepId : -1;
+		public int CampaignQuestStep => _allQuests.Contains(DbToon.CurrentQuestId) ? MenuStep(DbToon.CurrentQuestId, DbToon.CurrentQuestStepId) : -1;
+
+		// The quest menu has a title only for checkpoints: any other step shows "!!Missing!! - 72222:Step43BNetTitle"
+		// (#244). Resuming a game still starts at the exact saved step. The data lists the steps in the order they are played.
+		private static int MenuStep(int quest, int step)
+		{
+			if (!MPQStorage.Data.Assets[SNOGroup.Quest].TryGetValue(quest, out var asset)) return -1;
+			var steps = ((Core.MPQ.FileFormats.Quest)asset.Data).QuestSteps;
+			var at = steps.FindIndex(s => s.ID == step);
+			return steps.Take(at + 1).LastOrDefault(s => s.IsCheckpoint)?.ID ?? -1;
+		}
 
 		private IEnumerable<DBQuestHistory> ReadCampaignHistory() =>
 			DBSessions.SessionQueryWhere<DBQuestHistory>(h => h.DBToon.Id == PersistentID)
@@ -839,7 +849,7 @@ namespace DiIiS_NA.LoginServer.Toons
 					{
 						var quest = D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(entry.QuestId);
 						if (!entry.isCompleted)
-							quest.SetHighestPlayedQuestStep(entry.QuestStep);
+							quest.SetHighestPlayedQuestStep(MenuStep(entry.QuestId, entry.QuestStep));
 						digest.AddQuestHistory(quest);
 					}
 				}
@@ -945,7 +955,7 @@ namespace DiIiS_NA.LoginServer.Toons
 											var quest = D3.Hero.QuestHistoryEntry.CreateBuilder()
 													.SetSnoQuest(inv.QuestId);
 												if (inv.isCompleted != true)
-													quest.SetHighestPlayedQuestStep(inv.QuestStep);
+													quest.SetHighestPlayedQuestStep(MenuStep(inv.QuestId, inv.QuestStep));
 											digest.AddQuestHistory(quest);
 										}
 					digest

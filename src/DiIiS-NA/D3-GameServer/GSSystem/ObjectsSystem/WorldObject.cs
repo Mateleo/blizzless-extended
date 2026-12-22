@@ -87,7 +87,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 
 			}
 			catch { }
-			World = null;
+			// A reveal on another thread reads World throughout; it must not vanish halfway.
+			lock (World?.Game?.RevealSync ?? this)
+				World = null;
 		}
 
 		public void Dispose()

@@ -137,17 +137,22 @@ wt="$tmp/worktree"
 
 cleanup() {
   if (( keep_worktree == 0 )); then
+    # git refuses to remove a worktree with submodules: deinit CascLib first, and prune what rm -rf leaves registered.
     if [[ -d "$wt" ]]; then
+      git -C "$wt" submodule deinit --all --force >/dev/null 2>&1 || true
       git -C "$repo_root" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
     fi
     rm -rf "$tmp"
+    git -C "$repo_root" worktree prune || true
   else
     echo ""
     echo "Kept review worktree at: $wt"
-    echo "Cleanup when done: git -C \"$repo_root\" worktree remove --force \"$wt\" && rm -rf \"$tmp\""
+    echo "Cleanup when done: git -C \"$wt\" submodule deinit --all --force && git -C \"$repo_root\" worktree remove --force \"$wt\" && rm -rf \"$tmp\""
   fi
 }
 trap cleanup EXIT
+trap 'exit 130' INT HUP
+trap 'exit 143' TERM
 
 echo "== Creating disposable worktree"
 if (( do_merge == 1 )); then

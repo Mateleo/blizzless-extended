@@ -267,6 +267,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public int CurrentSideStep = -1;
 
+		private readonly System.Collections.Concurrent.ConcurrentDictionary<(ulong HeroKey, int Conversation), bool> _playedHeroCallouts = new();
+
+		public bool TryMarkHeroCallout(ulong heroKey, int snoConversation) =>
+			_playedHeroCallouts.TryAdd((heroKey, snoConversation), true);
+
 		public int[] QuestsOrder;
 
 		public QuestRegistry QuestProgress;
@@ -1024,17 +1029,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		}
 
-		private readonly int[] _questsOrderA1 =
+		private static readonly int[] _questsOrderA1 =
 			{ 87700, 72095, 72221, 72061, 117779, 72738, 73236, 72546, 72801, 136656 };
 
-		private readonly int[] _questsOrderA2 =
+		private static readonly int[] _questsOrderA2 =
 			{ 80322, 93396, 74128, 57331, 78264, 78266, 57335, 57337, 121792, 57339 };
 
-		private readonly int[] _questsOrderA3 = { 93595, 93684, 93697, 203595, 101756, 101750, 101758 };
+		private static readonly int[] _questsOrderA3 = { 93595, 93684, 93697, 203595, 101756, 101750, 101758 };
 
-		private readonly int[] _questsOrderA4 = { 112498, 113910, 114795, 114901 };
+		private static readonly int[] _questsOrderA4 = { 112498, 113910, 114795, 114901 };
 
-		private readonly int[] _questsOrderA5 = { 251355, 284683, 285098, 257120, 263851, 273790, 269552, 273408 };
+		private static readonly int[] _questsOrderA5 = { 251355, 284683, 285098, 257120, 263851, 273790, 269552, 273408 };
 
 		private readonly int[] _questsOrderOpenWorld = { 312429 };
 
@@ -1044,6 +1049,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			_questsOrderA3.Contains(questSno) ? 200 :
 			_questsOrderA4.Contains(questSno) ? 300 :
 			_questsOrderA5.Contains(questSno) ? 400 : null;
+
+		public bool IsFinalQuestOfAct(int questSno) =>
+			questSno == _questsOrderA1[^1] ||
+			questSno == _questsOrderA2[^1] ||
+			questSno == _questsOrderA3[^1] ||
+			questSno == _questsOrderA4[^1] ||
+			questSno == _questsOrderA5[^1];
 
 		public void SetQuestProgress(int currQuest, int step)
 		{
@@ -1954,9 +1966,55 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			       5;
 		}
 
+		private static readonly (int ActSno, WorldSno Town)[] AdventureActTowns =
+		{
+			(70015, WorldSno.x1_tristram_adventure_mode_hub),
+			(70016, WorldSno.caout_refugeecamp),
+			(70017, WorldSno.a3dun_hub_keep),
+			(70018, WorldSno.a4dun_heaven_hub_keep),
+			(236915, WorldSno.x1_westmarch_hub),
+		};
+
+		private static Dictionary<int, WorldSno> _adventureTownByLevelArea;
+		private static readonly object _adventureTownLock = new();
+
+		public WorldSno AdventureTownForLevelArea(int levelArea)
+		{
+			if (_adventureTownByLevelArea == null)
+			{
+				lock (_adventureTownLock)
+				{
+					if (_adventureTownByLevelArea == null)
+					{
+						var map = new Dictionary<int, WorldSno>();
+						foreach (var (actSno, town) in AdventureActTowns)
+						{
+							if (!MPQStorage.Data.Assets[SNOGroup.Act].TryGetValue(actSno, out var asset) || asset.Data is not Act act)
+								continue;
+							foreach (var wp in act.WayPointInfo)
+								if (wp.SNOWorld != -1 && wp.SNOLevelArea != -1)
+									map.TryAdd(wp.SNOLevelArea, town);
+						}
+						_adventureTownByLevelArea = map;
+					}
+				}
+			}
+			return _adventureTownByLevelArea.TryGetValue(levelArea, out var result) ? result : WorldSno.__NONE;
+		}
+
+		public static bool IsAdventureTown(WorldSno worldSno) =>
+			Array.Exists(AdventureActTowns, entry => entry.Town == worldSno);
+
 		public WaypointInfo GetWayPointInfoById(int id)
 		{
 			Logger.MethodTrace($"id {id}");
+			var wayPointInfo = MapWaypoints();
+			return id >= 0 && id < wayPointInfo.Count ? wayPointInfo[id] : null;
+		}
+
+		// The waypoints the client's map offers in this game, indexed as TryWaypointMessage.nWaypoint counts them.
+		public List<WaypointInfo> MapWaypoints()
+		{
 			bool isOpenWorld = CurrentAct == 3000;
 			ImmutableArray<WaypointInfo> actData;
 			if (isOpenWorld)
@@ -1967,15 +2025,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					.Union(((Act)MPQStorage.Data.Assets[SNOGroup.Act][236915].Data).WayPointInfo)
 					.Where(w => w.SNOWorld != -1).ToImmutableArray();
 			else
-			{
 				actData = ((Act)MPQStorage.Data.Assets[SNOGroup.Act][CurrentActSnoId].Data).WayPointInfo
 					.ToImmutableArray();
 
-			}
-
-			var wayPointInfo = actData.Where(w => w.Flags == 3 || (isOpenWorld ? (w.Flags == 2) : (w.Flags == 1)))
-				.ToList();
-			return id >= 0 && id < wayPointInfo.Count ? wayPointInfo[id] : null;
+			return actData.Where(w => w.Flags == 3 || (isOpenWorld ? (w.Flags == 2) : (w.Flags == 1))).ToList();
 		}
 
 		#endregion

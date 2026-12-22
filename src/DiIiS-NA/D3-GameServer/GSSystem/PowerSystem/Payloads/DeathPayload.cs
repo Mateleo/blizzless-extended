@@ -1180,10 +1180,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 		private AnimationSno FindBestDeathAnimationSNO()
 		{
-			if (Context == null)
-                return AnimationSno._NONE;
-
-            TagKeyInt specialDeathTag = GetTagForSpecialDeath(Context.EvalTag(PowerKeys.SpecialDeathType));
+			// A death without an attacker (a script's Kill()) has no power to ask for a special death.
+            TagKeyInt specialDeathTag = Context == null ? null : GetTagForSpecialDeath(Context.EvalTag(PowerKeys.SpecialDeathType));
             if (specialDeathTag != null)
             {
                 float specialDeathChance = Context.EvalTag(PowerKeys.SpecialDeathChance);

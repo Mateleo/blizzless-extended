@@ -13,7 +13,7 @@ case "$mode" in
       [[ "$scenario" =~ ^[[:alnum:]_]+$ ]] || { echo "Expected a scenario name, got $scenario" >&2; exit 2; }
     done
     if (( ! ${#scenarios[@]} )); then
-      scenarios=(smoke party rejoin full logout combat inventory crafting vendor hardcore questresume rifts act1conv act1handoff)
+      scenarios=(smoke party rejoin full logout combat inventory crafting vendor hardcore questresume rifts act1conv act1handoff waypoints northgate portaldest westmgate)
     fi
     game=$(realpath "${2:-${D3_GAME_DIR:-../game}}")
     [[ -f "$game/.build.info" ]] || { echo "Missing game data in $game" >&2; exit 2; } ;;
@@ -25,9 +25,9 @@ esac
 trap 'echo "FAILED at line $LINENO: $BASH_COMMAND. Reproduce with tools/check.sh $mode" >&2' ERR
 
 echo "Linting shell and Python harnesses"
-shellcheck -S warning play.sh tools/*.sh tools/client-harness/{d3auto,d3c,d3follow,d3redeploy} tests/HeadlessPlay/*.sh .githooks/*
-python3 -m py_compile tools/client-harness/{*.py,d3pilot}
-python3 -m unittest discover -s tools/client-harness -v
+shellcheck -S warning play.sh tools/*.sh tests/HeadlessPlay/*.sh .githooks/*
+python3 -m py_compile tools/campaign-audit/*.py
+python3 -m unittest discover -s tools/campaign-audit -v
 
 # Unix-domain sockets used by the meter must fit Linux sun_path.
 TMPDIR=${TMPDIR:-/tmp}

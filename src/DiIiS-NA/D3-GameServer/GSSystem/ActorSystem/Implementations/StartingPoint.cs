@@ -9,6 +9,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	{
 		public int TargetId { get; private set; }
 
+		// The animation tag heroes arrive with, e.g. the jump down into the Cathedral.
+		public int ArrivalAnimationTag { get; private set; } = -1;
+
 		public StartingPoint(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags, false)
 		{
@@ -20,6 +23,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 			if (Tags.ContainsKey(MarkerKeys.ActorTag))
 				TargetId = Tags[MarkerKeys.ActorTag];
+			if (Tags.ContainsKey(MarkerKeys.ArrivalAnimation))
+				ArrivalAnimationTag = Tags[MarkerKeys.ArrivalAnimation];
 		}
 
 		protected override bool OnReveal(Player player)

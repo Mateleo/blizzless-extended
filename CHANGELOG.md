@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.1.0](#patch-210)**: Act I plays much closer to the live game: the gate attack, Cain's rescue, Adria's hut, hero and NPC lines, conversation menus and quest markers, plus monsters that no longer pile up.
 - **[Patch 2.0.0](#patch-200)**: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
 - **[Patch 1.8.0](#patch-180)** improves quest follower movement, fixes duplicate Mystic appearances in Westmarch and adds campaign regression checks across all five acts.
 - **[Patch 1.7.0](#patch-170)**: New Tristram villagers and Act I NPCs use their own per-marker conversation lists, barks, gossip bubbles and per-hero icons; Leah and Deckard Cain follow Act I's story as on live, with the ledge scene, Leoric's ghost, Adria's cellar and town NPC visibility fixed.
@@ -22,6 +23,56 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.1.0
+
+*December 22, 2026*
+
+Act I now plays much closer to the live game, from the attack on New Tristram's gate to the Cathedral. Most of this comes from testers' side-by-side clips. Thank you!
+
+### Act I story
+
+- **The gate of New Tristram** is already under attack when you arrive. Captain Rumford and his guards fight, then go back to their posts, and he only talks to you once the dead are down (#233).
+- **The Slaughtered Calf Inn:** nobody chats or trades in the middle of the fight, and Leah shoots her bow properly (#224, #236).
+- **New Tristram** has the right people at the right time: Mayor Holus and his cart block the road, Nek the Brawler is there, and Haedrig no longer shows up too early (#215).
+- **Adria's hut:** Leah talks on the way, leads you down into the hidden cellar, and waits by the table after the fight (#250).
+- **Cain's rescue:** King Leoric raises his skeletons around Cain, more join as you come down the stairs, and Cain leads you out instead of vanishing (#248).
+- **Leoric's Passage** no longer shows an event window when you walk in alone. Parties still vote (#249).
+- **The Cathedral:** your hero speaks at the door and drops in on arrival, and a dying guard has a few last words (#268).
+
+### Voices and conversations
+
+- Many lines that were never spoken now play, including your hero's first words on the road to New Tristram (#235, #237, #238).
+- Your hero calls out champion and rare packs, in every act (#268).
+- Townspeople say the right things at the right time, and their menus no longer offer topics too early (#234, #236, #239).
+
+### Quests and menus
+
+- The Quest Complete window stays open until you close it or start talking (#251).
+- When a quest begins, it waits for you to talk to the right person, who has the golden `!` (#251, #275).
+- Quest selection no longer shows `!!Missing!!` in place of a quest step (#244).
+- The broken red portal in the Cathedral is gone (#245).
+
+### Combat
+
+- Monsters chasing you spread out instead of piling up on one spot, in every act (#269).
+- Fixed a rare server error when a monster disappears just as a hero teleports.
+
+### Adventure Mode
+
+- In Act I, the portals between New Tristram and the road outside work both ways, and the northwest gate is open (#252).
+- Town Portal takes you back to the town of the act you are in (#252).
+
+### Known issues
+
+- A yellow ring can stay on the ground after some unique monsters die (#243).
+- Monster density and elite numbers still differ from the live game (#222).
+
+### For developers
+
+- Test servers can drive and record the real game client, which is how most of these fixes were checked. The old client scripts are gone (#253).
 
 ---
 

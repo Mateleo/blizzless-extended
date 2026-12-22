@@ -20,6 +20,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			User.PlayEffectGroup(202824);
 			yield return WaitSeconds(0.2f);
 			var world = World.Game.StartingWorld;
+			if (World.Game.CurrentAct == 3000 && !World.Game.IsChallengeRift && User is Player tpPlayer)
+			{
+				var townSno = tpPlayer.LastTownWorld;
+				if (townSno != DiIiS_NA.D3_GameServer.Core.Types.SNO.WorldSno.__NONE &&
+				    World.Game.GetWorldIfLoaded(townSno) is { } actTown)
+					world = actTown;
+			}
 			if (World.Game.IsChallengeRift)
 			{
 				if (world == World) yield break;
@@ -31,13 +38,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			var scenes = World.QuadTree.Query<Scene>(proximity);
 			var scene = scenes[0];
 			int levelArea = scene.Specification.SNOLevelAreas[0];
-			((HearthPortal)World.Game.GetHearthPortal()).ReturnWorld = World.SNO;
-			((HearthPortal)World.Game.GetHearthPortal()).ReturnPosition = User.Position;
+			var hearth = world.Actors.Values.OfType<HearthPortal>().FirstOrDefault() ?? (HearthPortal)World.Game.GetHearthPortal();
+			hearth.ReturnWorld = World.SNO;
+			hearth.ReturnPosition = User.Position;
 
 			if (User is Player player && GameSystem.SetDungeonRun.In(World)?.HomeOf(player) is { } home)
 			{
-				((HearthPortal)World.Game.GetHearthPortal()).ReturnWorld = home.World;
-				((HearthPortal)World.Game.GetHearthPortal()).ReturnPosition = home.Position;
+				hearth.ReturnWorld = home.World;
+				hearth.ReturnPosition = home.Position;
 				GameSystem.SetDungeonEntry.Tell(player, "Sets_Generic_TownPortal");
 			}
 
@@ -45,13 +53,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			((Player)User).InGameClient.SendMessage(new MessageSystem.Message.Definitions.Base.SimpleMessage(MessageSystem.Opcodes.LoadingWarping));
 			if (world != User.World)
-				User.ChangeWorld(world, World.Game.GetHearthPortal().Position);
+				User.ChangeWorld(world, hearth.Position);
 			else
-				User.Teleport(World.Game.GetHearthPortal().Position);
+				User.Teleport(hearth.Position);
 
 			User.CheckPointPosition = exCheckpoint;
-			((HearthPortal)World.Game.GetHearthPortal()).Owner = (User as Player);
-			World.Game.GetHearthPortal().SetVisible(true);
+			hearth.Owner = (User as Player);
+			hearth.SetVisible(true);
 
 			((Player)User).InGameClient.SendMessage(new HearthPortalInfoMessage
 			{

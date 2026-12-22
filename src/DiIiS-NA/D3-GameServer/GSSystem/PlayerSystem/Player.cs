@@ -149,6 +149,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public bool EventWeatherEnabled { get; set; }
 
     public bool BlacksmithUnlocked { get; set; }
+
+    // The unlock is per account, but Haedrig only sets up shop in New Tristram once this campaign has reached that
+    // point of A Shattered Crown; a retail hero on an unlocked account finds his spot empty in The Fallen Star (#215).
+    public bool HasBlacksmith => InGameClient.Game.CurrentAct == 3000 ||
+        BlacksmithUnlocked && (InGameClient.Game.CurrentAct != 0 || InGameClient.Game.QuestManager.HasReachedStep(72221, 35));
     public bool JewelerUnlocked { get; set; }
     public bool MysticUnlocked { get; set; }
     public bool KanaiUnlocked { get; set; }
@@ -1580,6 +1585,27 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             plr.InGameClient?.SendMessage(GetPlayerBanner());
     }
 
+    public void PlayArrivalAnimation()
+    {
+        var start = World?.StartingPoints.FirstOrDefault(point => point.ArrivalAnimationTag > 0 && PowerMath.Distance2D(point.Position, Position) < 5f);
+        if (start != null && AnimationSet.Animations.TryGetValue(start.ArrivalAnimationTag, out var arrival))
+            PlayActionAnimation(arrival);
+    }
+
+    private const int EliteSighted = 355439;
+    private const int EliteCalloutCooldown = 60 * 60;
+    private readonly HashSet<uint> _sightedElites = new();
+    private int _nextEliteCalloutTick;
+
+    // "A foe worth killing!": once per pack, and not again within a minute.
+    public void SightElite(Monster elite)
+    {
+        if (!_sightedElites.Add(elite.GroupId != 0 ? (uint)elite.GroupId : elite.GlobalID)) return;
+        var now = World.Game.TickCounter;
+        if (now < _nextEliteCalloutTick || !Conversations.StartConversation(EliteSighted)) return;
+        _nextEliteCalloutTick = now + EliteCalloutCooldown;
+    }
+
     public void TeleportToPlayer(int playerIndex)
     {
         var target = World?.Game?.Players.Values.FirstOrDefault(p => p.PlayerIndex == playerIndex);
@@ -2624,7 +2650,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (!powerHandled)
         {
             var actor = World.GetActorByGlobalId(message.TargetID);
-            if (actor == null) return;
+            if (actor == null || actor is InteractiveNPC && World.EncounterLocks.IsLocked((int)actor.SNO)) return;
 
 #if DEBUG
             Logger.Warn("OnTargetedActor ID: {0}, Name: {1}, NumInWorld: {2}", actor.SNO, actor.Name,
@@ -2633,6 +2659,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 #endif
             if (actor.GBHandle.Type == 1 && actor.Attributes[GameAttributes.TeamID] == 10)
                 ExpBonusData.MonsterAttacked(InGameClient.Game.TickCounter);
+            PilotTrace.OnInteract(this, actor);
             actor.OnTargeted(this, message);
         }
 
@@ -2667,6 +2694,31 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     }
 
     public int i = 0;
+
+    // What quest scripts left for the first hero to walk in this world (Game.AddOnLoadWorldAction).
+    public void RunWorldArrivalActions()
+    {
+        if (World.Game.OnLoadWorldActions.ContainsKey(World.SNO))
+        {
+            Logger.MethodTrace($"OnLoadWorldActions: {World.SNO}");
+            lock (World.Game.OnLoadWorldActions[World.SNO])
+            {
+                foreach (var action in World.Game.OnLoadWorldActions[World.SNO])
+                {
+                    try
+                    {
+                        action();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.WarnException(ex, "OnLoadWorldActions");
+                    }
+                }
+
+                World.Game.OnLoadWorldActions[World.SNO].Clear();
+            }
+        }
+    }
 
     private void OnPlayerMovement(GameClient client, ACDClientTranslateMessage message)
     {
@@ -2733,27 +2785,20 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         foreach (var actor in GetActorsInRange())
             actor.OnPlayerApproaching(this);
 
-        VacuumPickup();
-        if (World.Game.OnLoadWorldActions.ContainsKey(World.SNO))
+        // Act I arrival bark (100913 Player_EnteredGame_Float) has no data reference and fires after the
+        // intro cutscene finishes once the hero steps forward on Overlook Road (retail clip 0l4i4s t=3.0 s).
+        if (World.SNO == WorldSno.trout_town &&
+            World.Game is { CurrentAct: 0, CurrentQuest: 87700, CurrentStep: -1 } arrivalGame &&
+            arrivalGame.TryMarkHeroCallout(HeroKey, 100913))
         {
-            Logger.MethodTrace($"OnLoadWorldActions: {World.SNO}");
-            lock (World.Game.OnLoadWorldActions[World.SNO])
-            {
-                foreach (var action in World.Game.OnLoadWorldActions[World.SNO])
-                {
-                    try
-                    {
-                        action();
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.WarnException(ex, "OnLoadWorldActions");
-                    }
-                }
-
-                World.Game.OnLoadWorldActions[World.SNO].Clear();
-            }
+            Conversations.Schedule(100913, 60, () =>
+                World?.SNO == WorldSno.trout_town &&
+                World.Game is { CurrentQuest: 87700, CurrentStep: -1 },
+                source: "code:act1-arrival");
         }
+
+        VacuumPickup();
+        RunWorldArrivalActions();
 
         if (World?.Game == null) return;
         var scene = CurrentScene;
@@ -2874,6 +2919,41 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }), message.snoPower);
     }
 
+    // Puts the hero at a position of a world (another world loads like a portal trip), then runs the arrival
+    // triggers a walk in would: the level area's EnterLevelArea quest steps and bounties. Used by !tp and the pilot API.
+    public void ArriveAt(World world, Vector3D position)
+    {
+        if (world != World)
+        {
+            InGameClient.SendMessage(new SimpleMessage(Opcodes.LoadingWarping));
+            ChangeWorld(world, position);
+        }
+        else
+            Teleport(position);
+
+        var proximity = new System.Drawing.RectangleF(Position.X - 1f, Position.Y - 1f, 2f, 2f);
+        var scenes = World.QuadTree.Query<Scene>(proximity);
+        if (scenes.Count == 0) return;
+        var scene = scenes.Count == 2 && scenes[1].ParentChunkID != 0xFFFFFFFF ? scenes[1] : scenes[0];
+        var levelArea = scene.Specification.SNOLevelAreas[0];
+        var game = World.Game;
+        foreach (var triggers in new[] { game.QuestProgress.QuestTriggers, game.SideQuestProgress.QuestTriggers,
+                     game.SideQuestProgress.GlobalQuestTriggers })
+            if (triggers.TryGetValue(levelArea, out var trigger) &&
+                trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea)
+                try
+                {
+                    trigger.QuestEvent.Execute(World);
+                }
+                catch (Exception e)
+                {
+                    Logger.WarnException(e, "EnterLevelArea trigger on arrival:");
+                }
+
+        foreach (var bounty in game.QuestManager.Bounties)
+            bounty.CheckLevelArea(levelArea);
+    }
+
     private void TeleportToWaypoint(int waypointId)
     {
         var game = World.Game;
@@ -2936,6 +3016,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 PlayerIndex = PlayerIndex,
                 LevelAreaSNO = levelArea
             });
+            if (game.CurrentAct == 3000)
+            {
+                var actTown = game.AdventureTownForLevelArea(levelArea);
+                if (actTown != WorldSno.__NONE)
+                {
+                    LastTownWorld = actTown;
+                    game.PrepareWorldAsync(actTown);
+                }
+            }
             SendLastWaypointLevelArea(levelArea);
             Logger.Debug("---Waypoint Debug End---");
         });
@@ -2956,6 +3045,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     // Tells the client which level area the player last used a waypoint in. The map picks its act from this
     // level area's name, and the 2.8.0 client crashes opening the map if it was never sent.
     // The level area, or -1 for the waypoint in the player's current world.
+    public WorldSno LastTownWorld { get; set; } = WorldSno.__NONE;
+
     public void SendLastWaypointLevelArea(int levelArea = -1)
     {
         if (levelArea == -1)
@@ -3274,7 +3365,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         var unlocked = InGameClient.Game.CurrentAct == 3000 || type switch
         {
-            ArtisanType.Blacksmith => BlacksmithUnlocked,
+            ArtisanType.Blacksmith => HasBlacksmith,
             ArtisanType.Jeweler => JewelerUnlocked,
             ArtisanType.Mystic => MysticUnlocked,
             _ => false
@@ -3849,8 +3940,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         actor.ActorType != ActorType.CustomBrain && !IsHubPortalToItself(actor) && World == actor.World && World != null &&
         Position != null && (WholeWorldReveals.Contains(World.SNO) || PowerMath.Distance2D(Position, actor.Position) <= RevealRange);
 
-    private bool IsHubPortalToItself(Actor actor) => World?.SNO == WorldSno.x1_tristram_adventure_mode_hub &&
-        actor is Portal { Destination.WorldSNO: (int)WorldSno.x1_tristram_adventure_mode_hub };
+    private bool IsHubPortalToItself(Actor actor) =>
+        actor is Portal portal &&
+        (World?.SNO == WorldSno.x1_tristram_adventure_mode_hub && portal.Destination?.WorldSNO == (int)WorldSno.x1_tristram_adventure_mode_hub ||
+         World?.SNO == WorldSno.trout_town && portal.Destination is { WorldSNO: (int)WorldSno.trout_town, StartingPointActorTag: 484 });
 
     public void RevealActorsToPlayer()
     {
@@ -3865,13 +3958,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 continue;
 
             if (IsHubPortalToItself(actor)) continue;
-            if (World.SNO == WorldSno.trout_town && actor is Portal portal1)
-                if (portal1.Destination.WorldSNO == (int)WorldSno.trout_town &&
-                    portal1.Destination.DestLevelAreaSNO == 19947)
-                {
-                    portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
-                    portal1.Destination.StartingPointActorTag = 483;
-                }
 
             if (actor.ActorType != ActorType.ClientEffect && actor.ActorType != ActorType.AxeSymbol &&
                 actor.ActorType != ActorType.CustomBrain) actor.Reveal(this);
@@ -4024,6 +4110,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public override void OnTeleport()
     {
         Unreveal(this);
+        if (InGameClient.Game.CurrentAct == 3000 && Game.IsAdventureTown(World.SNO))
+            LastTownWorld = World.SNO;
         BeforeChangeWorld();
         RevealScenesToPlayer();
         RevealPlayersToPlayer();
@@ -6043,6 +6131,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (Math.Abs(current - Attributes[GameAttributes.Resource_Cur, resourceID]) < Globals.FLOAT_TOLERANCE) return;
 
+        PilotTrace.OnResource(this, resourceID, current, Attributes[GameAttributes.Resource_Cur, resourceID]);
         Attributes.BroadcastChangedIfRevealed();
     }
 

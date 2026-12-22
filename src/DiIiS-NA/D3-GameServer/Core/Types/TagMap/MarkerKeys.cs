@@ -45,10 +45,14 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeySNO DestinationLevelArea = new TagKeySNO(526853);
 
 		public static TagKeyInt SavepointId = new TagKeyInt(526976);
+		public static TagKeyInt ArrivalAnimation = new TagKeyInt(527872);
 
 		public static TagKeySNO TriggeredConversation = new TagKeySNO(528128);
 		public static TagKeySNO TriggeredConversation1 = new TagKeySNO(528129);
 		public static TagKeyFloat TriggerDistance = new TagKeyFloat(528384);
+		public static TagKeyFloat TriggerBoxX = new TagKeyFloat(524292);
+		public static TagKeyFloat TriggerBoxY = new TagKeyFloat(524293);
+		public static TagKeyFloat TriggerBoxZ = new TagKeyFloat(524294);
 		public static TagKeySNO TriggeredActor = new TagKeySNO(526592);
 		public static TagKeyInt StartsOperated = new TagKeyInt(527360);
 		public static TagKeySNO OpenQuestRange = new TagKeySNO(527376);

@@ -21,7 +21,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		public override void Execute(MapSystem.World world)
 		{
 			if (world.Game.Empty) return;
-			SetActorOperable(world, ActorSno._captainrumfoord, false);
 			StartConversation(world, 198199);
 
 			var wave1Actors = world.GetActorsInGroup("GizmoGroup1");
@@ -80,16 +79,5 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			}
 			return true;
 		}
-
-		public static bool SetActorOperable(MapSystem.World world, ActorSno sno, bool status)
-		{
-			var actor = world.GetActorBySNO(sno);
-			foreach (var player in world.Players)
-			{
-				actor.Attributes[GameAttributes.NPC_Is_Operatable] = status;
-			}
-			return true;
-		}
-
 	}
 }

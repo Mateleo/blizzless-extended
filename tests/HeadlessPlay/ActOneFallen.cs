@@ -62,7 +62,7 @@ internal static class ActOneFallen
         }
         if (!s.Bots.Any(bot => bot.Client.Inbox.OfType<WaypointActivatedMessage>().Any(m => m.SNOLevelArea == 91133)))
             return "No bot decoded the Old Tristram waypoint activation";
-        return Talk(s, ActorSno._captainrumfoord, 198521, 7, 72095);
+        return TurnIn(s, ActorSno._captainrumfoord, 198521, ActorSno._leah, 198541, 7, 72095);
     }
 
     internal static string WaypointToTown(Session s)
@@ -126,6 +126,25 @@ internal static class ActOneFallen
             return $"{bot.Name} used {portal.SNO} but did not enter {destination}";
         if (player.Attributes[GameAttributes.Loading]) bot.CompleteLoad();
         return null;
+    }
+
+    /// <summary>
+    /// Hands a quest in and takes the next one. The finished quest's reward window must stay up: the client closes it when
+    /// a conversation starts, so the next quest waits on its unassigned step until its giver is talked to (#251).
+    /// </summary>
+    internal static string TurnIn(Session s, ActorSno receiver, int conversation, ActorSno giver, int assigning, int firstStep,
+        int nextQuest, float approachRadius = 5f)
+    {
+        var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
+        var failure = Talk(s, receiver, conversation, -1, nextQuest, approachRadius);
+        if (failure != null) return failure;
+        if (s.WaitUntil(() => s.Game.CurrentStep != -1 || s.Bots.Any(bot => bot.Client.MessagesAfter(marks[bot])
+                .OfType<PlayConvLineMessage>().Any(line => line.PlayLineParams.SNOConversation == assigning)), TimeSpan.FromSeconds(3)))
+            return $"Quest {nextQuest} started conversation {assigning} by itself, which closes the reward window";
+        foreach (var bot in s.Bots)
+            if (bot.Client.MessagesAfter(marks[bot]).OfType<QuestStepCompleteMessage>().Count(m => m.QuestStepComplete.IsQuestComplete) != 1)
+                return $"{bot.Name} did not get exactly one quest reward window";
+        return Talk(s, giver, assigning, firstStep, nextQuest);
     }
 
     internal static string Talk(Session s, ActorSno actorSno, int conversation, int nextStep, int nextQuest = 87700,

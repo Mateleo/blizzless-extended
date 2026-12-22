@@ -44,7 +44,7 @@ dotnet publish src/DiIiS-NA/Blizzless.csproj -c Release -o publish
 | `src/Shared/` | Shared types between the server and tools (e.g. CombatMeter protocol) |
 | `tests/` | Regression suites (`LoggingRegression`, `CascStructOffsets`, `CombatRegression`, `CubeRegression`), formal proofs (`TlaCs`, `FormalProofs`), and `HeadlessPlay` |
 | `specs/tla/` | Generated TLA+ specifications and configs cross-checked with TLC in CI |
-| `tools/` | Native CascLib build scripts, client launcher scripts, protocol inspection scripts, and `client-harness` campaign audit |
+| `tools/` | Native CascLib build scripts, client launcher scripts, protocol inspection scripts, and the `campaign-audit` trace checker |
 | `docs/` | Protocol, coverage, combat, and campaign audit notes |
 | `db/` | PostgreSQL initialization schema (`db/initdb/dump.sql`) |
 
@@ -86,7 +86,7 @@ Run these commands from the server checkout on Linux with Bash, Python 3, ShellC
 
 The first command needs no game files, Docker or database. The other two start and remove a private PostgreSQL 17 container with Docker. The test server uses temporary configuration and a fresh account database. Login runs on its own without loading game data. The gameplay scenarios use a stub battle backend.
 
-The gameplay run covers entering a world, party scaling, repeated rejoins, a full party, logout, combat, inventory across a round trip, crafting, vendors, hardcore death, quest resume and rifts. Run the relevant scenario directly when debugging. For example, with a configured local publish directory and PostgreSQL running, use `dotnet run --project tests/HeadlessPlay -c Release -- --publish publish --game /path/to/DiabloIII inventory`.
+The gameplay run covers entering a world, party scaling, repeated rejoins, a full party, logout, combat, inventory across a round trip, crafting, vendors, hardcore death, quest resume, rifts, the Act I conversations and handoff, waypoint travel, the north-gate ladder, portal destinations, and quest gates that must start shut in Campaign. Run the relevant scenario directly when debugging. For example, with a configured local publish directory and PostgreSQL running, use `dotnet run --project tests/HeadlessPlay -c Release -- --publish publish --game /path/to/DiabloIII inventory`.
 
 For bug fixes, reproduce the failure first. Keep the expected outcome independent of the implementation. A passing run after a failure needs an explanation. Include the failing case, seed when applicable, and final commands in the PR.
 
@@ -96,9 +96,10 @@ For campaign changes, run the campaign regression checks documented in [docs/cam
 
 1. Branch from `dev` (or open an issue first to discuss larger architectural changes).
 2. Keep pull requests focused on one bug fix or feature.
-3. Add or extend a regression test (`HeadlessPlay`, `CombatRegression`, `CubeRegression`, or `tools/client-harness`) for bug fixes and new protocol/gameplay behavior.
+3. Add or extend a regression test (`HeadlessPlay`, `CombatRegression`, `CubeRegression`, or `tools/campaign-audit`) for bug fixes and new protocol/gameplay behavior.
 4. Run the offline test suite and relevant game-data checks before opening the PR, and note in the PR description what you verified.
 5. Update `CHANGELOG.md` (and `docs/` files such as `docs/client-message-coverage.md` or `docs/bgs-coverage.md` when protocol coverage changes).
+   Write patch notes for players, in plain words: what they will notice in the game, not how the code changed. Leave out class names, ids and internals, and link the issue or PR for details. Keep developer-only changes to a short section at the end.
 6. Never commit Diablo III game files, CASC extracts, personal captures/screenshots, certificates, or credentials.
 
 ## License

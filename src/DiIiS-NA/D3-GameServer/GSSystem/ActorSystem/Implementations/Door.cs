@@ -1,4 +1,6 @@
-﻿using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+﻿using DiIiS_NA.Core.MPQ;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -38,7 +40,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		bool StartsOpen()
 		{
 			if (SNO == ActorSno._trout_oldtristram_exit_gate && World.Game.CurrentAct == 3000) return true;
-			if (Tags?.ContainsKey(MarkerKeys.OpenQuestRange) == true) return false;
+			// In Campaign the quest scripts open these doors as the story reaches them (Leah's gate, the Cathedral bookshelf,
+			// Gideon's Court); only Adventure Mode, which has no story to open them, reads the open quest range here.
+			if (Tags?.ContainsKey(MarkerKeys.OpenQuestRange) == true)
+			{
+				int qrSno = Tags[MarkerKeys.OpenQuestRange].Id;
+				return World.Game.CurrentAct == 3000 && qrSno > 0 &&
+				       MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(qrSno, out var asset) &&
+				       asset.Data is DiIiS_NA.Core.MPQ.FileFormats.QuestRange range &&
+				       World.Game.QuestManager.IsOpenInAdventureMode(range);
+			}
 			if (SNO is ActorSno._x1_westm_door_gate or ActorSno._x1_westm_door_gate_soul
 			    or ActorSno._x1_fortress_crystal_prison_shield or ActorSno._p43_ad_westm_door_giant_lowering) return true;
 			return ActorData.TagMap.ContainsKey(ActorKeys.ClientTargetable) && ActorData.TagMap[ActorKeys.ClientTargetable] == 0 &&
@@ -50,6 +61,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			// Always shown open (see OnReveal): what stands in it must stay usable. It hid the second-floor portal of a
 			// rift whose first floor is the Zoltun ruins tileset.
 			if (isOpened || SNO == ActorSno._a2dun_zolt_random_portal_timed) return;
+			// In Adventure Mode this gate stays closed while the OpenWorld_Trist_E_* portals beside it connect the hub and trout_town.
+			if (SNO == ActorSno._trout_newtristram_gate_town && World.Game.CurrentAct == 3000) return;
 			HiddenPortals = GetObjectsInRange<Portal>(10f).ToList();
 			NearestPortal = HiddenPortals.FirstOrDefault();
 			foreach (var portal in HiddenPortals)

@@ -33,6 +33,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player
             client.Player.Attributes[GameAttributes.Buff_Icon_Start_Tick0, 0x33C40] = 0;
 
             client.Player.Attributes.BroadcastChangedIfRevealed();
+            player.PlayArrivalAnimation();
+            GSSystem.GameSystem.PilotTrace.OnLoaded(player);
 
             Task.Delay(TimeSpan.FromSeconds(ArrivalBuffTicks / 60.0)).ContinueWith(_ =>
             {

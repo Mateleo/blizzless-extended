@@ -25,7 +25,7 @@ if ! grep -q '^DONE reached quest 80322 ' "$out/report.md"; then
     tail -5 "$out/run.log"
     status=1
 fi
-python3 "$root/tools/client-harness/campaign_audit.py" "$out/trace.jsonl" \
+python3 "$root/tools/campaign-audit/campaign_audit.py" "$out/trace.jsonl" \
     --require 72095/28 --require 72095/43 --require 72095/11 --require 72095/15 --require 72095/19 \
     >"$out/audit.log" 2>&1 || status=1
 tail -6 "$out/audit.log"

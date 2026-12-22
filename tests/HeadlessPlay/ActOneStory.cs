@@ -106,7 +106,9 @@ internal static class ActOneStory
         var gate = s.Bot0.Player.World.GetActorBySNO(ActorSno._trout_oldtristram_exit_gate, true) as Door;
         if (!s.WaitUntil(() => gate?.isOpened == true, TimeSpan.FromSeconds(10))) return "The Old Tristram gate did not open";
         Thread.Sleep(200);
-        return LeahOpenedTheGate(s.Bot0, since, gate);
+        // Only the first bot is sure to be there: the others may still be on their way, out of earshot.
+        return LeahOpenedTheGate(s.Bot0, since, gate) ??
+            (s.WaitUntil(() => Spoken(s.Bot0, since, 167034) != null, TimeSpan.FromSeconds(10)) ? null : "Leah does not say 167034");
     }
 
     static string LeahOpenedTheGate(Bot bot, TimeSpan since, Door gate)
@@ -130,6 +132,13 @@ internal static class ActOneStory
         return s.WaitUntil(() => leah.IsRevealedToPlayer(s.Bot0.Player) && Distance(leah.Position, s.Bot0.Player.Position) < 40f,
             TimeSpan.FromSeconds(10)) ? null : $"Leah stayed behind at {leah.Position}, {Distance(leah.Position, s.Bot0.Player.Position):0} units away";
     }
+
+    public static string LeahSays(Session s, TimeSpan since, int conversation) => ForEachBot(s, bot =>
+        s.WaitUntil(() => Spoken(bot, since, conversation) != null, TimeSpan.FromSeconds(10)) ? null : $"Leah does not say {conversation}");
+
+    public static string LeahGoesDownFirst(Session s) =>
+        LeahSays(s, TimeSpan.Zero, 167051) ?? (s.WaitUntil(() => Follower(s.Bot0.Player.World, ActorSno._leah) == null, TimeSpan.FromSeconds(20))
+            ? null : "Leah does not climb down into the cellar");
 
     #endregion
 
@@ -252,9 +261,9 @@ internal static class ActOneStory
             ends.Add(walks[^1].Move.Position);
             if (walks[0].At < cainWalks[0].At) return "A skeleton set out before Cain";
             if (Jump(bot, start, stop, skeleton.Id) is { } jump) return $"A skeleton was moved by {jump}";
-            if (Vanished(bot, start, skeleton.Id) is not { } gone) return "A skeleton survived the collapse";
-            if (gone < collapse + TimeSpan.FromSeconds(1.5) || gone > collapse + TimeSpan.FromSeconds(3.1))
-                return $"A skeleton vanished {(gone - collapse).TotalSeconds:0.00} s after the bridge began to fall";
+            if (Animated(bot, start, skeleton.Id, AnimationSno.skeleton_death) is not { } gone) return "A skeleton survived the collapse";
+            if (gone < collapse || gone > collapse + TimeSpan.FromSeconds(1))
+                return $"A skeleton died {(gone - collapse).TotalSeconds:0.00} s after the bridge began to fall";
         }
         if (SkeletonSpots.Any(spot => ends.Count(end => Distance(end, spot) <= 1f) != 1)) return $"The skeletons stopped at {string.Join("; ", ends)}";
 
@@ -280,6 +289,10 @@ internal static class ActOneStory
         Log.Info($"{bot.Name}, seconds into the ledge scene: " + string.Join(", ", order.Select(o => $"{o.What} {(o.At.Value - start).TotalSeconds:0.0}")));
         return null;
     }
+
+    public static (int Guards, int Uniques) LeoricsGuardsRaisedFor(Bot bot) => (
+        Appeared(bot, TimeSpan.Zero, ActorSno._skeleton_a_cain).Select(a => a.Id).Distinct().Count(),
+        Appeared(bot, TimeSpan.Zero, ActorSno._skeleton_a_cain_unique).Select(a => a.Id).Distinct().Count());
 
     public static string OneCain(Session s, Bot bot)
     {

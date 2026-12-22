@@ -67,7 +67,18 @@ internal static class ActOneInn
             if (leah == null || !CampaignNavigation.Approach(s, leader, leah.Position, 5f))
                 return "Could not walk to Leah from the inn checkpoint";
         }
-        var failure = ActOne.Fight(s, 46, () =>
+        var inn = leader.Player.World;
+        var talkative = inn.Actors.Values.OfType<InteractiveNPC>()
+            .Where(n => n.Visible && n.Attributes[GameAttributes.NPC_Has_Interact_Options, leader.Player.PlayerIndex]).ToArray();
+        if (talkative.Length > 0) return $"During the fight the hero can still talk to {string.Join(", ", talkative.Select(n => n.SNO))}";
+        var barkeep = inn.GetActorBySNO(ActorSno._trout_barkeep);
+        var clicked = leader.Client.MarkInbox();
+        leader.Use(-1, barkeep);
+        Thread.Sleep(500);
+        if (leader.Client.MessagesAfter(clicked).Any(m => m is OpenTradeWindowMessage or NPCInteractOptionsMessage))
+            return "The barkeep trades during the fight";
+
+        void Hear()
         {
             foreach (var message in leader.Client.MessagesAfter(seen))
             {
@@ -76,8 +87,13 @@ internal static class ActOneInn
                 answered = true;
                 Advance(leader, line);
             }
-        }, ActorSno._zombieskinny_a_leahinn);
-        return failure ?? (answered ? null : "The quest advanced without the barkeep's conversation packet");
+        }
+        var failure = ActOne.Fight(s, 46, Hear, ActorSno._zombieskinny_a_leahinn);
+        if (failure != null) return failure;
+        if (!s.WaitUntil(() => { Hear(); return answered; }, TimeSpan.FromSeconds(5))) return "The barkeep says nothing after the fight";
+        var host = (InteractiveNPC)inn.GetActorBySNO(ActorSno._leah);
+        return s.WaitUntil(() => host.Attributes[GameAttributes.Conversation_Icon, leader.Player.PlayerIndex] == 2, TimeSpan.FromSeconds(5))
+            ? null : "Leah has no quest icon after the fight";
     }
 
     static string VisitInn(Session s)

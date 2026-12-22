@@ -99,6 +99,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			float speed = GetActionSpeed();
 			var animationSNO = GetActionAnimationSNO();
 			#region Animation overrides
+			// Leah shoots with her bow; the powers' own animation tags resolve to her throw.
+			if (User.SNO is ActorSno._leah or ActorSno._leah_adriacellar && PowerSNO is 30599 or 99902)
+				animationSNO = AnimationSno.leah_bow_attack_01;
 			if(animationSNO == AnimationSno._NONE)
 				switch (User.SNO)
 				{
@@ -109,11 +112,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						case ActorSno._p6_necro_skeletonmage_f_archer:
 							animationSNO = AnimationSno.x1_skeletonarcher_westmarch_attack_01;
 							speed = 2f;
-							break;
-						case ActorSno._leah:
-						case ActorSno._leah_adriacellar:
-							if (PowerSNO == 30599)
-								animationSNO = AnimationSno.leah_bow_attack_01;
 							break;
 				}
 			#endregion

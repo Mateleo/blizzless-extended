@@ -1,12 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.Act_I;
 using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
@@ -19,7 +22,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		static readonly Vector3D LeahBookLocation = new(71.57f, 67.17f, 0f);
 		static readonly Vector3D CainBookshelf = new(85.64f, 158.13f, 0.26f);
-		static readonly Vector3D CainExitPortal = new(72.58f, 158.03f, 0.05f);
+		static readonly Vector3D SecondWaveTrigger = new(113.85f, 217.74f, 6.54f);
+		const float SecondWaveRange = 35f;
+		const float OutOfTheArrivalRoom = 160f;
+		const int DyingGuardLine = 157896;
+		const string CainFight = "cain-fight", CainWaitsForLeah = "cain-waits-for-leah";
 
 		SceneScript _gateScene, _daltynFight, _gardenScene;
 
@@ -36,8 +43,33 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		void BringLeahAlong() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
 		{
-			if (!IsRescuing(7, 28, 49, 39, 41)) return;
+			if (!IsRescuing(7, 28, 49, 39)) return;
 			EnsureFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah, LeahGoesToAdriasHut);
+		});
+
+		// "Look, a hidden cellar! Follow me!": she climbs down ahead of the heroes.
+		void LeahGoesDownFirst() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
+		{
+			if (!IsRescuing(41)) return;
+			var town = Game.GetWorld(WorldSno.trout_town);
+			var cellar = town.Portals.FirstOrDefault(p => p.Destination?.WorldSNO == (int)WorldSno.trout_adriascellar);
+			if (cellar == null) return;
+			EnsureFollower(town, ActorSno._leah, LeahGoesToAdriasHut);
+
+			Minion leah = null;
+			var scene = new SceneScript(town, () => IsRescuing(41))
+				.WaitUntil(() => (leah = Follower(ActorSno._leah))?.World == town &&
+					MovementHelpers.GetDistance(leah.Position, cellar.Position) < 60f && town.Players.Values.Any(leah.IsRevealedToPlayer))
+				.Then(() => Say(leah, 167051))
+				.Wait(1.5f)
+				.Then(() => leah.Brain?.DeActivate());
+			scene.Then(() =>
+			{
+				var walk = new SceneScript(town, () => IsRescuing(41));
+				foreach (var point in MovementHelpers.WalkablePath(town, leah.Position, cellar.Position)) walk.Walk(leah, point, 0.35f);
+				Game.Play(walk.Then(() => DestroyFollower(ActorSno._leah)));
+			});
+			Game.Play(scene);
 		});
 
 		void LeahOpensTheGate()
@@ -84,7 +116,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				})
 				.Wait(1.4f)
 				.Then(() => gate.Open())
-				.Wait(1f));
+				.Wait(1f)
+				.Then(() => Say(leah, 167034)));
 		}
 
 		#endregion
@@ -107,6 +140,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 		}
 
+		void ExploreCellar() => Game.AddOnLoadWorldAction(WorldSno.trout_adriascellar, () =>
+		{
+			if (!IsRescuing(51)) return;
+			var cellar = Game.GetWorld(WorldSno.trout_adriascellar);
+			Game.Play(new SceneScript(cellar, () => IsRescuing(51))
+				.WaitUntil(() => Follower(ActorSno._leah_adriacellar) is { } leah && cellar.Players.Values.Any(leah.IsRevealedToPlayer))
+				.Wait(1f)
+				.Then(() => Say(Follower(ActorSno._leah_adriacellar), 167088)));
+		});
+
 		void SpawnDaltyn()
 		{
 			var cellar = Game.GetWorld(WorldSno.trout_adriascellar);
@@ -128,6 +171,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				enemy.PlayAnimation(5, AnimationSno.zombie_male_skinny_spawn);
 			}
 
+			Say(Follower(ActorSno._leah_adriacellar), 167115);
 			_daltynFight = Game.Play(new SceneScript(cellar, () => IsRescuing(43))
 				.WaitUntil(() => enemies.All(enemy => enemy.Dead || enemy.World == null))
 				.Then(() => Game.QuestManager.Advance()));
@@ -153,18 +197,39 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			}).Wait(0.3f);
 			foreach (var point in MovementHelpers.WalkablePath(leah.World, from, LeahBookLocation))
 				scene.Walk(leah, point, 0.2f);
-			scene.Wait(0.2f)
-				.Then(() =>
-				{
-					if (IsRescuing(45)) leah.PlayActionAnimation(AnimationSno.leah_read_stand_to_kneel_01);
-				})
-				.Wait(1.5f)
-				.Then(() =>
-				{
-					if (IsRescuing(45)) leah.SetIdleAnimation(AnimationSno.leah_read_kneel_idle_01);
-				});
+			scene.Wait(0.2f).Then(() =>
+			{
+				if (leah.World.Players.Values.OrderBy(p => MovementHelpers.GetDistance(p.Position, leah.Position)).FirstOrDefault() is { } hero)
+					leah.TranslateFacing(hero.Position);
+			});
 			Game.Play(scene);
 		}
+
+		#endregion
+
+		#region The dying guard
+
+		// A militiaman lies wounded on the first level and speaks as a hero comes near ("We thought we could keep the
+		// dead trapped here..."). The data has him in marker set 157889 (event A1_Cathedral_TreasureSeeker_A) but nothing
+		// that places it, so he lies at the first object location out of the arrival room.
+		void PlaceDyingGuard() => Game.AddOnLoadWorldAction(WorldSno.a1trdun_level01, () =>
+		{
+			var level = Game.GetWorld(WorldSno.a1trdun_level01);
+			var arrival = level.StartingPoints.FirstOrDefault(start => start.ArrivalAnimationTag > 0)?.Position;
+			if (arrival == null || level.GetActorBySNO(ActorSno._tristramguard_c_unarmed) != null) return;
+			var spot = level.Scenes.Values.SelectMany(scene => scene.GizmoSpawningLocations ?? []).Where(places => places != null)
+				.SelectMany(places => places).Select(place => place.Vector3D)
+				.Where(place => MovementHelpers.GetDistance(place, arrival) > OutOfTheArrivalRoom && level.CheckLocationForFlag(place, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
+				.MinBy(place => MovementHelpers.GetDistance(place, arrival));
+			if (spot == null) return;
+
+			var guard = ActorFactory.Create(level, ActorSno._tristramguard_c_unarmed, new TagMap
+			{
+				{ MarkerKeys.TriggeredConversation, new TagMapEntry(MarkerKeys.TriggeredConversation.ID, DyingGuardLine, 2) },
+				{ ActorKeys.TriggerOneShot, new TagMapEntry(ActorKeys.TriggerOneShot.ID, 1, 0) }
+			});
+			guard.EnterWorld(spot);
+		});
 
 		#endregion
 
@@ -182,20 +247,38 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 		}
 
-		void SpawnCainsGuard()
+		// Leoric's skeletons hold Cain; more rise as the heroes come to his rescue, and Headcleaver comes last with his own.
+		void DefendCain()
 		{
+			if (!IsRescuing(15)) return;
 			var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
-			if (!IsRescuing(15) || passage.GetActorsBySNO(ActorSno._skeleton_a_cain_unique).Any(actor => !actor.Dead)) return;
-			var skeleton = passage.SpawnMonster(ActorSno._skeleton_a_cain_unique, new Vector3D(99.131f, 211.501f, 0.1f));
-			if (skeleton == null) return;
-			skeleton.Attributes[GameAttributes.Quest_Monster] = true;
-			skeleton.Attributes.BroadcastChangedIfRevealed();
+			var cain = RescuedCain(passage);
+			cain?.SetScriptVisibility(null);
+			passage.LockNpcs(CainFight, ActorSno._cain_intro);
+
+			List<Monster> Alive() => passage.GetActorsBySNO(ActorSno._skeleton_a_cain, ActorSno._skeleton_a_cain_unique).OfType<Monster>().Where(guard => !guard.Dead).ToList();
+			if (Alive().Count == 0) LeoricsGuards.RaiseAll(passage, LeoricsGuards.AroundCain);
+
+			var siege = new LeoricsGuards.Siege();
+			Game.Play(new SceneScript(passage, () => IsRescuing(15)).WaitUntil(() =>
+			{
+				siege.Update(cain);
+				return false;
+			}));
+			Game.Play(new SceneScript(passage, () => IsRescuing(15))
+				.WaitUntil(() => Alive().Count == 0 || passage.Players.Values.Any(hero => MovementHelpers.GetDistance(hero.Position, SecondWaveTrigger) < SecondWaveRange))
+				.Then(() => StartConversation(passage, 87604))
+				.Then(() => LeoricsGuards.RaiseAll(passage, LeoricsGuards.SecondWave))
+				.WaitUntil(() => Alive().Count == 0)
+				.Then(() => LeoricsGuards.RaiseAll(passage, LeoricsGuards.Headcleaver))
+				.WaitUntil(() => Alive().Count == 0)
+				.Then(() => Game.QuestManager.Advance()));
 		}
 
 		void CainOpensThePassage()
 		{
 			var passage = Game.GetWorld(WorldSno.trdun_cain_intro);
-			var cain = passage.GetActorBySNO(ActorSno._cain_intro, true);
+			var cain = RescuedCain(passage);
 			if (!passage.HasPlayersIn || cain == null) return;
 
 			void OpenBookshelf()
@@ -210,11 +293,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Leave(cain);
 				})
 				.Wait(0.3f)
-				.Then(() => Say(cain, 72496))
 				.Walk(cain, CainBookshelf, 0.12f)
+				.Then(() => Say(cain, 72496))
+				.Wait(1.3f)
 				.Then(OpenBookshelf)
-				.Wait(2f)
-				.Walk(cain, CainExitPortal, 0.12f));
+				.WaitUntil(() => Said(72496), 8f)
+				.Then(() => FadeOut(cain))
+				.Wait(FadeSeconds));
 		}
 
 		void CainLeadsToTristram()
@@ -228,8 +313,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				return;
 			}
 
-			bool Said(int conversation) => Game.Players.Values.All(player => !player.Conversations.IsOpen(conversation));
-
 			_gardenScene = Game.Play(new SceneScript(town, () => IsRescuing(19), () =>
 				{
 					Leave(cain);
@@ -240,8 +323,22 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				.Wait(0.3f)
 				.Then(() => Say(cain, 72498))
 				.Walk(cain, MovementHelpers.OnGround(town, waypoint.Position), 0.095f)
+				.Then(() => cain.TranslateFacing(town.Players.Values.MinBy(hero => MovementHelpers.GetDistance(hero.Position, cain.Position))?.Position ?? cain.Position))
 				.WaitUntil(() => Said(72498), 8f)
-				.Wait(0.5f));
+				.Wait(0.5f)
+				.Then(() => FadeOut(cain))
+				.Wait(FadeSeconds));
+		}
+
+		bool Said(int conversation) => Game.Players.Values.All(player => !player.Conversations.IsOpen(conversation));
+
+		const float FadeSeconds = 1f;
+
+		static void FadeOut(Actor actor)
+		{
+			actor.Attributes[GameAttributes.Scripted_Fade_Time] = FadeSeconds;
+			actor.Attributes[GameAttributes.Hidden] = true;
+			actor.Attributes.BroadcastChangedIfRevealed();
 		}
 
 		static void Leave(Actor actor)

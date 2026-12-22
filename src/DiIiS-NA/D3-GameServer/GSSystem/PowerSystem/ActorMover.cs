@@ -55,6 +55,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			baseMessage.Position = destination;
 			baseMessage.Angle = (float)Math.Acos(Target.RotationW) * 2f;
 			baseMessage.MovementSpeed = speed;
+			GameSystem.PilotTrace.OnMove(Target, destination, baseMessage.AnimationTag ?? -1);
 
 			Target.World.BroadcastIfRevealed(plr => { baseMessage.ActorId = Target.DynamicID(plr); return baseMessage; }, Target);
 		}

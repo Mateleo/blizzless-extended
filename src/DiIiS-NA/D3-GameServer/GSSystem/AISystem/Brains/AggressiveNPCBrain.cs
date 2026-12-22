@@ -1,6 +1,7 @@
 ﻿using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
@@ -36,8 +37,20 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			}
 		}
 
+		private float? _postFacing;
+		private bool _atPost;
+
+		// Where the NPC goes back to, and which way it looks there, once nothing is left to fight.
+		public void TakePost(Vector3D position, Vector3D lookAt)
+		{
+			Body.CheckPointPosition = position;
+			_postFacing = MovementHelpers.GetFacingAngle(position, lookAt);
+			_atPost = false;
+		}
+
 		public override void Think(int tickCounter)
 		{
+			_postFacing ??= Body.FacingAngle;
 			if (Body.Attributes[GameAttributes.Frozen] ||
 				Body.Attributes[GameAttributes.Stunned] ||
 				Body.Attributes[GameAttributes.Blind] ||
@@ -78,13 +91,15 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 								if (_powerDelay.TimedOut)
 								{
 									_powerDelay = null;
+									_atPost = false;
 									Body.TranslateFacing(_target.Position, false);
 
 									CurrentAction = new PowerAction(Body, powerToUse, _target);
 								}
 							}
-							else
+							else if (Body.WalkSpeed > 0)
 							{
+								_atPost = false;
 								CurrentAction = new MoveToTargetWithPathfindAction(
 									Body,
 									_target,
@@ -93,9 +108,14 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 							}
 						}
 					}
-					else
+					else if (Body.WalkSpeed > 0 && MovementHelpers.GetDistance(Body.Position, Body.CheckPointPosition) > 1f)
 					{
 						CurrentAction = new MoveToPointAction(Body, Body.CheckPointPosition);
+					}
+					else if (!_atPost)
+					{
+						_atPost = true;
+						Body.TranslateFacing(_postFacing.Value);
 					}
 				}
 			}

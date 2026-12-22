@@ -53,6 +53,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			return _implementations.ContainsKey(powerSNO);
 		}
 
+		public static string NameOf(int powerSNO) => _implementations.TryGetValue(powerSNO, out var type) ? type.Name : null;
+
+		// Implemented powers by class name (EvasiveFire -> 377450); several SNOs can share one name.
+		public static ILookup<string, int> ByName => _byName ??= _implementations.ToLookup(p => p.Value.Name, p => p.Key, StringComparer.OrdinalIgnoreCase);
+		private static ILookup<string, int> _byName;
+
 		static PowerLoader()
 		{
 			foreach (Type type in Assembly.GetExecutingAssembly().GetTypes())

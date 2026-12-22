@@ -42,14 +42,15 @@ internal static class ActOneCain
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
         Entered = BotClient.Now;
         leader.Use(-1, portal);
-        foreach (var bot in s.Bots)
+        var alone = s.Bots.Count == 1;
+        foreach (var bot in alone ? [] : s.Bots)
         {
             if (!s.WaitUntil(() => bot.Client.MessagesAfter(marks[bot]).OfType<BossEncounterMessage>().Any(m =>
                     m.Id == (int)(bot == leader ? Opcodes.BossStartEncounterMessage : Opcodes.BossJoinEncounterMessage) && m.snoEncounter == Encounter &&
                     m.PlayerIndex == bot.Player.PlayerIndex), TimeSpan.FromSeconds(5)))
                 return $"{bot.Name} did not receive the Cain encounter invitation";
         }
-        foreach (var bot in s.Bots)
+        foreach (var bot in alone ? [] : s.Bots)
             bot.Client.Send(new BossEncounterAcceptMessage { Id = (int)(bot == leader ? Opcodes.BossStartAcceptMessage : Opcodes.BossJoinAcceptMessage) });
 
         foreach (var bot in s.Bots)
@@ -57,7 +58,9 @@ internal static class ActOneCain
             if (!s.WaitUntil(() => bot.InWorld && bot.Player.World.SNO == WorldSno.trdun_cain_intro &&
                     bot.Client.MessagesAfter(marks[bot]).OfType<EnterWorldMessage>().Any(m =>
                         m.WorldSNO == (int)WorldSno.trdun_cain_intro), TimeSpan.FromSeconds(15)))
-                return $"{bot.Name} accepted the encounter but did not enter Cain's world";
+                return $"{bot.Name} did not enter Cain's world";
+            if (alone && bot.Client.MessagesAfter(marks[bot]).Any(m => m is BossEncounterMessage))
+                return "A hero on their own is asked to accept the encounter";
             if (bot.Player.Attributes[GameAttributes.Loading]) bot.CompleteLoad();
             if (!Session.LevelAreasAt(bot.Player.World, bot.Player.Position).Contains(LevelArea))
                 return $"{bot.Name} entered Cain's world outside level area {LevelArea}";

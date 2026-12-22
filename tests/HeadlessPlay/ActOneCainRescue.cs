@@ -30,12 +30,17 @@ internal static class ActOneCainRescue
         var leader = s.Bot0;
         var mark = leader.Client.MarkInbox();
         var world = leader.Player.World;
-        var targets = world.GetActorsBySNO(ActorSno._skeleton_a_cain_unique).ToArray();
+        var targets = world.GetActorsBySNO(ActorSno._skeleton_a_cain).ToArray();
+        if (targets.Length != 4) return $"{targets.Length} skeletons hold Cain, not 4";
+        var cain = (InteractiveNPC)world.GetActorsBySNO(ActorSno._cain_intro).First(c => c.Visible);
+        if (cain.Attributes[GameAttributes.NPC_Has_Interact_Options, leader.Player.PlayerIndex]) return "Cain can be talked to during the fight";
         Log.Info($"Cain's skeleton candidates: {targets.Length}; " + string.Join("; ", targets.Select(a =>
             $"{a.GetType().Name} at {a.Position} (visible={a.Visible}, hidden={a.Hidden}, dead={a.Dead}, " +
             $"god={a.Attributes[GameAttributes.God]}, revealed={a.IsRevealedToPlayer(leader.Player)})")));
-        var failure = ActOne.Fight(s, 17, null, false, TimeSpan.FromSeconds(75), true, ActorSno._skeleton_a_cain_unique);
+        var failure = ActOne.Fight(s, 17, null, false, TimeSpan.FromSeconds(150), true, ActorSno._skeleton_a_cain, ActorSno._skeleton_a_cain_unique);
         if (failure != null) return failure;
+        var raised = ActOneStory.LeoricsGuardsRaisedFor(leader);
+        if (raised != (11, 1)) return $"{raised.Guards} skeletons and {raised.Uniques} Headcleavers rose, not 11 and 1";
         var deaths = leader.Client.MessagesAfter(mark).OfType<PlayAnimationMessage>().Where(m => m.AnimReason == 11)
             .Select(m => (AnimationSno)m.tAnim[0].AnimationSNO).ToList();
         if (!deaths.Any(a => a.ToString().Contains("skeleton")) || deaths.Contains(AnimationSno.triunesummoner_death_02_persistentblood))
@@ -103,7 +108,8 @@ internal static class ActOneCainRescue
         const int shatteredCrown = 72221;
         const int talkToHaedrig = 41;
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
-        var failure = ActOneStory.OneLeahAndOneCain(s) ?? ActOneFallen.Talk(s, ActorSno._leah, 198617, talkToHaedrig, shatteredCrown);
+        var failure = ActOneStory.OneLeahAndOneCain(s) ?? ActOneFallen.TurnIn(s, ActorSno._leah, 198617,
+            ActorSno._cain, 198691, talkToHaedrig, shatteredCrown);
         if (failure != null) return failure;
         foreach (var bot in s.Bots)
         {

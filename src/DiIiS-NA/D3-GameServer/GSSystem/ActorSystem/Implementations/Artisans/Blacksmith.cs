@@ -22,10 +22,15 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans
 
 		protected override bool OnReveal(Player player)
 		{
-			if (!player.BlacksmithUnlocked && player.InGameClient.Game.CurrentAct != 3000)
-				return false;
+			if (!player.HasBlacksmith || !base.OnReveal(player)) return false;
+			player.UpdateArtisanWorkshops();
+			return true;
+		}
 
-			return base.OnReveal(player);
+		protected override void QuestProgress()
+		{
+			base.QuestProgress();
+			RefreshRevealState();
 		}
 	}
 }

@@ -33,7 +33,7 @@ Use the same checker around a normal HeadlessPlay command. Put checker arguments
 ```bash
 ~/.dotnet/dotnet build tests/HeadlessPlay -c Release
 hp=tests/HeadlessPlay/bin/Release/net10.0/linux-x64/HeadlessPlay.dll
-audit=tools/client-harness/campaign_audit.py
+audit=tools/campaign-audit/campaign_audit.py
 python3 "$audit" /tmp/rescue.jsonl --require 72095/28 --require 72095/43 \
   --require 72095/11 --require 72095/15 --require 72095/19 \
   --headless ~/.dotnet/dotnet "$hp" --publish publish --game ../game \
@@ -68,15 +68,16 @@ To audit an existing recording, run `python3 "$audit" PATH`. Use a separate file
 ## Record real clients
 
 Run a server built from the same revision with the existing local `[REST] PilotDebug = true`
-setting. While both heroes play manually or via d3pilot, record in another terminal.
+setting. While both heroes play manually or via a pilot script, record in another terminal.
 
 ```bash
-python3 tools/client-harness/campaign_audit.py /tmp/native.jsonl \
+python3 tools/campaign-audit/campaign_audit.py /tmp/native.jsonl \
   --record Taren Neris --seconds 180 --shots /tmp/native-shots
 ```
 
-List the heroes in d3c display order. Omit `--shots` outside the Linux two-display harness.
-The recorder uses the loopback pilot port (8083 or `D3PILOT_PORT`). Screenshots are taken
+List the heroes in client order. `--shots` runs `$D3C <client> shot FILE` (default `d3c` on `PATH`), the
+screenshot command of a real-client harness; omit it without one. The recorder reads the pilot endpoint at
+`D3PILOT_HOST` (default 127.0.0.1) and `D3PILOT_PORT` (default 8083). Screenshots are taken
 on the first sample and each change of game, world or step. Keep traces and screenshots
 local as they include hero names and gameplay. Disable PilotDebug after testing.
 
@@ -101,5 +102,5 @@ target alone cannot prove an attack ran. An accepted attack still does not prove
   effect. Review native captures for those details. For each confirmed defect, add a focused
   failing trace test and, where possible, a game-data scenario checking both clients.
 
-CI runs the offline trace tests with `python3 -m unittest discover -s tools/client-harness`.
+CI runs the offline trace tests with `python3 -m unittest discover -s tools/campaign-audit`.
 Game-data scenarios require the local installation.
