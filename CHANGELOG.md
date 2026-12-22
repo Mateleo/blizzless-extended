@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.3.0](#patch-230)** (not released yet): more of *The Legacy of Cain* as on the live game: companions, minimap markers and waypoints.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
 - **[Patch 2.1.0](#patch-210)**: Act I plays much closer to the live game: the gate attack, Cain's rescue, Adria's hut, hero and NPC lines, conversation menus and quest markers, plus monsters that no longer pile up.
 - **[Patch 2.0.0](#patch-200)**: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
@@ -24,6 +25,16 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.3.0
+
+*Not released yet*
+
+### Act I story
+
+- **Companions join where they stand:** when Leah starts to follow you, she sets off from where you spoke with her instead of vanishing and reappearing inside your hero. This goes for every companion who was standing near you (#307).
 
 ---
 
