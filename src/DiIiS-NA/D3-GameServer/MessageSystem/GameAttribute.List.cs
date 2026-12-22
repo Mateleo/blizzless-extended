@@ -1123,7 +1123,7 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeB God = new(1101, "God");
         public static readonly GameAttributeB AllowSkillChanges = new(1102, "AllowSkillChanges");
         public static readonly GameAttributeB MinimapActive = new(1103, "MinimapActive", u4: 1, u5: 1, flags: (ReplicationFlags)31);
-        public static readonly GameAttributeF MinimapIconOverride = new(1104, "MinimapIconOverride", defaultValue: -1);
+        public static readonly GameAttributeI MinimapIconOverride = new(1104, "MinimapIconOverride", defaultValue: -1);
         public static readonly GameAttributeB MinimapDisableArrow = new(1105, "MinimapDisableArrow");
         public static readonly GameAttributeF Last_Blocked_ACD = new(1106, "Last_Blocked_ACD", defaultValue: -1);
         public static readonly GameAttributeF Last_Blocked_Time = new(1107, "Last_Blocked_Time");

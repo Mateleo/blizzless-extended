@@ -19,9 +19,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		const int OldRuins = 101351, OldTristramCallout = 174619;
 
-		public bool HuntsWretchedMothers => Game.CurrentQuest == FallenStar && Game.CurrentStep is not (55 or 26) &&
-			!(QuestTriggers.TryGetValue((int)ActorSno._zombiefemale_a_tristramquest_unique, out var bonus) && Game.CurrentStep == 27 && bonus.Counter >= bonus.Count);
-
 		// "Old Tristram. Diablo himself once walked this place.": no data file starts it; retail plays it about 4 s after
 		// the hero reaches The Old Ruins (#223).
 		public void HeroReaches(Player hero, int levelArea)

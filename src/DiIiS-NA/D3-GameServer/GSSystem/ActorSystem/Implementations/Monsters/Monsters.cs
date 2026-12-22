@@ -671,9 +671,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 			(Brain as MonsterBrain).RemovePresetPower(30592);
 			(Brain as MonsterBrain).AddPresetPower(94734);
 			(Brain as MonsterBrain).AddPresetPower(110518);
-			// Retail shows a red minimap dot for the mothers The Fallen Star asks for, until three are dead (#223).
-			if (sno == ActorSno._zombiefemale_a_tristramquest_unique && world.Game.QuestProgress is QuestSystem.ActI act && act.HuntsWretchedMothers)
-				Attributes[GameAttributes.MinimapActive] = true;
 		}
 	}
 	#endregion

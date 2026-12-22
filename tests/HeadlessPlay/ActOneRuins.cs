@@ -10,8 +10,8 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 
 namespace HeadlessPlay;
 
-// The Fallen Star's hunt (#223, #222): minimap dots for the Wretched Mothers, the named ring of the Wretched Queen and the
-// hero's line in The Old Ruins.
+// The Fallen Star's hunt (#223, #222): few Wretched Mothers, a bonus that ends at three, the ring of the Wretched Queen and
+// the hero's line in The Old Ruins.
 internal static class ActOneRuins
 {
     const int OldRuins = 101351, OldTristramCallout = 174619;
@@ -32,7 +32,6 @@ internal static class ActOneRuins
         var ok = Scenarios.Expect(mothers.Count >= 3, $"enough Wretched Mothers for the bonus ({mothers.Count})");
         // A pack may scatter over the border of its scene.
         ok &= Scenarios.Expect(perScene <= 2, $"no crowd of Wretched Mothers in one scene (at most {perScene}, {mothers.Count} in all)");
-        ok &= Scenarios.Expect(mothers.All(m => m.Attributes[GameAttributes.MinimapActive]), "every living Wretched Mother has a minimap dot");
 
         var queen = town.GetActorsBySNO(ActorSno._zombiefemale_unique_wretchedqueen).FirstOrDefault();
         if (!Scenarios.Expect(queen != null, "the Wretched Queen is in trout_town")) return false;
@@ -47,18 +46,14 @@ internal static class ActOneRuins
         int Lines() => bot.Client.MessagesAfter(seen).OfType<PlayConvLineMessage>().Count(l => l.PlayLineParams.SNOConversation == OldTristramCallout);
         ok &= Scenarios.Expect(s.WaitUntil(() => Lines() > 0, TimeSpan.FromSeconds(12)), "the hero remarks on Old Tristram");
 
-        for (var i = 0; i < 3; i++)
+        lock (s.Game.UpdateLock)
         {
-            var mother = Mothers().FirstOrDefault();
-            if (mother == null) break;
-            lock (s.Game.UpdateLock)
-            {
+            foreach (var mother in Mothers()) mother.Attributes[GameAttributes.Quest_Monster] = true;
+            foreach (var mother in Mothers().Take(3))
                 new DeathPayload(new PowerContext { User = player, World = town }, DamageType.Physical, mother).Apply();
-                ok &= Scenarios.Expect(!mother.Attributes[GameAttributes.MinimapActive], "a dead Wretched Mother loses her dot");
-            }
         }
-        ok &= Scenarios.Expect(s.WaitUntil(() => Mothers().All(m => !m.Attributes[GameAttributes.MinimapActive]), TimeSpan.FromSeconds(5)),
-            "after 3/3 the other mothers lose their dots");
+        ok &= Scenarios.Expect(s.WaitUntil(() => Mothers().All(m => !m.Attributes[GameAttributes.Quest_Monster]), TimeSpan.FromSeconds(5)),
+            "after 3/3 the other mothers are no quest targets");
         return ok;
     }
 }

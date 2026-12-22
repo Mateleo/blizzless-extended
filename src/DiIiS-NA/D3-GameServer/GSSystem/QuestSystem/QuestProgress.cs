@@ -182,7 +182,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			foreach (var actr in world.Actors.Values.Where(x => x.SNO == sno))
             {
 				actr.Attributes[GameAttributes.Quest_Monster] = false;
-				actr.Attributes[GameAttributes.MinimapActive] = false;
 				actr.Attributes.BroadcastChangedIfRevealed();
             }
         }
