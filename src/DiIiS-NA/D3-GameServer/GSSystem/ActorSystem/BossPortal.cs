@@ -88,6 +88,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					DestArea = 287220; break;
 				case 295225:
 					DestArea = 295228; break;
+				case 60756:
+					DestArea = 60757; break;
+				case 60193:
+					DestArea = 60194; break;
+				case 103209:
+					DestArea = 111232; break;
+				case 205399:
+					DestArea = 205434; break;
+				case 308446:
+					DestArea = 308487; break;
 
 			}
             DestPoint = bossEncounter.I11;
