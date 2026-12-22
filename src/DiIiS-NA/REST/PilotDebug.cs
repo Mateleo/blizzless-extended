@@ -174,11 +174,17 @@ namespace DiIiS_NA.REST
 					a => a is InteractiveNPC npc && npc.Conversations.ToArray().Any(c => c.ConversationSNO == key),
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea =>
 					a => Dest(a)?.DestLevelAreaSNO == key,
+				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor =>
+					a => (int)a.SNO == key && !a.Dead &&
+						!a.Attributes[GameAttributes.Disabled] && !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated] &&
+						(trigger.World is not { } tw || tw == a.World.SNO) &&
+						(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID)),
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.KillMonster or
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.MonsterFromGroup or
-				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor or
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger =>
-					a => (int)a.SNO == key && !a.Dead && (trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID)),
+					a => (int)a.SNO == key && !a.Dead &&
+						(trigger.World is not { } tw || tw == a.World.SNO) &&
+						(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID)),
 				_ => a => false,
 			};
 			return game.Worlds.ToArray().OrderBy(w => w == player.World ? 0 : 1)

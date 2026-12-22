@@ -225,10 +225,20 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger, Count = 1, Counter = 0, QuestEvent = qevent });
 		}
 
-		protected void ListenInteract(ActorSno actorSno, int actorCount, QuestEvent qevent)
+		protected void ListenInteract(ActorSno actorSno, int actorCount, QuestEvent qevent, WorldSno? world = null,
+			int taskIndex = 0, ConcurrentDictionary<uint, byte> targetIds = null)
 		{
 			QuestTriggers.TryAdd((int)actorSno,
-				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor, Count = actorCount, Counter = 0, QuestEvent = qevent });
+				new QuestTrigger
+				{
+					TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor,
+					Count = actorCount,
+					Counter = 0,
+					QuestEvent = qevent,
+					World = world,
+					TaskIndex = taskIndex,
+					TargetIds = targetIds,
+				});
 		}
 		protected void ListenInteractBonus(ActorSno actorSno, int actorCount, int counter, QuestEvent qevent)
 		{
@@ -258,6 +268,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Game.QuestManager.NotifyBonus(trigger.Counter, (trigger.Counter >= trigger.Count));
 				else
 					Game.QuestManager.NotifyQuest(trigger.Counter, (trigger.Counter >= trigger.Count), trigger.TaskIndex);
+			if (trigger.Counter < trigger.Count &&
+				trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor)
+				Game.QuestManager.AutoSetQuestMarker();
 		}
 
 		public void UpdateSideCounter(int dataId)
