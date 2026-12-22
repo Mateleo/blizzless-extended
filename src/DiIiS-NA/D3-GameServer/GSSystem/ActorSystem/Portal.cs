@@ -1050,7 +1050,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		}
 		public ResolvedPortalDestination SmartExitGenerate()
 		{
-			Logger.Warn("Portal - {0} Smart Generation.", SNO);
+			Logger.Debug("Portal - {0} Smart Generation.", SNO);
 			int LevelArea = 0;
 			int BackPoint = -1;
 			if (World.SNO.IsDungeon())
@@ -1359,7 +1359,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Destination.WorldSNO = (int)WorldSno.p1_tgoblin_realm;
 				Destination.StartingPointActorTag = 171;
 			}
-			Logger.Warn("(OnTargeted) Portal has been activated, Id: {0}, LevelArea: {1}, World: {2}", SNO, Destination.DestLevelAreaSNO, Destination.WorldSNO);
+			Logger.Debug("(OnTargeted) Portal has been activated, Id: {0}, LevelArea: {1}, World: {2}", SNO, Destination.DestLevelAreaSNO, Destination.WorldSNO);
 			if (Destination.WorldSNO != (int)WorldSno.trout_town && Destination.WorldSNO != (int)WorldSno.x1_tristram_adventure_mode_hub)
 				foreach (var door in doors)
 					if (!door.isOpened)

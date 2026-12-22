@@ -16,6 +16,7 @@ using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Skill;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
@@ -524,6 +525,9 @@ namespace DiIiS_NA.REST
 					pick.ConversationSNO = conv;
 					game.Route(player.InGameClient, pick);
 				}
+				// The real client closes its menu when a row is clicked; a pick made here (or an urgent conversation the
+				// click started, which still opens the menu of the other topics) would leave it open.
+				if (Get(q, "conv") != null) player.InGameClient.SendMessage(new SimpleMessage(Opcodes.ForceNPCInteractClose));
 				var result = Ok(new() { ["actor"] = Describe(a, player), ["world"] = player.World.SNO.ToString() });
 				// The client loads the new world (or the trip starts on a later tick) before the hero can act again.
 				if (a is Portal or BossPortal && (player.World != from || PowerMath.Distance2D(player.Position, at) < 1f))

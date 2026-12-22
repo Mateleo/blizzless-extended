@@ -1,14 +1,31 @@
 #!/usr/bin/env bash
 # Keep the console small. Detailed movement, server events and per-step timings go to disk.
 set -euo pipefail
-out=${1:?usage: solo-act1.sh NEW_DIRECTORY --publish DIR --game DIR [--db NAME] [--port PORT]}
+# Without --publish it runs on its own disposable PostgreSQL 17 container (removed on exit), as tools/check.sh does.
+out=${1:?usage: solo-act1.sh NEW_DIRECTORY --game DIR [--publish DIR] [--db NAME] [--port PORT]}
 shift
 mkdir -- "$out"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 dotnet=${DOTNET:-dotnet}
 if ! command -v "$dotnet" >/dev/null; then dotnet="$HOME/.dotnet/dotnet"; fi
 bin=$(mktemp -d)
-trap 'rm -rf -- "$bin"' EXIT
+container=
+trap 'rm -rf -- "$bin"; if [[ -n $container ]]; then docker rm -f "$container" >/dev/null 2>&1 || true; fi' EXIT
+if [[ " $* " != *" --publish "* ]]; then
+    password=$(cat /proc/sys/kernel/random/uuid)
+    container=$(docker run --rm -d --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$password" postgres:17)
+    port=$(docker port "$container" 5432/tcp)
+    timeout 60 docker exec "$container" sh -c 'until pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.2; done'
+    docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres < "$root/db/initdb/dump.sql" >/dev/null
+    cp "$root"/src/DiIiS-NA/{config.ini,config.mods.json} "$out/"
+    for db in Account Worlds; do
+        database=postgres
+        if [[ $db == Worlds ]]; then database=worlds; fi
+        sed -E "s|Server=[^<]+|Server=127.0.0.1;Port=${port##*:};Database=$database;User ID=postgres;Password=$password|" \
+            "$root/src/DiIiS-NA/database.$db.config" > "$out/database.$db.config"
+    done
+    set -- --publish "$out" "$@"
+fi
 "$dotnet" build "$root/tests/HeadlessPlay" -c Release -o "$bin" >"$out/build.log" 2>&1 || {
     tail -10 "$out/build.log"; exit 1;
 }

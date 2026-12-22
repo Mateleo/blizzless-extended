@@ -154,8 +154,11 @@ From the repository root, use a new results directory, an unused game port and
 a dedicated test database. The database is retained after the run.
 
 ```sh
-tests/HeadlessPlay/solo-act1.sh /tmp/solo-01 --publish publish --game ../game --db diiis_solo01 --port 21925
+tests/HeadlessPlay/solo-act1.sh /tmp/solo-01 --game ../game --port 21925
 ```
+
+Without `--publish` it starts its own disposable PostgreSQL 17 container (removed on exit) and writes the
+configuration into the results directory; pass `--publish DIR` (and `--db NAME`) to use an existing setup.
 
 This starts a single assisted hero at The Fallen Star and plays through the Act II
 handoff (80322). Assistance grants invulnerability and boosted damage. The runner

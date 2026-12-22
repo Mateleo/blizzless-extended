@@ -214,6 +214,17 @@ internal static class Autopilot
                     var boss = FindActors(leader, a => a.World == leader.Player.World && a is Monster && !a.Dead &&
                         (a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Boss || a.Attributes[GameAttributes.Quest_Monster]) &&
                         !a.Attributes[GameAttributes.God] && !a.Attributes[GameAttributes.Untargetable]).FirstOrDefault();
+                    // An NPC held by a scripted fight (Rumford at the gate, 87700/-1) gives no trigger until it is won.
+                    var held = boss == null ? FindActors(leader, a => a.World == leader.Player.World && a is InteractiveNPC &&
+                        a.World.EncounterLocks.IsLocked((int)a.SNO) && a.World.Actors.Values.OfType<Monster>().Any(m => !m.Dead &&
+                            !m.Attributes[GameAttributes.Untargetable] && MovementHelpers.GetDistance(m.Position, a.Position) < 50f)).FirstOrDefault() : null;
+                    if (held != null)
+                    {
+                        lastAction = $"help {held.SNO} (no trigger)";
+                        var near = GoTo(leader, held.World, held.Position, 12f);
+                        if (!FightNearby(leader, 45f, TimeSpan.FromSeconds(6)) && near != null) Thread.Sleep(500);
+                        continue;
+                    }
                     if (boss == null)
                     {
                         if (stepLoadWorlds.Contains(leader.Player.World.SNO) &&
