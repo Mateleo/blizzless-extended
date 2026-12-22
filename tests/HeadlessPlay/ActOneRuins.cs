@@ -1,3 +1,5 @@
+using DiIiS_NA.Core.MPQ.FileFormats;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
@@ -55,5 +57,24 @@ internal static class ActOneRuins
         ok &= Scenarios.Expect(s.WaitUntil(() => Mothers().All(m => !m.Attributes[GameAttributes.Quest_Monster]), TimeSpan.FromSeconds(5)),
             "after 3/3 the other mothers are no quest targets");
         return ok;
+    }
+
+    public static bool RumfordInTown(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"rumford{Guid.NewGuid():N}"), act: 0, quest: 72095, step: -1, level: 7);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var rumford = town.GetActorsBySNO(ActorSno._captainrumfoord).OfType<InteractiveNPC>().SingleOrDefault(r => r.Visible);
+        if (!Scenarios.Expect(rumford != null, "one Captain Rumford is in town")) return false;
+        var post = new Vector3D(rumford.Position);
+        lock (s.Game.UpdateLock) s.Bot0.Player.ArriveAt(town, new Vector3D(post.X + 12f, post.Y, post.Z));
+        // The scripts left for the world run at the first step of a hero.
+        s.Bot0.MoveTo(new Vector3D(post.X + 10f, post.Y, post.Z));
+        var walked = s.WaitUntil(() => MovementHelpers.GetDistance(rumford.Position, post) > 2f, TimeSpan.FromSeconds(6));
+        var ok = Scenarios.Expect(!walked && rumford.Visible, $"Captain Rumford stays at {post} (now at {rumford.Position})");
+        rumford.UpdateConversationList();
+        var topics = rumford.Topics.Select(c => ConversationMetadata.Get(c.ConversationSNO)).ToList();
+        return ok & Scenarios.Expect(topics.Count == 2 && topics.All(t => t.ConversationType == ConversationTypes.TalkMenuGossip),
+            $"he offers Captain Daltyn and Tell Me About Yourself ({string.Join(" ", rumford.Topics.Select(c => c.ConversationSNO))})");
     }
 }

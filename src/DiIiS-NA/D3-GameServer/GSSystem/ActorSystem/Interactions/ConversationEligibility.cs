@@ -59,6 +59,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 			[(-1, 175194)] = new(-1, 175194, 72221, 43),
 		};
 
+		// Captain Rumford's rows of The Fallen Star: gone from retail's menu as soon as The Legacy of Cain begins (#299).
+		private const int FallenStar = 87700;
+		private static readonly int[] FallenStarRows = { 151087, 198503, 198521 };
+
 		public static ConversationSlot Classify(ConversationTypes type) => type switch
 		{
 			ConversationTypes.AmbientFloat => ConversationSlot.AmbientFloat,
@@ -92,6 +96,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 
 			if (entry.SNOQuestRange == -3 && state.CurrentSideQuest == -1 && state.CurrentSideStep == -1) return true;
 			if (entry.SNOQuestActive == -1) return true;
+			if (state.CurrentQuest != FallenStar && Array.IndexOf(FallenStarRows, entry.SNOConversation) >= 0) return false;
 			if (entry.ConditionReqs == 1) return state.IsRecentQuestConversation(entry.SNOConversation);
 			// A quest's topics stay on the menu during the next quest.
 			if (entry.Type == ConversationTypes.TalkMenuGossip && entry.SNOQuestActive == state.PreviousQuest) return true;
