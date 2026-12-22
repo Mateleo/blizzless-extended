@@ -273,7 +273,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					if (!near.Contains(item)) near.Add(item);
 				}
 				else if (pet && Has(player, PetSalvage) && player.GroundItems.ContainsKey(item.GlobalID) && item.Attributes[GameAttributes.Item_Quality_Level] < 9 &&
-				         (Item.IsWeapon(item.ItemType) || Item.IsArmor(item.ItemType) || Item.IsAccessory(item.ItemType)))
+				         (Item.IsWeapon(item.ItemType) || Item.IsArmor(item.ItemType) || Item.IsOffhand(item.ItemType) || Item.IsAccessory(item.ItemType)))
 				{
 					near.Remove(item);
 					player.GroundItems.Remove(item.GlobalID);

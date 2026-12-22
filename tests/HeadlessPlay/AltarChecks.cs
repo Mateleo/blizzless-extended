@@ -197,12 +197,17 @@ internal static class AltarChecks
         Item Rare() => ItemGenerator.GenerateRandomEquip(player, 70, 6, 6, ownerClass: player.Toon.Class, canBeUnidentified: false);
         var put = Drop(Rare());
         var loot = Rare();
-        lock (gate) player.GroundItems[loot.GlobalID] = loot;
-        Drop(loot);
-        s.WaitUntil(() => player.World.Actors.ContainsKey(loot.GlobalID) && player.World.Actors.ContainsKey(put.GlobalID), Wait);
+        var offhand = ItemGenerator.Cook(player, "NecromancerShield_001");
+        foreach (var item in new[] { loot, offhand })
+        {
+            lock (gate) player.GroundItems[item.GlobalID] = item;
+            Drop(item);
+        }
+        s.WaitUntil(() => player.World.Actors.ContainsKey(loot.GlobalID) && player.World.Actors.ContainsKey(offhand.GlobalID) && player.World.Actors.ContainsKey(put.GlobalID), Wait);
         lock (gate) player.VacuumPickup();
         ok &= Scenarios.Expect(!player.World.Actors.ContainsKey(loot.GlobalID) && account.CraftItem3 > 0 && !player.GroundItems.ContainsKey(loot.GlobalID),
             $"a pet salvages rare loot ({loot.ItemDefinition.Name})");
+        ok &= Scenarios.Expect(!player.World.Actors.ContainsKey(offhand.GlobalID), "and an off-hand item");
         ok &= Scenarios.Expect(player.World.Actors.ContainsKey(put.GlobalID), "but not what a player put down");
         var bad = BotLogTarget.ErrorsSince(errors).Where(e => !e.Contains("more than Game.UpdateFrequency")).ToArray();
         ok &= Scenarios.Expect(bad.Length == 0, $"no errors ({string.Join(" | ", bad.Take(3))})");

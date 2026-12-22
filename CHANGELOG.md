@@ -50,6 +50,7 @@ More of Act I now matches the live game. These fixes come from playing the whole
 - Resuming a campaign or joining a friend's game shows the yellow quest ring right away, not only after the next objective or loading screen.
 - Entering a game no longer shows a "You have reached Paragon Level" banner when no Paragon level was gained; your Paragon level still appears on your portrait and your points remain available in the Paragon window (#285).
 - Gaining a Paragon level now displays the new Paragon level in the level-up banner instead of the previous one (#285).
+- **Altar of Rites:** the pet that salvages rare and lower items now takes off-hand items such as orbs, mojos and phylacteries too.
 - Quest followers such as Leah now announce "is now following you!" once when they join instead of repeating the chat line on every teleport, world change, or quest step, while keeping their top-left portrait (#287).
 
 ---
