@@ -37,6 +37,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes[GameAttributes.Hitpoints_Cur] = 4.546875f;
 
 			Attributes[GameAttributes.Level] = 1;
+			// Unset, the total bottoms out at 0.01 and a power's contact frame comes 50 s after the decision (#307).
+			Attributes[GameAttributes.Attacks_Per_Second] = 1f;
 		}
 
 		protected override bool OnReveal(Player player)

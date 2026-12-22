@@ -6,6 +6,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 
 namespace HeadlessPlay;
@@ -54,6 +55,22 @@ internal static class FollowerChecks
             hireling.Destroy();
             s.WaitUntil(() => player.Attributes[GameAttributes.Hitpoints_Cur] > 0, TimeSpan.FromSeconds(1));
         }
-        return ok;
+        return FollowerShootsAtOnce(s) && ok;
+    }
+
+    // #307: Leah's follower copy had no attack speed, so each arrow left 50 s late, at whatever she had aimed at.
+    static bool FollowerShootsAtOnce(Session s)
+    {
+        var player = s.Bot0.Player;
+        var world = player.World;
+        player.AddFollower(world.SpawnMonster(ActorSno._leah, player.Position));
+        var leah = world.Actors.Values.OfType<Minion>().First(minion => minion.SNO == ActorSno._leah);
+        var monster = world.SpawnMonster(ActorSno._zombieskinny_a,
+            new Vector3D(player.Position.X + 10f, player.Position.Y, player.Position.Z));
+        ((Monster)monster).Brain.DeActivate();
+
+        var shot = s.WaitUntil(() => world.Actors.Values.OfType<Projectile>().Any(p => p.Context.User == leah), TimeSpan.FromSeconds(8));
+        return Scenarios.Expect(shot, $"Leah, following, looses an arrow at a monster next to the hero " +
+            $"(attacks per second {leah.Attributes[GameAttributes.Attacks_Per_Second_Total]})");
     }
 }

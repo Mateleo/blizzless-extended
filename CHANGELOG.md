@@ -27,6 +27,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+- **No more stray arrows around Adria's hut.** Leah's arrows now leave as she draws. Each one used to leave nearly a minute late, so they kept flying at enemies long dead (#307). Every follower and escort now attacks at a normal speed.
+
+---
+
 # Patch 2.2.0
 
 *December 22, 2026*
