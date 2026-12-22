@@ -26,6 +26,15 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.1.1
+
+### Gameplay and UI
+
+- Entering a game no longer shows a "You have reached Paragon Level" banner when no Paragon level was gained; your Paragon level still appears on your portrait and your points remain available in the Paragon window (#285).
+- Gaining a Paragon level now displays the new Paragon level in the level-up banner instead of the previous one (#285).
+
+---
+
 # Patch 2.1.0
 
 *December 22, 2026*
