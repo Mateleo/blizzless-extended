@@ -26,7 +26,35 @@ internal static class ActOneConversationChecks
     const int BurningBodiesTopic = 17693, LeahAndCainTopic = 86674, CorpsewagonBark = 136945, PanickedGuardBark = 108687;
     const int MalachiLastRites = 108743, MalachiProphecy1 = 137270;
 
-    public static bool Run(Options o) => Town(o) & TownState(o) & Rumford(o) & Adventure(o);
+    public static bool Run(Options o) => Town(o) & TownState(o) & Mayor(o) & Rumford(o) & Adventure(o);
+
+    // #306: Mayor Holus can be talked to for as long as his cart blocks the road; the first click plays the talk and only
+    // the next one opens the menu, with the row used.
+    static bool Mayor(Options o)
+    {
+        const int moveTheCart = 108672, wagonBlock = 91615;
+        var ok = true;
+        foreach (var (quest, step) in new[] { (87700, 42), (72095, -1) })
+        {
+            using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"acm{Guid.NewGuid():N}"), act: 0, quest: quest, step: step, level: 1);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            var bot = s.Bot0;
+            var mayor = bot.Player.World.GetActorsBySNO(ActorSno._tristram_mayor).OfType<InteractiveNPC>()
+                .Single(a => a.Tags[MarkerKeys.QuestRange].Id == wagonBlock);
+            bot.Player.Teleport(Beside(mayor, 6f));
+            var shown = s.WaitUntil(() => mayor.IsRevealedToPlayer(bot.Player), TimeSpan.FromSeconds(3));
+            ok &= Scenarios.Expect(shown && Options(mayor, bot), $"{quest}: Mayor Holus stands on the road and can be clicked");
+
+            var (menu, line) = Click(s, bot, mayor);
+            ok &= Scenarios.Expect(menu == null && line?.PlayLineParams.SNOConversation == moveTheCart,
+                $"{quest}: the first click plays \"Move the Cart\" without a menu ({Describe(menu)}, line {line?.PlayLineParams.SNOConversation})");
+            if (line == null) continue;
+            (menu, _) = Click(s, bot, mayor);
+            ok &= Scenarios.Expect(menu?.tNPCInteraction is [{ ConversationSNO: moveTheCart, State: NPCInteractionState.Used }],
+                $"{quest}: the next click opens the menu with \"Move the Cart\" used ({Describe(menu)})");
+        }
+        return ok;
+    }
 
     static bool Town(Options o)
     {

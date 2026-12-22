@@ -35,6 +35,9 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+- **Mayor Holus** can be talked to in *The Legacy of Cain* while his cart still blocks the road, and your first click plays the talk right away; click again for the menu (#306).
+### Gameplay and UI
+- **Quest givers' story talks:** clicking someone whose story conversation your hero hasn't heard plays it at once instead of opening a menu (#306).
 # Patch 2.2.0
 
 *December 22, 2026*

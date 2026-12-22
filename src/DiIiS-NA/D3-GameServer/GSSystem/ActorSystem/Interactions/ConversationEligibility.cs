@@ -27,7 +27,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 		Func<int, int, bool> HasReachedStep,
 		Func<int, bool> IsInQuestRange,
 		Func<int, bool> IsQuestTrigger,
-		Func<int, bool> IsRecentQuestConversation);
+		Func<int, bool> IsRecentQuestConversation,
+		bool IsStandingTalk = false);
 
 	public static class ConversationEligibility
 	{
@@ -94,6 +95,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 				!state.HasReachedStep(gate.MinQuest, gate.MinStep))
 				return false;
 
+			if (state.IsStandingTalk) return true;
 			if (entry.SNOQuestRange == -3 && state.CurrentSideQuest == -1 && state.CurrentSideStep == -1) return true;
 			if (entry.SNOQuestActive == -1) return true;
 			if (state.CurrentQuest != FallenStar && Array.IndexOf(FallenStarRows, entry.SNOConversation) >= 0) return false;
