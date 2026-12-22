@@ -269,7 +269,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				Destroy();
 				return;
 			}
-			if (!(World.CheckLocationForFlag(_prevUpdatePosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) || World.CheckLocationForFlag(_prevUpdatePosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowProjectile)))
+			if (!World.LetsProjectilesPass(_prevUpdatePosition))
 			{
 				Destroy();
 				return;

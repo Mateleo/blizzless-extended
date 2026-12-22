@@ -6,6 +6,8 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
 
 namespace HeadlessPlay;
@@ -54,6 +56,60 @@ internal static class FollowerChecks
             hireling.Destroy();
             s.WaitUntil(() => player.Attributes[GameAttributes.Hitpoints_Cur] > 0, TimeSpan.FromSeconds(1));
         }
-        return ok;
+        ok = FollowerShootsAtOnce(s) && ok;
+        return NoShotsThroughWalls(s) && ok;
+    }
+
+    // #307: Leah's follower copy had no attack speed, so each arrow left 50 s late, at whatever she had aimed at.
+    static bool FollowerShootsAtOnce(Session s)
+    {
+        var player = s.Bot0.Player;
+        var world = player.World;
+        player.AddFollower(world.SpawnMonster(ActorSno._leah, player.Position));
+        var leah = world.Actors.Values.OfType<Minion>().First(minion => minion.SNO == ActorSno._leah);
+        var monster = world.SpawnMonster(ActorSno._zombieskinny_a,
+            new Vector3D(player.Position.X + 10f, player.Position.Y, player.Position.Z));
+        ((Monster)monster).Brain.DeActivate();
+
+        var shot = s.WaitUntil(() => world.Actors.Values.OfType<Projectile>().Any(p => p.Context.User == leah), TimeSpan.FromSeconds(8));
+        return Scenarios.Expect(shot, $"Leah, following, looses an arrow at a monster next to the hero " +
+            $"(attacks per second {leah.Attributes[GameAttributes.Attacks_Per_Second_Total]})");
+    }
+
+    // #307: the path to Adria's hut; the hut wall stands between these two spots, within a follower's reach.
+    static bool NoShotsThroughWalls(Session s)
+    {
+        var player = s.Bot0.Player;
+        var world = player.World;
+        player.Teleport(new Vector3D(1800f, 2895f, 20f));
+        var monster = world.SpawnMonster(ActorSno._zombieskinny_a, new Vector3D(1771.6f, 2916.9f, 20f));
+        ((Monster)monster).Brain.DeActivate();
+        var start = monster.Attributes[GameAttributes.Hitpoints_Cur];
+
+        var scoundrel = new Scoundrel(world, ActorSno._hireling_scoundrel, new TagMap());
+        scoundrel.SetUpAttributes(player);
+        scoundrel.Attributes[GameAttributes.Pet_Owner] = player.PlayerIndex + 1;
+        scoundrel.EnterWorld(player.Position);
+        scoundrel.Brain = new HirelingBrain(scoundrel, player);
+        player.ActiveHireling = scoundrel;
+        player.AddFollower(world.SpawnMonster(ActorSno._leah, player.Position));
+        var guard = world.SpawnMonster(ActorSno._leah, player.Position);
+
+        // Near the hero only: the check above leaves an arrow in flight in town.
+        var shot = s.WaitUntil(() => world.Actors.Values.OfType<Projectile>().Any(p =>
+            Math.Abs(p.Position.X - player.Position.X) < 100f && Math.Abs(p.Position.Y - player.Position.Y) < 100f), TimeSpan.FromSeconds(8));
+        var ok = Scenarios.Expect(!shot && monster.Attributes[GameAttributes.Hitpoints_Cur] >= start,
+            "a hireling, a follower and an armed NPC hold their fire at a monster behind a wall");
+
+        var templar = new Templar(world, ActorSno._hireling_templar, new TagMap());
+        templar.SetUpAttributes(player);
+        templar.Attributes[GameAttributes.Pet_Owner] = player.PlayerIndex + 1;
+        templar.EnterWorld(player.Position);
+        templar.Brain = new HirelingBrain(templar, player);
+        player.ActiveHireling = templar;
+        var apart = PowerMath.Distance2D(templar.Position, monster.Position);
+        var nearest = apart;
+        s.WaitUntil(() => (nearest = Math.Min(nearest, PowerMath.Distance2D(templar.Position, monster.Position))) < 15f, TimeSpan.FromSeconds(15));
+        return Scenarios.Expect(nearest < 15f, $"the Templar, who fights up close, walks around the wall to it ({apart:0} to {nearest:0} yards)") && ok;
     }
 }
