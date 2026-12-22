@@ -38,7 +38,7 @@ namespace DiIiS_NA.REST
 	// game's update lock; what the client would send (skills, clicks, casts) goes through Game.Route like a packet.
 	public static class PilotActions
 	{
-		public const string Verbs = "state actors tp spawn attr gear skill interact waypoint cast events";
+		public const string Verbs = "state actors tp spawn attr gear skill interact waypoint cast anim events";
 		const int TickTimeoutMs = 5000;
 		const float InteractRange = 15f;
 		static readonly ConcurrentDictionary<int, CastJob> Jobs = new();
@@ -66,6 +66,7 @@ namespace DiIiS_NA.REST
 					"interact" => Interact(player, game, q),
 					"waypoint" => Waypoint(player, game, q),
 					"cast" => Cast(player, game, q),
+					"anim" => Anim(player, game, q),
 					_ => throw new Failure($"unknown verb '{verb}'", "verbs: " + Verbs),
 				});
 			}
@@ -325,6 +326,26 @@ namespace DiIiS_NA.REST
 				return Ok(new() { ["spawned"] = spawned });
 			});
 		}
+
+		// ---------------------------------------------------------------- animations
+
+		// Lists an actor's animation set, or plays one of its animations so a screenshot can name it.
+		static Dictionary<string, object> Anim(Player player, Game game, IReadOnlyDictionary<string, string> q)
+		{
+			var id = (int)Num(q, "sno", 0f);
+			var permutation = (int)Num(q, "perm", 0f);
+			return OnTick(game, () =>
+			{
+				var actor = ActorArg(player, q);
+				if (id != 0) actor.PlayAnimation(5, (AnimationSno)id, permutation: permutation);
+				return Ok(new() { ["animations"] = actor.AnimationSet?.Animations
+					.ToDictionary(a => $"0x{a.Key:x}", a => $"{(int)a.Value} {a.Value}: {Permutations((int)a.Value)}") });
+			});
+		}
+
+		static string Permutations(int anim) =>
+			MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.Anim].TryGetValue(anim, out var asset) && asset.Data is DiIiS_NA.Core.MPQ.FileFormats.Anim data
+				? string.Join(", ", data.Permutations.Select(p => p.PermutationName)) : "";
 
 		// ---------------------------------------------------------------- attributes
 

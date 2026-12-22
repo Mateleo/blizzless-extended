@@ -46,6 +46,7 @@ internal static class LegacyOfCainChecks
         var ok = FollowerJoinsWhereTheNpcStands(o);
         ok &= WaypointAndGate(o);
         ok &= CathedralEntrance(o);
+        ok &= Cellar(o);
         return ok;
     }
 
@@ -129,5 +130,21 @@ internal static class LegacyOfCainChecks
         var town = s.Game.GetWorld(WorldSno.trout_town);
         var entrance = town.Portals.FirstOrDefault(p => p.Destination?.DestLevelAreaSNO == CathedralLevel1);
         return Marked(s, entrance, "the way into Cathedral Level 1");
+    }
+
+    static bool Cellar(Options o)
+    {
+        using var s = Load(o, 51);
+        var cellar = s.Game.GetWorld(WorldSno.trout_adriascellar);
+        var player = s.Bot0.Player;
+        var ladder = new Vector3D(156.5f, 44.5f, 0f);
+        lock (s.Game.UpdateLock) player.ArriveAt(cellar, new Vector3D(160.77f, 50f, 0f));
+        s.Bot0.MoveTo(new Vector3D(160.7f, 50f, 0f));
+        Actor Leah() => cellar.GetActorsBySNO(ActorSno._leah_adriacellar).FirstOrDefault(a => a.Visible && !a.Hidden);
+        var ok = Scenarios.Expect(s.WaitUntil(() => Leah() is { } l && MovementHelpers.GetDistance(l.Position, ladder) < 1f, TimeSpan.FromSeconds(15)),
+            $"Leah steps to the foot of the ladder (at {Leah()?.Position})");
+        ok &= Scenarios.Expect(s.WaitUntil(() => Leah() is { } l && MovementHelpers.GetDistance(l.Position, player.Position) < 5f, TimeSpan.FromSeconds(8)),
+            $"and comes closer to answer (at {Leah()?.Position}, hero at {player.Position})");
+        return ok;
     }
 }
