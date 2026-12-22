@@ -1,13 +1,13 @@
 ﻿using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
-using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
-using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -65,6 +65,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		public Dictionary<int, QuestTrigger> QuestTriggers { get; set; }
 		public Dictionary<int, QuestTrigger> GlobalQuestTriggers { get; set; }
+		// Actors a step points at besides its objective's targets: the quest markers carry them until the step ends.
+		public List<Actor> Arrows { get; } = new();
+		// The same for a place no actor stands for.
+		public List<(World World, Vector3D Position)> ArrowSpots { get; } = new();
 
 		public int CurrentQuestRewardXp = 0;
 		public int CurrentQuestRewardGold = 0;
@@ -122,51 +126,27 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		public void ActiveArrow(World world, ActorSno sno, WorldSno destworld = WorldSno.__NONE)
 		{
-			Actor target = null;
-			if (destworld != WorldSno.__NONE)
-			{
-				foreach (Portal tar in world.GetActorsBySNO(sno))
-					if (tar.Destination.WorldSNO == (int)destworld)
-						target = tar;
-			}
-			else
-				target = world.GetActorBySNO(sno, true);
-
-			world.BroadcastGlobal(plr => new MapMarkerInfoMessage()
-			{
-				HashedName = StringHashHelper.HashItemName("QuestMarker"),
-				Place = new WorldPlace { Position = target.Position, WorldID = target.World.GlobalID },
-				ImageInfo = 81058,
-				Label = -1,
-				snoStringList = -1,
-				snoKnownActorOverride = -1,
-				snoQuestSource = -1,
-				Image = -1,
-				Active = true,
-				CanBecomeArrow = true,
-				RespectsFoW = false,
-				IsPing = true,
-				PlayerUseFlags = 0
-			});
+			ActiveArrow(destworld == WorldSno.__NONE
+				? world.GetActorBySNO(sno, true)
+				: world.GetActorsBySNO(sno).OfType<Portal>().FirstOrDefault(portal => portal.Destination?.WorldSNO == (int)destworld));
 		}
+
+		public void ActiveArrow(Actor target)
+		{
+			if (target == null || Arrows.Contains(target)) return;
+			Arrows.Add(target);
+			Game.QuestManager.AutoSetQuestMarker();
+		}
+
+		public void ActiveArrow(World world, Vector3D spot)
+		{
+			ArrowSpots.Add((world, spot));
+			Game.QuestManager.AutoSetQuestMarker();
+		}
+
 		public void DisableArrow(World world, Actor target)
 		{
-			world.BroadcastGlobal(plr => new MapMarkerInfoMessage()
-			{
-				HashedName = StringHashHelper.HashItemName("QuestMarker"),
-				Place = new WorldPlace { Position = target.Position, WorldID = target.World.GlobalID },
-				ImageInfo = 81058,
-				Label = -1,
-				snoStringList = -1,
-				snoKnownActorOverride = -1,
-				snoQuestSource = -1,
-				Image = -1,
-				Active = false,
-				CanBecomeArrow = false,
-				RespectsFoW = false,
-				IsPing = false,
-				PlayerUseFlags = 0
-			});
+			if (Arrows.Remove(target)) Game.QuestManager.AutoSetQuestMarker();
 		}
 
 		public void ActivateQuestMonsters(World world, ActorSno sno)

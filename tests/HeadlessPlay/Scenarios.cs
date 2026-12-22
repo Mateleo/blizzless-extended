@@ -96,6 +96,7 @@ public static class Scenarios
         ["barbarian"] = BarbarianChecks.Run,
         ["necro"] = NecromancerChecks.Run,
         ["questmarkers"] = QuestMarkerChecks.Run,
+        ["legacyofcain"] = LegacyOfCainChecks.Run,
         ["portaldest"] = PortalDestinationChecks.Run,
         ["advwaypoints"] = AdventureWaypointChecks.Run,
         ["bountyach"] = BountyAchievementChecks.Run,

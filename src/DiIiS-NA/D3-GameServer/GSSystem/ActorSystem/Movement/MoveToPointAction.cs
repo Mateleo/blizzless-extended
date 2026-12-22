@@ -9,12 +9,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 	{
 		public Vector3D Heading { get; private set; }
 
+		// Where the walk ends up: Heading is only its next corner.
+		public Vector3D Goal { get; init; }
+
 		public SteppedRelativeTickTimer Timer;
 
 		public MoveToPointAction(Actor owner, Vector3D heading)
 			: base(owner)
 		{
 			Heading = heading;
+			Goal = heading;
 		}
 
 		public override void Start(int tickCounter)

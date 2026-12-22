@@ -15,6 +15,7 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 using NavFlags = DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags;
 using ObjectiveType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType;
@@ -96,18 +97,20 @@ public static class PlaythroughWatch
 
     public static void OnMessage(Player player, GameMessage message)
     {
-        if (!Enabled || message is not MapMarkerInfoMessage marker) return;
+        if (!Enabled) return;
+        if (message is WaypointActivatedMessage lit)
+            Guarded(player?.World?.Game, s =>
+            {
+                if (player.World.GetAllWaypoints().FirstOrDefault(w => w.TryGetDynamicID(player, out var id) && id == lit.WaypointDyID) is { } waypoint)
+                    s.Of(player).WaypointFlags = (s.Of(player).WaypointFlags ?? 0) | (1 << waypoint.WaypointId);
+            });
+        if (message is not MapMarkerInfoMessage marker) return;
         Guarded(player?.World?.Game, s => s.Of(player).Markers[marker.HashedName] =
             (marker.Place.WorldID, marker.Place.Position, marker.Active));
     }
 
     public static void OnSavedData(Player player, int waypointFlags) =>
         Guarded(player?.World?.Game, s => s.Of(player).WaypointFlags = waypointFlags);
-
-    public static void OnWaypointActivated(Game game, int waypoint) => Guarded(game, s =>
-    {
-        foreach (var p in game.Players.Values) s.Of(p).WaypointFlags = (s.Of(p).WaypointFlags ?? 0) | (1 << waypoint);
-    });
 
     public static void OnConversation(Player player, int sno) =>
         Guarded(player?.World?.Game, s => s.Conversations.Add(sno));
@@ -294,7 +297,7 @@ public static class PlaythroughWatch
     static bool Talks(Actor npc, Player hero) => hero.PlayerIndex is >= 0 and < 8 &&
         npc.Attributes[GameAttributes.NPC_Has_Interact_Options, hero.PlayerIndex] && npc.Attributes[GameAttributes.NPC_Is_Operatable];
 
-    // Campaign only: Adventure Mode opens its whole map.
+    // Campaign only: Adventure Mode opens its whole map. A waypoint is lit once the hero sees it.
     static List<Rules.Waypoint> Waypoints(Game game, State state, Player[] heroes)
     {
         var result = new List<Rules.Waypoint>();
@@ -302,7 +305,7 @@ public static class PlaythroughWatch
         foreach (var id in game.OpenedWaypoints.ToArray().Distinct().Where(id => id is >= 0 and < 32))
         {
             var actor = game.Worlds.ToArray().SelectMany(w => w.GetAllWaypoints()).FirstOrDefault(w => w.WaypointId == id);
-            var told = heroes.All(h => state.Of(h).WaypointFlags is not { } flags || (flags & (1 << id)) != 0);
+            var told = heroes.All(h => actor?.IsRevealedToPlayer(h) != true || state.Of(h).WaypointFlags is not { } flags || (flags & (1 << id)) != 0);
             result.Add(new(id, actor?.World?.SNO.ToString() ?? "?", Spot(actor?.Position), true, told));
         }
         return result;

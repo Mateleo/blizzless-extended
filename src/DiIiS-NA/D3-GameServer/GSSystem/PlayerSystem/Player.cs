@@ -6,6 +6,7 @@ using DiIiS_NA.Core.Logging;
 using DiIiS_NA.LoginServer.Toons;
 using DiIiS_NA.GameServer.ClientSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 
@@ -6276,6 +6277,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     #region Minions and Hirelings handling
 
+    const float FollowerJoinRange = 60f;
+
     public void AddFollower(Actor source)
     {
         if (source == null) return;
@@ -6284,7 +6287,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         minion.SetBrain(new MinionBrain(minion));
         minion.Brain.DeActivate();
         minion.WalkSpeed *= 4;
-        minion.Position = Position;
+        // An NPC in sight sets off from where it stands; one brought from elsewhere arrives with the hero.
+        if (source.World == World && source.Visible && !source.Hidden &&
+            MovementHelpers.GetDistance(source.Position, Position) < FollowerJoinRange)
+        {
+            minion.Position = source.Position;
+            minion.RotationW = source.RotationW;
+            minion.RotationAxis = source.RotationAxis;
+        }
+        else
+            minion.Position = Position;
         minion.Attributes[GameAttributes.TeamID] = Attributes[GameAttributes.TeamID];
         minion.Attributes[GameAttributes.Untargetable] = true;
         minion.Attributes[GameAttributes.No_Damage] = true;

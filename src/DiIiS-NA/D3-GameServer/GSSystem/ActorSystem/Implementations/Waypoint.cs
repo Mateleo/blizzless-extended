@@ -219,8 +219,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				IsPing = false,
 				PlayerUseFlags = 0
 			});
+			// Stepping on it lights a waypoint; one a quest opened, or one lit earlier in the game, is told here.
+			if (IsOpen) player.InGameClient.SendMessage(Activated(player, player, false));
 			return true;
 		}
+
+		public bool IsOpen => WaypointId >= 0 && (World.Game.CurrentAct == 3000 || World.Game.OpenedWaypoints.Contains(WaypointId));
+
+		public WaypointActivatedMessage Activated(Player viewer, Player activator, bool announce) => new()
+		{
+			WaypointDyID = DynamicID(viewer),
+			PlayerDyID = activator.DynamicID(viewer),
+			SNOLevelArea = SNOLevelArea,
+			Announce = announce
+		};
 
 		public override void OnPlayerApproaching(Player player)
 		{
@@ -233,16 +245,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 				Logger.MethodTrace($"Waypoint has been activated: {WaypointId}, levelArea: {SNOLevelArea}");
 
-				World.BroadcastIfRevealed(plr => new WaypointActivatedMessage
-				{
-					WaypointDyID = DynamicID(plr),
-					PlayerDyID = player.DynamicID(plr),
-					SNOLevelArea = SNOLevelArea,
-					Announce = true
-				}, this);
+				World.BroadcastIfRevealed(plr => Activated(plr, player, true), this);
 
-				World.Game.UnlockTeleport(WaypointId);
-				GameSystem.PlaythroughWatch.OnWaypointActivated(World.Game, WaypointId);
+				World.Game.OpenedWaypoints.Add(WaypointId);
 
 				foreach (var game_player in World.Game.Players)
 					game_player.Value.UpdateHeroState();
