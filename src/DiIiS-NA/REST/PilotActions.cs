@@ -7,6 +7,8 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using DiIiS_NA.Core.MPQ;
+using SkillKit = DiIiS_NA.Core.MPQ.FileFormats.SkillKit;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
@@ -451,7 +453,9 @@ namespace DiIiS_NA.REST
 		static Dictionary<string, object> Skill(Player player, Game game, IReadOnlyDictionary<string, string> q)
 		{
 			var slot = (int)Num(q, "slot", -1);
-			if (slot < 0 || slot >= player.SkillSet.ActiveSkills.Length) throw new Failure("slot must be 0..5", "0 = left click, 1 = right click, 2..5 = keys 1..4");
+			if (slot == -1 && Get(q, "power") == null)
+				return OnTick(game, () => { var d = Ok(HeroSnapshot(player)); d["kit"] = Kit(player); return d; });
+			if (slot < 0 || slot >= player.SkillSet.ActiveSkills.Length) throw new Failure("slot must be 0..5", "0 = left click, 1 = right click, 2..5 = keys 1..4; no slot and no power reads the bar and the class skill kit");
 			var power = PowerArg(Get(q, "power") ?? throw new Failure("missing power=<name or sno>", "e.g. skill slot=0 power=EvasiveFire rune=-1"));
 			var rune = (int)Num(q, "rune", -1);
 			if (rune is < -1 or > 4) throw new Failure("rune must be -1..4", "-1 = no rune, 0..4 = runes a..e");
@@ -464,6 +468,19 @@ namespace DiIiS_NA.REST
 						$"is {PowerLoader.NameOf(power) ?? power.ToString()} a {player.Toon.Class} skill unlocked at level {player.Level}? try attr level=70 first");
 				return Ok(HeroSnapshot(player));
 			});
+		}
+
+		// The class skill kit in unlock order: what the skill window offers at each level (no slot = read only).
+		static List<Dictionary<string, object>> Kit(Player player)
+		{
+			var kitSno = player.Toon.HeroTable.SNOSKillKit0;
+			if (!MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.SkillKit].TryGetValue(kitSno, out var asset) || asset.Data is not SkillKit kit)
+				return new();
+			return kit.ActiveSkillEntries.OrderBy(e => e.ReqLevel).Select(e => new Dictionary<string, object>
+			{
+				["power"] = e.SNOPower, ["name"] = PowerLoader.NameOf(e.SNOPower), ["category"] = e.Category.ToString(),
+				["group"] = e.SkillGroup, ["level"] = e.ReqLevel, ["unlocked"] = e.ReqLevel <= player.Level,
+			}).ToList();
 		}
 
 		// Allocate sets the message's consumer, as for a parsed packet: Game.Route drops messages without one.
