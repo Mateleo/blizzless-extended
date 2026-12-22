@@ -68,18 +68,71 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) &&
 			!world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.NoNavMeshIntersected);
 
-		public static Vector3D[] WalkablePath(MapSystem.World world, Vector3D from, Vector3D to)
+		public static Vector3D[] WalkablePath(MapSystem.World world, Vector3D from, Vector3D to) =>
+			FindPath(world, from, to) ?? new[] { to };
+
+		const float PathCell = 2.5f;
+		const int PathCellsSearched = 4000;
+
+		// The corners of a walk from -> to that stays on the navmesh (to included), or null when there is none.
+		public static Vector3D[] FindPath(MapSystem.World world, Vector3D from, Vector3D to)
 		{
 			if (IsWalkableLine(world, from, to)) return new[] { to };
-			const float margin = 30f, spacing = 4f;
-			var turns = new List<Vector3D>();
-			for (var x = System.Math.Min(from.X, to.X) - margin; x <= System.Math.Max(from.X, to.X) + margin; x += spacing)
-				for (var y = System.Math.Min(from.Y, to.Y) - margin; y <= System.Math.Max(from.Y, to.Y) + margin; y += spacing)
-					turns.Add(new Vector3D(x, y, from.Z));
-			var turn = turns.Where(point => IsWalkable(world, point))
-				.OrderBy(point => PowerMath.Distance2D(from, point) + PowerMath.Distance2D(point, to))
-				.FirstOrDefault(point => IsWalkableLine(world, from, point) && IsWalkableLine(world, point, to));
-			return turn == null ? new[] { to } : new[] { OnGround(world, turn), to };
+
+			Vector3D Spot((int X, int Y) cell) => new(from.X + cell.X * PathCell, from.Y + cell.Y * PathCell, from.Z);
+			var walkable = new Dictionary<(int, int), bool> { [(0, 0)] = true };
+			bool Open((int X, int Y) cell) =>
+				walkable.TryGetValue(cell, out var open) ? open : walkable[cell] = IsWalkable(world, Spot(cell));
+
+			var cost = new Dictionary<(int, int), float> { [(0, 0)] = 0f };
+			var cameFrom = new Dictionary<(int, int), (int X, int Y)>();
+			var frontier = new PriorityQueue<(int X, int Y), float>();
+			var done = new HashSet<(int, int)>();
+			frontier.Enqueue((0, 0), 0f);
+
+			while (done.Count < PathCellsSearched && frontier.TryDequeue(out var cell, out _))
+			{
+				if (!done.Add(cell)) continue;
+				var at = Spot(cell);
+				if (PowerMath.Distance2D(at, to) <= PathCell * 2f && IsWalkableLine(world, at, to))
+				{
+					var cells = new List<Vector3D> { to };
+					for (; cell != (0, 0); cell = cameFrom[cell]) cells.Add(OnGround(world, Spot(cell)));
+					cells.Reverse();
+					return Straighten(world, from, cells);
+				}
+
+				for (var dx = -1; dx <= 1; dx++)
+					for (var dy = -1; dy <= 1; dy++)
+					{
+						var next = (X: cell.X + dx, Y: cell.Y + dy);
+						if ((dx == 0 && dy == 0) || done.Contains(next) || !Open(next)) continue;
+						if (dx != 0 && dy != 0 && (!Open((cell.X + dx, cell.Y)) || !Open((cell.X, cell.Y + dy)))) continue;
+						var total = cost[cell] + (dx != 0 && dy != 0 ? 1.4142f : 1f) * PathCell;
+						if (cost.TryGetValue(next, out var known) && known <= total) continue;
+						if (!IsWalkableLine(world, at, Spot(next))) continue;
+						cost[next] = total;
+						cameFrom[next] = cell;
+						frontier.Enqueue(next, total + PowerMath.Distance2D(Spot(next), to));
+					}
+			}
+
+			return null;
+		}
+
+		private static Vector3D[] Straighten(MapSystem.World world, Vector3D from, List<Vector3D> cells)
+		{
+			var path = new List<Vector3D>();
+			var at = from;
+			for (var i = 0; i < cells.Count; i++)
+			{
+				var next = cells.Count - 1;
+				while (next > i && !IsWalkableLine(world, at, cells[next])) next--;
+				path.Add(at = cells[next]);
+				i = next;
+			}
+
+			return path.ToArray();
 		}
 
 		public static List<Actor> GetUnitsOnPath(MapSystem.World world, Vector3D startPoint, Vector3D direction, float length, float thickness = 0f)

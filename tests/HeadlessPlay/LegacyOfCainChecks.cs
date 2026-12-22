@@ -8,7 +8,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace HeadlessPlay;
 
-// The Legacy of Cain (#307): how Leah joins the hero.
+// The Legacy of Cain (#307): how Leah joins and follows.
 internal static class LegacyOfCainChecks
 {
     const int Quest = 72095;
@@ -44,6 +44,37 @@ internal static class LegacyOfCainChecks
         }
         var ok = Scenarios.Expect(follower != null && MovementHelpers.GetDistance(follower.Position, post) < 1f,
             $"the follower takes Leah's place at {post} (at {follower?.Position}, hero at {player.Position})");
+
+        ok &= FollowerKeepsToTheFloor(s, follower);
         return ok;
+    }
+
+    // Two places of the town with a wall between them: the follower has to go around it.
+    static bool FollowerKeepsToTheFloor(Session s, Actor follower)
+    {
+        var (player, town) = (s.Bot0.Player, follower.World);
+        bool Floor(Vector3D p) => town.CheckLocationForFlag(p, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk);
+        // Either side of a wall of Adria's hut.
+        Vector3D from = new(1741.2f, 2939.85f, 20.07f), to = new(1765.2f, 2929.9f, 20.23f);
+        if (!Scenarios.Expect(Floor(from) && Floor(to) && !MovementHelpers.IsWalkableLine(town, from, to),
+                "a wall of Adria's hut is between the two places")) return false;
+
+        lock (s.Game.UpdateLock)
+        {
+            player.ArriveAt(town, to);
+            // Nothing for the follower to stop and fight.
+            foreach (var monster in town.Actors.Values.OfType<Monster>().Where(m => MovementHelpers.GetDistance(m.Position, from) < 100f).ToList())
+                monster.Destroy();
+            follower.Teleport(from);
+        }
+        var off = new List<Vector3D>();
+        var arrived = s.WaitUntil(() =>
+        {
+            lock (s.Game.UpdateLock)
+                if (!Floor(follower.Position)) off.Add(new Vector3D(follower.Position));
+            return MovementHelpers.GetDistance(follower.Position, player.Position) < 15f;
+        }, TimeSpan.FromSeconds(30));
+        return Scenarios.Expect(arrived && off.Count == 0,
+            $"the follower walks from {from} to {to} on the floor (arrived {arrived}, {off.Count} places off it{(off.Count > 0 ? $", first {off[0]}" : "")})");
     }
 }

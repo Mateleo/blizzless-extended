@@ -35,6 +35,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### Act I story
 
 - **Companions join where they stand:** when Leah starts to follow you, she sets off from where you spoke with her instead of vanishing and reappearing inside your hero. This goes for every companion who was standing near you (#307).
+- **Companions stay inside the walls:** Leah and every other story companion now walk around walls and buildings, such as Adria's hut, instead of through them (#307).
 
 ---
 
