@@ -6,8 +6,11 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.LoginServer.Toons;
 
 namespace HeadlessPlay;
@@ -67,14 +70,86 @@ internal static class EndgameChecks
             ok &= Scenarios.Expect(siblingBefore == 0 && sibling.ParagonLevel == 2 && queried == 2,
                 $"the account's other hero sees Paragon {sibling.ParagonLevel} and presence group 3 field 8 answers {queried}");
         }
+        using (var lowJoin = new Session(o, new[] { sibling }, act: 0))
+        {
+            lowJoin.JoinAll(TimeSpan.FromSeconds(90));
+            ok &= CheckParagonJoinWireOrder(lowJoin.Bot0, expectedParagon: 2, label: "level-1 sibling join");
+        }
         using var rejoin = new Session(o, heroes, act: 3000);
         rejoin.JoinAll(TimeSpan.FromSeconds(90));
         var hero = rejoin.Bot0.Player;
         ok &= Scenarios.Expect(hero.ParagonLevel == 2 && hero.ExperienceNext == expected,
             $"Paragon after rejoin ({hero.ParagonLevel}, {hero.ExperienceNext} remaining)");
+        ok &= CheckParagonJoinWireOrder(rejoin.Bot0, expectedParagon: 2, label: "level-70 rejoin");
+        var levelMark = rejoin.Bot0.Client.MarkInbox();
         hero.UpdateExp(3_000_000_000L);
         var gained = expected + Player.ParagonLevelBorders.Skip(3).Take(hero.ParagonLevel - 2).Sum() - hero.ExperienceNext;
-        return ok & Scenarios.Expect(gained == 3_000_000_000L && hero.ExperienceNext > 0, $"large XP award {gained} at Paragon {hero.ParagonLevel}");
+        ok &= Scenarios.Expect(gained == 3_000_000_000L && hero.ExperienceNext > 0, $"large XP award {gained} at Paragon {hero.ParagonLevel}");
+        ok &= Scenarios.Expect(
+            rejoin.WaitUntil(() =>
+                rejoin.Bot0.Client.MessagesAfter(levelMark).OfType<ParagonLevel>().Any(m => m.Level == hero.ParagonLevel) &&
+                rejoin.Bot0.Client.MessagesAfter(levelMark).OfType<PlayEffectMessage>().Any(m => m.Effect == Effect.ParagonLevelUp),
+                TimeSpan.FromSeconds(3)),
+            $"real Paragon level-up to {hero.ParagonLevel} still sends ParagonLevel and Effect.ParagonLevelUp");
+        var levelMsgs = rejoin.Bot0.Client.MessagesAfter(levelMark).ToArray();
+        var effectIdx = Array.FindLastIndex(levelMsgs, m => m is PlayEffectMessage { Effect: Effect.ParagonLevelUp });
+        var altBeforeLastEffect = levelMsgs.Take(effectIdx).SelectMany(m => m switch
+        {
+            AttributeSetValueMessage one => new[] { one.Attribute },
+            AttributesSetValuesMessage many => many.atKeyVals,
+            _ => Array.Empty<NetAttributeKeyValue>()
+        }).Where(kv => kv.Attribute.Id == GameAttributes.Alt_Level.Id).Select(kv => kv.Int).ToList();
+        return ok & Scenarios.Expect(effectIdx >= 0 && altBeforeLastEffect.Contains(hero.ParagonLevel),
+            $"Alt_Level={hero.ParagonLevel} is sent before Effect.ParagonLevelUp so the real banner shows the new level");
+    }
+
+    private static bool CheckParagonJoinWireOrder(Bot bot, int expectedParagon, string label)
+    {
+        var messages = bot.Client.Inbox.ToArray();
+        var playerIndex = bot.Player.PlayerIndex;
+        var initialIdx = Array.FindIndex(messages, m => m is PlayerActorSetInitialMessage p && p.PlayerIndex == playerIndex);
+        if (!Scenarios.Expect(initialIdx >= 0, $"{label}: PlayerActorSetInitialMessage received")) return false;
+        var actorId = ((PlayerActorSetInitialMessage)messages[initialIdx]).ActorId;
+
+        var newPlayer = messages.OfType<NewPlayerMessage>().FirstOrDefault(m => m.PlayerIndex == playerIndex);
+        var ok = Scenarios.Expect(newPlayer != null && newPlayer.AltLevel == expectedParagon,
+            $"{label}: NewPlayerMessage carries AltLevel={expectedParagon} (got {newPlayer?.AltLevel})");
+
+        var altBefore = new List<int>();
+        var altAfter = new List<int>();
+        var availBefore = new List<int>();
+        var availAfter = new Dictionary<int, int>();
+
+        for (var i = 0; i < messages.Length; i++)
+        {
+            IEnumerable<NetAttributeKeyValue> kvs = messages[i] switch
+            {
+                AttributeSetValueMessage one when one.ActorID == actorId => new[] { one.Attribute },
+                AttributesSetValuesMessage many when many.ActorID == actorId => many.atKeyVals,
+                _ => Array.Empty<NetAttributeKeyValue>()
+            };
+            foreach (var kv in kvs)
+            {
+                if (kv.Attribute.Id == GameAttributes.Alt_Level.Id)
+                    (i < initialIdx ? altBefore : altAfter).Add(kv.Int);
+                else if (kv.Attribute.Id == GameAttributes.Paragon_Bonus_Points_Available.Id)
+                {
+                    if (i < initialIdx) availBefore.Add(kv.Int);
+                    else if (kv.KeyParam is { } cat) availAfter[cat] = kv.Int;
+                }
+            }
+        }
+
+        ok &= Scenarios.Expect(altBefore.Contains(expectedParagon) && altBefore.Concat(altAfter).All(v => v == expectedParagon),
+            $"{label}: Alt_Level={expectedParagon} arrives before PlayerActorSetInitialMessage and never increases on join");
+        ok &= Scenarios.Expect(availBefore.All(v => v <= 0),
+            $"{label}: Paragon_Bonus_Points_Available is not positive before PlayerActorSetInitialMessage (got [{string.Join(", ", availBefore)}])");
+        ok &= Scenarios.Expect(availAfter.Values.Sum() == expectedParagon,
+            $"{label}: Paragon_Bonus_Points_Available arrives after PlayerActorSetInitialMessage with {availAfter.Values.Sum()}/{expectedParagon} points");
+        ok &= Scenarios.Expect(!messages.OfType<ParagonLevel>().Any() &&
+                !messages.OfType<PlayEffectMessage>().Any(m => m.Effect == Effect.ParagonLevelUp),
+            $"{label}: no ParagonLevel or Effect.ParagonLevelUp sent during join");
+        return ok;
     }
 
     public static bool Kadala70(Options o)

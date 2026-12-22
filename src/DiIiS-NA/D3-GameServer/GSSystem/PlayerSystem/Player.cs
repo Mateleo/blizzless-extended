@@ -4155,11 +4155,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Inventory.SendVisualInventory(player);
 
         if (this == player)
+        {
             player.InGameClient.SendMessage(new PlayerActorSetInitialMessage()
             {
                 ActorId = DynamicID(player),
                 PlayerIndex = PlayerIndex
             });
+            Attributes.SendAttribute(player.InGameClient, GameAttributes.Paragon_Bonus_Points_Available);
+        }
 
         if (!base.OnReveal(player))
             Inventory.Reveal(player);
@@ -5501,6 +5504,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Primary] - 1];
                     Attributes[GameAttributes.Resource_Cur, Attributes[GameAttributes.Resource_Type_Secondary] - 1] =
                         Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Secondary] - 1];
+                    Attributes.BroadcastChangedIfRevealed();
                     PlayEffect(Effect.ParagonLevelUp, null, false);
                     World.PowerManager.RunPower(this, 252038);
                     continue;
