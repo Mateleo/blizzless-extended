@@ -67,6 +67,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 			if (Attributes[GameAttributes.Disabled]) return;
 
+			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
 			base.OnTargeted(player, message);
 
 			player.AddAchievementCounter(74987243307152, 1);
@@ -155,11 +156,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				AnimationSNO = AnimationSetKeys.Open.ID
 			}, this);
 
-			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
 			Attributes[GameAttributes.Chest_Open, 0xFFFFFF] = true;
-			Attributes.BroadcastChangedIfRevealed();
-
 			Attributes[GameAttributes.Disabled] = true;
+			Attributes.BroadcastChangedIfRevealed();
 
 			if (SNO == ActorSno._trdun_cath_chandelier_trap_switch2)
 			{

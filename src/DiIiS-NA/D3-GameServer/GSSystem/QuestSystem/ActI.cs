@@ -1959,14 +1959,20 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 19,
                 OnAdvance = () =>
                 {
+                    var prisoners = new ConcurrentDictionary<uint, byte>();
+                    ListenInteract(ActorSno._ghost_jail_prisoner, 6, new Advance(),
+                        world: WorldSno.trdun_jail_level01, targetIds: prisoners);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_jail_level01, () =>
                     {
                         var world = Game.GetWorld(WorldSno.trdun_jail_level01);
                         SetActorOperable(world, ActorSno._a1dun_leor_jail_door_a, true);
-                        script = new SpawnSouls();
-                        script.Execute(world);
+                        if (Game.CurrentQuest == 72801 && Game.CurrentStep == 17)
+                        {
+                            script = new SpawnSouls(prisoners);
+                            script.Execute(world);
+                            Game.QuestManager.AutoSetQuestMarker();
+                        }
                     });
-                    ListenInteract(ActorSno._ghost_jail_prisoner, 6, new Advance());
                 }
             });
 

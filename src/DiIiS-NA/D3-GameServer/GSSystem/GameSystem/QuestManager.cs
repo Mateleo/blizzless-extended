@@ -565,7 +565,10 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			{
 				IEnumerable<Actor> targets = trigger.TriggerType switch
 				{
-					QuestStepObjectiveType.InteractWithActor => world.GetActorsBySNO((ActorSno)sno).Where(a => a.Visible),
+					QuestStepObjectiveType.InteractWithActor => world.GetActorsBySNO((ActorSno)sno)
+						.Where(a => a.Visible && !a.Attributes[GameAttributes.Disabled] && !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated] &&
+							(trigger.World is not { } triggerWorld || triggerWorld == world.SNO) &&
+							(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID))),
 					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
 					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
