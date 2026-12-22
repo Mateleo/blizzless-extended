@@ -796,8 +796,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         if (Game.CurrentQuest == 72061 && Game.CurrentStep == 42)
                         {
                             var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
-                            DestroyFollower(ActorSno._templarnpc_imprisoned);
-                            AddFollower(world, ActorSno._templarnpc_imprisoned);
+                            AddUniqueFollower(world, ActorSno._templarnpc_imprisoned);
                             StartConversation(world, 168278);
                             Game.AddOnLoadSceneAction(32993, () =>
                             {
@@ -1177,8 +1176,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     AddFollower(world, ActorSno._scoundrelnpc);
                     StartConversation(world, 167656);
                     ListenConversation(167656, new Advance());
@@ -1193,8 +1191,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     try { (world.FindActorAt(ActorSno._trout_tristramfield_field_gate, new Vector3D { X = 1523.13f, Y = 857.71f, Z = 39.26f }, 5.0f) as Door).Open(); } catch { }
                     StartConversation(world, 167677);
                     ListenConversation(167677, new Advance());
@@ -1209,8 +1206,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     world.SpawnMonster(ActorSno._graverobber_c_nigel, new Vector3D { X = 1471.473f, Y = 747.4875f, Z = 40.1f });
                     ListenKill(ActorSno._graverobber_c_nigel, 1, new Advance());
                 }
@@ -1223,8 +1219,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 112,
                 OnAdvance = () =>
                 {
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
+                    AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     ListenProximity(ActorSno._scoundrelnpc, new LaunchConversation(111899));
                     ListenConversation(111899, new Advance());
                 }
@@ -1238,8 +1233,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     try { (world.FindActorAt(ActorSno._trout_tristramfield_field_gate, new Vector3D { X = 1444.1f, Y = 786.64f, Z = 39.7f }, 4.0f) as Door).Open(); } catch { }
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield_02, false);
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield, false);
@@ -1270,8 +1264,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     StartConversation(world, 223934);
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     DestroyFollower(ActorSno._scoundrelnpc);
                     ListenProximity(ActorSno._ghostknight1_festering, new Advance());
                 }
@@ -1284,8 +1277,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 28,
                 OnAdvance = () =>
                 {
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
+                    AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     UnlockTeleport(8);
                     ListenConversation(81576, new Advance());
                 }
@@ -1299,8 +1291,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     Open(world, ActorSno._a1dun_caves_neph_waterbridge_a);
                     ListenProximity(ActorSno._a1dun_caves_neph_waterbridge_a, new Advance());
                 }
@@ -1314,9 +1305,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Objectives = new List<Objective> { Objective.WithLimit(2) },
                 OnAdvance = () =>
                 {
-                    DestroyFollower(ActorSno._leah);
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     ListenInteract(ActorSno._a1dun_caves_nephalem_altar_a_chest_03, 1, new CompleteObjective(0));
                     ListenInteract(ActorSno._a1dun_caves_nephalem_altar_a_chest_03_b, 1, new CompleteObjective(0));
                 }
@@ -1331,8 +1321,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     UnlockTeleport(9);
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield_02, true);
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield, true);
@@ -1349,8 +1338,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     Open(world, ActorSno._a1dun_caves_neph_waterbridge_a_short);
                     Open(world, ActorSno._trout_nephalem_door_head_a);
                     ListenTeleport(60398, new Advance());
@@ -1364,8 +1352,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 69,
                 OnAdvance = () =>
                 {
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
+                    AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
 
                     ListenProximity(ActorSno._a1dun_caves_ropebridge_b_destructable, new DrownedTemple1());
                     ListenKill(ActorSno._skeleton_b, 14, new LaunchConversation(108256));
@@ -1381,8 +1368,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 99,
                 OnAdvance = () =>
                 {
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
+                    AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
 
                     var world = Game.GetWorld(WorldSno.trdun_cave_nephalem_03);
                     foreach (var act in world.GetActorsBySNO(ActorSno._nephalem_ghost_a_drownedtemple_martyr_skeleton)) act.Destroy();
@@ -1399,8 +1385,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 103,
                 OnAdvance = () =>
                 {
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
+                    AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     StartConversation(Game.GetWorld(WorldSno.trdun_cave_nephalem_03), 133372);
                     ListenConversation(133372, new Advance());
                 }
@@ -1413,8 +1398,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 71,
                 OnAdvance = () =>
                 {
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
+                    AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cave_nephalem_03, () =>
                     {
                         var world = Game.GetWorld(WorldSno.trdun_cave_nephalem_03);
@@ -1436,8 +1420,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    DestroyFollower(ActorSno._leah);
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
                     ListenInteract(ActorSno._trdun_cave_swordofjustice_shard, 1, new LaunchConversation(198925));
                     ListenConversation(198925, new LaunchConversation(133487));
                     ListenConversation(133487, new Advance());

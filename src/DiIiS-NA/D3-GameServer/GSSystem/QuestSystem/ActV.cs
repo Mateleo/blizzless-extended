@@ -445,8 +445,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					ListenTeleport(339158, new AdvanceWithNotify());
 					if (!Game.Empty)
 					{
-						DestroyFollower(ActorSno._pt_mystic_novendor_nonglobalfollower);
-						AddFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
+						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
 					}
 				})
 			});
@@ -470,8 +469,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					ListenKill(ActorSno._x1_deathorb_bodypile, 6, new Advance());
 					if (!Game.Empty)
 					{
-						DestroyFollower(ActorSno._pt_mystic_novendor_nonglobalfollower);
-						AddFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
+						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
 					}
 				})
 			});
@@ -489,8 +487,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					ListenKill(ActorSno._x1_deathmaiden_unique_deathorb_c, 1, new Advance());
 					if (!Game.Empty)
 					{
-						DestroyFollower(ActorSno._pt_mystic_novendor_nonglobalfollower);
-						AddFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
+						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
 					}
 				})
 			});
@@ -508,8 +505,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					ListenKill(ActorSno._x1_death_orb_master_monster, 1, new Advance());
 					if (!Game.Empty)
 					{
-						DestroyFollower(ActorSno._pt_mystic_novendor_nonglobalfollower);
-						AddFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
+						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
 					}
 				})
 			});
@@ -524,8 +520,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					ListenConversation(305871, new AdvanceWithNotify());
 					if (!Game.Empty)
 					{
-						DestroyFollower(ActorSno._pt_mystic_novendor_nonglobalfollower);
-						AddFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
+						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
 					}
 				})
 			});
@@ -740,8 +735,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						script.Execute(Game.GetWorld(WorldSno.x1_bog_adriaritual));
 					});
 					ListenKill(ActorSno._x1_bogfamily_brute_bogmonsterevent_unique, 1, new Advance());
-					DestroyFollower(ActorSno._x1_npc_lorathnahr);
-					AddFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
+					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
 				})
 			});
 
@@ -756,8 +750,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						Open(Game.GetWorld(WorldSno.x1_bog_adriaritual), ActorSno._x1_catacombs_door_b);
 					});
 					ListenProximity(ActorSno._x1_bog_catacombsportal_beaconloc_first, new AdvanceWithNotify());
-					DestroyFollower(ActorSno._x1_npc_lorathnahr);
-					AddFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
+					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
 				})
 			});
 
@@ -769,8 +762,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					UnlockTeleport(4);
 					ListenInteract(ActorSno._x1_bog_catacombsportal_beaconloc_first, 1, new Advance());
-					DestroyFollower(ActorSno._x1_npc_lorathnahr);
-					AddFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
+					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
 				})
 			});
 
