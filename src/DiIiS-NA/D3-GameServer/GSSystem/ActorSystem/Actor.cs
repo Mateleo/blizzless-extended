@@ -556,7 +556,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public void AddComplexEffect(int effectGroupSNO, Actor target)
 		{
-			if (target == null || target.World == null || World == null) return;
+			// The client keeps a slot for an effect that does not exist until it leaves the world, and draws no more beams once they run out (#218).
+			if (effectGroupSNO <= 0 || target?.World == null || World == null) return;
 
 			World.BroadcastIfRevealed(plr => new ComplexEffectAddMessage
 			{

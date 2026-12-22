@@ -39,6 +39,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ### Gameplay and UI
 
+- **Ray of Frost** no longer loses its beam after many casts in the same area (#218).
 - Resuming a campaign or joining a friend's game shows the yellow quest ring right away, not only after the next objective or loading screen.
 - Entering a game no longer shows a "You have reached Paragon Level" banner when no Paragon level was gained; your Paragon level still appears on your portrait and your points remain available in the Paragon window (#285).
 - Gaining a Paragon level now displays the new Paragon level in the level-up banner instead of the previous one (#285).

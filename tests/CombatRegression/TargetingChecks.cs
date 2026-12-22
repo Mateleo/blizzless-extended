@@ -60,6 +60,19 @@ static class TargetingChecks
             if (target.Position.Z != 3)
                 throw new Exception("Changing a spell's aim also moved its target actor");
         });
+        check("a rune without its own beam effect sends none (#218)", () =>
+        {
+            var (world, player) = Fixture();
+            var beamEnd = Target(world, 42, new Vector3D(10, 20, 3));
+            var recorder = new PositionRecordingClient();
+            player.InGameClient = recorder;
+            player.RevealedObjects[beamEnd.GlobalID] = 9;
+            world.Players[1] = player;
+            player.AddComplexEffect(-1, beamEnd);
+            if (recorder.Messages.Count != 0) throw new Exception("the client got an effect that does not exist");
+            player.AddComplexEffect(19327, beamEnd);
+            if (recorder.Messages.Count != 1) throw new Exception("the beam itself was not sent");
+        });
         check("Arcane Torrent aim updates move its visual marker before another damage tick", () =>
         {
             var (world, player) = Fixture();
