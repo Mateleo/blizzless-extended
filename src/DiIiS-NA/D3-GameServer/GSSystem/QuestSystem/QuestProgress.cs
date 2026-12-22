@@ -32,6 +32,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			public WorldSno? World;
 			public int TaskIndex;
 			public ConcurrentDictionary<uint, byte> TargetIds;
+			public bool Marked;
 		}
 
 		public class Quest
@@ -103,7 +104,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		}
 
 		protected void ListenKill(ActorSno monsterSno, int monsterCount, QuestEvent qevent, WorldSno? world = null,
-			int taskIndex = 0, ConcurrentDictionary<uint, byte> targetIds = null)
+			int taskIndex = 0, ConcurrentDictionary<uint, byte> targetIds = null, bool marked = false)
 		{
 			QuestTriggers.TryAdd((int)monsterSno,
 				new QuestTrigger
@@ -115,6 +116,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					World = world,
 					TaskIndex = taskIndex,
 					TargetIds = targetIds,
+					Marked = marked,
 				});
 		}
 

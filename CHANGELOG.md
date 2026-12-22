@@ -30,6 +30,8 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ### Act I story
 
+- **The Fallen Star:** the hunt around Old Tristram is closer to the live game's: the yellow ring points to the Wretched Queen, and your hero remarks on Old Tristram when you reach The Old Ruins (#223).
+- **Wretched Mothers** no longer come several to a pack: about eight between the barricade and The Old Ruins instead of thirty. Quill Fiends now appear in The Old Ruins (#222).
 - **The Imprisoned Angel:** freeing each of the six prisoners' remains in the Cursed Hold now clears its minimap quest marker as the tracker counts from 1/6 to 6/6, leaves the other jail skeletons intact, and no longer spawns stray prisoners when resuming at *Kill the Warden* (#294).
 - **The Doom in Wortham:** *Kill the Dark Berserkers* now counts only the three berserkers spawned by that step from 0/3 to 3/3 on the tracker, and *Talk to the Priest* now shows up and waits for you to speak with the priest outside the chapel before opening the cellar (#292).
 - **Join the Templar:** defeating Jondar now completes *Find and kill Jondar* and shows *Join the Templar* while Kormac speaks before breaking the bone wall and moving on to *Search for the Royal Crypts* (#286).
@@ -37,6 +39,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ### Gameplay and UI
 
+- Resuming a campaign or joining a friend's game shows the yellow quest ring right away, not only after the next objective or loading screen.
 - Entering a game no longer shows a "You have reached Paragon Level" banner when no Paragon level was gained; your Paragon level still appears on your portrait and your points remain available in the Paragon window (#285).
 - Gaining a Paragon level now displays the new Paragon level in the level-up banner instead of the previous one (#285).
 - Quest followers such as Leah now announce "is now following you!" once when they join instead of repeating the chat line on every teleport, world change, or quest step, while keeping their top-left portrait (#287).

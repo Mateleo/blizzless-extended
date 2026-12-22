@@ -610,6 +610,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				else if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.MonsterFromGroup)
 				{
 					Target.World.Game.QuestProgress.UpdateCounter((int)Target.SNO);
+					if (trigger.Count == Target.World.Game.QuestProgress.QuestTriggers[(int)Target.SNO].Counter)
+						trigger.QuestEvent.Execute(Target.World);
 				}
 			}
 			else if (Target.World.Game.SideQuestProgress.QuestTriggers.ContainsKey((int)Target.SNO))
