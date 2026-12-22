@@ -152,6 +152,7 @@ TwistedSwordChecks.Run(Check);
 TwisterCubeChecks.Run(Check);
 WizardChannelingChecks.Run(Check);
 EquippedLegendaryChecks.Run(Check);
+SkillUnlockChecks.Run(Check);
 Check("dev-only test actors (Hidden Camp Wardrobe) never spawn", () =>
 {
     var sno = DiIiS_NA.D3_GameServer.Core.Types.SNO.ActorSno._wardrobetest;
