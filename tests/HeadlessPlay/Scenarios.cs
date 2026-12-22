@@ -75,6 +75,7 @@ public static class Scenarios
         ["itemcmd"] = ItemCommandChecks.Run,
         ["monsterz"] = MonsterHeightChecks.Run,
         ["follower"] = FollowerChecks.Run,
+        ["density"] = DensityChecks.Run,
         ["northgate"] = NorthGateChecks.Run,
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,

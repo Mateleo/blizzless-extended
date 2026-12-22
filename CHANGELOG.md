@@ -40,6 +40,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Quest givers' story talks:** clicking someone whose story conversation your hero hasn't heard plays it at once instead of opening a menu (#306).
 - **No more stray arrows around Adria's hut.** Leah's arrows now leave as she draws. Each one used to leave nearly a minute late, so they kept flying at enemies long dead (#307). Every follower and escort now attacks at a normal speed.
 - **No more arrows loosed into walls.** Followers, hirelings and armed townsfolk now shoot only at monsters they have a clear shot at (#307).
+- **Fewer elite packs in the campaign.** A level area now holds at most three champion or rare packs, as in the live game, where the biggest areas held up to eleven (#222). Adventure Mode and rifts are unchanged.
 # Patch 2.2.0
 
 *December 22, 2026*
