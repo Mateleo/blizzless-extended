@@ -473,7 +473,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						var world = Game.GetWorld(WorldSno.a3_battlefields_03);
 						try { world.GetActorBySNO(ActorSno._siegebreakerdemon).Destroy(); } catch { }
-						world.SpawnMonster(ActorSno._siegebreakerdemon, world.GetActorBySNO(ActorSno._adria, true).Position);
+						SpawnAt(world, ActorSno._siegebreakerdemon, ActorSno._adria);
 					});
 					ListenKill(ActorSno._siegebreakerdemon, 1, new Advance());
 				})
