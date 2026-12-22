@@ -130,7 +130,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				{
 					List<Actor> targets = (Body as Minion).Master
 						.GetObjectsInRange<Monster>(40f)
-						.Where(m => !m.Dead && m.Visible && m.SNO.IsTargetable() && CanAttack(m))
+						.Where(m => !m.Dead && m.Visible && m.SNO.IsTargetable())
 						.OrderBy(m => PowerMath.Distance2D(m.Position, Body.Position))
 						.Cast<Actor>()
 						.ToList();
@@ -139,17 +139,17 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					if (Body.World.IsPvP)
 						targets = (Body as Minion).Master.GetObjectsInRange<Player>(30f).Where(p => p.GlobalID != (Body as Minion).Master.GlobalID).Cast<Actor>().ToList();
 
+					int powerToUse = targets.Count != 0 ? PickPowerToUse() : -1;
+					float attackRange = powerToUse > 0 ? AttackRange(powerToUse) : 0f;
+					targets.RemoveAll(t => !CanAttack(t, attackRange));
 					if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) < leash)
 					{
 						var elite = targets.FirstOrDefault(target => target is Champion or Rare or RareMinion);
 						_target = elite ?? targets.First();
 
-						int powerToUse = PickPowerToUse();
 						if (powerToUse > 0)
 						{
 							PowerScript power = PowerLoader.CreateImplementationForPowerSNO(powerToUse);
-							power.User = Body;
-							float attackRange = Body.ActorData.Cylinder.Ax2 + (power.EvalTag(PowerKeys.AttackRadius) > 0f ? (powerToUse == 30592 ? 10f : power.EvalTag(PowerKeys.AttackRadius)) : 35f);
 							float targetDistance = PowerMath.Distance2D(_target.Position, Body.Position);
 							if (targetDistance < attackRange + _target.ActorData.Cylinder.Ax2)
 							{

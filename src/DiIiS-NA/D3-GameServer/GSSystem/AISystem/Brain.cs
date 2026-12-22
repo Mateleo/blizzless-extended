@@ -1,6 +1,8 @@
 ﻿using DiIiS_NA.Core.Logging;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using System;
 using System.Collections.Generic;
@@ -34,10 +36,23 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem
 			Actions.Enqueue(action);
 		}
 
-		// Friendly attackers only: an untargetable or walled-off target never takes the hit and would be shot at forever.
-		protected bool CanAttack(Actor target) =>
+		private const float MeleeReach = 15f;
+
+		protected float AttackRange(int powerSno)
+		{
+			var power = PowerLoader.CreateImplementationForPowerSNO(powerSno);
+			power.User = Body;
+			var radius = power.EvalTag(PowerKeys.AttackRadius);
+			return Body.ActorData.Cylinder.Ax2 + (radius > 0f ? (powerSno == 30592 ? 10f : radius) : 35f);
+		}
+
+		// Friendly attackers only: a target that never takes the hit would be shot at forever. A wall only stops a ranged
+		// attack on a target already in range; one farther off, or a melee attack's, is walked to around the wall.
+		protected bool CanAttack(Actor target, float attackRange) =>
 			!target.Hidden && !target.Attributes[GameAttributes.Untargetable] &&
-			Body.World.HasClearShot(Body.Position, target.Position);
+			(attackRange - Body.ActorData.Cylinder.Ax2 <= MeleeReach ||
+				PowerMath.Distance2D(target.Position, Body.Position) >= attackRange + target.ActorData.Cylinder.Ax2 ||
+				Body.World.HasClearShot(Body.Position, target.Position));
 
 		public virtual void Update(int tickCounter)
 		{

@@ -75,16 +75,15 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 				if (_powerDelay.TimedOut)
 				{
-					var monsters = Body.GetObjectsInRange<Monster>(40f).Where(m => m.Visible && !m.Dead && CanAttack(m)).ToList();
+					var monsters = Body.GetObjectsInRange<Monster>(40f).Where(m => m.Visible && !m.Dead).ToList();
+					int powerToUse = monsters.Count != 0 ? PickPowerToUse() : -1;
+					float attackRange = powerToUse > 0 ? AttackRange(powerToUse) : 0f;
+					monsters.RemoveAll(m => !CanAttack(m, attackRange));
 					if (monsters.Count != 0)
 					{
 						_target = monsters[0];
-						int powerToUse = PickPowerToUse();
 						if (powerToUse > 0)
 						{
-							PowerSystem.PowerScript power = PowerSystem.PowerLoader.CreateImplementationForPowerSNO(powerToUse);
-							power.User = Body;
-							float attackRange = Body.ActorData.Cylinder.Ax2 + (power.EvalTag(PowerKeys.AttackRadius) > 0f ? (powerToUse == 30592 ? 10f : power.EvalTag(PowerKeys.AttackRadius)) : 35f);
 							float targetDistance = PowerSystem.PowerMath.Distance2D(_target.Position, Body.Position);
 							if (targetDistance < attackRange + _target.ActorData.Cylinder.Ax2)
 							{
