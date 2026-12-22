@@ -240,6 +240,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     UnlockTeleport(1);
                     ListenTeleport(101351, new Advance());
                     BringLeahAlong();
+                    PointAtTownWaypoint();
                 }
             });
 

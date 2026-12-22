@@ -41,6 +41,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		#region Leah on the way to Adria's hut
 
+		const int TownWaypoint = 0;
+
+		void PointAtTownWaypoint() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
+		{
+			if (IsRescuing(7))
+				ActiveArrow(Game.GetWorld(WorldSno.trout_town).GetAllWaypoints().FirstOrDefault(w => w.WaypointId == TownWaypoint));
+		});
+
 		void BringLeahAlong() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
 		{
 			if (!IsRescuing(7, 28, 49, 39)) return;

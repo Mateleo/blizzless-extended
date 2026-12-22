@@ -25,7 +25,34 @@ internal static class QuestMarkerChecks
 
     static bool Marked(List<Vector3D> markers, Actor actor) => markers.Any(p => MovementHelpers.GetDistance(p, actor.Position) < 1f);
 
-    public static bool Run(Options o)
+    public static bool Run(Options o) => Levers(o) & BogPlace(o);
+
+    // Act V names a place of its own when A Rescue starts, which the objective's markers must not wipe.
+    static bool BogPlace(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"bog{Guid.NewGuid():N}"), act: 400, quest: 257120, step: -1, level: 60);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var hub = s.Game.GetWorld(WorldSno.x1_westmarch_hub);
+        var place = new Vector3D(435.1377f, 439.43f, -0.96f);
+        lock (s.Game.UpdateLock)
+        {
+            bot.Player.Attributes[GameAttributes.Invulnerable] = true;
+            bot.Player.ArriveAt(hub, new Vector3D(place.X + 20f, place.Y, place.Z));
+        }
+        s.WaitUntil(() => !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
+        lock (s.Game.UpdateLock)
+        {
+            s.Game.CurrentStep = -1;
+            s.Game.QuestManager.Advance();
+        }
+        List<Vector3D> markers = null;
+        return Scenarios.Expect(s.WaitUntil(() => (markers = ActiveMarkers(bot, hub.GlobalID))
+                .Any(p => MovementHelpers.GetDistance(p, place) < 1f), TimeSpan.FromSeconds(10)),
+            $"257120/67 marks {place} (step {s.Game.CurrentStep}, markers: {string.Join(" ", markers ?? new())})");
+    }
+
+    static bool Levers(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"gate{Guid.NewGuid():N}"), act: 100, quest: 57335, step: 34, level: 20);
         s.JoinAll(TimeSpan.FromSeconds(90));

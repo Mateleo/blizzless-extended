@@ -17,6 +17,7 @@ using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
@@ -180,6 +181,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Quests[Game.CurrentQuest].Steps[Game.CurrentStep].Completed = true;
 			Game.CurrentStep = Quests[Game.CurrentQuest].Steps[Game.CurrentStep].NextStep;
 			Game.QuestProgress.QuestTriggers.Clear();
+			Game.QuestProgress.Arrows.Clear();
+			Game.QuestProgress.ArrowSpots.Clear();
 			ClearQuestMarker();
 			try
 			{
@@ -559,7 +562,10 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		static readonly int[] QuestMarkerHashes = Enumerable.Range(0, MaxQuestMarkers)
 			.Select(i => StringHashHelper.HashItemName(i == 0 ? "QuestMarker" : $"QuestMarker{i}")).ToArray();
 
-		IEnumerable<Actor> QuestMarkerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world)
+		IEnumerable<Actor> QuestMarkerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world) =>
+			Game.QuestProgress.Arrows.Where(a => a.World == world).Concat(TriggerTargets(world)).Distinct();
+
+		IEnumerable<Actor> TriggerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world)
 		{
 			foreach (var (sno, trigger) in Game.QuestProgress.QuestTriggers.ToArray())
 			{
@@ -572,6 +578,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					QuestStepObjectiveType.KillMonster when trigger.Marked => world.GetActorsBySNO((ActorSno)sno).Where(a => !a.Dead).Take(1),
 					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
+					// A step that ends by walking up to something; a proximity bark is not an objective.
+					QuestStepObjectiveType.EnterTrigger when trigger.QuestEvent is not (LaunchConversation or AskBossEncounter or LaunchConversationWithCutScene) =>
+						world.GetActorsBySNO((ActorSno)sno).Where(a => a.Visible && !a.Hidden),
 					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
 						(p.Visible || world.Actors.Values.Any(a => a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door { isOpened: false } d && d.Hides(p)))),
 					_ => Enumerable.Empty<Actor>()
@@ -602,9 +611,11 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			if (player.World == null || player.InGameClient == null) return;
 			var world = player.World;
 			var i = 0;
-			foreach (var actor in QuestMarkerTargets(world).Take(MaxQuestMarkers))
-				player.InGameClient.SendMessage(QuestMarker(i++, actor.Position, world.GlobalID, true,
-					actor is Monster ? (int)actor.SNO : -1));
+			foreach (var (position, named) in QuestMarkerTargets(world)
+				.Select(actor => (actor.Position, actor is Monster or DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door ? (int)actor.SNO : -1))
+				.Concat(Game.QuestProgress.ArrowSpots.Where(spot => spot.World == world).Select(spot => (spot.Position, -1)))
+				.Take(MaxQuestMarkers))
+				player.InGameClient.SendMessage(QuestMarker(i++, position, world.GlobalID, true, named));
 			for (; i < MaxQuestMarkers; i++)
 				player.InGameClient.SendMessage(QuestMarker(i, player.Position, world.GlobalID, false));
 		}

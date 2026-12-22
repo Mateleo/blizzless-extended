@@ -672,22 +672,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var westmarchWorld = Game.GetWorld(WorldSno.x1_westmarch_hub);
                     Game.AddOnLoadWorldAction(WorldSno.x1_westmarch_hub, () =>
 					{
-                        westmarchWorld.BroadcastGlobal(plr => new MessageSystem.Message.Definitions.Map.MapMarkerInfoMessage()
-						{
-							HashedName = DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("QuestMarker"),
-							Place = new MessageSystem.Message.Fields.WorldPlace { Position = new Vector3D(435.1377f, 439.43f, -0.96f), WorldID = westmarchWorld.GlobalID },
-							ImageInfo = 81058,
-							Label = -1,
-							snoStringList = -1,
-							snoKnownActorOverride = -1,
-							snoQuestSource = -1,
-							Image = -1,
-							Active = true,
-							CanBecomeArrow = true,
-							RespectsFoW = false,
-							IsPing = false,
-							PlayerUseFlags = 0
-						});
+						Game.QuestProgress.ActiveArrow(westmarchWorld, new Vector3D(435.1377f, 439.43f, -0.96f));
 					});
 
                     ListenProximity(ActorSno._x1_spawner_bogmelee_adriaritual_burrow, new LaunchConversation(345820));
@@ -697,22 +682,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Game.AddOnLoadWorldAction(WorldSno.x1_bog_adriaritual, () =>
 					{
 						var world = Game.GetWorld(WorldSno.x1_bog_adriaritual);
-						world.BroadcastGlobal(plr => new MessageSystem.Message.Definitions.Map.MapMarkerInfoMessage()
-						{
-							HashedName = DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("QuestMarker"),
-							Place = new MessageSystem.Message.Fields.WorldPlace { Position = new Vector3D(435.1377f, 439.43f, -0.96f), WorldID = westmarchWorld.GlobalID },
-							ImageInfo = 81058,
-							Label = -1,
-							snoStringList = -1,
-							snoKnownActorOverride = -1,
-							snoQuestSource = -1,
-							Image = -1,
-							Active = false,
-							CanBecomeArrow = false,
-							RespectsFoW = false,
-							IsPing = false,
-							PlayerUseFlags = 0
-						});
                         SetActorOperable(world, ActorSno._x1_catacombs_door_b, false);
 					});
 				})
@@ -779,22 +748,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (prtl.Destination.WorldSNO == (int)WorldSno.x1_catacombs_level01) Dest = prtl;
 
 					if (Dest != null)
-						world.BroadcastGlobal(plr => new MessageSystem.Message.Definitions.Map.MapMarkerInfoMessage()
-						{
-							HashedName = DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("QuestMarker"),
-							Place = new MessageSystem.Message.Fields.WorldPlace { Position = Dest.Position, WorldID = world.GlobalID },
-							ImageInfo = 81058,
-							Label = -1,
-							snoStringList = -1,
-							snoKnownActorOverride = -1,
-							snoQuestSource = -1,
-							Image = -1,
-							Active = true,
-							CanBecomeArrow = true,
-							RespectsFoW = false,
-							IsPing = false,
-							PlayerUseFlags = 0
-						});
+						ActiveArrow(Dest);
 					ListenTeleport(283553, new AdvanceWithNotify());
 				})
 			});
@@ -812,22 +766,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (prtl.Destination.WorldSNO == (int)WorldSno.x1_catacombs_level01) Dest = prtl;
 
 					if (Dest != null)
-						world.BroadcastGlobal(plr => new MessageSystem.Message.Definitions.Map.MapMarkerInfoMessage()
-						{
-							HashedName = DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("QuestMarker"),
-							Place = new MessageSystem.Message.Fields.WorldPlace { Position = Dest.Position, WorldID = world.GlobalID },
-							ImageInfo = 81058,
-							Label = -1,
-							snoStringList = -1,
-							snoKnownActorOverride = -1,
-							snoQuestSource = -1,
-							Image = -1,
-							Active = false,
-							CanBecomeArrow = false,
-							RespectsFoW = false,
-							IsPing = false,
-							PlayerUseFlags = 0
-						});
 					UnlockTeleport(5);
 					ListenTeleport(283567, new AdvanceWithNotify());
 				})

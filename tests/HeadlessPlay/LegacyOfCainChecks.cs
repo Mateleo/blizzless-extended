@@ -1,3 +1,4 @@
+using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
@@ -5,13 +6,23 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 
 namespace HeadlessPlay;
 
-// The Legacy of Cain (#307): how Leah joins and follows.
+// The Legacy of Cain (#307): how Leah joins and follows, and what the minimap shows.
 internal static class LegacyOfCainChecks
 {
-    const int Quest = 72095;
+    const int Quest = 72095, CathedralLevel1 = 19780;
+
+    static List<MapMarkerInfoMessage> Markers(Bot bot, uint worldId)
+    {
+        var hashes = Enumerable.Range(0, 8).Select(i => StringHashHelper.HashItemName(i == 0 ? "QuestMarker" : $"QuestMarker{i}")).ToHashSet();
+        var latest = new Dictionary<int, MapMarkerInfoMessage>();
+        foreach (var m in bot.Client.Inbox.OfType<MapMarkerInfoMessage>())
+            if (hashes.Contains(m.HashedName)) latest[m.HashedName] = m;
+        return latest.Values.Where(m => m.Active && m.Place.WorldID == worldId).ToList();
+    }
 
     static Session Load(Options o, int step)
     {
@@ -21,9 +32,19 @@ internal static class LegacyOfCainChecks
         return s;
     }
 
+    static bool Marked(Session s, Actor target, string what)
+    {
+        List<MapMarkerInfoMessage> markers = new();
+        return Scenarios.Expect(target != null && s.WaitUntil(() => (markers = Markers(s.Bot0, target.World.GlobalID))
+                .Any(m => MovementHelpers.GetDistance(m.Place.Position, target.Position) < 1f), TimeSpan.FromSeconds(10)),
+            $"{what} is marked (markers: {string.Join(" ", markers.Select(m => m.Place.Position))})");
+    }
+
     public static bool Run(Options o)
     {
         var ok = FollowerJoinsWhereTheNpcStands(o);
+        ok &= WaypointAndGate(o);
+        ok &= CathedralEntrance(o);
         return ok;
     }
 
@@ -76,5 +97,33 @@ internal static class LegacyOfCainChecks
         }, TimeSpan.FromSeconds(30));
         return Scenarios.Expect(arrived && off.Count == 0,
             $"the follower walks from {from} to {to} on the floor (arrived {arrived}, {off.Count} places off it{(off.Count > 0 ? $", first {off[0]}" : "")})");
+    }
+
+    static bool WaypointAndGate(Options o)
+    {
+        using var s = Load(o, 7);
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var waypoint = town.GetAllWaypoints().FirstOrDefault(w => w.WaypointId == 0);
+        if (!Scenarios.Expect(waypoint != null && s.Game.CurrentStep == 7, "the New Tristram waypoint is there at step 7")) return false;
+        var player = s.Bot0.Player;
+        lock (s.Game.UpdateLock) player.ArriveAt(town, new Vector3D(waypoint.Position.X + 8f, waypoint.Position.Y, waypoint.Position.Z));
+        s.Bot0.MoveTo(new Vector3D(waypoint.Position.X + 7f, waypoint.Position.Y, waypoint.Position.Z));
+        var ok = Marked(s, waypoint, "the New Tristram waypoint");
+
+        lock (s.Game.UpdateLock) s.Game.QuestManager.Advance();
+        var gate = town.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).FirstOrDefault(d => d.Visible);
+        ok &= Scenarios.Expect(s.Game.CurrentStep == 28, $"step 28 (at {s.Game.CurrentStep})");
+        ok &= Marked(s, gate, "the closed Old Tristram Gate");
+        ok &= Scenarios.Expect(Markers(s.Bot0, town.GlobalID).Any(m => m.snoKnownActorOverride == (int)ActorSno._trout_oldtristram_exit_gate),
+            "its marker carries the gate's name");
+        return ok;
+    }
+
+    static bool CathedralEntrance(Options o)
+    {
+        using var s = Load(o, 23);
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var entrance = town.Portals.FirstOrDefault(p => p.Destination?.DestLevelAreaSNO == CathedralLevel1);
+        return Marked(s, entrance, "the way into Cathedral Level 1");
     }
 }
