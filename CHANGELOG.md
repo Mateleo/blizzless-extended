@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.1.1](#patch-211)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
+- **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
 - **[Patch 2.1.0](#patch-210)**: Act I plays much closer to the live game: the gate attack, Cain's rescue, Adria's hut, hero and NPC lines, conversation menus and quest markers, plus monsters that no longer pile up.
 - **[Patch 2.0.0](#patch-200)**: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
 - **[Patch 1.8.0](#patch-180)** improves quest follower movement, fixes duplicate Mystic appearances in Westmarch and adds campaign regression checks across all five acts.
@@ -27,7 +27,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Patch 2.1.1
+# Patch 2.2.0
 
 *December 22, 2026*
 
