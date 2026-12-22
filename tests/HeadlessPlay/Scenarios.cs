@@ -58,6 +58,7 @@ public static class Scenarios
         ["jointemplar"] = ActOneKing.JoinTemplarScenario,
         ["wortham"] = ActOneWortham.Run,
         ["angel"] = ActOneAngel.Run,
+        ["spiderqueen"] = ActOneCoven.SpiderQueenScenario,
         ["triggeredcallouts"] = TriggeredCalloutChecks.Run,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,

@@ -71,6 +71,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			: base(world, sno, tags)
 		{
 			if (sno == ActorSno._zoltunkulle && world.SNO == WorldSno.a2dun_zolt_lobby) SetVisible(false);
+			// In Campaign the scene's SpiderQueen marker (QuestRange 228844) sits off-arena at Loc_SpiderQueen_Hide
+			// during 72546/17..19; keep it hidden and inactive so the boss bar does not show before step 19 wakes her.
+			if (sno == ActorSno._spiderqueen && world.SNO == WorldSno.a1dun_spidercave_02 &&
+			    world.Game.CurrentAct == 0 && _questRange != null)
+			{
+				Hidden = true;
+				SetScriptVisibility(false);
+				Brain?.DeActivate();
+			}
 			Attributes[GameAttributes.MinimapActive] = true;
 			Attributes[GameAttributes.using_Bossbar] = true;
 			Attributes[GameAttributes.InBossEncounter] = true;

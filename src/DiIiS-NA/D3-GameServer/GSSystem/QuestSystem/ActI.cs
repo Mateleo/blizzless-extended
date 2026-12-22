@@ -1704,7 +1704,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var LeahAfterEvent = Game.GetWorld(WorldSno.trout_town).GetActorBySNO(ActorSno._leah_afterevent31_exit);
                     (LeahAfterEvent as ActorSystem.InteractiveNPC).UpdateConversationIcons();
-                    ListenTeleport(78572, new Advance());
+                    ListenTeleport(78572, new AdvanceWithNotify());
                 }
             });
 
@@ -1727,10 +1727,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 19,
                 OnAdvance = () =>
                 {
-                    var world = Game.GetWorld(WorldSno.a1dun_spidercave_02);
-                    SetActorOperable(world, ActorSno._a2dun_spider_venom_pool, false);
-                    SetActorOperable(world, ActorSno._a2dun_spider_queen_web_door, false);
-                    ListenProximity(ActorSno._a2dun_spider_queen_web_door, new Advance());
+                    Game.AddOnLoadWorldAction(WorldSno.a1dun_spidercave_02, PrepareSpiderChamber);
+                    ListenProximity(ActorSno._a2dun_spider_queen_web_door, new LaunchConversation(191494));
+                    ListenConversation(191494, new Advance());
                 }
             });
 
@@ -1741,7 +1740,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 21,
                 OnAdvance = () =>
                 {
-                    Game.GetWorld(WorldSno.a1dun_spidercave_02).SpawnMonster(ActorSno._spiderqueen, new Vector3D { X = 149.439f, Y = 121.452f, Z = 13.794f });
+                    Game.AddOnLoadWorldAction(WorldSno.a1dun_spidercave_02, WakeSpiderQueen);
                     ListenKill(ActorSno._spiderqueen, 1, new Advance());
                 }
             });
@@ -1753,7 +1752,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 23,
                 OnAdvance = () =>
                 {
-                    SetActorOperable(Game.GetWorld(WorldSno.a1dun_spidercave_02), ActorSno._a2dun_spider_venom_pool, true);
+                    Game.AddOnLoadWorldAction(WorldSno.a1dun_spidercave_02, () =>
+                    {
+                        if (Game.CurrentQuest != 72546 || Game.CurrentStep != 21) return;
+                        var world = Game.GetWorld(WorldSno.a1dun_spidercave_02);
+                        SetActorOperable(world, ActorSno._a2dun_spider_venom_pool, true);
+                        SetActorOperable(world, ActorSno._a2dun_spider_queen_web_door, false);
+                    });
                     ListenInteract(ActorSno._a2dun_spider_venom_pool, 1, new Advance());
                 }
             });
@@ -1765,7 +1770,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 26,
                 OnAdvance = () =>
                 {
-                    SetActorOperable(Game.GetWorld(WorldSno.a1dun_spidercave_02), ActorSno._a2dun_spider_queen_web_door, true);
+                    Game.AddOnLoadWorldAction(WorldSno.a1dun_spidercave_02, () =>
+                    {
+                        if (Game.CurrentQuest != 72546 || Game.CurrentStep != 23) return;
+                        SetActorOperable(Game.GetWorld(WorldSno.a1dun_spidercave_02), ActorSno._a2dun_spider_queen_web_door, true);
+                    });
                     ListenInteract(ActorSno._a2dun_spider_queen_web_door, 1, new Advance());
                 }
             });
@@ -2124,6 +2133,45 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 }
             });
             #endregion
+        }
+
+        private static readonly Vector3D SpiderQueenArenaSpot = new(149.439f, 121.452f, 13.794f);
+
+        private void PrepareSpiderChamber()
+        {
+            if (Game.CurrentQuest != 72546 || Game.CurrentStep is not (31 or 19)) return;
+            var world = Game.GetWorld(WorldSno.a1dun_spidercave_02);
+            SetActorOperable(world, ActorSno._a2dun_spider_venom_pool, false);
+            SetActorOperable(world, ActorSno._a2dun_spider_queen_web_door, false);
+        }
+
+        private void WakeSpiderQueen()
+        {
+            if (Game.CurrentQuest != 72546 || Game.CurrentStep != 19) return;
+            var world = Game.GetWorld(WorldSno.a1dun_spidercave_02);
+            SetActorOperable(world, ActorSno._a2dun_spider_venom_pool, false);
+            SetActorOperable(world, ActorSno._a2dun_spider_queen_web_door, false);
+            var queens = world.GetActorsBySNO(ActorSno._spiderqueen)
+                .OfType<ActorSystem.Monster>().Where(m => !m.Dead).ToList();
+            if (queens.Count == 0)
+            {
+                world.SpawnMonster(ActorSno._spiderqueen, SpiderQueenArenaSpot);
+                return;
+            }
+            var queen = queens[0];
+            foreach (var extra in queens.Skip(1)) extra.Destroy();
+            queen.Position = SpiderQueenArenaSpot;
+            queen.BasePoint = SpiderQueenArenaSpot;
+            queen.Hidden = false;
+            queen.SetScriptVisibility(true);
+            queen.Brain?.Activate();
+            if (queen.AnimationSet != null)
+            {
+                var spawnAnim = new[] { AnimationSetKeys.Spawn, AnimationSetKeys.Spawn2 }
+                    .FirstOrDefault(k => queen.AnimationSet.TagMapAnimDefault.ContainsKey(k));
+                if (spawnAnim != null)
+                    queen.PlayAnimation(5, (AnimationSno)queen.AnimationSet.TagMapAnimDefault[spawnAnim], 1f, 150);
+            }
         }
 
         public static bool Break(MapSystem.World world, ActorSno sno)
