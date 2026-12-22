@@ -804,49 +804,31 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             });
                         }
                     });
-                    ListenKill(ActorSno._adventurer_d_templarintrounique, 1, new LaunchConversation(104676));
-                    ListenConversation(104676, new JondarDeath());
+                    ListenKill(ActorSno._adventurer_d_templarintrounique, 1, new Advance());
                 }
             });
 
             Game.QuestManager.Quests[72061].Steps.Add(56, new QuestStep
             {
                 Completed = false,
-                Saveable = true,
+                Saveable = false,
                 NextStep = 44,
                 OnAdvance = () =>
                 {
-                    var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
+                    ListenConversation(104676, new JondarDeath());
+                    // Schedule on the next tick so QuestUpdateMessage(56) reaches the client before 104676 starts,
+                    // and queue via OnLoadWorldAction so a save resumed at 72061/56 replays 104676 on arrival.
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
                     {
                         if (Game.CurrentQuest == 72061 && Game.CurrentStep == 56)
                         {
-                            DestroyFollower(ActorSno._templarnpc_imprisoned);
+                            var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
+                            foreach (var plr in world.Players.Values)
+                                plr.Conversations.Schedule(104676, 1,
+                                    () => Game.CurrentQuest == 72061 && Game.CurrentStep == 56,
+                                    source: "script");
                         }
-                        foreach (var Wall in world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door))
-                        {
-                            Wall.PlayAnimation(11, AnimationSno.trdun_cath_bonewall_a_death);
-                            Wall.Attributes[GameAttributes.Deleted_On_Server] = true;
-                            Wall.Attributes[GameAttributes.Could_Have_Ragdolled] = true;
-                            Wall.Attributes.BroadcastChangedIfRevealed();
-                            Wall.Destroy();
-                        }
-
                     });
-                    UnlockTeleport(3);
-                    script = new Advance();
-                    script.Execute(world);
-                    if (!Game.Empty)
-                        foreach (var plr in Game.Players.Values)
-                        {
-                            if (!plr.HirelingTemplarUnlocked)
-                            {
-                                plr.HirelingTemplarUnlocked = true;
-                                plr.InGameClient.SendMessage(new HirelingNewUnlocked() { NewClass = 1 });
-                                plr.GrantAchievement(74987243307073);
-                            }
-                        }
-
                 }
             });
 
@@ -859,10 +841,28 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
                     {
-                        if (Game.CurrentQuest == 72061 && Game.CurrentStep == 44)
+                        var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
+                        DestroyFollower(ActorSno._templarnpc_imprisoned);
+                        foreach (var wall in world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door))
                         {
+                            wall.PlayAnimation(11, AnimationSno.trdun_cath_bonewall_a_death);
+                            wall.Attributes[GameAttributes.Deleted_On_Server] = true;
+                            wall.Attributes[GameAttributes.Could_Have_Ragdolled] = true;
+                            wall.Attributes.BroadcastChangedIfRevealed();
+                            wall.Destroy();
                         }
                     });
+                    UnlockTeleport(3);
+                    if (!Game.Empty)
+                        foreach (var plr in Game.Players.Values)
+                        {
+                            if (!plr.HirelingTemplarUnlocked)
+                            {
+                                plr.HirelingTemplarUnlocked = true;
+                                plr.InGameClient.SendMessage(new HirelingNewUnlocked() { NewClass = 1 });
+                                plr.GrantAchievement(74987243307073);
+                            }
+                        }
                     ListenTeleport(19787, new Advance());
                 }
             });

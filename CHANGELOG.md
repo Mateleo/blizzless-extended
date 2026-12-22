@@ -28,6 +28,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 2.1.1
 
+### Act I story
+
+- **Join the Templar:** defeating Jondar now completes *Find and kill Jondar* and shows *Join the Templar* while Kormac speaks before breaking the bone wall and moving on to *Search for the Royal Crypts* (#286).
+
 ### Gameplay and UI
 
 - Entering a game no longer shows a "You have reached Paragon Level" banner when no Paragon level was gained; your Paragon level still appears on your portrait and your points remain available in the Paragon window (#285).

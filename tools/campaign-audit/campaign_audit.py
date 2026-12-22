@@ -20,6 +20,7 @@ EXPECTED = {
     (72095, 43): {"_leah_adriacellar": 1, "_unique_captaindaltyn": 1, "_zombieskinny_a": 4},
     (72095, 15): {"_skeleton_a_cain_unique": 1, "_cain_intro": 1},
     (72095, 11): {"_skeletonking_ghost": 1, "_cain_intro": 1, "_skeleton_cain": 3},
+    (72061, 56): {"_templarnpc_imprisoned": 1},
     (80322, -1): {"_leahrefugeecamp": 1},
     (80322, 102): {"_enchantressnpc": 1},
     (93595, -1): {"_tyrael_act3": 1},
