@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, and healers light you up when they heal you.
+- **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, and healers light you up when they heal you.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
 - **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
@@ -33,6 +33,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 # Patch 2.2.3
 
 *Not released yet*
+
+### Conversations
+
+- **Speech bubbles no longer pile up.** Clicking someone while their bubble is up replaces it with what they say next, and it closes when their dialog box opens (#335).
 
 ### Healers
 
