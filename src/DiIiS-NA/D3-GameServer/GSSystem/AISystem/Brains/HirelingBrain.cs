@@ -95,17 +95,16 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					_powerDelay = new SecondsTickTimer(Body.World.Game, 1f);
 
 				var targets = Owner.GetObjectsInRange<Monster>(40f).Where(p => !p.Dead && p.Visible).OrderBy(m => PowerMath.Distance2D(m.Position, Body.Position)).ToList();
+				int powerToUse = targets.Count != 0 ? PickPowerToUse() : -1;
+				float attackRange = powerToUse > 0 ? AttackRange(powerToUse) : 0f;
+				targets.RemoveAll(t => !CanAttack(t, attackRange));
 				if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, Owner.Position) < 80f)
 				{
-					int powerToUse = PickPowerToUse();
 					if (powerToUse > 0)
 					{
 						var elite = targets.FirstOrDefault(t => t is Champion or Rare or RareMinion);
 						_target = elite ?? targets.First();
 
-						PowerScript power = PowerLoader.CreateImplementationForPowerSNO(powerToUse);
-						power.User = Body;
-						float attackRange = Body.ActorData.Cylinder.Ax2 + (power.EvalTag(PowerKeys.AttackRadius) > 0f ? (powerToUse == 30592 ? 10f : power.EvalTag(PowerKeys.AttackRadius)) : 35f);
 						float targetDistance = PowerMath.Distance2D(_target.Position, Body.Position);
 						if (targetDistance < attackRange + _target.ActorData.Cylinder.Ax2)
 						{

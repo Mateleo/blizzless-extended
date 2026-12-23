@@ -16,7 +16,7 @@ namespace HeadlessPlay;
 internal static class ActOneStory
 {
     const int OldRuinsWaypoint = 1;
-    const int GateLine = 166678, CainRunning = 80920, LeoricTaunt = 17692, PassageLine = 72496, FollowLine = 72498;
+    const int AdriaLine = 167034, GateLine = 166678, CainRunning = 80920, LeoricTaunt = 17692, PassageLine = 72496, FollowLine = 72498;
     static readonly Vector3D CellarLadder = new(149.85f, 60.33f, 0f), BookLocation = new(71.57f, 67.17f, 0f);
     static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f), CainRunTo = new(120.68f, 164.23f, 0.24f);
     static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
@@ -95,8 +95,10 @@ internal static class ActOneStory
                 return $"{bot.Name} did not arrive at the Old Ruins waypoint (at {bot.Player.Position})";
         }
         if (!s.WaitUntil(() => gate.isOpened, TimeSpan.FromSeconds(12))) return "Nobody opened the gate for the party waiting at the waypoint";
-        if (s.Game.CurrentStep != 28) return $"The quest went on to step {s.Game.CurrentStep} although nobody is at the gate";
-        Thread.Sleep(200);
+        if (s.Bots.Any(b => Distance(b.Player.Position, gate.Position) < 30f)) return "A hero stands at the gate, which this check needs empty";
+        if (s.Game.CurrentStep != 49) return $"Leah's line did not complete the step for the party at the waypoint (step {s.Game.CurrentStep})";
+        Thread.Sleep(2500);
+        if (Heard(s, AdriaLine)) return "Leah talks about Adria before anyone walks through the gate";
         return ForEachBot(s, bot => Appeared(bot, since, ActorSno._leah).All(a => Distance(a.Position, waypoint.Position) > 15f)
             ? "Leah did not appear beside the waypoint" : LeahOpenedTheGate(bot, since, gate));
     }
@@ -107,9 +109,13 @@ internal static class ActOneStory
         if (!s.WaitUntil(() => gate?.isOpened == true, TimeSpan.FromSeconds(10))) return "The Old Tristram gate did not open";
         Thread.Sleep(200);
         // Only the first bot is sure to be there: the others may still be on their way, out of earshot.
-        return LeahOpenedTheGate(s.Bot0, since, gate) ??
-            (s.WaitUntil(() => Spoken(s.Bot0, since, 167034) != null, TimeSpan.FromSeconds(10)) ? null : "Leah does not say 167034");
+        return LeahOpenedTheGate(s.Bot0, since, gate);
     }
+
+    // "Adria was my mother...": on the road, not while the party still stands before the open gate.
+    public static string LeahTellsOfAdria(Session s) => Heard(s, AdriaLine) ? null : "Leah does not say 167034 on the road";
+
+    static bool Heard(Session s, int conversation) => s.Bots.Any(b => Spoken(b, TimeSpan.Zero, conversation) != null);
 
     static string LeahOpenedTheGate(Bot bot, TimeSpan since, Door gate)
     {
@@ -119,10 +125,10 @@ internal static class ActOneStory
         if (walk.Move == null) return "Leah never walked up to the gate";
         if (!IsSmooth(walk.Move)) return $"Leah jumped to the gate (speed {walk.Move.MovementSpeed}, flags {walk.Move.MoveFlags:X})";
         if (Spoken(bot, since, GateLine, id) is not { } line) return "Leah did not say that she opens the gate";
-        if (line < walk.At) return "Leah spoke before she walked to the gate";
         if (!gate.TryGetDynamicID(bot.Player, out var gateId)) return "The gate is not revealed";
         if (Animated(bot, since, gateId, AnimationSno.trout_oldtristram_exit_gate_opening) is not { } opening) return "The gate did not swing open";
-        return opening > line ? null : "The gate opened before Leah was there to open it";
+        if (line > walk.At) return "Leah spoke only once she was at the gate, not as she set off";
+        return opening > walk.At ? null : "The gate opened before Leah was there to open it";
     }
 
     public static string LeahCameAlong(Session s)

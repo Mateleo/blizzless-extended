@@ -610,7 +610,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		public void PlayAnimation(int animationType, AnimationSno animationSNO, float speed = 1.0f, int? ticksToPlay = null, int type2 = 0)
+		public void PlayAnimation(int animationType, AnimationSno animationSNO, float speed = 1.0f, int? ticksToPlay = null, int type2 = 0, int permutation = 0)
 		{
 			if (animationSNO == AnimationSno._NONE)
 			{
@@ -630,7 +630,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					{
 						Duration = ticksToPlay ?? -2,
 						AnimationSNO = (int)animationSNO,
-						PermutationIndex = 0x0,
+						PermutationIndex = permutation,
 						AnimationTag = 0,
 						Speed = speed,
 					}

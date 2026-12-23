@@ -9,6 +9,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.Act_I;
 using DiIiS_NA.GameServer.MessageSystem;
 
@@ -26,9 +27,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		const float SecondWaveRange = 35f;
 		const float OutOfTheArrivalRoom = 160f;
 		const int DyingGuardLine = 157896;
+		const int GateLine = 166678;
+		const int OldTristramRoad = 101351;
 		const string CainFight = "cain-fight", CainWaitsForLeah = "cain-waits-for-leah";
 
-		SceneScript _gateScene, _daltynFight, _gardenScene;
+		SceneScript _gateScene, _adriaTalk, _daltynFight, _gardenScene;
 
 		bool IsRescuing(params int[] steps) => Game.CurrentQuest == RescueCain && steps.Contains(Game.CurrentStep);
 
@@ -40,6 +43,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		}
 
 		#region Leah on the way to Adria's hut
+
+		const int TownWaypoint = 0;
+		// Leah_Town_Idle_02, the second take of her town idle: her hand goes to her hair.
+		const int HairTake = 1;
+
+		void PointAtTownWaypoint() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
+		{
+			if (IsRescuing(7))
+				ActiveArrow(Game.GetWorld(WorldSno.trout_town).GetAllWaypoints().FirstOrDefault(w => w.WaypointId == TownWaypoint));
+		});
 
 		void BringLeahAlong() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
 		{
@@ -57,12 +70,20 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			EnsureFollower(town, ActorSno._leah, LeahGoesToAdriasHut);
 
 			Minion leah = null;
+			// She stops short of the hut, tidies her hair, calls out and only then climbs down.
 			var scene = new SceneScript(town, () => IsRescuing(41))
 				.WaitUntil(() => (leah = Follower(ActorSno._leah))?.World == town &&
 					MovementHelpers.GetDistance(leah.Position, cellar.Position) < 60f && town.Players.Values.Any(leah.IsRevealedToPlayer))
-				.Then(() => Say(leah, 167051))
+				.Then(() =>
+				{
+					leah.Brain?.DeActivate();
+					leah.TranslateFacing(cellar.Position);
+				})
+				.Wait(0.5f)
+				.Then(() => leah.PlayAnimation(11, AnimationSno.leah_town_idle_01, permutation: HairTake))
 				.Wait(1.5f)
-				.Then(() => leah.Brain?.DeActivate());
+				.Then(() => Say(leah, 167051))
+				.Wait(1.5f);
 			scene.Then(() =>
 			{
 				var walk = new SceneScript(town, () => IsRescuing(41));
@@ -76,7 +97,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			var town = Game.GetWorld(WorldSno.trout_town);
 			var gate = town.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).FirstOrDefault(d => d.Visible);
-			if (!IsRescuing(28) || gate == null || gate.isOpened || _gateScene is { Finished: false }) return;
+			if (!IsRescuing(28) || _gateScene is { Finished: false }) return;
+			if (gate == null || gate.isOpened)
+			{
+				// Nobody has to open it, so nobody says the line that ends the step.
+				Game.Play(new SceneScript(town, () => IsRescuing(28)).Then(() => Game.QuestManager.Advance()));
+				return;
+			}
 
 			var first = town.Players.Values.OrderBy(p => MovementHelpers.GetDistance(p.Position, gate.Position)).First();
 			if (Follower(ActorSno._leah) is { } away && (away.World != town || MovementHelpers.GetDistance(away.Position, gate.Position) > 150f))
@@ -86,6 +113,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			Minion leah = null;
 			Vector3D besideTheGate = null;
 			var waitedAtTheGate = 0;
+			bool HeroWithin(float range) => town.Players.Values.Any(p => MovementHelpers.GetDistance(p.Position, gate.Position) <= range);
 			bool LeahCanWalkThere()
 			{
 				leah = Follower(ActorSno._leah);
@@ -97,7 +125,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (distance < 70f && MovementHelpers.IsWalkableLine(town, leah.Position, besideTheGate)) return true;
 				}
 
-				return Game.CurrentStep == 49 && ++waitedAtTheGate > 60;
+				return HeroWithin(15f) && ++waitedAtTheGate > 60;
 			}
 
 			_gateScene = Game.Play(new SceneScript(town, () => IsRescuing(28, 49), () =>
@@ -105,24 +133,45 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (gate.World != null && !gate.isOpened) gate.Open();
 					leah?.Brain?.Activate();
 				})
-				.WaitUntil(() => town.Players.Values.Any(p => MovementHelpers.GetDistance(p.Position, gate.Position) <= 30f), 4f)
+				.WaitUntil(() => HeroWithin(30f), 4f)
 				.WaitUntil(LeahCanWalkThere)
-				.Then(() => leah?.Brain?.DeActivate())
+				.Then(() =>
+				{
+					leah?.Brain?.DeActivate();
+					Say(leah, GateLine);
+				})
 				.Walk(() => leah, () => besideTheGate, () => leah != null ? Math.Min(leah.WalkSpeed, 0.35f) : 0.35f)
 				.Then(() =>
 				{
 					if (leah?.World == town) leah.TranslateFacing(gate.Position);
-					Say(leah, 166678);
 				})
-				.Wait(1.4f)
-				.Then(() => gate.Open())
-				.Wait(1f)
-				.Then(() => Say(leah, 167034)));
+				// The end of her line completes the step. Without a hero to hear it, the open gate does.
+				.WaitUntil(() => !IsRescuing(28), 5f)
+				.Then(() =>
+				{
+					gate.Open();
+					if (IsRescuing(28)) Game.QuestManager.Advance();
+				}));
 		}
+
+		// "Adria was my mother...": retail plays it about a second after a hero walks through the gate onto the road (#307).
+		void LeahTellsOfAdria() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
+		{
+			if (!IsRescuing(49) || _adriaTalk is { Finished: false }) return;
+			var town = Game.GetWorld(WorldSno.trout_town);
+			Minion leah = null;
+			_adriaTalk = Game.Play(new SceneScript(town, () => IsRescuing(49))
+				.WaitUntil(() => town.Players.Values.Any(p => town.LevelAreaAt(p.Position) == OldTristramRoad))
+				.Wait(1f)
+				.WaitUntil(() => (leah = Follower(ActorSno._leah))?.World == town && town.Players.Values.Any(leah.IsRevealedToPlayer))
+				.Then(() => Say(leah, 167034)));
+		});
 
 		#endregion
 
 		#region Adria's cellar
+
+		static readonly Vector3D LeahByTheLadder = new(156.5f, 44.5f, 0f);
 
 		Actor CellarLeah => Game.GetWorld(WorldSno.trout_adriascellar).GetActorsBySNO(ActorSno._leah_adriacellar)
 			.FirstOrDefault(actor => actor is not Minion);
@@ -144,10 +193,28 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			if (!IsRescuing(51)) return;
 			var cellar = Game.GetWorld(WorldSno.trout_adriascellar);
-			Game.Play(new SceneScript(cellar, () => IsRescuing(51))
-				.WaitUntil(() => Follower(ActorSno._leah_adriacellar) is { } leah && cellar.Players.Values.Any(leah.IsRevealedToPlayer))
-				.Wait(1f)
-				.Then(() => Say(Follower(ActorSno._leah_adriacellar), 167088)));
+
+			Minion leah = null;
+			Player hero = null;
+			// She steps to the foot of the ladder, hears the hero out facing them and comes closer to answer.
+			// A hero who walks off takes her along at once.
+			Game.Play(new SceneScript(cellar, () => IsRescuing(51) &&
+					(hero == null || MovementHelpers.GetDistance(hero.Position, LeahByTheLadder) < 25f), () => leah?.Brain?.Activate())
+				.WaitUntil(() => (leah = Follower(ActorSno._leah_adriacellar))?.World == cellar &&
+					(hero = cellar.Players.Values.FirstOrDefault(leah.IsRevealedToPlayer)) != null)
+				.Then(() => leah.Brain?.DeActivate())
+				.Wait(0.5f)
+				.Walk(() => leah, () => MovementHelpers.OnGround(cellar, LeahByTheLadder), () => 0.35f)
+				.Then(() =>
+				{
+					leah.TranslateFacing(hero.Position);
+					Say(leah, 167088);
+				})
+				.Wait(3f)
+				.Walk(() => leah, () => MovementHelpers.OnGround(cellar,
+					PowerSystem.PowerMath.TranslateDirection2D(hero.Position, leah.Position, hero.Position, 4f)), () => 0.25f)
+				.Then(() => leah.TranslateFacing(hero.Position))
+				.Wait(3f));
 		});
 
 		void SpawnDaltyn()

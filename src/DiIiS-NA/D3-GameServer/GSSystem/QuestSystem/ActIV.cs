@@ -121,18 +121,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight);
 					if (Game.Empty) UnlockTeleport(2);
-					try
-					{
-						if (world.GetActorBySNO(ActorSno._a4dungarden_corruption_gate, true) != null)
-							Open(world, ActorSno._a4dungarden_corruption_gate);
-					}
-					catch { }
-					try
-					{
-						if (world.GetActorBySNO(ActorSno._spawner_itherael, true) != null)
-							world.SpawnMonster(ActorSno._fate, world.GetActorBySNO(ActorSno._spawner_itherael, true).Position);
-					}
-					catch { }
+					Open(world, ActorSno._a4dungarden_corruption_gate);
+					SpawnAt(world, ActorSno._fate, ActorSno._spawner_itherael);
 					ListenProximity(ActorSno._fate, new Advance());
 				})
 			});

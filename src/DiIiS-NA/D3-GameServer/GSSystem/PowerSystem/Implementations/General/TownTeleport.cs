@@ -12,13 +12,18 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	[ImplementsPowerSNO(191590)]
+	[ImplementsPowerSNO(TownTeleport.Sno)]
 	public class TownTeleport : ActionTimedSkill
 	{
+		public const int Sno = 191590;
+		private const int LateTicks = 60;
+
 		public override IEnumerable<TickTimer> Main()
 		{
 			User.PlayEffectGroup(202824);
 			yield return WaitSeconds(0.2f);
+			// A world stands still while no hero is in it: a cast left behind must not go off when its hero comes back.
+			if (User.World != World || World.Game.TickCounter - CastTick > LateTicks) yield break;
 			var world = World.Game.StartingWorld;
 			if (World.Game.CurrentAct == 3000 && !World.Game.IsChallengeRift && User is Player tpPlayer)
 			{

@@ -6,6 +6,7 @@ using DiIiS_NA.Core.Logging;
 using DiIiS_NA.LoginServer.Toons;
 using DiIiS_NA.GameServer.ClientSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 
@@ -3376,6 +3377,17 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return trainHelper.IdleAnimationTag;
     }
 
+    // The client dresses a station's actors when it creates them, so new crafting data needs them sent again.
+    public void RedressArtisanStations()
+    {
+        LoadCrafterData();
+        foreach (var actor in World.Actors.Values.Where(a => a is ArtisanShortcut or ArtisanWorkshop && a.IsRevealedToPlayer(this)).ToArray())
+        {
+            actor.Unreveal(this);
+            actor.Reveal(this);
+        }
+    }
+
     public void UpdateArtisanWorkshops()
     {
         foreach (var workshop in World.Actors.Values.OfType<ArtisanWorkshop>())
@@ -4455,13 +4467,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private PlayerSavedData GetSavedData()
     {
+        var waypoints = GameModsConfig.Instance.Quest.UnlockAllWaypoints ? 0x0000ffff : World.Game.WaypointFlags;
+        PlaythroughWatch.OnSavedData(this, waypoints);
         return new PlayerSavedData()
         {
             HotBarButtons = SkillSet.HotBarSkills,
             HotBarButton = PotionButton(),
             SkillSlotEverAssigned = 0x0F,
             PlaytimeTotal = Toon.TimePlayed,
-            WaypointFlags = GameModsConfig.Instance.Quest.UnlockAllWaypoints ? 0x0000ffff : World.Game.WaypointFlags,
+            WaypointFlags = waypoints,
             HirelingData = new HirelingSavedData()
             {
                 HirelingInfos = HirelingInfo,
@@ -4831,7 +4845,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             .Build();
         _learnedTransmogs = UnserializeBytes(_mysticData.LearnedRecipes);
 
-        if (BlacksmithUnlocked || InGameClient.Game.CurrentAct == 3000)
+        // The client dresses the smithy from this data: without it New Tristram shows retail's packed-up station.
+        if (HasBlacksmith)
             InGameClient.SendMessage(new GenericBlobMessage(Opcodes.CraftingDataBlacksmithInitialMessage)
             { Data = blacksmith.ToByteArray() });
 
@@ -6262,6 +6277,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     #region Minions and Hirelings handling
 
+    const float FollowerJoinRange = 60f;
+
     public void AddFollower(Actor source)
     {
         if (source == null) return;
@@ -6270,7 +6287,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         minion.SetBrain(new MinionBrain(minion));
         minion.Brain.DeActivate();
         minion.WalkSpeed *= 4;
-        minion.Position = Position;
+        // An NPC in sight sets off from where it stands; one brought from elsewhere arrives with the hero.
+        if (source.World == World && source.Visible && !source.Hidden &&
+            MovementHelpers.GetDistance(source.Position, Position) < FollowerJoinRange)
+        {
+            minion.Position = source.Position;
+            minion.RotationW = source.RotationW;
+            minion.RotationAxis = source.RotationAxis;
+        }
+        else
+            minion.Position = Position;
         minion.Attributes[GameAttributes.TeamID] = Attributes[GameAttributes.TeamID];
         minion.Attributes[GameAttributes.Untargetable] = true;
         minion.Attributes[GameAttributes.No_Damage] = true;

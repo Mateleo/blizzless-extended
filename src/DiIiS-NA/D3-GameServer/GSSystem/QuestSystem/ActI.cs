@@ -240,6 +240,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     UnlockTeleport(1);
                     ListenTeleport(101351, new Advance());
                     BringLeahAlong();
+                    PointAtTownWaypoint();
                 }
             });
 
@@ -251,7 +252,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    ListenProximity(ActorSno._trout_oldtristram_exit_gate, new Advance());
+                    ListenConversation(GateLine, new Advance());
                     BringLeahAlong();
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, LeahOpensTheGate);
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
@@ -273,6 +274,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     BringLeahAlong();
+                    LeahTellsOfAdria();
                     if (_gateScene is not { Finished: false } &&
                         world.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).Any(d => d.Visible && !d.isOpened))
                         Open(world, ActorSno._trout_oldtristram_exit_gate);
@@ -581,8 +583,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             {
                                 plr.BlacksmithUnlocked = true;
                                 plr.GrantAchievement(74987243307766);
-                                plr.LoadCrafterData();
                             }
+                            plr.RedressArtisanStations();
                         }
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_newtristram_gate_town_nw, true);
                 }

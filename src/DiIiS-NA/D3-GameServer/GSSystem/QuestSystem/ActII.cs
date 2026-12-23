@@ -907,7 +907,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Game.AddOnLoadWorldAction(WorldSno.a2dun_aqd_oasis_level00, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a2dun_aqd_oasis_level00);
-						world.SpawnMonster(ActorSno._intro_jeweler, world.GetActorBySNO(ActorSno._spawner_leor_iron_maiden_jewelerquest, true).Position);
+						SpawnAt(world, ActorSno._intro_jeweler, ActorSno._spawner_leor_iron_maiden_jewelerquest);
 					});
 					ListenProximity(ActorSno._intro_jeweler, new LaunchConversation(168948));
 					ListenConversation(168948, new Advance());

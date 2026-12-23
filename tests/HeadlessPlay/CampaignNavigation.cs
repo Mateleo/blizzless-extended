@@ -114,8 +114,17 @@ internal static class CampaignNavigation
                 var delta = MovementHelpers.GetDistance(before, player.Position);
                 return delta > Cell || (delta > 0.5f && DateTime.UtcNow - sent > TimeSpan.FromMilliseconds(500));
             }
-            session.WaitUntil(() => Applied() || Pushed() || bot.Player.World != world || player.Dead || !bot.Client.Connected,
-                TimeSpan.FromSeconds(10));
+            // The end of a knockback puts the hero back over a step sent during it: keep walking, as a client does.
+            var resent = sent;
+            bool Settled()
+            {
+                if (Applied() || Pushed() || bot.Player.World != world || player.Dead || !bot.Client.Connected) return true;
+                if (DateTime.UtcNow - resent < TimeSpan.FromSeconds(1)) return false;
+                resent = DateTime.UtcNow;
+                bot.MoveTo(point);
+                return false;
+            }
+            session.WaitUntil(Settled, TimeSpan.FromSeconds(10));
             if (!Applied())
             {
                 displaced = bot.Client.Connected && !player.Dead && player.World == world && !player.BetweenWorlds &&

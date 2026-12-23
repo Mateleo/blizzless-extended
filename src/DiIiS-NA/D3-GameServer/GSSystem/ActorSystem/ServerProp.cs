@@ -43,12 +43,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		private bool triggered = false;
 
+		// Props the client is deliberately never told about.
+		internal bool ServerOnly => hidden.Contains(SNO) ||
+			(SNO == ActorSno._x1_westm_door_cloister_locked && World.Game.CurrentQuest != 251355) ||
+			(SNO == ActorSno._cain_intro_bridge_invisi_wall && _questRange == null);
+
 		protected override bool OnReveal(Player player)
 		{
-			if (hidden.Contains(SNO) ||
-				(SNO == ActorSno._x1_westm_door_cloister_locked && World.Game.CurrentQuest != 251355) ||
-				(SNO == ActorSno._cain_intro_bridge_invisi_wall && _questRange == null))
-				return false;
+			if (ServerOnly) return false;
 
 			if (!triggered)
 			{

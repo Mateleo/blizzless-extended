@@ -1216,6 +1216,35 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return square is { } s && (s.Flags & flags) == flags;
 		}
 
+		/// <summary>
+		/// The level area the client names at this spot, or -1. A scene can hold up to four; two bits of the nav cell say which.
+		/// </summary>
+		public int LevelAreaAt(Vector3D location)
+		{
+			var square = NavSquareAt(location, out var scene);
+			if (scene?.Specification?.SNOLevelAreas is not { } areas) return -1;
+			var flags = square?.Flags ?? 0;
+			var index = (flags.HasFlag(DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.LevelAreaBit0) ? 1 : 0) +
+				(flags.HasFlag(DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.LevelAreaBit1) ? 2 : 0);
+			return areas[index] != -1 ? areas[index] : areas[0];
+		}
+
+		/// <summary>Whether a projectile can fly over this spot.</summary>
+		public bool LetsProjectilesPass(Vector3D location) =>
+			CheckLocationForFlag(location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) ||
+			CheckLocationForFlag(location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowProjectile);
+
+		public bool HasClearShot(Vector3D from, Vector3D to)
+		{
+			const float step = 2.5f;
+			float dx = to.X - from.X, dy = to.Y - from.Y;
+			var distance = (float)Math.Sqrt(dx * dx + dy * dy);
+			for (var d = step; d < distance - step; d += step)
+				if (!LetsProjectilesPass(new Vector3D(from.X + dx * d / distance, from.Y + dy * d / distance, from.Z)))
+					return false;
+			return true;
+		}
+
 		public float GetZForLocation(Vector3D location, float defaultZ)
 		{
 			var square = NavSquareAt(location, out var scene);

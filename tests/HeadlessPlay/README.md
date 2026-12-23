@@ -79,6 +79,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `sidedungeons` | 1 | Side dungeons without layout data are built from their tileset or their own scene: the Act V bog caves, the Portal Roulette worlds and the Act II cellars generate, the hero stands in them, and the way out of a bog cave lands beside the portal taken in (#99) |
 | `gardens` | 1 | Adventure Mode's Gardens of Hope 2nd and 3rd tiers, which have no layout data, are built from their scenes' grid in several games: each in its own level area, their waypoints land there, and the portals chain 1st floor, 2nd tier, 3rd tier and Crystal Arch both ways; the campaign floors are unchanged (#161) |
 | `scriptdoors` | 1 | Doors the client can't click that nothing opens are shown open (#188): each is spawned beside the hero from its own marker in the game data, told to the client with no collision and the open animation, and opening it again plays nothing; clickable doors, quest gates and markers that don't start open stay shut |
+| `detectors` | 1 | The playthrough detectors run inside a game: an NPC beside the hero raises nothing while it is revealed, and once the client is made to lose it, `never-revealed` is reported and published in the event trace (see [Playthrough detectors](#playthrough-detectors)) |
 | `assets` | 0 | Development: lists game-data assets (`ASSET_GROUP`, default `Scene`; `ASSET_MATCH` regex). Worlds also show their scene list and DRLG tiles; `ITEMTYPES=1` lists item types with their body slots; `POWERS=<regex>` lists the matching powers' script formulas with their source text, value and opcodes; `ITEMSETS=1` lists the item sets with their pieces; `ASSET_FULL=1` prints every field of the matching assets |
 | `login` | 0 | The REST login endpoint accepts an address in any case (#39) and answers a login post without a body, or with a truncated one, with 400 (#25); account lookups on a missing, null, duplicate or legacy mixed-case address never throw, a login shared by two accounts is refused, and a battle.net call with an unknown method, a stale ticket or a throwing handler is dropped without escaping the channel handler |
 | `depot` | 0 | Every content handle the server gives out (achievements, rich presence, profanity filter) carries a `proto_url` that, expanded as the 2.8.0 client does, is a URL on the REST listener answering the file whose sha256 is the handle hash; the server loads the same achievements table (#104) |
@@ -86,6 +87,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `skeletonking` | 1 | Adventure Mode crypt: the throne room gate is open, one throne shows, and a double use raises one Skeleton King |
 | `vendor` | 1 | Selling pays 4% of a magic item's value and buying it back costs the same; the repair slot and Repair All charge the client's repair price, (1 - durability) x value x 2% below item level 50 |
 | `bossvote` | 2 | Boss vote: the player at the portal is asked to start the fight (298), the other to join it (295); when one player declines, starter (299) or not, the one who accepted is asked to continue without them, and Continue takes only that player in; a vote everyone declines is cancelled for both |
+| `belialportal` | 1 | End of the Road: the uprising's boss portal names Belial's room as its level area, is offered on click and completes the step on accept |
 | `partyvotes` | 4 | Party votes (#182). Greater Rift: invitation, decline, continue, cancel, accept with Empower, a late keystone at the portal or by teleport, and the leader closing the obelisk; each player who enters pays. Vote kick: try, reason, yes / no / no answer, cooldown, and the leader's Kick from Party. Party guide: promotion and the guide leaving |
 | `challengerift` | 1 | Challenge Rifts (#186): the mode's game puts the player on the week's hidden hero (gear, skills, passives, Paragon) in the Challenge Hub; the obelisk or the dialog's accept (467) opens the same seeded floor every attempt; clock, guardian, victory screen against the time to beat, way back, the cache mailed once a week, handed to the real hero's backpack in its next game, and opened; the game is created at act 3000, as the real client does; the real hero and its achievements are untouched; every week's build joins and enters its floor; 467 outside the mode is ignored |
 | `uiactions` | 1 | Client buttons that had no or a wrong handler (`docs/client-message-coverage.md`): a potion dragged onto the potion button (119) is saved and shown on it, one it doesn't carry is refused; dragging skill 0 onto button 1 (542) swaps them and saves both; a paragon tab's Reset (461) refunds only that tab; cancelling a looping cast (89) stops it before its result; wings, pennant, pet and portrait frame (518) are worn, saved, shown in the visual inventory and the battle.net appearance, and taken off one slot at a time (519); joining sends the owned cosmetics (511, the in-game Collection was empty), the pet is an actor following the hero at a visible size, and the pet and frame attributes go out as ints |
@@ -109,8 +111,11 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `act1handoff` | 2 | The end of Rescue Cain in a party: both heroes are handed the next quest (A Shattered Crown) exactly once |
 | `oldruins` | 1 | The Fallen Star's hunt: Wretched Mothers never crowd a scene and stop being quest targets after three kills, a resumed game marks the Wretched Queen, and the hero remarks on Old Tristram |
 | `rumford` | 1 | A game loaded at The Legacy of Cain: Captain Rumford stays at his place in town and offers only his two gossip topics (#299) |
+| `townportal` | 1 | Town Portal cast twice in a row: the return portal still leads to the spot it was cast from, in the campaign's shared world and from an adventure zone, and the hero stays there |
+| `legacyofcain` | 1 | The Legacy of Cain: Leah joins where she stands and goes around walls; the New Tristram waypoint is lit and marked, the closed gate and the Cathedral entrance are marked, and Leah answers at the cellar ladder (#307, #275) |
 | `advwaypoints` | 1 | Every Adventure Mode map waypoint of the five acts (TeleportToWaypoint, 477) lands in its world |
 | `portaldest` | 1 | The Old Ruins portal lands in the Stranger's room of ten generated Cathedrals; the Blood Marsh catacomb entrances each have a portal back that lands in the marsh |
+| `itherael` | 1 | Restoration of Hope: Itherael appears in the arena where The Thousand Monster died, in a world generated before his step, and reaching him advances the quest |
 | `questmarkers` | 1 | Map markers follow the quest: the Ancient Waterway entrance in Dahlgur Oasis, then both Flow Control levers inside |
 | `westmgate` | 1 | Westmarch gates on rift floors start open (shown open, no collision); Gideon's Court's quest gate starts open in Adventure Mode and shut at the start of the Act V campaign (its quest range, #252) |
 | `riftfloors` | 1 | Rift floors on several tilesets: the way to the second floor exists and is shown, no campaign voice-over monsters, the second floor completes only with its last monster, no server errors |
@@ -154,23 +159,24 @@ This does not reset the harness database or affect the other scenarios.
 
 ## Autoplay
 
-### Solo Act I with compact output
+### Solo run of one act, with compact output
 
 From the repository root, use a new results directory, an unused game port and
 a dedicated test database. The database is retained after the run.
 
 ```sh
-tests/HeadlessPlay/solo-act1.sh /tmp/solo-01 --game ../game --port 21925
+tests/HeadlessPlay/solo-act.sh 2 /tmp/solo-act2 --game ../game --port 21925
 ```
 
 Without `--publish` it starts its own disposable PostgreSQL 17 container (removed on exit) and writes the
 configuration into the results directory; pass `--publish DIR` (and `--db NAME`) to use an existing setup.
 
-This starts a single assisted hero at The Fallen Star and plays through the Act II
-handoff (80322). Assistance grants invulnerability and boosted damage. The runner
-keeps detailed logs and a per-hero trace on disk. Follow `report.md` for one line
-per transition. Check `audit.log` for missing story coverage or suspicious NPC
-behavior. A stalled run, missing handoff or audit failure returns a nonzero exit.
+The first argument is the act (1-5). A single assisted hero starts the act's first quest (level 1, 20, 35, 45
+or 60, geared from Act II on) and plays up to the next act's first quest; Act V plays to the campaign's end.
+Assistance grants invulnerability and boosted damage. The runner keeps detailed logs and a per-hero trace on
+disk. Follow `report.md` for one line per transition and its `FINDING` lines. Check `audit.log` for missing
+story coverage or suspicious NPC behavior (the story beats are only required for Act I). A stalled run, missing
+handoff or audit failure returns a nonzero exit; findings alone do not. `solo-act1.sh` is `solo-act.sh 1`.
 
 The optional `--autoplay-fast` switch used by this runner combines up to four
 straight walkable cells into one movement request. Turns, approaches, steep terrain
@@ -198,6 +204,32 @@ The report has one `OK` line per step. When no step completes for `--autoplay-st
 `STALL` block (objectives, last failure, nearby actors, closed doors, the world's waypoints, the
 walkable region around an unreachable target and the portals on its edge) and exits 1.
 `AUTOPLAY_TRACE=1` logs every attempt.
+
+## Playthrough detectors
+
+The server watches every running game while the event trace is on (`GSSystem/GameSystem/PlaythroughWatch.cs`,
+rules in `PlaythroughRules.cs`), so HeadlessPlay and the real-client tools report the same findings. HeadlessPlay
+turns the trace on for every scenario (`--no-watch` turns it off) and prints `FINDING` lines: during `autoplay`
+and when a session closes. Each finding is also a `finding` trace event (`/debug/pilot/events?kind=finding`)
+with the rule, quest and step, actor SNO, world and position. A finding does not fail a scenario; read it.
+
+| Rule | Reported when |
+| --- | --- |
+| `step-without-condition` | A step completes and none of its objective sets in the quest data can have been met (conversation heard, world or level area entered, actor used) |
+| `needed-npc` | The speaker of an awaited conversation is hidden, unrevealed, not offering it or not interactable for 5 s |
+| `npc-not-interactable` | An NPC whose `QuestRange` is active and that has menu conversations cannot be talked to for 8 s |
+| `never-revealed` | A visible actor within 40 units of the hero was never revealed to the client |
+| `no-marker` | An open objective's target in the hero's world has no minimap marker for 4 s |
+| `waypoint-inactive` | A waypoint the hero can travel to was not sent to the client as active |
+| `npc-jump` | An NPC or follower moves more than 20 units at once while the hero walks |
+| `npc-inside-hero` | A follower stands inside a standing hero, having walked there |
+| `npc-off-navmesh` | A walking NPC or follower is off the navmesh (into or through a wall) |
+| `projectile-never-ends` | A projectile is alive for 12 s |
+| `attack-without-target` | One attacker launches 3 projectiles in a step with no enemy within 90 units |
+
+A known and explained case goes in `PlaythroughRules.Allowed`, with its reason. Every rule has a bad and a clean
+case in `tests/CombatRegression/PlaythroughRuleChecks.cs`. Not detected: what only the client draws (a menu that
+opens wrongly, a waypoint the client leaves unlit although the server sent it as active).
 
 ## Writing a scenario
 

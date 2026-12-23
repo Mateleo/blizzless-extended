@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
 - **[Patch 2.1.0](#patch-210)**: Act I plays much closer to the live game: the gate attack, Cain's rescue, Adria's hut, hero and NPC lines, conversation menus and quest markers, plus monsters that no longer pile up.
 - **[Patch 2.0.0](#patch-200)**: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
@@ -24,6 +25,40 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.2.1
+
+*December 23, 2026*
+
+A fix for a quest that could not go on in Act IV, and more of Act I as on the live game.
+
+### Act IV story
+
+- **Restoration of Hope:** Itherael now appears once The Thousand Monster is dead. He used to be missing, so the quest could not go on unless you left the game and loaded it again.
+
+### Act I story
+
+- **The blacksmith's corner of New Tristram:** before Haedrig sets up shop, his anvil, cart, crates and covered wagon stand there packed, instead of leaving only their shadows, and even if your account already unlocked the Blacksmith. They open when he arrives (#305).
+- **Mayor Holus** can be talked to in *The Legacy of Cain* while his cart still blocks the road, and your first click plays the talk right away; click again for the menu (#306).
+- **Go to the Old Tristram Gate** now completes as on live: Leah says "Here, let me open the gate" as she sets off from beside you, and the objective is done when she has said it, even if you stay on the waypoint. She talks about Adria once you are on the road behind it (#307).
+- **Adria's hut and cellar:** Leah stops to tidy her hair before she calls out the hidden cellar, and down there she steps to the ladder, turns to your hero and comes closer to answer (#307).
+
+### Companions
+
+- **They join where they stand:** when Leah starts to follow you, she sets off from where you spoke with her instead of vanishing and reappearing inside your hero. This goes for every companion who was standing near you (#307).
+- **They stay inside the walls:** Leah and every other story companion now walk around walls and buildings, such as Adria's hut, instead of through them (#307).
+- **No more stray arrows around Adria's hut.** Leah's arrows now leave as she draws. Each one used to leave nearly a minute late, so they kept flying at enemies long dead (#307). Every story companion now attacks at a normal speed.
+- **No more arrows loosed into walls.** Followers, hirelings and armed townsfolk now shoot only at monsters they have a clear shot at (#307).
+
+### Gameplay and UI
+
+- **Quest givers' story talks:** clicking someone whose story conversation your hero hasn't heard plays it at once instead of opening a menu (#306).
+- **Minimap quest markers:** the New Tristram waypoint pulses when the quest sends you to it, the Old Tristram Gate is ringed before it opens, and markers set by the story itself in Acts I, II and V and in Adventure Mode are no longer erased right away (#307).
+- **Waypoints are lit:** an open waypoint now glows, such as the ones in New Tristram and The Old Ruins (#307).
+- **Town Portal takes you back.** If the cast reached the server twice, the portal sent you straight back to town, or led to the town itself. It now always returns you to where you cast it.
+- **Fewer elite packs in the campaign.** A level area now holds at most three champion or rare packs, close to the live game; the biggest areas used to hold up to eleven (#222). Adventure Mode and rifts are unchanged.
 
 ---
 

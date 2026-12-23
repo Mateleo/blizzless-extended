@@ -1,0 +1,153 @@
+using DiIiS_NA.Core.Helpers.Hash;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
+using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
+
+namespace HeadlessPlay;
+
+// The Legacy of Cain (#307): how Leah joins and follows, and what the minimap and the waypoints show.
+internal static class LegacyOfCainChecks
+{
+    const int Quest = 72095, CathedralLevel1 = 19780;
+
+    static List<MapMarkerInfoMessage> Markers(Bot bot, uint worldId)
+    {
+        var hashes = Enumerable.Range(0, 8).Select(i => StringHashHelper.HashItemName(i == 0 ? "QuestMarker" : $"QuestMarker{i}")).ToHashSet();
+        var latest = new Dictionary<int, MapMarkerInfoMessage>();
+        foreach (var m in bot.Client.Inbox.OfType<MapMarkerInfoMessage>())
+            if (hashes.Contains(m.HashedName)) latest[m.HashedName] = m;
+        return latest.Values.Where(m => m.Active && m.Place.WorldID == worldId).ToList();
+    }
+
+    static Session Load(Options o, int step)
+    {
+        var s = new Session(o, HostSetup.EnsureToons(o, 1, $"cain{Guid.NewGuid():N}"), act: 0, quest: Quest, step: step, level: 7);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        lock (s.Game.UpdateLock) s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+        return s;
+    }
+
+    static bool Marked(Session s, Actor target, string what)
+    {
+        List<MapMarkerInfoMessage> markers = new();
+        return Scenarios.Expect(target != null && s.WaitUntil(() => (markers = Markers(s.Bot0, target.World.GlobalID))
+                .Any(m => MovementHelpers.GetDistance(m.Place.Position, target.Position) < 1f), TimeSpan.FromSeconds(10)),
+            $"{what} is marked (markers: {string.Join(" ", markers.Select(m => m.Place.Position))})");
+    }
+
+    public static bool Run(Options o)
+    {
+        var ok = FollowerJoinsWhereTheNpcStands(o);
+        ok &= WaypointAndGate(o);
+        ok &= CathedralEntrance(o);
+        ok &= Cellar(o);
+        return ok;
+    }
+
+    static bool FollowerJoinsWhereTheNpcStands(Options o)
+    {
+        using var s = Load(o, -1);
+        var player = s.Bot0.Player;
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var leah = town.GetActorsBySNO(ActorSno._leah).FirstOrDefault(l => l.Visible && !l.Hidden);
+        if (!Scenarios.Expect(leah != null, "Leah stands in town")) return false;
+        lock (s.Game.UpdateLock) player.ArriveAt(town, new Vector3D(leah.Position.X + 3f, leah.Position.Y + 7f, leah.Position.Z));
+        var post = new Vector3D(leah.Position);
+        Actor follower;
+        lock (s.Game.UpdateLock)
+        {
+            player.AddFollower(leah);
+            follower = player.Followers.Keys.Select(town.GetActorByGlobalId).FirstOrDefault(a => a?.SNO == ActorSno._leah);
+        }
+        var ok = Scenarios.Expect(follower != null && MovementHelpers.GetDistance(follower.Position, post) < 1f,
+            $"the follower takes Leah's place at {post} (at {follower?.Position}, hero at {player.Position})");
+
+        ok &= FollowerKeepsToTheFloor(s, follower);
+        return ok;
+    }
+
+    // Two places of the town with a wall between them: the follower has to go around it.
+    static bool FollowerKeepsToTheFloor(Session s, Actor follower)
+    {
+        var (player, town) = (s.Bot0.Player, follower.World);
+        bool Floor(Vector3D p) => town.CheckLocationForFlag(p, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk);
+        // Either side of a wall of Adria's hut.
+        Vector3D from = new(1741.2f, 2939.85f, 20.07f), to = new(1765.2f, 2929.9f, 20.23f);
+        if (!Scenarios.Expect(Floor(from) && Floor(to) && !MovementHelpers.IsWalkableLine(town, from, to),
+                "a wall of Adria's hut is between the two places")) return false;
+
+        lock (s.Game.UpdateLock)
+        {
+            player.ArriveAt(town, to);
+            // Nothing for the follower to stop and fight.
+            foreach (var monster in town.Actors.Values.OfType<Monster>().Where(m => MovementHelpers.GetDistance(m.Position, from) < 100f).ToList())
+                monster.Destroy();
+            follower.Teleport(from);
+        }
+        var off = new List<Vector3D>();
+        var arrived = s.WaitUntil(() =>
+        {
+            lock (s.Game.UpdateLock)
+                if (!Floor(follower.Position)) off.Add(new Vector3D(follower.Position));
+            return MovementHelpers.GetDistance(follower.Position, player.Position) < 15f;
+        }, TimeSpan.FromSeconds(30));
+        return Scenarios.Expect(arrived && off.Count == 0,
+            $"the follower walks from {from} to {to} on the floor (arrived {arrived}, {off.Count} places off it{(off.Count > 0 ? $", first {off[0]}" : "")})");
+    }
+
+    static bool WaypointAndGate(Options o)
+    {
+        using var s = Load(o, 7);
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var waypoint = town.GetAllWaypoints().FirstOrDefault(w => w.WaypointId == 0);
+        if (!Scenarios.Expect(waypoint != null && s.Game.CurrentStep == 7, "the New Tristram waypoint is there at step 7")) return false;
+        var player = s.Bot0.Player;
+        lock (s.Game.UpdateLock) player.ArriveAt(town, new Vector3D(waypoint.Position.X + 8f, waypoint.Position.Y, waypoint.Position.Z));
+        s.Bot0.MoveTo(new Vector3D(waypoint.Position.X + 7f, waypoint.Position.Y, waypoint.Position.Z));
+        var ok = Marked(s, waypoint, "the New Tristram waypoint");
+        ok &= Scenarios.Expect(s.WaitUntil(() => waypoint.TryGetDynamicID(player, out var id) &&
+                s.Bot0.Client.Inbox.OfType<WaypointActivatedMessage>().Any(m => m.WaypointDyID == id), TimeSpan.FromSeconds(10)),
+            "the open waypoint is lit for the hero");
+
+        lock (s.Game.UpdateLock) s.Game.QuestManager.Advance();
+        var gate = town.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).FirstOrDefault(d => d.Visible);
+        ok &= Scenarios.Expect(s.Game.CurrentStep == 28, $"step 28 (at {s.Game.CurrentStep})");
+        ok &= Marked(s, gate, "the closed Old Tristram Gate");
+        ok &= Scenarios.Expect(Markers(s.Bot0, town.GlobalID).Any(m => m.snoKnownActorOverride == (int)ActorSno._trout_oldtristram_exit_gate),
+            "its marker carries the gate's name");
+        const int oldRuins = 91133, road = 101351;
+        ok &= Scenarios.Expect(town.LevelAreaAt(new Vector3D(1990f, 2770f, 40f)) == oldRuins && town.LevelAreaAt(new Vector3D(1898f, 2788f, 29f)) == road,
+            "The Old Ruins end at the gate and the Old Tristram Road begins, as the client names them");
+        return ok;
+    }
+
+    static bool CathedralEntrance(Options o)
+    {
+        using var s = Load(o, 23);
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var entrance = town.Portals.FirstOrDefault(p => p.Destination?.DestLevelAreaSNO == CathedralLevel1);
+        return Marked(s, entrance, "the way into Cathedral Level 1");
+    }
+
+    static bool Cellar(Options o)
+    {
+        using var s = Load(o, 51);
+        var cellar = s.Game.GetWorld(WorldSno.trout_adriascellar);
+        var player = s.Bot0.Player;
+        var ladder = new Vector3D(156.5f, 44.5f, 0f);
+        lock (s.Game.UpdateLock) player.ArriveAt(cellar, new Vector3D(160.77f, 50f, 0f));
+        s.Bot0.MoveTo(new Vector3D(160.7f, 50f, 0f));
+        Actor Leah() => cellar.GetActorsBySNO(ActorSno._leah_adriacellar).FirstOrDefault(a => a.Visible && !a.Hidden);
+        var ok = Scenarios.Expect(s.WaitUntil(() => Leah() is { } l && MovementHelpers.GetDistance(l.Position, ladder) < 1f, TimeSpan.FromSeconds(15)),
+            $"Leah steps to the foot of the ladder (at {Leah()?.Position})");
+        ok &= Scenarios.Expect(s.WaitUntil(() => Leah() is { } l && MovementHelpers.GetDistance(l.Position, player.Position) < 5f, TimeSpan.FromSeconds(8)),
+            $"and comes closer to answer (at {Leah()?.Position}, hero at {player.Position})");
+        return ok;
+    }
+}

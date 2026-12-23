@@ -183,8 +183,10 @@ internal static class ActOne
         bot.MoveTo(new DiIiS_NA.GameServer.Core.Types.Math.Vector3D(player.Position.X + 3f, player.Position.Y, player.Position.Z));
         if (!s.WaitUntil(() => player.World.EncounterLocks.IsLocked((int)rumford.SNO) && !Offers(rumford), TimeSpan.FromSeconds(5)))
             return $"Captain Rumford can be talked to during the fight (locked: {player.World.EncounterLocks.IsLocked((int)rumford.SNO)}, interactive: {Offers(rumford)})";
-        var risen = player.World.GetActorsBySNO(ActorSno._zombieskinny_a).OfType<Monster>()
-            .Where(m => !m.Dead && MovementHelpers.GetDistance(m.Position, rumford.Position) < 40f).ToArray();
+        // The game locks Rumford just before it spawns the Risen.
+        var risen = Array.Empty<Monster>();
+        s.WaitUntil(() => (risen = player.World.GetActorsBySNO(ActorSno._zombieskinny_a).OfType<Monster>()
+            .Where(m => !m.Dead && MovementHelpers.GetDistance(m.Position, rumford.Position) < 40f).ToArray()).Length == 2, TimeSpan.FromSeconds(5));
         if (risen.Length != 2) return $"{risen.Length} Risen attack the gate when the hero arrives, not 2";
         var fight = Stopwatch.StartNew();
         while (!s.Game.QuestProgress.QuestTriggers.ContainsKey(GateIntro))
