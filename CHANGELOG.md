@@ -57,6 +57,7 @@ A fix for a quest that could not go on in Act IV, and more of Act I as on the li
 - **Quest givers' story talks:** clicking someone whose story conversation your hero hasn't heard plays it at once instead of opening a menu (#306).
 - **Minimap quest markers:** the New Tristram waypoint pulses when the quest sends you to it, the Old Tristram Gate is ringed before it opens, and markers set by the story itself in Acts I, II and V and in Adventure Mode are no longer erased right away (#307).
 - **Waypoints are lit:** an open waypoint now glows, such as the ones in New Tristram and The Old Ruins (#307).
+- **Town Portal takes you back.** If the cast reached the server twice, the portal sent you straight back to town, or led to the town itself. It now always returns you to where you cast it.
 - **Fewer elite packs in the campaign.** A level area now holds at most three champion or rare packs, close to the live game; the biggest areas used to hold up to eleven (#222). Adventure Mode and rifts are unchanged.
 
 ---
