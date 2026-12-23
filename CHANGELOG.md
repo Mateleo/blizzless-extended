@@ -37,6 +37,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### Conversations
 
 - **Speech bubbles no longer pile up.** Clicking someone while their bubble is up replaces it with what they say next, and it closes when their dialog box opens (#335).
+- **New Tristram's people say what they should.** The villagers by the well speak of the militia again, the villager by the mayor and the militiaman near the smithy are still heard in *The Legacy of Cain*, the merchant calls out his new things, Brother Malachi moves on to his next prophecy with the story, and "Burn those corpses" comes from the gate checkpoint instead of the man by the corpse wagon (#338).
 
 ### Healers
 
