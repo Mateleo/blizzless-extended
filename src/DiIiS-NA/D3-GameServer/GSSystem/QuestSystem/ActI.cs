@@ -252,7 +252,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    ListenProximity(ActorSno._trout_oldtristram_exit_gate, new Advance());
+                    ListenConversation(GateLine, new Advance());
                     BringLeahAlong();
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, LeahOpensTheGate);
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
