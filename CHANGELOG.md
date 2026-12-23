@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, your hero no longer freezes on entering the Cathedral, and healers light you up when they heal you.
+- **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, your hero no longer freezes on entering the Cathedral, New Tristram's gate guards shoot with real bows, and healers light you up when they heal you.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
 - **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
@@ -33,6 +33,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 # Patch 2.2.3
 
 *Not released yet*
+
+### New Tristram's gate
+
+- **The guards shoot with real bows.** The two on the ground and the two on the towers used to stand stiff with empty hands while arrows came out of their waists. They now carry a bow, draw it and shoot from it (#334).
+- **No more stray arrows.** A guard with a monster just out of reach fired at your hero instead, a tower guard could freeze for good, and the empty towers kept shooting once the guards had left them (#334).
 
 ### Conversations
 

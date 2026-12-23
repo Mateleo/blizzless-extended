@@ -30,6 +30,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
             WalkSpeed = sno == ActorSno._tristramgateguardr ? 0f : 0.3f * monsterData.AttributeModifiers[129];
         }
 
+        protected override bool CarriesBow => true;
+
         protected override bool OnReveal(Player player)
         {
             if (!base.OnReveal(player))
