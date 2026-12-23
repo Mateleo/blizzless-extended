@@ -45,7 +45,7 @@ internal static class VendorChecks
         var inv = player.Inventory;
         inv.AddGoldAmount(1_000_000);
 
-        var vendor = player.World.Actors.Values.OfType<Vendor>().FirstOrDefault();
+        var vendor = player.World.Actors.Values.OfType<Vendor>().FirstOrDefault(v => v is not Kadala); // she takes blood shards and buys nothing back
         if (!Scenarios.Expect(vendor != null, "a vendor in New Tristram")) return false;
         player.SelectedNPC = vendor;
 
