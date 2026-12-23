@@ -422,6 +422,14 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 		#region scene-related messages
 
+		// The scenes of caOUT_Town name no sound of their own. By their weather: the Desolate Sands (from P76_Boneyard, the
+		// game's own copy of them) and the Dahlgur Oasis.
+		private static readonly Dictionary<int, (int Music, int Ambient)> ActTwoSound = new()
+		{
+			[50484] = (192404, 200007), // Music_A2_SunderedCanyon_ext, AS_WAmb_act2_boneyard
+			[50486] = (192397, 197949), // Music_A2_DhalgurOasis_any, WAmb_caOut_oasis
+		};
+
 		public RevealSceneMessage RevealMessage(Player plr)
 		{
 			SceneSpecification specification = Specification;
@@ -435,12 +443,14 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			}
 			else if (World.Environment != null)
 			{
-				specification.SNOMusic = World.Environment.snoMusic;
+				var (asset, area) = (World.Asset, specification.SNOLevelAreas[0]);
+				specification.SNOWeather = asset.AreaWeather.Of(specification.SNOWeather, area, World.Environment.snoWeather);
+				var (music, ambient) = World.SNO == WorldSno.caout_town && ActTwoSound.TryGetValue(specification.SNOWeather, out var sound)
+					? sound : (World.Environment.snoMusic, World.Environment.snoAmbient);
+				specification.SNOMusic = asset.AreaMusic.Of(specification.SNOMusic, area, music);
 				specification.SNOCombatMusic = -1;
-				specification.SNOAmbient = World.Environment.snoAmbient;
+				specification.SNOAmbient = asset.AreaAmbient.Of(specification.SNOAmbient, area, ambient);
 				specification.SNOReverb = World.Environment.snoReverb;
-				if (!World.Asset.IsAreaWeather(specification.SNOWeather))
-					specification.SNOWeather = World.Environment.snoWeather;
 				specification.SNOPresetWorld = (int)World.ClientSNO;
 
 			}
