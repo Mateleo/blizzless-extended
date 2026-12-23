@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please include a short retail clip (Streamable / YouTube) or screenshot whenever possible so contributors can match the exact timing, lines, markers, and menus.
+        One clip from retail and one from this server, of the same moment, let contributors match the exact timing, lines, markers, and menus. Please check that each link is in its own field: swapped clips get the bug fixed backwards.
   - type: input
     id: segment
     attributes:
@@ -30,12 +30,26 @@ body:
     validations:
       required: true
   - type: textarea
-    id: evidence
+    id: retail-clip
     attributes:
-      label: Retail clip / Screenshots
-      description: Paste Streamable URLs, timestamps, or drag screenshots here.
+      label: Retail clip
+      description: Link to a video or screenshot of **retail** Diablo III, with the time in the video. Write "none" if you have none.
+      placeholder: "https://streamable.com/... at 0:42"
+    validations:
+      required: true
+  - type: textarea
+    id: server-clip
+    attributes:
+      label: Blizzless Extended clip
+      description: Link to a video or screenshot of the same moment on **this server**. Write "none" if you have none.
+      placeholder: "https://streamable.com/... at 0:15"
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
       label: Server version / commit
-      placeholder: "e.g. v2.0.0 or dev commit SHA"
+      description: The release you downloaded, or the commit you built.
+      placeholder: "e.g. v2.2.0 or dev commit SHA"
+    validations:
+      required: true
