@@ -547,8 +547,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private void PlayResolvedLine(int lineIndex, ActorSystem.Actor speaker)
 		{
 			// The client stacks a speaker's bubbles, so the old bark has to end before its speaker's next line.
-			lineSpeaker = speaker;
 			manager.EndBarks(speaker, this);
+			if (ended) return; // by an end trigger of the bark just cut off
+			lineSpeaker = speaker;
 
 			currentUniqueLineID = manager.GetNextUniqueLineID();
 			if (!speaker.IsRevealedToPlayer(player))
