@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, and healers light you up when they heal you.
+- **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, your hero no longer freezes on entering the Cathedral, New Tristram's gate guards shoot with real bows, and healers light you up when they heal you.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
 - **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
@@ -39,6 +39,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **The guards shoot with real bows.** The two on the ground and the two on the towers used to stand stiff with empty hands while arrows came out of their waists. They now carry a bow, draw it and shoot from it (#334).
 - **No more stray arrows.** A guard with a monster just out of reach fired at your hero instead, a tower guard could freeze for good, and the empty towers kept shooting once the guards had left them (#334).
 
+### Conversations
+
+- **Speech bubbles no longer pile up.** Clicking someone while their bubble is up replaces it with what they say next, and it closes when their dialog box opens (#335).
+
 ### Healers
 
 - **Being healed looks and sounds like it should.** Brother Malachi and the healers of the other acts now light your hero with a healing glow and its chime, and bless you on every click. A second click used to open a menu instead (#336).
@@ -51,7 +55,9 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ### Gameplay and UI
 
+- **Entering Cathedral Level 1 no longer freezes your hero.** After the jump down, no click did anything until you left the game. The hero also no longer stands there for a moment before falling in. Diablo's entrance in Act IV gets the same treatment (#329).
 - **Quest rings on the minimap show a name** when you point at one that marks a door or a monster: "Old Tristram Gate" before Leah opens it, or "Wretched Queen" (#307).
+- **The town's waypoint answers the mouse during Leah's escort.** It had no outline and ignored clicks after *The Legacy of Cain* opened the Old Ruins, so the hero had to walk there (#332).
 
 ---
 
