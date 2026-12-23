@@ -20,6 +20,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Brain = new AggressiveNPCBrain(this);
 			(Brain as AggressiveNPCBrain).PresetPowers.Clear();
 			(Brain as AggressiveNPCBrain).AddPresetPower(99902);
+			(Brain as AggressiveNPCBrain).KeepDistance = 10f;
 			var monsterLevels = (GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data;
 			var monsterData = (Monster.Target as MonsterFF);
 
