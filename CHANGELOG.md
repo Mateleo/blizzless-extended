@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Unreleased](#unreleased)**: the ground around lamps stays lit, and each area of Acts I and II has its own light.
 - **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
 - **[Patch 2.1.0](#patch-210)**: Act I plays much closer to the live game: the gate attack, Cain's rescue, Adria's hut, hero and NPC lines, conversation menus and quest markers, plus monsters that no longer pile up.
@@ -25,6 +26,15 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Unreleased
+
+### Lighting
+
+- **Light around street lamps and candles** no longer breaks off in hard edges on the ground or shifts as you move. Every lamp used to shine twice, and the game dropped the light from parts of the ground (#219).
+- **Each area has its own light again.** New Tristram, the Cemetery of the Forsaken, the Fields of Misery, the Festering Woods and the Highlands all had the blue night of Old Tristram, and Act II's Dahlgur Oasis and Desolate Sands were lit like the Stinging Winds. They now look as on the live game (#219).
 
 ---
 

@@ -185,11 +185,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			GizmoSpawningLocations = new List<PRTransform>[26];
 
 			if (!PreCachedMarkers.TryGetValue(SceneSNO.Id, out var markers)) return;
+			var ownMarkers = markers.Count;
 			if (World.SNO.ToString().StartsWith(EventWorlds) && EventMarkers.TryGetValue(SceneSNO.Id, out var eventMarkers))
 				markers = markers.Concat(eventMarkers).ToList();
 
-			foreach (var marker in markers)
+			for (var i = 0; i < markers.Count; i++)
 			{
+				var marker = markers[i];
 				switch (marker.Type)
 				{
 					case MarkerType.Actor:
@@ -208,6 +210,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 						actor.RotationW = marker.PRTransform.Quaternion.W;
 						actor.RotationAxis = marker.PRTransform.Quaternion.Vector3D;
 						actor.AdjustPosition = false;
+						if (actor is ActorSystem.Environment scenery) scenery.ClientBuilt = i < ownMarkers;
 						actor.EnterWorld(position);
 						break;
 
@@ -436,7 +439,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				specification.SNOCombatMusic = -1;
 				specification.SNOAmbient = World.Environment.snoAmbient;
 				specification.SNOReverb = World.Environment.snoReverb;
-				specification.SNOWeather = World.Environment.snoWeather;
+				if (!World.Asset.IsAreaWeather(specification.SNOWeather))
+					specification.SNOWeather = World.Environment.snoWeather;
 				specification.SNOPresetWorld = (int)World.ClientSNO;
 
 			}

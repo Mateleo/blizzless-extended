@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.GameServer.Core.Types.Math;
@@ -35,9 +37,22 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         public int Flags { get; private set; }
         public float PVPMinimapPerPixel { get; private set; }
 
-        public World() { }
+        // An early weather of Act II (a2dun_Cald_Weather). Scenes that still have it are lit by the world's environment on live.
+        private const int OutdatedWeather = 87426;
 
-        public World(IAssetFile file)
+        // trOUT_Town and caOUT_Town hold several areas, each lit by its scenes' own weather. In a world with one, the scenes
+        // often keep an older weather than the environment's, which is the one live shows.
+        // Read once: the scenes' specifications are overwritten when they are sent.
+        private readonly Lazy<HashSet<int>> _areaWeathers;
+        public bool IsAreaWeather(int weather) => _areaWeathers.Value.Contains(weather);
+
+        public World() => _areaWeathers = new(() =>
+        {
+            if (DRLGParams is { Count: > 0 } || SceneParams?.SceneChunks is not { } chunks) return new();
+            var weathers = chunks.Select(chunk => chunk.SceneSpecification.SNOWeather).Where(weather => weather > 0 && weather != OutdatedWeather).ToHashSet();
+            return weathers.Count > 1 ? weathers : new();
+        });
+        public World(IAssetFile file) : this()
         {
             var stream = file.Open();
 

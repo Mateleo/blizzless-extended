@@ -72,6 +72,7 @@ public static class Scenarios
         ["eliteaffixes"] = EliteAffixChecks.Run,
         ["affixload"] = AffixLoadChecks.Run,
         ["minimap"] = MinimapChecks.Run,
+        ["scenelight"] = SceneLightChecks.Run,
         ["itemcmd"] = ItemCommandChecks.Run,
         ["monsterz"] = MonsterHeightChecks.Run,
         ["follower"] = FollowerChecks.Run,
