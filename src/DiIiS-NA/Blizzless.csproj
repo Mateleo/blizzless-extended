@@ -5,8 +5,8 @@
     <RootNamespace>DiIiS_NA</RootNamespace>
     <Company>DiIiS Team</Company>
     <Copyright>iEvE</Copyright>
-    <AssemblyVersion>2.2.0.0</AssemblyVersion>
-    <FileVersion>2.2.0.0</FileVersion>
+    <AssemblyVersion>2.2.1.0</AssemblyVersion>
+    <FileVersion>2.2.1.0</FileVersion>
     <StartupObject>DiIiS_NA.Program</StartupObject>
     <DebugType>full</DebugType>
     <Configurations>Debug;Release</Configurations>

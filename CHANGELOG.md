@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.3.0](#patch-230)** (not released yet): more of *The Legacy of Cain* as on the live game: companions, minimap markers and waypoints.
+- **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
 - **[Patch 2.1.0](#patch-210)**: Act I plays much closer to the live game: the gate attack, Cain's rescue, Adria's hut, hero and NPC lines, conversation menus and quest markers, plus monsters that no longer pile up.
 - **[Patch 2.0.0](#patch-200)**: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
@@ -28,7 +28,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Unreleased
+# Patch 2.2.1
+
+*December 23, 2026*
+
+A fix for a quest that could not go on in Act IV, and more of Act I as on the live game.
 
 ### Act IV story
 
