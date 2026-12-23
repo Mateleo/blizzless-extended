@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.2.3](#patch-223)**: Leah carries her bow, and quest rings on the minimap say what they mark.
+- **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, and healers light you up when they heal you.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
 - **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
@@ -33,6 +33,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 # Patch 2.2.3
 
 *Not released yet*
+
+### Healers
+
+- **Being healed looks and sounds like it should.** Brother Malachi and the healers of the other acts now light your hero with a healing glow and its chime, and bless you on every click. A second click used to open a menu instead (#336).
+- **The healer in Act V speaks again.** He healed without a word (#336).
 
 ### Companions
 

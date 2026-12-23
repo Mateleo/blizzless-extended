@@ -56,6 +56,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		protected virtual int ConversationIconFor(Player player, int icon) => icon;
 
+		// A conversation every click plays instead of a menu (a healer's blessing), once no quest needs the NPC.
+		protected virtual int ClickConversation => -1;
+
 		public InteractiveNPC(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
@@ -354,6 +357,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Talk(player, important);
 					return;
 				}
+			}
+
+			if (ClickConversation > 0)
+			{
+				player.Conversations.StartConversation(ClickConversation, this);
+				return;
 			}
 
 			// A story talk the hero hasn't heard plays on the click itself; its menu row is for hearing it again (#306).
