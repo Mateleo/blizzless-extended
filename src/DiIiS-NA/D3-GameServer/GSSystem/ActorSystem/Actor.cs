@@ -926,7 +926,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		private bool CarriesBow => SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leahrefugeecamp
+		protected virtual bool CarriesBow => SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leahrefugeecamp
 			or ActorSno._leahsewer or ActorSno._leah_in_caldeum_uprising or ActorSno._leah_event47;
 
 		private void SendBow(Player player, uint objId)
