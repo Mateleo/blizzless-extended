@@ -232,7 +232,7 @@ public sealed class PlaythroughRules
         foreach (var w in f.Waypoints.Where(w => w.Opened && !w.SentActive))
             if (Held($"waypoint|{w.Id}", f.Ms, Limits.Waypoint, alive))
                 Report(found, $"waypoint|{w.Id}", new("waypoint-inactive", f.Quest, f.Step, "_waypoint", (uint)w.Id, w.World, w.At,
-                    $"waypoint {w.Id} can be travelled to but the client was never told it is active"));
+                    $"waypoint {w.Id} can be travelled to but the client was never told enough to target it"));
     }
 
     void Unrevealed(Frame f, List<Finding> found, HashSet<string> alive)
