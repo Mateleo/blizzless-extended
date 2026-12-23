@@ -62,6 +62,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private ConversationTreeNode currentLineNode = null;
 		private readonly System.Collections.Generic.List<ActorSystem.Actor> standIns = new();
 		private int endTick = 0;
+		private ActorSystem.Actor lineSpeaker;
+		private bool ended;
+
+		// A bark is a bubble over its speaker; the other types are dialogs, which only end by themselves.
+		private bool IsBark => ConversationType is ConversationTypes.AmbientFloat or ConversationTypes.AmbientGossip
+			or ConversationTypes.GlobalFloat;
+
+		internal bool IsBarkOf(ActorSystem.Actor actor) => IsBark && lineSpeaker == actor;
+
+		internal bool IsDialogOf(ActorSystem.Actor actor) => !IsBark && lineSpeaker == actor;
 
 		private int GetDuration()
 		{
@@ -182,6 +192,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void Stop()
 		{
+			if (ended) return;
 			StopLine(true);
 			EndConversation();
 		}
@@ -198,6 +209,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void Update(int tickCounter)
 		{
+			if (ended) return;
 			if (endTick > 0 && currentLineNode == null)
 				PlayNextLine(false);
 			else
@@ -243,6 +255,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void PlayNextLine(bool interrupt)
 		{
+			if (ended) return;
 			StopLine(interrupt);
 
 			if (asset.RootTreeNodes.Count > LineIndex + 1)
@@ -253,6 +266,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		private void EndConversation()
 		{
+			// An end trigger can start a line that cuts this conversation off while it is still ending.
+			if (ended) return;
+			ended = true;
+
 			player.InGameClient.SendMessage(new EndConversationMessage()
 			{
 				SNOConversation = asset.Header.SNOId,
@@ -529,6 +546,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		private void PlayResolvedLine(int lineIndex, ActorSystem.Actor speaker)
 		{
+			// The client stacks a speaker's bubbles, so the old bark has to end before its speaker's next line.
+			lineSpeaker = speaker;
+			manager.EndBarks(speaker, this);
+
 			currentUniqueLineID = manager.GetNextUniqueLineID();
 			if (!speaker.IsRevealedToPlayer(player))
 				speaker.Reveal(player);
@@ -629,6 +650,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		}
 
 		public bool IsOpen(int snoConversation) => openConversations.ContainsKey(snoConversation);
+
+		public bool IsInDialog(ActorSystem.Actor speaker) => openConversations.Values.Any(c => c.IsDialogOf(speaker));
+
+		internal void EndBarks(ActorSystem.Actor speaker, Conversation next)
+		{
+			foreach (var pair in openConversations)
+				if (pair.Value != next && pair.Value.IsBarkOf(speaker))
+					pair.Value.Stop();
+		}
 
 		public void StopAll()
 		{
