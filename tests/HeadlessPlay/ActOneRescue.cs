@@ -68,7 +68,7 @@ internal static class ActOneRescue
         return ExpectStep(s, 39);
     }
 
-    public static string InspectHouse(Session s) => ExpectStep(s, 41) ?? ActOneStory.LeahGoesDownFirst(s);
+    public static string InspectHouse(Session s) => ExpectStep(s, 41) ?? ActOneStory.LeahTellsOfAdria(s) ?? ActOneStory.LeahGoesDownFirst(s);
 
     static TimeSpan _enteredCellar;
 

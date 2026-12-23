@@ -38,7 +38,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **The blacksmith's corner of New Tristram:** before Haedrig sets up shop, his anvil, cart, crates and covered wagon stand there packed, instead of leaving only their shadows, and even if your account already unlocked the Blacksmith. They open when he arrives (#305).
 - **Mayor Holus** can be talked to in *The Legacy of Cain* while his cart still blocks the road, and your first click plays the talk right away; click again for the menu (#306).
-- **Go to the Old Tristram Gate** now completes as on live: Leah says "Here, let me open the gate" as she sets off from beside you, and the objective is done when she has said it, even if you stay on the waypoint (#307).
+- **Go to the Old Tristram Gate** now completes as on live: Leah says "Here, let me open the gate" as she sets off from beside you, and the objective is done when she has said it, even if you stay on the waypoint. She talks about Adria once you are on the road behind it (#307).
 - **Adria's hut and cellar:** Leah stops to tidy her hair before she calls out the hidden cellar, and down there she steps to the ladder, turns to your hero and comes closer to answer (#307).
 
 ### Companions
