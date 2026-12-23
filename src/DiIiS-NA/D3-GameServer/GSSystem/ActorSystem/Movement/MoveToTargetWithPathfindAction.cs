@@ -128,13 +128,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 
 		}
 
-		// Where the monsters around stand or are about to stand, and how far to keep from them. A big one doesn't make way for small ones.
+		// Where the monsters and the friendly fighters around stand or are about to stand, and how far to keep from them. A
+		// big monster doesn't make way for small ones.
 		private List<(Vector3D Place, float Spacing)> Neighbours(float step)
 		{
 			if (Owner is not Monster) return new();
-			return Owner.GetObjectsInRange<Monster>(step + NeighbourRange).Where(other => other != Owner && !other.Dead && other.Visible && other.ActorData.Cylinder.Ax2 >= Owner.ActorData.Cylinder.Ax2 * 0.5f)
+			var monsters = Owner.GetObjectsInRange<Monster>(step + NeighbourRange).Where(other => other != Owner && !other.Dead && other.Visible && other.ActorData.Cylinder.Ax2 >= Owner.ActorData.Cylinder.Ax2 * 0.5f)
 				.Select(other => ((other.Brain?.CurrentAction as MoveToTargetWithPathfindAction)?._step?.End ?? other.Position,
-					Owner.ActorData.Cylinder.Ax2 + other.ActorData.Cylinder.Ax2)).ToList();
+					Owner.ActorData.Cylinder.Ax2 + other.ActorData.Cylinder.Ax2));
+			// Scripted allies are neither monsters nor heroes: a chase that passes their place must not end in it.
+			var allies = Owner.GetObjectsInRange<Living>(step + NeighbourRange).Where(ally => ally.Visible && !ally.Hidden && ally.Brain is AggressiveNPCBrain)
+				.Select(ally => ((ally.Brain.CurrentAction as WalkAction)?.End ?? ally.Position,
+					Owner.ActorData.Cylinder.Ax2 + ally.ActorData.Cylinder.Ax2));
+			return monsters.Concat(allies).ToList();
 		}
 
 		// The step closest to the goal that doesn't end inside another monster; in a crowd, the one that overlaps least.
