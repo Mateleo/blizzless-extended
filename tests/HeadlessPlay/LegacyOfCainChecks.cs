@@ -119,8 +119,9 @@ internal static class LegacyOfCainChecks
         var gate = town.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).FirstOrDefault(d => d.Visible);
         ok &= Scenarios.Expect(s.Game.CurrentStep == 28, $"step 28 (at {s.Game.CurrentStep})");
         ok &= Marked(s, gate, "the closed Old Tristram Gate");
-        ok &= Scenarios.Expect(Markers(s.Bot0, town.GlobalID).Any(m => m.snoKnownActorOverride == (int)ActorSno._trout_oldtristram_exit_gate),
-            "its marker carries the gate's name");
+        ok &= Scenarios.Expect(Markers(s.Bot0, town.GlobalID).Any(m =>
+                m.snoStringList == 52003 && m.Label == StringHashHelper.HashNormal("trOut_OldTristram_Exit_Gate")),
+            "its marker says \"Old Tristram Gate\" (string list Gizmos)");
         const int oldRuins = 91133, road = 101351;
         ok &= Scenarios.Expect(town.LevelAreaAt(new Vector3D(1990f, 2770f, 40f)) == oldRuins && town.LevelAreaAt(new Vector3D(1898f, 2788f, 29f)) == road,
             "The Old Ruins end at the gate and the Old Tristram Road begins, as the client names them");

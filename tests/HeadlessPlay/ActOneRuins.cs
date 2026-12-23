@@ -1,3 +1,4 @@
+using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
@@ -38,7 +39,7 @@ internal static class ActOneRuins
         var queen = town.GetActorsBySNO(ActorSno._zombiefemale_unique_wretchedqueen).FirstOrDefault();
         if (!Scenarios.Expect(queen != null, "the Wretched Queen is in trout_town")) return false;
         ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.Inbox.OfType<MapMarkerInfoMessage>().Any(m => m.Active &&
-                m.snoKnownActorOverride == (int)queen.SNO && MovementHelpers.GetDistance(m.Place.Position, queen.Position) < 1f), TimeSpan.FromSeconds(10)),
+                m.snoStringList == 52021 && m.Label == StringHashHelper.HashNormal("Unique_WretchedQueen") && MovementHelpers.GetDistance(m.Place.Position, queen.Position) < 1f), TimeSpan.FromSeconds(10)),
             "87700/27 marks the Wretched Queen by name");
 
         var seen = bot.Client.MarkInbox();
