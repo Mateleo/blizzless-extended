@@ -3,6 +3,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
@@ -82,6 +83,11 @@ internal static class FollowerChecks
         var player = s.Bot0.Player;
         var world = player.World;
         player.Teleport(new Vector3D(1800f, 2895f, 20f));
+        // The area's own monsters may stand in plain sight: a shot at one of those is no fault.
+        lock (s.Game.UpdateLock)
+            foreach (var other in world.Actors.Values.OfType<Monster>()
+                         .Where(m => MovementHelpers.GetDistance(m.Position, player.Position) < 150f).ToList())
+                other.Destroy();
         var monster = world.SpawnMonster(ActorSno._zombieskinny_a, new Vector3D(1771.6f, 2916.9f, 20f));
         ((Monster)monster).Brain.DeActivate();
         var start = monster.Attributes[GameAttributes.Hitpoints_Cur];

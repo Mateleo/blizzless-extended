@@ -87,6 +87,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			if (user.Attributes[GameAttributes.Disabled] == true) return false;
 
+			// A second Town Portal on top of the first would send the hero to town again, and lead the return portal there.
+			if (power is Implementations.TownTeleport && _IsRunning(user, power.PowerSNO)) return true;
+
 			if (user is Player && targetPosition != null)
 				CheckItemProcs(user as Player);
 
@@ -156,6 +159,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			power.World = user.World;
 			power.TargetPosition = targetPosition == null ? null : new Vector3D(targetPosition);
 			power.TargetMessage = targetMessage;
+			power.CastTick = user.World.Game.TickCounter;
 
 			user.LastSecondCasts++;
 
@@ -260,6 +264,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 														   impl.PowerSNO == powerSNO &&
 														   impl.IsChannelOpen);
 		}
+
+		private bool _IsRunning(Actor user, int powerSNO) =>
+			_executingScripts.Any(running => running.Script.User == user && running.Script.PowerSNO == powerSNO);
 
 		private void _StartScript(PowerScript script)
 		{

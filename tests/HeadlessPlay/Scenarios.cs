@@ -99,6 +99,7 @@ public static class Scenarios
         ["itherael"] = QuestScriptSpawnChecks.Itherael,
         ["legacyofcain"] = LegacyOfCainChecks.Run,
         ["portaldest"] = PortalDestinationChecks.Run,
+        ["townportal"] = TownPortalChecks.Run,
         ["advwaypoints"] = AdventureWaypointChecks.Run,
         ["bountyach"] = BountyAchievementChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,

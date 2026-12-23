@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.3.0](#patch-230)** (not released yet): more of *The Legacy of Cain* as on the live game: companions, minimap markers and waypoints.
+- **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
 - **[Patch 2.1.0](#patch-210)**: Act I plays much closer to the live game: the gate attack, Cain's rescue, Adria's hut, hero and NPC lines, conversation menus and quest markers, plus monsters that no longer pile up.
 - **[Patch 2.0.0](#patch-200)**: internal code quality, modernized .NET stack, formal verification (`TlaCs`, TLC, `CsCheck`, live trace replay), concurrent isolated checks, and agent-ready workflows.
@@ -28,7 +28,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Unreleased
+# Patch 2.2.1
+
+*December 23, 2026*
+
+A fix for a quest that could not go on in Act IV, and more of Act I as on the live game.
 
 ### Act IV story
 
@@ -38,7 +42,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **The blacksmith's corner of New Tristram:** before Haedrig sets up shop, his anvil, cart, crates and covered wagon stand there packed, instead of leaving only their shadows, and even if your account already unlocked the Blacksmith. They open when he arrives (#305).
 - **Mayor Holus** can be talked to in *The Legacy of Cain* while his cart still blocks the road, and your first click plays the talk right away; click again for the menu (#306).
-- **Go to the Old Tristram Gate** now completes as on live: Leah says "Here, let me open the gate" as she sets off from beside you, and the objective is done when she has said it, even if you stay on the waypoint (#307).
+- **Go to the Old Tristram Gate** now completes as on live: Leah says "Here, let me open the gate" as she sets off from beside you, and the objective is done when she has said it, even if you stay on the waypoint. She talks about Adria once you are on the road behind it (#307).
 - **Adria's hut and cellar:** Leah stops to tidy her hair before she calls out the hidden cellar, and down there she steps to the ladder, turns to your hero and comes closer to answer (#307).
 
 ### Companions
@@ -53,6 +57,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Quest givers' story talks:** clicking someone whose story conversation your hero hasn't heard plays it at once instead of opening a menu (#306).
 - **Minimap quest markers:** the New Tristram waypoint pulses when the quest sends you to it, the Old Tristram Gate is ringed before it opens, and markers set by the story itself in Acts I, II and V and in Adventure Mode are no longer erased right away (#307).
 - **Waypoints are lit:** an open waypoint now glows, such as the ones in New Tristram and The Old Ruins (#307).
+- **Town Portal takes you back.** If the cast reached the server twice, the portal sent you straight back to town, or led to the town itself. It now always returns you to where you cast it.
 - **Fewer elite packs in the campaign.** A level area now holds at most three champion or rare packs, close to the live game; the biggest areas used to hold up to eleven (#222). Adventure Mode and rifts are unchanged.
 
 ---

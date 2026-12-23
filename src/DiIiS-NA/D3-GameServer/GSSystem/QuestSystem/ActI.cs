@@ -274,6 +274,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     BringLeahAlong();
+                    LeahTellsOfAdria();
                     if (_gateScene is not { Finished: false } &&
                         world.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).Any(d => d.Visible && !d.isOpened))
                         Open(world, ActorSno._trout_oldtristram_exit_gate);

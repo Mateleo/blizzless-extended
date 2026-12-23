@@ -28,9 +28,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		const float OutOfTheArrivalRoom = 160f;
 		const int DyingGuardLine = 157896;
 		const int GateLine = 166678;
+		const int OldTristramRoad = 101351;
 		const string CainFight = "cain-fight", CainWaitsForLeah = "cain-waits-for-leah";
 
-		SceneScript _gateScene, _daltynFight, _gardenScene;
+		SceneScript _gateScene, _adriaTalk, _daltynFight, _gardenScene;
 
 		bool IsRescuing(params int[] steps) => Game.CurrentQuest == RescueCain && steps.Contains(Game.CurrentStep);
 
@@ -150,10 +151,21 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				{
 					gate.Open();
 					if (IsRescuing(28)) Game.QuestManager.Advance();
-				})
-				.Wait(1f)
-				.Then(() => Say(leah, 167034)));
+				}));
 		}
+
+		// "Adria was my mother...": retail plays it about a second after a hero walks through the gate onto the road (#307).
+		void LeahTellsOfAdria() => Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
+		{
+			if (!IsRescuing(49) || _adriaTalk is { Finished: false }) return;
+			var town = Game.GetWorld(WorldSno.trout_town);
+			Minion leah = null;
+			_adriaTalk = Game.Play(new SceneScript(town, () => IsRescuing(49))
+				.WaitUntil(() => town.Players.Values.Any(p => town.LevelAreaAt(p.Position) == OldTristramRoad))
+				.Wait(1f)
+				.WaitUntil(() => (leah = Follower(ActorSno._leah))?.World == town && town.Players.Values.Any(leah.IsRevealedToPlayer))
+				.Then(() => Say(leah, 167034)));
+		});
 
 		#endregion
 

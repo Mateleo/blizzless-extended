@@ -36,9 +36,10 @@ internal static class ActOneAngel
             $"Queen Asylla visible in trdun_jail_level01 (found={queen != null}, visible={queen?.Visible})");
         if (queen == null) return false;
 
-        bot.MoveTo(new Vector3D(queen.Position.X + 3f, queen.Position.Y, queen.Position.Z));
-        ok &= Scenarios.Expect(s.WaitUntil(() => queen.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(5)),
-            "Queen Asylla revealed");
+        // The jail is laid out at random and the server refuses a client step of over 300 units.
+        MoveNear(s, bot, queen);
+        var revealed = s.WaitUntil(() => queen.TryGetDynamicID(bot.Player, out _), TimeSpan.FromSeconds(5));
+        ok &= Scenarios.Expect(revealed, "Queen Asylla revealed");
         if (!ok) return false;
 
         var beforeTalk = bot.Client.MarkInbox();
