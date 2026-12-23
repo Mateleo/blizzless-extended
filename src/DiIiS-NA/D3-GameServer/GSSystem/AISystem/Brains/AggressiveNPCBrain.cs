@@ -7,6 +7,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.Extensions;
@@ -40,6 +41,48 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		private float? _postFacing;
 		private bool _atPost;
 
+		// A ranged ally doesn't let monsters close in: it steps back, shoots, and only then steps again. Zero stands and
+		// fights.
+		public float KeepDistance { get; set; }
+		private const float Leash = 20f;
+		private bool _mustShoot;
+
+		// Where to step when a threat is closer than keep: away from all of them, on open floor, no farther than the leash
+		// from the post. Null when nothing is that close or nowhere is clearly better.
+		public static Vector3D PickRetreat(Vector3D here, Vector3D post, IReadOnlyCollection<Vector3D> threats, float keep,
+			Func<Vector3D, bool> walkable)
+		{
+			float Gap(Vector3D at) => threats.Select(threat => PowerSystem.PowerMath.Distance2D(threat, at)).Append(float.MaxValue).Min();
+			var current = Gap(here);
+			if (current >= keep) return null;
+
+			return (from radius in new[] { 6f, 10f, 14f }
+					from turn in Enumerable.Range(0, 16)
+					let angle = turn * MathF.PI / 8f
+					let spot = new Vector3D(here.X + MathF.Cos(angle) * radius, here.Y + MathF.Sin(angle) * radius, here.Z)
+					// Room beyond one and a half times the distance kept is worth no more; a spot near the post is.
+					let gap = MathF.Min(Gap(spot), keep * 1.5f)
+					where gap >= current + 3f && PowerSystem.PowerMath.Distance2D(spot, post) <= Leash && walkable(spot) &&
+						Gap(new Vector3D((here.X + spot.X) / 2f, (here.Y + spot.Y) / 2f, here.Z)) >= current - 1f
+					orderby gap descending, PowerSystem.PowerMath.Distance2D(spot, post)
+					select spot).FirstOrDefault();
+		}
+
+		private bool StepBack()
+		{
+			if (KeepDistance <= 0f || Body.WalkSpeed <= 0f || Body.Hidden || _mustShoot) return false;
+			var threats = Body.GetObjectsInRange<Monster>(40f)
+				.Where(m => m.Visible && !m.Dead && !m.Hidden && !m.Attributes[GameAttributes.Untargetable])
+				.Select(m => m.Position).ToList();
+			var spot = PickRetreat(Body.Position, Body.CheckPointPosition, threats, KeepDistance,
+				to => MovementHelpers.IsWalkableLine(Body.World, Body.Position, to));
+			if (spot == null) return false;
+			_mustShoot = true;
+			_atPost = false;
+			CurrentAction = new WalkAction(Body, MovementHelpers.OnGround(Body.World, spot));
+			return true;
+		}
+
 		// Where the NPC goes back to, and which way it looks there, once nothing is left to fight.
 		public void TakePost(Vector3D position, Vector3D lookAt)
 		{
@@ -68,7 +111,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				return;
 			}
 
-			if (CurrentAction == null)
+			if (CurrentAction == null && !StepBack())
 			{
 				if (_powerDelay == null)
 					_powerDelay = new SecondsTickTimer(Body.World.Game, 1f);
@@ -91,6 +134,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 								{
 									_powerDelay = null;
 									_atPost = false;
+									_mustShoot = false;
 									Body.TranslateFacing(_target.Position, false);
 
 									CurrentAction = new PowerAction(Body, powerToUse, _target);
@@ -109,10 +153,15 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					}
 					else if (Body.WalkSpeed > 0 && MovementHelpers.GetDistance(Body.Position, Body.CheckPointPosition) > 1f)
 					{
-						CurrentAction = new MoveToPointAction(Body, Body.CheckPointPosition);
+						_mustShoot = false;
+						// Having stepped back, it may have furniture between it and its post.
+						CurrentAction = KeepDistance > 0f
+							? new WalkAction(Body, MovementHelpers.WalkablePath(Body.World, Body.Position, Body.CheckPointPosition)[0])
+							: new MoveToPointAction(Body, Body.CheckPointPosition);
 					}
 					else if (!_atPost)
 					{
+						_mustShoot = false;
 						_atPost = true;
 						Body.TranslateFacing(_postFacing.Value);
 					}

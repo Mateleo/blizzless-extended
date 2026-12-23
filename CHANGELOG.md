@@ -42,6 +42,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### Companions
 
 - **Leah's bow is no longer invisible.** She carries it on her back and draws it to shoot, on the road to Adria's hut and wherever else she is armed in Acts I, II and III. She used to have it only in the Slaughtered Calf Inn (#307).
+- **Leah gives ground.** In the Slaughtered Calf Inn and wherever else she fights on her own, she steps back from monsters that close in, keeps shooting, and returns to her place afterwards. Monsters chasing you no longer stop inside her or another friendly fighter (#331).
 
 ### Gameplay and UI
 
