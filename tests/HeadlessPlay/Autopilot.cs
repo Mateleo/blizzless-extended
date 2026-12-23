@@ -537,7 +537,9 @@ internal static class Autopilot
                         .Any(sc => sc.Specification != null && !exploredScenes.Contains(sc.GlobalID)))
                     return Search(bot, $"no NPC offers conversation {conversation}");
                 var speakers = Speakers(conversation);
-                npc = FindActors(bot, a => speakers.Contains((int)a.SNO) && !a.Dead && !usedTargets.Contains(a.GlobalID)).FirstOrDefault();
+                // An escort speaks from the story's script (Leah at the Old Tristram Gate): the quest marker leads there.
+                npc = FindActors(bot, a => speakers.Contains((int)a.SNO) && a is not Minion { QuestFollower: true } && !a.Dead &&
+                    !usedTargets.Contains(a.GlobalID)).FirstOrDefault();
             }
             if (npc == null)
             {
