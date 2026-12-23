@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.MessageSystem;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
@@ -30,16 +31,46 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		}
 	}
 
-	// Corpse-wagon guard sits 18.5u from the town gate checkpoint; retail plays 136945 right on crossing the checkpoint
-	// (via the paired invisible marker 136964 at 14.9u).
-	[HandledSNO(ActorSno._tristramfloatguard_corpsewagon)]
-	public sealed class CorpseWagonGuard : InteractiveNPC
+	// "Burn those corpses" (136945) names 5997 and the invisible militiaman at the gate checkpoint as its speakers, not
+	// the guard at the corpse wagon: retail is silent beside the wagon and says it as the hero crosses the checkpoint (#338).
+	[HandledSNO(ActorSno._tristramfloatguardinvis)]
+	public sealed class CheckpointGuard : InteractiveNPC
 	{
-		protected override float DefaultBarkDistance => 22f;
+		private static readonly ConversationList CorpseList = new()
+		{
+			ConversationListEntries = new List<ConversationListEntry>
+			{
+				new(ConversationTypes.AmbientFloat, 0, 87700, 136945, 46, 0),
+			},
+		};
 
-		public CorpseWagonGuard(World world, ActorSno sno, TagMap tags)
+		public CheckpointGuard(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
+			Attributes[GameAttributes.MinimapActive] = false;
+		}
+
+		protected override void ReadTags()
+		{
+			base.ReadTags();
+			ConversationList ??= CorpseList;
+		}
+	}
+
+	// The villager by the well has no ConversationList tag in town (QuestRange 222439 "RumfordVillagers"); his list is
+	// the one his marker by the inn names.
+	[HandledSNO(ActorSno._omninpc_tristram_male_a_nolook)]
+	public sealed class RumfordVillager : InteractiveNPC
+	{
+		private const int RumfordVillagers = 222439, VillagerList = 79540;
+
+		protected override int UntaggedConversationList =>
+			Tags.ContainsKey(MarkerKeys.QuestRange) && Tags[MarkerKeys.QuestRange].Id == RumfordVillagers ? VillagerList : -1;
+
+		public RumfordVillager(World world, ActorSno sno, TagMap tags)
+			: base(world, sno, tags)
+		{
+			if (ConversationList == null) Attributes[GameAttributes.MinimapActive] = false;
 		}
 	}
 }

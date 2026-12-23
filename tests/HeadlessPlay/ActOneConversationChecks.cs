@@ -26,7 +26,60 @@ internal static class ActOneConversationChecks
     const int BurningBodiesTopic = 17693, LeahAndCainTopic = 86674, CorpsewagonBark = 136945, PanickedGuardBark = 108687;
     const int MalachiLastRites = 108743, MalachiProphecy1 = 137270;
 
-    public static bool Run(Options o) => Town(o) & TownState(o) & Mayor(o) & Rumford(o) & Adventure(o);
+    public static bool Run(Options o) => Town(o) & TownState(o) & TownBarks(o) & Mayor(o) & Rumford(o) & Adventure(o);
+
+    // #338: who calls out what in New Tristram when a quest begins, as retail does (t1bsmg; the gate checkpoint: 0rcekk).
+    static bool TownBarks(Options o)
+    {
+        const int merchantSno = 178396, checkpointSno = 136964, villagerByWellSno = 151756, rumfordVillagers = 222439;
+        const int newStuff = 211399, prophecy2 = 141266;
+        var expected = new (int Quest, int Mayor, int Marko, int Well, int Merchant, int Malachi, int Checkpoint)[]
+        {
+            (87700, MayorBark, PanickedGuardBark, GuardBark, 0, MalachiLastRites, CorpsewagonBark),
+            (72095, MayorBark, PanickedGuardBark, 0, newStuff, MalachiProphecy1, CorpsewagonBark),
+            (72221, 0, 0, 0, newStuff, prophecy2, 0),
+        };
+        var ok = true;
+        foreach (var row in expected)
+        {
+            using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"atb{Guid.NewGuid():N}"), act: 0, quest: row.Quest, step: row.Quest == 87700 ? 50 : -1, level: 1);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            var bot = s.Bot0;
+            var world = bot.Player.World;
+            var mark = bot.Client.MarkInbox();
+
+            Actor Present(int sno, Func<Actor, bool> which = null) => world.GetActorsBySNO((ActorSno)sno)
+                .FirstOrDefault(a => a.Visible && !a.Hidden && (which == null || which(a)));
+
+            void Hears(string who, Actor npc, int want)
+            {
+                if (npc == null)
+                {
+                    // Retail has no one there to say it.
+                    ok &= Scenarios.Expect(want == 0, $"{row.Quest}: {who} is in town");
+                    return;
+                }
+                WalkUp(s, bot, npc);
+                Thread.Sleep(1500);
+                var heard = npc.TryGetDynamicID(bot.Player, out var id)
+                    ? bot.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>().Where(l => l.ActorID == id)
+                        .Select(l => l.PlayLineParams.SNOConversation).Distinct().ToArray()
+                    : Array.Empty<int>();
+                ok &= Scenarios.Expect(want == 0 ? heard.Length == 0 : heard.SequenceEqual(new[] { want }),
+                    $"{row.Quest}: {who} says {(want == 0 ? "nothing" : $"{want}")} ({string.Join(", ", heard)})");
+            }
+
+            Hears("the villager by the mayor", FindNpc(bot, Villager, OutdoorList), row.Mayor);
+            Hears("the guard by Haedrig's spot", Present(HaedrigGuardSno), row.Marko);
+            Hears("the villager by the well", Present(villagerByWellSno, a => a.Tags.ContainsKey(MarkerKeys.QuestRange) &&
+                a.Tags[MarkerKeys.QuestRange].Id == rumfordVillagers), row.Well);
+            Hears("the merchant", Present(merchantSno), row.Merchant);
+            Hears("Brother Malachi", FindNpc(bot, MalachiSno, MalachiList), row.Malachi);
+            Hears("the guard by the corpse wagon", Present(CorpseCartGuardSno), 0);
+            Hears("the guard at the gate checkpoint", Present(checkpointSno), row.Checkpoint);
+        }
+        return ok;
+    }
 
     // #306: Mayor Holus can be talked to for as long as his cart blocks the road; the first click plays the talk and only
     // the next one opens the menu, with the row used.
@@ -155,16 +208,11 @@ internal static class ActOneConversationChecks
         var bot = s.Bot0;
         var npc = FindNpc(bot, CorpseCartGuardSno, CorpseCartList);
         if (!Scenarios.Expect(npc != null, $"the corpse-cart guard ({CorpseCartGuardSno}, list {CorpseCartList})")) return false;
-        var ok = Scenarios.Expect(Has(npc, BurningBodiesTopic) && Has(npc, CorpsewagonBark) && !Has(npc, LeahAndCainTopic),
-            "corpse-cart guard offers 17693 and barks 136945, without 86674 at step 42");
+        var ok = Scenarios.Expect(Has(npc, BurningBodiesTopic) && !Has(npc, CorpsewagonBark) && !Has(npc, LeahAndCainTopic),
+            "corpse-cart guard offers 17693, without 86674 at step 42");
 
-        bot.Player.Teleport(Beside(npc, 60f));
-        var mark = bot.Client.MarkInbox();
-        WalkUp(s, bot, npc);
-        var line = LineAfter(s, bot, mark, CorpsewagonBark);
-        ok &= Scenarios.Expect(line != null && line.ActorID == npc.DynamicID(bot.Player),
-            $"corpse-cart guard speaks 136945 on approach (actor {line?.ActorID}, want {npc.DynamicID(bot.Player)})");
-
+        bot.Player.Teleport(Beside(npc, 6f));
+        s.WaitUntil(() => npc.TryGetDynamicID(bot.Player, out _), Wait);
         var (menu, _) = Click(s, bot, npc);
         return ok & Scenarios.Expect(menu is { Type: NPCInteractOptionsType.Normal, tNPCInteraction.Length: 1 } &&
                 menu.tNPCInteraction[0] is { Type: NPCInteractionType.Conversation, ConversationSNO: BurningBodiesTopic },
@@ -347,8 +395,8 @@ internal static class ActOneConversationChecks
         ok &= Scenarios.Expect(cartGuard != null && Has(cartGuard, BurningBodiesTopic) && Has(cartGuard, LeahAndCainTopic),
             "corpse-cart guard unlocks 86674 alongside 17693 by step 50");
         var malachi = FindNpc(s.Bot0, MalachiSno, MalachiList);
-        ok &= Scenarios.Expect(malachi != null && Has(malachi, MalachiProphecy1),
-            "Malachi unlocks 137270 by step 50");
+        ok &= Scenarios.Expect(malachi != null && !Has(malachi, MalachiProphecy1),
+            "Malachi does not have 137270 yet at step 50");
         var failure = ActOneFallen.Talk(s, ActorSno._captainrumfoord, 198503, 60);
         ok &= Scenarios.Expect(failure == null, $"clicking him starts it and the quest goes on{(failure == null ? "" : $": {failure}")}");
         ok &= Scenarios.Expect(s.WaitUntil(() => Icon(rumford, s.Bot0) != 2, Wait), $"his quest icon goes away ({Icon(rumford, s.Bot0)})");
