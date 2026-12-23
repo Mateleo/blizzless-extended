@@ -111,6 +111,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `act1handoff` | 2 | The end of Rescue Cain in a party: both heroes are handed the next quest (A Shattered Crown) exactly once |
 | `oldruins` | 1 | The Fallen Star's hunt: Wretched Mothers never crowd a scene and stop being quest targets after three kills, a resumed game marks the Wretched Queen, and the hero remarks on Old Tristram |
 | `rumford` | 1 | A game loaded at The Legacy of Cain: Captain Rumford stays at his place in town and offers only his two gossip topics (#299) |
+| `townportal` | 1 | Town Portal cast twice in a row: the return portal still leads to the spot it was cast from, in the campaign's shared world and from an adventure zone, and the hero stays there |
 | `legacyofcain` | 1 | The Legacy of Cain: Leah joins where she stands and goes around walls; the New Tristram waypoint is lit and marked, the closed gate and the Cathedral entrance are marked, and Leah answers at the cellar ladder (#307, #275) |
 | `advwaypoints` | 1 | Every Adventure Mode map waypoint of the five acts (TeleportToWaypoint, 477) lands in its world |
 | `portaldest` | 1 | The Old Ruins portal lands in the Stranger's room of ten generated Cathedrals; the Blood Marsh catacomb entrances each have a portal back that lands in the marsh |
