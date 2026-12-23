@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.2.3](#patch-223)**: Leah carries her bow.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
 - **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
 - **[Patch 2.2.0](#patch-220)**: Act I fixes from full playthroughs beside retail footage: quest steps and counters in Wortham, the Cathedral and the Cursed Hold, the hunt around Old Tristram, new skills placed on your bar, and Ray of Frost's beam.
@@ -26,6 +27,16 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.2.3
+
+*Not released yet*
+
+### Companions
+
+- **Leah's bow is no longer invisible.** She carries it on her back and draws it to shoot, on the road to Adria's hut and wherever else she is armed in Acts I, II and III. She used to have it only in the Slaughtered Calf Inn (#307).
 
 ---
 

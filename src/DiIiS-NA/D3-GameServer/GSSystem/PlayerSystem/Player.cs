@@ -3481,7 +3481,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void AddTimedAction(float seconds, Action<int> onTimeout)
     {
-        TimedActions.Add(TickTimer.WaitSeconds(World.Game, seconds, onTimeout));
+        lock (TimedActions)
+            TimedActions.Add(TickTimer.WaitSeconds(World.Game, seconds, onTimeout));
     }
 
     public void MarkActive()
@@ -3589,14 +3590,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Attributes[GameAttributes.Skill_Charges, 97435] = 0;
 
         Attributes.BroadcastChangedIfRevealed();
+        TickTimer[] due;
         lock (TimedActions)
         {
-            foreach (var timed_action in TimedActions)
-                timed_action.Update(tickCounter);
+            due = TimedActions.Where(t => t.TimedOut).ToArray();
+            TimedActions.RemoveAll(due.Contains);
         }
-
-        foreach (var timed_out in TimedActions.Where(t => t.TimedOut).ToList())
-            TimedActions.Remove(timed_out);
+        foreach (var timed_action in due)
+            timed_action.Update(tickCounter);
 
         ExpBonusData.Check(0);
         ExpBonusData.Check(1);
