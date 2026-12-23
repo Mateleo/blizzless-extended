@@ -1,3 +1,4 @@
+using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
@@ -820,6 +821,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					msg.Flags = this == player ? 0x09 : 0x01;
 				}
 
+				// The client gives an actor something to carry items with only for this bit (FUN_140769930); without it, it
+				// drops every VisualInventoryMessage. A Minion is sent without, so Leah lost her bow by following (#307).
+				if (CarriesBow) msg.Flags |= 0x1;
+
 				player.InGameClient.SendMessage(msg);
 
 				if (this is not Projectile && this is not Item)
@@ -897,77 +902,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					case WorldSno.trout_tristram_inn when SNO == ActorSno._omninpc_tristram_male_a:
 						PlayActionAnimation(AnimationSno.omninpc_male_hth_injured);
 						break;
-					default:
-					{
-						if (SNO == ActorSno._leah)
-							player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Inventory.VisualInventoryMessage()
-							{
-								ActorID = DynamicID(player),
-								EquipmentList = new VisualEquipment()
-								{
-									Equipment = new VisualItem[]
-									{
-										new()
-										{
-											GbId = -1,
-											DyeType = 0,
-											ItemEffectType = 0,
-											EffectLevel = -1,
-										},
-										new()
-										{
-											GbId = -1,
-											DyeType = 0,
-											ItemEffectType = 0,
-											EffectLevel = -1,
-										},
-										new()
-										{
-											GbId = -1,
-											DyeType = 0,
-											ItemEffectType = 0,
-											EffectLevel = -1,
-										},
-										new()
-										{
-											GbId = -1,
-											DyeType = 0,
-											ItemEffectType = 0,
-											EffectLevel = -1,
-										},
-										new()
-										{
-											GbId = unchecked((int)-2091504072),
-											DyeType = 0,
-											ItemEffectType = 0,
-											EffectLevel = -1,
-										},
-										new()
-										{
-											GbId = -1,
-											DyeType = 0,
-											ItemEffectType = 0,
-											EffectLevel = -1,
-										},
-										new()
-										{
-											GbId = -1,
-											DyeType = 0,
-											ItemEffectType = 0,
-											EffectLevel = -1,
-										},
-										new()
-										{
-											GbId = -1,
-											DyeType = 0,
-											ItemEffectType = 0,
-											EffectLevel = -1,
-										},
-									}
-								}
-							});
-						break;
-					}
+				}
+
+				if (CarriesBow)
+				{
+					// The 2.8.0 client creates an actor some frames after this and then takes its items off (FUN_1404a6b60),
+					// so the bow is named again once she stands there; naming a drawn item twice changes nothing.
+					SendBow(player, objId);
+					foreach (var delay in new[] { 0.25f, 1f, 3f })
+						player.AddTimedAction(delay, _ => SendBow(player, objId));
 				}
 
 				#endregion
@@ -981,6 +924,26 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				return true;
 			}
+		}
+
+		private bool CarriesBow => SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leahrefugeecamp
+			or ActorSno._leahsewer or ActorSno._leah_in_caldeum_uprising or ActorSno._leah_event47;
+
+		private void SendBow(Player player, uint objId)
+		{
+			if (!player.RevealedObjects.TryGetValue(GlobalID, out var known) || known != objId) return;
+			player.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Inventory.VisualInventoryMessage
+			{
+				ActorID = objId,
+				EquipmentList = new VisualEquipment
+				{
+					Equipment = Enumerable.Range(0, 8).Select(slot => new VisualItem
+					{
+						GbId = slot == 4 ? StringHashHelper.HashItemName("Bow_001") : -1,
+						EffectLevel = -1
+					}).ToArray()
+				}
+			});
 		}
 
 		protected override bool OnUnreveal(Player player)
