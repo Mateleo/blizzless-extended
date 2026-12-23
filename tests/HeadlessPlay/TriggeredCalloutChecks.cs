@@ -8,6 +8,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 
@@ -24,7 +25,7 @@ internal static class TriggeredCalloutChecks
     private const int EliteSighted = 355439;
     private const int InactiveQuestRange = 192863;
 
-    public static bool Run(Options o) => ArrivalBark(o) & TriggerVolumes(o) & EliteCallout(o) & AdventureStoryModeOnly(o);
+    public static bool Run(Options o) => ArrivalBark(o) & ArrivalFall(o) & TriggerVolumes(o) & EliteCallout(o) & AdventureStoryModeOnly(o);
 
     static bool ArrivalBark(Options o)
     {
@@ -54,6 +55,29 @@ internal static class TriggeredCalloutChecks
         Thread.Sleep(2000);
         ok &= Scenarios.Expect(!Lines(bot, mark, ArrivalCallout).Any(),
             $"arrival bark {ArrivalCallout} does not replay for the same hero");
+        return ok;
+    }
+
+    // The jump down into Cathedral Level 1: unseen while loading, then an animation with the data's length. Sent without
+    // one, the client never gives the hero back to the player (#329).
+    static bool ArrivalFall(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"fall{Guid.NewGuid():N}"), act: 0, quest: 72095, step: 47, level: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var level = player.World.Game.GetWorld(WorldSno.a1trdun_level01);
+        var start = level.StartingPoints.First(point => point.ArrivalAnimationTag > 0);
+
+        var mark = bot.Client.MarkInbox();
+        player.ChangeWorld(level, start.Position);
+        var ok = Scenarios.Expect(player.Attributes[GameAttributes.Hidden], "the arriving hero is hidden while it loads");
+        bot.CompleteLoad();
+        PlayAnimationMessage Fall() => bot.Client.MessagesAfter(mark).OfType<PlayAnimationMessage>()
+            .FirstOrDefault(m => m.ActorID == player.DynamicID(player));
+        ok &= Scenarios.Expect(s.WaitUntil(() => Fall() != null, TimeSpan.FromSeconds(5)), "the hero jumps down into the level");
+        ok &= Scenarios.Expect(Fall()?.tAnim[0].Duration is >= 158 and <= 160, $"the jump has its length ({Fall()?.tAnim[0].Duration} ticks)");
+        ok &= Scenarios.Expect(!player.Attributes[GameAttributes.Hidden], "the hero is shown once the jump starts");
         return ok;
     }
 
