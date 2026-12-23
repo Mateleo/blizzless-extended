@@ -56,6 +56,7 @@ public static class Scenarios
         ["act1cain"] = ActOneCainParty.Run,
         ["act1handoff"] = ActOneCainParty.Handoff,
         ["act1conv"] = ActOneConversationChecks.Run,
+        ["healers"] = HealerChecks.Run,
         ["jointemplar"] = ActOneKing.JoinTemplarScenario,
         ["oldruins"] = ActOneRuins.Run,
         ["rumford"] = ActOneRuins.RumfordInTown,
