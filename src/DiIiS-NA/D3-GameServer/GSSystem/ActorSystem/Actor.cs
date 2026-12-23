@@ -821,6 +821,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					msg.Flags = this == player ? 0x09 : 0x01;
 				}
 
+				// The client gives an actor something to carry items with only for this bit (FUN_140769930); without it, it
+				// drops every VisualInventoryMessage. A Minion is sent without, so Leah lost her bow by following (#307).
+				if (CarriesBow) msg.Flags |= 0x1;
+
 				player.InGameClient.SendMessage(msg);
 
 				if (this is not Projectile && this is not Item)
@@ -900,8 +904,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						break;
 				}
 
-				if (SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leahrefugeecamp or ActorSno._leahsewer
-				    or ActorSno._leah_in_caldeum_uprising or ActorSno._leah_event47)
+				if (CarriesBow)
 				{
 					// The 2.8.0 client creates an actor some frames after this and then takes its items off (FUN_1404a6b60),
 					// so the bow is named again once she stands there; naming a drawn item twice changes nothing.
@@ -922,6 +925,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return true;
 			}
 		}
+
+		private bool CarriesBow => SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leahrefugeecamp
+			or ActorSno._leahsewer or ActorSno._leah_in_caldeum_uprising or ActorSno._leah_event47;
 
 		private void SendBow(Player player, uint objId)
 		{

@@ -10,6 +10,7 @@ using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 
 namespace HeadlessPlay;
@@ -86,6 +87,20 @@ internal static class FollowerChecks
             var bow = known && s.WaitUntil(Bow, TimeSpan.FromSeconds(armed ? 5 : 1));
             ok &= Scenarios.Expect(known && bow == armed, $"{sno} {(armed ? "carries her bow" : "has no bow")} (revealed {known}, bow {bow})");
             leah.Destroy();
+        }
+
+        // The client drops the bow of an actor it was not told can carry items (flag 1 of its ACDEnterKnownMessage).
+        foreach (var sno in new[] { ActorSno._leah, ActorSno._leah_adriacellar })
+        {
+            var mark = s.Bot0.Client.MarkInbox();
+            player.AddFollower(player.World.SpawnMonster(sno, player.Position));
+            var follower = player.World.Actors.Values.OfType<Minion>().First(minion => minion.SNO == sno);
+            s.WaitUntil(() => player.RevealedObjects.ContainsKey(follower.GlobalID), TimeSpan.FromSeconds(5));
+            var id = player.RevealedObjects.GetValueOrDefault(follower.GlobalID);
+            var flags = s.Bot0.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>()
+                .LastOrDefault(m => m.ActorID == id)?.Flags ?? 0;
+            ok &= Scenarios.Expect((flags & 1) != 0, $"{sno}, following, can carry her bow (flags {flags})");
+            player.DestroyFollower(sno);
         }
         return ok;
     }
