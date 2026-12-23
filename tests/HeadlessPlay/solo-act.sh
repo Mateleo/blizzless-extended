@@ -2,6 +2,7 @@
 # One act from its first quest to the next act's, by the autoplay bot with the playthrough detectors on.
 # Keep the console small. Detailed movement, server events and per-step timings go to disk.
 set -euo pipefail
+# SOLO_STALL: seconds without quest progress before the run gives up (default 240; long searches need more).
 # Without --publish it runs on its own disposable PostgreSQL 17 container (removed on exit), as tools/check.sh does.
 usage="usage: solo-act.sh ACT(1-5) NEW_DIRECTORY --game DIR [--publish DIR] [--db NAME] [--port PORT]"
 act=${1:?$usage}
@@ -45,7 +46,7 @@ fi
 echo "Solo act $act. Follow progress in $out/report.md"
 status=0
 "$dotnet" "$bin/HeadlessPlay.dll" --db "diiis_solo_$$" "$@" --act "$game_act" --autoplay-bots 1 \
-    --autoplay-fast --autoplay-until "$until" "${extra[@]}" --autoplay-stall 240 --autoplay-report "$out/report.md" \
+    --autoplay-fast --autoplay-until "$until" "${extra[@]}" --autoplay-stall "${SOLO_STALL:-240}" --autoplay-report "$out/report.md" \
     --campaign-trace "$out/trace.jsonl" --log "$out/server.log" autoplay >"$out/run.log" 2>&1 || status=$?
 if [[ ! -s "$out/report.md" ]]; then tail -10 "$out/run.log"; exit 1; fi
 awk '/^OK / {split($2,a,"/"); steps++; if (++seen[a[1]]==1) quests++}
