@@ -28,7 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		const float OutOfTheArrivalRoom = 160f;
 		const int DyingGuardLine = 157896;
 		const int GateLine = 166678;
-		const int OldTristramRoad = 91324;
+		const int OldTristramRoad = 101351;
 		const string CainFight = "cain-fight", CainWaitsForLeah = "cain-waits-for-leah";
 
 		SceneScript _gateScene, _adriaTalk, _daltynFight, _gardenScene;
@@ -161,7 +161,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var town = Game.GetWorld(WorldSno.trout_town);
 			Minion leah = null;
 			_adriaTalk = Game.Play(new SceneScript(town, () => IsRescuing(49))
-				.WaitUntil(() => town.Players.Values.Any(p => p.CurrentScene?.Specification?.SNOLevelAreas?.Contains(OldTristramRoad) == true))
+				.WaitUntil(() => town.Players.Values.Any(p => town.LevelAreaAt(p.Position) == OldTristramRoad))
 				.Wait(1f)
 				.WaitUntil(() => (leah = Follower(ActorSno._leah))?.World == town && town.Players.Values.Any(leah.IsRevealedToPlayer))
 				.Then(() => Say(leah, 167034)));

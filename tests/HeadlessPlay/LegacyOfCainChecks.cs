@@ -121,6 +121,9 @@ internal static class LegacyOfCainChecks
         ok &= Marked(s, gate, "the closed Old Tristram Gate");
         ok &= Scenarios.Expect(Markers(s.Bot0, town.GlobalID).Any(m => m.snoKnownActorOverride == (int)ActorSno._trout_oldtristram_exit_gate),
             "its marker carries the gate's name");
+        const int oldRuins = 91133, road = 101351;
+        ok &= Scenarios.Expect(town.LevelAreaAt(new Vector3D(1990f, 2770f, 40f)) == oldRuins && town.LevelAreaAt(new Vector3D(1898f, 2788f, 29f)) == road,
+            "The Old Ruins end at the gate and the Old Tristram Road begins, as the client names them");
         return ok;
     }
 

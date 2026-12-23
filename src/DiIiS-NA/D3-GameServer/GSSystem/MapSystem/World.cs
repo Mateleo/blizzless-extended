@@ -1216,6 +1216,19 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return square is { } s && (s.Flags & flags) == flags;
 		}
 
+		/// <summary>
+		/// The level area the client names at this spot, or -1. A scene can hold up to four; two bits of the nav cell say which.
+		/// </summary>
+		public int LevelAreaAt(Vector3D location)
+		{
+			var square = NavSquareAt(location, out var scene);
+			if (scene?.Specification?.SNOLevelAreas is not { } areas) return -1;
+			var flags = square?.Flags ?? 0;
+			var index = (flags.HasFlag(DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.LevelAreaBit0) ? 1 : 0) +
+				(flags.HasFlag(DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.LevelAreaBit1) ? 2 : 0);
+			return areas[index] != -1 ? areas[index] : areas[0];
+		}
+
 		/// <summary>Whether a projectile can fly over this spot.</summary>
 		public bool LetsProjectilesPass(Vector3D location) =>
 			CheckLocationForFlag(location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) ||
