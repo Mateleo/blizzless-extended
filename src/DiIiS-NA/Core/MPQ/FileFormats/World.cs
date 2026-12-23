@@ -40,18 +40,40 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         // An early weather of Act II (a2dun_Cald_Weather). Scenes that still have it are lit by the world's environment on live.
         private const int OutdatedWeather = 87426;
 
-        // trOUT_Town and caOUT_Town hold several areas, each lit by its scenes' own weather. In a world with one, the scenes
-        // often keep an older weather than the environment's, which is the one live shows.
+        // trOUT_Town and caOUT_Town hold several areas, each with its scenes' own weather, music and ambient sound. In a world
+        // with one, the scenes often keep an older value than the environment's, which is the one live uses.
         // Read once: the scenes' specifications are overwritten when they are sent.
-        private readonly Lazy<HashSet<int>> _areaWeathers;
-        public bool IsAreaWeather(int weather) => _areaWeathers.Value.Contains(weather);
+        private readonly Lazy<(AreaValues Weather, AreaValues Music, AreaValues Ambient)> _areas;
+        public AreaValues AreaWeather => _areas.Value.Weather;
+        public AreaValues AreaMusic => _areas.Value.Music;
+        public AreaValues AreaAmbient => _areas.Value.Ambient;
 
-        public World() => _areaWeathers = new(() =>
+        public World() => _areas = new(() =>
         {
-            if (DRLGParams is { Count: > 0 } || SceneParams?.SceneChunks is not { } chunks) return new();
-            var weathers = chunks.Select(chunk => chunk.SceneSpecification.SNOWeather).Where(weather => weather > 0 && weather != OutdatedWeather).ToHashSet();
-            return weathers.Count > 1 ? weathers : new();
+            var scenes = DRLGParams is { Count: > 0 } ? new() : SceneParams?.SceneChunks?.Select(chunk => chunk.SceneSpecification).ToList() ?? new();
+            return (new(scenes, scene => scene.SNOWeather == OutdatedWeather ? -1 : scene.SNOWeather), new(scenes, scene => scene.SNOMusic),
+                new(scenes, scene => scene.SNOAmbient));
         });
+
+        // One setting of the scenes of a world, when they have several values of it.
+        public class AreaValues
+        {
+            private readonly HashSet<int> _own = new();
+            private readonly Dictionary<int, int> _byArea = new();
+
+            internal AreaValues(List<SceneSpecification> scenes, Func<SceneSpecification, int> read)
+            {
+                var set = scenes.Where(scene => read(scene) > 0).ToList();
+                if (set.Select(read).Distinct().Count() < 2) return;
+                _own = set.Select(read).ToHashSet();
+                _byArea = set.Where(scene => scene.SNOLevelAreas[0] != -1).GroupBy(scene => scene.SNOLevelAreas[0])
+                    .ToDictionary(area => area.Key, area => area.GroupBy(read).MaxBy(value => value.Count()).Key);
+            }
+
+            // The scene's own value, else the one most scenes of its area have, else the world's.
+            public int Of(int value, int area, int world) => _own.Contains(value) ? value : _byArea.GetValueOrDefault(area, world);
+        }
+
         public World(IAssetFile file) : this()
         {
             var stream = file.Open();
