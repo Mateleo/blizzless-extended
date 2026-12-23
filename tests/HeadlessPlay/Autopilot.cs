@@ -538,6 +538,14 @@ internal static class Autopilot
                     return Search(bot, $"no NPC offers conversation {conversation}");
                 var speakers = Speakers(conversation);
                 npc = FindActors(bot, a => speakers.Contains((int)a.SNO) && !a.Dead && !usedTargets.Contains(a.GlobalID)).FirstOrDefault();
+                // An escort speaks from the story's script (Leah at the Old Tristram Gate): the quest marker leads there.
+                if (npc is Minion { QuestFollower: true })
+                {
+                    if (markers.TryGetValue(bot, out var marker) && marker.WorldId == bot.Player.World.GlobalID &&
+                        MovementHelpers.GetDistance(bot.Player.Position, marker.Position) > 8f)
+                        return GoTo(bot, bot.Player.World, marker.Position, 6f);
+                    npc = null;
+                }
             }
             if (npc == null)
             {
@@ -1507,8 +1515,9 @@ internal static class Autopilot
                                     bot.Client.Send(new BossEncounterAcceptMessage { Id = boss.Id == (int)Opcodes.BossStartEncounterMessage
                                         ? (int)Opcodes.BossStartAcceptMessage : (int)Opcodes.BossJoinAcceptMessage });
                                     break;
-                                case MapMarkerInfoMessage m when m.HashedName == questMarker && m.Active:
-                                    markers[bot] = new Marker(m.Place.WorldID, m.Place.Position, DateTime.UtcNow);
+                                case MapMarkerInfoMessage m when m.HashedName == questMarker:
+                                    if (m.Active) markers[bot] = new Marker(m.Place.WorldID, m.Place.Position, DateTime.UtcNow);
+                                    else markers.TryRemove(bot, out _);
                                     break;
                                 case DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Camera.CameraCriptedSequenceStartMessage cam:
                                     if (cam.Activate) cutscenes[bot] = DateTime.UtcNow; else cutscenes.TryRemove(bot, out _);

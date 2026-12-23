@@ -27,6 +27,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		const float SecondWaveRange = 35f;
 		const float OutOfTheArrivalRoom = 160f;
 		const int DyingGuardLine = 157896;
+		const int GateLine = 166678;
 		const string CainFight = "cain-fight", CainWaitsForLeah = "cain-waits-for-leah";
 
 		SceneScript _gateScene, _daltynFight, _gardenScene;
@@ -95,7 +96,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			var town = Game.GetWorld(WorldSno.trout_town);
 			var gate = town.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).FirstOrDefault(d => d.Visible);
-			if (!IsRescuing(28) || gate == null || gate.isOpened || _gateScene is { Finished: false }) return;
+			if (!IsRescuing(28) || _gateScene is { Finished: false }) return;
+			if (gate == null || gate.isOpened)
+			{
+				// Nobody has to open it, so nobody says the line that ends the step.
+				Game.Play(new SceneScript(town, () => IsRescuing(28)).Then(() => Game.QuestManager.Advance()));
+				return;
+			}
 
 			var first = town.Players.Values.OrderBy(p => MovementHelpers.GetDistance(p.Position, gate.Position)).First();
 			if (Follower(ActorSno._leah) is { } away && (away.World != town || MovementHelpers.GetDistance(away.Position, gate.Position) > 150f))
@@ -105,6 +112,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			Minion leah = null;
 			Vector3D besideTheGate = null;
 			var waitedAtTheGate = 0;
+			bool HeroWithin(float range) => town.Players.Values.Any(p => MovementHelpers.GetDistance(p.Position, gate.Position) <= range);
 			bool LeahCanWalkThere()
 			{
 				leah = Follower(ActorSno._leah);
@@ -116,7 +124,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (distance < 70f && MovementHelpers.IsWalkableLine(town, leah.Position, besideTheGate)) return true;
 				}
 
-				return Game.CurrentStep == 49 && ++waitedAtTheGate > 60;
+				return HeroWithin(15f) && ++waitedAtTheGate > 60;
 			}
 
 			_gateScene = Game.Play(new SceneScript(town, () => IsRescuing(28, 49), () =>
@@ -124,17 +132,25 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					if (gate.World != null && !gate.isOpened) gate.Open();
 					leah?.Brain?.Activate();
 				})
-				.WaitUntil(() => town.Players.Values.Any(p => MovementHelpers.GetDistance(p.Position, gate.Position) <= 30f), 4f)
+				.WaitUntil(() => HeroWithin(30f), 4f)
 				.WaitUntil(LeahCanWalkThere)
-				.Then(() => leah?.Brain?.DeActivate())
+				.Then(() =>
+				{
+					leah?.Brain?.DeActivate();
+					Say(leah, GateLine);
+				})
 				.Walk(() => leah, () => besideTheGate, () => leah != null ? Math.Min(leah.WalkSpeed, 0.35f) : 0.35f)
 				.Then(() =>
 				{
 					if (leah?.World == town) leah.TranslateFacing(gate.Position);
-					Say(leah, 166678);
 				})
-				.Wait(1.4f)
-				.Then(() => gate.Open())
+				// The end of her line completes the step. Without a hero to hear it, the open gate does.
+				.WaitUntil(() => !IsRescuing(28), 5f)
+				.Then(() =>
+				{
+					gate.Open();
+					if (IsRescuing(28)) Game.QuestManager.Advance();
+				})
 				.Wait(1f)
 				.Then(() => Say(leah, 167034)));
 		}

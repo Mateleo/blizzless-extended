@@ -95,7 +95,8 @@ internal static class ActOneStory
                 return $"{bot.Name} did not arrive at the Old Ruins waypoint (at {bot.Player.Position})";
         }
         if (!s.WaitUntil(() => gate.isOpened, TimeSpan.FromSeconds(12))) return "Nobody opened the gate for the party waiting at the waypoint";
-        if (s.Game.CurrentStep != 28) return $"The quest went on to step {s.Game.CurrentStep} although nobody is at the gate";
+        if (s.Bots.Any(b => Distance(b.Player.Position, gate.Position) < 30f)) return "A hero stands at the gate, which this check needs empty";
+        if (s.Game.CurrentStep != 49) return $"Leah's line did not complete the step for the party at the waypoint (step {s.Game.CurrentStep})";
         Thread.Sleep(200);
         return ForEachBot(s, bot => Appeared(bot, since, ActorSno._leah).All(a => Distance(a.Position, waypoint.Position) > 15f)
             ? "Leah did not appear beside the waypoint" : LeahOpenedTheGate(bot, since, gate));
@@ -119,10 +120,10 @@ internal static class ActOneStory
         if (walk.Move == null) return "Leah never walked up to the gate";
         if (!IsSmooth(walk.Move)) return $"Leah jumped to the gate (speed {walk.Move.MovementSpeed}, flags {walk.Move.MoveFlags:X})";
         if (Spoken(bot, since, GateLine, id) is not { } line) return "Leah did not say that she opens the gate";
-        if (line < walk.At) return "Leah spoke before she walked to the gate";
         if (!gate.TryGetDynamicID(bot.Player, out var gateId)) return "The gate is not revealed";
         if (Animated(bot, since, gateId, AnimationSno.trout_oldtristram_exit_gate_opening) is not { } opening) return "The gate did not swing open";
-        return opening > line ? null : "The gate opened before Leah was there to open it";
+        if (line > walk.At) return "Leah spoke only once she was at the gate, not as she set off";
+        return opening > walk.At ? null : "The gate opened before Leah was there to open it";
     }
 
     public static string LeahCameAlong(Session s)
