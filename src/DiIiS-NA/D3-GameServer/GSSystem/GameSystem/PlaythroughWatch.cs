@@ -188,7 +188,7 @@ public static class PlaythroughWatch
     static bool Shown(Actor a) => a.Visible && !a.Hidden && !a.Dead;
 
     // These classes are server logic the client is never told about.
-    static bool Unseen(Actor a) => a is Spawner or StartingPoint or Savepoint or Checkpoint or ServerProp { ServerOnly: true };
+    static bool Unseen(Actor a) => a is Spawner or StartingPoint or Savepoint or Checkpoint or ServerProp { ServerOnly: true } or ActorSystem.Environment { ClientBuilt: true };
 
     // Beyond the reveal radius the client is not expected to know an actor yet.
     static bool Known(Actor a, Player hero) => a.IsRevealedToPlayer(hero) ||

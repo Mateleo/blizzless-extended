@@ -120,7 +120,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return scene;
 		}
 
-		public Environment Environment => ((DiIiS_NA.Core.MPQ.FileFormats.World)MPQStorage.Data.Assets[SNOGroup.Worlds][WorldSNO.Id].Data).Environment;
+		public DiIiS_NA.Core.MPQ.FileFormats.World Asset => (DiIiS_NA.Core.MPQ.FileFormats.World)MPQStorage.Data.Assets[SNOGroup.Worlds][WorldSNO.Id].Data;
+		public Environment Environment => Asset.Environment;
 
 		private static uint _lastPvPObjectID = 10001;
 		private static readonly object _obj = new();
