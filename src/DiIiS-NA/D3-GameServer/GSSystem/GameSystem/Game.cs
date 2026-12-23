@@ -1357,6 +1357,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			foreach (var waypoint in Worlds.SelectMany(world => world.GetAllWaypoints()).Where(w => w.WaypointId == waypointId))
 				foreach (var player in waypoint.World.Players.Values.Where(waypoint.IsRevealedToPlayer))
 					player.InGameClient.SendMessage(waypoint.Activated(player, player, false));
+			// The client targets a waypoint only while its saved data holds that one and another to travel to (#332).
+			foreach (var player in Players.Values.Where(p => p.World != null))
+				player.UpdateHeroState();
 		}
 
 		public Actor GetHearthPortal()
