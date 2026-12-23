@@ -300,6 +300,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (!_inBarkRange.TryAdd(player.HeroKey, true)) return;
 			if (player.PlayerIndex is >= 0 and < PlayerSlots && Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex] == Icons.Quest) return;
 
+			if (player.Conversations.IsInDialog(this)) return;
+
 			var floats = AmbientFloats;
 			if (floats.Any(f => player.Conversations.IsOpen(f.ConversationSNO))) return;
 			foreach (var line in floats)
