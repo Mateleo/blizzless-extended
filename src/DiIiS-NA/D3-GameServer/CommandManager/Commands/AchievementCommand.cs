@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.GameServer.AchievementSystem;
@@ -7,7 +8,7 @@ using DiIiS_NA.LoginServer.Battle;
 namespace DiIiS_NA.GameServer.CommandManager;
 
 [CommandGroup("achievement",
-    "Unlocks an achievement, with the tiers before it: !achievement <name>, for example !achievement Instant Karma\nPart of a name lists the achievements that have it, with the number that unlocks each: !achievement <number>",
+    "Unlocks an achievement, with the tiers before it: !achievement <name>, for example !achievement Instant Karma\nPart of a name lists the achievements that have it, with the number that unlocks each: !achievement <number>\nEvery achievement at once, without the pop-ups: !achievement all",
     Account.UserLevels.GM, inGameOnly: true)]
 public class AchievementCommand : CommandGroup
 {
@@ -23,6 +24,14 @@ public class AchievementCommand : CommandGroup
         if (player.PlaysChallengeHero)
             return "A Challenge Rift hero can't earn achievements.";
 
+        var season = player.Toon.IsSeasoned ? player.Toon.SeasonCreated : 0;
+        if (wanted.Equals("all", StringComparison.OrdinalIgnoreCase))
+        {
+            var (count, platinum) = player.GrantAchievementsQuietly(AchievementManager.GetAllAchievements
+                .Where(a => AchievementManager.EarnedInSeason(a, 0) || AchievementManager.EarnedInSeason(a, season)).Select(a => a.Id));
+            return count == 0 ? "Every achievement is already unlocked." : $"Unlocked {count} achievements, worth {platinum} platinum.";
+        }
+
         if (ulong.TryParse(wanted, out var id) && AchievementNames.Find(id) is { } numbered)
             return Unlock(numbered);
 
@@ -30,7 +39,6 @@ public class AchievementCommand : CommandGroup
         if (named.Count > 1)
         {
             // Seasons repeat many regular titles, Instant Karma among them.
-            var season = player.Toon.IsSeasoned ? player.Toon.SeasonCreated : 0;
             var current = named.Where(a => a.EarnedInSeason(season)).ToList();
             if (current.Count > 0) named = current;
         }

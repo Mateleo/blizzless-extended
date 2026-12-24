@@ -68,6 +68,23 @@ internal static class AchievementCommandChecks
         account.AchievementCriteria = null;
         ok &= Scenarios.Expect(BountyTiers.Append(InstantKarma).Append(MadKingsEnd[1]).All(id => Earned(account, id)) && !Earned(account, SeasonalInstantKarma),
             "the unlocked achievements are still there after reloading from the database");
+
+        // Everything regular play can earn, 939 in the 2.8.0 file, less the five unlocked above; nothing seasonal.
+        var platinumBefore = account.Platinum;
+        var told = Awarded().Count;
+        var sent = HostSetup.Backend.Received.Count;
+        reply = Say("all");
+        var bulk = $"grachis|{account.PersistentID}/";
+        var all = HostSetup.Backend.Received.Skip(sent).Where(m => m.StartsWith(bulk)).SelectMany(m => m[bulk.Length..].Split(',')).Select(ulong.Parse).ToList();
+        ok &= Scenarios.Expect(all.Count == 934 && all.Distinct().Count() == 934 && !all.Contains(InstantKarma) && !all.Contains(SeasonalInstantKarma), $"all: {reply}");
+        ok &= Scenarios.Expect(account.Platinum > platinumBefore && reply.Contains($" {account.Platinum - platinumBefore} platinum"),
+            $"all pays the platinum it reports ({platinumBefore} -> {account.Platinum})");
+        AchievementManager.GrantAchievements(bot.Bnet, all);
+        ok &= Scenarios.Expect(s.WaitUntil(() => Awarded().Count == told + 934, TimeSpan.FromSeconds(20)), $"the client is told of all of them ({Awarded().Count - told})");
+        ok &= Scenarios.Expect(Say("all").Contains("already unlocked"), "a second time there is nothing left");
+        account.Achievements = null;
+        ok &= Scenarios.Expect(account.Achievements.Count(a => a.Completion != -1) == 939 && account.Achievements.Select(a => a.AchievementId).Distinct().Count() == account.Achievements.Count,
+            $"all are there once after reloading from the database ({account.Achievements.Count(a => a.Completion != -1)})");
         return ok;
     }
 

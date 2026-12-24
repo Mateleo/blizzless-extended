@@ -41,6 +41,7 @@ A small release: unlock any achievement with a command, and see the ones you ear
 
 - New: `!achievement <name>` unlocks an achievement at once, for example `!achievement Instant Karma` (#354). The game shows it as earned, pays its platinum, and also unlocks the easier tiers that lead up to it. Type the name as your Achievements panel shows it; capitals and punctuation don't matter.
 - Only know part of the name? `!achievement karma` lists the achievements that contain it, each with a number that unlocks it: `!achievement <number>`.
+- `!achievement all` unlocks every achievement your hero can earn, hidden ones too, and pays all their platinum (#354). It skips the pop-ups, which would take the better part of an hour. As when you earn them, artisans and followers count as unlocked from your next game on.
 - `!commands` lists the commands you can use. It used to list only those you can't, and GMs couldn't use it at all (#356). `!help <command>` explains one.
 
 ## Achievements

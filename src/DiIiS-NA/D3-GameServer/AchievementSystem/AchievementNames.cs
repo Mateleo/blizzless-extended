@@ -9,8 +9,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 {
 	public sealed record NamedAchievement(StaticAchievementDefinition Definition, string Name, string Category)
 	{
-		public bool EarnedInSeason(int season) =>
-			Definition.AttributesList.Any(a => a.Key == "Partition" && a.Value == season.ToString(CultureInfo.InvariantCulture));
+		public bool EarnedInSeason(int season) => AchievementManager.EarnedInSeason(Definition, season);
 	}
 
 	// The achievements file only holds labels into the client's "Achievements" string list, which has a text per language.
