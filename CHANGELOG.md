@@ -31,6 +31,16 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.3.1
+
+*Unreleased*
+
+### Campaign
+
+- **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
+
+---
+
 # Patch 2.3.0
 
 *December 24, 2026*
