@@ -35,7 +35,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 *December 24, 2026*
 
-A small release: unlock any achievement with a command, and see the ones you earn in the Achievements panel right away.
+A small release: unlock any achievement, or all of them, with a command, and see the ones you earn in the Achievements panel right away.
 
 ## GM Commands
 
