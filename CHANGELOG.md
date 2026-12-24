@@ -56,6 +56,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ### Gameplay and UI
 
+- The yellow ring under a unique, champion, rare or boss goes out when it dies, instead of staying on the ground.
 - **Entering Cathedral Level 1 no longer freezes your hero.** After the jump down, no click did anything until you left the game. The hero also no longer stands there for a moment before falling in. Diablo's entrance in Act IV gets the same treatment (#329).
 - **Quest rings on the minimap show a name** when you point at one that marks a door or a monster: "Old Tristram Gate" before Leah opens it, or "Wretched Queen" (#307).
 - **The town's waypoint answers the mouse during Leah's escort.** It had no outline and ignored clicks after *The Legacy of Cain* opened the Old Ruins, so the hero had to walk there (#332).
