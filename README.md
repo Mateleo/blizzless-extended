@@ -251,7 +251,7 @@ Type this in the server console (with Docker, open it with `docker attach diiis-
 !account add you@ YourPassword YourTag owner
 ```
 
-That's the login `you@`, a password of 8 to 16 characters, and the BattleTag `YourTag`. `owner` unlocks the GM commands (`!commands` lists them in game: spawn items, teleport, level up…). Leave it off for friends' accounts.
+That's the login `you@`, a password of 8 to 16 characters, and the BattleTag `YourTag`. `owner` unlocks the GM commands (`!commands` lists them in game: spawn items, teleport, level up, unlock achievements…). Leave it off for friends' accounts.
 
 ### 3. Launch the game
 

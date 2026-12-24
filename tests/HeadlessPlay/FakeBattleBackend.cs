@@ -18,6 +18,7 @@ public sealed class FakeBattleBackend : IBattleBackend
 
     public void RegisterPvPGameServer(string ip, int port) => Received.Enqueue($"rnpvpgsr|{ip}/{port}");
     public void GrantAchievement(ulong gameAccountId, ulong achievementId) => Received.Enqueue($"grachi|{gameAccountId}/{achievementId}");
+    public void GrantAchievements(ulong gameAccountId, IReadOnlyCollection<ulong> achievementIds) => Received.Enqueue($"grachis|{gameAccountId}/{string.Join(",", achievementIds)}");
     public void GrantCriteria(ulong gameAccountId, ulong criteriaId) => Received.Enqueue($"gcrit|{gameAccountId}/{criteriaId}");
     public void UpdateQuantity(ulong gameAccountId, ulong achievementId, uint addCounter) => Received.Enqueue($"upequt|{gameAccountId}/{achievementId}/{addCounter}");
     public void UpdateAchievementCounter(ulong gameAccountId, int type, uint addCounter, int comparand, ulong achievement = 0) => Received.Enqueue($"uoacce|{gameAccountId}/{type}/{addCounter}/{comparand}/{achievement}");

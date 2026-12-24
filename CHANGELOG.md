@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
 - **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, your hero no longer freezes on entering the Cathedral, New Tristram's gate guards shoot with real bows, healers light you up when they heal you, the monsters you are hunting are red dots on the minimap, and Act I areas get their own number of elite packs.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
 - **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
@@ -27,6 +28,25 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.3.0
+
+*December 24, 2026*
+
+A small release: unlock any achievement, or all of them, with a command, and see the ones you earn in the Achievements panel right away.
+
+## GM Commands
+
+- New: `!achievement <name>` unlocks an achievement at once, for example `!achievement Instant Karma` (#354). The game shows it as earned, pays its platinum, and also unlocks the easier tiers that lead up to it. Type the name as your Achievements panel shows it; capitals and punctuation don't matter.
+- Only know part of the name? `!achievement karma` lists the achievements that contain it, each with a number that unlocks it: `!achievement <number>`.
+- `!achievement all` unlocks every achievement your hero can earn, hidden ones too, and pays all their platinum (#354). It skips the pop-ups, which would take the better part of an hour. As when you earn them, artisans and followers count as unlocked from your next game on.
+- `!commands` lists the commands you can use. It used to list only those you can't, and GMs couldn't use it at all (#356). `!help <command>` explains one.
+
+## Achievements
+
+- An achievement you earn while playing now shows in the Achievements panel right away, not only after you log in again.
 
 ---
 

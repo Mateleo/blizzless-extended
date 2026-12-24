@@ -2,6 +2,8 @@
 using DiIiS_NA.Core.Helpers.IO;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.LoginServer.Battle;
 using DiIiS_NA.LoginServer.Objects;
@@ -68,6 +70,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 		{
 			get { return _achievements.AchievementList; }
 		}
+		public static IList<D3.AchievementsStaticData.StaticCategoryDefinition> GetAllCategories => _achievements.CategoryList;
 
 		public static bool IsHardcore(ulong achId)
 		{
@@ -100,6 +103,19 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 				return Achi;
 			else
 				return null;
+		}
+
+		// Season 0 is regular play. A few retired seasonal achievements belong to no season at all.
+		public static bool EarnedInSeason(D3.AchievementsStaticData.StaticAchievementDefinition achievement, int season) =>
+			achievement.AttributesList.Any(a => a.Key == "Partition" && a.Value == season.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+		// "Superseding" points at the tier before this one: Deep Pockets names Moneybags.
+		public static List<ulong> WithEarlierTiers(ulong id)
+		{
+			var tiers = new List<ulong>();
+			for (var tier = GetAchievementById(id); tier != null; tier = tier.HasSupersedingAchievementId ? GetAchievementById(tier.SupersedingAchievementId) : null)
+				tiers.Insert(0, tier.Id);
+			return tiers;
 		}
 
 		public static void UpdateSnapshot(BattleClient client, ulong achievementId = 0, ulong criteriaId = 0, uint quantity = 1)
@@ -188,6 +204,8 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 
 					UpdateSnapshot(client, achievementId);
 
+					TellAwarded(client, achievementId);
+
 					if (IsHardcore(achievementId))
 					{
 						if (achs.Count(a => a.CompleteTime != -1 && a.IsHardcore) >= 30)
@@ -205,6 +223,60 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 					foreach (var criteria in criterias)
 						GrantCriteria(client, criteria.CriteriaId);
 				}
+			});
+		}
+
+		// Many at once: one transaction and one message, and no clan news for each.
+		public static void GrantAchievements(BattleClient client, IReadOnlyCollection<ulong> achievementIds)
+		{
+			Task.Run(() =>
+			{
+				lock (client.ServiceLock)
+				{
+					var account = client.Account.GameAccount;
+					var saved = DBSessions.SessionQueryWhere<DBAchievements>(dbi => dbi.DBGameAccount.Id == account.PersistentID)
+						.ToLookup(a => a.AchievementId);
+					var missing = achievementIds.Where(id => saved[id].All(a => a.CompleteTime == -1)).ToArray();
+					if (missing.Length == 0) return;
+
+					var now = (int)DateTime.Now.ToUnixTime();
+					var dbGameAccount = account.DBGameAccount;
+					DBSessions.InTransaction(session =>
+					{
+						foreach (var id in missing)
+							if (saved[id].FirstOrDefault() is { } started)
+							{
+								started.CompleteTime = now;
+								session.Update(started);
+							}
+							else
+								session.Insert(new DBAchievements
+								{
+									DBGameAccount = dbGameAccount,
+									AchievementId = id,
+									Criteria = Array.Empty<byte>(),
+									IsHardcore = IsHardcore(id),
+									CompleteTime = now
+								});
+					});
+					account.Record(missing.Select(id => D3.Achievements.AchievementUpdateRecord.CreateBuilder()
+						.SetAchievementId(id).SetCompletion(now).Build()).ToArray());
+					TellAwarded(client, missing);
+				}
+			});
+		}
+
+		// The client keeps the Achievements panel it loaded at login until it is told of a new one.
+		private static void TellAwarded(BattleClient client, params ulong[] achievementIds)
+		{
+			if (client.InGameClient is not { Player: not null } inGame) return;
+			inGame.SendMessage(new GenericBlobMessage(Opcodes.AchievementAwarded)
+			{
+				Data = D3.Achievements.AchievementAwardedNotification.CreateBuilder()
+					.SetGameAccountId(D3.OnlineService.GameAccountHandle.CreateBuilder()
+						.SetId((uint)client.Account.GameAccount.BnetEntityId.Low).SetProgram(17459).SetRegion(1))
+					.AddRangeAchievementIds(achievementIds)
+					.Build().ToByteArray()
 			});
 		}
 
