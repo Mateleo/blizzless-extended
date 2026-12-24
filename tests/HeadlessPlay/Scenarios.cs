@@ -108,6 +108,7 @@ public static class Scenarios
         ["advwaypoints"] = AdventureWaypointChecks.Run,
         ["bountyach"] = BountyAchievementChecks.Run,
         ["achievementcmd"] = AchievementCommandChecks.Run,
+        ["commandlist"] = CommandListChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,
         ["belialportal"] = BossPortalChecks.Belial,
         ["vendor"] = VendorChecks.Run,
