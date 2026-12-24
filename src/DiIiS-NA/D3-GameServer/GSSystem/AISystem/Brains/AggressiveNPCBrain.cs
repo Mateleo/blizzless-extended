@@ -94,7 +94,9 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		public override void Think(int tickCounter)
 		{
 			_postFacing ??= Body.FacingAngle;
-			if (Body.Attributes[GameAttributes.Frozen] ||
+			// Out of its quest range an ally is in nobody's world, and must not fight there: the gate's tower guards did.
+			if (!Body.Visible || Body.Hidden ||
+				Body.Attributes[GameAttributes.Frozen] ||
 				Body.Attributes[GameAttributes.Stunned] ||
 				Body.Attributes[GameAttributes.Blind] ||
 				Body.Attributes[GameAttributes.Webbed] ||

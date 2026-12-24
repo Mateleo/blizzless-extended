@@ -52,6 +52,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.00f, DamageType.Physical);
 				projectile.Destroy();
 			});
+			// From the guard's bow, not from between their knees.
+			if (User is ActorSystem.GateGuard) projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}

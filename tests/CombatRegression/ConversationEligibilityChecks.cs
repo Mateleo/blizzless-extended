@@ -53,11 +53,30 @@ internal static class ConversationEligibilityChecks
             Expect(true, 108677, cart, cain with { IsStandingTalk = true }, "Move the Cart while the cart blocks the road");
         });
 
+        check("A list's barks carry into the next quest until a newer one (#338)", () =>
+        {
+            ConversationListEntry Bark(int sno, int quest) => new(ConversationTypes.AmbientFloat, 0, quest, sno, -1, 0);
+            ConversationListEntry[] malachi = { Bark(108743, 87700), Bark(137270, 87700), Bark(141266, 72221), Bark(141268, 117779) };
+            void Says(ConversationQuestState state, params int[] retail)
+            {
+                var got = ConversationEligibility.CurrentBarks(
+                    malachi.Where(entry => ConversationEligibility.IsEligible(181329, entry, state)).ToList(), state);
+                if (!got.SequenceEqual(retail))
+                    throw new Exception($"{state.CurrentQuest}: {string.Join(", ", got)} instead of {string.Join(", ", retail)}");
+            }
+            Says(State(0, 87700, 50), 108743);
+            Says(State(0, 72095, -1, previous: 87700), 137270);
+            Says(State(0, 72221, -1, previous: 72095), 141266);
+            Says(State(0, 72061, -1, previous: 72221), 141266);
+            var villagers = Bark(151107, 87700);
+            Expect(false, 79540, villagers, State(0, 72095, -1, previous: 87700), "151107 does not carry over");
+        });
+
         check("M3 gated Act I lines unlock at 87700 step 46+ and stay out of Adventure Mode", () =>
         {
             var step46 = State(act: 0, quest: 87700, step: 46);
             Expect(true, 18151, new(ConversationTypes.TalkMenuGossip, 0, 87700, 86674, -1, 0), step46, "86674 at 87700#46");
-            Expect(true, 181329, new(ConversationTypes.AmbientFloat, 0, 87700, 137270, 46, 0), step46, "137270 at 87700#46");
+            Expect(false, 181329, new(ConversationTypes.AmbientFloat, 0, 87700, 137270, 46, 0), step46, "137270 waits for The Legacy of Cain (#338)");
 
             var adventure = State(act: 3000, quest: -1, step: -1);
             Expect(false, 18151, new(ConversationTypes.TalkMenuGossip, 0, 87700, 17693, 42, 0), adventure, "campaign conv in Adventure Mode");

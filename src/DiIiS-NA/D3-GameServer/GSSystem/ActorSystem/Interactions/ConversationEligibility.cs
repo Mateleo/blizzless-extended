@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DiIiS_NA.Core.MPQ.FileFormats;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
@@ -41,8 +42,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 		{
 			// Corpse-cart guard menu row "Leah and Cain" unlocks after Leah's inn intro (87700 step 42 -> 46+).
 			[(18151, 86674)] = new(18151, 86674, 87700, 46),
-			// Malachi's first prophecy must not follow Last Rites (108743) during 87700 step 42.
-			[(181329, 137270)] = new(181329, 137270, 87700, 46),
+			// Malachi still says Last Rites (108743) at 87700#50; his first prophecy is The Legacy of Cain's (#338).
+			[(181329, 137270)] = new(181329, 137270, 72095, -1),
+			// The merchant's "I've dug up some new things": silent during The Fallen Star, heard from The Legacy of Cain (#338).
+			[(177862, 211399)] = new(177862, 211399, 72095, -1),
 
 			// Leah, on the testers' retail menus (#236, #248, #250): only the quest row at 87700#50, "Tristram" and
 			// "Adria's Death" in Adria's cellar (72095#47), "Life with Cain" and "Adria" once Cain is home.
@@ -63,6 +66,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 		// Captain Rumford's rows of The Fallen Star: gone from retail's menu as soon as The Legacy of Cain begins (#299).
 		private const int FallenStar = 87700;
 		private static readonly int[] FallenStarRows = { 151087, 198503, 198521 };
+		// The two villagers by the well, about the militia: silent once The Legacy of Cain begins (#338).
+		private const int RumfordVillagers = 151107;
 
 		public static ConversationSlot Classify(ConversationTypes type) => type switch
 		{
@@ -102,7 +107,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 			if (entry.ConditionReqs == 1) return state.IsRecentQuestConversation(entry.SNOConversation);
 			// A quest's topics stay on the menu during the next quest.
 			if (entry.Type == ConversationTypes.TalkMenuGossip && entry.SNOQuestActive == state.PreviousQuest) return true;
+			// So do its barks (the mayor's and the militia's are still heard in The Legacy of Cain, #338).
+			if (entry.Type == ConversationTypes.AmbientFloat && entry.SNOQuestActive == state.PreviousQuest &&
+				entry.SNOConversation != RumfordVillagers) return true;
 			return entry.SNOQuestActive == state.CurrentQuest || entry.SNOQuestActive == state.CurrentSideQuest;
+		}
+
+		// A list's barks follow each other: one carried over from the previous quest gives way to a newer one.
+		public static IEnumerable<int> CurrentBarks(IReadOnlyList<ConversationListEntry> eligible, ConversationQuestState state)
+		{
+			bool Carried(ConversationListEntry entry) => state.PreviousQuest > 0 && entry.SNOQuestActive == state.PreviousQuest;
+			var replaced = eligible.Any(entry => entry.SNOQuestActive > 0 &&
+				(entry.SNOQuestActive == state.CurrentQuest || entry.SNOQuestActive == state.CurrentSideQuest));
+			var newest = replaced ? null : eligible.LastOrDefault(Carried);
+			return eligible.Where(entry => !Carried(entry) || entry == newest).Select(entry => entry.SNOConversation);
 		}
 	}
 }
