@@ -118,7 +118,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `advwaypoints` | 1 | Every Adventure Mode map waypoint of the five acts (TeleportToWaypoint, 477) lands in its world |
 | `portaldest` | 1 | The Old Ruins portal lands in the Stranger's room of ten generated Cathedrals; the Blood Marsh catacomb entrances each have a portal back that lands in the marsh |
 | `itherael` | 1 | Restoration of Hope: Itherael appears in the arena where The Thousand Monster died, in a world generated before his step, and reaching him advances the quest |
-| `questdots` | 1 | Monsters an objective or waved event wants dead get the client's red minimap dot (#223): a Corpse Pile of Souls of the Dead and every monster of a waved invasion are quest targets on the client's minimap list |
+| `questdots` | 1 | Monsters an objective or waved event wants dead get the client's red minimap dot (#223): a Corpse Pile of Souls of the Dead, Kasadya and every monster of a waved invasion are quest targets on the client's minimap list |
 | `questmarkers` | 1 | Map markers follow the quest: the Ancient Waterway entrance in Dahlgur Oasis, then both Flow Control levers inside |
 | `westmgate` | 1 | Westmarch gates on rift floors start open (shown open, no collision); Gideon's Court's quest gate starts open in Adventure Mode and shut at the start of the Act V campaign (its quest range, #252) |
 | `riftfloors` | 1 | Rift floors on several tilesets: the way to the second floor exists and is shown, no campaign voice-over monsters, the second floor completes only with its last monster, no server errors |

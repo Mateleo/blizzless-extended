@@ -203,6 +203,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 11,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._x1_deathmaiden_unique_b, 1, new AfterKillBoss());
+					Game.AddOnLoadWorldAction(WorldSno.x1_westmarch_cath_int, () => ActivateQuestMonsters(Game.GetWorld(WorldSno.x1_westmarch_cath_int), ActorSno._x1_deathmaiden_unique_b));
 				})
 			});
 

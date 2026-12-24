@@ -50,7 +50,29 @@ internal static class QuestMarkerChecks
 
     // The red minimap dots of the monsters an objective or a waved event wants dead: the Corpse Piles of Souls of the
     // Dead, then every monster of a waved invasion.
-    public static bool Dots(Options o)
+    public static bool Dots(Options o) => PileDots(o) & KasadyaDot(o);
+
+    static bool KasadyaDot(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"kasadya{Guid.NewGuid():N}"), act: 400, quest: 251355, step: 57, level: 60);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var cathedral = s.Game.GetWorld(WorldSno.x1_westmarch_cath_int);
+        lock (s.Game.UpdateLock)
+        {
+            s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+            s.Bot0.Player.ChangeWorld(cathedral, cathedral.StartingPoints.First().Position);
+        }
+        s.WaitUntil(() => !s.Bot0.Player.BetweenWorlds, TimeSpan.FromSeconds(10));
+        // Step 57 ends in the cathedral.
+        lock (s.Game.UpdateLock) s.Game.QuestManager.Advance();
+        List<Actor> Found() => cathedral.GetActorsBySNO(ActorSno._x1_deathmaiden_unique_b);
+        s.WaitUntil(() => Found().Count > 0, TimeSpan.FromSeconds(10));
+        var kasadya = Found().FirstOrDefault();
+        return Scenarios.Expect(kasadya != null && Arrive(s, cathedral, kasadya),
+            $"251355/18 puts a red dot on Kasadya (step {s.Game.CurrentStep}, {(kasadya == null ? "absent" : "present")})");
+    }
+
+    static bool PileDots(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"dots{Guid.NewGuid():N}"), act: 400, quest: 284683, step: 57, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
