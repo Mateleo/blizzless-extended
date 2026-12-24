@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace DiIiS_NA.Core.Backend
 {
 	public interface IBattleBackend
@@ -5,6 +7,7 @@ namespace DiIiS_NA.Core.Backend
 		void RegisterGameServer(string ip, int port);
 		void RegisterPvPGameServer(string ip, int port);
 		void GrantAchievement(ulong gameAccountId, ulong achievementId);
+		void GrantAchievements(ulong gameAccountId, IReadOnlyCollection<ulong> achievementIds);
 		void GrantCriteria(ulong gameAccountId, ulong criteriaId);
 		void UpdateQuantity(ulong gameAccountId, ulong achievementId, uint addCounter);
 		void UpdateAchievementCounter(ulong gameAccountId, int type, uint addCounter, int comparand, ulong achievement = 0);

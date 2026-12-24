@@ -872,10 +872,11 @@ public class GameAccount : PersistentRPCObject
     // Records go into a new list: the profile snapshot and the game thread enumerate these lists without a lock while
     // achievement tasks record on other threads (#207).
 
-    public void Record(AchievementUpdateRecord record)
+    public void Record(params AchievementUpdateRecord[] records)
     {
+        var ids = records.Select(r => r.AchievementId).ToHashSet();
         lock (_achievementsLoadLock)
-            Achievements = Achievements.Where(a => a.AchievementId != record.AchievementId).Append(record).ToList();
+            Achievements = Achievements.Where(a => !ids.Contains(a.AchievementId)).Concat(records).ToList();
     }
 
     public void Record(CriteriaUpdateRecord record)
