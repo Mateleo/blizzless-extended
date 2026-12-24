@@ -109,7 +109,7 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect
 
 		Unknown21 = 22,
 		Unknown22 = 23,
-		Unknown23 = 24,
+		StopEliteLook = 24,
 
 		BloodSplash = 25,
 

@@ -102,6 +102,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			// Leah shoots with her bow; the powers' own animation tags resolve to her throw.
 			if (User.SNO is ActorSno._leah or ActorSno._leah_adriacellar && PowerSNO is 30599 or 99902)
 				animationSNO = AnimationSno.leah_bow_attack_01;
+			// The gate guards' own animation is in their set's bow table, which the power's tag does not reach.
+			if (User is ActorSystem.GateGuard && PowerSNO == 30334)
+				animationSNO = AnimationSno.omninpc_male_bow_attack_ranged_01;
 			if(animationSNO == AnimationSno._NONE)
 				switch (User.SNO)
 				{

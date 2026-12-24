@@ -4,8 +4,10 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
+using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
 
@@ -44,6 +46,7 @@ internal static class LegacyOfCainChecks
     public static bool Run(Options o)
     {
         var ok = FollowerJoinsWhereTheNpcStands(o);
+        ok &= WaypointUsableOnEscort(o);
         ok &= WaypointAndGate(o);
         ok &= CathedralEntrance(o);
         ok &= Cellar(o);
@@ -101,6 +104,34 @@ internal static class LegacyOfCainChecks
             $"the follower walks from {from} to {to} on the floor (arrived {arrived}, {off.Count} places off it{(off.Count > 0 ? $", first {off[0]}" : "")})");
     }
 
+    // The quest opens the Old Ruins mid-game. The client targets the town's waypoint only once its saved data holds
+    // that one and another, so without the new bits it has no highlight and ignores clicks (#332).
+    static bool WaypointUsableOnEscort(Options o)
+    {
+        const int town = 0, oldRuins = 1;
+        var was = PilotTrace.Enabled;
+        PilotTrace.Enabled = true;
+        try
+        {
+            using var s = Load(o, -1);
+            int? Told() => s.Bot0.Client.Inbox.OfType<HeroStateMessage>().LastOrDefault()?.State.PlayerSavedData.WaypointFlags;
+            lock (s.Game.UpdateLock)
+            {
+                var world = s.Game.GetWorld(WorldSno.trout_town);
+                var waypoint = world.GetAllWaypoints().First(w => w.WaypointId == town);
+                s.Bot0.Player.ArriveAt(world, new Vector3D(waypoint.Position.X + 12f, waypoint.Position.Y, waypoint.Position.Z));
+                s.Game.QuestManager.Advance();
+            }
+            const int both = 1 << town | 1 << oldRuins;
+            var ok = Scenarios.Expect(s.Game.CurrentStep == 7 && s.WaitUntil(() => (Told() & both) == both, TimeSpan.FromSeconds(5)),
+                $"the hero is told the town and Old Ruins waypoints are open (step {s.Game.CurrentStep}, saved flags {Told()})");
+            Thread.Sleep((int)PlaythroughRules.Limits.Waypoint + 2000);
+            var findings = PlaythroughWatch.Findings(s.Game).Where(f => f.Rule == "waypoint-inactive").ToList();
+            return ok & Scenarios.Expect(findings.Count == 0, $"the detectors find no unusable waypoint ({string.Join("; ", findings)})");
+        }
+        finally { PilotTrace.Enabled = was; }
+    }
+
     static bool WaypointAndGate(Options o)
     {
         using var s = Load(o, 7);
@@ -119,8 +150,9 @@ internal static class LegacyOfCainChecks
         var gate = town.GetAllDoors(ActorSno._trout_oldtristram_exit_gate).FirstOrDefault(d => d.Visible);
         ok &= Scenarios.Expect(s.Game.CurrentStep == 28, $"step 28 (at {s.Game.CurrentStep})");
         ok &= Marked(s, gate, "the closed Old Tristram Gate");
-        ok &= Scenarios.Expect(Markers(s.Bot0, town.GlobalID).Any(m => m.snoKnownActorOverride == (int)ActorSno._trout_oldtristram_exit_gate),
-            "its marker carries the gate's name");
+        ok &= Scenarios.Expect(Markers(s.Bot0, town.GlobalID).Any(m =>
+                m.snoStringList == 52003 && m.Label == StringHashHelper.HashNormal("trOut_OldTristram_Exit_Gate")),
+            "its marker says \"Old Tristram Gate\" (string list Gizmos)");
         const int oldRuins = 91133, road = 101351;
         ok &= Scenarios.Expect(town.LevelAreaAt(new Vector3D(1990f, 2770f, 40f)) == oldRuins && town.LevelAreaAt(new Vector3D(1898f, 2788f, 29f)) == road,
             "The Old Ruins end at the gate and the Old Tristram Road begins, as the client names them");

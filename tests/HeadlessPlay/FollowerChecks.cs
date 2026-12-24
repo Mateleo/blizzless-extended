@@ -10,6 +10,8 @@ using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 
 namespace HeadlessPlay;
 
@@ -57,8 +59,50 @@ internal static class FollowerChecks
             hireling.Destroy();
             s.WaitUntil(() => player.Attributes[GameAttributes.Hitpoints_Cur] > 0, TimeSpan.FromSeconds(1));
         }
+        ok = LeahCarriesHerBow(s) && ok;
         ok = FollowerShootsAtOnce(s) && ok;
         return NoShotsThroughWalls(s) && ok;
+    }
+
+    // #307: the client draws only the weapon the server names, and Leah drew an invisible bow in the open and in the cellar.
+    static bool LeahCarriesHerBow(Session s)
+    {
+        var player = s.Bot0.Player;
+        var ok = true;
+        // Retail shows no bow on the Leah kneeling beside Cain in his house.
+        foreach (var (sno, armed) in new[]
+                 {
+                     (ActorSno._leah, true), (ActorSno._leah_adriacellar, true), (ActorSno._leahrefugeecamp, true),
+                     (ActorSno._leahsewer, true), (ActorSno._leah_in_caldeum_uprising, true), (ActorSno._leah_event47, true),
+                     (ActorSno._leahritual, false),
+                 })
+        {
+            var mark = s.Bot0.Client.MarkInbox();
+            var leah = player.World.SpawnMonster(sno, player.Position);
+            var known = s.WaitUntil(() => player.RevealedObjects.ContainsKey(leah.GlobalID), TimeSpan.FromSeconds(5));
+            var id = known ? player.RevealedObjects[leah.GlobalID] : 0;
+            // Once with the reveal and again later: the client takes a new actor's items off when it has created it.
+            bool Bow() => s.Bot0.Client.MessagesAfter(mark).OfType<VisualInventoryMessage>().Count(m =>
+                m.ActorID == id && m.EquipmentList.Equipment[4].GbId == StringHashHelper.HashItemName("Bow_001")) > 1;
+            var bow = known && s.WaitUntil(Bow, TimeSpan.FromSeconds(armed ? 5 : 1));
+            ok &= Scenarios.Expect(known && bow == armed, $"{sno} {(armed ? "carries her bow" : "has no bow")} (revealed {known}, bow {bow})");
+            leah.Destroy();
+        }
+
+        // The client drops the bow of an actor it was not told can carry items (flag 1 of its ACDEnterKnownMessage).
+        foreach (var sno in new[] { ActorSno._leah, ActorSno._leah_adriacellar })
+        {
+            var mark = s.Bot0.Client.MarkInbox();
+            player.AddFollower(player.World.SpawnMonster(sno, player.Position));
+            var follower = player.World.Actors.Values.OfType<Minion>().First(minion => minion.SNO == sno);
+            s.WaitUntil(() => player.RevealedObjects.ContainsKey(follower.GlobalID), TimeSpan.FromSeconds(5));
+            var id = player.RevealedObjects.GetValueOrDefault(follower.GlobalID);
+            var flags = s.Bot0.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>()
+                .LastOrDefault(m => m.ActorID == id)?.Flags ?? 0;
+            ok &= Scenarios.Expect((flags & 1) != 0, $"{sno}, following, can carry her bow (flags {flags})");
+            player.DestroyFollower(sno);
+        }
+        return ok;
     }
 
     // #307: Leah's follower copy had no attack speed, so each arrow left 50 s late, at whatever she had aimed at.

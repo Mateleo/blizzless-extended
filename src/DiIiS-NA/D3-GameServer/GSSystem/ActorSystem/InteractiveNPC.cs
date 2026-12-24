@@ -56,6 +56,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		protected virtual int ConversationIconFor(Player player, int icon) => icon;
 
+		// A conversation every click plays instead of a menu (a healer's blessing), once no quest needs the NPC.
+		protected virtual int ClickConversation => -1;
+
 		public InteractiveNPC(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
@@ -111,10 +114,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			ConversationMetadata.Get(entry.SNOConversation)?.ConversationType == ConversationTypes.QuestStandard &&
 			World.Game.QuestManager.IsInQuestRange(_questRange);
 
-		private bool IsEligible(ConversationListEntry entry)
+		private ConversationQuestState QuestState(ConversationListEntry entry)
 		{
 			var game = World.Game;
-			var state = new ConversationQuestState(
+			return new ConversationQuestState(
 				game.CurrentAct,
 				game.CurrentQuest,
 				game.CurrentStep,
@@ -126,8 +129,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					game.QuestManager.IsInQuestRange(range.Data as QuestRange),
 				IsQuestTrigger,
 				game.QuestManager.IsRecentQuestConversation,
-				IsStandingTalk(entry));
-			return ConversationEligibility.IsEligible(ConversationListSno, entry, state);
+				entry != null && IsStandingTalk(entry));
 		}
 
 		internal bool HasConversationList => ConversationList != null;
@@ -146,21 +148,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			var topics = new List<int>();
 			var gossips = new List<int>();
-			var floats = new List<int>();
+			var barks = new List<ConversationListEntry>();
 			if (ConversationList != null)
 				foreach (var entry in ConversationList.ConversationListEntries)
 				{
-					if (!IsEligible(entry)) continue;
+					if (!ConversationEligibility.IsEligible(ConversationListSno, entry, QuestState(entry))) continue;
 					var type = ConversationMetadata.Get(entry.SNOConversation)?.ConversationType;
 					if (type == null) continue;
 					switch (ConversationEligibility.Classify(type.Value))
 					{
-						case ConversationSlot.AmbientFloat: floats.Add(entry.SNOConversation); break;
+						case ConversationSlot.AmbientFloat: barks.Add(entry); break;
 						case ConversationSlot.AmbientGossip: gossips.Add(entry.SNOConversation); break;
 						case ConversationSlot.Menu: topics.Add(entry.SNOConversation); break;
 					}
 				}
-			AmbientFloats = Renew(AmbientFloats, floats);
+			AmbientFloats = Renew(AmbientFloats, ConversationEligibility.CurrentBarks(barks, QuestState(null)));
 			AmbientGossips = Renew(AmbientGossips, gossips);
 
 			var scripted = Conversations.Where(c => !c.FromList && !IsOver(c)).GroupBy(c => c.ConversationSNO).Select(g => g.Last()).ToList();
@@ -297,6 +299,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (!_inBarkRange.TryAdd(player.HeroKey, true)) return;
 			if (player.PlayerIndex is >= 0 and < PlayerSlots && Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex] == Icons.Quest) return;
 
+			if (player.Conversations.IsInDialog(this)) return;
+
 			var floats = AmbientFloats;
 			if (floats.Any(f => player.Conversations.IsOpen(f.ConversationSNO))) return;
 			foreach (var line in floats)
@@ -354,6 +358,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Talk(player, important);
 					return;
 				}
+			}
+
+			if (ClickConversation > 0)
+			{
+				player.Conversations.StartConversation(ClickConversation, this);
+				return;
 			}
 
 			// A story talk the hero hasn't heard plays on the click itself; its menu row is for hearing it again (#306).

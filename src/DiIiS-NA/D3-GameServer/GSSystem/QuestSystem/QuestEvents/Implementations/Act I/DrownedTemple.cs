@@ -128,7 +128,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
                 var sno = actorSnos[i];
                 DrownedTempleWorld.SpawnMonster(sno, AllTablets[i].Position);
                 var actor = DrownedTempleWorld.GetActorBySNO(sno);
-                actor.Attributes[GameAttributes.Quest_Monster] = true;
                 Skeletons2List.Add(actor.GlobalID);
             }
 

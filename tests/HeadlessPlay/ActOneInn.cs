@@ -1,5 +1,6 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
@@ -88,12 +89,56 @@ internal static class ActOneInn
                 Advance(leader, line);
             }
         }
-        var failure = ActOne.Fight(s, 46, Hear, ActorSno._zombieskinny_a_leahinn);
+        var host = (InteractiveNPC)inn.GetActorBySNO(ActorSno._leah);
+        var post = new Vector3D(host.Position.X, host.Position.Y, host.Position.Z);
+        var crowded = StandBehind(s, leader, host);
+        if (crowded != null) return crowded;
+
+        var failure = ActOne.Fight(s, 46, Hear, false, TimeSpan.FromSeconds(40), false, ActorSno._zombieskinny_a_leahinn);
         if (failure != null) return failure;
         if (!s.WaitUntil(() => { Hear(); return answered; }, TimeSpan.FromSeconds(5))) return "The barkeep says nothing after the fight";
-        var host = (InteractiveNPC)inn.GetActorBySNO(ActorSno._leah);
+        if (!s.WaitUntil(() => MovementHelpers.GetDistance(host.Position, post) < 2f, TimeSpan.FromSeconds(10)))
+            return $"Leah did not go back to her place after the fight: {MovementHelpers.GetDistance(host.Position, post):0.0} off";
         return s.WaitUntil(() => host.Attributes[GameAttributes.Conversation_Icon, leader.Player.PlayerIndex] == 2, TimeSpan.FromSeconds(5))
             ? null : "Leah has no quest icon after the fight";
+    }
+
+    // The hero backs off behind Leah, so the Risen walk up through her place. She has to give ground, and none of them
+    // may stay standing in her (#331).
+    static string StandBehind(Session s, Bot leader, InteractiveNPC leah)
+    {
+        List<Actor> Risen() => leah.World.GetActorsBySNO(ActorSno._zombieskinny_a_leahinn)
+            .Where(z => z.Attributes[GameAttributes.Hitpoints_Cur] > 0).ToList();
+        var risen = Risen();
+        if (risen.Count == 0) return "No Risen in the inn";
+        var from = new Vector2F(risen.Average(z => z.Position.X), risen.Average(z => z.Position.Y));
+        var post = new Vector3D(leah.Position.X, leah.Position.Y, leah.Position.Z);
+        var away = MathF.Atan2(post.Y - from.Y, post.X - from.X);
+        var behind = (from distance in new[] { 12f, 10f, 8f }
+                      from turn in new[] { 0f, 0.5f, -0.5f, 1f, -1f, 1.5f, -1.5f }
+                      let spot = new Vector3D(post.X + MathF.Cos(away + turn) * distance, post.Y + MathF.Sin(away + turn) * distance, post.Z)
+                      where MovementHelpers.IsWalkableLine(leah.World, post, spot)
+                      select spot).FirstOrDefault();
+        if (behind == null || !CampaignNavigation.Approach(s, leader, behind, 2f)) return "The hero could not back off behind Leah";
+        Log.Info($"Leah in the inn: Leah {post.X:0},{post.Y:0}, Risen {from.X:0},{from.Y:0}, hero {leader.Player.Position.X:0},{leader.Player.Position.Y:0}");
+
+        var closest = float.MaxValue;
+        var stepped = 0f;
+        var pressed = 0;
+        var longest = 0;
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed < TimeSpan.FromSeconds(8) && Risen().Count > 0)
+        {
+            var gap = Risen().Select(z => MovementHelpers.GetDistance(z.Position, leah.Position)).DefaultIfEmpty(float.MaxValue).Min();
+            closest = MathF.Min(closest, gap);
+            stepped = MathF.Max(stepped, MovementHelpers.GetDistance(leah.Position, post));
+            pressed = gap < 4f ? pressed + 1 : 0;
+            longest = Math.Max(longest, pressed);
+            Thread.Sleep(100);
+        }
+        Log.Info($"Leah in the inn: closest Risen {closest:0.0}, under 4 units for {longest / 10f:0.0} s, she stepped {stepped:0.0}");
+        if (longest > 15) return $"A Risen stood {closest:0.0} units from Leah for {longest / 10f:0.0} s";
+        return closest < 9f && stepped < 3f ? $"A Risen came within {closest:0.0} units and Leah never stepped back" : null;
     }
 
     static string VisitInn(Session s)

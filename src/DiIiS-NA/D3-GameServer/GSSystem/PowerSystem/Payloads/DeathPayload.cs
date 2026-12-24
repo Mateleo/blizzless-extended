@@ -226,6 +226,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				Effect = Effect.Unknown12,
 			}, Target);
 
+			// The client gives an elite its ground ring on creation and keeps it past the corpse until told to stop.
+			if (Target is Monster && Target.Quality > 0)
+				Target.World.BroadcastIfRevealed(plr => new PlayEffectMessage()
+				{
+					ActorId = Target.DynamicID(plr),
+					Effect = Effect.StopEliteLook,
+				}, Target);
+
 			Target.World.BroadcastIfRevealed(plr => new ANNDataMessage(Opcodes.PlayIdleAnimationMessage)
 			{
 				ActorID = Target.DynamicID(plr)

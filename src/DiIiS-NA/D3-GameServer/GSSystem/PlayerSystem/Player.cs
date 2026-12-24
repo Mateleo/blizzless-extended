@@ -1588,9 +1588,22 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void PlayArrivalAnimation()
     {
+        // The client keeps its own hero locked in an action animation sent without a length (#329).
+        if (ArrivalAnimation() is { } arrival)
+            PlayActionAnimation(arrival, ticksToPlay: AnimationTicks(arrival));
+    }
+
+    private AnimationSno? ArrivalAnimation()
+    {
         var start = World?.StartingPoints.FirstOrDefault(point => point.ArrivalAnimationTag > 0 && PowerMath.Distance2D(point.Position, Position) < 5f);
-        if (start != null && AnimationSet.Animations.TryGetValue(start.ArrivalAnimationTag, out var arrival))
-            PlayActionAnimation(arrival);
+        return start != null && AnimationSet.Animations.TryGetValue(start.ArrivalAnimationTag, out var arrival) ? arrival : null;
+    }
+
+    // An animation's frame rate is in frames a tick.
+    private static int AnimationTicks(AnimationSno animation)
+    {
+        var permutation = ((DiIiS_NA.Core.MPQ.FileFormats.Anim)MPQStorage.Data.Assets[SNOGroup.Anim][(int)animation].Data).Permutations[0];
+        return (int)Math.Ceiling((permutation.KeyframePosCount - 1) / permutation.FrameRate);
     }
 
     private const int EliteSighted = 355439;
@@ -3481,7 +3494,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void AddTimedAction(float seconds, Action<int> onTimeout)
     {
-        TimedActions.Add(TickTimer.WaitSeconds(World.Game, seconds, onTimeout));
+        lock (TimedActions)
+            TimedActions.Add(TickTimer.WaitSeconds(World.Game, seconds, onTimeout));
     }
 
     public void MarkActive()
@@ -3589,14 +3603,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Attributes[GameAttributes.Skill_Charges, 97435] = 0;
 
         Attributes.BroadcastChangedIfRevealed();
+        TickTimer[] due;
         lock (TimedActions)
         {
-            foreach (var timed_action in TimedActions)
-                timed_action.Update(tickCounter);
+            due = TimedActions.Where(t => t.TimedOut).ToArray();
+            TimedActions.RemoveAll(due.Contains);
         }
-
-        foreach (var timed_out in TimedActions.Where(t => t.TimedOut).ToList())
-            TimedActions.Remove(timed_out);
+        foreach (var timed_action in due)
+            timed_action.Update(tickCounter);
 
         ExpBonusData.Check(0);
         ExpBonusData.Check(1);
@@ -4106,6 +4120,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else
             EnableStoneOfRecall();
         if (world.Game.IsChallengeRift) ChallengeRifts.OnEnterWorld(this, world);
+
+        // Stays unseen until it has loaded and the arrival animation starts, or it stands there before jumping down.
+        if (ArrivalAnimation() != null)
+            Attributes[GameAttributes.Hidden] = true;
 
         Reveal(this);
 

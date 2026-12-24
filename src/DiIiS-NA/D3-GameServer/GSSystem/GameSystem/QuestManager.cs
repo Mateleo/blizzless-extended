@@ -590,14 +590,28 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			}
 		}
 
-		static MapMarkerInfoMessage QuestMarker(int index, DiIiS_NA.GameServer.Core.Types.Math.Vector3D position, uint worldId, bool active, int namedAfter = -1) => new()
+		const int GizmoNames = 52003, MonsterNames = 52021;
+
+		// The ring's hover label. The client reads it from a string list and nowhere else (FUN_14035f6e0): snoKnownActorOverride
+		// shows no text. The label's hash is case-sensitive (FUN_140189a90). A gizmo is listed under its actor's name, a monster
+		// under its monster's.
+		static (int Actor, int List, int Label) MarkerName(Actor actor) => actor switch
+		{
+			Monster monster => ((int)actor.SNO, MonsterNames, StringHashHelper.HashNormal(monster.Monster.Name ?? "")),
+			DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door => ((int)actor.SNO, GizmoNames, StringHashHelper.HashNormal(actor.Name)),
+			_ => Unnamed
+		};
+
+		static readonly (int Actor, int List, int Label) Unnamed = (-1, -1, -1);
+
+		static MapMarkerInfoMessage QuestMarker(int index, DiIiS_NA.GameServer.Core.Types.Math.Vector3D position, uint worldId, bool active, (int Actor, int List, int Label) name) => new()
 		{
 			HashedName = QuestMarkerHashes[index],
 			Place = new WorldPlace { Position = position, WorldID = worldId },
 			ImageInfo = active ? 81058 : -1,
-			Label = -1,
-			snoStringList = -1,
-			snoKnownActorOverride = namedAfter,
+			Label = name.Label,
+			snoStringList = name.List,
+			snoKnownActorOverride = name.Actor,
 			snoQuestSource = -1,
 			Image = -1,
 			Active = active,
@@ -612,13 +626,12 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			if (player.World == null || player.InGameClient == null) return;
 			var world = player.World;
 			var i = 0;
-			foreach (var (position, named) in QuestMarkerTargets(world)
-				.Select(actor => (actor.Position, actor is Monster or DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door ? (int)actor.SNO : -1))
-				.Concat(Game.QuestProgress.ArrowSpots.Where(spot => spot.World == world).Select(spot => (spot.Position, -1)))
+			foreach (var (position, name) in QuestMarkerTargets(world).Select(actor => (actor.Position, MarkerName(actor)))
+				.Concat(Game.QuestProgress.ArrowSpots.Where(spot => spot.World == world).Select(spot => (spot.Position, Unnamed)))
 				.Take(MaxQuestMarkers))
-				player.InGameClient.SendMessage(QuestMarker(i++, position, world.GlobalID, true, named));
+				player.InGameClient.SendMessage(QuestMarker(i++, position, world.GlobalID, true, name));
 			for (; i < MaxQuestMarkers; i++)
-				player.InGameClient.SendMessage(QuestMarker(i, player.Position, world.GlobalID, false));
+				player.InGameClient.SendMessage(QuestMarker(i, player.Position, world.GlobalID, false, Unnamed));
 		}
 
 		public void AutoSetQuestMarker()
@@ -685,7 +698,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			{
 				if (plr.World == null || plr.InGameClient == null) continue;
 				for (var i = 0; i < MaxQuestMarkers; i++)
-					plr.InGameClient.SendMessage(QuestMarker(i, plr.Position, plr.World.GlobalID, false));
+					plr.InGameClient.SendMessage(QuestMarker(i, plr.Position, plr.World.GlobalID, false, Unnamed));
 			}
 		}
 

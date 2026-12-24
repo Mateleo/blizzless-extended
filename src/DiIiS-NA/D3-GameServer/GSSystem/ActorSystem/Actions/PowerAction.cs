@@ -48,7 +48,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 				return;
 			}
 
-			if (Owner is Minion { QuestFollower: true } && _target != null &&
+			if (Owner is Minion { QuestFollower: true } or NPC && _target != null &&
 				(_target.Dead || _target.World != Owner.World))
 			{
 				Done = true;
@@ -71,7 +71,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 							(monster) => PowerMath.Distance2D(monster.Position, Owner.Position))
 							.FirstOrDefault();
 				}
-				else
+				else if (Owner is not NPC)
 				{
 					_target = Owner.GetPlayersInRange(MaxTargetRange).OrderBy(
 						(player) => PowerMath.Distance2D(player.Position, Owner.Position))
@@ -83,7 +83,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 			{
 				float targetDistance = PowerMath.Distance2D(_target.Position, Owner.Position);
 
-				float maxRange = Owner is Minion ? Math.Max(MaxTargetRange, _baseAttackRadius + _target.ActorData.Cylinder.Ax2) : MaxTargetRange;
+				// An ally's brain picked this target within the power's own range: dropping it at 30 left no target at all.
+				float maxRange = Owner is Minion or NPC ? Math.Max(MaxTargetRange, _baseAttackRadius + _target.ActorData.Cylinder.Ax2) : MaxTargetRange;
 
 				if (targetDistance > maxRange)
 				{
@@ -107,7 +108,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 				}
 			}
 
-			if (_target == null && Owner is Minion)
+			if (_target == null && Owner is Minion or NPC)
 				Done = true;
 		}
 

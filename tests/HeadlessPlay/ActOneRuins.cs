@@ -1,3 +1,4 @@
+using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
@@ -7,6 +8,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 
@@ -35,10 +37,19 @@ internal static class ActOneRuins
         // A pack may scatter over the border of its scene.
         ok &= Scenarios.Expect(perScene <= 2, $"no crowd of Wretched Mothers in one scene (at most {perScene}, {mothers.Count} in all)");
 
+        // The client draws a red minimap dot for a Quest_Monster it has on its minimap list, and it lists an actor only on
+        // ACDCreateActorMessage.
+        var near = mothers[0];
+        lock (s.Game.UpdateLock) player.ArriveAt(town, new Vector3D(near.Position.X + 25f, near.Position.Y, near.Position.Z));
+        ok &= Scenarios.Expect(s.WaitUntil(() => near.IsRevealedToPlayer(player) &&
+                bot.Client.Inbox.OfType<ACDCreateActorMessage>().Any(m => m.ActorId == near.DynamicID(player)), TimeSpan.FromSeconds(10)),
+            "a Wretched Mother in sight goes on the client's minimap list");
+        ok &= Scenarios.Expect(mothers.All(m => m.Attributes[GameAttributes.Quest_Monster]), "87700/27 makes the Wretched Mothers quest targets");
+
         var queen = town.GetActorsBySNO(ActorSno._zombiefemale_unique_wretchedqueen).FirstOrDefault();
         if (!Scenarios.Expect(queen != null, "the Wretched Queen is in trout_town")) return false;
         ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.Inbox.OfType<MapMarkerInfoMessage>().Any(m => m.Active &&
-                m.snoKnownActorOverride == (int)queen.SNO && MovementHelpers.GetDistance(m.Place.Position, queen.Position) < 1f), TimeSpan.FromSeconds(10)),
+                m.snoStringList == 52021 && m.Label == StringHashHelper.HashNormal("Unique_WretchedQueen") && MovementHelpers.GetDistance(m.Place.Position, queen.Position) < 1f), TimeSpan.FromSeconds(10)),
             "87700/27 marks the Wretched Queen by name");
 
         var seen = bot.Client.MarkInbox();
@@ -50,7 +61,6 @@ internal static class ActOneRuins
 
         lock (s.Game.UpdateLock)
         {
-            foreach (var mother in Mothers()) mother.Attributes[GameAttributes.Quest_Monster] = true;
             foreach (var mother in Mothers().Take(3))
                 new DeathPayload(new PowerContext { User = player, World = town }, DamageType.Physical, mother).Apply();
         }

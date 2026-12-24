@@ -203,6 +203,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 11,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._x1_deathmaiden_unique_b, 1, new AfterKillBoss());
+					Game.AddOnLoadWorldAction(WorldSno.x1_westmarch_cath_int, () => ActivateQuestMonsters(Game.GetWorld(WorldSno.x1_westmarch_cath_int), ActorSno._x1_deathmaiden_unique_b));
 				})
 			});
 
@@ -311,6 +312,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 						if (Game.CurrentQuest == 284683 && Game.CurrentStep == 57)
 						{
+							ActivateQuestMonsters(world, ActorSno._x1_deathorb_bodypile);
 							SetActorOperable(world, ActorSno._x1_deathmaiden_unique_deathorb_b, false);
 							SetActorOperable(world, ActorSno._x1_death_orb_monster, false);
 						}
@@ -462,6 +464,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (Game.CurrentQuest == 284683 && Game.CurrentStep == 49)
 						{
 							var world = Game.GetWorld(WorldSno.x1_westm_deathorb_kerwinsrow);
+							ActivateQuestMonsters(world, ActorSno._x1_deathorb_bodypile);
 							SetActorOperable(world, ActorSno._x1_deathmaiden_unique_deathorb_c, false);
 							SetActorOperable(world, ActorSno._x1_death_orb_master_monster, false);
 						}
