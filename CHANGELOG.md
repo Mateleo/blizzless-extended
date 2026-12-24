@@ -56,6 +56,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ### Gameplay and UI
 
+- The yellow ring under a unique, champion, rare or boss goes out when it dies, instead of staying on the ground.
 - **Entering Cathedral Level 1 no longer freezes your hero.** After the jump down, no click did anything until you left the game. The hero also no longer stands there for a moment before falling in. Diablo's entrance in Act IV gets the same treatment (#329).
 - **Quest rings on the minimap show a name** when you point at one that marks a door or a monster: "Old Tristram Gate" before Leah opens it, or "Wretched Queen" (#307).
 - **The monsters you are hunting are red dots on the minimap,** as on live: the Wretched Mothers, Captain Daltyn and the Risen, the Dark Berserkers, the waves of cursed chests and shrines, the enraged boggits and the Corpse Piles of Act V, among others. The gate attack, the inn and the other fights live leaves unmarked stay unmarked (#223).

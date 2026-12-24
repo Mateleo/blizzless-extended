@@ -12,7 +12,9 @@ using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
@@ -61,6 +63,7 @@ internal static class EliteAffixChecks
         ok &= CheckComposition(s, world, templateSno);
         ok &= CheckAllAffixPowers(s, bot, world, arena, templateSno, skillPower);
         ok &= CheckKilledByRare(s, bot, world, arena, templateSno);
+        ok &= CheckEliteLookStops(s, bot, world, arena, templateSno);
 
         var errors = BotLogTarget.ErrorsSince(errorsBefore)
             .Where(e => !(e.StartsWith("Game: took [", StringComparison.Ordinal) && e.Contains("ms] more than Game.UpdateFrequency [")))
@@ -93,6 +96,51 @@ internal static class EliteAffixChecks
                                 victim.KillerLevel == rare.Attributes[GameAttributes.Level],
             $"killed by a rare: VictimMessage names it (got [{string.Join(", ", victim?.KillerRareNameGBIDs ?? Array.Empty<int>())}], " +
             $"rare [{string.Join(", ", names)}], killer level {victim?.KillerLevel})");
+    }
+
+    // The client draws an elite's ground ring by itself when it creates the actor, and only this effect stops it (#243).
+    static bool CheckEliteLookStops(Session s, Bot bot, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Vector3D arena, ActorSno templateSno)
+    {
+        var player = bot.Player;
+        var ok = true;
+        var kinds = new (string Name, Func<Monster> Make, bool Elite)[]
+        {
+            ("Unique", () => new Unique(world, templateSno, new TagMap()), true),
+            ("Champion", () => new Champion(world, templateSno, new TagMap()), true),
+            ("Rare", () => new Rare(world, templateSno, new TagMap()), true),
+            ("RareMinion", () => new RareMinion(world, templateSno, new TagMap()), true),
+            ("Boss", () => new Boss(world, templateSno, new TagMap()), true),
+            ("ordinary monster", () => new Monster(world, templateSno, new TagMap()), false),
+        };
+        foreach (var (name, make, elite) in kinds)
+        {
+            var before = bot.Client.MarkInbox();
+            Monster monster;
+            lock (s.Game.UpdateLock)
+            {
+                player.Teleport(arena);
+                monster = make();
+                monster.EnterWorld(new Vector3D(arena.X + 6f, arena.Y, arena.Z));
+            }
+            uint id = 0;
+            var revealed = s.WaitUntil(() => monster.TryGetDynamicID(player, out id), TimeSpan.FromSeconds(5));
+            lock (s.Game.UpdateLock)
+            {
+                new DeathPayload(new PowerContext { World = world, User = player }, DamageType.Physical, monster, false).Apply();
+                monster.Dead = true;
+            }
+            bool Stopped() => bot.Client.MessagesAfter(before).OfType<PlayEffectMessage>()
+                .Any(m => m.ActorId == id && m.Effect == Effect.StopEliteLook);
+            // The death animation message follows in the same Apply call, so once it arrived a stop effect would have too.
+            var died = s.WaitUntil(() => bot.Client.MessagesAfter(before).OfType<PlayAnimationMessage>().Any(m => m.ActorID == id && m.AnimReason == 11),
+                TimeSpan.FromSeconds(3));
+            var stopped = s.WaitUntil(Stopped, TimeSpan.FromSeconds(elite ? 3 : 0));
+            ok &= Scenarios.Expect(revealed && died && stopped == elite,
+                $"a dying {name} {(elite ? "stops" : "does not stop")} the elite look (revealed={revealed}, died={died}, stop effect={stopped})");
+            lock (s.Game.UpdateLock)
+                if (monster.World != null) monster.Destroy();
+        }
+        return ok;
     }
 
     static bool CheckAffixCounts(Session s, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, ActorSno templateSno)
