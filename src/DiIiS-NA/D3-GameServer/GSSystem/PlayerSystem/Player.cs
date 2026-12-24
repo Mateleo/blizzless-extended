@@ -4983,11 +4983,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         _unlockedAchievements.Add(id);
         try
         {
-            var achievement = AchievementSystem.AchievementManager.GetAchievementById(id);
-            long platinum = -1;
-            foreach (var attr in achievement.AttributesList)
-                if (attr.Key == "Reward Currency Quantity")
-                    platinum = long.Parse(attr.Value);
+            var platinum = PlatinumReward(id) ?? -1;
             InGameClient.SendMessage(new MessageSystem.Message.Definitions.Platinum.PlatinumAchievementAwardedMessage
             {
                 CurrentPlatinum = InGameClient.BnetClient.Account.GameAccount.Platinum,
@@ -5006,6 +5002,29 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         {
             Logger.WarnException(e, "Exception on GrantAchievement(): ");
         }
+    }
+
+    private static long? PlatinumReward(ulong achievement) =>
+        AchievementSystem.AchievementManager.GetAchievementById(achievement).AttributesList
+            .Where(attr => attr.Key == "Reward Currency Quantity").Select(attr => (long?)long.Parse(attr.Value)).LastOrDefault();
+
+    // Without the pop-ups: each achievement and each of its rewards holds the screen for about two seconds.
+    public (int Count, long Platinum) GrantAchievementsQuietly(IEnumerable<ulong> ids)
+    {
+        if (PlaysChallengeHero) return (0, 0);
+        var account = InGameClient.BnetClient.Account.GameAccount;
+        var earned = account.Achievements.Where(a => a.Completion != -1).Select(a => a.AchievementId).Concat(_unlockedAchievements).ToHashSet();
+        var missing = ids.Where(id => !earned.Contains(id)).ToList();
+        if (missing.Count == 0) return (0, 0);
+        _unlockedAchievements.AddRange(missing);
+        var platinum = missing.Sum(id => PlatinumReward(id) ?? 0);
+        if (platinum > 0)
+        {
+            account.Platinum += (int)platinum;
+            Inventory.UpdateCurrencies();
+        }
+        ClientSystem.GameServer.GSBackend.GrantAchievements(Toon.GameAccount.PersistentID, missing);
+        return (missing.Count, platinum);
     }
 
     public void AddAchievementCounter(ulong id, uint count)

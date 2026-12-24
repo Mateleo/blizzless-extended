@@ -61,6 +61,13 @@ namespace DiIiS_NA.LoginServer.Battle
 					AchievementManager.GrantAchievement(client, achievementId);
 			});
 
+		public void GrantAchievements(ulong gameAccountId, IReadOnlyCollection<ulong> achievementIds) =>
+			Dispatch(() =>
+			{
+				foreach (var client in OnlineMatching(gameAccountId))
+					AchievementManager.GrantAchievements(client, achievementIds);
+			});
+
 		public void GrantCriteria(ulong gameAccountId, ulong criteriaId) =>
 			Dispatch(() =>
 			{

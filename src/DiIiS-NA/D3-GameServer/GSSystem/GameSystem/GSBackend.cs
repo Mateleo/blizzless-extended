@@ -1,4 +1,6 @@
-﻿using System;
+﻿
+using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using DiIiS_NA.Core.Backend;
 using DiIiS_NA.Core.Logging;
@@ -45,6 +47,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public void RegisterGameServer(string ip, int port) => _battleBackend.RegisterGameServer(ip, port);
 		public void RegisterPvPGameServer(string ip, int port) => _battleBackend.RegisterPvPGameServer(ip, port);
+		public void GrantAchievements(ulong gameAccountId, IReadOnlyCollection<ulong> achievementIds) =>
+			_battleBackend.GrantAchievements(gameAccountId, achievementIds);
+
 		public void GrantAchievement(ulong gameAccountId, ulong achievementId) => _battleBackend.GrantAchievement(gameAccountId, achievementId);
 		public void GrantCriteria(ulong gameAccountId, ulong criteriaId) => _battleBackend.GrantCriteria(gameAccountId, criteriaId);
 		public void UpdateAchievementCounter(ulong gameAccountId, int type, uint addCounter, int comparand, ulong achievement = 0) => _battleBackend.UpdateAchievementCounter(gameAccountId, type, addCounter, comparand, achievement);

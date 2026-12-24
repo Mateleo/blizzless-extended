@@ -73,6 +73,22 @@ namespace DiIiS_NA.Core.Storage
 			}
 		}
 
+		public static void InTransaction(Action<IStatelessSession> write)
+		{
+			try
+			{
+				using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
+				using var transaction = session.BeginTransaction();
+				write(session);
+				transaction.Commit();
+			}
+			catch (Exception e)
+			{
+				Logger.ErrorException(e, "Unhandled DB exception caught:");
+				throw;
+			}
+		}
+
 		public static void SessionDelete(Object obj)
 		{
 			try
