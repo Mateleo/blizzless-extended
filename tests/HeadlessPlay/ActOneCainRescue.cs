@@ -45,6 +45,7 @@ internal static class ActOneCainRescue
             .Select(m => (AnimationSno)m.tAnim[0].AnimationSNO).ToList();
         if (!deaths.Any(a => a.ToString().Contains("skeleton")) || deaths.Contains(AnimationSno.triunesummoner_death_02_persistentblood))
             return $"Cain's guard did not die like a skeleton: {string.Join(", ", deaths)}";
+        if (ActOneStory.CainStraightensUp(s) is { } bent) return bent;
         return s.WaitUntil(() => leader.Client.MessagesAfter(mark).OfType<QuestUpdateMessage>().Any(m =>
                 m.snoQuest == ActOneRescue.Quest && m.StepID == 17 && !m.Failed), TimeSpan.FromSeconds(5))
             ? null : "The skeleton died but the leader did not decode Rescue Cain step 17";

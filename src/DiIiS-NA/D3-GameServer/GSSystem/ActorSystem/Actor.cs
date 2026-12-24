@@ -101,7 +101,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public bool Visible { get; private set; }
 
 		public DiIiS_NA.Core.MPQ.FileFormats.QuestRange _questRange;
-		private AnimationSno _idleAnimation = AnimationSno._NONE;
 
 		protected DiIiS_NA.Core.MPQ.FileFormats.ConversationList ConversationList;
 		protected int ConversationListSno = -1;
@@ -573,23 +572,77 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}, target);
 		}
 
+		// PlayAnimationMessage.Duration: the client stores no end for -2 (0x140777ec0), so the actor never goes back to its
+		// idle and a one-shot animation stands still on its last frame (#368).
+		public const int UntilReplaced = -2;
+
+		private const int NoIdleTag = -1;
+		private int _idleTag = NoIdleTag;
+		private AnimationSno _idlePose = AnimationSno._NONE;
+
+		protected bool HasScriptedIdle => _idleTag != NoIdleTag || _idlePose != AnimationSno._NONE;
+
+		// The client keeps an actor's idle as a tag of its anim set (0x140776990) and finds nothing to play for an SNO.
 		public void SetIdleAnimation(AnimationSno animationSNO)
 		{
-			if (this.World == null || animationSNO == AnimationSno._NONE) return;
-			_idleAnimation = animationSNO;
-
-			World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
-			{
-				ActorID = this.DynamicID(plr),
-				AnimationSNO = (int)animationSNO
-			}, this);
+			if (World == null || animationSNO == AnimationSno._NONE) return;
+			var tagged = AnimationSet?.Animations.FirstOrDefault(entry => entry.Value == animationSNO) ?? default;
+			_idleTag = tagged.Value == animationSNO ? tagged.Key : NoIdleTag;
+			_idlePose = _idleTag == NoIdleTag ? animationSNO : AnimationSno._NONE;
+			ShowIdle();
 		}
+
+		public void SetIdleAnimation(TagKeyInt tag)
+		{
+			if (World == null) return;
+			_idleTag = tag.ID;
+			_idlePose = AnimationSno._NONE;
+			ShowIdle();
+		}
+
+		private void ShowIdle()
+		{
+			var (tag, pose) = (_idleTag, _idlePose);
+			World.BroadcastIfRevealed(plr => IdleMessage(plr, tag, pose), this);
+		}
+
+		// Back to the idle of the actor's anim set.
+		public void ResetIdleAnimation()
+		{
+			if (World == null || !HasScriptedIdle) return;
+			SetIdleAnimation(this is Living && AnimationSet?.TagExists(AnimationTags.Idle) == true ? AnimationSetKeys.Idle : AnimationSetKeys.IdleDefault);
+			_idleTag = NoIdleTag;
+		}
+
+		// An idle the actor's anim set does not hold can only be played, and kept.
+		private GameMessage IdleMessage(Player plr, int tag, AnimationSno pose) => tag != NoIdleTag
+			? new SetIdleAnimationMessage { ActorID = DynamicID(plr), AnimationSNO = tag }
+			: new PlayAnimationMessage
+			{
+				ActorID = DynamicID(plr),
+				AnimReason = 3,
+				tAnim = new[] { new PlayAnimationMessageSpec { Duration = UntilReplaced, AnimationSNO = (int)pose, Speed = 1f } }
+			};
+
+		// One pass of an animation. Its frame rate is in frames a tick.
+		public static int AnimationTicks(AnimationSno animation, float speed = 1f, int permutation = 0)
+		{
+			if (OneShot(animation) is not { } anim) return UntilReplaced;
+			var pass = anim.Permutations[Math.Clamp(permutation, 0, anim.Permutations.Count - 1)];
+			return pass.FrameRate > 0f && speed > 0f ? Math.Max(1, (int)Math.Ceiling((pass.KeyframePosCount - 1) / pass.FrameRate / speed)) : UntilReplaced;
+		}
+
+		private static DiIiS_NA.Core.MPQ.FileFormats.Anim OneShot(AnimationSno animation) =>
+			MPQStorage.Data.Assets[SNOGroup.Anim].TryGetValue((int)animation, out var asset) &&
+			asset.Data is DiIiS_NA.Core.MPQ.FileFormats.Anim { PlaybackMode: 0, Permutations.Count: > 0 } anim ? anim : null;
+
+		private const int DeathReason = 11;
 
 		public void PlayAnimationAsSpawn(AnimationSno animationSNO)
 		{
 			if (this is Monster)
 			{
-
+				var length = AnimationTicks(animationSNO);
 				World.BroadcastIfRevealed(plr => new PlayAnimationMessage
 					{
 						ActorID = DynamicID(plr),
@@ -599,7 +652,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						{
 							new PlayAnimationMessageSpec
 							{
-								Duration = -2,
+								Duration = length,
 								AnimationSNO = (int)animationSNO,
 								PermutationIndex = 0x0,
 								AnimationTag = 0,
@@ -620,6 +673,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			if (this.World == null) return;
 
+			// Bodies and gizmos keep the last frame: a corpse stays down and a lever stays pulled.
+			var length = this is Living && animationType != DeathReason ? AnimationTicks(animationSNO, speed, permutation) : UntilReplaced;
 			World.BroadcastIfRevealed(plr => new PlayAnimationMessage
 			{
 				ActorID = DynamicID(plr),
@@ -629,7 +684,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				{
 					new()
 					{
-						Duration = ticksToPlay ?? -2,
+						Duration = ticksToPlay ?? length,
 						AnimationSNO = (int)animationSNO,
 						PermutationIndex = permutation,
 						AnimationTag = 0,
@@ -917,12 +972,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				#endregion
 
-				if (_idleAnimation != AnimationSno._NONE)
-					player.InGameClient.SendMessage(new SetIdleAnimationMessage
-					{
-						ActorID = DynamicID(player),
-						AnimationSNO = (int)_idleAnimation
-					});
+				if (HasScriptedIdle) player.InGameClient.SendMessage(IdleMessage(player, _idleTag, _idlePose));
 
 				return true;
 			}

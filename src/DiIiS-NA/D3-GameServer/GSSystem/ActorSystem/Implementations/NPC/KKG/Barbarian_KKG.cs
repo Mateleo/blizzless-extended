@@ -10,7 +10,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public Barbarian_KKG(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			this.PlayActionAnimation(AnimationSno.barbarian_kkg_follower_hth_kkgevent_sit);
+			this.PlayActionAnimation(AnimationSno.barbarian_kkg_follower_hth_kkgevent_sit, ticksToPlay: UntilReplaced);
 		}
 	}
 }

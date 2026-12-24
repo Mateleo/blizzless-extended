@@ -15,13 +15,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             foreach (var Summoner in Summoners)
                 targets.Actors.Add(Summoner);
             WeaponDamage(targets, 100.00f, DamageType.Physical);
-            User.PlayAnimation(5, AnimationSno.leah_hulkout_spellcast);
-
-            User.World.BroadcastInclusive(plr => new SetIdleAnimationMessage
-            {
-                ActorID = User.DynamicID(plr),
-                AnimationSNO = 147942
-            }, User);
+            User.PlayAnimation(5, AnimationSno.leah_hulkout_spellcast, ticksToPlay: 60);
+            User.SetIdleAnimation(AnimationSno.leah_hulkout_post);
             yield break;
         }
 

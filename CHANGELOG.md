@@ -31,6 +31,17 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.3.1
+
+*Unreleased*
+
+### Cutscenes and story characters
+
+- **Characters no longer freeze at the end of a gesture.** The ghost of King Leoric hovers again once he has risen from the ledge, and Deckard Cain straightens up after parrying a blow instead of staying bent over, also when the fight is won. The same goes for story characters in every act (#368).
+- **Story characters keep the pose the story gives them.** It used to be lost, for example on the cultists who hold up their hands (#368).
+
+---
+
 # Patch 2.3.0
 
 *December 24, 2026*
