@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.Helpers.Math;
+using DiIiS_NA.Core.Storage;
+using Microsoft.Data.Sqlite;
 
 namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 {
@@ -36,6 +38,40 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		public static bool IsRange(int la, int monsterId) => Spawns[la].Range.Contains(monsterId);
 
 		public static bool IsDangerous(int la, int monsterId) => Spawns[la].Dangerous.Contains(monsterId);
+
+		private static readonly Lazy<Dictionary<int, List<(int Weight, int Champions, int Rares)>>> ElitePopulations = new(LoadElitePopulations);
+
+		// Retail's champion and rare pack counts of a level area. The client's LevelArea files hold no populations; mpqdata.db
+		// keeps those of an earlier client for most of Act I. I1_1 counts champion packs, I1_2 rare packs.
+		public static (int Champions, int Rares)? ElitePacks(int levelArea)
+		{
+			if (!ElitePopulations.Value.TryGetValue(levelArea, out var populations)) return null;
+			// An area with several populations gets one of them, by weight.
+			var total = populations.Sum(p => p.Weight);
+			if (total <= 0) return (populations[0].Champions, populations[0].Rares);
+			var roll = FastRandom.Instance.Next(total);
+			var picked = populations.First(p => (roll -= p.Weight) < 0);
+			return (picked.Champions, picked.Rares);
+		}
+
+		private static Dictionary<int, List<(int, int, int)>> LoadElitePopulations()
+		{
+			var result = new Dictionary<int, List<(int, int, int)>>();
+			// Its own connection: the shared one belongs to the asset loader.
+			using var connection = new SqliteConnection($"Data Source={DBManager.AssetDirectory}/mpqdata.db;Mode=ReadOnly");
+			connection.Open();
+			using var command = connection.CreateCommand();
+			command.CommandText = "SELECT j.LevelAreaId, p.I0, p.I1_1, p.I1_2 FROM LevelArea_LevelAreaSpawnPopulation_SpawnPopulation j " +
+				"JOIN LevelAreaSpawnPopulation p ON p.Id = j.LevelAreaSpawnPopulationId WHERE p.SpawnGroupsCount > 0";
+			using var reader = command.ExecuteReader();
+			while (reader.Read())
+			{
+				var area = reader.GetInt32(0);
+				if (!result.TryGetValue(area, out var populations)) result[area] = populations = new();
+				populations.Add((reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3)));
+			}
+			return result;
+		}
 
 		public static void RegenerateDensity()
 		{
