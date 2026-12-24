@@ -39,7 +39,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 				{
 					foreach (var monster in monsters)
 					{
-						monster.Attributes[GameAttributes.Quest_Monster] = true;
 						monster.Attributes[GameAttributes.God] = false;
 						(monster as Monster).Brain.Activate();
 						monster.Attributes.BroadcastChangedIfRevealed();
@@ -58,7 +57,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 							{
 								foreach (var monster in monsters)
 								{
-									monster.Attributes[GameAttributes.Quest_Monster] = true;
 									monster.Attributes[GameAttributes.God] = false;
 									(monster as Monster).Brain.Activate();
 									monster.Attributes.BroadcastChangedIfRevealed();
