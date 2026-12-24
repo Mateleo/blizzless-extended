@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.2.4](#patch-224)**: a command to unlock achievements, and an Achievements panel that keeps up while you play.
+- **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
 - **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, your hero no longer freezes on entering the Cathedral, New Tristram's gate guards shoot with real bows, healers light you up when they heal you, the monsters you are hunting are red dots on the minimap, and Act I areas get their own number of elite packs.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
 - **[Patch 2.2.1](#patch-221)**: Act IV can be played through without reloading, *The Legacy of Cain* plays closer to the live game, companions walk around walls and shoot at what they can hit, and quest markers and waypoints show on the minimap.
@@ -31,7 +31,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Patch 2.2.4
+# Patch 2.3.0
+
+*December 24, 2026*
+
+A small release: unlock any achievement, or all of them, with a command, and see the ones you earn in the Achievements panel right away.
 
 ## GM Commands
 
