@@ -1,4 +1,5 @@
 ﻿using DiIiS_NA.Core.Logging;
+using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.LoginServer.Battle;
 using System;
 using System.Collections.Generic;
@@ -142,19 +143,18 @@ namespace DiIiS_NA.GameServer.CommandManager
 			return true;
 		}
 
-		[CommandGroup("commands", "Lists available commands for your user-level.")]
+		[CommandGroup("commands", "Lists available commands for your user-level.", Account.UserLevels.User)]
 		public class CommandsCommandGroup : CommandGroup
 		{
 			public override string Fallback(string[] parameters = null, BattleClient invokerClient = null)
 			{
-				var output = "Available commands:\n";
-				output =
-					invokerClient != null
-						? CommandGroups.Where(pair => pair.Key.MinUserLevel > invokerClient?.Account.UserLevel)
-							.Aggregate(output, (current, pair) => current + ($"{CommandsConfig.Instance.CommandPrefix}{pair.Key.Name}: {pair.Key.Help}\n\n"))
-						: CommandGroups
-							.Where(s=>!s.Key.InGameOnly)
-							.Aggregate(output, (current, pair) => current + (($"$[underline green]${CommandsConfig.Instance.CommandPrefix}{pair.Key.Name}$[/]$: $[white]${pair.Key.Help}$[/]$\n")));
+				var prefix = CommandsConfig.Instance.CommandPrefix;
+				// Names only in the game: the client's chat shows about ten lines.
+				var output = "Available commands:\n" + (invokerClient != null
+					? string.Join(", ", CommandGroups.Keys.Where(group => group.MinUserLevel <= invokerClient.Account.UserLevel)
+						.Select(group => $"{prefix}{group.Name}").Order(StringComparer.Ordinal)) + "\n"
+					: string.Concat(CommandGroups.Keys.Where(group => !group.InGameOnly)
+						.Select(group => $"$[underline green]${prefix}{group.Name}$[/]$: $[white]${group.Help}$[/]$\n")));
 
 				return output + $"Type '{CommandsConfig.Instance.CommandPrefix}help <command>' to get help about a specific command.";
 			}
