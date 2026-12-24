@@ -63,7 +63,7 @@ internal static class ActOneCrown
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
         leader.Use(-1, door);
         var failure = ActOne.Fight(s, 51, () => AdvanceLines(leader, ref seen, 131339, 131774),
-            true, TimeSpan.FromSeconds(150), true, ActorSno._zombieskinny_a_leahinn);
+            false, TimeSpan.FromSeconds(150), true, ActorSno._zombieskinny_a_leahinn);
         return failure ?? ExpectStep(s, marks, 51);
     }
 

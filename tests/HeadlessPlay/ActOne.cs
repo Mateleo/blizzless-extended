@@ -244,7 +244,10 @@ internal static class ActOne
             if (rumford == null || !CampaignNavigation.Approach(s, s.Bot0, rumford.Position, 8f))
                 return "Could not walk to the New Tristram gate from the checkpoint";
         }
-        var failure = Fight(s, 42, null, true, TimeSpan.FromSeconds(75), false, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
+        // The waves rise by the gate; the same zombies also roam farther off.
+        var gate = world.GetActorBySNO(ActorSno._captainrumfoord).Position;
+        var failure = Fight(s, 42, null, false, TimeSpan.FromSeconds(75), false,
+            monster => MovementHelpers.GetDistance(monster.Position, gate) < 60f, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
         if (failure != null) return failure;
 
         var captain = (InteractiveNPC)world.GetActorBySNO(ActorSno._captainrumfoord);
@@ -261,7 +264,11 @@ internal static class ActOne
         Fight(s, nextStep, update, true, TimeSpan.FromSeconds(40), false, targets);
 
     internal static string Fight(Session s, int nextStep, Action update, bool requireQuestMarker, TimeSpan timeout,
-        bool recover, params ActorSno[] targets)
+        bool recover, params ActorSno[] targets) =>
+        Fight(s, nextStep, update, requireQuestMarker, timeout, recover, _ => true, targets);
+
+    static string Fight(Session s, int nextStep, Action update, bool requireQuestMarker, TimeSpan timeout,
+        bool recover, Func<Monster, bool> wanted, params ActorSno[] targets)
     {
         var bots = s.Bots;
         var world = s.Bot0.Player.World;
@@ -277,7 +284,7 @@ internal static class ActOne
             if (s.Game.CurrentQuest == quest && s.Game.CurrentStep == nextStep) return null;
             var mobs = world.GetActorsBySNO(targets)
                 .OfType<Monster>().Where(m => !m.Dead && (!requireQuestMarker || m.Attributes[GameAttributes.Quest_Monster]) &&
-                    !m.Attributes[GameAttributes.God]).ToArray();
+                    !m.Attributes[GameAttributes.God] && wanted(m)).ToArray();
             foreach (var monster in mobs) seen.Add(monster.GlobalID);
             for (var i = 0; i < bots.Count; i++)
             {

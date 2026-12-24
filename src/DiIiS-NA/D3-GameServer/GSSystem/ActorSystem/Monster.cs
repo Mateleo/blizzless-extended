@@ -40,6 +40,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public bool IsIllusion { get; set; }
 
+		// The level area an elite pack was laid for; its members can stand across the border (#222).
+		public int PackLevelArea { get; set; }
+
 		private int _adjustedPlayers = 1;
 		private object _adjustLock = new object();
 		private float _baseHitpointsMax;

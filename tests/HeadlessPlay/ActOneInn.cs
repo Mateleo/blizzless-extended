@@ -94,7 +94,7 @@ internal static class ActOneInn
         var crowded = StandBehind(s, leader, host);
         if (crowded != null) return crowded;
 
-        var failure = ActOne.Fight(s, 46, Hear, ActorSno._zombieskinny_a_leahinn);
+        var failure = ActOne.Fight(s, 46, Hear, false, TimeSpan.FromSeconds(40), false, ActorSno._zombieskinny_a_leahinn);
         if (failure != null) return failure;
         if (!s.WaitUntil(() => { Hear(); return answered; }, TimeSpan.FromSeconds(5))) return "The barkeep says nothing after the fight";
         if (!s.WaitUntil(() => MovementHelpers.GetDistance(host.Position, post) < 2f, TimeSpan.FromSeconds(10)))

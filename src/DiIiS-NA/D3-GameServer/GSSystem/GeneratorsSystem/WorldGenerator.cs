@@ -90,20 +90,37 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 		private const float ImmediateLayoutRange = 60f;
 
-		// Retail places a few elite packs per campaign level area, however large: at most three in any area of a full
-		// Act I video (Hard), estimated as one per eight scenes (#222).
-		private readonly HashSet<Scene> _eliteScenes = new();
+		// Retail places a set number of elite packs per campaign level area, however large (#222). Where the data has no
+		// count, at most three: the most seen in any area of a full Act I video, estimated as one per eight scenes.
+		private readonly Dictionary<Scene, Queue<MonsterType>> _eliteScenes = new();
 		private readonly HashSet<Scene> _plannedScenes = new();
 
-		private void PlanElitePacks(List<Scene> scenes)
+		private void PlanElitePacks(int levelArea, List<Scene> scenes)
 		{
 			// Adventure Mode and rifts keep the chance per pack: their progress counts on elites.
 			if (Game.CurrentAct == 3000) return;
 			var spawnable = scenes.Where(s => !s.SceneData.NoSpawn).OrderBy(_ => FastRandom.Instance.Next()).ToList();
+			var packs = SpawnGenerator.ElitePacks(levelArea) is { } retail
+				? Enumerable.Repeat(MonsterType.Champion, retail.Champions).Concat(Enumerable.Repeat(MonsterType.Elite, retail.Rares))
+				: Enumerable.Range(0, Math.Min(3, (spawnable.Count + 4) / 8))
+					.Select(_ => FastRandom.Instance.NextDouble() < 0.5 ? MonsterType.Champion : MonsterType.Elite);
+			// A scene's first area is the one it stands in; the others only border it.
+			var home = spawnable.Where(s => s.Specification.SNOLevelAreas[0] == levelArea).ToList();
+			if (home.Count == 0) home = spawnable;
+			// No monster is placed by a waypoint (LoadActor): a scene that holds one takes a pack last.
+			home = home.OrderBy(s => s.World.QuadTree.Query<Waypoint>(s.Bounds).Count > 0).ToList();
 			lock (_lazyLock)
 			{
 				_plannedScenes.UnionWith(spawnable);
-				_eliteScenes.UnionWith(spawnable.Take(Math.Min(3, (spawnable.Count + 4) / 8)));
+				// One pack a scene, unless the area has fewer scenes than packs.
+				var next = 0;
+				foreach (var pack in packs)
+				{
+					if (home.Count == 0) break;
+					var scene = home[next++ % home.Count];
+					if (!_eliteScenes.TryGetValue(scene, out var due)) _eliteScenes[scene] = due = new();
+					due.Enqueue(pack);
+				}
 			}
 		}
 
@@ -1619,6 +1636,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		private void LoadLevelAreas(Dictionary<int, List<Scene>> levelAreas, World world)
 		{
 			Dictionary<PRTransform, DiIiS_NA.Core.MPQ.FileFormats.ActorData> dict = new Dictionary<PRTransform, DiIiS_NA.Core.MPQ.FileFormats.ActorData>();
+			// Planned before any layout: an outdoor scene belongs to several areas, and the first to lay it lays them all.
+			if (!world.DRLGEmuActive)
+				foreach (var (area, scenes) in levelAreas)
+					if (SpawnGenerator.Spawns.ContainsKey(area)) PlanElitePacks(area, scenes);
 			foreach (int la in levelAreas.Keys)
 			{
 				SNOHandle levelAreaHandle = new SNOHandle(SNOGroup.LevelArea, la);
@@ -1696,7 +1717,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				if (world.DRLGEmuActive)
 				{
 					int wid = SyntheticTilesets.SpawnTable(world.SNO) ?? (int)world.SNO;
-					if (SpawnGenerator.Spawns.ContainsKey(wid)) PlanElitePacks(levelAreas.First().Value);
+					if (SpawnGenerator.Spawns.ContainsKey(wid)) PlanElitePacks(wid, levelAreas.First().Value);
 					foreach (var scene in levelAreas.First().Value)
 					{
 						if (!SpawnGenerator.Spawns.ContainsKey(wid)) break;
@@ -1778,7 +1799,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				}
 				else
 				{
-					if (SpawnGenerator.Spawns.ContainsKey(la)) PlanElitePacks(levelAreas[la]);
 					foreach (var scene in levelAreas[la])
 					{
 						if (!SpawnGenerator.Spawns.ContainsKey(la)) break;
@@ -1887,6 +1907,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			// A quest monster in a random pool: retail has one Wretched Mother with her pack, not several per pack (#222).
 			const int wretchedMother = (int)ActorSno._zombiefemale_a_tristramquest_unique;
 			var motherPlaced = false;
+			var eliteRetries = 20;
 
 			for (int i = 0; i < packs_count; i++)
 			{
@@ -1896,14 +1917,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 				if ((scene.NavMesh.Squares[y * scene.NavMesh.SquaresCountX + x].Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.NoSpawn) == 0)
 				{
-					bool planned, due;
+					bool planned;
+					var due = MonsterType.Default;
 					lock (_lazyLock)
 					{
 						planned = _plannedScenes.Contains(scene);
-						due = _eliteScenes.Remove(scene);
+						if (_eliteScenes.TryGetValue(scene, out var waiting) && waiting.Count > 0) due = waiting.Dequeue();
 					}
-					var dueChampion = due && FastRandom.Instance.NextDouble() < 0.5;
-					bool isElite = planned ? due && !dueChampion : FastRandom.Instance.NextDouble() < 0.03;
+					bool isElite = planned ? due == MonsterType.Elite : FastRandom.Instance.NextDouble() < 0.03;
 					if (isElite)
 					{
 						#region elite spawn
@@ -1933,10 +1954,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 									(n == 0 ? MonsterType.Elite : MonsterType.EliteMinion),
 									groupId
 								);
+								if (n == 0 && actor == 0 && planned && eliteRetries-- > 0)
+								{
+									RequeuePack(scene, due);
+									i--;
+									break;
+								}
 								if (actor > 0)
 									if (n == 0)
 									{
 										var leader = world.GetActorByGlobalId(actor);
+										if (leader is ActorSystem.Monster rare) rare.PackLevelArea = scene.Specification.SNOLevelAreas[0];
 										packAffixes = MonsterAffixGenerator.Generate(leader, MonsterAffixGenerator.AffixCount(leader));
 										if (leader != null && leader.Attributes[GameAttributes.Minion_Count_Bonus_Percent] > 0f)
 											maxMembers = 9;
@@ -1949,7 +1977,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					#endregion
 					else
 					{
-						bool isChampion = planned ? dueChampion : FastRandom.Instance.NextDouble() < 0.07;
+						bool isChampion = planned ? due == MonsterType.Champion : FastRandom.Instance.NextDouble() < 0.07;
 						if (!isChampion)
 						#region default spawn
 						{
@@ -2005,6 +2033,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 										MonsterType.Champion,
 										groupId
 									);
+									if (n == 0 && actor == 0 && planned && eliteRetries-- > 0)
+									{
+										RequeuePack(scene, due);
+										i--;
+										break;
+									}
+									if (world.GetActorByGlobalId(actor) is ActorSystem.Monster champion) champion.PackLevelArea = scene.Specification.SNOLevelAreas[0];
 									if (actor > 0)
 										if (n == 0)
 										{
@@ -2021,6 +2056,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				}
 				else i--;
 			}
+		}
+
+		// A waypoint or a portal refused the leader's spot: the area still gets its pack, on another cell of the scene.
+		private void RequeuePack(Scene scene, MonsterType pack)
+		{
+			lock (_lazyLock) _eliteScenes[scene].Enqueue(pack);
 		}
 
 		private static Vector3D ScatteredSpawnPosition(World world, Scene scene, int x, int y)
