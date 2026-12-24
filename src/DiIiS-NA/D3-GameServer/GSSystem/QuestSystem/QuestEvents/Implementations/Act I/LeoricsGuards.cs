@@ -36,8 +36,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		{
 			var sno = spawner.SNO == ActorSno._trdun_rescuecainskelspawner_unique ? ActorSno._skeleton_a_cain_unique : ActorSno._skeleton_a_cain;
 			if (spawner.World.SpawnMonster(sno, spawner.Position) is not Monster guard) return null;
-			guard.Attributes[GameAttributes.Quest_Monster] = true;
-			guard.Attributes.BroadcastChangedIfRevealed();
 			// Leoric's wisps fly in and the skeleton rises where they land; the animation brings the effects and the sound.
 			if (guard.AnimationSet?.TagMapAnimDefault.ContainsKey(SummonedBySkeletonKing) == true)
 				guard.PlayAnimation(5, (AnimationSno)guard.AnimationSet.TagMapAnimDefault[SummonedBySkeletonKing].Int);

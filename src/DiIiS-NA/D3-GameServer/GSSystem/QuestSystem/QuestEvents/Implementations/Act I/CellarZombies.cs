@@ -43,11 +43,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 				}
 			}
 
-			foreach (var actor in actorstotarget)
-			{
-				actor.Attributes[GameAttributes.Quest_Monster] = true;
-				actor.Attributes.BroadcastChangedIfRevealed();
-			}
 			StartConversation(world, 131339);
 		}
 

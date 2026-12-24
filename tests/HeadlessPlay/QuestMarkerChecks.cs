@@ -6,6 +6,8 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
 
 namespace HeadlessPlay;
 
@@ -26,6 +28,48 @@ internal static class QuestMarkerChecks
     static bool Marked(List<Vector3D> markers, Actor actor) => markers.Any(p => MovementHelpers.GetDistance(p, actor.Position) < 1f);
 
     public static bool Run(Options o) => Levers(o) & BogPlace(o);
+
+    // Walks the hero beside the actor and waits until it is a quest target on the client's minimap list.
+    static bool Arrive(Session s, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Actor actor)
+    {
+        var (bot, player) = (s.Bot0, s.Bot0.Player);
+        var beside = new Vector3D(actor.Position.X + 20f, actor.Position.Y, actor.Position.Z);
+        lock (s.Game.UpdateLock)
+        {
+            if (player.World == world) player.Teleport(beside);
+            else player.ChangeWorld(world, beside);
+        }
+        s.WaitUntil(() => !player.BetweenWorlds, TimeSpan.FromSeconds(10));
+        // The scripts left for the world run at the first step of a hero.
+        bot.MoveTo(new Vector3D(beside.X - 2f, beside.Y, beside.Z));
+        return s.WaitUntil(() => Listed(s, actor), TimeSpan.FromSeconds(10));
+    }
+
+    static bool Listed(Session s, Actor a) => a.IsRevealedToPlayer(s.Bot0.Player) && a.Attributes[GameAttributes.Quest_Monster] &&
+        s.Bot0.Client.Inbox.OfType<ACDCreateActorMessage>().Any(m => m.ActorId == a.DynamicID(s.Bot0.Player));
+
+    // The red minimap dots of the monsters an objective or a waved event wants dead: the Corpse Piles of Souls of the
+    // Dead, then every monster of a waved invasion.
+    public static bool Dots(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"dots{Guid.NewGuid():N}"), act: 400, quest: 284683, step: 57, level: 60);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var (bot, player) = (s.Bot0, s.Bot0.Player);
+        var court = s.Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt);
+        lock (s.Game.UpdateLock) player.Attributes[GameAttributes.Invulnerable] = true;
+        List<Actor> Piles() => court.GetActorsBySNO(ActorSno._x1_deathorb_bodypile);
+        s.WaitUntil(() => Piles().Count > 0, TimeSpan.FromSeconds(10));
+        var pile = Piles().FirstOrDefault();
+        if (!Scenarios.Expect(pile != null, "Gideon's Court has Corpse Piles")) return false;
+        var ok = Scenarios.Expect(Arrive(s, court, pile), $"284683/57 puts a red dot on a Corpse Pile ({Piles().Count} piles)");
+
+        var before = court.Actors.Values.Select(a => a.GlobalID).ToHashSet();
+        lock (s.Game.UpdateLock)
+            new WavedInvasion(player.Position, 20f, new List<ActorSno> { ActorSno._ghoul_a }, ActorSno.__NONE).Execute(court);
+        List<Actor> Wave() => court.Actors.Values.Where(a => a.SNO == ActorSno._ghoul_a && !before.Contains(a.GlobalID)).ToList();
+        return ok & Scenarios.Expect(s.WaitUntil(() => Wave().Count >= 10 && Wave().All(m => Listed(s, m)), TimeSpan.FromSeconds(10)),
+            $"every monster of a waved invasion has a red dot ({Wave().Count(m => Listed(s, m))}/{Wave().Count})");
+    }
 
     // Act V names a place of its own when A Rescue starts, which the objective's markers must not wipe.
     static bool BogPlace(Options o)

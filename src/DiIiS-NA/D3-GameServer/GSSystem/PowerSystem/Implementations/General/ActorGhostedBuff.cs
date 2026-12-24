@@ -220,10 +220,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					monster.HasLoot = (Target.World.Game.CurrentAct == 3000);
 					monster.Unstuck();
 					monster.Teleport(new Vector3D(monster.Position.X, monster.Position.Y, monster.World.GetZForLocation(monster.Position, Target.Position.Z)));
+					MarkAsTarget(monster);
 				}
 				_tickTimer = WaitSeconds(4f);
 			}
 			return false;
+		}
+
+		// Retail puts a red minimap dot on every monster of a waved event.
+		static void MarkAsTarget(Actor monster)
+		{
+			monster.Attributes[GameAttributes.Quest_Monster] = true;
+			monster.Attributes.BroadcastChangedIfRevealed();
 		}
 
 		public override void Remove()
@@ -243,6 +251,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						if (leaderMob.GroupId == 0) leaderMob.GroupId = 1;
 						leaderMob.Unstuck();
 						leaderMob.Teleport(new Vector3D(leaderMob.Position.X, leaderMob.Position.Y, leaderMob.World.GetZForLocation(leaderMob.Position, Target.Position.Z)));
+						MarkAsTarget(leaderMob);
 						packAffixes = MonsterAffixGenerator.Generate(leaderMob, MonsterAffixGenerator.AffixCount(leaderMob));
 						if (leaderMob.Attributes[GameAttributes.Minion_Count_Bonus_Percent] > 0f)
 							maxMembers = 7;
@@ -255,6 +264,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						minion.Unstuck();
 						minion.Teleport(new Vector3D(minion.Position.X, minion.Position.Y, minion.World.GetZForLocation(minion.Position, Target.Position.Z)));
 						MonsterAffixGenerator.CopyAffixes(minion, packAffixes);
+						MarkAsTarget(minion);
 					}
 				}
 			}

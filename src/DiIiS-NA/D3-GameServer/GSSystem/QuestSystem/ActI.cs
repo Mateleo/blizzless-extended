@@ -1536,6 +1536,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         if (Game.CurrentQuest == 73236 && Game.CurrentStep == 11)
                         {
                             Game.GetWorld(WorldSno.trout_townattack).SpawnMonster(ActorSno._townattack_summoner_unique, new Vector3D { X = 581.237f, Y = 584.346f, Z = 70.1f });
+                            ActivateQuestMonsters(Game.GetWorld(WorldSno.trout_townattack), ActorSno._townattack_summoner_unique);
                         }
                         ListenKill(ActorSno._townattack_summoner_unique, 1, new Advance());
                     });
