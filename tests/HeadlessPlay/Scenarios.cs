@@ -107,6 +107,7 @@ public static class Scenarios
         ["townportal"] = TownPortalChecks.Run,
         ["advwaypoints"] = AdventureWaypointChecks.Run,
         ["bountyach"] = BountyAchievementChecks.Run,
+        ["achievementcmd"] = AchievementCommandChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,
         ["belialportal"] = BossPortalChecks.Belial,
         ["vendor"] = VendorChecks.Run,

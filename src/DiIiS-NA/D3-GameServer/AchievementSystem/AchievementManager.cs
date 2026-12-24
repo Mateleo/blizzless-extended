@@ -2,6 +2,8 @@
 using DiIiS_NA.Core.Helpers.IO;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
+using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.LoginServer.Battle;
 using DiIiS_NA.LoginServer.Objects;
@@ -68,6 +70,7 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 		{
 			get { return _achievements.AchievementList; }
 		}
+		public static IList<D3.AchievementsStaticData.StaticCategoryDefinition> GetAllCategories => _achievements.CategoryList;
 
 		public static bool IsHardcore(ulong achId)
 		{
@@ -100,6 +103,15 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 				return Achi;
 			else
 				return null;
+		}
+
+		// "Superseding" points at the tier before this one: Deep Pockets names Moneybags.
+		public static List<ulong> WithEarlierTiers(ulong id)
+		{
+			var tiers = new List<ulong>();
+			for (var tier = GetAchievementById(id); tier != null; tier = tier.HasSupersedingAchievementId ? GetAchievementById(tier.SupersedingAchievementId) : null)
+				tiers.Insert(0, tier.Id);
+			return tiers;
 		}
 
 		public static void UpdateSnapshot(BattleClient client, ulong achievementId = 0, ulong criteriaId = 0, uint quantity = 1)
@@ -187,6 +199,16 @@ namespace DiIiS_NA.GameServer.AchievementSystem
 					client.Account.GameAccount.Record(record);
 
 					UpdateSnapshot(client, achievementId);
+
+					// The client keeps the Achievements panel it loaded at login until it is told of a new one.
+					if (client.InGameClient is { Player: not null } inGame) inGame.SendMessage(new GenericBlobMessage(Opcodes.AchievementAwarded)
+					{
+						Data = D3.Achievements.AchievementAwardedNotification.CreateBuilder()
+							.SetGameAccountId(D3.OnlineService.GameAccountHandle.CreateBuilder()
+								.SetId((uint)client.Account.GameAccount.BnetEntityId.Low).SetProgram(17459).SetRegion(1))
+							.AddAchievementIds(achievementId)
+							.Build().ToByteArray()
+					});
 
 					if (IsHardcore(achievementId))
 					{
