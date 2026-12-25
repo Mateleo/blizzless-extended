@@ -68,6 +68,7 @@ public static class Scenarios
         ["spiderqueen"] = ActOneCoven.SpiderQueenScenario,
         ["triggeredcallouts"] = TriggeredCalloutChecks.Run,
         ["ambientdeaths"] = AmbientDeathChecks.Run,
+        ["traps"] = TrapChecks.Run,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,

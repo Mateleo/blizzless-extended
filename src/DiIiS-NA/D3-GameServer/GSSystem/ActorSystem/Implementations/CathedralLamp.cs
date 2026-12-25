@@ -1,5 +1,6 @@
 ﻿using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
@@ -7,7 +8,6 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using System;
-using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
@@ -42,6 +42,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public void Die(Actor source = null)
 		{
+			if (Attributes[GameAttributes.Deleted_On_Server]) return;
 			base.OnTargeted(null, null);
 
 			Logger.Trace("Breaked barricade, id: {0}", SNO);
@@ -68,19 +69,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 			Attributes[GameAttributes.Deleted_On_Server] = true;
 			Attributes[GameAttributes.Could_Have_Ragdolled] = true;
-			Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] = 5f;
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 5f;
 			Attributes.BroadcastChangedIfRevealed();
 
-			Task.Delay(1500).ContinueWith(delegate
-			{
-				World.PowerManager.RunPower(this, 30209);
-				var DataOfSkill = DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[Core.Types.SNO.SNOGroup.Anim][10217].Data;
-
-				Destroy();
-			});
-
+			World.PowerManager.RunPower(this, 30209);
+			World.Game.Play(new SceneScript(World, () => World != null).Wait(2f).Then(Destroy));
 		}
 
 		public override void OnTargeted(Player player, TargetMessage message)

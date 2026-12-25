@@ -56,6 +56,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ObjectsSystem
 		public HashSet<KeyId> _changedAttributes = new HashSet<KeyId>();
 		public Dictionary<KeyId, GameAttributeValue> _attributeValues = new Dictionary<KeyId, GameAttributeValue>();
 		private WorldObject _parent;
+		public WorldObject Owner => _parent;
 
 		public GameAttributeMap(WorldObject parent)
 		{

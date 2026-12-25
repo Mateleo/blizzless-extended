@@ -232,6 +232,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public float HpModifier { get; set; } = 1f;
 		public float DmgModifier { get; set; } = 1f;
+
+		public float MonsterHealthModifier(World world) =>
+			InGreaterRift(world) ? GreaterRiftRow.HPMod * GameModsConfig.Instance.Monster.HealthMultiplier : HpModifier;
+		public float MonsterDamageModifier(World world) =>
+			InGreaterRift(world) ? GreaterRiftRow.DmgMod * GameModsConfig.Instance.Monster.DamageMultiplier : DmgModifier;
 		public float XpModifier { get; set; } = 1f;
 		public float GoldModifier { get; set; } = 1f;
 
