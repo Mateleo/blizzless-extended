@@ -54,6 +54,7 @@ static class EvasiveFireChecks
     {
         var game = Empty<Game>();
         Tick(game, tick);
+        Set(game, "TickRate", 3);
         var world = Empty<World>();
         Set(world, "<Game>k__BackingField", game);
         Set(world, "<WorldSNO>k__BackingField", new DiIiS_NA.GameServer.Core.Types.SNO.SNOHandle(DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.Worlds, 71150));
@@ -72,7 +73,7 @@ static class EvasiveFireChecks
             var dhA = MakeDemonHunter(gameA, worldA, 1, aps: 2.0f, discipline: 30f);
             var dhB = MakeDemonHunter(gameB, worldB, 1, aps: 2.0f, discipline: 30f);
 
-            int interval = EvasiveFire.MinCastIntervalTicks(dhA);
+            double interval = EvasiveFire.MinCastIntervalTicks(dhA);
             if (interval != 30)
                 throw new Exception($"Expected 30 ticks at 2.0 APS, got {interval}");
 
@@ -85,13 +86,37 @@ static class EvasiveFireChecks
             if (!worldB.PowerManager.TryAcquireCastWindow(dhB, powerSno, interval))
                 throw new Exception("Cast state leaked across games");
 
-            Tick(gameA, 129);
+            Tick(gameA, 123);
             if (worldA.PowerManager.TryAcquireCastWindow(dhA, powerSno, interval))
-                throw new Exception("Cast allowed 1 tick before interval elapsed");
+                throw new Exception("Cast allowed well before the interval elapsed");
 
             Tick(gameA, 130);
             if (!worldA.PowerManager.TryAcquireCastWindow(dhA, powerSno, interval))
                 throw new Exception("Cast blocked once interval elapsed");
+
+            foreach (var aps in new[] { 1.0f, 1.2f, 1.4f, 1.5f, 1.6f, 2.0f, 2.3f, 3.0f })
+            {
+                var (game, world) = MakeWorld(0);
+                var dh = MakeDemonHunter(game, world, 1, aps, discipline: 30f);
+                double need = EvasiveFire.MinCastIntervalTicks(dh);
+                int accepted = 0, spam = 0;
+                for (int i = 0; i < 300; i++)
+                {
+                    Tick(game, (int)(1.7 + i * 60.0 / aps) / 3 * 3);
+                    if (world.PowerManager.TryAcquireCastWindow(dh, powerSno, need)) accepted++;
+                }
+                if (accepted < 294)
+                    throw new Exception($"{aps} APS: {300 - accepted} of 300 on-time casts were dropped");
+
+                Tick(game, 1_000_000);
+                for (int t = 0; t < 6000; t += 3)
+                {
+                    Tick(game, 1_000_000 + t);
+                    if (world.PowerManager.TryAcquireCastWindow(dh, powerSno, need)) spam++;
+                }
+                if (spam > 6000 / need + 2)
+                    throw new Exception($"{aps} APS: spamming got {spam} casts in 6000 ticks at {need} ticks each");
+            }
 
             // Distinct power on the same actor is unaffected.
             if (!worldA.PowerManager.TryAcquireCastWindow(dhA, powerSno + 1, interval))

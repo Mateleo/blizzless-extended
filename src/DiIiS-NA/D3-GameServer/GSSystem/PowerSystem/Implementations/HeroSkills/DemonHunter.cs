@@ -626,11 +626,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.EvasiveFire)]
 	public class EvasiveFire : Skill
 	{
-		public static int MinCastIntervalTicks(Actor user)
-		{
-			float aps = Math.Max(user.Attributes[GameAttributes.Attacks_Per_Second_Total], 1.0f);
-			return Math.Max(1, (int)Math.Round(60f / aps));
-		}
+		public static double MinCastIntervalTicks(Actor user) =>
+			60.0 / Math.Max(user.Attributes[GameAttributes.Attacks_Per_Second_Total], 1.0f);
 
 		public static bool CanAffordBackflip(Actor user, int powerSno, float backflipCost)
 		{

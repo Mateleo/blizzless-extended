@@ -19,17 +19,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		private List<ChanneledSkill> _channeledSkills = new List<ChanneledSkill>();
 		private readonly Dictionary<(Actor, int), int> _channelResume = new();
-		private readonly Dictionary<(Actor, int), int> _lastCastTick = new();
+		private readonly Dictionary<(Actor, int), double> _nextCastTick = new();
 		private readonly Dictionary<Actor, StateMachines.ChanneledSkillStateMachine> _channelStates = new();
 
-		public bool TryAcquireCastWindow(Actor user, int powerSno, int minTicks)
+		public bool TryAcquireCastWindow(Actor user, int powerSno, double minTicks)
 		{
 			if (user?.World?.Game == null || minTicks <= 0) return true;
 			int now = user.World.Game.TickCounter;
 			var key = (user, powerSno);
-			if (_lastCastTick.TryGetValue(key, out int last) && now >= last && now - last < minTicks)
-				return false;
-			_lastCastTick[key] = now;
+			// TickCounter moves TickRate at a time, so an on-time cast can read as early. Windows follow the
+			// schedule, not the cast, so the slack never raises the average rate.
+			double slack = Math.Min(2 * user.World.Game.TickRate, minTicks / 2);
+			double due = _nextCastTick.TryGetValue(key, out var next) ? next : now;
+			if (now + slack < due) return false;
+			_nextCastTick[key] = Math.Max(now, due) + minTicks;
 			return true;
 		}
 
@@ -334,6 +337,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				});
 
 				foreach (var key in _channelResume.Keys.Where(k => k.Item1 == user).ToList()) _channelResume.Remove(key);
+				foreach (var key in _nextCastTick.Keys.Where(k => k.Item1 == user).ToList()) _nextCastTick.Remove(key);
 				_executingScripts.RemoveAll((script) => script.Script.User == user);
 			}
 			catch { }

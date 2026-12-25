@@ -143,6 +143,7 @@ Check("messages cannot consume bytes from the next packet", () =>
         throw new Exception("A message crossed its declared packet boundary");
 });
 TargetingChecks.Run(Check);
+EvasiveFireChecks.Run(Check);
 ConversationEligibilityChecks.Run(Check);
 PilotApiChecks.Run(Check);
 ClockChecks.Run(Check);
@@ -153,7 +154,6 @@ TwistedSwordChecks.Run(Check);
 TwisterCubeChecks.Run(Check);
 WizardChannelingChecks.Run(Check);
 EquippedLegendaryChecks.Run(Check);
-EvasiveFireChecks.Run(Check);
 SkillUnlockChecks.Run(Check);
 Check("dev-only test actors (Hidden Camp Wardrobe) never spawn", () =>
 {
