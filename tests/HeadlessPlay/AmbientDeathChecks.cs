@@ -89,6 +89,21 @@ internal static class AmbientDeathChecks
 
         var lost = staying.Where(a => a.World == null).Select(a => a.SNO).ToList();
         ok &= Scenarios.Expect(staying.Count > 40 && lost.Count == 0, $"the {staying.Count} with a dead pose stay as wreckage (gone: {string.Join(", ", lost)})");
+
+        // Wreckage lasts while the client holds the end of the collapse; a hero who comes back is sent it again.
+        bool Held(IEnumerable<GameMessage> seen, uint id) => seen.OfType<PlayAnimationMessage>().LastOrDefault(m => m.ActorID == id)?.tAnim[0].Duration == -2;
+        var fallen = staying.Where(a => HasPose(a, AnimationSetKeys.DeathDefault.ID)).ToList();
+        var brief = fallen.Where(a => !Held(messages, ids[a])).Select(a => a.SNO).ToList();
+        ok &= Scenarios.Expect(fallen.Count > 40 && brief.Count == 0, $"the collapse of {fallen.Count} is held at its end (not held: {string.Join(", ", brief)})");
+        player.Teleport(away);
+        s.WaitUntil(() => fallen.All(a => !a.TryGetDynamicID(player, out _)), TimeSpan.FromSeconds(5));
+        mark = bot.Client.MarkInbox();
+        player.Teleport(spot);
+        s.WaitUntil(() => fallen.All(a => a.TryGetDynamicID(player, out _)), TimeSpan.FromSeconds(5));
+        Thread.Sleep(500);
+        messages = bot.Client.MessagesAfter(mark).ToList();
+        var whole = fallen.Where(a => !a.TryGetDynamicID(player, out var id) || !Held(messages, id)).Select(a => a.SNO).ToList();
+        ok &= Scenarios.Expect(whole.Count == 0, $"they lie in ruins for a hero who comes back (whole: {string.Join(", ", whole)})");
         return ok;
     }
 

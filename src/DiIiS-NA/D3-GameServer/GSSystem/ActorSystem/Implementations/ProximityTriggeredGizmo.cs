@@ -8,6 +8,7 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
@@ -66,11 +67,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		private void Collapse()
 		{
 			var ticks = PlayCollapse();
-			// Crows that fly off have no dead pose: the client would put them back on the ground, pecking (#367).
-			// Fallen masonry has one and lies there.
-			var leavesWreck = AnimationSet == null || HasAnimation(AnimationSetKeys.DeadDefault.ID);
 
-			if (AnimationSet != null && leavesWreck)
+			if (AnimationSet != null && LeavesWreck)
 				World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
 				{
 					ActorID = DynamicID(plr),
@@ -83,7 +81,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				CollFlags = 0
 			}, this);
 
-			if (leavesWreck)
+			if (LeavesWreck)
 			{
 				Attributes[GameAttributes.Deleted_On_Server] = true;
 				Attributes.BroadcastChangedIfRevealed();
@@ -97,8 +95,28 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			var animation = CollapseAnimation;
 			var ticks = animation == AnimationSno._NONE ? 0 : Anim.TicksOf(animation);
-			if (ticks > 0) PlayAnimation(11, animation, ticksToPlay: ticks);
+			if (ticks > 0) PlayAnimation(11, animation, ticksToPlay: _collapsed && LeavesWreck ? UntilReplaced : ticks);
 			return ticks;
+		}
+
+		// Crows that fly off have no dead pose: the client would put them back on the ground, pecking (#367).
+		// Fallen masonry has one and lies there.
+		private bool LeavesWreck => AnimationSet == null || HasAnimation(AnimationSetKeys.DeadDefault.ID);
+
+		// The wreckage is there only while the client holds the end of the collapse: the dead pose itself often stands whole.
+		protected override bool OnReveal(Player player)
+		{
+			if (!base.OnReveal(player)) return false;
+			var animation = _collapsed ? CollapseAnimation : AnimationSno._NONE;
+			if (animation != AnimationSno._NONE)
+				player.InGameClient.SendMessage(new PlayAnimationMessage
+				{
+					ActorID = DynamicID(player),
+					AnimReason = 11,
+					UnitAniimStartTime = 0,
+					tAnim = new[] { new PlayAnimationMessageSpec { Duration = UntilReplaced, AnimationSNO = (int)animation, PermutationIndex = 0, AnimationTag = 0, Speed = 1f } }
+				});
+			return true;
 		}
 
 		private AnimationSno CollapseAnimation
