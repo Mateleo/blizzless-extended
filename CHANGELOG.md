@@ -40,6 +40,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Characters no longer freeze at the end of a gesture.** The ghost of King Leoric hovers again once he has risen from the ledge, and Deckard Cain straightens up after parrying a blow instead of staying bent over, also when the fight is won. The same goes for story characters in every act (#368).
 - **Story characters keep the pose the story gives them.** It used to be lost, for example on the cultists who hold up their hands (#368).
+- **Characters fade away when they leave.** Deckard Cain fades out at the library passage and again at the waypoint to New Tristram, instead of vanishing. Leah does too as she climbs down into Adria's cellar and when she leaves you in the Drowned Temple, and so do Poltahr in Act II and Adria at the end of Act III (#368).
 
 ### Campaign
 

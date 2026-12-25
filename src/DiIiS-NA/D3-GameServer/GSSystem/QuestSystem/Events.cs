@@ -323,7 +323,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = -1,
 				OnAdvance = new Action(() => {
-					DestroyFollower(ActorSno._a2c2poltahr);
+					FollowerLeaves(ActorSno._a2c2poltahr);
 				})
 			});
 			#endregion
