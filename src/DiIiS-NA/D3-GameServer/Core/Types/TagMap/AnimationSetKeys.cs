@@ -28,6 +28,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeyInt GenericCast = new TagKeyInt(262144);
 		public static TagKeyInt IdleDefault = new TagKeyInt(69632);
 		public static TagKeyInt Idle = new TagKeyInt(69968);
+		public static TagKeyInt Talk = new TagKeyInt(70064);
 
 		public static TagKeyInt Flee = new TagKeyInt(70768);
 		public static TagKeyInt Spawn = new TagKeyInt(70097);

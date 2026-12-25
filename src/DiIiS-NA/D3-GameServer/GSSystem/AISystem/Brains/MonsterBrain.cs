@@ -173,7 +173,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                                          p.Attributes[GameAttributes.Is_Helper] == false &&
                                          p.World.BuffManager.GetFirstBuff<ActorGhostedBuff>(p) == null)
                                         || ((p is Minion) && !p.Dead && p.Attributes[GameAttributes.Is_Helper] == false)
-                                        || (p is DesctructibleLootContainer && p.SNO.IsDoorOrBarricade())
+                                        || (p is DesctructibleLootContainer { IsMonsterTarget: true })
                                         || ((p is Hireling) && !p.Dead)
                             )
                             .OrderBy((actor) => PowerMath.Distance2D(actor.Position, Body.Position))
@@ -297,7 +297,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                     var targets = Body.GetActorsInRange(GameModsConfig.Instance.Monster.LookupRange)
                         .Where(p => ((p is LorathNahr_NPC) && !p.Dead)
                                     || ((p is CaptainRumford) && !p.Dead)
-                                    || (p is DesctructibleLootContainer && p.SNO.IsDoorOrBarricade())
+                                    || (p is DesctructibleLootContainer { IsMonsterTarget: true })
                                     || ((p is Cain) && !p.Dead))
                         .OrderBy((actor) => PowerMath.Distance2D(actor.Position, Body.Position))
                         .ToArray();
@@ -325,7 +325,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                     }
 
                     foreach (var tar in targets)
-                        if (tar is DesctructibleLootContainer && tar.SNO.IsDoorOrBarricade() &&
+                        if (tar is DesctructibleLootContainer { IsMonsterTarget: true } &&
                             tar.SNO != ActorSno._trout_wagon_barricade)
                         {
                             Target = tar;

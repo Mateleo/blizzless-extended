@@ -296,6 +296,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             InGameClient.Game.GameDbSession.SessionQueryWhere<DBAchievements>(dba =>
                 dba.DBGameAccount.Id == Toon.GameAccount.PersistentID);
 
+        _questHistory = InGameClient.Game.GameDbSession.SessionQueryWhere<DBQuestHistory>(h => h.DBToon.Id == Toon.PersistentID)
+            .GroupBy(h => h.QuestId).ToDictionary(g => g.Key, g => (g.Any(h => h.isCompleted), g.First().QuestStep));
+
         BlacksmithUnlocked = achievements.Any(dba => dba.AchievementId == 74987243307766);
         JewelerUnlocked = achievements.Any(dba => dba.AchievementId == 74987243307780);
         MysticUnlocked = achievements.Any(dba => dba.AchievementId == 74987247205955);
@@ -3610,12 +3613,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Conversations.Update(World.Game.TickCounter);
 
+        if (World.Game.QuestProgress.QuestTriggers.Values.FirstOrDefault(t => t.Reached != null && t.Reached(this)) is { QuestEvent: { } reached })
+            reached.Execute(World);
+
         foreach (var proximityGizmo in GetObjectsInRange<Actor>(20f, true).Where(proximityGizmo => proximityGizmo != null && proximityGizmo.SNO != ActorSno.__NONE))
         {
             if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)proximityGizmo.SNO) && proximityGizmo.Visible)
             {
                 var trigger = World.Game.QuestProgress.QuestTriggers[(int)proximityGizmo.SNO];
-                if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger)
+                if (trigger.Reached == null && trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger)
                     try
                     {
                         trigger.QuestEvent.Execute(World);
@@ -4596,6 +4602,23 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var dbStats = Toon.DbToon;
         dbStats.Stats = serialized;
         World.Game.GameDbSession.SessionUpdate(dbStats);
+    }
+
+    // The hero's campaign as it stood when they joined.
+    private readonly Dictionary<int, (bool Completed, int Step)> _questHistory;
+
+    /// <summary>Whether the hero completed this step before this game: a repeat pays the data's smaller reward.</summary>
+    public bool HasBeenRewarded(int quest, int step)
+    {
+        if (!_questHistory.TryGetValue(quest, out var history)) return false;
+        if (history.Completed) return true;
+        var steps = InGameClient.Game.QuestManager.Quests[quest].Steps;
+        for (var at = -1; at != history.Step && steps.TryGetValue(at, out var played); at = played.NextStep)
+        {
+            if (at == step) return true;
+            if (played.NextStep == -1) break;
+        }
+        return false;
     }
 
     public List<PlayerQuestRewardHistoryEntry> QuestRewardHistory

@@ -39,6 +39,8 @@ ESCORTS = {
 VARIANTS = {"_leah_adriacellar": "_leah", "_caindungeon": "_cain", "_cain_intro": "_cain"}
 STORY = {"_caindungeon", "_leah", "_cain", "_cain_intro", "_leah_adriacellar", "_tyrael_act3",
          "_enchantressnpc", "_x1_npc_lorathnahr", "_skeletonking_ghost"}
+# Invisible helper actors that scripts place, often several on one spot: nobody to see twice.
+HELPERS = {"_generic_proxy"}
 
 
 def distance(a, b):
@@ -107,7 +109,7 @@ class Observer:
                 self.attacks.add(name)
             if a["escort"] and a["owner"] == frame["player"] and distance(a, frame) > 45:
                 sustained(f"escort left behind {name} #{key}", 4000)
-            if a["npc"] or a["escort"] or name in STORY or name == "_skeleton_cain":
+            if (a["npc"] or a["escort"] or name in STORY or name == "_skeleton_cain") and name not in HELPERS:
                 # Story variants have different SNOs but portray the same person.
                 groups[VARIANTS.get(name, name)].append(a)
                 current[key] = a
