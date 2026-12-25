@@ -146,6 +146,7 @@ TargetingChecks.Run(Check);
 ConversationEligibilityChecks.Run(Check);
 PilotApiChecks.Run(Check);
 ClockChecks.Run(Check);
+QuiverAndResourceChecks.Run(Check);
 MovementChecks.Run(Check);
 PlaythroughRuleChecks.Run(Check);
 EtchedSigilChecks.Run(Check);

@@ -783,7 +783,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					if (Item.IsShield(itemOffHand.ItemType) && !_owner.Attributes[GameAttributes.Allow_2H_And_Shield])
 						bugged = true;
 
-					if (Item.IsBow(itemMainHand.ItemType) && !Item.IsQuiver(itemOffHand.ItemType))
+					if (Item.IsBowClass(itemMainHand.ItemType) && !Item.IsQuiver(itemOffHand.ItemType))
 						bugged = true;
 				}
 				else
@@ -932,6 +932,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return GetItemBonus(GameAttributes.Gold_Find) * mult;
 		}
 
+		private bool StowEquipped(Item item)
+		{
+			// AddItem drops the item on the floor when the bag is full.
+			if (!_inventoryGrid.HasFreeSpace(item))
+				return false;
+			_equipment.UnequipItem(item);
+			RemoveItemFromDB(item);
+			_inventoryGrid.AddItem(item);
+			AcceptMoveRequest(item);
+			return true;
+		}
+
 		private bool IsValidEquipmentRequest(Item item, int equipmentSlot)
 		{
 			ItemTypeTable type = item.ItemType;
@@ -946,21 +958,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					Item itemOffHand = _equipment.GetEquipment(EquipmentSlotId.Off_Hand);
 					if (itemOffHand != null)
 					{
-						if (Item.IsQuiver(itemOffHand.ItemType) && (item.Attributes[GameAttributes.Bow] > 0 || _owner.Attributes[GameAttributes.Crossbow] > 0))
+						if (Item.IsQuiver(itemOffHand.ItemType) && Item.IsBowClass(type))
 							return true;
 
 						if (Item.IsShield(itemOffHand.ItemType) && _owner.Attributes[GameAttributes.Allow_2H_And_Shield])
-							if (!Item.IsBow(type) && (_owner.Attributes[GameAttributes.Crossbow] <= 0))
+							if (!Item.IsBowClass(type))
 								return true;
 
-						_equipment.UnequipItem(itemOffHand);
-						RemoveItemFromDB(itemOffHand);
-						if (!_inventoryGrid.AddItem(itemOffHand))
-						{
-							_equipment.EquipItem(itemOffHand, (int)EquipmentSlotId.Off_Hand);
+						if (!StowEquipped(itemOffHand))
 							return false;
-						}
-						AcceptMoveRequest(itemOffHand);
 					}
 				}
 			}
@@ -972,10 +978,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 					if (itemMainHand != null)
 					{
-						_equipment.UnequipItem(itemMainHand);
-						RemoveItemFromDB(itemMainHand);
-						_inventoryGrid.AddItem(itemMainHand);
-						AcceptMoveRequest(itemMainHand);
+						if (!StowEquipped(itemMainHand))
+							return false;
 					}
 
 					AcceptMoveRequest(item);
@@ -986,7 +990,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				}
 				else if (Item.IsQuiver(type))
 				{
-					return (_owner.Attributes[GameAttributes.Bow] > 0 || _owner.Attributes[GameAttributes.Crossbow] > 0);
+					if (itemMainHand == null || Item.IsBowClass(itemMainHand.ItemType))
+						return true;
+					return StowEquipped(itemMainHand);
 				}
 				else if (Item.IsShield(type) && _owner.Attributes[GameAttributes.Allow_2H_And_Shield])
 				{
@@ -997,14 +1003,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				{
 					if (Item.Is2H(itemMainHand.ItemType))
 					{
-						_equipment.UnequipItem(itemMainHand);
-						RemoveItemFromDB(itemMainHand);
-						if (!_inventoryGrid.AddItem(itemMainHand))
-						{
-							_equipment.EquipItem(itemMainHand, (int)EquipmentSlotId.Main_Hand);
+						if (!StowEquipped(itemMainHand))
 							return false;
-						}
-						AcceptMoveRequest(itemMainHand);
 					}
 				}
 			}
