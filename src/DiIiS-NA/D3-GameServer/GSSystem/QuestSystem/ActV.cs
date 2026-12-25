@@ -389,7 +389,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 									TurnImmediately = true
 								}, Myst);
 
-								Myst.PlayActionAnimation(AnimationSno.mystic_crawl_01);
+								Myst.PlayActionAnimation(AnimationSno.mystic_crawl_01, ticksToPlay: Actor.UntilReplaced);
 								AddQuestConversation(Myst, 305750);
 							}
 						}

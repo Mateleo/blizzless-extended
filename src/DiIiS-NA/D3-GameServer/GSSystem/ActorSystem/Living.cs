@@ -45,7 +45,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			if (!base.OnReveal(player))
 				return false;
-			if (AnimationSet != null)
+			if (AnimationSet != null && !HasScriptedIdle)
 			{
 				if (AnimationSet.GetAnimationTag(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Idle) != -1)
 				{

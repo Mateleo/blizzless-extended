@@ -235,7 +235,7 @@ if (( run_tlc == 1 )); then
   if [[ -z "$tla_jar" ]]; then
     cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/d3offline"
     mkdir -p "$cache_dir"
-    tla_sha="146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89"
+    tla_sha="9b36e67cd0e1200c7c9cb7cb33ee3b23ace9df55d15e90a9a939f04a5a771ea1"
     # Upstream republishes the 1.8.0 jar, so the cached name carries the digest.
     tla_jar="$cache_dir/tla2tools-1.8.0-${tla_sha:0:8}.jar"
     if [[ ! -f "$tla_jar" ]]; then
