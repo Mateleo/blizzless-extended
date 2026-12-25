@@ -20,6 +20,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Artisan;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.D3_GameServer.GSSystem.GameSystem;
+using Game = DiIiS_NA.GameServer.GSSystem.GameSystem.Game;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 {
@@ -96,9 +97,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region conversation list
 
-		private bool IsQuestTrigger(int snoConversation) =>
-			IsTrigger(World.Game.QuestProgress, snoConversation, QuestStepObjectiveType.HadConversation) ||
-			IsTrigger(World.Game.SideQuestProgress, snoConversation, QuestStepObjectiveType.HadConversation);
+		private bool IsQuestTrigger(int snoConversation) => IsQuestTrigger(World.Game, snoConversation);
+
+		private static bool IsQuestTrigger(Game game, int snoConversation) =>
+			IsTrigger(game.QuestProgress, snoConversation, QuestStepObjectiveType.HadConversation) ||
+			IsTrigger(game.SideQuestProgress, snoConversation, QuestStepObjectiveType.HadConversation);
 
 		private bool IsQuestTarget =>
 			IsTrigger(World.Game.QuestProgress, (int)SNO, QuestStepObjectiveType.InteractWithActor) ||
@@ -114,10 +117,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			ConversationMetadata.Get(entry.SNOConversation)?.ConversationType == ConversationTypes.QuestStandard &&
 			World.Game.QuestManager.IsInQuestRange(_questRange);
 
-		private ConversationQuestState QuestState(ConversationListEntry entry)
-		{
-			var game = World.Game;
-			return new ConversationQuestState(
+		private ConversationQuestState QuestState(ConversationListEntry entry) => QuestStateOf(World.Game, entry != null && IsStandingTalk(entry));
+
+		internal static ConversationQuestState QuestStateOf(Game game, bool isStandingTalk = false) => new(
 				game.CurrentAct,
 				game.CurrentQuest,
 				game.CurrentStep,
@@ -127,10 +129,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				game.QuestManager.HasReachedStep,
 				rangeSno => DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(rangeSno, out var range) &&
 					game.QuestManager.IsInQuestRange(range.Data as QuestRange),
-				IsQuestTrigger,
+				sno => IsQuestTrigger(game, sno),
 				game.QuestManager.IsRecentQuestConversation,
-				entry != null && IsStandingTalk(entry));
-		}
+				isStandingTalk);
 
 		internal bool HasConversationList => ConversationList != null;
 		internal bool ListedForTalk => _questRange != null && World.Game.QuestManager.IsInQuestRange(_questRange) &&

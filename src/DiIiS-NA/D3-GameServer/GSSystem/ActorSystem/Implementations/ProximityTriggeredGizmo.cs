@@ -32,7 +32,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			base.ReadTags();
 			if (Tags == null) return;
-			ReadTriggerVolume(true);
+			ReadTriggerVolume();
 			// Seconds. Every other type of the kind goes off once.
 			var tags = ActorData.TagMap;
 			if (tags.ContainsKey(ActorKeys.TriggerOneShot) && tags[ActorKeys.TriggerOneShot] == 0 && tags.ContainsKey(ActorKeys.TriggerCooldown))
@@ -42,7 +42,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public override void OnPlayerApproaching(Player player)
 		{
 			if (_collapsed || World == null) return;
-			if (!IsRevealedToPlayer(player) || !IsInTriggerVolume(player)) return;
+			if (!IsRevealedToPlayer(player) || !IsInTriggerVolume(player.Position)) return;
 
 			if (_cooldownTicks > 0)
 			{
