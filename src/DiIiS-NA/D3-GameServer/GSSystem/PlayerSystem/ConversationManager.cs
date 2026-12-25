@@ -258,6 +258,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			// An end trigger can start a line that cuts this conversation off while it is still ending.
 			if (ended) return;
 			ended = true;
+			StopGestures();
 
 			player.InGameClient.SendMessage(new EndConversationMessage()
 			{
@@ -538,6 +539,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			// The client stacks a speaker's bubbles, so the old bark has to end before its speaker's next line.
 			manager.EndBarks(speaker, this);
 			if (ended) return; // by an end trigger of the bark just cut off
+			var beginsToSpeak = lineSpeaker != speaker;
+			if (beginsToSpeak) StopGestures();
 			lineSpeaker = speaker;
 
 			currentUniqueLineID = manager.GetNextUniqueLineID();
@@ -588,6 +591,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				},
 				Duration = duration,
 			});
+			if (speaker is not Player) speaker.GestureTo(player, currentLineNode.AnimationTag, beginsToSpeak);
+		}
+
+		private void StopGestures()
+		{
+			if (lineSpeaker is not (null or Player)) lineSpeaker.StopGesturingTo(player);
 		}
 	}
 

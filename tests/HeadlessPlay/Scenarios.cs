@@ -56,6 +56,7 @@ public static class Scenarios
         ["act1cain"] = ActOneCainParty.Run,
         ["act1handoff"] = ActOneCainParty.Handoff,
         ["act1conv"] = ActOneConversationChecks.Run,
+        ["gestures"] = GestureChecks.Run,
         ["healers"] = HealerChecks.Run,
         ["barkoverlap"] = BarkOverlapChecks.Run,
         ["barklength"] = BarkLengthChecks.Run,
