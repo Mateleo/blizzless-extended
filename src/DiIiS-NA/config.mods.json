@@ -92,7 +92,8 @@
     "UnidentifiedDropChances": {
       "HighQuality": 80.0,
       "NormalQuality": 5.0
-    }
+    },
+    "FourthKanaiCubeSlot": false
   },
   "Minimap": {
     "ForceVisibility": false

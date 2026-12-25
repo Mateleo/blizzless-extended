@@ -32,6 +32,14 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.5.0
+
+### Kanai's Cube
+
+- **A fourth Cube slot that takes any power.** Turn on `FourthKanaiCubeSlot` under `Items` in `config.mods.json`. The choice is saved, and armory sets remember it ([#258](https://github.com/Mateleo/blizzless-extended/pull/258)).
+
+---
+
 # Patch 2.4.0
 
 *December 25, 2026*

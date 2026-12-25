@@ -182,14 +182,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				ToonClass.Wizard => ItemFlags.Wizard,
 				_ => (ItemFlags)0
 			};
-			return power != null && power.Slot == slot && (power.Classes & flag) != 0 &&
+			return power != null && (slot == 3 || power.Slot == slot) && (power.Classes & flag) != 0 &&
 				(power.ClassRestriction == -1 || power.ClassRestriction == StringHashHelper.HashItemName(toonClass.ToString()));
 		}
+
+		internal static int SlotCount(Player player) =>
+			player.Attributes[GameAttributes.FourthKanaisCubeSlotunlocked] ? 4 : 3;
 
 		public static void ApplyPowers(Player player)
 		{
 			player.CubedPowerValues.Clear();
-			for (var slot = 0; slot < 3; slot++)
+			for (var slot = 0; slot < SlotCount(player); slot++)
 			{
 				if (player.SkillSet.LegendaryPowers[slot] == -1) continue;
 				var power = GetPower(player.SkillSet.LegendaryPowers[slot]);
@@ -200,7 +203,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		public static void AssignPower(Player player, AssignLegendaryPowerMessage message)
 		{
 			var slot = message.Field1;
-			if (slot < 0 || slot >= 3) return;
+			if (slot < 0 || slot >= SlotCount(player)) return;
 			var gbid = message.SNOSkill;
 			if (gbid != -1)
 			{
@@ -216,6 +219,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					case 0: skills.LegendaryPower0 = gbid; break;
 					case 1: skills.LegendaryPower1 = gbid; break;
 					case 2: skills.LegendaryPower2 = gbid; break;
+					case 3: skills.LegendaryPower3 = gbid; break;
 				}
 			});
 			player.SkillSet.LegendaryPowers[slot] = gbid;

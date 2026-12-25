@@ -85,6 +85,7 @@ public class PlayerConfig
 public class ItemsConfig
 {
     public UnidentifiedDrop UnidentifiedDropChances { get; set; } = new();
+    public bool FourthKanaiCubeSlot { get; set; } = false;
 }
 
 public class UnidentifiedDrop
