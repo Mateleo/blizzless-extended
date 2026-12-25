@@ -149,11 +149,11 @@ ClockChecks.Run(Check);
 MovementChecks.Run(Check);
 PlaythroughRuleChecks.Run(Check);
 EtchedSigilChecks.Run(Check);
+DropCommandChecks.Run(Check);
 TwistedSwordChecks.Run(Check);
 TwisterCubeChecks.Run(Check);
 WizardChannelingChecks.Run(Check);
 EquippedLegendaryChecks.Run(Check);
-DropCommandChecks.Run(Check);
 SkillUnlockChecks.Run(Check);
 Check("dev-only test actors (Hidden Camp Wardrobe) never spawn", () =>
 {

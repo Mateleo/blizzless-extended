@@ -11,6 +11,7 @@ namespace DiIiS_NA.GameServer.CommandManager;
 public class DropCommand : CommandGroup
 {
     private static readonly Logger Logger = LogManager.CreateLogger(nameof(DropCommand));
+
     public static int ParseCount(string[] @params, int index)
     {
         if (@params == null || @params.Length <= index || !int.TryParse(@params[index], out var amount))
@@ -201,28 +202,6 @@ public class DropCommand : CommandGroup
             dropped++;
         }
         return $"Dropped {dropped} level-{level} Ethereal weapon(s) for {player.Toon.Class}.";
-    }
-
-    private static string DropNamedMatching(GSSystem.PlayerSystem.Player player, string substring, int count, string label)
-    {
-        var matches = ItemGenerator.Items.Values
-            .Where(d => d.Name.Contains(substring, StringComparison.OrdinalIgnoreCase))
-            .Select(d => d.Name)
-            .ToList();
-        if (matches.Count == 0)
-            return $"No items matching '{substring}' found in loaded game data.";
-
-        var rng = new Random();
-        int dropped = 0;
-        for (var i = 0; i < count; i++)
-        {
-            var item = ItemGenerator.Cook(player, matches[rng.Next(matches.Count)]);
-            if (item == null) continue;
-            player.GroundItems[item.GlobalID] = item;
-            player.World.DropItem(player, null, item);
-            dropped++;
-        }
-        return $"Dropped {dropped} random {label}.";
     }
 
     private static string DropSoulShard(GSSystem.PlayerSystem.Player player, int count)

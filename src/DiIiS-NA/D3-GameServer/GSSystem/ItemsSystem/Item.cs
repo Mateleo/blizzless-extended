@@ -585,6 +585,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         {
             foreach (var effect in definition.Attribute)
             {
+                if (effect.AttributeId <= 0)
+                    continue;
                 float result;
                 if (FormulaScript.Evaluate(effect.Formula.ToArray(), RandomGenerator, out result))
                 {
