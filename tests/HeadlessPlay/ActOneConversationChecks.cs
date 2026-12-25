@@ -26,7 +26,7 @@ internal static class ActOneConversationChecks
     const int BurningBodiesTopic = 17693, LeahAndCainTopic = 86674, CorpsewagonBark = 136945, PanickedGuardBark = 108687;
     const int MalachiLastRites = 108743, MalachiProphecy1 = 137270;
 
-    public static bool Run(Options o) => Town(o) & TownState(o) & TownBarks(o) & Mayor(o) & Rumford(o) & Adventure(o);
+    public static bool Run(Options o) => Town(o) & TownState(o) & TownBarks(o) & Flavor(o) & Mayor(o) & Rumford(o) & Adventure(o);
 
     // #338: who calls out what in New Tristram when a quest begins, as retail does (t1bsmg; the gate checkpoint: 0rcekk).
     static bool TownBarks(Options o)
@@ -77,6 +77,46 @@ internal static class ActOneConversationChecks
             Hears("Brother Malachi", FindNpc(bot, MalachiSno, MalachiList), row.Malachi);
             Hears("the guard by the corpse wagon", Present(CorpseCartGuardSno), 0);
             Hears("the guard at the gate checkpoint", Present(checkpointSno), row.Checkpoint);
+        }
+        return ok;
+    }
+
+    // #343: the Traveling Scholar's and the inn-side villager's own lines, whose speaker in the data is a stand-in actor. Retail
+    // lets the scholar be clicked in The Fallen Star and The Legacy of Cain, and not as A Shattered Crown begins.
+    static bool Flavor(Options o)
+    {
+        const int scholarSno = 205665, scholarList = 141847, villagerSno = 151756, villagerList = 79540, rumfordVillagers = 222439;
+        var ok = true;
+        foreach (var (quest, step, scholar, villager) in new[]
+                 {
+                     (87700, 50, 141849, 0), (72095, -1, 141849, 79537), (72221, -1, 0, 93364), (72221, 43, 141854, 93364),
+                     (117779, -1, 141856, 93366), (73236, -1, 141859, 123755)
+                 })
+        {
+            using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"acf{Guid.NewGuid():N}"), act: 0, quest: quest, step: step, level: 1);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            var bot = s.Bot0;
+
+            void Says(string who, InteractiveNPC npc, int want)
+            {
+                if (npc == null)
+                {
+                    ok &= Scenarios.Expect(want == 0, $"{quest}/{step}: {who} is in town");
+                    return;
+                }
+                WalkUp(s, bot, npc);
+                ok &= Scenarios.Expect(Options(npc, bot) == (want != 0) && Icon(npc, bot) == 0,
+                    $"{quest}/{step}: {who} can{(want == 0 ? "'t" : "")} be clicked, without an icon ({Options(npc, bot)}, icon {Icon(npc, bot)})");
+                if (want == 0) return;
+                var (menu, line) = Click(s, bot, npc);
+                ok &= Scenarios.Expect(menu == null && line?.PlayLineParams.SNOConversation == want && line.ActorID == npc.DynamicID(bot.Player),
+                    $"{quest}/{step}: clicking {who} plays {want} without a menu ({line?.PlayLineParams.SNOConversation}, {Describe(menu)})");
+            }
+
+            Says("the Traveling Scholar", FindNpc(bot, scholarSno, scholarList), scholar);
+            Says("the villager on the inn side", FindNpc(bot, villagerSno, villagerList), villager);
+            Says("the villager by the well", bot.Player.World.GetActorsBySNO((ActorSno)villagerSno).OfType<InteractiveNPC>().FirstOrDefault(n =>
+                n.Visible && !n.Hidden && n.Tags.ContainsKey(MarkerKeys.QuestRange) && n.Tags[MarkerKeys.QuestRange].Id == rumfordVillagers), 0);
         }
         return ok;
     }

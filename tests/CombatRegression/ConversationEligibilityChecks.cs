@@ -72,6 +72,16 @@ internal static class ConversationEligibilityChecks
             Expect(false, 79540, villagers, State(0, 72095, -1, previous: 87700), "151107 does not carry over");
         });
 
+        check("The Traveling Scholar has nothing to say as A Shattered Crown begins (#343)", () =>
+        {
+            ConversationListEntry Gossip(int sno, int quest) => new(ConversationTypes.AmbientGossip, 0, quest, sno, -1, 0);
+            Expect(true, 141847, Gossip(141849, 87700), State(0, 87700, 50), "141849 in The Fallen Star");
+            Expect(true, 141847, Gossip(141849, 72095), State(0, 72095, -1, previous: 87700), "141849 in The Legacy of Cain");
+            Expect(false, 141847, Gossip(141849, 72095), State(0, 72221, 41, previous: 72095), "141849 in A Shattered Crown");
+            Expect(false, 141847, Gossip(141854, 72221), State(0, 72221, 41, previous: 72095), "141854 at 72221#41");
+            Expect(true, 141847, Gossip(141854, 72221), State(0, 72221, 43, previous: 72095), "141854 at 72221#43");
+        });
+
         check("M3 gated Act I lines unlock at 87700 step 46+ and stay out of Adventure Mode", () =>
         {
             var step46 = State(act: 0, quest: 87700, step: 46);

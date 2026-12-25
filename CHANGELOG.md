@@ -40,6 +40,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Characters no longer freeze at the end of a gesture.** The ghost of King Leoric hovers again once he has risen from the ledge, and Deckard Cain straightens up after parrying a blow instead of staying bent over, also when the fight is won. The same goes for story characters in every act (#368).
 - **Story characters keep the pose the story gives them.** It used to be lost, for example on the cultists who hold up their hands (#368).
 
+### Conversations
+
+- **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
+
 ---
 
 # Patch 2.3.0
