@@ -95,7 +95,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			var animation = CollapseAnimation;
 			var ticks = animation == AnimationSno._NONE ? 0 : Anim.TicksOf(animation);
-			if (ticks > 0) PlayAnimation(11, animation, ticksToPlay: _collapsed && LeavesWreck ? HoldLastFrame : ticks);
+			if (ticks > 0) PlayAnimation(11, animation, ticksToPlay: _collapsed && LeavesWreck ? UntilReplaced : ticks);
 			return ticks;
 		}
 
@@ -104,8 +104,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		private bool LeavesWreck => AnimationSet == null || HasAnimation(AnimationSetKeys.DeadDefault.ID);
 
 		// The wreckage is there only while the client holds the end of the collapse: the dead pose itself often stands whole.
-		private const int HoldLastFrame = -2;
-
 		protected override bool OnReveal(Player player)
 		{
 			if (!base.OnReveal(player)) return false;
@@ -116,7 +114,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					ActorID = DynamicID(player),
 					AnimReason = 11,
 					UnitAniimStartTime = 0,
-					tAnim = new[] { new PlayAnimationMessageSpec { Duration = HoldLastFrame, AnimationSNO = (int)animation, PermutationIndex = 0, AnimationTag = 0, Speed = 1f } }
+					tAnim = new[] { new PlayAnimationMessageSpec { Duration = UntilReplaced, AnimationSNO = (int)animation, PermutationIndex = 0, AnimationTag = 0, Speed = 1f } }
 				});
 			return true;
 		}

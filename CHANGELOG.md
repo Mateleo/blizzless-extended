@@ -41,6 +41,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Characters no longer freeze at the end of a gesture.** The ghost of King Leoric hovers again once he has risen from the ledge, and Deckard Cain straightens up after parrying a blow instead of staying bent over, also when the fight is won. The same goes for story characters in every act (#368).
 - **Story characters keep the pose the story gives them.** It used to be lost, for example on the cultists who hold up their hands (#368).
 - **Characters fade away when they leave.** Deckard Cain fades out at the library passage and again at the waypoint to New Tristram, instead of vanishing. Leah does too as she climbs down into Adria's cellar and when she leaves you in the Drowned Temple, and so do Poltahr in Act II and Adria at the end of Act III (#368).
+- **Deckard Cain's rescue plays closer to the live game.** The skeletons chase him well apart from each other. He stumbles over the breaking floor, catches himself and turns to face King Leoric, and the skeletons drop only as the floor gives way. While they besiege him he crouches, turns to each attacker, parries, and strikes back now and then (#368).
 
 ### Campaign
 
@@ -48,7 +49,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
 - **Infernal Machine bosses no longer placed in Act III.** Its Siegebreaker and Zoltun Kulle were on the battlefield before Arreat Crater, hidden, in the campaign and in Adventure Mode. They now belong to their own realm only (#365).
 - **The prison event of the Battlefields of Eternity** no longer has its demon spawners twice in Adventure Mode (#365).
-- **Traps, falling rocks and crumbling walls go off when they should**, in all acts and in Adventure Mode. Each now waits for you at its own distance: crows at the Old Ruins let you come closer, statues in the Gardens of Hope no longer wait until you stand under them. The rockfalls of Stinging Winds come again after five minutes instead of once a game.
+- **Traps, falling rocks and crumbling walls go off when they should**, in all acts and in Adventure Mode. Each now has its own distance, as on live: crows take off before you reach them, and big statues no longer fall while you are still far away. The rockfalls of Stinging Winds come again after five minutes instead of once a game.
 - **What has collapsed stays collapsed**, in all acts. Statues, walls, bannisters and log traps stood up whole again seconds after they fell, and when you left and came back.
 - **Taking Belial's soul** at the end of Act II no longer raises a server error halfway through the click.
 
