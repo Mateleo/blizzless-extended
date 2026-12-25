@@ -1894,7 +1894,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if ((Target as Player).SkillSet.HasPassive(205707))
 						if (FastRandom.Instance.Next(100) < 30)
 							(Target as Player).AddPercentageHP(20);
-					if ((Target as Player).SkillSet.HasPassive(209813))
+					if ((Target as Player).SkillSet.HasPassive(402633))
 						AddBuff(Target, new ProvocationBuff());
 				}
 				return true;

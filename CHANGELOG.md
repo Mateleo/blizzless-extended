@@ -32,6 +32,18 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.5.0
+
+### Season items
+
+- **Ethereal weapons use the game's own stats**, with a class legendary power and a class passive that both work. Hellfire Amulet passives work too.
+- **Soul Shards, Hellforge Embers, Angelic Crucibles and Ramaladni's Gift do what they say.** A Crucible works on weapons, armor and jewelry only.
+- **Season themes can be chosen** under `Seasons` in `config.mods.json` for Ethereals, Soul Shards, Sanctified items, the Altar of Rites and the fourth Cube slot.
+- **The Monk passives Harmony, Relentless Assault and Provocation work** ([#260](https://github.com/Mateleo/blizzless-extended/pull/260)).
+- **All items are found on servers running a Turkish Windows.** 90 of them, the Angelic Crucible included, used to be missing.
+
+---
+
 # Patch 2.4.0
 
 *December 25, 2026*

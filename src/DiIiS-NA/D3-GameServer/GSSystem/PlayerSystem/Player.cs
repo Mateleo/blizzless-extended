@@ -1098,6 +1098,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Inventory.SetItemSetBonuses();
     }
 
+    // Harmony turns 40% of each single resistance into resistance to every element.
+    public static float[] HarmonyResistances(float[] single)
+    {
+        var shared = single.Sum() * 0.4f;
+        return single.Select(r => r * 0.6f + shared).ToArray();
+    }
+
     public void SetAttributesByPassives()
     {
         Attributes[GameAttributes.Damage_Percent_All_From_Skills] = 0;
@@ -1246,20 +1253,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                         case 209104:
                             Attributes[GameAttributes.Power_Cooldown_Reduction_Percent_All] += 0.20f;
                             break;
-                        case 209656:
-                            var maxResist = Math.Max(
-                                Math.Max(
-                                    Math.Max(Attributes[GameAttributes.Resistance, DamageType.Physical.AttributeKey],
-                                        Attributes[GameAttributes.Resistance, DamageType.Cold.AttributeKey]),
-                                    Attributes[GameAttributes.Resistance, DamageType.Fire.AttributeKey]),
-                                Math.Max(
-                                    Math.Max(Attributes[GameAttributes.Resistance, DamageType.Arcane.AttributeKey],
-                                        Attributes[GameAttributes.Resistance, DamageType.Holy.AttributeKey]),
-                                    Math.Max(Attributes[GameAttributes.Resistance, DamageType.Lightning.AttributeKey],
-                                        Attributes[GameAttributes.Resistance, DamageType.Poison.AttributeKey]))
-                            );
-                            foreach (var damageType in DamageType.AllTypes)
-                                Attributes[GameAttributes.Resistance, damageType.AttributeKey] = maxResist;
+                        case 404168:
+                            var resistances = HarmonyResistances(DamageType.AllTypes
+                                .Select(t => Attributes[GameAttributes.Resistance, t.AttributeKey]).ToArray());
+                            for (int i = 0; i < resistances.Length; i++)
+                                Attributes[GameAttributes.Resistance, DamageType.AllTypes[i].AttributeKey] = resistances[i];
                             break;
                         case 209812:
                             if (Item.IsWeapon(Inventory.GetEquippedWeapon()?.ItemType) &&
@@ -1270,7 +1268,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             World.BuffManager.RemoveBuffs(this, 341559);
                             World.BuffManager.AddBuff(this, this, new MomentumCheckBuff());
                             break;
-                        case 209813:
+                        case 402633:
                             Attributes[GameAttributes.CrowdControl_Reduction] += 0.25f;
                             break;
                     }

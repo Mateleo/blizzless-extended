@@ -450,6 +450,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								if (Target.World.BuffManager.HasBuff<InnerSanctuary.InnerDebuff>(Target))
 									TotalDamage *= (1f + (Target.World.BuffManager.GetFirstBuff<InnerSanctuary.InnerDebuff>(Target).DamagePercentage));
 
+								if (plr.SkillSet.HasPassive(404245) && (Target.Attributes[GameAttributes.Frozen] ||
+								    Target.Attributes[GameAttributes.Stunned] || Target.Attributes[GameAttributes.Blind]))
+									ScaleDamage(1.2f, "Relentless Assault", MeterProtocol.Independent);
+
 								if (plr.SkillSet.HasPassive(211581))
 									if (!plr.World.BuffManager.HasBuff<DamageReduceDebuff>(Target))
 										plr.World.BuffManager.AddBuff(Context.User, Target, new DamageReduceDebuff(0.20f, TickTimer.WaitSeconds(plr.World.Game, 2.5f)));

@@ -256,6 +256,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             }
             if (definition.SNOActor == (int)ActorSno._consumable_add_sockets)
                 Attributes[GameAttributes.ConsumableAddSockets] = true;
+            if (isSoulShard || (ActorSno)definition.SNOActor is ActorSno._consumable_add_sockets or
+                ActorSno._p72_consumable_add_soul_shard_rank or ActorSno._p74_consumable_sanctify_legendary_item)
+                Attributes[GameAttributes.MinimapActive] = true;
 
             Attributes[GameAttributes.ItemStackQuantityLo] = 1;
             if (seed == -1)
@@ -577,6 +580,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             DBInventory.TransmogGBID = newTransmogGBID;
             Owner.World.Game.GameDbSession.SessionUpdate(DBInventory);
         }
+
+        // Legendary gems, Soul Shards and legendary potions are quality 9 too.
+        public static bool CanSanctify(ItemTypeTable type, int quality) =>
+            quality >= 9 && (IsWeapon(type) || IsArmor(type) || IsOffhand(type) || IsAccessory(type));
 
         private static void SaveAndRefreshToClient(Player player, Item target)
         {
@@ -935,10 +942,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         public void Drop(Player owner, Vector3D position)
         {
             Owner = owner;
-            if (Attributes[GameAttributes.Item_Quality_Level] >= 9 || Attributes[GameAttributes.Ancient_Rank] > 0 ||
-                SNO is ActorSno._consumable_add_sockets or ActorSno._p72_consumable_add_soul_shard_rank or ActorSno._p74_consumable_sanctify_legendary_item ||
-                ItemDefinition.Name.StartsWith("p72_soulshard_", StringComparison.OrdinalIgnoreCase))
-                Attributes[GameAttributes.MinimapActive] = true;
             EnterWorld(position);
         }
 
@@ -1148,7 +1151,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
             if (SNO == ActorSno._p74_consumable_sanctify_legendary_item)
             {
-                if (target == null || target.Attributes[GameAttributes.Item_Quality_Level] < 9)
+                if (target == null || !CanSanctify(target.ItemType, target.Attributes[GameAttributes.Item_Quality_Level]))
                     return;
 
                 // Upgrade to Primal quality and roll 1 of the 3 real PC 2.8.0 Sanctified_<Class>_01..03 affixes (fam0=1395731226).

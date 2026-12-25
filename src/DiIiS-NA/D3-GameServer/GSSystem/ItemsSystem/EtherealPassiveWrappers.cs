@@ -2,10 +2,6 @@ using System.Collections.Generic;
 
 namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 {
-	/// <summary>
-	/// Maps all 130 PC 2.8.0.99920 class-passive item wrapper Power SNOs (affix family 896110661,
-	/// shared by Season 24 Ethereal weapons and Hellfire Amulets) to their real class passive Power SNOs.
-	/// </summary>
 	public static class EtherealPassiveWrappers
 	{
 		public static readonly IReadOnlyDictionary<int, int> Map = new Dictionary<int, int>
@@ -81,8 +77,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			[401429] = 341559, // Momentum
 			[401428] = 315271, // Mythic Rhythm
 			[401427] = 156484, // Near Death Experience
-			[401425] = 209656, // One With Everything (Harmony)
-			[401422] = 209813, // Pacifism (Relentless Assault)
+			[401425] = 404168, // Harmony
+			[401422] = 404245, // Relentless Assault
 			[409335] = 402633, // Determination (Provocation)
 			[401414] = 211581, // Resolve
 			[401419] = 209628, // Seize the Initiative

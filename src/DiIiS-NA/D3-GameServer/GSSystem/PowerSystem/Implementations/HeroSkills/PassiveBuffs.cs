@@ -888,7 +888,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 	#region Provocation
-	[ImplementsPowerSNO(209813)]
+	[ImplementsPowerSNO(402633)]
 	[ImplementsPowerBuff(1)]
 	public class ProvocationBuff : PowerBuff
 	{

@@ -14,50 +14,27 @@ public enum SeasonMapMode
 
 public class SeasonEventFlags
 {
-    public bool DoubleTreasureGoblins { get; set; }
-    public bool DoubleBountyBags { get; set; }
-    public bool RoyalGrandeur { get; set; }
-    public bool LegacyOfNightmares { get; set; }
-    public bool TriunesWill { get; set; }
-    public bool Pandemonium { get; set; }
     public bool KanaiPowers { get; set; }
-    public bool TrialsOfTempests { get; set; }
-    public bool ShadowClones { get; set; }
     public bool FourthKanaisCubeSlot { get; set; }
     public bool EtherealItems { get; set; }
     public bool SoulShards { get; set; }
-    public bool SwarmRifts { get; set; }
     public bool SanctifiedItems { get; set; }
     public bool DarkAlchemy { get; set; }
-    public bool NestingPortals { get; set; }
 
     public bool AnyActive =>
-        DoubleTreasureGoblins || DoubleBountyBags || RoyalGrandeur || LegacyOfNightmares ||
-        TriunesWill || Pandemonium || KanaiPowers || TrialsOfTempests ||
-        ShadowClones || FourthKanaisCubeSlot || EtherealItems || SoulShards ||
-        SwarmRifts || SanctifiedItems || DarkAlchemy || NestingPortals;
+        KanaiPowers || FourthKanaisCubeSlot || EtherealItems || SoulShards || SanctifiedItems || DarkAlchemy;
 
     public SeasonEventFlags Clone() => (SeasonEventFlags)MemberwiseClone();
 
     public void Overlay(SeasonEventFlags extra)
     {
         if (extra == null) return;
-        DoubleTreasureGoblins |= extra.DoubleTreasureGoblins;
-        DoubleBountyBags |= extra.DoubleBountyBags;
-        RoyalGrandeur |= extra.RoyalGrandeur;
-        LegacyOfNightmares |= extra.LegacyOfNightmares;
-        TriunesWill |= extra.TriunesWill;
-        Pandemonium |= extra.Pandemonium;
         KanaiPowers |= extra.KanaiPowers;
-        TrialsOfTempests |= extra.TrialsOfTempests;
-        ShadowClones |= extra.ShadowClones;
         FourthKanaisCubeSlot |= extra.FourthKanaisCubeSlot;
         EtherealItems |= extra.EtherealItems;
         SoulShards |= extra.SoulShards;
-        SwarmRifts |= extra.SwarmRifts;
         SanctifiedItems |= extra.SanctifiedItems;
         DarkAlchemy |= extra.DarkAlchemy;
-        NestingPortals |= extra.NestingPortals;
     }
 }
 
@@ -69,9 +46,6 @@ public class SeasonConfig
     public SeasonEventFlags Events { get; set; } = new();
 }
 
-/// <summary>
-/// Season theme mapping for Seasons 14-22 and 24-37 (matching Switch 2.7.6 season config).
-/// </summary>
 public static class SeasonThemes
 {
     public static bool TryBuildSeasonEventMap(int season, out SeasonEventFlags flags)
@@ -79,27 +53,19 @@ public static class SeasonThemes
         flags = new SeasonEventFlags();
         switch (season)
         {
-            case 14: flags.DoubleTreasureGoblins = true; return true;
-            case 15: flags.DoubleBountyBags = true; return true;
-            case 16: flags.RoyalGrandeur = true; return true;
-            case 17: flags.LegacyOfNightmares = true; return true;
-            case 18: flags.TriunesWill = true; return true;
-            case 19: flags.Pandemonium = true; return true;
+            // These themes are known but have no server rules yet.
+            case 14 or 15 or 16 or 17 or 18 or 19 or 21 or 26 or 29 or 35: return true;
             case 20: flags.KanaiPowers = true; return true;
-            case 21: flags.TrialsOfTempests = true; return true;
-            case 22: flags.ShadowClones = true; flags.FourthKanaisCubeSlot = true; return true;
+            case 22: flags.FourthKanaisCubeSlot = true; return true;
             case 24: flags.EtherealItems = true; return true;
             case 25: flags.SoulShards = true; return true;
-            case 26: flags.SwarmRifts = true; return true;
             case 27: flags.SanctifiedItems = true; return true;
             case 28: flags.DarkAlchemy = true; return true;
-            case 29: flags.NestingPortals = true; return true;
             case 30: flags.SoulShards = true; return true;
             case 31: flags.KanaiPowers = true; return true;
             case 32: flags.EtherealItems = true; return true;
-            case 33: flags.ShadowClones = true; flags.FourthKanaisCubeSlot = true; return true;
+            case 33: flags.FourthKanaisCubeSlot = true; return true;
             case 34: flags.SanctifiedItems = true; return true;
-            case 35: flags.Pandemonium = true; return true;
             case 36: flags.SoulShards = true; return true;
             case 37: flags.KanaiPowers = true; return true;
             default: return false;
@@ -127,10 +93,6 @@ public static class SeasonThemes
         }
     }
 
-    /// <summary>
-    /// Returns true if a season-theme-flagged item (ItemTable.Flags &amp; 0x4000000) may drop
-    /// under the currently active season themes, using the exact PC 2.8.0 GameBalance names.
-    /// </summary>
     public static bool AllowsSeasonThemeItem(string itemName)
     {
         if (string.IsNullOrEmpty(itemName))
@@ -151,9 +113,6 @@ public static class SeasonThemes
         return false;
     }
 
-    /// <summary>
-    /// Pushes active season-theme unlock flags to the player's replicated 2.8.0 GameAttributes.
-    /// </summary>
     public static void ApplyPlayerAttributes(Player player)
     {
         if (player == null)

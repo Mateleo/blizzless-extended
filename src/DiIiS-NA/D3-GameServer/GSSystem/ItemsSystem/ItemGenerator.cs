@@ -753,11 +753,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					&& ((def.Flags & SeasonThemeItemFlag) == 0 || GameSystem.SeasonThemes.AllowsSeasonThemeItem(def.Name))
 				).ToList();
 
-		/// <summary>
-		/// Resolves the level-scaled base weapon record from PC 2.8.0 GameBalance for an Ethereal item
-		/// by taking its SNOBaseItem's standard weapon type (e.g. Wand for Blackhand Key, CeremonialDagger
-		/// for Blackbog's Sharp) and picking the highest-level non-PvP base weapon at or below <paramref name="level"/>.
-		/// </summary>
 		internal static ItemTable FindBaseWeaponForEthereal(ItemTable etherealDef, int level)
 		{
 			if (etherealDef == null || !etherealDef.Name.StartsWith("P71_Ethereal_", StringComparison.OrdinalIgnoreCase))

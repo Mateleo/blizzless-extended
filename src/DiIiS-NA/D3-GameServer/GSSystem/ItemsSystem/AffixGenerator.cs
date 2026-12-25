@@ -34,10 +34,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private const int SanctifiedAffixFamily = 1395731226;
 
-		/// <summary>
-		/// Replaces any existing Sanctified class power on <paramref name="item"/> with a random one of the 3 real
-		/// PC 2.8.0 Sanctified_&lt;Class&gt;_01..03 affixes (fam0=1395731226) from GameBalance.
-		/// </summary>
 		internal static void ApplySanctifiedPower(Item item, ToonClass toonClass)
 		{
 			if (item == null) return;
@@ -56,9 +52,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				AddAffix(item, candidates[RandomHelper.Next(candidates.Count)].Hash, true);
 		}
 
-		/// <summary>
-		/// Upgrades an existing legendary/set item's rolled affixes to Primal Ancient quality (tier +2 from base, perfect max rolls).
-		/// </summary>
 		internal static void UpgradeToPrimal(Item item)
 		{
 			if (item == null) return;
@@ -77,10 +70,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				foreach (var effect in def.AttributeSpecifier)
 				{
 					if (effect.AttributeId <= 0 || effect.AttributeId == 369) continue;
-					if (!FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out _, out _, out var maxValue, maximize: true))
+					if (!FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out var value, out _, out _, maximize: true))
 						continue;
 
-					float value = maxValue;
 					if (effect.AttributeId == 380)
 					{
 						value = Math.Max(value, 1f);
@@ -100,14 +92,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						if (effect.SNOParam != -1) item.Attributes[attrI, effect.SNOParam] = Capped(item.Attributes[attrI, effect.SNOParam] + (int)value);
 						else item.Attributes[attrI] = Capped(item.Attributes[attrI] + (int)value);
 					}
-					else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeB attribB)
-					{
-						if (effect.SNOParam != -1) item.Attributes[attribB, effect.SNOParam] = value != 0f;
-						else item.Attributes[attribB] = value != 0f;
-					}
 					else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeB attrB)
 					{
-						item.Attributes[attrB] = value >= 1f;
+						if (effect.SNOParam != -1) item.Attributes[attrB, effect.SNOParam] = value != 0f;
+						else item.Attributes[attrB] = value != 0f;
 					}
 				}
 
@@ -576,14 +564,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							item.Attributes[attrB, effect.SNOParam] = result != 0f;
 						else
 							item.Attributes[attrB] = result != 0f;
-					}
-					else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeB)
-					{
-						var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeB;
-						if (result == 1)
-							item.Attributes[attr] = true;
-						else
-							item.Attributes[attr] = false;
 					}
 				}
 			}
