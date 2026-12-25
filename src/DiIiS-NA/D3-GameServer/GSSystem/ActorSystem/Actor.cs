@@ -874,12 +874,25 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			};
 		}
 
+		public static bool IsHiddenRiftNpc(World world, Actor actor)
+		{
+			if (world?.Game == null || actor == null) return false;
+			bool inRift = world.SNO == world.Game.WorldOfPortalNephalem || world.SNO == world.Game.WorldOfPortalNephalemSec;
+			// Followers are InteractiveNPCs too.
+			if (!inRift || actor is Hireling || actor.SNO == ActorSno._p1_lr_tieredrift_nephalem) return false;
+			return actor is InteractiveNPC or Implementations.Vendor or Implementations.Healer or Implementations.Ghost
+				|| actor.SNO is ActorSno._pt_mystic_novendor_nonglobalfollower or ActorSno._pt_mystic_novendor or ActorSno._pt_mystic;
+		}
+
 		protected override bool OnReveal(Player player)
 		{
 			lock (player.RevealSync)
 			{
 				if (Hidden || Dead || !Visible || World == null) return false;
 
+				// Keep stray campaign/town NPCs out of Nephalem, Greater, and Challenge Rifts (keep Urshi inside GRs).
+				if (IsHiddenRiftNpc(World, this))
+					return false;
 				if (SNO.IsUberWorldActor() && !World.SNO.IsUberWorld()) return false;
 				if (SNO.IsAdventureModeActor() && World.Game.CurrentAct != 3000) return false;
 				if (SNO == ActorSno._x1_adria_boss_scriptedsequenceonly) return false;

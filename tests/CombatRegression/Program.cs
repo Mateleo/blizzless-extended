@@ -144,6 +144,7 @@ Check("messages cannot consume bytes from the next packet", () =>
 });
 TargetingChecks.Run(Check);
 ConversationEligibilityChecks.Run(Check);
+RiftAndGoblinChecks.Run(Check);
 PilotApiChecks.Run(Check);
 ClockChecks.Run(Check);
 MovementChecks.Run(Check);
