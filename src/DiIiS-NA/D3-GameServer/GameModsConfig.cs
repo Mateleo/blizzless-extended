@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using DiIiS_NA;
 using DiIiS_NA.Core.Config;
@@ -124,41 +125,143 @@ public class GameModsConfig
 
     static GameModsConfig()
     {
-        CreateInstance();
+        LoadSettings(isInitialLoad: true);
+        StartWatcher();
     }
 
-    public static void ReloadSettings()
-    {
-        CreateInstance();
-    }
+    public static bool ReloadSettings() => LoadSettings(isInitialLoad: false);
 
+    private const string ConfigFileName = "config.mods.json";
+    private const int ReloadDebounceMs = 250;
     private static readonly object InstanceCreationLock = new();
-    public static GameModsConfig Instance { get; private set; }
+    private static volatile GameModsConfig _instance;
+    private static FileSystemWatcher _watcher;
+    private static Timer _debounceTimer;
+    private static Timer _pollTimer;
+    private static DateTime _lastWriteTimeUtc;
 
-    private static string ConfigPath => Path.Combine(ConfigurationManager.ConfigDirectory, "config.mods.json");
+    public static GameModsConfig Instance => _instance;
 
-    private static void CreateInstance()
+    private static string ConfigPath => Path.Combine(ConfigurationManager.ConfigDirectory, ConfigFileName);
+
+    public static bool TryReadConfig(string path, out GameModsConfig config, out string error)
+    {
+        config = null;
+        error = null;
+        try
+        {
+            string content;
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream))
+            {
+                content = reader.ReadToEnd();
+            }
+
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                error = $"{ConfigFileName} is empty.";
+                return false;
+            }
+
+            if (content.TryFromJson(out GameModsConfig parsed, out Exception ex) && parsed != null)
+            {
+                config = parsed;
+                return true;
+            }
+
+            error = ex?.Message ?? "deserialized to null";
+            return false;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    private static bool LoadSettings(bool isInitialLoad)
     {
         lock (InstanceCreationLock)
         {
             var path = ConfigPath;
             if (!File.Exists(path))
             {
-                Instance = CreateDefaultFile(path);
+                if (!isInitialLoad)
+                {
+                    Logger.Error($"{ConfigFileName} is missing; keeping previous settings.");
+                    return false;
+                }
+                _instance = CreateDefaultFile(path);
+                _lastWriteTimeUtc = File.GetLastWriteTimeUtc(path);
+                return true;
+            }
+
+            if (TryReadConfig(path, out var config, out var error))
+            {
+                _instance = config;
+                _lastWriteTimeUtc = File.GetLastWriteTimeUtc(path);
+                Logger.Success(isInitialLoad
+                    ? "Game mods loaded successfully!"
+                    : $"Game mods hot-reloaded! (Exp={config.Rate.Experience}, Gold={config.Rate.Gold}, Drop={config.Rate.Drop})");
+                return true;
+            }
+
+            if (isInitialLoad)
+            {
+                Logger.Fatal("An error occurred whilst loading $[white on red]$config.mods.json$[/]$ file. Please verify if the file is correct. Delete the file and try again.");
+                Program.Shutdown(new JsonException(error));
             }
             else
             {
-                var content = File.ReadAllText(path);
-                if (content.TryFromJson(out GameModsConfig config, out Exception ex))
-                {
-                    Logger.Success("Game mods loaded successfully!");
-                    Instance = config;
-                    return;
-                }
-
-                Logger.Fatal("An error occurred whilst loading $[white on red]$config.mods.json$[/]$ file. Please verify if the file is correct. Delete the file and try again.");
-                Program.Shutdown(ex);
+                Logger.Error($"Failed to reload {ConfigFileName}: {error}. Keeping previous settings.");
             }
+
+            return false;
+        }
+    }
+
+    private static void StartWatcher()
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(Path.GetFullPath(ConfigPath));
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+                return;
+
+            _debounceTimer = new Timer(_ => ReloadSettings(), null, Timeout.Infinite, Timeout.Infinite);
+            _watcher = new FileSystemWatcher(dir, ConfigFileName)
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+                IncludeSubdirectories = false,
+                EnableRaisingEvents = true
+            };
+
+            FileSystemEventHandler onChange = (_, _) => _debounceTimer?.Change(ReloadDebounceMs, Timeout.Infinite);
+            RenamedEventHandler onRename = (_, _) => _debounceTimer?.Change(ReloadDebounceMs, Timeout.Infinite);
+
+            _watcher.Changed += onChange;
+            _watcher.Created += onChange;
+            _watcher.Renamed += onRename;
+
+            // Polling fallback for Docker bind mounts / network filesystems where inotify events do not fire.
+            _pollTimer = new Timer(_ =>
+            {
+                try
+                {
+                    var path = ConfigPath;
+                    if (!File.Exists(path)) return;
+                    var writeTime = File.GetLastWriteTimeUtc(path);
+                    if (writeTime != _lastWriteTimeUtc)
+                        ReloadSettings();
+                }
+                catch { }
+            }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+            Logger.Info($"Watching {ConfigFileName} for live changes.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Could not start file watcher for {ConfigFileName}: {ex.Message}. Use !game reload-mods instead.");
         }
     }
 
