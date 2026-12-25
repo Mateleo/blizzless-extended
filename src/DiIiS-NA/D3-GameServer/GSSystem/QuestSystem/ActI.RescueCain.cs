@@ -326,7 +326,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			if (Alive().Count == 0) LeoricsGuards.RaiseAll(passage, LeoricsGuards.AroundCain);
 
 			var siege = new LeoricsGuards.Siege();
-			Game.Play(new SceneScript(passage, () => IsRescuing(15)).WaitUntil(() =>
+			Game.Play(new SceneScript(passage, () => IsRescuing(15), () => siege.Lift(cain)).WaitUntil(() =>
 			{
 				siege.Update(cain);
 				return false;
