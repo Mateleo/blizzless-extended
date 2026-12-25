@@ -6,6 +6,7 @@ using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
+using MapScene = DiIiS_NA.GameServer.GSSystem.MapSystem.Scene;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace HeadlessPlay;
@@ -15,6 +16,8 @@ namespace HeadlessPlay;
 internal static class EndgameActorChecks
 {
     static readonly Regex Label = new(@"\((Set ?Dung.*|Adventure ?Mode.*|.*- Adventure( Mode)?|Open ?World.*)\)$", RegexOptions.IgnoreCase);
+    // The uber realms' own sets: Act III's battlefield has them too, and no game mode wants them there.
+    static readonly Regex UberLabel = new(@"\(UberBoss\)$", RegexOptions.IgnoreCase);
     static readonly Regex Name = new("setdung|adventuremode|openworld|bounty|horadric_?cache|randomitemnpc", RegexOptions.IgnoreCase);
 
     static readonly (int Act, int Asset)[] Acts = { (0, 70015), (100, 70016), (200, 70017), (300, 70018), (400, 236915) };
@@ -56,6 +59,44 @@ internal static class EndgameActorChecks
         return worlds;
     }
 
+    // What the sets with this label place in a world.
+    static List<(WorldSno World, Actor Actor, string Why)> OfSets(World world, Regex label)
+    {
+        var actors = world.Actors.Values.ToLookup(a => (int)a.SNO);
+        return (from scene in world.Scenes.Values
+            from set in scene.MarkerSets.Distinct().Where(set => label.IsMatch(SetName(set)))
+            from marker in ActorsOf(set)
+            let at = marker.PRTransform.Vector3D + scene.Position
+            from actor in actors[marker.SNOHandle.Id].Where(a => a is not StartingPoint && a.Position.X == at.X && a.Position.Y == at.Y).Take(1)
+            select (world.SNO, actor, SetName(set))).ToList();
+    }
+
+    static bool NoUbers(int act, List<World> worlds)
+    {
+        var found = worlds.Where(w => !w.SNO.IsUberWorld()).SelectMany(w => OfSets(w, UberLabel)).ToList();
+        foreach (var (world, actor, why) in found) Log.Info($"   UBER act {act} {world} {actor.SNO} at {actor.Position}: {why}");
+        return Scenarios.Expect(worlds.Count > 5 && found.Count == 0, $"act {act} has no actors of the uber realms in its {worlds.Count} worlds ({found.Count} found)");
+    }
+
+    // The server has no layout for the boss realms, so ask for the markers their scenes get there.
+    static bool UberRealm(Session s)
+    {
+        var ok = true;
+        var realm = s.Game.GetWorld(WorldSno.uber_portalworld);
+        foreach (var (world, scene, field, bosses) in new[]
+                 {
+                     (WorldSno.uber_bossworld2, 257209, WorldSno.a3dun_keep_level05, new[] { ActorSno._uber_gluttony, ActorSno._uber_despair }),
+                     (WorldSno.uber_bossworld3, 258151, WorldSno.a3_battlefields_02, new[] { ActorSno._uber_siegebreakerdemon, ActorSno._uber_zoltunkulle }),
+                     (WorldSno.uber_bossworld3, 104649, WorldSno.a3_battlefields_02, new[] { ActorSno._uber_siegebreakerdemon, ActorSno._uber_zoltunkulle }),
+                 })
+        {
+            var made = MapScene.MarkersIn(world, scene, out _).Where(m => bosses.Contains((ActorSno)m.SNOHandle.Id) && ActorFactory.Create(realm, (ActorSno)m.SNOHandle.Id, m.TagMap) != null).ToList();
+            var outside = MapScene.MarkersIn(field, scene, out _).Count(m => bosses.Contains((ActorSno)m.SNOHandle.Id));
+            ok &= Scenarios.Expect(made.Count == 2 && outside == 0, $"act {s.Game.CurrentAct}: scene {scene} has its bosses in {world} ({made.Count} of 2) and not in {field} ({outside})");
+        }
+        return ok;
+    }
+
     static List<(WorldSno World, Actor Actor, string Why)> Find(World world)
     {
         var found = new List<(WorldSno, Actor, string)>();
@@ -83,11 +124,35 @@ internal static class EndgameActorChecks
             foreach (var g in found.GroupBy(f => (f.World, f.Actor.SNO, f.Why)).OrderBy(g => g.Key.World.ToString()))
                 Log.Info($"   ENDGAME act {act} {g.Key.World} {g.Key.SNO} x{g.Count()} at {g.First().Actor.Position} revealed={g.First().Actor.IsRevealedToPlayer(s.Bot0.Player)}: {g.Key.Why}");
             ok &= Scenarios.Expect(worlds.Count > 5 && found.Count == 0, $"campaign act {act} has no Adventure Mode actors in {worlds.Count} worlds ({found.Count} found)");
-            if (act == 0) ok &= EveryScene(s.Bot0.Player.World, false);
+            ok &= NoUbers(act, worlds);
+            if (act == 0) ok &= EveryScene(s.Bot0.Player.World, false) & Twins(s.Bot0.Player.World, false) & UberRealm(s);
         }
         using var adventure = new Session(o, HostSetup.EnsureToons(o, 1), act: 3000);
         adventure.JoinAll(TimeSpan.FromSeconds(90));
-        return ok & EveryScene(adventure.Bot0.Player.World, true);
+        return ok & EveryScene(adventure.Bot0.Player.World, true) & Twins(adventure.Bot0.Player.World, true) & UberRealm(adventure) &
+               NoUbers(3000, Acts.SelectMany(a => Reachable(adventure, a.Asset)).Distinct().ToList());
+    }
+
+    // Actors a scene has twice at one place, in a story set and in its Adventure Mode copy: each mode gets one of them.
+    static bool Twins(World world, bool adventure)
+    {
+        int twins = 0, doubled = 0, lost = 0;
+        foreach (var (id, asset) in MPQStorage.Data.Assets[SNOGroup.Scene])
+        {
+            if (!MapScene.PreCachedMarkers.TryGetValue(id, out var loaded)) continue;
+            var sets = ((Scene)asset.Data).MarkerSets.Distinct().ToList();
+            var labelled = sets.Where(s => Label.IsMatch(SetName(s))).SelectMany(ActorsOf).Select(Spot).ToHashSet();
+            if (labelled.Count == 0) continue;
+            foreach (var story in sets.Where(s => !Label.IsMatch(SetName(s))).SelectMany(ActorsOf).Where(m => labelled.Contains(Spot(m)) && m.SNOHandle.Id != (int)ActorSno._waypoint).DistinctBy(Spot))
+            {
+                twins++;
+                var made = loaded.Count(m => m.Type == MarkerType.Actor && Spot(m) == Spot(story) && ActorFactory.Create(world, (ActorSno)m.SNOHandle.Id, m.TagMap) != null);
+                if (made > 1 && adventure) { doubled++; Log.Info($"   TWIN x{made} {(ActorSno)story.SNOHandle.Id} in {asset.Name}"); }
+                if (made == 0 && ActorFactory.Create(world, (ActorSno)story.SNOHandle.Id, story.TagMap) != null) { lost++; Log.Info($"   LOST {(ActorSno)story.SNOHandle.Id} in {asset.Name}"); }
+            }
+        }
+        return Scenarios.Expect(twins > 100 && doubled == 0 && lost == 0,
+            $"{(adventure ? "Adventure Mode" : "the campaign")} gets one of each of the {twins} actors a scene has in a story and an Adventure Mode set ({doubled} doubled, {lost} lost)");
     }
 
     // Random layouts leave out scenes, so ask for every labelled marker of the game data, as Scene.LoadMarkers does.
@@ -97,7 +162,7 @@ internal static class EndgameActorChecks
         var asked = 0;
         foreach (var (id, asset) in MPQStorage.Data.Assets[SNOGroup.Scene])
         {
-            if (!DiIiS_NA.GameServer.GSSystem.MapSystem.Scene.PreCachedMarkers.TryGetValue(id, out var loaded)) continue;
+            if (!MapScene.PreCachedMarkers.TryGetValue(id, out var loaded)) continue;
             var labelled = OnlyLabelled(((Scene)asset.Data).MarkerSets).Select(m => Spot(m.Marker)).ToHashSet();
             foreach (var marker in loaded.Where(m => m.Type == MarkerType.Actor && labelled.Contains(Spot(m))))
             {

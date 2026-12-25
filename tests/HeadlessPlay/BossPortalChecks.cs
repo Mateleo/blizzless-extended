@@ -1,6 +1,8 @@
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter;
 
@@ -30,5 +32,37 @@ internal static class BossPortalChecks
         bot.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossStartAcceptMessage });
         return Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 29, TimeSpan.FromSeconds(30)),
             $"accepting it takes the hero into the room and completes the step (in {player.World?.SNO}, step {s.Game.CurrentStep})");
+    }
+
+    // Taking Belial's soul advances the quest, and that step removes the soul: the rest of the click must still run.
+    public static bool BelialSoul(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"sol{Guid.NewGuid():N}"), act: 100, quest: 57339, step: 12, level: 20);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var room = s.Game.GetWorld(WorldSno.a2_belial_room_01);
+        var soul = room.GetActorBySNO(ActorSno._belial_bss_soul);
+        if (!Scenarios.Expect(soul != null, "Belial's soul lies in his room")) return false;
+        s.Game.QuestManager.AdvanceTo(57339, 13);
+        player.ChangeWorld(room, new Vector3D(soul.Position.X + 3f, soul.Position.Y, soul.Position.Z));
+        bot.CompleteLoad();
+        s.WaitUntil(() => bot.InWorld && soul.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(15));
+        var heard = new HeardEvent();
+        s.Game.SideQuestProgress.GlobalQuestTriggers[(int)soul.SNO] = new QuestRegistry.QuestTrigger
+        {
+            TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor, Count = 1, QuestEvent = heard
+        };
+        bot.Use(-1, soul);
+        var ok = Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 27 && soul.World == null, TimeSpan.FromSeconds(10)),
+            $"taking it completes the step and removes it (step {s.Game.CurrentStep})");
+        return ok & Scenarios.Expect(s.WaitUntil(() => heard.World == room, TimeSpan.FromSeconds(5)),
+            "the act's own trigger on the soul still hears the click");
+    }
+
+    sealed class HeardEvent() : QuestEvent(0)
+    {
+        public World World;
+        public override void Execute(World world) => World = world;
     }
 }
