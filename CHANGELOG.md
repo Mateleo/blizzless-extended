@@ -31,6 +31,16 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.3.1
+
+*Unreleased*
+
+### Conversations
+
+- **Lines are no longer cut off for heroines.** Brother Malachi's bubble in *A Shattered Crown* vanished as soon as it came up if you play a woman. So did lines in more than 300 other conversations of all acts, wherever women get their own version of a line, and in about 120 for men (#362).
+
+---
+
 # Patch 2.3.0
 
 *December 24, 2026*

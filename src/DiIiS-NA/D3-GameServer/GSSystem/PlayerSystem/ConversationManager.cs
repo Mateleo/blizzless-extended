@@ -73,19 +73,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		internal bool IsDialogOf(ActorSystem.Actor actor) => !IsBark && lineSpeaker == actor;
 
-		private int GetDuration()
-		{
-			var node = currentLineNode.ChildNodes.FirstOrDefault(a => a.ClassFilter == player.Toon.VoiceClassId);
-			node ??= currentLineNode.ChildNodes.FirstOrDefault(a => a.ClassFilter == -1);
-
-			if (node == null)
-			{
-				return 1;
-			}
-
-			return System.Math.Max(1, node.CompressedDisplayTimes[(int)manager.ClientLanguage]
-				.Languages[player.Toon.VoiceClassId * 2 + (player.Toon.Gender == 0 ? 0 : 1)]);
-		}
+		private int GetDuration() =>
+			currentLineNode.DisplayTime((int)manager.ClientLanguage, player.Toon.VoiceClassId, player.Toon.Gender == 0 ? 0 : 1);
 
 		private ActorSystem.Actor GetSpeaker(Speaker speaker)
 		{

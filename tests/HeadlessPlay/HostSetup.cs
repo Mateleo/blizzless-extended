@@ -139,7 +139,7 @@ public static class HostSetup
         throw new InvalidOperationException($"game server did not listen on {o.Port}");
     }
 
-    public static Toon EnsureToon(Options o, int index, string cls = null, string accountPrefix = "bot", bool hardcore = false)
+    public static Toon EnsureToon(Options o, int index, string cls = null, string accountPrefix = "bot", bool hardcore = false, bool female = false)
     {
         var email = $"{accountPrefix}{index}@";
         var account = AccountManager.GetAccountByEmail(email)
@@ -148,11 +148,11 @@ public static class HostSetup
         try { gameAccount = account.GameAccount; } catch { }
         gameAccount ??= GameAccountManager.CreateGameAccount(account);
         var toonClass = Enum.Parse<ToonClass>(cls ?? o.ToonClass, true);
-        var toon = ToonManager.GetToonsForGameAccount(gameAccount).FirstOrDefault(t => t.Class == toonClass && !t.Deleted && t.IsHardcore == hardcore);
+        var toon = ToonManager.GetToonsForGameAccount(gameAccount).FirstOrDefault(t => t.Class == toonClass && !t.Deleted && t.IsHardcore == hardcore && t.Gender != 0 == female);
         if (toon == null)
         {
-            var name = $"Bot{index}{toonClass}{(hardcore ? "HC" : "")}";
-            toon = ToonManager.CreateNewToon(name, ClassGbid(toonClass), ToonFlags.Male, 1, hardcore, gameAccount, 0);
+            var name = $"Bot{index}{toonClass}{(hardcore ? "HC" : "")}{(female ? "F" : "")}";
+            toon = ToonManager.CreateNewToon(name, ClassGbid(toonClass), female ? ToonFlags.Female : ToonFlags.Male, 1, hardcore, gameAccount, 0);
             Log.Info($"created toon {name} id {toon.PersistentID}");
         }
         return toon;
@@ -161,7 +161,7 @@ public static class HostSetup
     public static List<Toon> EnsureToons(Options o, int count, string accountPrefix = "bot")
     {
         var classes = new[] { o.ToonClass, "Wizard", "Monk", "DemonHunter" };
-        return Enumerable.Range(0, count).Select(i => EnsureToon(o, i, classes[i % classes.Length], accountPrefix)).ToList();
+        return Enumerable.Range(0, count).Select(i => EnsureToon(o, i, classes[i % classes.Length], accountPrefix, female: o.Female)).ToList();
     }
 
     static int ClassGbid(ToonClass c) => c switch
