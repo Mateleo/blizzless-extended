@@ -20,15 +20,15 @@ internal static class EndgameActorChecks
     static readonly Regex UberLabel = new(@"\(UberBoss\)$", RegexOptions.IgnoreCase);
     static readonly Regex Name = new("setdung|adventuremode|openworld|bounty|horadric_?cache|randomitemnpc", RegexOptions.IgnoreCase);
 
-    static readonly (int Act, int Asset)[] Acts = { (0, 70015), (100, 70016), (200, 70017), (300, 70018), (400, 236915) };
+    internal static readonly (int Act, int Asset)[] Acts = { (0, 70015), (100, 70016), (200, 70017), (300, 70018), (400, 236915) };
 
-    static string SetName(int id) => MPQStorage.Data.Assets[SNOGroup.MarkerSet].TryGetValue(id, out var set) ? set.Name : "";
+    internal static string SetName(int id) => MPQStorage.Data.Assets[SNOGroup.MarkerSet].TryGetValue(id, out var set) ? set.Name : "";
 
-    static IEnumerable<Marker> ActorsOf(int set) =>
+    internal static IEnumerable<Marker> ActorsOf(int set) =>
         MPQStorage.Data.Assets[SNOGroup.MarkerSet].TryGetValue(set, out var asset) && asset.Data is MarkerSet { Markers: { } markers }
             ? markers.Where(m => m.Type == MarkerType.Actor) : Enumerable.Empty<Marker>();
 
-    static (int, int, int, int) Spot(Marker m) => (m.SNOHandle.Id, (int)(m.PRTransform.Vector3D.X * 10), (int)(m.PRTransform.Vector3D.Y * 10), (int)(m.PRTransform.Vector3D.Z * 10));
+    internal static (int, int, int, int) Spot(Marker m) => (m.SNOHandle.Id, (int)(m.PRTransform.Vector3D.X * 10), (int)(m.PRTransform.Vector3D.Y * 10), (int)(m.PRTransform.Vector3D.Z * 10));
 
     // The markers only the labelled sets of a scene have: the "- Adventure" sets repeat most of their campaign twin.
     static List<(string Set, Marker Marker)> OnlyLabelled(IReadOnlyCollection<int> sets)
@@ -40,7 +40,7 @@ internal static class EndgameActorChecks
     }
 
     // Every world a hero of this act can get into: the waypoints' worlds and whatever their portals lead to.
-    static List<World> Reachable(Session s, int asset)
+    internal static List<World> Reachable(Session s, int asset)
     {
         var seen = new HashSet<WorldSno>();
         var worlds = new List<World>();
@@ -60,7 +60,7 @@ internal static class EndgameActorChecks
     }
 
     // What the sets with this label place in a world.
-    static List<(WorldSno World, Actor Actor, string Why)> OfSets(World world, Regex label)
+    internal static List<(WorldSno World, Actor Actor, string Why)> OfSets(World world, Regex label)
     {
         var actors = world.Actors.Values.ToLookup(a => (int)a.SNO);
         return (from scene in world.Scenes.Values
