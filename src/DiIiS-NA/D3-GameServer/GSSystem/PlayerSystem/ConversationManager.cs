@@ -584,7 +584,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				},
 				Duration = duration,
 			});
-			if (speaker is not Player) speaker.GestureTo(player, currentLineNode.AnimationTag, beginsToSpeak);
+			// A hero only plays what a line names.
+			speaker.GestureTo(player, currentLineNode.AnimationTag, beginsToSpeak && speaker is not Player);
 		}
 
 		private void StopGestures()

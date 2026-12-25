@@ -7,6 +7,7 @@ using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using DiIiS_NA.LoginServer.Toons;
 
 namespace HeadlessPlay;
 
@@ -15,7 +16,59 @@ internal static class GestureChecks
 {
     const int LeahAboutTristram = 72416, LeahAndHero = 167088;
 
-    public static bool Run(Options o)
+    const int CoiledSerpentCallout = 184813;
+
+    public static bool Run(Options o) => People(o) & Heroes(o);
+
+    // #392: so do heroes, of every class and gender, on the lines that name a gesture. The client takes no input from a hero
+    // whose animation has no end (#329), or one of the reasons it locks for.
+    static bool Heroes(Options o)
+    {
+        int[] free = { 7, 12, 13 };
+        var tags = MPQStorage.Data.Assets[SNOGroup.Conversation].Values.Select(c => c.Data).OfType<Conversation>().SelectMany(c => c.RootTreeNodes)
+            .Where(n => n.LineSpeaker == Speaker.Player && n.AnimationTag != -1).Select(n => n.AnimationTag).Distinct().Order().ToList();
+        var ok = Scenarios.Expect(tags.Count > 8, $"hero lines name {tags.Count} gestures");
+        var heroes = Enum.GetNames<ToonClass>().Where(c => c != "Unknown").SelectMany(c => new[] { (Class: c, Female: false), (Class: c, Female: true) }).ToList();
+        ok &= Scenarios.Expect(heroes.Count == 14, $"{heroes.Count} kinds of heroes");
+        foreach (var party in heroes.Chunk(4))
+        {
+            var prefix = $"hand{Guid.NewGuid():N}";
+            using var s = new Session(o, party.Select((h, i) => HostSetup.EnsureToon(o, i, h.Class, prefix, female: h.Female)).ToList(), act: 0, quest: 72095, step: 47, level: 7);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            foreach (var bot in s.Bots)
+            {
+                var player = bot.Player;
+                var name = $"{player.SNO}";
+                List<PlayAnimationMessage> Seen(Action act, int wait)
+                {
+                    var mark = bot.Client.MarkInbox();
+                    lock (s.Game.UpdateLock) act();
+                    Thread.Sleep(wait);
+                    return bot.Client.MessagesAfter(mark).OfType<PlayAnimationMessage>().Where(m => m.ActorID == player.DynamicID(player)).ToList();
+                }
+                bool Right(PlayAnimationMessage m, int tag) => m != null && m.tAnim[0].AnimationSNO == (int)player.AnimationSet.Animations[tag] &&
+                    m.tAnim[0].Duration is > 40 and <= 400 && free.Contains(m.AnimReason);
+
+                var said = Seen(() => player.Conversations.StartConversation(CoiledSerpentCallout), 400);
+                lock (s.Game.UpdateLock) player.Conversations.StopAll();
+                ok &= Scenarios.Expect(said.Count == 1 && Right(said[0], AnimationSetKeys.EmoteNo.ID), $"{name} shakes their head as their line asks, once, free to move ({said.Count})");
+                // The Crusader's set alone has no talk animation of the NPCs' kind, which a few lines name.
+                var own = tags.Where(tag => tag != AnimationSetKeys.Talk.ID || player.Toon.Class != ToonClass.Crusader).ToList();
+                var wrong = own.Where(tag => !player.AnimationSet.Animations.ContainsKey(tag) || !Right(Seen(() => player.GestureTo(player, tag, false), 60).FirstOrDefault(), tag)).ToList();
+                ok &= Scenarios.Expect(wrong.Count == 0, $"{name} has each of the {own.Count} gestures (not {string.Join(", ", wrong)})");
+                var casting = Seen(() =>
+                {
+                    player.IsCasting = true;
+                    player.GestureTo(player, AnimationSetKeys.EmoteNo.ID, false);
+                    player.IsCasting = false;
+                }, 60);
+                ok &= Scenarios.Expect(casting.Count == 0, $"{name} keeps their hands on a cast");
+            }
+        }
+        return ok;
+    }
+
+    static bool People(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"talk{Guid.NewGuid():N}"), act: 0, quest: 72095, step: 47, level: 7);
         s.JoinAll(TimeSpan.FromSeconds(90));

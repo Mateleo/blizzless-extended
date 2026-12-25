@@ -622,6 +622,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		protected virtual bool IsBusy => IsWalkingScripted;
 
+		protected virtual int GestureReason => 5;
+
 		/// <summary>
 		/// Moves the actor's hands as it says a line. The 2.8.0 client does nothing with a line's AnimationTag of its own. Retail:
 		/// the animation the line names, else the first take of the talk animation as the actor begins to speak, and the talk
@@ -638,8 +640,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			player.InGameClient.SendMessage(new PlayAnimationMessage
 			{
 				ActorID = DynamicID(player),
-				AnimReason = 5,
-				tAnim = new[] { new PlayAnimationMessageSpec { Duration = AnimationTicks(gesture), AnimationSNO = (int)gesture, Speed = 1f } }
+				AnimReason = GestureReason,
+				tAnim = new[] { new PlayAnimationMessageSpec { Duration = DiIiS_NA.Core.MPQ.FileFormats.Anim.TicksOf(gesture), AnimationSNO = (int)gesture, Speed = 1f } }
 			});
 		}
 
