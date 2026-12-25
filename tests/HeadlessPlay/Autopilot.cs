@@ -121,6 +121,8 @@ internal static class Autopilot
             var warningsAtStep = BotLogTarget.WarningCount;
             var lastAction = "start";
             Write($"START {current.CurrentQuest}/{current.CurrentStep}");
+            // The first step may wait for a hero to move in the world (the gate fight of 87700/-1).
+            stepLoadWorlds = LoadActionCounts().Where(kv => kv.Value > 0).Select(kv => kv.Key).ToHashSet();
             while (true)
             {
                 ReportFindings();
