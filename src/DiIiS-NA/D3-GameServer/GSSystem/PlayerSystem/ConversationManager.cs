@@ -442,15 +442,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							DisplayButton = true,
 							Failed = false
 						});
-						plr.InGameClient.SendMessage(new QuestStepCompleteMessage()
-						{
-							QuestStepComplete = D3.Quests.QuestStepComplete.CreateBuilder()
-								.SetIsQuestComplete(true)
-								.SetWasRewardAutoequipped(false)
-								.SetReward(D3.Quests.QuestReward.CreateBuilder().SetPlatinumGranted(1)
-									.SetGoldGranted(1000 * plr.Level).SetBonusXpGranted(10000 * (ulong)plr.Level))
-								.Build()
-						});
+						GameSystem.QuestRewards.Grant(plr, 0x00052654, 10, true, platinum: 1);
 
 						plr.InGameClient.SendMessage(new PlatinumAwardedMessage
 						{
@@ -459,8 +451,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						});
 						plr.InGameClient.BnetClient.Account.GameAccount.Platinum += 1;
 
-						plr.Inventory.AddGoldAmount(1000 * plr.Level);
-						plr.UpdateExp(10000 * plr.Level);
 						plr.Toon.TotalRifts++;
 
 						plr.GrantCriteria(74987243379080);

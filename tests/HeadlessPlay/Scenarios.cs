@@ -82,6 +82,7 @@ public static class Scenarios
         ["monsterz"] = MonsterHeightChecks.Run,
         ["follower"] = FollowerChecks.Run,
         ["questrewards"] = QuestRewardChecks.Run,
+        ["eventrewards"] = QuestRewardChecks.Events,
         ["gateguards"] = GateGuardChecks.Run,
         ["density"] = DensityChecks.Run,
         ["northgate"] = NorthGateChecks.Run,

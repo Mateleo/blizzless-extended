@@ -42,9 +42,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			public bool Completed;
 			public Dictionary<int, QuestStep> Steps = new();
 			public int NextQuest;
-			// Side quests only: a campaign step's reward is in the data (QuestRewards).
-			public int RewardXp;
-			public int RewardGold;
 			public bool Saveable;
 		}
 

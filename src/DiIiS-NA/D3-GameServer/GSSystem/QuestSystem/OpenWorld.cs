@@ -91,7 +91,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#region Nephalem Portal
 
-			Game.QuestManager.SideQuests.Add(382695, new Quest { RewardXp = 10000, RewardGold = 1000, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(382695, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[382695].Steps.Add(-1, new QuestStep
 			{
@@ -174,7 +174,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#region Nephalem Portal
 
-			Game.QuestManager.SideQuests.Add(337492, new Quest { RewardXp = 10000, RewardGold = 1000, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(337492, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[337492].Steps.Add(-1, new QuestStep
 			{

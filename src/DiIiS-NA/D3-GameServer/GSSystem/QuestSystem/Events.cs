@@ -24,7 +24,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		public override void SetQuests()
 		{
 			#region Raising Recruits (followers)
-			Game.QuestManager.SideQuests.Add(154195, new Quest { RewardXp = 0, RewardGold = 0, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(154195, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[154195].Steps.Add(-1, new QuestStep
 			{
@@ -66,7 +66,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			#endregion
 
 			#region A1Farmer - Clear Farm
-			Game.QuestManager.SideQuests.Add(81925, new Quest { RewardXp = 500, RewardGold = 250, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(81925, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 			Game.QuestManager.SideQuests[81925].Steps.Add(-1, new QuestStep
 			{
 				Completed = false,
@@ -101,15 +101,24 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				Completed = false,
 				Saveable = false,
+				NextStep = 0,
+				OnAdvance = new Action(() => {
+					ListenConversation(60184, new SideAdvance());
+					StartConversation(Game.GetWorld(WorldSno.trout_town), 60184);
+				})
+			});
+			Game.QuestManager.SideQuests[81925].Steps.Add(0, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
 				NextStep = -1,
 				OnAdvance = new Action(() => {
-					StartConversation(Game.GetWorld(WorldSno.trout_town), 60184);
 				})
 			});
 			#endregion
 
 			#region Last Stand of Ancients
-			Game.QuestManager.SideQuests.Add(121745, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(121745, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 			GlobalListenInteract(ActorSno._temp_story_trigger_enabled, 1, new StartSideQuest(121745, true));
 
 			Game.QuestManager.SideQuests[121745].Steps.Add(-1, new QuestStep
@@ -144,7 +153,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region The Crumbling Vault
-			Game.QuestManager.SideQuests.Add(120396, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(120396, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			GlobalListenTeleport(19794, new StartSideQuest(120396, true));
 
@@ -161,11 +170,20 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				Completed = false,
 				Saveable = false,
-				NextStep = 3,
+				NextStep = 9,
 				OnAdvance = new Action(() => {
 					SetQuestTimer(120396, 180f, Game.GetWorld(WorldSno.a2dun_zolt_timed01_level01), new SideAbandon());
 					ListenTeleport(168200, new SideAdvance());
 				})
+			});
+
+			// "Claim your treasure!" ends, like the step before it, by entering the treasure room: the hero is there already.
+			Game.QuestManager.SideQuests[120396].Steps.Add(9, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 3,
+				OnAdvance = new Action(() => Game.QuestManager.SideAdvance())
 			});
 
 			Game.QuestManager.SideQuests[120396].Steps.Add(3, new QuestStep
@@ -181,7 +199,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region Revenge of Gharbad
-			Game.QuestManager.SideQuests.Add(225253, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(225253, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			GlobalListenConversation(81069, new StartSideQuest(225253, true));
 
@@ -256,7 +274,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region Rygnar's Idol
-			Game.QuestManager.SideQuests.Add(30857, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(30857, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			GlobalListenTeleport(19795, new StartSideQuest(30857, true));
 
@@ -328,7 +346,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region Lost Treasure of Khan Dakab
-			Game.QuestManager.SideQuests.Add(158596, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(158596, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			GlobalListenTeleport(158594, new StartSideQuest(158596, true));
 
@@ -402,7 +420,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region Sardar's Treasure
-			Game.QuestManager.SideQuests.Add(158377, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(158377, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			GlobalListenTeleport(158384, new StartSideQuest(158377, true));
 
@@ -476,7 +494,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_Event_WaveFight_ArmyOfTheDead
-			Game.QuestManager.SideQuests.Add(365751, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(365751, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[365751].Steps.Add(-1, new QuestStep
 			{
@@ -521,7 +539,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_Event_WaveFight_BloodClanAssault
-			Game.QuestManager.SideQuests.Add(368092, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(368092, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[368092].Steps.Add(-1, new QuestStep
 			{
@@ -571,7 +589,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_Event_WaveFight_CultistLegion
-			Game.QuestManager.SideQuests.Add(365033, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(365033, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[365033].Steps.Add(-1, new QuestStep
 			{
@@ -616,7 +634,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_Event_Horde_GhoulSwarm
-			Game.QuestManager.SideQuests.Add(365305, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(365305, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[365305].Steps.Add(-1, new QuestStep
 			{
@@ -641,10 +659,20 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				Completed = false,
 				Saveable = false,
-				NextStep = 2,
+				NextStep = 14,
 				OnAdvance = new Action(() => {
 					script = new WavedInvasion(Game.SideQuestGizmo.Position, 30f, new List<ActorSno> { ActorSno._ghoul_a, ActorSno._ghoul_b }, ActorSno._ghoul_b_speedkill_rare);
 					script.Execute(Game.SideQuestGizmo.World);
+					SetRiftTimer(WavedInvasion.Duration, Game.SideQuestGizmo.World, new SideAdvance());
+				})
+			});
+
+			Game.QuestManager.SideQuests[365305].Steps.Add(14, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 2,
+				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._ghoul_b_speedkill_rare, 1, new SideAdvance());
 				})
 			});
@@ -661,7 +689,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_Event_Horde_ArmyOfHell
-			Game.QuestManager.SideQuests.Add(368306, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(368306, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[368306].Steps.Add(-1, new QuestStep
 			{
@@ -686,10 +714,20 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				Completed = false,
 				Saveable = false,
-				NextStep = 2,
+				NextStep = 14,
 				OnAdvance = new Action(() => {
 					script = new WavedInvasion(Game.SideQuestGizmo.Position, 30f, new List<ActorSno> { ActorSno._demontrooper_a_catapult }, ActorSno._x1_demontrooper_chronodemon_test_a);
 					script.Execute(Game.SideQuestGizmo.World);
+					SetRiftTimer(WavedInvasion.Duration, Game.SideQuestGizmo.World, new SideAdvance());
+				})
+			});
+
+			Game.QuestManager.SideQuests[368306].Steps.Add(14, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 2,
+				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._x1_demontrooper_chronodemon_test_a, 1, new SideAdvance());
 				})
 			});
@@ -706,7 +744,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_Event_Horde_Bonepit
-			Game.QuestManager.SideQuests.Add(369332, new Quest { RewardXp = 100, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(369332, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[369332].Steps.Add(-1, new QuestStep
 			{
@@ -731,7 +769,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				Completed = false,
 				Saveable = false,
-				NextStep = 2,
+				NextStep = 14,
 				OnAdvance = new Action(() => {
 					script = new WavedInvasion(
 						Game.SideQuestGizmo.Position,
@@ -740,6 +778,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						ActorSno._skeleton_necrojar
 					);
 					script.Execute(Game.SideQuestGizmo.World);
+					SetRiftTimer(WavedInvasion.Duration, Game.SideQuestGizmo.World, new SideAdvance());
+				})
+			});
+
+			Game.QuestManager.SideQuests[369332].Steps.Add(14, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 2,
+				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._skeleton_necrojar, 1, new SideAdvance());
 				})
 			});
@@ -756,7 +804,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_AdventureMode_BountyTurnin_A1
-			Game.QuestManager.SideQuests.Add(356988, new Quest { RewardXp = 10000, RewardGold = 1000, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(356988, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 			Game.QuestManager.SideQuests[356988].Steps.Add(-1, new QuestStep
 			{
 				Completed = false,
@@ -801,7 +849,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_AdventureMode_BountyTurnin_A2
-			Game.QuestManager.SideQuests.Add(356994, new Quest { RewardXp = 10000, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(356994, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[356994].Steps.Add(-1, new QuestStep
 			{
@@ -843,7 +891,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_AdventureMode_BountyTurnin_A3
-			Game.QuestManager.SideQuests.Add(356996, new Quest { RewardXp = 10000, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(356996, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[356996].Steps.Add(-1, new QuestStep
 			{
@@ -886,7 +934,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_AdventureMode_BountyTurnin_A4
-			Game.QuestManager.SideQuests.Add(356999, new Quest { RewardXp = 10000, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(356999, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[356999].Steps.Add(-1, new QuestStep
 			{
@@ -928,7 +976,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			});
 			#endregion
 			#region x1_AdventureMode_BountyTurnin_A5
-			Game.QuestManager.SideQuests.Add(357001, new Quest { RewardXp = 10000, RewardGold = 100, Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.SideQuests.Add(357001, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.SideQuests[357001].Steps.Add(-1, new QuestStep
 			{

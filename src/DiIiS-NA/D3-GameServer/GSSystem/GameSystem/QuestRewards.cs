@@ -16,8 +16,8 @@ using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 {
 	/// <summary>
-	/// What a campaign quest step pays when it completes, with the client's Quest Complete box. The data names a reward
-	/// tier per step, not per quest: many quests pay in the middle, and some pay nothing at their end (#366).
+	/// What a step of a campaign quest, event, bounty or rift pays when it completes, with the client's Quest Complete box.
+	/// The data names a reward tier per step, not per quest: many quests pay in the middle, and some pay nothing at their end (#366, #390).
 	/// </summary>
 	public static class QuestRewards
 	{
@@ -29,6 +29,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		private const int ExperienceTable = 19741;
 		private const int TreasureClassReward = 3;
+		// The treasure classes of the campaign's magic items. The game data has only their ids; the caches of the bounty turn-ins
+		// (366503 to 366507) come from the turn-in scripts, and what a bounty's 377381 held is not known.
+		private static readonly int[] MagicItemClasses = { 308073, 308074, 308075, 339603 };
 
 		public static StepReward Of(int quest, int step, bool replay)
 		{
@@ -36,9 +39,24 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			var data = ((DiIiS_NA.Core.MPQ.FileFormats.Quest)asset.Data).QuestSteps.FirstOrDefault(s => s.ID == step);
 			if (data == null) return default;
 			return replay
-				? new StepReward(data.I5, data.I6, (int)data.Enum2 == TreasureClassReward)
-				: new StepReward(data.I3, data.I4, (int)data.Enum1 == TreasureClassReward);
+				? new StepReward(data.I5, data.I6, GivesItem(data.Enum2, data.SNOReplayRewardTreasureClass))
+				: new StepReward(data.I3, data.I4, GivesItem(data.Enum1, data.SNORewardTreasureClass));
 		}
+
+		// Several steps are typed as a recipe (Act V's 251355/67, 257120/108 and /110, 269552/27) or a treasure class and name none:
+		// they give no item, and without XP or gold retail shows no box.
+		private static bool GivesItem(DiIiS_NA.Core.MPQ.FileFormats.Enum1 type, int treasureClass) =>
+			(int)type == TreasureClassReward && MagicItemClasses.Contains(treasureClass);
+
+		public static bool PaysLessAgain(int quest) =>
+			MPQStorage.Data.Assets[SNOGroup.Quest].TryGetValue(quest, out var asset) &&
+			((DiIiS_NA.Core.MPQ.FileFormats.Quest)asset.Data).QuestSteps.Any(s => Of(quest, s.ID, false) != Of(quest, s.ID, true));
+
+		/// <summary>The one step of a bounty that pays; its id differs from bounty to bounty.</summary>
+		public static int BountyStep(int bounty) =>
+			MPQStorage.Data.Assets[SNOGroup.Quest].TryGetValue(bounty, out var asset)
+				? ((DiIiS_NA.Core.MPQ.FileFormats.Quest)asset.Data).QuestSteps.FirstOrDefault(s => Of(bounty, s.ID, false).Any)?.ID ?? -1
+				: -1;
 
 		public static (int Xp, int Gold) Amounts(StepReward reward, int level)
 		{
@@ -57,7 +75,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return (xp, gold);
 		}
 
-		public static void Grant(Player player, int quest, int step, bool questComplete)
+		public static void Grant(Player player, int quest, int step, bool questComplete, int platinum = 0)
 		{
 			var game = player.InGameClient.Game;
 			var reward = Of(quest, step, player.HasBeenRewarded(quest, step));
@@ -67,6 +85,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			var xp = (long)Math.Floor(amounts.Xp * (double)game.XpModifier);
 			var gold = (int)Math.Min(int.MaxValue, Math.Floor(amounts.Gold * (double)game.GoldModifier));
 			var message = QuestReward.CreateBuilder().SetSnoQuest(quest);
+			if (platinum > 0) message.SetPlatinumGranted(platinum);
 			if (xp > 0) message.SetXpGranted((ulong)xp);
 			if (gold > 0) message.SetGoldGranted(gold);
 			if (reward.Item && GiveItem(player) is { } item) message.SetItemGranted(item);
