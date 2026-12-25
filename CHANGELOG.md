@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.3.1](#patch-231)**: Act I fixes from playtests.
+- **[Patch 2.4.0](#patch-240)**: Act I fixes from playtests that reach every act: story characters gesture, pose and fade out as on live, Deckard Cain's rescue plays like the live game, waypoints open on the live game's schedule, traps hurt, campfire banter plays, quest, event, bounty and rift rewards follow the live game, and endgame and event objects stay out of the campaign.
 - **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
 - **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, your hero no longer freezes on entering the Cathedral, New Tristram's gate guards shoot with real bows, healers light you up when they heal you, the monsters you are hunting are red dots on the minimap, and Act I areas get their own number of elite packs.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
@@ -32,9 +32,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Patch 2.3.1
+# Patch 2.4.0
 
-*Unreleased*
+*December 25, 2026*
+
+A big Act I round from tester reports, each fix carried to every act and to Adventure Mode: characters move and speak like on live, the Legacy of Cain scenes play closer to the live game, traps and rewards work, and the campaign loses objects that belong to endgame content or to other events.
 
 ### Cutscenes and story characters
 
