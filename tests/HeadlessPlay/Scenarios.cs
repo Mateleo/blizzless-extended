@@ -122,6 +122,7 @@ public static class Scenarios
         ["vendor"] = VendorChecks.Run,
         ["partyvotes"] = PartyVoteChecks.Run,
         ["endgameactors"] = EndgameActorChecks.Run,
+        ["eventmarkers"] = EventMarkerChecks.Run,
         ["setdungeonmaps"] = SetDungeonChecks.Maps,
         ["setdungeon"] = SetDungeonChecks.Solo,
         ["setdungeonparty"] = SetDungeonChecks.Party,

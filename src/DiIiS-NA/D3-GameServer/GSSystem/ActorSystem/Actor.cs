@@ -878,20 +878,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			{
 				if (Hidden || Dead || !Visible || World == null) return false;
 
-                var mysticHiddenWorlds = new[] {
-                    WorldSno.trdun_crypt_falsepassage_01,
-					WorldSno.trdun_crypt_falsepassage_02,
-					WorldSno.trdun_crypt_fields_flooded_memories_level01,
-					WorldSno.trdun_crypt_fields_flooded_memories_level02,
-					WorldSno.trdun_crypt_skeletonkingcrown_00,
-					WorldSno.trdun_crypt_skeletonkingcrown_01,
-					WorldSno.trdun_crypt_skeletonkingcrown_02,
-				};
-				if (SNO == ActorSno._pt_mystic_novendor_nonglobalfollower && mysticHiddenWorlds.Contains(World.SNO)) return false;
-
-				if (World.SNO == WorldSno.a1trdun_level04 && SNO is ActorSno._trdun_cath_bonewall_a_door or ActorSno._adventurer_d_templarintrounique)
-					return false;
-
 				if (SNO.IsUberWorldActor() && !World.SNO.IsUberWorld()) return false;
 				if (SNO.IsAdventureModeActor() && World.Game.CurrentAct != 3000) return false;
 				if (SNO == ActorSno._x1_adria_boss_scriptedsequenceonly) return false;
