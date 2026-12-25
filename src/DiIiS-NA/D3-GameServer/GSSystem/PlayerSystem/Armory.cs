@@ -189,7 +189,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (!traits.SequenceEqual(_player.SkillSet.PassiveSkills))
 				_player.Consume(client, new AssignTraitsMessage { SNOPowers = traits });
 
-			for (var slot = 0; slot < 3 && slot < loadout.GbidLegendaryPowersCount; slot++)
+			for (var slot = 0; slot < KanaiCube.SlotCount(_player) && slot < loadout.GbidLegendaryPowersCount; slot++)
 				if (_player.SkillSet.LegendaryPowers[slot] != loadout.GetGbidLegendaryPowers(slot))
 					_player.Consume(client, new AssignLegendaryPowerMessage { SNOSkill = loadout.GetGbidLegendaryPowers(slot), Field1 = slot });
 

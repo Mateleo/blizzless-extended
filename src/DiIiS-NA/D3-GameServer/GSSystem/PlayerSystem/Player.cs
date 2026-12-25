@@ -374,6 +374,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         AltarOfRites.Load(this);
         Inventory ??= new Inventory(this);
         SkillSet ??= new SkillSet(this, Toon.Class, Toon);
+        if (GameModsConfig.Instance.Items.FourthKanaiCubeSlot)
+            Attributes[GameAttributes.FourthKanaisCubeSlotunlocked] = true;
         KanaiCube.ApplyPowers(this);
         SetAttributesByItems();
         SetAttributesByItemProcs();

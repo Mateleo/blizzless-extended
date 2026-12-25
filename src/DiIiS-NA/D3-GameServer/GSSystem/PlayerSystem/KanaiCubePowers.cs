@@ -186,14 +186,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				(power.ClassRestriction == -1 || power.ClassRestriction == StringHashHelper.HashItemName(toonClass.ToString()));
 		}
 
-		private static bool FourthSlotUnlocked(Player player) =>
-			player != null && player.Attributes[GameAttributes.FourthKanaisCubeSlotunlocked];
+		internal static int SlotCount(Player player) =>
+			player.Attributes[GameAttributes.FourthKanaisCubeSlotunlocked] ? 4 : 3;
 
 		public static void ApplyPowers(Player player)
 		{
 			player.CubedPowerValues.Clear();
-			int maxSlots = FourthSlotUnlocked(player) ? 4 : 3;
-			for (var slot = 0; slot < maxSlots && slot < player.SkillSet.LegendaryPowers.Length; slot++)
+			for (var slot = 0; slot < SlotCount(player); slot++)
 			{
 				if (player.SkillSet.LegendaryPowers[slot] == -1) continue;
 				var power = GetPower(player.SkillSet.LegendaryPowers[slot]);
@@ -204,8 +203,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		public static void AssignPower(Player player, AssignLegendaryPowerMessage message)
 		{
 			var slot = message.Field1;
-			int maxSlots = FourthSlotUnlocked(player) ? 4 : 3;
-			if (slot < 0 || slot >= maxSlots) return;
+			if (slot < 0 || slot >= SlotCount(player)) return;
 			var gbid = message.SNOSkill;
 			if (gbid != -1)
 			{

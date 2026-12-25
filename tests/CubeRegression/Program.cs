@@ -104,6 +104,12 @@ Check("wildcard 4th Kanai's Cube slot accepts any category for eligible classes 
     Assert(!(bool)Call("CanAssign", wizWeapon, ToonClass.Barbarian, 3), "Wildcard slot 3 bypassed class flag restriction");
     Assert(!(bool)Call("CanAssign", wizWeapon, ToonClass.Wizard, 1), "Armor slot 1 accepted weapon power");
 
+    var player = Empty<Player>();
+    Set(player, "<Attributes>k__BackingField", new GameAttributeMap(player));
+    Assert((int)Call("SlotCount", player) == 3, "4th slot was open without the unlock");
+    player.Attributes[GameAttributes.FourthKanaisCubeSlotunlocked] = true;
+    Assert((int)Call("SlotCount", player) == 4, "4th slot stayed shut after the unlock");
+
     var skills = new DBActiveSkills { LegendaryPower3 = 12345 };
     Assert(skills.LegendaryPower3 == 12345, "LegendaryPower3 did not round-trip");
 });
