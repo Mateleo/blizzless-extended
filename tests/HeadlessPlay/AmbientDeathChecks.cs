@@ -134,11 +134,15 @@ internal static class AmbientDeathChecks
         ok &= Scenarios.Expect(Gold() == 0, "nothing drops before he lies still");
         ok &= Scenarios.Expect(s.WaitUntil(() => Gold() == 1, TimeSpan.FromSeconds(8)), $"his gold drops ({Gold()})");
 
-        player.Teleport(arrival);
-        s.WaitUntil(() => !guard.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5));
+        // By way of town: the level's layout is random, so no place in it is sure to be out of his sight.
+        var town = level.Game.GetWorld(WorldSno.trout_town);
+        player.ChangeWorld(town, town.StartingPoints.First().Position);
+        bot.CompleteLoad();
+        ok &= Scenarios.Expect(s.WaitUntil(() => bot.InWorld && !guard.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(10)), "the hero leaves him");
         mark = bot.Client.MarkInbox();
-        player.Teleport(beside);
-        s.WaitUntil(() => guard.TryGetDynamicID(player, out id), TimeSpan.FromSeconds(5));
+        player.ChangeWorld(level, beside);
+        bot.CompleteLoad();
+        s.WaitUntil(() => bot.InWorld && guard.TryGetDynamicID(player, out id), TimeSpan.FromSeconds(10));
         for (var i = 0; i < 4; i++)
         {
             bot.MoveTo(new Vector3D(beside.X - i % 2, beside.Y, beside.Z));
