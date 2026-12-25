@@ -69,6 +69,7 @@ public static class Scenarios
         ["triggeredcallouts"] = TriggeredCalloutChecks.Run,
         ["ambientdeaths"] = AmbientDeathChecks.Run,
         ["traps"] = TrapChecks.Run,
+        ["banter"] = BanterChecks.Run,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,

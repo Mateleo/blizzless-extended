@@ -1201,60 +1201,61 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (!_isTriggerGizmo && !IsRevealedToPlayer(player)) return;
 
 			var heroKey = player.HeroKey;
-			if (!IsInTriggerVolume(player))
+			if (!IsInTriggerVolume(player.Position))
 			{
 				_heroesInTrigger?.TryRemove(heroKey, out _);
 				return;
 			}
 
-			var convSno = ResolveTriggeredConversationSno();
-			if (convSno <= 0) return;
-
+			var now = World.Game.TickCounter;
 			if (_isOneShotTrigger)
 			{
 				_triggeredHeroes ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
 				if (_triggeredHeroes.ContainsKey(heroKey)) return;
-				if (!player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
-				_triggeredHeroes.TryAdd(heroKey, true);
-				return;
+			}
+			else
+			{
+				_heroesInTrigger ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
+				_lastTriggerTickByHero ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, int>();
+				if (_heroesInTrigger.ContainsKey(heroKey)) return;
+				if (_lastTriggerTickByHero.TryGetValue(heroKey, out var lastTick) && now - lastTick < _triggerCooldownTicks)
+				{
+					_heroesInTrigger.TryAdd(heroKey, true);
+					return;
+				}
 			}
 
-			_heroesInTrigger ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
-			if (!_heroesInTrigger.TryAdd(heroKey, true)) return;
+			var convSno = _snoTriggeredConversation > 0 ? _snoTriggeredConversation : PickBanter(player);
+			if (convSno <= 0 || !player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
 
-			_lastTriggerTickByHero ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, int>();
-			var now = World.Game.TickCounter;
-			if (_lastTriggerTickByHero.TryGetValue(heroKey, out var lastTick) && now - lastTick < _triggerCooldownTicks)
-				return;
-
-			if (player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger"))
-				_lastTriggerTickByHero[heroKey] = now;
+			if (_isOneShotTrigger)
+				_triggeredHeroes.TryAdd(heroKey, true);
 			else
-				_heroesInTrigger.TryRemove(heroKey, out _);
+			{
+				_heroesInTrigger.TryAdd(heroKey, true);
+				_lastTriggerTickByHero[heroKey] = now;
+			}
 		}
 
-		private int ResolveTriggeredConversationSno()
+		private int PickBanter(Player player)
 		{
-			if (_snoTriggeredConversation > 0) return _snoTriggeredConversation;
-			if (_snoTriggeredConversationList > 0 &&
-			    MPQStorage.Data.Assets[SNOGroup.ConversationList].TryGetValue(_snoTriggeredConversationList, out var asset) &&
-			    asset.Data is DiIiS_NA.Core.MPQ.FileFormats.ConversationList list &&
-			    list.ConversationListEntries != null)
-			{
-				foreach (var entry in list.ConversationListEntries)
-					if (entry.SNOConversation > 0 && MPQStorage.Data.Assets[SNOGroup.Conversation].ContainsKey(entry.SNOConversation))
-						return entry.SNOConversation;
-			}
-			return -1;
+			if (!MPQStorage.Data.Assets[SNOGroup.ConversationList].TryGetValue(_snoTriggeredConversationList, out var asset) ||
+				asset.Data is not DiIiS_NA.Core.MPQ.FileFormats.ConversationList list) return -1;
+			var state = InteractiveNPC.QuestStateOf(World.Game);
+			var present = GetActorsInRange(_position, 50f).Where(actor => actor is Living && actor.Visible && !actor.Hidden && IsInTriggerVolume(actor.Position) &&
+				actor.IsRevealedToPlayer(player)).Select(actor => (int)actor.SNO).ToHashSet();
+			return Interactions.Banter.Pick(list.ConversationListEntries
+				.Where(entry => Interactions.ConversationEligibility.IsEligible(_snoTriggeredConversationList, entry, state)).Select(entry => entry.SNOConversation),
+				present, player.Conversations.Plays);
 		}
 
 		protected virtual float UntaggedTriggerRadius => _isTriggerGizmo ? (Scale > 0f ? Scale : 10f) : 15f;
 
-		protected bool IsInTriggerVolume(Player player)
+		protected bool IsInTriggerVolume(Vector3D point)
 		{
-			float dx = player.Position.X - _position.X;
-			float dy = player.Position.Y - _position.Y;
-			float dz = player.Position.Z - _position.Z;
+			float dx = point.X - _position.X;
+			float dy = point.Y - _position.Y;
+			float dz = point.Z - _position.Z;
 
 			if (_isBoxTrigger)
 			{
@@ -1376,12 +1377,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				int cooldownSec = actorTags.ContainsKey(ActorKeys.TriggerCooldown) && actorTags[ActorKeys.TriggerCooldown] > 0
 					? actorTags[ActorKeys.TriggerCooldown] : 15;
 				_triggerCooldownTicks = cooldownSec * 60;
-				ReadTriggerVolume(false);
+				ReadTriggerVolume();
 			}
 		}
 
 		// A marker's own size goes before the size its actor type has.
-		protected void ReadTriggerVolume(bool useActorSizes)
+		protected void ReadTriggerVolume()
 		{
 			var actorTags = ActorData.TagMap;
 			_isBoxTrigger = actorTags.ContainsKey(ActorKeys.TriggerShape) && actorTags[ActorKeys.TriggerShape] == 1;
@@ -1392,7 +1393,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			float Size(TagKeyFloat marker, TagKeyFloat actor) =>
 				Tags.ContainsKey(marker) && Tags[marker] > 0 ? Tags[marker]
-				: useActorSizes && actorTags.ContainsKey(actor) && actorTags[actor] > 0 ? actorTags[actor] : -1f;
+				: actorTags.ContainsKey(actor) && actorTags[actor] > 0 ? actorTags[actor] : -1f;
 		}
 
 		#endregion
