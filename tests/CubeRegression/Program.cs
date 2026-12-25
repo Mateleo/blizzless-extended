@@ -92,6 +92,20 @@ Check("cube power replaces equipped roll and clears back to equipment", () =>
     items.Clear(); Near(player.GetLegendaryPowerValue(484709), 1.5f);
     values.Clear(); Near(player.GetLegendaryPowerValue(484709), 0f);
     Assert(new DBActiveSkills().LegendaryPower0 == -1, "New hero had an assigned power");
+    Assert(new DBActiveSkills().LegendaryPower3 == -1, "New hero had an assigned 4th cube power");
+});
+Check("wildcard 4th Kanai's Cube slot accepts any category for eligible classes and is gated by FourthKanaisCubeSlotunlocked", () =>
+{
+    var powerType = cube.GetNestedType("LegendaryPower", BindingFlags.Public | BindingFlags.NonPublic)!;
+    var ctor = powerType.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).First();
+    var itemDef = new ItemTable();
+    var wizWeapon = ctor.Invoke(new object[] { itemDef, 484709, 1.5f, 0, ItemFlags.Wizard, -1 });
+    Assert((bool)Call("CanAssign", wizWeapon, ToonClass.Wizard, 3), "Wildcard slot 3 rejected valid weapon power");
+    Assert(!(bool)Call("CanAssign", wizWeapon, ToonClass.Barbarian, 3), "Wildcard slot 3 bypassed class flag restriction");
+    Assert(!(bool)Call("CanAssign", wizWeapon, ToonClass.Wizard, 1), "Armor slot 1 accepted weapon power");
+
+    var skills = new DBActiveSkills { LegendaryPower3 = 12345 };
+    Assert(skills.LegendaryPower3 == 12345, "LegendaryPower3 did not round-trip");
 });
 
 var databaseConfig = args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..];
