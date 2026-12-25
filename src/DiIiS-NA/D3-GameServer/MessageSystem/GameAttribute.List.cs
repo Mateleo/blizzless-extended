@@ -243,12 +243,12 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeF Damage_Weapon_Max = new(224, "Damage_Weapon_Max", script: "(Damage_Weapon_Min + Damage_Weapon_Delta)", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Damage_Weapon_Max_Total = new(225, "Damage_Weapon_Max_Total", script: "(Damage_Weapon_Min_Total + Damage_Weapon_Delta_Total)", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Damage_Weapon_Max_Total_All = new(226, "Damage_Weapon_Max_Total_All", script: "(Damage_Weapon_Max_Total#Physical + Damage_Weapon_Max_Total#Fire + Damage_Weapon_Max_Total#Cold + Damage_Weapon_Max_Total#Lightning + Damage_Weapon_Max_Total#Poison + Damage_Weapon_Max_Total#Arcane + Damage_Weapon_Max_Total#Holy)", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
-        public static readonly GameAttributeF Damage_Weapon_Delta_Total = new(227, "Damage_Weapon_Delta_Total", script: "Max((Damage_Weapon_Delta_SubTotal + Damage_Weapon_Bonus_Delta + Damage_Weapon_Bonus_Delta_X1) * (1 + Damage_Weapon_Percent_Total),  0)", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeF Damage_Weapon_Delta_Total = new(227, "Damage_Weapon_Delta_Total", script: "Max((Damage_Weapon_Delta_SubTotal + Damage_Weapon_Bonus_Delta + Damage_Weapon_Bonus_Delta_X1) * (1 + Damage_Weapon_Percent_Total + Damage_Weapon_Percent_All#NONE),  0)", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Damage_Weapon_Delta_Total_All = new(228, "Damage_Weapon_Delta_Total_All", script: "(Damage_Weapon_Delta_Total#Physical + Damage_Weapon_Delta_Total#Fire + Damage_Weapon_Delta_Total#Cold + Damage_Weapon_Delta_Total#Lightning + Damage_Weapon_Delta_Total#Poison + Damage_Weapon_Delta_Total#Arcane + Damage_Weapon_Delta_Total#Holy)", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Damage_Weapon_Bonus_Delta = new(229, "Damage_Weapon_Bonus_Delta", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Damage_Weapon_Bonus_Delta_X1 = new(230, "Damage_Weapon_Bonus_Delta_X1", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Damage_Weapon_Min = new(231, "Damage_Weapon_Min", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
-        public static readonly GameAttributeF Damage_Weapon_Min_Total = new(232, "Damage_Weapon_Min_Total", script: "(Damage_Weapon_Min + Damage_Weapon_Bonus_Min + Damage_Weapon_Bonus_Min_X1 + Damage_Weapon_Bonus_Flat) * (1 + Damage_Weapon_Percent_Total)", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeF Damage_Weapon_Min_Total = new(232, "Damage_Weapon_Min_Total", script: "(Damage_Weapon_Min + Damage_Weapon_Bonus_Min + Damage_Weapon_Bonus_Min_X1 + Damage_Weapon_Bonus_Flat) * (1 + Damage_Weapon_Percent_Total + Damage_Weapon_Percent_All#NONE)", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Damage_Weapon_Min_Total_All = new(233, "Damage_Weapon_Min_Total_All", script: "(Damage_Weapon_Min_Total#Physical + Damage_Weapon_Min_Total#Fire + Damage_Weapon_Min_Total#Cold + Damage_Weapon_Min_Total#Lightning + Damage_Weapon_Min_Total#Poison + Damage_Weapon_Min_Total#Arcane + Damage_Weapon_Min_Total#Holy)", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Damage_Weapon_Average = new(234, "Damage_Weapon_Average", script: "(Damage_Weapon_Min + (Damage_Weapon_Delta/2))", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Damage_Weapon_Average_Total = new(235, "Damage_Weapon_Average_Total", script: "(Damage_Weapon_Min_Total + (Damage_Weapon_Delta_Total/2))", flags: ReplicationFlags.PlayerReplicated2 | ReplicationFlags.ItemReplicated);
@@ -432,13 +432,13 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeI Ancient_Rank = new(413, "Ancient_Rank", max: 2, flags: ReplicationFlags.ItemReplicated, bitCount: 2);
         public static readonly GameAttributeB Unidentified = new(414, "Unidentified", flags: ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeB RemoveLevelReq = new(415, "RemoveLevelReq", flags: ReplicationFlags.ItemReplicated);
-        public static readonly GameAttributeB ConsumableAddSockets = new(416, "ConsumableAddSockets");
-        public static readonly GameAttributeB AddSocketsType_Weapon = new(417, "AddSocketsType_Weapon");
-        public static readonly GameAttributeB AddSocketsType_Offhand = new(418, "AddSocketsType_Offhand");
-        public static readonly GameAttributeB AddSocketsType_Legs = new(419, "AddSocketsType_Legs");
-        public static readonly GameAttributeB AddSocketsType_Chest = new(420, "AddSocketsType_Chest");
-        public static readonly GameAttributeB AddSocketsType_Helm = new(421, "AddSocketsType_Helm");
-        public static readonly GameAttributeB AddSocketsType_Jewelry = new(422, "AddSocketsType_Jewelry");
+        public static readonly GameAttributeB ConsumableAddSockets = new(416, "ConsumableAddSockets", flags: ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeB AddSocketsType_Weapon = new(417, "AddSocketsType_Weapon", flags: ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeB AddSocketsType_Offhand = new(418, "AddSocketsType_Offhand", flags: ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeB AddSocketsType_Legs = new(419, "AddSocketsType_Legs", flags: ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeB AddSocketsType_Chest = new(420, "AddSocketsType_Chest", flags: ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeB AddSocketsType_Helm = new(421, "AddSocketsType_Helm", flags: ReplicationFlags.ItemReplicated);
+        public static readonly GameAttributeB AddSocketsType_Jewelry = new(422, "AddSocketsType_Jewelry", flags: ReplicationFlags.ItemReplicated);
         // The Mystic's enchant: the property the item rolled in that slot, the one chosen in its place, the seed that
         // rolls the chosen one's values and how often the item was enchanted. 2.8.0 replicates them as raw 32-bit
         // integers; its tooltip rolls the enchanted property from EnchantedAffixSeed instead of the item's seed (#202).
@@ -1234,7 +1234,7 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeI Item_Level_Requirement_Reduction = new(1212, "Item_Level_Requirement_Reduction");
         public static readonly GameAttributeI Item_Level_Requirement_Override = new(1213, "Item_Level_Requirement_Override");
         public static readonly GameAttributeF Item_Durability_Percent_Bonus = new(1214, "Item_Durability_Percent_Bonus", encodingType: GameAttributeEncoding.Float16, bitCount: 16);
-        public static readonly GameAttributeB Item_Indestructible = new(1215, "Item_Indestructible");
+        public static readonly GameAttributeB Item_Indestructible = new(1215, "Item_Indestructible", flags: ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeB Player_All_Items_Indestructible = new(1216, "Player_All_Items_Indestructible");
         public static readonly GameAttributeF Core_Attributes_From_Item_Bonus_Multiplier = new(1217, "Core_Attributes_From_Item_Bonus_Multiplier", defaultValue: 1065353216);
         public static readonly GameAttributeB Waiting_To_Accept_Resurrection = new(1218, "Waiting_To_Accept_Resurrection");
@@ -1340,7 +1340,7 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeF Item_Trade_Player_Low = new(1318, "Item_Trade_Player_Low");
         public static readonly GameAttributeF Item_Trade_End_Time = new(1319, "Item_Trade_End_Time");
         public static readonly GameAttributeF Item_Trade_Timer_ID = new(1320, "Item_Trade_Timer_ID", defaultValue: -1);
-        public static readonly GameAttributeB Item_Is_BOE = new(1321, "Item_Is_BOE");
+        public static readonly GameAttributeB Item_Is_BOE = new(1321, "Item_Is_BOE", flags: ReplicationFlags.ItemReplicated);
         public static readonly GameAttributeF Season = new(1322, "Season");
         public static readonly GameAttributeI DamageDoneTotalTrackedHi = new(1323, "DamageDoneTotalTrackedHi");
         public static readonly GameAttributeI DamageDoneTotalTrackedLo = new(1324, "DamageDoneTotalTrackedLo");

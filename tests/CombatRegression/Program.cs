@@ -150,6 +150,7 @@ MovementChecks.Run(Check);
 PlaythroughRuleChecks.Run(Check);
 EtchedSigilChecks.Run(Check);
 TwistedSwordChecks.Run(Check);
+EtherealAndSeasonChecks.Run(Check);
 TwisterCubeChecks.Run(Check);
 WizardChannelingChecks.Run(Check);
 EquippedLegendaryChecks.Run(Check);

@@ -32,6 +32,79 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		private static readonly Dictionary<int, AffixTable> AffixesByHash = new();
 
+		private const int SanctifiedAffixFamily = 1395731226;
+
+		internal static void ApplySanctifiedPower(Item item, ToonClass toonClass)
+		{
+			if (item == null) return;
+			foreach (var existing in item.AffixList.Where(a => a.Definition?.AffixFamily0 == SanctifiedAffixFamily).ToList())
+			{
+				existing.RemoveFrom(item);
+				item.AffixList.Remove(existing);
+			}
+			var classPrefix = "Sanctified_" + toonClass + "_";
+			var candidates = FullAffixList
+				.Where(a => a.AffixFamily0 == SanctifiedAffixFamily && a.Name.StartsWith(classPrefix, StringComparison.OrdinalIgnoreCase))
+				.ToList();
+			if (candidates.Count == 0)
+				candidates = FullAffixList.Where(a => a.AffixFamily0 == SanctifiedAffixFamily).ToList();
+			if (candidates.Count > 0)
+				AddAffix(item, candidates[RandomHelper.Next(candidates.Count)].Hash, true);
+		}
+
+		internal static void UpgradeToPrimal(Item item)
+		{
+			if (item == null) return;
+			int oldRank = item.Attributes[GameAttributes.Ancient_Rank];
+			int extraUpranks = oldRank >= 1 ? 0 : 1;
+			item.Attributes[GameAttributes.Ancient_Rank] = 2;
+
+			foreach (var affix in item.AffixList.ToList())
+			{
+				var origDef = affix.Definition;
+				if (origDef == null || !affix.RemoveFrom(item))
+					continue;
+
+				var def = extraUpranks > 0 ? Upranked(origDef, extraUpranks) : origDef;
+				var before = Affix.Snapshot(item, def);
+				foreach (var effect in def.AttributeSpecifier)
+				{
+					if (effect.AttributeId <= 0 || effect.AttributeId == 369) continue;
+					if (!FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out var value, out _, out _, maximize: true))
+						continue;
+
+					if (effect.AttributeId == 380)
+					{
+						value = Math.Max(value, 1f);
+						if (def.Name.Contains("Chest")) value = 3f;
+						else if (def.Name.Contains("Bracer")) value = 2f;
+					}
+
+					if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF attrF)
+					{
+						if (effect.SNOParam != -1) item.Attributes[attrF, effect.SNOParam] += value;
+						else item.Attributes[attrF] += value;
+					}
+					else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeI attrI)
+					{
+						int Capped(int v) => attrI.EncodingType == GameAttributeEncoding.IntMinMax
+							? Math.Clamp(v, attrI.MinAttributeValue.Value, attrI.MaxAttributeValue.Value) : v;
+						if (effect.SNOParam != -1) item.Attributes[attrI, effect.SNOParam] = Capped(item.Attributes[attrI, effect.SNOParam] + (int)value);
+						else item.Attributes[attrI] = Capped(item.Attributes[attrI] + (int)value);
+					}
+					else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeB attrB)
+					{
+						if (effect.SNOParam != -1) item.Attributes[attrB, effect.SNOParam] = value != 0f;
+						else item.Attributes[attrB] = value != 0f;
+					}
+				}
+
+				affix.AffixGbid = def.Hash;
+				affix.Score = 1f;
+				affix.Record(item, before);
+			}
+		}
+
 		private static AffixTable Upranked(AffixTable affix, int times)
 		{
 			for (int i = 0; i < times && AffixesByHash.TryGetValue(affix.LegendaryUprankAffix, out var higher); i++)
@@ -189,7 +262,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			if (Item.IsAccessory(item.ItemType) && affixesCount <= 1) affixesCount = 2;
 
 			bool isUnique = item.ItemDefinition.Name.Contains("Unique_") || item.Attributes[GameAttributes.Item_Quality_Level] >= 9;
-			bool isEthereal = item.ItemDefinition.Name.ToLower().Contains("p71_ethereal");
+			bool isEthereal = item.ItemDefinition.Name.ToLowerInvariant().Contains("p71_ethereal");
 
 			int primaryCount = 0, secondaryCount = 0;
 			if (isUnique && !isCrafting && !isEthereal)
@@ -199,10 +272,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				affixesCount = item.ItemDefinition.BonusAffixes;
 			}
 
+			// Ethereals take all 5 fixed GameBalance families (3 level-scaled stat families + random class weapon power +
+			// random class passive) via FindSuitableAffix; no bonus random affixes or hardcoded stat rolls.
 			if (isEthereal)
 			{
-				affixesCount = 8;
 				isUnique = true;
+				primaryCount = 0;
+				secondaryCount = 0;
+				affixesCount = 0;
+				item.Attributes[GameAttributes.Item_Binding_Level_Override] = 2;
+				item.Attributes[GameAttributes.Item_Indestructible] = true;
+				if (item.ItemLevel >= 70)
+					item.Attributes[GameAttributes.Ancient_Rank] = 1;
 			}
 
 			if (isUnique && !isEthereal && item.ItemLevel >= 70)
@@ -223,14 +304,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				itemTypes.Add(3851110);
 			else if (itemTypes[0] == 110504)
 				itemTypes.Add(395678127);
-			else if (itemTypes[0] == 327487312)
+			if (itemTypes[0] == 327487312)
 			{ itemTypes.Add(140775496); itemTypes.Add(133016072); itemTypes.Add(485534122); }
-
-			if (item.ItemDefinition.Name.ToLower().Contains("p71_ethereal"))
-			{
-				itemTypes.Add(133016072);
-				itemTypes.Add(133016072);
-			}
 			IEnumerable<AffixTable> filteredList = null;
 
 			filteredList = AllAffix.Where(a =>
@@ -275,7 +350,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						            !a.Name.Contains("LightningD") &&
 						            !a.Name.Contains("ArcaneD") &&
 						            !a.Name.Contains("MinMaxDam") &&
-						            isCrafting ? !a.Name.ToLower().Contains("socket") : !a.Name.Contains("ASDHUIOPASDHIOU"));
+						            isCrafting ? !a.Name.ToLowerInvariant().Contains("socket") : !a.Name.Contains("ASDHUIOPASDHIOU"));
 				}
 			}
 
@@ -353,6 +428,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 									else
 										item.Attributes[attr] = Capped(item.Attributes[attr] + (int)result);
 								}
+								else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeB attrB)
+								{
+									if (effect.SNOParam != -1)
+										item.Attributes[attrB, effect.SNOParam] = result != 0f;
+									else
+										item.Attributes[attrB] = result != 0f;
+								}
 							}
 						}
 					}
@@ -374,11 +456,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		{
 			if (affixGroup == -1) return -1;
 			List<int> itemTypes = ItemGroup.HierarchyToHashList(item.ItemType);
-			var allGroup = AllAffix
+
+			AffixTable[] MatchPool(IEnumerable<AffixTable> source) => source
 				.Where(a => (a.AffixFamily0 == affixGroup || a.AffixFamily1 == affixGroup) && (Item.Is2H(item.ItemType) ? !a.Name.EndsWith("1h") : (!a.Name.Contains("Two-Handed") && !a.Name.EndsWith("2h"))))
 				.Where(a => itemTypes.ContainsAtLeastOne(a.ItemGroup) ||
 				            (extendedFilter && itemTypes.ContainsAtLeastOne(a.LegendaryAllowedTypes)))
 				.ToArray();
+
+			var allGroup = MatchPool(AllAffix);
+			// Explicit LegendaryAffixFamily entries (e.g. PC 2.8.0 Ethereal stat, weapon power, and class passive families)
+			// do not use the 1xx_/X1_ prefix and are excluded from AllAffix; search FullAffixList as fallback.
+			if (allGroup.Length == 0)
+				allGroup = MatchPool(FullAffixList);
+
 			var affixClass = AffixClass(item);
 			var forClass = allGroup.Where(a => RollsFor(a, affixClass)).ToArray();
 			if (forClass.Any())
@@ -468,13 +558,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 						else
 							item.Attributes[attr] += (int)result;
 					}
-					else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeB)
+					else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeB attrB)
 					{
-						var attr = GameAttributes.Attributes[effect.AttributeId] as GameAttributeB;
-						if (result == 1)
-							item.Attributes[attr] = true;
+						if (effect.SNOParam != -1)
+							item.Attributes[attrB, effect.SNOParam] = result != 0f;
 						else
-							item.Attributes[attr] = false;
+							item.Attributes[attrB] = result != 0f;
 					}
 				}
 			}
@@ -521,6 +610,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							target.Attributes[attr, effect.SNOParam] = source.Attributes[attr, effect.SNOParam];
 						else
 							target.Attributes[attr] = source.Attributes[attr];
+					}
+					else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeB attrB)
+					{
+						if (effect.SNOParam != -1)
+							target.Attributes[attrB, effect.SNOParam] = source.Attributes[attrB, effect.SNOParam];
+						else
+							target.Attributes[attrB] = source.Attributes[attrB];
 					}
 
 				}

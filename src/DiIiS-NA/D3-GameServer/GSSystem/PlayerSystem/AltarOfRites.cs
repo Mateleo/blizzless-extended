@@ -150,8 +150,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		public static bool Has(Player player, int node) =>
 			(player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes] >> node & 1) != 0;
 
-		public static void Load(Player player) =>
+		public static void Load(Player player)
+		{
 			player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes] = player.PlaysChallengeHero ? 0 : player.Toon.GameAccount.AltarNodes;
+			GameSystem.SeasonThemes.ApplyPlayerAttributes(player);
+		}
 
 		private static bool CanUnlock(int unlocked, int node)
 		{

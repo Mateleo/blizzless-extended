@@ -1182,7 +1182,7 @@ namespace DiIiS_NA.LoginServer.Toons
 
 		private readonly Dictionary<int, int> _visualToSlotMapping = new() { { 1, 0 }, { 2, 1 }, { 7, 2 }, { 5, 3 }, { 4, 4 }, { 3, 5 }, { 8, 6 }, { 9, 7 } };
 
-		public static readonly Core.MPQ.FileFormats.GameBalance HeroData =
+		public static Core.MPQ.FileFormats.GameBalance HeroData =>
 			(Core.MPQ.FileFormats.GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19740].Data;
 
 		public Toon(DBToon dbToon, GameDBSession dbSession = null)

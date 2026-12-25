@@ -14,7 +14,7 @@ namespace DiIiS_NA.Core.Helpers.Hash
 		public static int HashItemName(string input)
 		{
 			int hash = 0;
-			input = input.ToLower();
+			input = input.ToLowerInvariant();
 			for (int i = 0; i < input.Length; ++i)
 				hash = (hash << 5) + hash + input[i];
 			return hash;
