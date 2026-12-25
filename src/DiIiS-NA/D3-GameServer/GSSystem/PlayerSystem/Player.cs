@@ -172,6 +172,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public int LastActionTick = 0;
 
+    private int _lastPowerTick = -PowerAnimationTicks;
+    private const int PowerAnimationTicks = 60;
+
+    protected override bool IsBusy => base.IsBusy || IsCasting || World.Game.TickCounter - _lastPowerTick < PowerAnimationTicks;
+
+    // The client takes no input from a hero in an animation of reason 5 (0x1401de250), and drops one of reason 12 if they are
+    // on the move (0x140776d20).
+    protected override int GestureReason => 12;
+
     public int _spiritGenHit = 0;
 
     public int _SpiritGeneratorHit
@@ -2657,7 +2666,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var powerHandled =
             World.PowerManager.RunPower(this, message.PowerSNO, message.TargetID, message.Place.Position, message);
 
-        if (!powerHandled)
+        if (powerHandled)
+            _lastPowerTick = LastActionTick;
+        else
         {
             var actor = World.GetActorByGlobalId(message.TargetID);
             if (actor == null || actor is InteractiveNPC && World.EncounterLocks.IsLocked((int)actor.SNO)) return;

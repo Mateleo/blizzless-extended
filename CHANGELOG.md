@@ -70,6 +70,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Lines are no longer cut off for heroines.** Brother Malachi's bubble in *A Shattered Crown* vanished as soon as it came up if you play a woman. So did lines in more than 300 other conversations of all acts, wherever women get their own version of a line, and in about 120 for men (#362).
 - **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
 - **People move their hands when they talk.** They used to stand like statues through every conversation. Now they nod, point, shrug or plead as each line asks, in all five acts and Adventure Mode, and Leah puts a hand to her hair (#366).
+- **So does your hero**, of every class and gender, on the lines that ask for it: they point, shrug, nod or shake their head. You can walk off at any time (#392).
 
 ### Leah and other archers
 
