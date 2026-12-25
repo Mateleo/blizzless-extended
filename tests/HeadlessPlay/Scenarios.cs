@@ -58,6 +58,7 @@ public static class Scenarios
         ["act1conv"] = ActOneConversationChecks.Run,
         ["healers"] = HealerChecks.Run,
         ["barkoverlap"] = BarkOverlapChecks.Run,
+        ["barklength"] = BarkLengthChecks.Run,
         ["jointemplar"] = ActOneKing.JoinTemplarScenario,
         ["oldruins"] = ActOneRuins.Run,
         ["rumford"] = ActOneRuins.RumfordInTown,
