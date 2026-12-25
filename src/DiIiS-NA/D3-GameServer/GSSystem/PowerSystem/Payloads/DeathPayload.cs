@@ -36,6 +36,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 {
 	public class DeathPayload : Payload
 	{
+		public static long ScaleExperience(long grantedExp, double xpModifier) =>
+			(long)Math.Clamp((double)Math.Max(grantedExp, 1L) * xpModifier, 1d, 1_000_000_000_000d);
+
+		public static int LootQualityFor(Actor target) =>
+			target is Goblin ? (int)DiIiS_NA.Core.MPQ.FileFormats.SpawnType.Unique : (int)target.Quality;
+
 		internal static Core.Types.Math.Vector3D RiftExitSpot(MapSystem.World world, Core.Types.Math.Vector3D guardian)
 		{
 			foreach (var distance in new[] { 12f, 9f, 6f })
@@ -431,9 +437,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 				if (LootAndExp && !rangedPlayer.World.Game.IsChallengeRift)
 				{
-					grantedExp = (int)(grantedExp * rangedPlayer.World.Game.XpModifier);
+					long scaledExp = ScaleExperience(grantedExp, rangedPlayer.World.Game.XpModifier);
 
-					rangedPlayer.UpdateExp(Math.Max(grantedExp, 1));
+					rangedPlayer.UpdateExp(scaledExp);
 					rangedPlayer.KilledMonstersTempCount++;
 				}
 
@@ -677,7 +683,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (GameSystem.Rifts.ProgressFull(game))
 					GameSystem.Rifts.SummonGuardian(Target.World, master?.World == Target.World ? master.Position : Target.Position);
 
-				if (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance))
+				if (Target is not Goblin &&
+				    (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance)))
 				{
 					var orbs = Target.Quality + 1;
 					if (Target.Quality > 1 && master != null && AltarOfRites.Has(master, AltarOfRites.MoreOrbs)) orbs++;
@@ -889,12 +896,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
 							if (FastRandom.Instance.NextDouble() < 0.15)
 								Target.World.SpawnRandomPotion(Target, lootSpawnPlayer);
-							if (FastRandom.Instance.NextDouble() < 0.04)
-								Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
+							// Preserve Unique-tier loot tables for Treasure Goblins even though Goblin.Quality is Normal for UI healthbars.
+							int lootMonsterQuality = LootQualityFor(Target);
 							var dropRates = Target.World.Game.IsSeasoned
-								? LootManager.GetSeasonalDropRates((int)Target.Quality,
+								? LootManager.GetSeasonalDropRates(lootMonsterQuality,
 									Target.Attributes[GameAttributes.Level])
-								: LootManager.GetDropRates((int)Target.Quality, Target.Attributes[GameAttributes.Level]);
+								: LootManager.GetDropRates(lootMonsterQuality, Target.Attributes[GameAttributes.Level]);
 
 							float seed = (float)FastRandom.Instance.NextDouble();
 							foreach (float rate in dropRates)
@@ -904,9 +911,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								                * GameModsConfig.Instance.Rate.Drop)
 								{
 									var lootQuality = Target.World.Game.IsHardcore
-										? LootManager.GetSeasonalLootQuality((int)Target.Quality,
+										? LootManager.GetSeasonalLootQuality(lootMonsterQuality,
 											Target.World.Game.Difficulty)
-										: LootManager.GetLootQuality((int)Target.Quality, Target.World.Game.Difficulty);
+										: LootManager.GetLootQuality(lootMonsterQuality, Target.World.Game.Difficulty);
 									Target.World.SpawnRandomEquip(Target, lootSpawnPlayer, lootQuality);
 									if (Target is Goblin)
 										Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
@@ -915,13 +922,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 									break;
 							}
 
-							if ((int)Target.Quality >= 4 && lootSpawnPlayer.AdditionalLootItems > 0)
+							if (lootMonsterQuality >= 4 && lootSpawnPlayer.AdditionalLootItems > 0)
 								for (int d = 0; d < lootSpawnPlayer.AdditionalLootItems; d++)
 								{
 									var lootQuality = Target.World.Game.IsHardcore
-										? LootManager.GetSeasonalLootQuality((int)Target.Quality,
+										? LootManager.GetSeasonalLootQuality(lootMonsterQuality,
 											Target.World.Game.Difficulty)
-										: LootManager.GetLootQuality((int)Target.Quality, Target.World.Game.Difficulty);
+										: LootManager.GetLootQuality(lootMonsterQuality, Target.World.Game.Difficulty);
 									Target.World.SpawnRandomEquip(Target, lootSpawnPlayer, lootQuality);
 								}
 
