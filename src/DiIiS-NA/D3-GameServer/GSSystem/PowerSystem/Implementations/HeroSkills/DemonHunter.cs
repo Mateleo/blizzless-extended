@@ -626,8 +626,27 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.EvasiveFire)]
 	public class EvasiveFire : Skill
 	{
+		public static int MinCastIntervalTicks(Actor user)
+		{
+			float aps = Math.Max(user.Attributes[GameAttributes.Attacks_Per_Second_Total], 1.0f);
+			return Math.Max(1, (int)Math.Round(60f / aps));
+		}
+
+		public static bool CanAffordBackflip(Actor user, int powerSno, float backflipCost)
+		{
+			if (backflipCost <= 0f || user is not Player player)
+				return true;
+			float reduced = backflipCost - player.Attributes[GameAttributes.Power_Resource_Reduction, powerSno];
+			return player.Attributes[GameAttributes.Resource_Cur, player.SecondaryResourceID] >=
+			       player.EffectiveSecondaryResourceCost(reduced);
+		}
+
 		public override IEnumerable<TickTimer> Main()
 		{
+			if (User?.World?.PowerManager != null &&
+			    !User.World.PowerManager.TryAcquireCastWindow(User, PowerSNO, MinCastIntervalTicks(User)))
+				yield break;
+
 			GeneratePrimaryResource(ScriptFormula(4));
 
 			Vector3D[] targetDirs;
@@ -677,9 +696,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				proj.Launch(position, ScriptFormula(2));
 			}
 
-			if (GetEnemiesInArcDirection(User.Position, TargetPosition, ScriptFormula(5), 60f).Actors.Count > 0)
+			float backflipCost = ScriptFormula(8);
+			if (GetEnemiesInArcDirection(User.Position, TargetPosition, ScriptFormula(5), 60f).Actors.Count > 0 &&
+			    CanAffordBackflip(User, PowerSNO, backflipCost))
 			{
-				UseSecondaryResource(ScriptFormula(8));
+				UseSecondaryResource(backflipCost);
 				if (Rune_C > 0)
 				{
 					var mine = new EffectActor(this, ActorSno._dh_safetyshot_mine, User.Position);

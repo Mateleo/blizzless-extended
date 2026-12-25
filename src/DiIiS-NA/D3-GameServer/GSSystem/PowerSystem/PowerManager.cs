@@ -19,7 +19,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		private List<ChanneledSkill> _channeledSkills = new List<ChanneledSkill>();
 		private readonly Dictionary<(Actor, int), int> _channelResume = new();
+		private readonly Dictionary<(Actor, int), int> _lastCastTick = new();
 		private readonly Dictionary<Actor, StateMachines.ChanneledSkillStateMachine> _channelStates = new();
+
+		public bool TryAcquireCastWindow(Actor user, int powerSno, int minTicks)
+		{
+			if (user?.World?.Game == null || minTicks <= 0) return true;
+			int now = user.World.Game.TickCounter;
+			var key = (user, powerSno);
+			if (_lastCastTick.TryGetValue(key, out int last) && now >= last && now - last < minTicks)
+				return false;
+			_lastCastTick[key] = now;
+			return true;
+		}
 
 		private StateMachines.ChanneledSkillStateMachine ChannelStateFor(Actor user)
 		{
