@@ -647,7 +647,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		public static Item GenerateRandomEquip(ActorSystem.Actor owner, int level, int minQuality = 1,
 			int maxQuality = -1, ItemTypeTable type = null, ToonClass ownerClass = ToonClass.Unknown,
-			bool crafted = false, bool canBeUnidentified = true, bool torment = true)
+			bool crafted = false, bool canBeUnidentified = true, bool torment = true, double? ancientChance = null)
 		{
 			if (level < 0) level = owner.Attributes[GameAttributes.Level];
 			int quality = minQuality;
@@ -656,10 +656,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 			if (quality > 8)
 				return CreateLegendary(owner, PickByDropWeight(LegendaryPool(level, type, ownerClass, (owner as Player)?.Toon.IsHardcore ?? false, torment: torment)),
-					level, ownerClass, quality, crafted, canBeUnidentified, torment);
+					level, ownerClass, quality, crafted, canBeUnidentified, torment, ancientChance);
 
 			var minLevel = level >= 70 ? 70 : Math.Max(Math.Min(level - 3, 60), 1);
-			var maxLevel = Math.Min(level + 3, 73);
+			var maxLevel = level >= 70 ? 73 : Math.Clamp(level, 1, 70);
 			var pool = EquipPool(minLevel, maxLevel, type, quality, ownerClass);
 			while (pool.Count == 0 && maxLevel < 73)
 			{
@@ -701,7 +701,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		}
 
 		private static Item CreateLegendary(ActorSystem.Actor owner, ItemTable legaDefinition, int level, ToonClass ownerClass,
-			int quality, bool crafted = false, bool canBeUnidentified = true, bool torment = true)
+			int quality, bool crafted = false, bool canBeUnidentified = true, bool torment = true, double? ancientChance = null)
 		{
 			if (legaDefinition == null)
 				return null;
@@ -712,10 +712,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			for (int i = 0; i < 6; i++)
 				legaDefinition.MaxAffixLevel[i] = level;
 			var oldRank = AffixGenerator.ForcedAncientRank;
-			if (!torment) AffixGenerator.ForcedAncientRank = 0;
+			if (!torment && oldRank == null) AffixGenerator.ForcedAncientRank = 0;
 			try
 			{
-				return CreateItemForClass(owner, legaDefinition, ownerClass, quality, crafted, canBeUnidentified);
+				return CreateItemForClass(owner, legaDefinition, ownerClass, quality, crafted, canBeUnidentified, ancientChance);
 			}
 			finally
 			{
@@ -786,16 +786,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 		};
 
 		public static Item CreateItemForClass(ActorSystem.Actor owner, ItemTable definition, ToonClass ownerClass,
-			int forceQuality = -1, bool crafted = false, bool canBeUnidentified = true)
+			int forceQuality = -1, bool crafted = false, bool canBeUnidentified = true, double? ancientChance = null)
 		{
+			var prevOwner = AffixGenerator.OwnerClass;
+			var prevPrimals = AffixGenerator.PrimalsUnlocked;
+			var prevAncientChance = AffixGenerator.AncientChanceOverride;
 			AffixGenerator.OwnerClass = ownerClass == ToonClass.Unknown ? null : ownerClass;
+			AffixGenerator.PrimalsUnlocked = owner is Player p && p.Toon.DbToon.HighestSoloRift >= 70;
+			AffixGenerator.AncientChanceOverride = ancientChance;
 			try
 			{
 				return CreateItem(owner, definition, forceQuality, crafted, canBeUnidentified: canBeUnidentified);
 			}
 			finally
 			{
-				AffixGenerator.OwnerClass = null;
+				AffixGenerator.OwnerClass = prevOwner;
+				AffixGenerator.PrimalsUnlocked = prevPrimals;
+				AffixGenerator.AncientChanceOverride = prevAncientChance;
 			}
 		}
 
@@ -1025,8 +1032,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			}
 			if (item == null)
 			{
+				// Live Kadala split: 10% legendary, 70% rare (qualities 6-8), 20% magic (qualities 3-5).
 				var type = RandomHelper.RandomItem(usable);
-				item = GenerateRandomEquip(player, level, RandomHelper.Next(3, 9), type: type, ownerClass: ClassFor(toonClass, type));
+				int quality = RandomHelper.NextDouble() < (7.0 / 9.0)
+					? RandomHelper.Next(6, 9)
+					: RandomHelper.Next(3, 6);
+				item = GenerateRandomEquip(player, level, quality, type: type, ownerClass: ClassFor(toonClass, type));
 			}
 			if (item != null && canBeUnidentified)
 				RandomSetUnidentified(item);

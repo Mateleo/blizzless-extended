@@ -28,7 +28,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		[ThreadStatic] internal static int? ForcedAncientRank;
 
-		private const double AncientChance = 0.1;
+		[ThreadStatic] internal static double? AncientChanceOverride;
+
+		[ThreadStatic] internal static bool PrimalsUnlocked;
+
+		private const double PrimalChance = 0.0025;
 
 		private static readonly Dictionary<int, AffixTable> AffixesByHash = new();
 
@@ -205,9 +209,24 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				isUnique = true;
 			}
 
+			// Ancient / Primal (Ancient_Rank: 0 normal, 1 ancient, 2 primal)
 			if (isUnique && !isEthereal && item.ItemLevel >= 70)
-				item.Attributes[GameAttributes.Ancient_Rank] =
-					ForcedAncientRank ?? (RandomHelper.NextDouble() < AncientChance ? 1 : 0);
+			{
+				if (ForcedAncientRank is { } forced)
+				{
+					item.Attributes[GameAttributes.Ancient_Rank] = Math.Clamp(forced, 0, 2);
+				}
+				else if (PrimalsUnlocked && RandomHelper.NextDouble() < PrimalChance)
+				{
+					item.Attributes[GameAttributes.Ancient_Rank] = 2;
+				}
+				else
+				{
+					var chance = AncientChanceOverride ?? LootRules.AncientChance;
+					item.Attributes[GameAttributes.Ancient_Rank] = RandomHelper.NextDouble() < chance ? 1 : 0;
+				}
+			}
+			bool isPrimal = item.Attributes[GameAttributes.Ancient_Rank] >= 2;
 			int upranks = !isUnique ? 0 : item.Attributes[GameAttributes.Ancient_Rank] > 0 ? 2 : 1;
 
 			if (item.GBHandle.GBID == -4139386) affixesCount = 6;
@@ -302,9 +321,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					);
 
 			var pool = filteredList.ToList();
+			// Magic/Rare primary-secondary split using RoS caps (max 4 primary, max 2 secondary):
+			// 1->1P/0S, 2->1P/1S, 3->2P/1S, 4->3P/1S, 5->3P/2S, 6->4P/2S.
+			int remainingCount = affixesCount;
+			if (!isUnique && primaryCount == 0 && secondaryCount == 0 && affixesCount > 0)
+			{
+				(primaryCount, secondaryCount, remainingCount) = LootRules.SplitAffixCounts(affixesCount);
+			}
 			List<AffixTable> selectedGroups = Roll(pool.Where(a => a.AffixGroup != SecondaryAffixGroup), primaryCount, taken);
 			selectedGroups.AddRange(Roll(pool.Where(a => a.AffixGroup == SecondaryAffixGroup), secondaryCount, taken));
-			selectedGroups.AddRange(Roll(pool, affixesCount, taken));
+			int shortfall = (primaryCount + secondaryCount + remainingCount) - selectedGroups.Count;
+			if (shortfall > 0)
+				selectedGroups.AddRange(Roll(pool, shortfall, taken));
 
 			int n = 0;
 			foreach (var def in selectedGroups.Select(rolled => rolled == null ? null : Upranked(rolled, upranks)))
@@ -320,16 +348,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							float result;
 							float minValue;
 							float maxValue;
-							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue))
+							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue, maximize: isPrimal ? true : null))
 							{
 								if (effect.AttributeId == 369) continue;
 								if (effect.AttributeId == 380)
 								{
 									result = Math.Max(result, 1f);
 									if (def.Name.Contains("Chest"))
-										result = (float)FastRandom.Instance.Next(1, 4);
+										result = isPrimal ? 3f : (float)FastRandom.Instance.Next(1, 4);
 									if (def.Name.Contains("Bracer"))
-										result = (float)FastRandom.Instance.Next(1, 3);
+										result = isPrimal ? 2f : (float)FastRandom.Instance.Next(1, 3);
 								}
 								float score = (minValue == maxValue ? 0.5f : ((result - minValue) / (maxValue - minValue)));
 								Scores.Add(score);
