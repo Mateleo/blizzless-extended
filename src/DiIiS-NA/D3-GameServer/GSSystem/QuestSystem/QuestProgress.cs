@@ -243,6 +243,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor, Count = actorCount, Counter = 0, QuestEvent = qevent });
 		}
 
+		// The waypoints of the campaign open by their quest ranges (Game.OpenReachedWaypoints) or when a hero steps on them.
+		// Only the second kind needs this, when a save is loaded: the game does not save which ones were stepped on.
 		protected void UnlockTeleport(int waypointId)
 		{
 			Game.UnlockTeleport(waypointId);

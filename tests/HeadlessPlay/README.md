@@ -26,7 +26,7 @@ From the repository root, `tools/check.sh ci` runs the `login` scenario with a t
 ```bash
 dotnet publish src/DiIiS-NA -c Release -o /tmp/publish
 dotnet run --project tests/HeadlessPlay -c Release -- \
-  --publish /tmp/publish --game /path/to/DiabloIII [--fresh] [--bots 2] [--act 0] [--class Barbarian] smoke party rejoin
+  --publish /tmp/publish --game /path/to/DiabloIII [--fresh] [--bots 2] [--act 0] [--class Barbarian] [--female] smoke party rejoin
 ```
 
 Exit code 0 means every scenario passed. The server log goes to `<publish>/logs/headless.log`; `-v` also
@@ -56,6 +56,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
 | `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
 | `act1cain` | 2 (then 1 for resumes) | Rescue Cain story checks (#220): Leah opens the Old Ruins gate, follows into Adria's cellar and fights Daltyn and the Risen before walking to the book; Leoric's Passage collapse, visible Leoric, single Cain, bookshelf exit, Garden Cain walk to the waypoint, and one Leah and one Cain in New Tristram; skipping or leaving the ledge scene ends it cleanly, and quest resumes restore Leah, Daltyn and town NPCs |
+| `barklength` | 2 | A line with its own text for women lasts its full time for a heroine: Malachi's bubble in *A Shattered Crown*, then every timed line of the game data (#362) |
 | `act1conv` | 2 | What the people of New Tristram say (#216): each NPC has its own marker's conversations; they call out once to each hero who comes near; a click plays a line or opens a menu that holds only titled topics, new or heard for that hero; quest and other icons per hero; no campaign conversations in Adventure Mode |
 | `jointemplar` | 1 and 2 | Reign of the Black King (#286): killing Jondar completes step 42 and opens Join the Templar (56) before conversation 104676 plays; the exit bone wall stands until 104676 ends, which advances to 44, breaks the wall, removes the quest follower, unlocks waypoint 3 and the Templar (solo swap / party no-swap), and saves resumed at 72061/56 or 72061/44 complete cleanly |
 | `wortham` | 1 | The Doom in Wortham (#292): step 16 counts only its 3 spawned Dark Berserkers on objective index 1 (0/3 → 3/3) while ignoring ambient `_townattack_berserker` kills; step 63 shows *Talk to the Priest* without auto-starting conversation 120372, the Priest offers 120372 with a quest icon, talking through it advances to step 65 and clears the offer, and saves resumed at 73236/63 or 73236/16 restore the offer and spawns |
@@ -118,6 +119,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `rumford` | 1 | A game loaded at The Legacy of Cain: Captain Rumford stays at his place in town and offers only his two gossip topics (#299) |
 | `townportal` | 1 | Town Portal cast twice in a row: the return portal still leads to the spot it was cast from, in the campaign's shared world and from an adventure zone, and the hero stays there |
 | `legacyofcain` | 1 | The Legacy of Cain: Leah joins where she stands and goes around walls; the New Tristram waypoint is lit and marked, the closed gate and the Cathedral entrance are marked, and Leah answers at the cellar ladder (#307, #275) |
+| `waypointunlocks` | 1 | A new hero's New Tristram waypoint stays dark, even when stepped on, until the Wretched Queen dies; heroes resumed before and after that see the same; and stepping through all five acts opens every campaign waypoint at retail's quest step (#364) |
 | `advwaypoints` | 1 | Every Adventure Mode map waypoint of the five acts (TeleportToWaypoint, 477) lands in its world |
 | `portaldest` | 1 | The Old Ruins portal lands in the Stranger's room of ten generated Cathedrals; the Blood Marsh catacomb entrances each have a portal back that lands in the marsh |
 | `itherael` | 1 | Restoration of Hope: Itherael appears in the arena where The Thousand Monster died, in a world generated before his step, and reaching him advances the quest |
