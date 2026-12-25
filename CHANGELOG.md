@@ -32,6 +32,17 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.5.0
+
+### Rifts and Treasure Goblins
+
+- **Treasure Goblins run.** They no longer stand still, have the health the game gives them, and no longer show a boss health bar.
+- **Townsfolk no longer turn up inside rifts.** Urshi and your follower stay.
+- **Monsters forget heroes who died, left or are out of reach.**
+- **Very high experience bonuses no longer overflow**, and ordinary gems drop at their intended rate ([#230](https://github.com/Mateleo/blizzless-extended/pull/230)).
+
+---
+
 # Patch 2.4.0
 
 *December 25, 2026*

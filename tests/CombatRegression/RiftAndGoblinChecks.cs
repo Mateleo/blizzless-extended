@@ -6,6 +6,7 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
@@ -79,6 +80,10 @@ static class RiftAndGoblinChecks
                 throw new Exception("Mystic should be hidden inside a Rift");
             if (Actor.IsHiddenRiftNpc(riftWorld, urshi))
                 throw new Exception("Urshi must remain visible inside a Rift");
+            var follower = Empty<Templar>();
+            Set(follower, "<ActorSNO>k__BackingField", new SNOHandle(SNOGroup.Actor, (int)ActorSno._templar));
+            if (Actor.IsHiddenRiftNpc(riftWorld, follower))
+                throw new Exception("Followers must remain visible inside a Rift");
             if (Actor.IsHiddenRiftNpc(townWorld, vendor))
                 throw new Exception("Vendor must remain visible in town");
         });

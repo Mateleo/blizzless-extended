@@ -167,10 +167,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                             .OrderBy((monster) => PowerMath.Distance2D(monster.Position, Body.Position))
                             .ToArray();
                     else
-                    {
-                        var lookupRange = GameModsConfig.Instance.Monster.LookupRange;
-                        var inRange = Body.GetActorsInRange(lookupRange);
-                        targets = inRange
+                        targets = Body.GetActorsInRange(GameModsConfig.Instance.Monster.LookupRange)
                             .Where(p => ((p is Player) && !p.Dead && p.Attributes[GameAttributes.Loading] == false &&
                                          p.Attributes[GameAttributes.Is_Helper] == false &&
                                          p.World.BuffManager.GetFirstBuff<ActorGhostedBuff>(p) == null)
@@ -180,13 +177,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                             )
                             .OrderBy((actor) => PowerMath.Distance2D(actor.Position, Body.Position))
                             .ToArray();
-
-                        if (targets.Length == 0)
-                            targets = inRange
-                                .Where(p => p is DesctructibleLootContainer && p.SNO.IsDoorOrBarricade())
-                                .OrderBy((actor) => PowerMath.Distance2D(actor.Position, Body.Position))
-                                .ToArray();
-                    }
 
                     if (targets.Length == 0) return;
 
