@@ -230,15 +230,36 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			set => _difficulty = Math.Clamp(value, 0, 19);
 		}
 
-		public float HpModifier { get; set; } = 1f;
-		public float DmgModifier { get; set; } = 1f;
+		private float _baseHpModifier = 1f;
+		private float _baseDmgModifier = 1f;
+		private GameModsConfig _appliedMods;
+		public float HpModifier
+		{
+			get => _baseHpModifier * GameModsConfig.Instance.Rate.GetHealthByDifficulty(Difficulty) * GameModsConfig.Instance.Monster.HealthMultiplier;
+			set => _baseHpModifier = value;
+		}
+		public float DmgModifier
+		{
+			get => _baseDmgModifier * GameModsConfig.Instance.Rate.GetDamageByDifficulty(Difficulty) * GameModsConfig.Instance.Monster.DamageMultiplier;
+			set => _baseDmgModifier = value;
+		}
 
 		public float MonsterHealthModifier(World world) =>
 			InGreaterRift(world) ? GreaterRiftRow.HPMod * GameModsConfig.Instance.Monster.HealthMultiplier : HpModifier;
 		public float MonsterDamageModifier(World world) =>
 			InGreaterRift(world) ? GreaterRiftRow.DmgMod * GameModsConfig.Instance.Monster.DamageMultiplier : DmgModifier;
-		public float XpModifier { get; set; } = 1f;
-		public float GoldModifier { get; set; } = 1f;
+		private float _baseXpModifier = 1f;
+		private float _baseGoldModifier = 1f;
+		public float XpModifier
+		{
+			get => _baseXpModifier * GameModsConfig.Instance.Rate.Experience;
+			set => _baseXpModifier = value;
+		}
+		public float GoldModifier
+		{
+			get => _baseGoldModifier * GameModsConfig.Instance.Rate.Gold;
+			set => _baseGoldModifier = value;
+		}
 
 		public bool IsHardcore = false;
 
@@ -471,6 +492,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					}
 					else if (!Paused && !SoftPaused)
 					{
+						ApplyReloadedMods();
 						while (_tickActions.TryDequeue(out var tickAction))
 						{
 							if (!Working) break;
@@ -1322,6 +1344,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 		}
 
+		private void ApplyReloadedMods()
+		{
+			var mods = GameModsConfig.Instance;
+			if (ReferenceEquals(_appliedMods, mods)) return;
+			bool reloaded = _appliedMods != null;
+			_appliedMods = mods;
+			if (reloaded) RefreshMonsterStats();
+		}
+
 		private void RefreshMonsterStats()
 		{
 			var scaling = Monster.ScalingFor(this);
@@ -1342,13 +1373,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Difficulty = Math.Clamp(diff, 0, 19);
 			var levels = (GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][256027].Data;
 			var row = levels.HandicapLevelTables[Difficulty + 1];
-			var mods = GameModsConfig.Instance;
-			HpModifier = (Difficulty == 0 && row.HPMod == 0 ? 1f : row.HPMod)
-				* mods.Rate.HealthByDifficulty[Difficulty] * mods.Monster.HealthMultiplier;
-			DmgModifier = (Difficulty == 0 && row.DmgMod == 0 ? 1f : row.DmgMod)
-				* mods.Rate.GetDamageByDifficulty(Difficulty) * mods.Monster.DamageMultiplier;
-			XpModifier = (1f + row.XPMod) * mods.Rate.Experience;
-			GoldModifier = (1f + row.GoldMod) * mods.Rate.Gold;
+			_baseHpModifier = Difficulty == 0 && row.HPMod == 0 ? 1f : row.HPMod;
+			_baseDmgModifier = Difficulty == 0 && row.DmgMod == 0 ? 1f : row.DmgMod;
+			_baseXpModifier = 1f + row.XPMod;
+			_baseGoldModifier = 1f + row.GoldMod;
 			Logger.Info($"$[italic]$Updated Game #$[underline]${GameId}$[/]$ difficulty to {Difficulty}.$[/]$");
 
 			RefreshMonsterStats();
