@@ -39,6 +39,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
 
+### Conversations
+
+- **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
+
 ---
 
 # Patch 2.3.0
