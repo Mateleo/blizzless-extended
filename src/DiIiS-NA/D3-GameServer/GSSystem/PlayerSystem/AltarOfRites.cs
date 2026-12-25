@@ -293,15 +293,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			player.Inventory.PickUp(second);
 		}
 
+		// Exact types: portals, stations, the stash and the waypoint all derive from these.
+		public static bool IsClearableProp(Actor actor) =>
+			actor.GetType() == typeof(ServerProp) || actor.GetType() == typeof(StaticItem) ||
+			actor.GetType() == typeof(ActorSystem.Environment);
+
 		public static void Place(MapSystem.World hub)
 		{
 			var scene = hub.Scenes.Values.FirstOrDefault(s => s.SceneSNO.Name.Equals("trOut_Tristram_E09_S15", StringComparison.OrdinalIgnoreCase));
 			if (scene == null || hub.GetActorBySNO(ActorSno._p75_darkalchemy_gizmo_altar) != null) return;
 			var position = scene.Position + new Vector3D(103.333f, 184.356f, 23.7259f);
-			// Keep the Altar spot clear of overlapping non-player actors.
 			foreach (var existing in hub.Actors.Values.ToList())
 			{
-				if (existing is Player || existing is DarkAlchemyAltar || existing.Hidden) continue;
+				if (!IsClearableProp(existing) || existing.Hidden) continue;
 				if (Vector3D.Distance(existing.Position, position) < 18f)
 				{
 					Logger.Info("Altar of Rites: hiding nearby actor {0} ({1}).", existing.SNO, existing.GetType().Name);
