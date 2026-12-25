@@ -1,5 +1,7 @@
+using System;
 using System.IO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ;
@@ -30,6 +32,13 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             stream.Position += 12;
             MachineTime = stream.ReadValueS32();
             stream.Close();
+        }
+
+        // An animation's frame rate is in frames a tick.
+        public static int TicksOf(AnimationSno animation)
+        {
+            var permutation = ((Anim)MPQStorage.Data.Assets[SNOGroup.Anim][(int)animation].Data).Permutations[0];
+            return (int)Math.Ceiling((permutation.KeyframePosCount - 1) / permutation.FrameRate);
         }
     }
 

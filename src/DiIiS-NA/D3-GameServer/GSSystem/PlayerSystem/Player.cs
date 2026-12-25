@@ -1590,20 +1590,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         // The client keeps its own hero locked in an action animation sent without a length (#329).
         if (ArrivalAnimation() is { } arrival)
-            PlayActionAnimation(arrival, ticksToPlay: AnimationTicks(arrival));
+            PlayActionAnimation(arrival, ticksToPlay: DiIiS_NA.Core.MPQ.FileFormats.Anim.TicksOf(arrival));
     }
 
     private AnimationSno? ArrivalAnimation()
     {
         var start = World?.StartingPoints.FirstOrDefault(point => point.ArrivalAnimationTag > 0 && PowerMath.Distance2D(point.Position, Position) < 5f);
         return start != null && AnimationSet.Animations.TryGetValue(start.ArrivalAnimationTag, out var arrival) ? arrival : null;
-    }
-
-    // An animation's frame rate is in frames a tick.
-    private static int AnimationTicks(AnimationSno animation)
-    {
-        var permutation = ((DiIiS_NA.Core.MPQ.FileFormats.Anim)MPQStorage.Data.Assets[SNOGroup.Anim][(int)animation].Data).Permutations[0];
-        return (int)Math.Ceiling((permutation.KeyframePosCount - 1) / permutation.FrameRate);
     }
 
     private const int EliteSighted = 355439;

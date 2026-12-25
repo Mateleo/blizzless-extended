@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.3.1](#patch-231)**: Act I fixes from playtests.
 - **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
 - **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, your hero no longer freezes on entering the Cathedral, New Tristram's gate guards shoot with real bows, healers light you up when they heal you, the monsters you are hunting are red dots on the minimap, and Act I areas get their own number of elite packs.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
@@ -41,6 +42,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
 - **Infernal Machine bosses no longer placed in Act III.** Its Siegebreaker and Zoltun Kulle were on the battlefield before Arreat Crater, hidden, in the campaign and in Adventure Mode. They now belong to their own realm only (#365).
 - **The prison event of the Battlefields of Eternity** no longer has its demon spawners twice in Adventure Mode (#365).
+
+### Act I
+
+- **Crows that fly away are gone.** The crows feeding on the dead militiaman at the Old Ruins took off, then popped back beside the body and twitched there. They now leave for good, and so do the crows and flocks of the other acts and the rocks that fall in the Spire (#367).
+- **The dying guard dies.** The wounded guard on Cathedral Level 1 crawled on forever after his last words. He now collapses as they end, lies there for good and drops some gold (#363).
 
 ### Conversations
 
