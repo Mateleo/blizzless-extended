@@ -3613,12 +3613,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Conversations.Update(World.Game.TickCounter);
 
+        if (World.Game.QuestProgress.QuestTriggers.Values.FirstOrDefault(t => t.Reached != null && t.Reached(this)) is { QuestEvent: { } reached })
+            reached.Execute(World);
+
         foreach (var proximityGizmo in GetObjectsInRange<Actor>(20f, true).Where(proximityGizmo => proximityGizmo != null && proximityGizmo.SNO != ActorSno.__NONE))
         {
             if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)proximityGizmo.SNO) && proximityGizmo.Visible)
             {
                 var trigger = World.Game.QuestProgress.QuestTriggers[(int)proximityGizmo.SNO];
-                if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger)
+                if (trigger.Reached == null && trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger)
                     try
                     {
                         trigger.QuestEvent.Execute(World);

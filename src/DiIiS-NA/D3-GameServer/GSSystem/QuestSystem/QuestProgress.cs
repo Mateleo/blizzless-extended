@@ -33,6 +33,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			public int TaskIndex;
 			public ConcurrentDictionary<uint, byte> TargetIds;
 			public bool Marked;
+			// Where an EnterTrigger ends, when not around the actor it leads to.
+			public Func<Player, bool> Reached;
 		}
 
 		public class Quest
@@ -213,6 +215,17 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			QuestTriggers.TryAdd((int)actorSno,
 				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger, Count = 1, Counter = 0, QuestEvent = qevent });
+		}
+
+		/// <summary>
+		/// The same for an area of its own: the quest leads the hero to the actor, and the step ends where <paramref name="reached"/> says.
+		/// </summary>
+		protected void ListenProximity(ActorSno actorSno, Func<Player, bool> reached, QuestEvent qevent)
+		{
+			QuestTriggers.TryAdd((int)actorSno, new QuestTrigger
+			{
+				TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger, Count = 1, QuestEvent = qevent, Reached = reached
+			});
 		}
 
 		protected void ListenInteract(ActorSno actorSno, int actorCount, QuestEvent qevent, WorldSno? world = null,

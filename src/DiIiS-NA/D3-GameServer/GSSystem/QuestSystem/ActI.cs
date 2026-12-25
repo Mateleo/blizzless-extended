@@ -280,7 +280,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             if (Game.CurrentStep == 49 || Game.CurrentStep == 39)
                                 ActiveArrow(world, ActorSno._g_portal_square_blue_cellar, WorldSno.trout_adriascellar);
                     });
-                    ListenProximity(ActorSno._g_portal_square_blue_cellar, new Advance());
+                    ListenProximity(ActorSno._g_portal_square_blue_cellar, FoundAdriasHut, new Advance());
                 }
             });
 
@@ -292,8 +292,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     BringLeahAlong();
-                    ListenProximity(ActorSno._g_portal_square_blue_cellar, new Advance());
-
+                    ListenProximity(ActorSno._g_portal_square_blue_cellar, IsInAdriasHut, new Advance());
                 }
             });
 
@@ -358,6 +357,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 23,
                 OnAdvance = () =>
                 {
+                    RisenBreakIntoTheHut();
                     ListenProximity(ActorSno._trdun_cath_cathedraldoorexterior, new RunScript(() =>
                     {
                         StartConversation(Game.GetWorld(WorldSno.trout_town), 132451);

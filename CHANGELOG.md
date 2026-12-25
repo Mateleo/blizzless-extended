@@ -71,6 +71,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Quest XP and gold follow your level and difficulty**, with the live game's amounts, instead of one fixed sum per quest. A quest your hero has already completed pays less, also as on live.
 - **Quests give items again**: 39 campaign steps put a magic item for your class in the box and in your backpack (at your feet if it is full).
 
+### The Legacy of Cain: Adria's hut
+
+- **"Find Adria's Hut" ends at the checkpoint outside and "Search Adria's Hut" in the hut.** Both used to complete together (#366).
+- **The hut's back wall stands until you climb out of the cellar.** Then the Risen tear it down. Any pack that happened to stand behind it used to break it before you arrived; the same goes for the other doors and barricades that belong to a quest.
+- **Leah calls out the hidden cellar the moment you step into the hut** and runs ahead of you. Down in the cellar she stands beside the ladder, turns to you and stays there.
+
 ---
 
 # Patch 2.3.0
