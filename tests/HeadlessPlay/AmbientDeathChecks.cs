@@ -1,3 +1,4 @@
+using System.Reflection;
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
@@ -28,7 +29,7 @@ internal static class AmbientDeathChecks
         ActorSno._ravenflock_5birds_a_fliesaway, ActorSno._ravenflock_5birds_b_fliesaway, ActorSno._trout_wilderness_sub80_prespawn_ravens
     };
 
-    public static bool Run(Options o) => ProximityGizmos(o) & DyingGuard(o);
+    public static bool Run(Options o) => ProximityGizmos(o) & TriggerDistances(o) & DyingGuard(o);
 
     static bool ProximityGizmos(Options o)
     {
@@ -68,7 +69,7 @@ internal static class AmbientDeathChecks
 
         bool HasPose(Actor a, int tag) => a.AnimationSet != null && a.AnimationSet.Animations.TryGetValue(tag, out var sno) &&
             MPQStorage.Data.Assets[SNOGroup.Anim].ContainsKey((int)sno);
-        var triggered = actors.Where(a => ids.ContainsKey(a) && a.ActorData.Sphere.Radius * a.Scale > 2f && a.AnimationSet != null).ToList();
+        var triggered = actors.Where(a => ids.ContainsKey(a) && a.ActorData.Sphere.Radius * a.Scale > 2f && a.AnimationSet != null && !Repeats(a)).ToList();
         ok &= Scenarios.Expect(Crows.All(sno => triggered.Any(a => a.SNO == sno)), $"the hero comes close enough to set off {triggered.Count} of them, crows among them");
         var leaving = triggered.Where(a => !HasPose(a, DeadPose)).ToList();
         var staying = triggered.Except(leaving).ToList();
@@ -89,6 +90,90 @@ internal static class AmbientDeathChecks
         var lost = staying.Where(a => a.World == null).Select(a => a.SNO).ToList();
         ok &= Scenarios.Expect(staying.Count > 40 && lost.Count == 0, $"the {staying.Count} with a dead pose stay as wreckage (gone: {string.Join(", ", lost)})");
         return ok;
+    }
+
+    static float ActorTag(Actor a, TagKeyFloat key) => a.ActorData.TagMap.ContainsKey(key) ? a.ActorData.TagMap[key] : 0f;
+    static int ActorTag(Actor a, TagKeyInt key) => a.ActorData.TagMap.ContainsKey(key) ? a.ActorData.TagMap[key] : -1;
+    static bool Repeats(Actor a) => ActorTag(a, ActorKeys.TriggerOneShot) == 0 && ActorTag(a, ActorKeys.TriggerCooldown) > 0;
+
+    // Each goes off at its type's distance (65817), or its marker's own (528384), and not before.
+    static bool TriggerDistances(Options o)
+    {
+        const float markerDistance = 22f;
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"trg{Guid.NewGuid():N}"), act: 0, quest: 87700, step: -1, level: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var world = player.World;
+        var spot = new Vector3D(player.Position.X, player.Position.Y, player.Position.Z);
+
+        var expected = new Dictionary<Actor, float>();
+        foreach (var sno in MPQStorage.Data.Assets[SNOGroup.Actor].Values
+                     .Where(a => a.Data is ActorData d && d.Type == ActorType.Gizmo && d.TagMap != null && d.TagMap.ContainsKey(ActorKeys.GizmoGroup) &&
+                                 d.TagMap[ActorKeys.GizmoGroup] == GizmoGroup.ProximityTriggered)
+                     .Select(a => (ActorSno)a.SNOId).Order())
+            foreach (var tagged in new[] { false, true })
+            {
+                var tags = new TagMap();
+                if (tagged) tags.Add(MarkerKeys.TriggerDistance, new TagMapEntry(1, MarkerKeys.TriggerDistance.ID, BitConverter.SingleToInt32Bits(markerDistance), null));
+                var actor = ActorFactory.Create(world, sno, tags);
+                if (actor == null || actor.GetType().Name != "ProximityTriggeredGizmo" || actor.AnimationSet == null ||
+                    ActorTag(actor, ActorKeys.TriggerShape) == 1 || ActorTag(actor, ActorKeys.TriggerDistance) <= 0f) continue;
+                var distance = tagged ? markerDistance : ActorTag(actor, ActorKeys.TriggerDistance);
+                if (distance > 75f || !actor.AnimationSet.Animations.ContainsKey(AnimationSetKeys.DeathDefault.ID)) continue;
+                actor.AdjustPosition = false;
+                actor.EnterWorld(new Vector3D(spot.X + distance + 4f, spot.Y, spot.Z));
+                expected.Add(actor, distance);
+            }
+        var repeating = expected.Keys.Where(Repeats).ToList();
+        var ok = Scenarios.Expect(expected.Count > 120 && repeating.Count == 8,
+            $"{expected.Count} proximity gizmos stand 4 yards out of their own reach, {repeating.Count} that repeat among them");
+        var away = new Vector3D(spot.X + 600f, spot.Y, spot.Z);
+        player.Teleport(away);
+        player.Teleport(spot);
+        s.WaitUntil(() => expected.Keys.All(a => a.TryGetDynamicID(player, out _)), TimeSpan.FromSeconds(5));
+        var ids = expected.Keys.ToDictionary(a => a, a => a.DynamicID(player));
+
+        HashSet<Actor> GoneOff(GameMessage since)
+        {
+            var played = bot.Client.MessagesAfter(since).OfType<PlayAnimationMessage>().Select(m => m.ActorID).ToHashSet();
+            return expected.Keys.Where(a => played.Contains(ids[a])).ToHashSet();
+        }
+
+        var mark = bot.Client.MarkInbox();
+        Step(-1f);
+        Step(1f);
+        var early = GoneOff(mark).Select(a => a.SNO).ToList();
+        ok &= Scenarios.Expect(early.Count == 0, $"none goes off before that (early: {string.Join(", ", early)})");
+        Step(6f);
+        s.WaitUntil(() => GoneOff(mark).Count == expected.Count, TimeSpan.FromSeconds(3));
+        var late = expected.Keys.Except(GoneOff(mark)).Select(a => $"{a.SNO} at {expected[a]}").ToList();
+        ok &= Scenarios.Expect(late.Count == 0, $"all go off within it (silent: {string.Join(", ", late)})");
+
+        // The rocks of Stinging Winds and the bug nests of Pandemonium come again once their cooldown is over.
+        Thread.Sleep(500);
+        mark = bot.Client.MarkInbox();
+        Step(5f);
+        Step(6f);
+        ok &= Scenarios.Expect(GoneOff(mark).Count == 0, "none goes off twice in a row");
+        foreach (var (actor, field) in repeating.Select(a => (a, a.GetType().GetField("_readyAtTick", BindingFlags.NonPublic | BindingFlags.Instance))))
+        {
+            var left = ((int)field.GetValue(actor) - s.Game.TickCounter) / 60f;
+            var cooldown = ActorTag(actor, ActorKeys.TriggerCooldown);
+            ok &= Scenarios.Expect(left > cooldown - 10f && left <= cooldown, $"{actor.SNO} is ready again {cooldown} s later ({left:0} s left)");
+            field.SetValue(actor, 0);
+        }
+        Step(5f);
+        Step(6f);
+        ok &= Scenarios.Expect(repeating.All(a => a.World != null) && GoneOff(mark).SetEquals(repeating), $"then those {repeating.Count} go off again, and only those");
+        return ok;
+
+        void Step(float x)
+        {
+            bot.MoveTo(new Vector3D(spot.X + x, spot.Y, spot.Z));
+            s.WaitUntil(() => MathF.Abs(player.Position.X - spot.X - x) < 0.1f, TimeSpan.FromSeconds(2));
+            Thread.Sleep(200);
+        }
     }
 
     static bool DyingGuard(Options o)
