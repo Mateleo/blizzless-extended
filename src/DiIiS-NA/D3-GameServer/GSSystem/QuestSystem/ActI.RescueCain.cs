@@ -88,7 +88,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				var walk = new SceneScript(town, () => IsRescuing(41));
 				foreach (var point in MovementHelpers.WalkablePath(town, leah.Position, cellar.Position)) walk.Walk(leah, point, 0.35f);
-				Game.Play(walk.Then(() => DestroyFollower(ActorSno._leah)));
+				Game.Play(walk.Then(() => FollowerLeaves(ActorSno._leah)));
 			});
 			Game.Play(scene);
 		});
@@ -357,16 +357,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			Game.Play(new SceneScript(passage, () => IsRescuing(19), () =>
 				{
 					OpenBookshelf();
-					Leave(cain);
+					cain.FadeAway();
 				})
 				.Wait(0.3f)
 				.Walk(cain, CainBookshelf, 0.12f)
 				.Then(() => Say(cain, 72496))
 				.Wait(1.3f)
 				.Then(OpenBookshelf)
-				.WaitUntil(() => Said(72496), 8f)
-				.Then(() => FadeOut(cain))
-				.Wait(FadeSeconds));
+				.WaitUntil(() => Said(72496), 8f));
 		}
 
 		void CainLeadsToTristram()
@@ -382,7 +380,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			_gardenScene = Game.Play(new SceneScript(town, () => IsRescuing(19), () =>
 				{
-					Leave(cain);
+					cain.FadeAway();
 					foreach (var player in Game.Players.Values)
 						player.Conversations.Stop(72498);
 				})
@@ -392,27 +390,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				.Walk(cain, MovementHelpers.OnGround(town, waypoint.Position), 0.095f)
 				.Then(() => cain.TranslateFacing(town.Players.Values.MinBy(hero => MovementHelpers.GetDistance(hero.Position, cain.Position))?.Position ?? cain.Position))
 				.WaitUntil(() => Said(72498), 8f)
-				.Wait(0.5f)
-				.Then(() => FadeOut(cain))
-				.Wait(FadeSeconds));
+				.Wait(0.5f));
 		}
 
 		bool Said(int conversation) => Game.Players.Values.All(player => !player.Conversations.IsOpen(conversation));
-
-		const float FadeSeconds = 1f;
-
-		static void FadeOut(Actor actor)
-		{
-			actor.Attributes[GameAttributes.Scripted_Fade_Time] = FadeSeconds;
-			actor.Attributes[GameAttributes.Hidden] = true;
-			actor.Attributes.BroadcastChangedIfRevealed();
-		}
-
-		static void Leave(Actor actor)
-		{
-			actor.Hidden = true;
-			actor.SetVisible(false);
-		}
 
 		#endregion
 	}

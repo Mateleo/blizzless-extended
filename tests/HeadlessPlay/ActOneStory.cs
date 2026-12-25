@@ -7,6 +7,7 @@ using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Camera;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
@@ -43,6 +44,20 @@ internal static class ActOneStory
         m is PlayConvLineMessage line && line.PlayLineParams.SNOConversation == conversation && (speaker == null || line.ActorID == speaker));
 
     static TimeSpan? Vanished(Bot bot, TimeSpan since, uint id) => When(bot, since, m => m is ACDDestroyActorMessage gone && gone.ActorId == id);
+
+    // The client fades an actor out only if it is marked before it goes (#368).
+    static bool FadesAway(Bot bot, TimeSpan since, uint id)
+    {
+        var told = bot.Client.Since(since).Select(e => e.Message).TakeWhile(m => m is not ACDDestroyActorMessage gone || gone.ActorId != id)
+            .SelectMany(m => m switch
+            {
+                AttributeSetValueMessage one when one.ActorID == id => [one.Attribute],
+                AttributesSetValuesMessage many when many.ActorID == id => many.atKeyVals,
+                _ => Array.Empty<DiIiS_NA.GameServer.MessageSystem.Message.Fields.NetAttributeKeyValue>()
+            }).ToList();
+        return told.LastOrDefault(a => a.Attribute.Id == GameAttributes.Deleted_On_Server.Id)?.Int == 1 &&
+            told.LastOrDefault(a => a.Attribute.Id == GameAttributes.Scripted_Fade_Time.Id)?.Int is >= 30 and <= 120;
+    }
 
     static bool IsSmooth(ACDTranslateNormalMessage move) =>
         move.MovementSpeed > 0f && (move.MoveFlags ?? 0) == 0 && move.MoveType is null or 0;
@@ -339,6 +354,7 @@ internal static class ActOneStory
             if (opening == null) return "The bookshelf did not swing open";
             if (MaxWalkStep(Walks(bot, since, walk.Move.ActorId), CainRunTo, "Passage Cain") is { } passageLongLeg) return passageLongLeg;
             if (Spoken(bot, since, PassageLine, walk.Move.ActorId) == null) return "Cain did not speak about the secret passage";
+            if (!FadesAway(bot, walk.At, walk.Move.ActorId)) return "Cain vanished at the bookshelf instead of fading";
             return Vanished(bot, walk.At, walk.Move.ActorId) > opening ? null : "Cain was gone before the bookshelf opened";
         });
     }
@@ -364,6 +380,7 @@ internal static class ActOneStory
             if (walks.Count == 0 || walks.Any(w => !IsSmooth(w.Move)) || Distance(walks[^1].Move.Position, waypoint.Position) > 3f) return "Cain did not walk to the waypoint";
             if (MaxWalkStep(walks, seen[^1].Position, "Garden Cain") is { } gardenLongLeg) return gardenLongLeg;
             if (walks[0].At > line + TimeSpan.FromSeconds(2)) return $"Cain waited {(walks[0].At - line.Value).TotalSeconds:0.0} s before walking to the waypoint";
+            if (!FadesAway(bot, walks[^1].At, id)) return "Cain vanished at the waypoint instead of fading";
             return Vanished(bot, walks[^1].At, id) is { } gone && gone > walks[^1].At + TimeSpan.FromSeconds(1) ? null : "Cain did not leave at the waypoint";
         });
     }

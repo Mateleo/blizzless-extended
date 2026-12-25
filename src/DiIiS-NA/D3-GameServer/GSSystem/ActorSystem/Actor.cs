@@ -736,6 +736,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			SetVisible(false);
 		}
 
+		// Leaves the scene as an actor does who goes through a door or a portal. The client fades the body of an actor marked
+		// Deleted_On_Server over Scripted_Fade_Time ticks (0x1403ab440, 0x1403bbde0); any other vanishes at once (#368).
+		public void FadeAway()
+		{
+			if (World == null) return;
+			Attributes[GameAttributes.Deleted_On_Server] = true;
+			Attributes[GameAttributes.Scripted_Fade_Time] = 60;
+			Attributes.BroadcastChangedIfRevealed();
+			HideFromPlayers();
+			Attributes[GameAttributes.Deleted_On_Server] = false;
+			Attributes[GameAttributes.Scripted_Fade_Time] = 0;
+		}
+
 		public void SetVisible(bool visibility)
 		{
 			Visible = visibility;

@@ -335,6 +335,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				player.DestroyFollower(sno);
 		}
 
+		// For a companion who walks out of the story in front of the party, with nobody taking their place.
+		public void FollowerLeaves(ActorSno sno)
+		{
+			foreach (var player in Game.Players.Values)
+				player.DestroyFollower(sno, fades: true);
+		}
+
 		protected void PlayCutscene(Int32 cutsceneId)
 		{
 			if (!Game.Empty)
