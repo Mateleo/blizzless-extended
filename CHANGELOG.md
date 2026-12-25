@@ -36,6 +36,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 *Unreleased*
 
+### Cutscenes and story characters
+
+- **Characters no longer freeze at the end of a gesture.** The ghost of King Leoric hovers again once he has risen from the ledge, and Deckard Cain straightens up after parrying a blow instead of staying bent over, also when the fight is won. The same goes for story characters in every act (#368).
+- **Story characters keep the pose the story gives them.** It used to be lost, for example on the cultists who hold up their hands (#368).
+
 ### Campaign
 
 - **Waypoints open when they do on live, in all five acts.** New Tristram's stays dark until you kill the Wretched Queen; her death lights the one in the Old Ruins and lets you travel back to town. Until now it was already lit after the fight in the Slaughtered Calf Inn. Later waypoints open at the quest step the live game uses, or earlier if you step on them, and the quest now opens Act V's second Catacombs waypoint, which it never did (#364).
