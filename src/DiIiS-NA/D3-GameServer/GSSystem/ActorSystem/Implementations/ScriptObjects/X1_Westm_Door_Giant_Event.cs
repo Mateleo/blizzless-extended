@@ -72,11 +72,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
                 _collapsed = true;
                 #region Giant gate animation
                 PlayAnimation(11, AnimationSno.x1_westm_door_giant_clicky_closing_soul, 1);
-                World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
-                {
-                    ActorID = DynamicID(plr),
-                    AnimationSNO = 286920
-                }, this);
+                SetIdleAnimation(AnimationSno.x1_westm_door_giant_clicky_closed);
                 #endregion
 
                 #region return skeletons

@@ -40,6 +40,10 @@ internal static class ActOneStory
     static TimeSpan? Animated(Bot bot, TimeSpan since, uint id, AnimationSno animation) => When(bot, since, m =>
         m is PlayAnimationMessage play && play.ActorID == id && play.tAnim.Any(a => a.AnimationSNO == (int)animation));
 
+    // The client goes back to the actor's idle only after a stated length.
+    static bool Holds(Bot bot, TimeSpan since, uint id, AnimationSno animation) => When(bot, since, m =>
+        m is PlayAnimationMessage play && play.ActorID == id && play.tAnim.Any(a => a.AnimationSNO == (int)animation && a.Duration <= 0)) != null;
+
     static TimeSpan? Spoken(Bot bot, TimeSpan since, int conversation, uint? speaker = null) => When(bot, since, m =>
         m is PlayConvLineMessage line && line.PlayLineParams.SNOConversation == conversation && (speaker == null || line.ActorID == speaker));
 
@@ -291,6 +295,8 @@ internal static class ActOneStory
         var ghost = Appeared(bot, start, ActorSno._skeletonking_ghost);
         if (ghost.Count != 1) return $"King Leoric's ghost appeared {ghost.Count} times: {string.Join("; ", ghost.Select(g => g.Position))}";
         if (Distance(ghost[0].Position, KingGhost) > 2f) return $"King Leoric's ghost appeared at {ghost[0].Position}";
+        foreach (var pass in new[] { AnimationSno.skeletonking_ghost_spawn, AnimationSno.skeletonking_ghost_summon_short_01 })
+            if (Holds(bot, start, ghost[0].Id, pass)) return $"King Leoric freezes after {pass}";
         var order = new (string What, TimeSpan? At)[]
         {
             ("Cain speaks", Spoken(bot, start, CainRunning, runner.Id)), ("the bridge falls", collapse), ("the ghost appears", ghost[0].At),
@@ -310,6 +316,10 @@ internal static class ActOneStory
         Log.Info($"{bot.Name}, seconds into the ledge scene: " + string.Join(", ", order.Select(o => $"{o.What} {(o.At.Value - start).TotalSeconds:0.0}")));
         return null;
     }
+
+    public static string CainStraightensUp(Session s) => ForEachBot(s, bot =>
+        Appeared(bot, TimeSpan.Zero, ActorSno._cain_intro).Any(cain => Holds(bot, TimeSpan.Zero, cain.Id, AnimationSno.cain_emote_cower_parry_01))
+            ? "Cain stays bent over after a parry" : null);
 
     public static (int Guards, int Uniques) LeoricsGuardsRaisedFor(Bot bot) => (
         Appeared(bot, TimeSpan.Zero, ActorSno._skeleton_a_cain).Select(a => a.Id).Distinct().Count(),

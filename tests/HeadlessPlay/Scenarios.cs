@@ -109,6 +109,7 @@ public static class Scenarios
         ["bountyach"] = BountyAchievementChecks.Run,
         ["achievementcmd"] = AchievementCommandChecks.Run,
         ["commandlist"] = CommandListChecks.Run,
+        ["animations"] = AnimationChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,
         ["belialportal"] = BossPortalChecks.Belial,
         ["vendor"] = VendorChecks.Run,
