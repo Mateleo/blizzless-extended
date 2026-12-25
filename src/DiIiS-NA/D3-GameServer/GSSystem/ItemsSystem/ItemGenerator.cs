@@ -211,6 +211,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					}
 					if (older == null)
 					{
+						var src = FindBaseWeaponForEthereal(definition, Math.Max(definition.ItemLevel, 70));
+						if (src != null)
+						{
+							UniqueItems.UniqueItemStats[definition.Hash] = new UniqueItems.UniqueItemLayout
+							{
+								Armor = new List<float> { 0f },
+								WeaponDamageMin = new List<float> { src.WeaponDamageMin },
+								WeaponDamageMax = new List<float> { src.WeaponDamageMin + src.WeaponDamageDelta },
+								// UniqueItemLayout.DPS stores AttacksPerSecond in DiIiS.
+								DPS = new List<float> { src.AttacksPerSecond > 0f ? src.AttacksPerSecond : 1.0f }
+							};
+							weapons++;
+							continue;
+						}
 						noStats.Add(definition.Name);
 						continue;
 					}
@@ -222,7 +236,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					list.Insert(at < 0 ? list.Count : at, definition);
 					weapons++;
 				}
-				else if (Item.IsArmor(type) || Item.IsOffhand(type) || Item.IsAccessory(type))
+				else if (Item.IsArmor(type) || Item.IsOffhand(type) || Item.IsAccessory(type) ||
+				         (definition.Flags & SeasonThemeItemFlag) != 0 ||
+				         definition.Hash == 1844495708) // Consumable_Add_Sockets_1 (Ramaladni's Gift)
 				{
 					UniqueItems.UniqueItemStats[definition.Hash] = new UniqueItems.UniqueItemLayout
 					{
@@ -313,7 +329,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							{
 								if (lower.Contains("_set_", StringComparison.Ordinal) ||
 								    isUnique ||
-								    lower.StartsWith("p71_ethereal", StringComparison.Ordinal)
+								    (lower.StartsWith("p71_ethereal_", StringComparison.Ordinal) && !lower.Contains("promo", StringComparison.Ordinal))
 								   )
 								{
 									AllowedUniqueItems.TryAdd(itemDefinition.Hash, itemDefinition);
@@ -734,8 +750,42 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					&& DropsFor(def, ownerClass)
 					&& (torment || (def.Flags & TormentOnlyItemFlag) == 0)
 					&& (hardcore || (def.Flags & HardcoreOnlyItemFlag) == 0)
-					&& (def.Flags & SeasonThemeItemFlag) == 0
+					&& ((def.Flags & SeasonThemeItemFlag) == 0 || GameSystem.SeasonThemes.AllowsSeasonThemeItem(def.Name))
 				).ToList();
+
+		/// <summary>
+		/// Resolves the level-scaled base weapon record from PC 2.8.0 GameBalance for an Ethereal item
+		/// by taking its SNOBaseItem's standard weapon type (e.g. Wand for Blackhand Key, CeremonialDagger
+		/// for Blackbog's Sharp) and picking the highest-level non-PvP base weapon at or below <paramref name="level"/>.
+		/// </summary>
+		internal static ItemTable FindBaseWeaponForEthereal(ItemTable etherealDef, int level)
+		{
+			if (etherealDef == null || !etherealDef.Name.StartsWith("P71_Ethereal_", StringComparison.OrdinalIgnoreCase))
+				return null;
+
+			int targetType = Items.TryGetValue(etherealDef.SNOBaseItem, out var baseRef)
+				? baseRef.ItemTypesGBID
+				: etherealDef.ItemTypesGBID;
+
+			var candidate = Items.Values
+				.Where(i => i.ItemTypesGBID == targetType
+				            && i.WeaponDamageMin > 0f
+				            && i.AttacksPerSecond > 0f
+				            && i.Quality < ItemTable.ItemQuality.Legendary
+				            && !i.Name.Contains("Unique", StringComparison.OrdinalIgnoreCase)
+				            && !i.Name.Contains("Ethereal", StringComparison.OrdinalIgnoreCase)
+				            && !i.Name.Contains("Promo", StringComparison.OrdinalIgnoreCase)
+				            && !i.Name.Contains("PvP", StringComparison.OrdinalIgnoreCase)
+				            && i.ItemLevel <= Math.Clamp(level, 1, 70))
+				.OrderByDescending(i => i.ItemLevel)
+				.ThenByDescending(i => i.WeaponDamageMin + i.WeaponDamageDelta)
+				.FirstOrDefault();
+
+			if (candidate != null)
+				return candidate;
+
+			return baseRef != null && baseRef.WeaponDamageMin > 0f ? baseRef : null;
+		}
 
 		private static readonly ToonClass[] PlayableClasses =
 		{

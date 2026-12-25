@@ -653,7 +653,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					Door.Attributes[GameAttributes.Disabled] = true;
 					Door.Attributes[GameAttributes.Immunity] = true;
 					Door.Attributes.BroadcastChangedIfRevealed();
-					PlayerSystem.AltarOfRites.Place(world);
+					if (!D3_GameServer.GameModsConfig.Instance.Seasons.Active || GameSystem.SeasonThemes.Current.DarkAlchemy)
+						PlayerSystem.AltarOfRites.Place(world);
 					break;
 				case WorldSno.p43_ad_cathedral_level_01:
 				case WorldSno.p43_ad_cathedral_level_02:

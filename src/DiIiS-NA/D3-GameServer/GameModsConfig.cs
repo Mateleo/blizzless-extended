@@ -7,6 +7,7 @@ using DiIiS_NA;
 using DiIiS_NA.Core.Config;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer;
+using DiIiS_NA.GameServer.GSSystem.GameSystem;
 
 namespace DiIiS_NA.D3_GameServer;
 
@@ -117,6 +118,7 @@ public class GameModsConfig
     public ItemsConfig Items { get; set; } = new();
     public MinimapConfig Minimap { get; set; } = new();
     public NephalemRiftConfig NephalemRift { get; set; } = new();
+    public SeasonConfig Seasons { get; set; } = new();
 
     private static readonly Logger Logger = LogManager.CreateLogger();
 

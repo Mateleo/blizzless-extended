@@ -25,6 +25,8 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 		public ActiveSkillSavedData[] ActiveSkills { get; }
 		public HotbarButtonData[] HotBarSkills { get; }
 		public int[] PassiveSkills { get; }
+		private HashSet<int> _itemPassiveSkills;
+		public HashSet<int> ItemPassiveSkills => _itemPassiveSkills ??= new();
 		public int[] LegendaryPowers { get; }
 
 		protected static readonly Logger Logger = LogManager.CreateLogger();
@@ -224,7 +226,7 @@ namespace DiIiS_NA.GameServer.GSSystem.SkillsSystem
 			});
 		}
 
-		public bool HasPassive(int passiveId) => PassiveSkills.Contains(passiveId);
+		public bool HasPassive(int passiveId) => PassiveSkills.Contains(passiveId) || (_itemPassiveSkills?.Contains(passiveId) ?? false);
 
 		public bool HasSkill(int skillId) => ActiveSkills.Any(s => s.snoSkill == skillId);
 

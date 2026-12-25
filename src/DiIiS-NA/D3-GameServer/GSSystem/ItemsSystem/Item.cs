@@ -143,6 +143,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             GBHandle.GBID = definition.Hash;
             SetInitialValues(definition);
             Attributes.FillBySerialized(serializedGameAttributeMap);
+            if (definition.Name.StartsWith("p72_soulshard_", StringComparison.OrdinalIgnoreCase) ||
+                definition.Name.StartsWith("unique_gem_", StringComparison.OrdinalIgnoreCase))
+            {
+                Attributes[GameAttributes.Item_Quality_Level] = 9;
+                if (!Attributes.Contains(GameAttributes.Jewel_Rank))
+                    Attributes[GameAttributes.Jewel_Rank] = 0;
+            }
+            if (definition.SNOActor == (int)ActorSno._consumable_add_sockets ||
+                definition.SNOActor == (int)ActorSno._p72_consumable_add_soul_shard_rank)
+                Attributes[GameAttributes.AddSocketsType_Weapon] = true;
+            if (definition.SNOActor == (int)ActorSno._consumable_add_sockets)
+                Attributes[GameAttributes.ConsumableAddSockets] = true;
             var enchants = Attributes[GameAttributes.EnchantedAffixCount];
             if (enchants >= 1 << 23)
                 Attributes[GameAttributes.EnchantedAffixCount] = (int)BitConverter.Int32BitsToSingle(enchants);
@@ -221,27 +233,29 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 Attributes[GameAttributes.Item_Quality_Level] = forceQualityLevel;
             if (definition.SNOSet != -1) Attributes[GameAttributes.Item_Quality_Level] = 9;
 
-            if (ItemDefinition.Name.ToLower().Contains("unique_gem"))
+            bool isLegendaryGem = ItemDefinition.Name.ToLowerInvariant().Contains("unique_gem");
+            if (isLegendaryGem)
             {
                 Attributes[GameAttributes.Item_Quality_Level] = 9;
                 if (!Attributes.Contains(GameAttributes.Jewel_Rank))
                     Attributes[GameAttributes.Jewel_Rank] = 0;
             }
 
-            if (ItemDefinition.Name.ToLower().Contains("norm_season")) Attributes[GameAttributes.Item_Quality_Level] = 9;
+            if (ItemDefinition.Name.ToLowerInvariant().Contains("norm_season")) Attributes[GameAttributes.Item_Quality_Level] = 9;
 
-            if (ItemDefinition.Name.ToLower().StartsWith("p71_ethereal"))
+            if (ItemDefinition.Name.StartsWith("p71_ethereal_", StringComparison.OrdinalIgnoreCase) &&
+                !ItemDefinition.Name.Contains("promo", StringComparison.OrdinalIgnoreCase))
+                Attributes[GameAttributes.Item_Quality_Level] = 9;
+
+            bool isSoulShard = ItemDefinition.Name.StartsWith("p72_soulshard_", StringComparison.OrdinalIgnoreCase);
+            if (isSoulShard)
             {
                 Attributes[GameAttributes.Item_Quality_Level] = 9;
-                Attributes[GameAttributes.Attacks_Per_Second_Item] += 1.1f;
-
-                Attributes[GameAttributes.Damage_Weapon_Min, 0] = 15 + World.Game.InitialMonsterLevel * 1.7f;
-                if (World.Game.InitialMonsterLevel > 70)
-                    Attributes[GameAttributes.Damage_Weapon_Min, 0] *= 20f;
-                else if (World.Game.InitialMonsterLevel > 60)
-                    Attributes[GameAttributes.Damage_Weapon_Min, 0] *= 14f;
-                Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 15;
+                if (!Attributes.Contains(GameAttributes.Jewel_Rank))
+                    Attributes[GameAttributes.Jewel_Rank] = 0;
             }
+            if (definition.SNOActor == (int)ActorSno._consumable_add_sockets)
+                Attributes[GameAttributes.ConsumableAddSockets] = true;
 
             Attributes[GameAttributes.ItemStackQuantityLo] = 1;
             if (seed == -1)
@@ -284,11 +298,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             if (ItemDefinition.Name.Contains("GreaterShard"))
                 affixNumber = 3;
 
-            if (!crafted)
+            if (!crafted && !isSoulShard)
                 if (Attributes[GameAttributes.Item_Quality_Level] > 1)
                     AffixGenerator.Generate(this, affixNumber);
 
-            if (IsShard(ItemType))
+            if (IsShard(ItemType) && !isSoulShard && !isLegendaryGem)
                 Attributes[GameAttributes.Item_Quality_Level] = 1;
 
             Attributes[GameAttributes.Item_Quality_Level] = Math.Min(Attributes[GameAttributes.Item_Quality_Level], 9);
@@ -319,8 +333,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     Attributes[GameAttributes.Item_Level_Requirement_Override] =
                         (int)Attributes[GameAttributes.Requirement, 57];
 
-            if (ItemDefinition.Name.ToLower().StartsWith("p71_ethereal"))
-                AffixGenerator.AddAffix(this, 1661455571, true);
         }
 
         public void Identify()
@@ -349,6 +361,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
         private void ApplyWeaponSpecificOptions(ItemTable definition)
         {
+            if (definition.Name.StartsWith("p71_ethereal_", StringComparison.OrdinalIgnoreCase) &&
+                !definition.Name.Contains("promo", StringComparison.OrdinalIgnoreCase))
+            {
+                var ethBase = ItemGenerator.FindBaseWeaponForEthereal(definition, ItemLevel);
+                if (ethBase != null)
+                {
+                    Attributes[GameAttributes.Attacks_Per_Second_Item] += ethBase.AttacksPerSecond;
+                    Attributes[GameAttributes.Attacks_Per_Second_Item_Percent] = 0;
+                    Attributes[GameAttributes.Attacks_Per_Second_Item_Bonus] = 0;
+                    Attributes[GameAttributes.Damage_Weapon_Min, 0] += ethBase.WeaponDamageMin;
+                    Attributes[GameAttributes.Damage_Weapon_Delta, 0] += ethBase.WeaponDamageDelta;
+                    return;
+                }
+            }
+
             if (definition.WeaponDamageMin > 0)
             {
                 Attributes[GameAttributes.Attacks_Per_Second_Item] += definition.AttacksPerSecond;
@@ -362,7 +389,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             if (definition.Name.Contains("_104"))
                 hash = ItemGenerator.GetItemHash(definition.Name.Substring(0, definition.Name.Length - 4));
 
-            if (UniqueItems.UniqueItemStats.ContainsKey(hash))
+            if (IsWeapon(ItemType) && UniqueItems.UniqueItemStats.ContainsKey(hash))
             {
                 Attributes[GameAttributes.Attacks_Per_Second_Item] += UniqueItems.GetDPS(hash);
                 Attributes[GameAttributes.Damage_Weapon_Min, 0] += UniqueItems.GetWeaponDamageMin(hash);
@@ -492,7 +519,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             if (definition.Name.Contains("_104"))
                 hash = ItemGenerator.GetItemHash(definition.Name.Substring(0, definition.Name.Length - 4));
 
-            if (UniqueItems.UniqueItemStats.ContainsKey(hash))
+            if ((IsArmor(ItemType) || IsOffhand(ItemType)) && UniqueItems.UniqueItemStats.ContainsKey(hash))
             {
                 Attributes[GameAttributes.Armor_Item] += UniqueItems.GetArmor(hash);
                 if (IsArmor(ItemType))
@@ -551,6 +578,22 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             Owner.World.Game.GameDbSession.SessionUpdate(DBInventory);
         }
 
+        private static void SaveAndRefreshToClient(Player player, Item target)
+        {
+            if (target.DBInventory != null)
+            {
+                ItemGenerator.SaveToDB(target);
+                player.World.Game.GameDbSession.SessionUpdate(target.DBInventory);
+            }
+
+            // Re-reveal the item (or its host item if socketed) so the client rebuilds a hovered tooltip immediately.
+            var revealRoot = target.Owner is Item hostItem ? hostItem : target;
+            revealRoot.Unreveal(player);
+            revealRoot.Reveal(player);
+            if (revealRoot.EquipmentSlot != 0)
+                player.Inventory.SendVisualInventory(player);
+        }
+
         public void SaveAttributes()
         {
             DBInventory.Attributes = Attributes.Serialize();
@@ -585,6 +628,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         {
             foreach (var effect in definition.Attribute)
             {
+                if (effect.AttributeId <= 0)
+                    continue;
                 float result;
                 if (FormulaScript.Evaluate(effect.Formula.ToArray(), RandomGenerator, out result))
                 {
@@ -604,6 +649,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                             Attributes[attr, effect.SNOParam] += (int)result;
                         else
                             Attributes[attr] += (int)result;
+                    }
+                    else if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeB attrB)
+                    {
+                        if (effect.SNOParam != -1)
+                            Attributes[attrB, effect.SNOParam] = result != 0f;
+                        else
+                            Attributes[attrB] = result != 0f;
                     }
                 }
             }
@@ -883,6 +935,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         public void Drop(Player owner, Vector3D position)
         {
             Owner = owner;
+            if (Attributes[GameAttributes.Item_Quality_Level] >= 9 || Attributes[GameAttributes.Ancient_Rank] > 0 ||
+                SNO is ActorSno._consumable_add_sockets or ActorSno._p72_consumable_add_soul_shard_rank or ActorSno._p74_consumable_sanctify_legendary_item ||
+                ItemDefinition.Name.StartsWith("p72_soulshard_", StringComparison.OrdinalIgnoreCase))
+                Attributes[GameAttributes.MinimapActive] = true;
             EnterWorld(position);
         }
 
@@ -1018,6 +1074,98 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                     Attributes.SendChangedMessage(player.InGameClient);
                 }
 
+                return;
+            }
+
+            if (SNO == ActorSno._consumable_add_sockets)
+            {
+                if (target == null || !IsWeapon(target.ItemType) || target.Attributes[GameAttributes.Sockets] > 0)
+                    return;
+
+                target.Attributes[GameAttributes.Sockets] = 1;
+                SaveAndRefreshToClient(player, target);
+                if (Attributes[GameAttributes.ItemStackQuantityLo] <= 1)
+                    player.Inventory.DestroyInventoryItem(this);
+                else
+                {
+                    UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]);
+                    Attributes.SendChangedMessage(player.InGameClient);
+                }
+                return;
+            }
+
+            if (SNO == ActorSno._p72_consumable_add_soul_shard_rank)
+            {
+                if (target == null || !target.ItemDefinition.Name.StartsWith("p72_soulshard_", StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                int rank = target.Attributes[GameAttributes.Jewel_Rank];
+                if (rank >= 3)
+                    return;
+
+                int newRank = rank + 1;
+                target.Attributes[GameAttributes.Jewel_Rank] = newRank;
+                target.Attributes[GameAttributes.Item_Quality_Level] = 9;
+                // Unlock exact PC 2.8.0 GameBalance LegendaryAffixFamily tiers:
+                // Rank 1 -> [0] + [1] (Tier1_01 + Tier1_02), Rank 2 -> [2] (Tier2), Rank 3 -> [3] (Tier3).
+                var prevOwner = AffixGenerator.OwnerClass;
+                AffixGenerator.OwnerClass = player.Toon.Class;
+                try
+                {
+                    var fams = target.ItemDefinition.LegendaryAffixFamily;
+                    int[] tierFams = newRank switch
+                    {
+                        1 => new[] { fams[0], fams[1] },
+                        2 => new[] { fams[2] },
+                        3 => new[] { fams[3] },
+                        _ => Array.Empty<int>()
+                    };
+                    foreach (var fam in tierFams)
+                    {
+                        if (fam == -1) continue;
+                        var affixHash = AffixGenerator.FindSuitableAffix(target, fam, 70, false);
+                        if (affixHash != -1)
+                            AffixGenerator.AddAffix(target, affixHash, true);
+                        else
+                            Logger.Warn("SoulShard {0} rank {1}: no suitable affix found for family {2}.", target.ItemDefinition.Name, newRank, fam);
+                    }
+                }
+                finally { AffixGenerator.OwnerClass = prevOwner; }
+
+                SaveAndRefreshToClient(player, target);
+                player.Attributes[GameAttributes.Soul_shards_unlocked] = true;
+                player.Attributes.BroadcastChangedIfRevealed();
+
+                if (Attributes[GameAttributes.ItemStackQuantityLo] <= 1)
+                    player.Inventory.DestroyInventoryItem(this);
+                else
+                {
+                    UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]);
+                    Attributes.SendChangedMessage(player.InGameClient);
+                }
+                return;
+            }
+
+            if (SNO == ActorSno._p74_consumable_sanctify_legendary_item)
+            {
+                if (target == null || target.Attributes[GameAttributes.Item_Quality_Level] < 9)
+                    return;
+
+                // Upgrade to Primal quality and roll 1 of the 3 real PC 2.8.0 Sanctified_<Class>_01..03 affixes (fam0=1395731226).
+                AffixGenerator.UpgradeToPrimal(target);
+                AffixGenerator.ApplySanctifiedPower(target, player.Toon.Class);
+                target.Attributes[GameAttributes.Item_was_sanctified] = true;
+                SaveAndRefreshToClient(player, target);
+                player.Attributes[GameAttributes.Sanctified_items_unlocked] = true;
+                player.Attributes.BroadcastChangedIfRevealed();
+
+                if (Attributes[GameAttributes.ItemStackQuantityLo] <= 1)
+                    player.Inventory.DestroyInventoryItem(this);
+                else
+                {
+                    UpdateStackCount(--Attributes[GameAttributes.ItemStackQuantityLo]);
+                    Attributes.SendChangedMessage(player.InGameClient);
+                }
                 return;
             }
 

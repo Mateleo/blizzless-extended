@@ -848,6 +848,20 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Inventory.GetItemBonus(GameAttributes.Damage_Weapon_Percent_Bonus);
         Attributes[GameAttributes.Damage_Percent_Bonus_Vs_Elites] =
             Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Vs_Elites);
+        Attributes[GameAttributes.Damage_Percent_Bonus_Barbarian] =
+            Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Barbarian);
+        Attributes[GameAttributes.Damage_Percent_Bonus_Crusader] =
+            Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Crusader);
+        Attributes[GameAttributes.Damage_Percent_Bonus_Demonhunter] =
+            Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Demonhunter);
+        Attributes[GameAttributes.Damage_Percent_Bonus_Monk] =
+            Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Monk);
+        Attributes[GameAttributes.Damage_Percent_Bonus_Necromancer] =
+            Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Necromancer);
+        Attributes[GameAttributes.Damage_Percent_Bonus_Witchdoctor] =
+            Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Witchdoctor);
+        Attributes[GameAttributes.Damage_Percent_Bonus_Wizard] =
+            Inventory.GetItemBonus(GameAttributes.Damage_Percent_Bonus_Wizard);
         Attributes[GameAttributes.Power_Cooldown_Reduction_Percent] = 0.5f;
         Attributes[GameAttributes.Power_Cooldown_Reduction_Percent_All] =
             Inventory.GetItemBonus(GameAttributes.Power_Cooldown_Reduction_Percent_All);
@@ -1091,7 +1105,30 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Allow_2H_And_Shield] = false;
         Attributes[GameAttributes.Cannot_Dodge] = false;
 
-        foreach (var passiveId in SkillSet.PassiveSkills)
+        var previousItemPassives = new HashSet<int>(SkillSet.ItemPassiveSkills);
+        SkillSet.ItemPassiveSkills.Clear();
+        if (Inventory != null && Inventory.Loaded)
+        {
+            foreach (var item in Inventory.GetEquippedItems())
+            {
+                if (item.Attributes[GameAttributes.Durability_Max] > 0 && item.Attributes[GameAttributes.Durability_Cur] <= 0)
+                    continue;
+                foreach (var spec in item.AffixList.Where(a => a.Definition != null).SelectMany(a => a.Definition.AttributeSpecifier))
+                {
+                    if (spec.AttributeId != GameAttributes.Item_Power_Passive.Id) continue;
+                    if (item.Attributes[GameAttributes.Item_Power_Passive, spec.SNOParam] > 0f &&
+                        EtherealPassiveWrappers.TryResolve(spec.SNOParam, out var resolvedPassive))
+                        SkillSet.ItemPassiveSkills.Add(resolvedPassive);
+                }
+            }
+        }
+        foreach (var removed in previousItemPassives)
+        {
+            if (!SkillSet.ItemPassiveSkills.Contains(removed) && !SkillSet.PassiveSkills.Contains(removed))
+                World?.BuffManager.RemoveBuffs(this, removed);
+        }
+
+        foreach (var passiveId in SkillSet.PassiveSkills.Concat(SkillSet.ItemPassiveSkills).Where(p => p > 0).Distinct())
             switch (Toon.Class)
             {
                 case ToonClass.Barbarian:

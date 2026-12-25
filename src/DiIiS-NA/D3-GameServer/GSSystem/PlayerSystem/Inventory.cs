@@ -2686,6 +2686,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				foreach (var gem in equip.Gems)
 				{
+					if (gem.ItemDefinition.Name.StartsWith("p72_soulshard_", StringComparison.OrdinalIgnoreCase))
+					{
+						ApplySoulShardBonuses(gem);
+						countofGems++;
+						if (_owner.InGameClient.Game.IsSeasoned && countofGems >= 5)
+							_owner.GrantCriteria(74987254401623);
+						continue;
+					}
+
 					var effect = ItemGenerator.GetGemEffectDefinition(gem.GBHandle.GBID, equip.EquipGemType);
 					if (effect == null) continue;
 					foreach (var attr in effect.Attribute)
@@ -2696,11 +2705,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							{
 								if (equip.EquipGemType == 3851110 && !gem.ItemDefinition.Name.StartsWith("Unique_Gem_", StringComparison.OrdinalIgnoreCase))
 									result *= 1f + equip.Attributes[GameAttributes.Gem_Attributes_Multiplier];
-								var attrib = GameAttributes.Attributes[attr.AttributeId] as GameAttributeF;
-								if (attr.SNOParam != -1)
-									_owner.Attributes[attrib, attr.SNOParam] += result;
-								else
-									_owner.Attributes[attrib] += result;
+								if (GameAttributes.Attributes[attr.AttributeId] is GameAttributeF attribF)
+								{
+									if (attr.SNOParam != -1)
+										_owner.Attributes[attribF, attr.SNOParam] += result;
+									else
+										_owner.Attributes[attribF] += result;
+								}
+								else if (GameAttributes.Attributes[attr.AttributeId] is GameAttributeI attribI)
+								{
+									if (attr.SNOParam != -1)
+										_owner.Attributes[attribI, attr.SNOParam] += (int)result;
+									else
+										_owner.Attributes[attribI] += (int)result;
+								}
 							}
 					}
 					_owner.Attributes.BroadcastChangedIfRevealed();
@@ -2709,6 +2727,41 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						_owner.GrantCriteria(74987254401623);
 				}
 			}
+		}
+
+		private void ApplySoulShardBonuses(Item shard)
+		{
+			var applied = new HashSet<(int AttrId, int Param)>();
+			var specs = shard.ItemDefinition.Attribute
+				.Concat(shard.AffixList.Where(a => a.Definition != null).SelectMany(a => a.Definition.AttributeSpecifier));
+			foreach (var spec in specs)
+			{
+				if (spec.AttributeId <= 0 || spec.AttributeId == 369) continue;
+				if (!applied.Add((spec.AttributeId, spec.SNOParam))) continue;
+
+				if (GameAttributes.Attributes[spec.AttributeId] is GameAttributeF attrF)
+				{
+					float val = spec.SNOParam != -1 ? shard.Attributes[attrF, spec.SNOParam] : shard.Attributes[attrF];
+					if (val == 0f) continue;
+					if (spec.SNOParam != -1)
+						_owner.Attributes[attrF, spec.SNOParam] += val;
+					else
+						_owner.Attributes[attrF] += val;
+
+					if (spec.AttributeId == 239)
+						_owner.Attributes[GameAttributes.Damage_Weapon_Min, 0] += val;
+				}
+				else if (GameAttributes.Attributes[spec.AttributeId] is GameAttributeI attrI)
+				{
+					int val = spec.SNOParam != -1 ? shard.Attributes[attrI, spec.SNOParam] : shard.Attributes[attrI];
+					if (val == 0) continue;
+					if (spec.SNOParam != -1)
+						_owner.Attributes[attrI, spec.SNOParam] += val;
+					else
+						_owner.Attributes[attrI] += val;
+				}
+			}
+			_owner.Attributes.BroadcastChangedIfRevealed();
 		}
 
 		public void SetItemSetBonuses()

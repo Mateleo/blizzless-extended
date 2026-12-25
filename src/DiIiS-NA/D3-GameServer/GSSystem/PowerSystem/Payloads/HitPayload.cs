@@ -223,6 +223,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			ScaleDamage(1f - attackPayload.Context.User.Attributes[GameAttributes.Damage_Done_Reduction_Percent], "Damage done reduction", kind: "Mitigation");
 			ScaleDamage(1f + Context.User.Attributes[GameAttributes.Power_Damage_Percent_Bonus, attackPayload.Context.PowerSNO], "Skill damage bonus", MeterProtocol.Additive);
 			var damageOwner = (Context.User as Minion)?.Master ?? Context.User;
+			if (damageOwner is Player dmgPlayer)
+			{
+				var classDmgBonus = dmgPlayer.Toon?.Class switch
+				{
+					ToonClass.Barbarian => dmgPlayer.Attributes[GameAttributes.Damage_Percent_Bonus_Barbarian],
+					ToonClass.Crusader => dmgPlayer.Attributes[GameAttributes.Damage_Percent_Bonus_Crusader],
+					ToonClass.DemonHunter => dmgPlayer.Attributes[GameAttributes.Damage_Percent_Bonus_Demonhunter],
+					ToonClass.Monk => dmgPlayer.Attributes[GameAttributes.Damage_Percent_Bonus_Monk],
+					ToonClass.Necromancer => dmgPlayer.Attributes[GameAttributes.Damage_Percent_Bonus_Necromancer],
+					ToonClass.WitchDoctor => dmgPlayer.Attributes[GameAttributes.Damage_Percent_Bonus_Witchdoctor],
+					ToonClass.Wizard => dmgPlayer.Attributes[GameAttributes.Damage_Percent_Bonus_Wizard],
+					_ => 0f,
+				};
+				if (classDmgBonus != 0f)
+					ScaleDamage(1f + classDmgBonus, "Class skill damage bonus", MeterProtocol.Independent);
+			}
 			ScaleDamage(1f + (damageOwner?.World?.BuffManager.GetFirstBuff<MantleOfChannelingBuff>(damageOwner)?.DamageBonus ?? 0f), "Mantle of Channeling", MeterProtocol.Independent, CombatMeter.ItemSource(damageOwner, MantleOfChannelingBuff.ItemPowerSNO, "requires channeling"));
 			ScaleDamage(1f - (Target.World.BuffManager.GetFirstBuff<MantleOfChannelingBuff>(Target)?.DamageReduction ?? 0f), "Mantle incoming reduction", kind: "Mitigation");
 			ScaleDamage(1f - (Target.World.BuffManager.GetFirstBuff<FlameWardBuff>(Target)?.DamageReduction ?? 0f), "Flame Ward", kind: "Mitigation");
