@@ -44,6 +44,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### Act I
 
 - **Crows that fly away are gone.** The crows feeding on the dead militiaman at the Old Ruins took off, then popped back beside the body and twitched there. They now leave for good, and so do the crows and flocks of the other acts and the rocks that fall in the Spire (#367).
+- **The dying guard dies.** The wounded guard on Cathedral Level 1 crawled on forever after his last words. He now collapses as they end, lies there for good and drops some gold (#363).
 
 ### Conversations
 
