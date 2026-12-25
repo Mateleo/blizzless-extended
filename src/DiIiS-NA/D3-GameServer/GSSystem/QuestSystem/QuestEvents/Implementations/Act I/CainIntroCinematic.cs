@@ -21,6 +21,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		const int CainRunning = 80920, LeoricTaunt = 17692;
 		const int CollapseShake = 81546;
 		const int RunTag = 70768;
+		// The ledge's animation cracks and shakes it for a while before the floor gives way.
+		const float StumblesBeforeIt = 0.4f, LedgeBreaks = 1.4f;
 		const float CollapseSeconds = 3.033f, GhostDespawnSeconds = 1.7f;
 
 		static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f);
@@ -29,15 +31,15 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		static readonly Vector3D CameraProxy = new(116.98f, 134.07f, -0.23f);
 		static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
 
-		static readonly Vector3D[] ArchwayPoints =
+		// Each skeleton keeps its own line from the marker it stands at, so that the three never bunch up: through the
+		// archway, across the ledge and to where it stops, in seconds after Cain has reached the ledge.
+		static readonly (Vector3D Place, float At)[][] ChaseLines =
 		{
-			new(118.4f, 114f, 0.9f), new(119.7f, 114f, 0.9f), new(120.9f, 114f, 0.9f)
+			new[] { (new Vector3D(118.6f, 113.4f, 0.9f), 2.5f), (new Vector3D(117.5f, 124.2f, 0.5f), 3.7f), (new Vector3D(115.74f, 133.24f, -0.13f), 4.7f) },
+			new[] { (new Vector3D(116.6f, 115.8f, 0.9f), 2.5f), (new Vector3D(115f, 125.8f, 0.4f), 3.7f), (new Vector3D(113.58f, 140.07f, -0.44f), 5.3f) },
+			new[] { (new Vector3D(119.6f, 110.9f, 0.9f), 2.5f), (new Vector3D(120.5f, 121.5f, 0.9f), 3.7f), (new Vector3D(122.66f, 135.55f, 0.73f), 5.3f) }
 		};
-
-		static readonly Vector3D[] SkeletonsStopAt =
-		{
-			new(113.58f, 140.07f, -0.44f), new(115.74f, 133.24f, -0.13f), new(122.66f, 135.55f, 0.73f)
-		};
+		const float ChaseSpeed = 0.145f;
 
 		readonly World _world;
 		readonly Actor _cainRunning, _cainRescued, _bridge;
@@ -70,30 +72,32 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			_cainRunning?.SetScriptVisibility(true);
 			foreach (var skeleton in _skeletons) skeleton.Brain?.DeActivate();
 
-			// Timed on the tester's retail clip of #248 (streamable yxncty), from the collapse at 16.2 s to the fade at 40.0 s.
+			// Timed on the tester's retail clip of #368 (streamable k4tnfu), whose first line is heard at 0.6 s.
 			scene.Wait(1f)
 				.Then(StartCamera)
 				.Wait(0.5f)
 				.Then(FocusCamera)
 				.Wait(2f)
 				.Then(() => Say(CainRunning))
-				.Wait(1.9f)
+				.Wait(1f)
+				.Then(DropRocks)
 				.WalkTimed(_cainRunning, BridgeEdge, 102, RunTag)
 				.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookup))
-				.Then(() => Chase(scene, 4.9f))
-				.Wait(2.8f)
-				.WalkTimed(_cainRunning, PastTheBridge, 92, RunTag)
-				.WalkTimed(_cainRunning, CainRunTo, 46, RunTag)
-				.Wait(0.4f)
-				.Then(Collapse)
-				.Wait(0.25f)
+				.Then(() => Chase(scene))
+				.Wait(1.8f)
+				.Then(DropRocks)
+				.Wait(1.1f)
+				.WalkTimed(_cainRunning, PastTheBridge, 84, RunTag)
+				.Then(() => Stumble(scene))
+				.WalkTimed(_cainRunning, CainRunTo, 60, RunTag)
+				.Wait(StumblesBeforeIt + LedgeBreaks - 1f)
 				.Then(DropSkeletons)
-				.Wait(1.15f)
+				.Wait(1.35f)
 				.Then(RaiseGhost)
 				.Then(() => Say(LeoricTaunt))
-				.Wait(CollapseSeconds - 1.4f)
+				.Wait(CollapseSeconds - LedgeBreaks - 1.35f)
 				.Then(ShowCollapsedLedge)
-				.Wait(15.1f)
+				.Wait(15.75f)
 				.Then(() => _ghost?.PlayActionAnimation(AnimationSno.skeletonking_ghost_summon_short_01))
 				.Wait(0.5f)
 				.Then(RaiseGuard)
@@ -151,35 +155,46 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			}
 		}
 
-		void Chase(SceneScript parent, float seconds)
+		void Chase(SceneScript parent)
 		{
-			var totalTicks = (int)(seconds * 60f);
-			for (var i = 0; i < _skeletons.Length && i < SkeletonsStopAt.Length; i++)
+			for (var i = 0; i < _skeletons.Length && i < ChaseLines.Length; i++)
 			{
 				var skeleton = _skeletons[i];
 				if (skeleton.Dead) continue;
-				var archway = ArchwayPoints[i];
-				var stop = SkeletonsStopAt[i];
-				var d1 = MovementHelpers.GetDistance(skeleton.Position, archway);
-				var d2 = MovementHelpers.GetDistance(archway, stop);
-				var t1 = System.Math.Max(1, (int)System.Math.Round(totalTicks * d1 / System.Math.Max(0.1f, d1 + d2)));
-				var t2 = System.Math.Max(1, totalTicks - t1);
-				_world.Game.Play(new SceneScript(_world, () => !parent.Finished && !skeleton.Dead && skeleton.World != null)
-					.WalkTimed(skeleton, archway, t1)
-					.WalkTimed(skeleton, stop, t2));
+				var (archway, through) = ChaseLines[i][0];
+				var setsOut = System.Math.Max(0f, through - MovementHelpers.GetDistance(skeleton.Position, archway) / ChaseSpeed / 60f);
+				var chase = new SceneScript(_world, () => !parent.Finished && !skeleton.Dead && skeleton.World != null).Wait(setsOut);
+				var at = setsOut;
+				foreach (var (place, arrives) in ChaseLines[i])
+				{
+					chase.WalkTimed(skeleton, place, (int)((arrives - at) * 60f));
+					at = arrives;
+				}
+				_world.Game.Play(chase);
 			}
 		}
 
-		void Collapse()
+		// The ledge gives way behind Cain: he loses his balance, catches himself and turns round to see it fall.
+		void Stumble(SceneScript parent) => _world.Game.Play(new SceneScript(_world, () => !parent.Finished && _cainRunning.World != null)
+			.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_stumble_forward_01_in))
+			.Wait(StumblesBeforeIt)
+			.Then(BreakLedge)
+			.Wait(0.33f)
+			.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_stumble_forward_01_out))
+			.Wait(1f)
+			.Then(() => _cainRunning.TranslateFacing(KingGhost)));
+
+		void DropRocks()
 		{
-			_bridge?.PlayEffectGroup(CollapseShake);
 			foreach (var rocks in _world.GetActorsBySNO(ActorSno._trdun_cain_intro_falling_rocks_a))
 				rocks.PlayAnimation(5, AnimationSno.trdun_cain_intro_falling_rocks_a_falling);
-			_bridge?.PlayAnimation(5, AnimationSno.trdun_cath_cain_intro_bridge_falling);
 		}
+
+		void BreakLedge() => _bridge?.PlayAnimation(5, AnimationSno.trdun_cath_cain_intro_bridge_falling);
 
 		void DropSkeletons()
 		{
+			_bridge?.PlayEffectGroup(CollapseShake);
 			foreach (var skeleton in _skeletons.Where(skeleton => skeleton.World != null && !skeleton.Dead)) skeleton.Kill();
 		}
 
