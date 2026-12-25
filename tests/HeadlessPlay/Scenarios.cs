@@ -103,6 +103,7 @@ public static class Scenarios
         ["questdots"] = QuestMarkerChecks.Dots,
         ["itherael"] = QuestScriptSpawnChecks.Itherael,
         ["legacyofcain"] = LegacyOfCainChecks.Run,
+        ["waypointunlocks"] = WaypointUnlockChecks.Run,
         ["portaldest"] = PortalDestinationChecks.Run,
         ["townportal"] = TownPortalChecks.Run,
         ["advwaypoints"] = AdventureWaypointChecks.Run,
