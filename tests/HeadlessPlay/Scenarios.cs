@@ -80,6 +80,7 @@ public static class Scenarios
         ["itemcmd"] = ItemCommandChecks.Run,
         ["monsterz"] = MonsterHeightChecks.Run,
         ["follower"] = FollowerChecks.Run,
+        ["questrewards"] = QuestRewardChecks.Run,
         ["gateguards"] = GateGuardChecks.Run,
         ["density"] = DensityChecks.Run,
         ["northgate"] = NorthGateChecks.Run,

@@ -28,7 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		public override void SetQuests()
 		{
 			#region Shadows in the Desert
-			Game.QuestManager.Quests.Add(80322, new Quest { RewardXp = 4400, RewardGold = 490, Completed = false, Saveable = true, NextQuest = 93396, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(80322, new Quest { Completed = false, Saveable = true, NextQuest = 93396, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[80322].Steps.Add(-1, new QuestStep
 			{
@@ -211,7 +211,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Road to Alcarnus
-			Game.QuestManager.Quests.Add(93396, new Quest { RewardXp = 4600, RewardGold = 500, Completed = false, Saveable = true, NextQuest = 74128, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(93396, new Quest { Completed = false, Saveable = true, NextQuest = 74128, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[93396].Steps.Add(-1, new QuestStep
 			{
@@ -331,7 +331,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region City on Blood
-			Game.QuestManager.Quests.Add(74128, new Quest { RewardXp = 6600, RewardGold = 765, Completed = false, Saveable = true, NextQuest = 57331, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(74128, new Quest { Completed = false, Saveable = true, NextQuest = 57331, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[74128].Steps.Add(-1, new QuestStep
 			{
@@ -409,7 +409,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Audience with Emperor
-			Game.QuestManager.Quests.Add(57331, new Quest { RewardXp = 1875, RewardGold = 260, Completed = false, Saveable = true, NextQuest = 78264, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(57331, new Quest { Completed = false, Saveable = true, NextQuest = 78264, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[57331].Steps.Add(-1, new QuestStep
 			{
@@ -583,7 +583,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Unexpected Help (Rescue Adria)
-			Game.QuestManager.Quests.Add(78264, new Quest { RewardXp = 5200, RewardGold = 530, Completed = false, Saveable = true, NextQuest = 78266, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(78264, new Quest { Completed = false, Saveable = true, NextQuest = 78266, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[78264].Steps.Add(-1, new QuestStep
 			{
@@ -687,7 +687,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Horadric traitor
-			Game.QuestManager.Quests.Add(78266, new Quest { RewardXp = 7425, RewardGold = 810, Completed = false, Saveable = true, NextQuest = 57335, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(78266, new Quest { Completed = false, Saveable = true, NextQuest = 57335, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[78266].Steps.Add(-1, new QuestStep
 			{
@@ -801,7 +801,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Blood and Sand
-			Game.QuestManager.Quests.Add(57335, new Quest { RewardXp = 9650, RewardGold = 1090, Completed = false, Saveable = true, NextQuest = 57337, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(57335, new Quest { Completed = false, Saveable = true, NextQuest = 57337, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[57335].Steps.Add(-1, new QuestStep
 			{
@@ -1020,7 +1020,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Black Soulstone
-			Game.QuestManager.Quests.Add(57337, new Quest { RewardXp = 14515, RewardGold = 1675, Completed = false, Saveable = true, NextQuest = 121792, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(57337, new Quest { Completed = false, Saveable = true, NextQuest = 121792, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[57337].Steps.Add(-1, new QuestStep
 			{
@@ -1187,7 +1187,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Rush in Caldeum
-			Game.QuestManager.Quests.Add(121792, new Quest { RewardXp = 0, RewardGold = 0, Completed = false, Saveable = true, NextQuest = 57339, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(121792, new Quest { Completed = false, Saveable = true, NextQuest = 57339, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[121792].Steps.Add(-1, new QuestStep
 			{
@@ -1253,7 +1253,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Lord of Lies
-			Game.QuestManager.Quests.Add(57339, new Quest { RewardXp = 10850, RewardGold = 1160, Completed = false, Saveable = true, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(57339, new Quest { Completed = false, Saveable = true, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[57339].Steps.Add(-1, new QuestStep
 			{

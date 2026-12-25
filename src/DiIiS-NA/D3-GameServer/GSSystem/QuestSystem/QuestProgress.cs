@@ -40,6 +40,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			public bool Completed;
 			public Dictionary<int, QuestStep> Steps = new();
 			public int NextQuest;
+			// Side quests only: a campaign step's reward is in the data (QuestRewards).
 			public int RewardXp;
 			public int RewardGold;
 			public bool Saveable;
@@ -69,9 +70,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		public List<Actor> Arrows { get; } = new();
 		// The same for a place no actor stands for.
 		public List<(World World, Vector3D Position)> ArrowSpots { get; } = new();
-
-		public int CurrentQuestRewardXp = 0;
-		public int CurrentQuestRewardGold = 0;
 
 		public QuestRegistry(Game game)
 		{

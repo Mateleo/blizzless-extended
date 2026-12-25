@@ -65,6 +65,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Leah's arrows leave from her bow, not from between her legs.** The same goes for every other archer and knife thrower whose shots started at ground level: skeleton archers, grave robbers, the Necromancer's revived archers, the Crusader's Avatars of the Order and the Witch Doctor's fetish hunters (#366).
 
+### Quest rewards
+
+- **The Quest Complete box appears wherever the live game shows it**, not only at the end of a quest: after Leah's talk in the Hidden Cellar, the Skeleton King, the Warden, the Butcher and some fifty other moments across the five acts (#366). *The Broken Blade* and *The Doom in Wortham* pay along the way and, as on live, show no box when they end.
+- **Quest XP and gold follow your level and difficulty**, with the live game's amounts, instead of one fixed sum per quest. A quest your hero has already completed pays less, also as on live.
+- **Quests give items again**: 39 campaign steps put a magic item for your class in the box and in your backpack (at your feet if it is full).
+
 ---
 
 # Patch 2.3.0
