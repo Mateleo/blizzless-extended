@@ -24,7 +24,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		public override void SetQuests()
 		{
 			#region Fall of Heavens
-			Game.QuestManager.Quests.Add(112498, new Quest { RewardXp = 7000, RewardGold = 620, Completed = false, Saveable = true, NextQuest = 113910, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(112498, new Quest { Completed = false, Saveable = true, NextQuest = 113910, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[112498].Steps.Add(-1, new QuestStep
 			{
@@ -100,7 +100,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Restoration of Hope
-			Game.QuestManager.Quests.Add(113910, new Quest { RewardXp = 12600, RewardGold = 1260, Completed = false, Saveable = true, NextQuest = 114795, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(113910, new Quest { Completed = false, Saveable = true, NextQuest = 114795, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[113910].Steps.Add(-1, new QuestStep
 			{
@@ -389,7 +389,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region To the Spire
-			Game.QuestManager.Quests.Add(114795, new Quest { RewardXp = 0, RewardGold = 0, Completed = false, Saveable = true, NextQuest = 114901, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(114795, new Quest { Completed = false, Saveable = true, NextQuest = 114901, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[114795].Steps.Add(-1, new QuestStep
 			{
@@ -467,7 +467,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region United Evil
-			Game.QuestManager.Quests.Add(114901, new Quest { RewardXp = 21000, RewardGold = 1600, Completed = false, Saveable = true, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(114901, new Quest { Completed = false, Saveable = true, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[114901].Steps.Add(-1, new QuestStep
 			{

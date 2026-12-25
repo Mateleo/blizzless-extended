@@ -7,6 +7,8 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
@@ -49,6 +51,8 @@ internal static class LegacyOfCainChecks
         ok &= WaypointUsableOnEscort(o);
         ok &= WaypointAndGate(o);
         ok &= CathedralEntrance(o);
+        ok &= HutObjectives(o);
+        ok &= HutWall(o);
         ok &= Cellar(o);
         return ok;
     }
@@ -167,19 +171,86 @@ internal static class LegacyOfCainChecks
         return Marked(s, entrance, "the way into Cathedral Level 1");
     }
 
+    // #366: the checkpoint outside ends "Find Adria's Hut", the hut itself "Search Adria's Hut".
+    static bool HutObjectives(Options o)
+    {
+        using var s = Load(o, 49);
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var hole = town.GetActorsBySNO(ActorSno._g_portal_square_blue_cellar).First();
+        ClearMonsters(s, hole);
+        // Scene trOut_Old_Tristram_E03_S01: its checkpoint and the ground by the hole.
+        var checkpoint = new Vector3D(hole.Position.X + 18.2f, hole.Position.Y + 21.7f, hole.Position.Z);
+        lock (s.Game.UpdateLock) s.Bot0.Player.ArriveAt(town, new Vector3D(checkpoint.X + 3f, checkpoint.Y + 3f, checkpoint.Z));
+        s.WaitUntil(() => s.Game.CurrentStep != 49, TimeSpan.FromSeconds(8));
+        Thread.Sleep(2000);
+        var ok = Scenarios.Expect(s.Game.CurrentStep == 39, $"at the checkpoint the hut is found but not searched (step {s.Game.CurrentStep})");
+        var mark = s.Bot0.Client.MarkInbox();
+        lock (s.Game.UpdateLock) s.Bot0.Player.Teleport(new Vector3D(hole.Position.X + 5f, hole.Position.Y + 5f, hole.Position.Z));
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 41, TimeSpan.FromSeconds(8)), $"inside it is searched (step {s.Game.CurrentStep})");
+        return ok & Scenarios.Expect(s.WaitUntil(() => s.Bot0.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>()
+                .Any(m => m.PlayLineParams.SNOConversation == 167051), TimeSpan.FromSeconds(1)),
+            "and Leah calls out the hidden cellar at once");
+    }
+
+    static void ClearMonsters(Session s, Actor around)
+    {
+        lock (s.Game.UpdateLock)
+            foreach (var monster in around.World.Actors.Values.OfType<Monster>()
+                         .Where(m => m.Visible && MovementHelpers.GetDistance(m.Position, around.Position) < 90f).ToList())
+                monster.Destroy();
+    }
+
+    // #366: a pack behind the hut tore its wall down as soon as a hero came near.
+    static bool HutWall(Options o)
+    {
+        Actor Wall(Session s) => s.Game.GetWorld(WorldSno.trout_town).GetActorsBySNO(ActorSno._trout_adria_door_breakable)
+            .FirstOrDefault(a => a.Visible && !a.Dead);
+        var ok = true;
+        using (var s = Load(o, 39))
+        {
+            var town = s.Game.GetWorld(WorldSno.trout_town);
+            var wall = new Vector3D(Wall(s).Position);
+            ClearMonsters(s, Wall(s));
+            lock (s.Game.UpdateLock)
+            {
+                s.Bot0.Player.ArriveAt(town, new Vector3D(wall.X + 60f, wall.Y + 15f, wall.Z));
+                for (var i = 0; i < 3; i++) town.SpawnMonster(ActorSno._zombieskinny_a, new Vector3D(wall.X - 12f - 3 * i, wall.Y + 2f, wall.Z));
+            }
+            Thread.Sleep(10000);
+            ok &= Scenarios.Expect(Wall(s) != null, "the hut's wall stands with Risen behind it and a hero nearby");
+        }
+        using (var s = Load(o, 47))
+        {
+            var town = s.Game.GetWorld(WorldSno.trout_town);
+            var wall = Wall(s);
+            if (!Scenarios.Expect(wall != null, "it still stands as the hero leaves the cellar")) return false;
+            var at = new Vector3D(wall.Position);
+            ClearMonsters(s, wall);
+            lock (s.Game.UpdateLock) s.Bot0.Player.ArriveAt(town, new Vector3D(at.X + 20f, at.Y - 5f, at.Z));
+            // The hero stands still: retail's Risen come all the same.
+            var broken = s.WaitUntil(() => Wall(s) == null, TimeSpan.FromSeconds(5));
+            int Risen() => town.GetActorsBySNO(ActorSno._zombieskinny_a).Count(a => a.Visible && !a.Dead && MovementHelpers.GetDistance(a.Position, at) < 45f);
+            s.WaitUntil(() => Risen() >= 5, TimeSpan.FromSeconds(3));
+            ok &= Scenarios.Expect(broken && Risen() >= 5, $"then Risen break it down (broken {broken}, {Risen()} Risen)");
+        }
+        return ok;
+    }
+
     static bool Cellar(Options o)
     {
         using var s = Load(o, 51);
         var cellar = s.Game.GetWorld(WorldSno.trout_adriascellar);
         var player = s.Bot0.Player;
-        var ladder = new Vector3D(156.5f, 44.5f, 0f);
+        var ladder = new Vector3D(159.3f, 45f, 0f);
         lock (s.Game.UpdateLock) player.ArriveAt(cellar, new Vector3D(160.77f, 50f, 0f));
         s.Bot0.MoveTo(new Vector3D(160.7f, 50f, 0f));
         Actor Leah() => cellar.GetActorsBySNO(ActorSno._leah_adriacellar).FirstOrDefault(a => a.Visible && !a.Hidden);
         var ok = Scenarios.Expect(s.WaitUntil(() => Leah() is { } l && MovementHelpers.GetDistance(l.Position, ladder) < 1f, TimeSpan.FromSeconds(15)),
             $"Leah steps to the foot of the ladder (at {Leah()?.Position})");
-        ok &= Scenarios.Expect(s.WaitUntil(() => Leah() is { } l && MovementHelpers.GetDistance(l.Position, player.Position) < 5f, TimeSpan.FromSeconds(8)),
-            $"and comes closer to answer (at {Leah()?.Position}, hero at {player.Position})");
+        ok &= Scenarios.Expect(cellar.CheckLocationForFlag(ladder, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk), "on open floor, not behind the ladder");
+        // Retail (four clips): she stays there.
+        Thread.Sleep(9000);
+        ok &= Scenarios.Expect(Leah() is { } still && MovementHelpers.GetDistance(still.Position, ladder) < 1f, $"and stays there (at {Leah()?.Position})");
         return ok;
     }
 }

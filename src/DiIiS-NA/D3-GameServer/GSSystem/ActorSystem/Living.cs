@@ -20,6 +20,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public AISystem.Brain Brain { get; set; }
 
+		protected override bool IsBusy => base.IsBusy || Brain?.CurrentAction != null;
+
 		public Action OnKilled;
 
 		public Living(World world, ActorSno sno, TagMap tags)
