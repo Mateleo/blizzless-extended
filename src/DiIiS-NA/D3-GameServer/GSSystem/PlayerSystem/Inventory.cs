@@ -1548,7 +1548,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				brimstone = ItemGenerator.Cook(_owner, rewardName);
 				if (brimstone != null)
 				{
-					_owner.Toon.GameAccount.CraftItem5++;
+					var (souls, ashes) = LegendarySalvageYields(item.Attributes[GameAttributes.Ancient_Rank]);
+					_owner.Toon.GameAccount.CraftItem5 += souls;
+					if (ashes > 0)
+						_owner.Toon.GameAccount.PrimordialAshes += ashes;
 					haveBrimstone = true;
 				}
 			}
@@ -1717,7 +1720,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				brimstone = ItemGenerator.Cook(_owner, rewardName);
 				if (brimstone != null)
 				{
-					_owner.Toon.GameAccount.CraftItem5++;
+					var (souls, ashes) = LegendarySalvageYields(item.Attributes[GameAttributes.Ancient_Rank]);
+					_owner.Toon.GameAccount.CraftItem5 += souls;
+					if (ashes > 0)
+						_owner.Toon.GameAccount.PrimordialAshes += ashes;
 					haveBrimstone = true;
 				}
 			}
@@ -2359,6 +2365,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
+		public static (int ForgottenSouls, int PrimordialAshes) LegendarySalvageYields(int ancientRank) =>
+			ancientRank >= 2 ? (15, 55) : ancientRank == 1 ? (3, 0) : (1, 0);
+
 		public void UpdateCurrencies()
 		{
 			var moneys = D3.Items.CurrencySavedData.CreateBuilder();
@@ -2375,6 +2384,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				D3.Items.CurrencyData.CreateBuilder().SetId(6).SetCount(hc ? db.HardCraftItem4 : db.CraftItem4).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(7).SetCount(hc ? db.HardCraftItem5 : db.CraftItem5).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(20).SetCount(hc ? db.HardBigPortalKey : db.BigPortalKey).Build(),
+				D3.Items.CurrencyData.CreateBuilder().SetId(21).SetCount(hc ? db.HardPrimordialAshes : db.PrimordialAshes).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(8).SetCount(hc ? db.HardHoradricA1 : db.HoradricA1).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(9).SetCount(hc ? db.HardHoradricA2 : db.HoradricA2).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(10).SetCount(hc ? db.HardHoradricA3 : db.HoradricA3).Build(),

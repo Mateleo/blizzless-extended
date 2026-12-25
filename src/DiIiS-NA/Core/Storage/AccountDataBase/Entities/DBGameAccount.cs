@@ -64,6 +64,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int HardCraftItem5 { get; set; }
 		public virtual int BigPortalKey { get; set; }
 		public virtual int HardBigPortalKey { get; set; }
+		public virtual int PrimordialAshes { get; set; }
+		public virtual int HardPrimordialAshes { get; set; }
 		public virtual int LeorikKey { get; set; }
 		public virtual int HardLeorikKey { get; set; }
 		public virtual int VialofPutridness { get; set; }

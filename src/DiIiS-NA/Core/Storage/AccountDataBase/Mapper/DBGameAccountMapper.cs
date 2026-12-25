@@ -69,6 +69,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.HardCraftItem5);
 			Map(e => e.BigPortalKey);
 			Map(e => e.HardBigPortalKey);
+			Map(e => e.PrimordialAshes).Not.Nullable().Default("0");
+			Map(e => e.HardPrimordialAshes).Not.Nullable().Default("0");
 			Map(e => e.LeorikKey);
 			Map(e => e.HardLeorikKey);
 			Map(e => e.VialofPutridness);
