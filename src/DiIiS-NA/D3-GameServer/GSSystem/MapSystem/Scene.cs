@@ -43,6 +43,17 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public static readonly Dictionary<int, List<Marker>> EventMarkers = new();
 		private const string EventLabel = "p43_", EventWorlds = "p43_ad_";
 
+		// Only the label of the marker set, "<scene> (Set Dungeons)", says that its markers belong to Adventure Mode:
+		// few of them carry the AdventureModeOnly tag themselves (#365).
+		private static readonly string[] AdventureLabels =
+			{ "Set Dungeon", "SetDung_", "Adventure Mode", "AdventureMode", "- Adventure", "Open World", "OpenWorld" };
+
+		private static bool IsAdventureMarkerSet(string name)
+		{
+			var label = name.IndexOf(" (", StringComparison.Ordinal);
+			return label >= 0 && AdventureLabels.Any(l => name.IndexOf(l, label, StringComparison.OrdinalIgnoreCase) >= 0);
+		}
+
 		public SNOHandle SceneSNO { get; private set; }
 
 		public int SceneGroupSNO { get; set; }
@@ -359,11 +370,14 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					var target = sceneMarkers;
 					if (markerSetAssets[markerSet].Name.Contains(EventLabel, StringComparison.OrdinalIgnoreCase))
 						target = eventMarkers ??= new List<Marker>();
+					var adventureOnly = IsAdventureMarkerSet(markerSetAssets[markerSet].Name);
 
 					for (int k = 0; k < markers.Count; k++)
 					{
 						var marker = markers[k];
 						if (!seen.Add(new MarkerDedupKey(marker))) { duplicates++; continue; }
+						if (adventureOnly && !marker.TagMap.ContainsKey(MarkerKeys.AdventureModeOnly))
+							marker.TagMap.Add(MarkerKeys.AdventureModeOnly, new TagMapEntry(0, MarkerKeys.AdventureModeOnly.ID, 1, null));
 						target.Add(marker);
 					}
 				}

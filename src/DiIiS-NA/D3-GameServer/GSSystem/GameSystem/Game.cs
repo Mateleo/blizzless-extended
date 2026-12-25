@@ -1073,6 +1073,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				CurrentQuest = QuestsOrder[0];
 				CurrentStep = -1;
 
+				OpenReachedWaypoints();
+
 				if (CurrentAct is 3000)
 				{
 					QuestManager.Quests[CurrentQuest].Steps[-1].OnAdvance.Invoke();
@@ -1182,6 +1184,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			QuestManager.ReloadQuests();
 			if (act < 3000) QuestManager.SaveQuestProgress(false);
 			OpenedWaypoints = new List<int>() { };
+			OpenReachedWaypoints();
 			foreach (var plr in Players)
 			{
 				plr.Key.SendMessage(new ActTransitionMessage
@@ -1350,16 +1353,36 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						{ Difficulty = (uint)Difficulty });
 		}
 
-		public void UnlockTeleport(int waypointId)
+		public void UnlockTeleport(int waypointId, Player finder = null)
 		{
 			if (OpenedWaypoints.Contains(waypointId)) return;
 			OpenedWaypoints.Add(waypointId);
-			foreach (var waypoint in Worlds.SelectMany(world => world.GetAllWaypoints()).Where(w => w.WaypointId == waypointId))
+			// The second one lights the first too.
+			foreach (var waypoint in Worlds.SelectMany(world => world.GetAllWaypoints()).Where(w => w.IsLit))
+			{
+				var found = waypoint.WaypointId == waypointId;
+				if (!found && OpenedWaypoints.Count != 2) continue;
 				foreach (var player in waypoint.World.Players.Values.Where(waypoint.IsRevealedToPlayer))
-					player.InGameClient.SendMessage(waypoint.Activated(player, player, false));
+					player.InGameClient.SendMessage(waypoint.Activated(player, found && finder != null ? finder : player, found && finder != null));
+			}
 			// The client targets a waypoint only while its saved data holds that one and another to travel to (#332).
 			foreach (var player in Players.Values.Where(p => p.World != null))
 				player.UpdateHeroState();
+		}
+
+		/// <summary>
+		/// Opens the campaign waypoints whose own quest range has started, as retail does without a "found waypoint" line.
+		/// A hero stepping on one opens it earlier (#364).
+		/// </summary>
+		public void OpenReachedWaypoints()
+		{
+			if (PvP || CurrentAct is < 0 or 3000) return;
+			var waypoints = MapWaypoints();
+			for (int id = 0; id < waypoints.Count; id++)
+				if (MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(waypoints[id].SNOQuestRange, out var asset) &&
+				    asset.Data is DiIiS_NA.Core.MPQ.FileFormats.QuestRange range &&
+				    range.Enitys.Any(e => e != null && QuestManager.HasReachedDataStep(e.Start.SNOQuest, e.Start.StepID)))
+					UnlockTeleport(id);
 		}
 
 		public Actor GetHearthPortal()
