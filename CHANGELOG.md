@@ -61,6 +61,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Lines are no longer cut off for heroines.** Brother Malachi's bubble in *A Shattered Crown* vanished as soon as it came up if you play a woman. So did lines in more than 300 other conversations of all acts, wherever women get their own version of a line, and in about 120 for men (#362).
 - **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
 
+### Leah and other archers
+
+- **Leah's arrows leave from her bow, not from between her legs.** The same goes for every other archer and knife thrower whose shots started at ground level: skeleton archers, grave robbers, the Necromancer's revived archers, the Crusader's Avatars of the Order and the Witch Doctor's fetish hunters (#366).
+
 ---
 
 # Patch 2.3.0

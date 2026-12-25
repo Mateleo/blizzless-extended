@@ -1,3 +1,4 @@
+using System.Reflection;
 using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
@@ -8,6 +9,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
@@ -61,6 +63,7 @@ internal static class FollowerChecks
         }
         ok = LeahCarriesHerBow(s) && ok;
         ok = FollowerShootsAtOnce(s) && ok;
+        ok = ShotsLeaveAtWeaponHeight(s) && ok;
         return NoShotsThroughWalls(s) && ok;
     }
 
@@ -117,8 +120,42 @@ internal static class FollowerChecks
         ((Monster)monster).Brain.DeActivate();
 
         var shot = s.WaitUntil(() => world.Actors.Values.OfType<Projectile>().Any(p => p.Context.User == leah), TimeSpan.FromSeconds(8));
-        return Scenarios.Expect(shot, $"Leah, following, looses an arrow at a monster next to the hero " +
+        var ok = Scenarios.Expect(shot, $"Leah, following, looses an arrow at a monster next to the hero " +
             $"(attacks per second {leah.Attributes[GameAttributes.Attacks_Per_Second_Total]})");
+        var arrow = world.Actors.Values.OfType<Projectile>().FirstOrDefault(p => p.Context.User == leah);
+        return Scenarios.Expect(arrow != null && arrow.Position.Z - leah.Position.Z >= 4f,
+            $"it leaves at bow height ({arrow?.Position.Z - leah.Position.Z:0.0} above her feet)") && ok;
+    }
+
+    // #366, #334: every NPC, follower, minion and monster shot, from its power's own script.
+    static bool ShotsLeaveAtWeaponHeight(Session s)
+    {
+        var player = s.Bot0.Player;
+        var low = new List<string>();
+        var count = 0;
+        lock (s.Game.UpdateLock)
+        {
+            var target = player.World.SpawnMonster(ActorSno._zombieskinny_a, player.Position);
+            var user = player.World.SpawnMonster(ActorSno._zombieskinny_a,
+                new Vector3D(player.Position.X + 15f, player.Position.Y, player.Position.Z));
+            var field = typeof(SingleProjectileSkill).GetField("projectile", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            foreach (var type in typeof(SingleProjectileSkill).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(SingleProjectileSkill)) && !t.IsAbstract))
+            {
+                var power = (SingleProjectileSkill)Activator.CreateInstance(type)!;
+                power.PowerSNO = type.GetCustomAttribute<ImplementsPowerSNO>()!.PowerSNO;
+                (power.World, power.User, power.Target, power.TargetPosition) = (player.World, user, target, target.Position);
+                power.Main();
+                if (field.GetValue(power) is not Projectile shot) continue; // a melee blow
+                count++;
+                var height = shot.Position.Z - user.Position.Z;
+                // The quills leave from all over a quill demon's back.
+                if (height < (type == typeof(QuillDemonProjectile) ? 2f : 4f)) low.Add($"{type.Name} {height:0.0}");
+            }
+            target.Destroy();
+            user.Destroy();
+        }
+        return Scenarios.Expect(count > 25 && low.Count == 0,
+            $"all {count} single-shot powers launch from the weapon, not the feet (too low: {string.Join(", ", low)})");
     }
 
     // #307: the path to Adria's hut; the hut wall stands between these two spots, within a follower's reach.
