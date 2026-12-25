@@ -100,8 +100,10 @@ internal static class FollowerChecks
             var follower = player.World.Actors.Values.OfType<Minion>().First(minion => minion.SNO == sno);
             s.WaitUntil(() => player.RevealedObjects.ContainsKey(follower.GlobalID), TimeSpan.FromSeconds(5));
             var id = player.RevealedObjects.GetValueOrDefault(follower.GlobalID);
-            var flags = s.Bot0.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>()
-                .LastOrDefault(m => m.ActorID == id)?.Flags ?? 0;
+            // The server notes the reveal before its message is in the bot's inbox.
+            int? Flags() => s.Bot0.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>().LastOrDefault(m => m.ActorID == id)?.Flags;
+            s.WaitUntil(() => Flags() != null, TimeSpan.FromSeconds(5));
+            var flags = Flags() ?? 0;
             ok &= Scenarios.Expect((flags & 1) != 0, $"{sno}, following, can carry her bow (flags {flags})");
             player.DestroyFollower(sno);
         }
