@@ -26,7 +26,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		static readonly Vector3D SecondWaveTrigger = new(113.85f, 217.74f, 6.54f);
 		const float SecondWaveRange = 35f;
 		const float OutOfTheArrivalRoom = 160f;
-		const int DyingGuardLine = 157896;
 		const int GateLine = 166678;
 		const int OldTristramRoad = 101351;
 		const string CainFight = "cain-fight", CainWaitsForLeah = "cain-waits-for-leah";
@@ -292,7 +291,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			var guard = ActorFactory.Create(level, ActorSno._tristramguard_c_unarmed, new TagMap
 			{
-				{ MarkerKeys.TriggeredConversation, new TagMapEntry(MarkerKeys.TriggeredConversation.ID, DyingGuardLine, 2) },
+				{ MarkerKeys.TriggeredConversation, new TagMapEntry(MarkerKeys.TriggeredConversation.ID, DyingGuard.LastWords, 2) },
 				{ ActorKeys.TriggerOneShot, new TagMapEntry(ActorKeys.TriggerOneShot.ID, 1, 0) }
 			});
 			guard.EnterWorld(spot);

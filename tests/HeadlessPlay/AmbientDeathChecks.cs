@@ -5,14 +5,22 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
+using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 
 namespace HeadlessPlay;
 
-// Ambient actors with one scripted end: crows that fly off for good, masonry that falls and leaves its wreck (#367).
+// Ambient actors with one scripted end: crows that fly off for good, masonry that falls and leaves its wreck (#367), and the
+// dying guard of Cathedral Level 1 (#363).
 internal static class AmbientDeathChecks
 {
+    // Tags of the animation set: the client ignores an animation's own number as an idle.
     private const int DeadPose = 69712;
+    private const int GuardLastWords = 157896;
+    private const int CrawlLoop = 90112, CrawlDead = 69952;
 
     private static readonly ActorSno[] Crows =
     {
@@ -20,7 +28,7 @@ internal static class AmbientDeathChecks
         ActorSno._ravenflock_5birds_a_fliesaway, ActorSno._ravenflock_5birds_b_fliesaway, ActorSno._trout_wilderness_sub80_prespawn_ravens
     };
 
-    public static bool Run(Options o) => ProximityGizmos(o);
+    public static bool Run(Options o) => ProximityGizmos(o) & DyingGuard(o);
 
     static bool ProximityGizmos(Options o)
     {
@@ -80,6 +88,66 @@ internal static class AmbientDeathChecks
 
         var lost = staying.Where(a => a.World == null).Select(a => a.SNO).ToList();
         ok &= Scenarios.Expect(staying.Count > 40 && lost.Count == 0, $"the {staying.Count} with a dead pose stay as wreckage (gone: {string.Join(", ", lost)})");
+        return ok;
+    }
+
+    static bool DyingGuard(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"grd{Guid.NewGuid():N}"), act: 0, quest: 72095, step: 11, level: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var bot = s.Bot0;
+        var player = bot.Player;
+        var level = player.World.Game.GetWorld(WorldSno.a1trdun_level01);
+        // He is put there as the first hero walks in the level.
+        var arrival = level.StartingPoints.First().Position;
+        var entered = bot.Client.MarkInbox();
+        player.ChangeWorld(level, arrival);
+        bot.CompleteLoad();
+        s.WaitUntil(() => bot.InWorld, TimeSpan.FromSeconds(10));
+        bot.MoveTo(new Vector3D(arrival.X + 1f, arrival.Y, arrival.Z));
+        s.WaitUntil(() => level.GetActorBySNO(ActorSno._tristramguard_c_unarmed) != null, TimeSpan.FromSeconds(10));
+        var guard = level.GetActorBySNO(ActorSno._tristramguard_c_unarmed);
+        if (!Scenarios.Expect(guard != null, "a dying guard lies on Cathedral Level 1")) return false;
+
+        var beside = new Vector3D(guard.Position.X + 6f, guard.Position.Y, guard.Position.Z);
+        player.Teleport(beside);
+        s.WaitUntil(() => guard.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(10));
+        foreach (var monster in level.Actors.Values.OfType<Monster>().Where(m => m.Position.DistanceSquared(ref beside) < 150f * 150f).ToList()) monster.Destroy();
+        foreach (var item in level.Actors.Values.OfType<Item>().ToList()) item.Destroy();
+        guard.TryGetDynamicID(player, out var id);
+        var alive = bot.Client.MessagesAfter(entered).OfType<SetIdleAnimationMessage>().LastOrDefault(m => m.ActorID == id)?.AnimationSNO;
+        var ok = Scenarios.Expect(alive == CrawlLoop, $"he crawls (pose {alive})");
+
+        IEnumerable<GameMessage> Seen(GameMessage since) => bot.Client.MessagesAfter(since);
+        int Spoken(GameMessage since) => Seen(since).OfType<PlayConvLineMessage>().Count(m => m.PlayLineParams.SNOConversation == GuardLastWords);
+        PlayAnimationMessage Collapse(GameMessage since) => Seen(since).OfType<PlayAnimationMessage>()
+            .FirstOrDefault(m => m.ActorID == id && m.tAnim[0].AnimationSNO == (int)AnimationSno.omninpc_male_hth_crawl_death_01);
+        int Gold() => level.Actors.Values.OfType<Item>().Count(item => item.Position.DistanceSquared(ref beside) < 30f * 30f);
+
+        var mark = bot.Client.MarkInbox();
+        bot.MoveTo(new Vector3D(beside.X - 1f, beside.Y, beside.Z));
+        ok &= Scenarios.Expect(s.WaitUntil(() => Spoken(mark) > 0, TimeSpan.FromSeconds(5)), "he says his last words");
+        ok &= Scenarios.Expect(Collapse(mark) == null && Gold() == 0, "he lives while he speaks");
+        ok &= Scenarios.Expect(s.WaitUntil(() => Collapse(mark) != null, TimeSpan.FromSeconds(20)), "he collapses once the line is over");
+        ok &= Scenarios.Expect(!player.Conversations.IsOpen(GuardLastWords), "the line is over by then");
+        ok &= Scenarios.Expect(Collapse(mark)?.tAnim[0].Duration is >= 225 and <= 240, $"the collapse has its length ({Collapse(mark)?.tAnim[0].Duration} ticks)");
+        ok &= Scenarios.Expect(Gold() == 0, "nothing drops before he lies still");
+        ok &= Scenarios.Expect(s.WaitUntil(() => Gold() == 1, TimeSpan.FromSeconds(8)), $"his gold drops ({Gold()})");
+
+        player.Teleport(arrival);
+        s.WaitUntil(() => !guard.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(5));
+        mark = bot.Client.MarkInbox();
+        player.Teleport(beside);
+        s.WaitUntil(() => guard.TryGetDynamicID(player, out id), TimeSpan.FromSeconds(5));
+        for (var i = 0; i < 4; i++)
+        {
+            bot.MoveTo(new Vector3D(beside.X - i % 2, beside.Y, beside.Z));
+            Thread.Sleep(500);
+        }
+        var pose = Seen(mark).OfType<SetIdleAnimationMessage>().LastOrDefault(m => m.ActorID == id)?.AnimationSNO;
+        ok &= Scenarios.Expect(pose == CrawlDead, $"a hero who comes back finds him dead (pose {pose})");
+        ok &= Scenarios.Expect(!Seen(mark).OfType<PlayAnimationMessage>().Any(m => m.ActorID == id) && Spoken(mark) == 0 && Gold() <= 1,
+            "he neither crawls, speaks nor drops gold again");
         return ok;
     }
 }
