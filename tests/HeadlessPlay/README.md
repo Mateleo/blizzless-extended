@@ -119,6 +119,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `rumford` | 1 | A game loaded at The Legacy of Cain: Captain Rumford stays at his place in town and offers only his two gossip topics (#299) |
 | `townportal` | 1 | Town Portal cast twice in a row: the return portal still leads to the spot it was cast from, in the campaign's shared world and from an adventure zone, and the hero stays there |
 | `legacyofcain` | 1 | The Legacy of Cain: Leah joins where she stands and goes around walls; the New Tristram waypoint is lit and marked, the closed gate and the Cathedral entrance are marked, and Leah answers at the cellar ladder (#307, #275) |
+| `waypointunlocks` | 1 | A new hero's New Tristram waypoint stays dark, even when stepped on, until the Wretched Queen dies; heroes resumed before and after that see the same; and stepping through all five acts opens every campaign waypoint at retail's quest step (#364) |
 | `advwaypoints` | 1 | Every Adventure Mode map waypoint of the five acts (TeleportToWaypoint, 477) lands in its world |
 | `portaldest` | 1 | The Old Ruins portal lands in the Stranger's room of ten generated Cathedrals; the Blood Marsh catacomb entrances each have a portal back that lands in the marsh |
 | `itherael` | 1 | Restoration of Hope: Itherael appears in the arena where The Thousand Monster died, in a world generated before his step, and reaching him advances the quest |

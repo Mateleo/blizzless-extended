@@ -220,11 +220,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				PlayerUseFlags = 0
 			});
 			// Stepping on it lights a waypoint; one a quest opened, or one lit earlier in the game, is told here.
-			if (IsOpen) player.InGameClient.SendMessage(Activated(player, player, false));
+			if (IsLit) player.InGameClient.SendMessage(Activated(player, player, false));
 			return true;
 		}
 
 		public bool IsOpen => WaypointId >= 0 && (World.Game.CurrentAct == 3000 || World.Game.OpenedWaypoints.Contains(WaypointId));
+
+		// Retail keeps an open waypoint dark while it is the act's only one: there is nowhere to travel to (#364).
+		public bool IsLit => IsOpen && (World.Game.CurrentAct == 3000 || World.Game.OpenedWaypoints.Count > 1);
 
 		public WaypointActivatedMessage Activated(Player viewer, Player activator, bool announce) => new()
 		{
@@ -245,13 +248,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 				Logger.MethodTrace($"Waypoint has been activated: {WaypointId}, levelArea: {SNOLevelArea}");
 
-				World.BroadcastIfRevealed(plr => Activated(plr, player, true), this);
-
-				World.Game.OpenedWaypoints.Add(WaypointId);
-
-				foreach (var game_player in World.Game.Players)
-					game_player.Value.UpdateHeroState();
-
+				World.Game.UnlockTeleport(WaypointId, player);
 			}
 		}
 	}
