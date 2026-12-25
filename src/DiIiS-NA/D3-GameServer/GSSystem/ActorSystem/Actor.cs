@@ -966,9 +966,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 									PlayActionAnimation(AnimationSno.zombie_male_skinny_eating);
 						break;
 					}
-					case WorldSno.a1trdun_level01 when SNO == ActorSno._tristramguard_c_unarmed:
-						PlayActionAnimation(AnimationSno.omninpc_male_hth_crawl_loop_01);
-						break;
 					case WorldSno.trout_tristram_inn when SNO == ActorSno._omninpc_tristram_male_a:
 						PlayActionAnimation(AnimationSno.omninpc_male_hth_injured);
 						break;

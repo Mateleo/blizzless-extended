@@ -1590,7 +1590,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         // The client keeps its own hero locked in an action animation sent without a length (#329).
         if (ArrivalAnimation() is { } arrival)
-            PlayActionAnimation(arrival, ticksToPlay: AnimationTicks(arrival));
+            PlayActionAnimation(arrival, ticksToPlay: DiIiS_NA.Core.MPQ.FileFormats.Anim.TicksOf(arrival));
     }
 
     private AnimationSno? ArrivalAnimation()
