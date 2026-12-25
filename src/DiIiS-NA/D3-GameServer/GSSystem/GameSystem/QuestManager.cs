@@ -256,6 +256,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		{
 			if (Game.CurrentSideQuest == -1) return;
 
+			var (quest, step) = (Game.CurrentSideQuest, Game.CurrentSideStep);
 			Game.QuestTimer = null;
 			SideQuests[Game.CurrentSideQuest].Steps[Game.CurrentSideStep].Completed = true;
 			Game.CurrentSideStep = SideQuests[Game.CurrentSideQuest].Steps[Game.CurrentSideStep].NextStep;
@@ -269,7 +270,13 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				Logger.WarnException(e, "SideAdvance() exception caught:");
 			}
 
-			RevealSideQuestProgress();
+			var next = SideQuests[quest].Steps[step].NextStep;
+			var isOver = SideQuests[quest].Steps[next].NextStep == -1;
+			// A step that is over as it starts has already advanced, and published, what comes after it.
+			var isCurrent = Game.CurrentSideQuest == quest && Game.CurrentSideStep == next;
+			if (isCurrent) RevealSideQuestProgress();
+			foreach (var player in Game.Players.Values) QuestRewards.Grant(player, quest, step, isOver);
+			if (!isCurrent) return;
 
 			if (SideQuests[Game.CurrentSideQuest].Steps[Game.CurrentSideStep].NextStep == -1 &&
 				SideQuests[Game.CurrentSideQuest].Steps[Game.CurrentSideStep] == SideQuests[Game.CurrentSideQuest].Steps.Last().Value)
@@ -279,26 +286,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 				foreach (var player in Game.Players.Values)
 				{
-					int xpReward = (int)(SideQuests[Game.CurrentSideQuest].RewardXp * Game.XpModifier);
-					int goldReward = (int)(SideQuests[Game.CurrentSideQuest].RewardGold * Game.GoldModifier);
-
-					player.InGameClient.SendMessage(new QuestStepCompleteMessage()
-					{
-						QuestStepComplete = QuestStepComplete.CreateBuilder()
-
-							.SetReward(QuestReward.CreateBuilder()
-								.SetGoldGranted(goldReward)
-								.SetXpGranted((ulong)xpReward)
-								.SetSnoQuest(Game.CurrentSideQuest)
-								)
-							.SetIsQuestComplete(true)
-							.Build()
-					}) ;
-					player.UpdateExp(xpReward);
-					player.Inventory.AddGoldAmount(goldReward);
-
-					player.AddAchievementCounter(74987243307173, (uint)goldReward);
-
+					player.RecordEventReward(quest);
 					int chance = Game.IsHardcore ? 6 : 2;
 					if (FastRandom.Instance.Next(100) < chance && Game.MonsterLevel >= 70)
 					{
@@ -1048,14 +1036,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		public void Complete()
 		{
+			var rewardStep = QuestRewards.BountyStep(BountySNOid);
 			foreach (var player in QuestManager.Game.Players.Values)
 			{
-				var xpReward = 1000 * player.Level * (1 + (player.Level / 7)) * QuestManager.Game.XpModifier;
-				if (Type == BountyData.BountyType.KillUnique)
-					xpReward *= 1.8f;
-				if (Type == BountyData.BountyType.ClearDungeon)
-					xpReward *= 5f;
-				var goldReward = 10000 * QuestManager.Game.GoldModifier;
 				player.InGameClient.SendMessage(new QuestUpdateMessage()
 				{
 					snoQuest = BountySNOid,
@@ -1064,20 +1047,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					DisplayButton = true,
 					Failed = false
 				});
-				player.InGameClient.SendMessage(new QuestStepCompleteMessage()
-				{
-					QuestStepComplete = QuestStepComplete.CreateBuilder()
-						.SetIsQuestComplete(true)
-						.SetReward(QuestReward.CreateBuilder()
-							.SetSnoQuest(BountySNOid)
-							.SetXpGranted((ulong)xpReward)
-							.SetGoldGranted((int)goldReward)
-							.Build()
-							).Build()
-				});
+				QuestRewards.Grant(player, BountySNOid, rewardStep, true);
+				player.RecordEventReward(BountySNOid);
 				GameServer.ClientSystem.GameServer.GSBackend.GrantCriteria(player.Toon.GameAccount.PersistentID, 3367569);
-				player.UpdateExp((int)xpReward);
-				player.Inventory.AddGoldAmount((int)goldReward);
 				player.Toon.TotalBounties++;
 				player.UpdateAchievementCounter(412, 1);
 			}

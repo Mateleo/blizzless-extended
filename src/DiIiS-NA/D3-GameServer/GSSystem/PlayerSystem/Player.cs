@@ -4612,13 +4612,31 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         if (!_questHistory.TryGetValue(quest, out var history)) return false;
         if (history.Completed) return true;
-        var steps = InGameClient.Game.QuestManager.Quests[quest].Steps;
+        if (!InGameClient.Game.QuestManager.Quests.TryGetValue(quest, out var campaignQuest)) return false;
+        var steps = campaignQuest.Steps;
         for (var at = -1; at != history.Step && steps.TryGetValue(at, out var played); at = played.NextStep)
         {
             if (at == step) return true;
             if (played.NextStep == -1) break;
         }
         return false;
+    }
+
+    /// <summary>Remembers a completed event or bounty whose data pays less the next time; the campaign saves its own progress.</summary>
+    public void RecordEventReward(int quest)
+    {
+        if (!QuestRewards.PaysLessAgain(quest) || !_questHistory.TryAdd(quest, (true, -1))) return;
+        var dbToon = Toon.DbToon;
+        int campaignResetCount;
+        lock (dbToon) campaignResetCount = dbToon.CampaignResetCount;
+        InGameClient.Game.GameDbSession.Enqueue(session =>
+        {
+            lock (dbToon)
+            {
+                if (dbToon.CampaignResetCount == campaignResetCount)
+                    session.Insert(new DBQuestHistory { DBToon = dbToon, QuestId = quest, QuestStep = -1, isCompleted = true });
+            }
+        });
     }
 
     public List<PlayerQuestRewardHistoryEntry> QuestRewardHistory

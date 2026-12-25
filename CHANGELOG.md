@@ -73,6 +73,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **The Quest Complete box appears wherever the live game shows it**, not only at the end of a quest: after Leah's talk in the Hidden Cellar, the Skeleton King, the Warden, the Butcher and some fifty other moments across the five acts (#366). *The Broken Blade* and *The Doom in Wortham* pay along the way and, as on live, show no box when they end.
 - **Quest XP and gold follow your level and difficulty**, with the live game's amounts, instead of one fixed sum per quest. A quest your hero has already completed pays less, also as on live.
 - **Quests give items again**: 39 campaign steps put a magic item for your class in the box and in your backpack (at your feet if it is full).
+- **Events, bounties and Nephalem Rifts pay the live game's amounts too**, for your level and difficulty, instead of sums of our own. Many events paid next to nothing (*Last Stand of the Ancients* gave 100 XP and 100 gold) and some nothing at all. A bounty now pays less gold and a closed rift far more experience. An event that pays less the second time remembers that your hero has done it (#390).
+- **Cursed chests and *Carrion Farm* finish like on live**: the waves end with a last pack to kill, and the farmer thanks you before you are paid (#390).
+- **No more stray item in Act V.** Four moments, such as reaching the Survivors' Enclave, gave a magic item when you replayed the quest. The live game gives nothing there (#390).
+- **Resetting your campaign also resets what events have paid**, as the game's own warning says: all quest rewards start over (#390).
 
 ### The Legacy of Cain: Adria's hut
 

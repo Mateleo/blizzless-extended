@@ -10,6 +10,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 {
 	class WavedInvasion : QuestEvent
 	{
+		/// <summary>Seconds of waves before the last pack appears.</summary>
+		public const float Duration = 15f;
+
 		public float Radius;
 		public Vector3D Center;
 		public List<ActorSno> Monsters;

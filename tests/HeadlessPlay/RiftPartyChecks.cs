@@ -104,7 +104,7 @@ internal static class RiftPartyChecks
                     var p = s.Bots[i].Player;
                     var gold = p.Inventory.GetGoldAmount() - wallets[i].Item1;
                     var xp = p.Level > wallets[i].Level || p.ExperienceNext < wallets[i].ExperienceNext;
-                    ok &= Scenarios.Expect(gold == 1000 * wallets[i].Level && xp,
+                    ok &= Scenarios.Expect(gold == (int)(17720 * (double)s.Game.GoldModifier) && xp, // tier 6 at level 70
                         $"normal rift: bot{i} got its reward (gold +{gold}, experience {(xp ? "granted" : "missing")})");
                 }
             }
