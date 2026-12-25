@@ -128,6 +128,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				case ActorType.Monster:
 					if (tags.ContainsKey(MarkerKeys.ConversationList))
 						return new InteractiveNPC(world, sno, tags);
+					// Pandemonium's mines and the cave larva: the client's monsters, but traps in all else.
+					if (actorData.TagMap.ContainsKey(ActorKeys.DeathPower) && actorData.TagMap.ContainsKey(ActorKeys.GizmoGroup) &&
+						actorData.TagMap[ActorKeys.GizmoGroup] == GizmoGroup.ProximityTriggered)
+						return new ProximityTriggeredGizmo(world, sno, tags);
 					else
 						if (!MPQStorage.Data.Assets[SNOGroup.Monster].ContainsKey(actorData.MonsterSNO))
 						return null;

@@ -5,11 +5,11 @@ using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
-using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
@@ -53,18 +53,26 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}
 			_collapsed = true;
 
-			if (SNO == ActorSno._caout_oasis_attack_plant)
-			{
-				Task.Delay(1000).ContinueWith(delegate
-				{
-					World?.PowerManager.RunPower(this, 102874);
-				});
-			}
-
-			Collapse();
+			World.PowerManager.RunPower(this, DeathPower);
+			// It hums for a moment first; its power sets it off.
+			if (DeathPower != OrdnanceMine.Sno) Collapse();
 		}
 
-		private void Collapse()
+		private int DeathPower => ActorData.TagMap.ContainsKey(ActorKeys.DeathPower) ? ActorData.TagMap[ActorKeys.DeathPower].Id : -1;
+
+		// Rocks without a collapse of their own fall in their idle.
+		public int StrikeTicks
+		{
+			get
+			{
+				var animation = CollapseAnimation;
+				if (animation == AnimationSno._NONE && AnimationSet != null && HasAnimation(AnimationSetKeys.IdleDefault.ID))
+					animation = AnimationSet.Animations[AnimationSetKeys.IdleDefault.ID];
+				return animation == AnimationSno._NONE ? 0 : Anim.StrikeTicksOf(animation);
+			}
+		}
+
+		public void Collapse()
 		{
 			var ticks = PlayCollapse();
 
@@ -88,6 +96,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				return;
 			}
 
+			if (DeathPower > 0) ticks = System.Math.Max(ticks, StrikeTicks + 30);
 			World.Game.Play(new SceneScript(World, () => World != null).Wait(ticks / 60f).Then(Destroy));
 		}
 

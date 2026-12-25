@@ -258,6 +258,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 					result = attributes[GameAttributes.Skill, powerSNO];
 					return true;
 
+				case >= 6 and <= 17:
+				case 101:
+					return LoadMonsterLevelStat(numb1, attributes, out result);
+
 				case 22:
 				case 94:
 					return Evaluate(numb2, new TagKeyScript(numb3), attributes, rand, out result);
@@ -280,6 +284,38 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						return false;
 					}
 			}
+		}
+
+		// mDamageMin#Fire, mHealthMin and the like: the row of the game's monster level, at its difficulty.
+		private static bool LoadMonsterLevelStat(int identifier, GameAttributeMap attributes, out float result)
+		{
+			result = 0;
+			if (attributes.Owner?.World is not { Game: { } game } world) return false;
+
+			var (healthLevel, _, levels) = ActorSystem.Monster.ScalingFor(game);
+			if (identifier == 101)
+			{
+				result = levels.MonsterLevel[healthLevel].HPMin * game.MonsterHealthModifier(world);
+				return true;
+			}
+
+			var row = levels.MonsterLevel[game.MonsterLevel];
+			result = game.MonsterDamageModifier(world) * identifier switch
+			{
+				6 => row.Dmg,
+				7 => row.DmgDelta,
+				8 => row.DmgFire,
+				9 => row.DmgDeltaFire,
+				10 => row.DmgLightning,
+				11 => row.DmgDeltaLightning,
+				12 => row.DmgCold,
+				13 => row.DmgDeltaCold,
+				14 => row.DmgPoison,
+				15 => row.DmgDeltaPoison,
+				16 => row.DmgArcane,
+				_ => row.DmgDeltaArcane,
+			};
+			return true;
 		}
 
 		private static readonly SortedSet<int> _powerKeyedAttributes = new SortedSet<int>()

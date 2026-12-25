@@ -149,7 +149,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 					}
 				}
 			}
-			else
+			else if (targetPosition != null)
 			{
 				user.TranslateFacing(targetPosition, true);
 			}

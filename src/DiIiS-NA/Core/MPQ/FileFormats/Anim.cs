@@ -40,6 +40,17 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             var permutation = ((Anim)MPQStorage.Data.Assets[SNOGroup.Anim][(int)animation].Data).Permutations[0];
             return (int)Math.Ceiling((permutation.KeyframePosCount - 1) / permutation.FrameRate);
         }
+
+        // When it strikes: its contact frame, else the moment the model breaks into loose pieces or blows up.
+        public static int StrikeTicksOf(AnimationSno animation)
+        {
+            var permutation = ((Anim)MPQStorage.Data.Assets[SNOGroup.Anim][(int)animation].Data).Permutations[0];
+            var frame = permutation.ContactKeyframe0 > 0f
+                ? permutation.ContactKeyframe0
+                : (permutation.KeyedAttachments?.Find(k => k.Event.eType == TriggerEvent.TriggeredEventType.ENABLE_RAGDOLL) ??
+                   permutation.KeyedAttachments?.Find(k => k.Event.SNOHandle.Group == SNOGroup.Explosion))?.KeyframeIndex ?? 0f;
+            return (int)Math.Ceiling(frame / permutation.FrameRate);
+        }
     }
 
     public class AnimPermutation : ISerializableData

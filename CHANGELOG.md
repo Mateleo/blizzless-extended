@@ -53,6 +53,9 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **The prison event of the Battlefields of Eternity** no longer has its demon spawners twice in Adventure Mode (#365).
 - **Traps, falling rocks and crumbling walls go off when they should**, in all acts and in Adventure Mode. Each now has its own distance, as on live: crows take off before you reach them, and big statues no longer fall while you are still far away. The rockfalls of Stinging Winds come again after five minutes instead of once a game.
 - **What has collapsed stays collapsed**, in all acts. Statues, walls, bannisters and log traps stood up whole again seconds after they fell, and when you left and came back.
+- **Traps hurt**, in all acts and in Adventure Mode. They went off and did nothing; now the punji gates of Tristram, falling logs, the oasis plants of Act II, the demon mines of Act III and the falling rocks and mines of Pandemonium all strike when you see them strike, monsters as well as heroes. Lure a pack into a log trap: it takes a large part of their health, and what it kills drops loot. Demon mines throw you back, molten rocks leave a burning pool, some rocks break into rocklings, and the corpse piles of Act I and the scavenger holes bring out their monsters (#388).
+- **Pandemonium's ordnance mines go off** as you come near. They used to just stand there (#388).
+- **The Cathedral's chandeliers and crumbling walls** crush and stun the monsters under them, as they should when you bring them down (#388).
 - **Taking Belial's soul** at the end of Act II no longer raises a server error halfway through the click.
 
 ### Act I
