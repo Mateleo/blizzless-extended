@@ -63,7 +63,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			[14] = Inventory.CraftingCurrencies["DemonOrgan_Ghom_x1"],
 			[15] = Inventory.CraftingCurrencies["DemonOrgan_SiegeBreaker_x1"],
 			[16] = Inventory.CraftingCurrencies["DemonOrgan_SkeletonKing_x1"],
-			[Keystones] = (a => a.BigPortalKey, (a, v) => a.BigPortalKey = v)
+			[Keystones] = (a => a.BigPortalKey, (a, v) => a.BigPortalKey = v),
+			[PrimordialAshes] = (a => a.PrimordialAshes, (a, v) => a.PrimordialAshes = v)
 		};
 
 		private sealed record Offering((int Currency, int Count)[] Currencies, Func<Player, Item, bool>[] Items);
@@ -292,14 +293,32 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			player.Inventory.PickUp(second);
 		}
 
+		// Exact types: portals, stations, the stash and the waypoint all derive from these.
+		public static bool IsClearableProp(Actor actor) =>
+			actor.GetType() == typeof(ServerProp) || actor.GetType() == typeof(StaticItem) ||
+			actor.GetType() == typeof(ActorSystem.Environment);
+
 		public static void Place(MapSystem.World hub)
 		{
 			var scene = hub.Scenes.Values.FirstOrDefault(s => s.SceneSNO.Name.Equals("trOut_Tristram_E09_S15", StringComparison.OrdinalIgnoreCase));
 			if (scene == null || hub.GetActorBySNO(ActorSno._p75_darkalchemy_gizmo_altar) != null) return;
+			var position = scene.Position + new Vector3D(103.333f, 184.356f, 23.7259f);
+			foreach (var existing in hub.Actors.Values.ToList())
+			{
+				if (!IsClearableProp(existing) || existing.Hidden) continue;
+				if (Vector3D.Distance(existing.Position, position) < 18f)
+				{
+					Logger.Info("Altar of Rites: hiding nearby actor {0} ({1}).", existing.SNO, existing.GetType().Name);
+					existing.Hidden = true;
+					existing.SetVisible(false);
+					foreach (var plr in hub.Players.Values)
+						existing.Unreveal(plr);
+				}
+			}
 			var altar = ActorFactory.Create(hub, ActorSno._p75_darkalchemy_gizmo_altar, new Core.Types.TagMap.TagMap());
 			altar.Scale = 1.0145f;
 			altar.SetFacingRotation(2f * MathF.Atan2(-0.593647f, 0.8047256f));
-			altar.EnterWorld(scene.Position + new Vector3D(103.333f, 184.356f, 23.7259f));
+			altar.EnterWorld(position);
 		}
 	}
 }

@@ -594,6 +594,24 @@ public class GameAccount : PersistentRPCObject
         }
     }
 
+    public int PrimordialAshes
+    {
+        get => CurrentToon.IsHardcore ? GetField(x => x.HardPrimordialAshes) : GetField(x => x.PrimordialAshes);
+        set
+        {
+            lock (DbLock)
+            {
+                SetField(update =>
+                {
+                    if (CurrentToon.IsHardcore)
+                        update.HardPrimordialAshes = value;
+                    else
+                        update.PrimordialAshes = value;
+                });
+            }
+        }
+    }
+
     public int LeorikKey
     {
         get => CurrentToon.IsHardcore ? GetField(x=>x.HardLeorikKey) : GetField(x=>x.LeorikKey);
