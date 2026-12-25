@@ -1262,7 +1262,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			return -1;
 		}
 
-		private bool IsInTriggerVolume(Player player)
+		protected virtual float UntaggedTriggerRadius => _isTriggerGizmo ? (Scale > 0f ? Scale : 10f) : 15f;
+
+		protected bool IsInTriggerVolume(Player player)
 		{
 			float dx = player.Position.X - _position.X;
 			float dy = player.Position.Y - _position.Y;
@@ -1284,7 +1286,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return MathF.Abs(lx) <= hx && MathF.Abs(ly) <= hy && MathF.Abs(dz) <= hz;
 			}
 
-			float r = _triggerDistance > 0f ? _triggerDistance : (_isTriggerGizmo ? (Scale > 0f ? Scale : 10f) : 15f);
+			float r = _triggerDistance > 0f ? _triggerDistance : UntaggedTriggerRadius;
 			return dx * dx + dy * dy <= r * r && MathF.Abs(dz) <= MathF.Max(r, 15f);
 		}
 
@@ -1379,7 +1381,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			{
 				var actorTags = ActorData.TagMap;
 				_isTriggerGizmo = actorTags.ContainsKey(ActorKeys.GizmoGroup) && actorTags[ActorKeys.GizmoGroup] == GizmoGroup.Trigger;
-				_isBoxTrigger = actorTags.ContainsKey(ActorKeys.TriggerShape) && actorTags[ActorKeys.TriggerShape] == 1;
 				_isOneShotTrigger = new[] { actorTags, Tags }.Any(tags => tags.ContainsKey(ActorKeys.TriggerOneShot) && tags[ActorKeys.TriggerOneShot] == 1);
 				if (!_isOneShotTrigger && _snoTriggeredConversation > 0 &&
 				    MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(_snoTriggeredConversation, out var convAsset) &&
@@ -1389,15 +1390,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				int cooldownSec = actorTags.ContainsKey(ActorKeys.TriggerCooldown) && actorTags[ActorKeys.TriggerCooldown] > 0
 					? actorTags[ActorKeys.TriggerCooldown] : 15;
 				_triggerCooldownTicks = cooldownSec * 60;
-				_triggerDistance = Tags.ContainsKey(MarkerKeys.TriggerDistance) && Tags[MarkerKeys.TriggerDistance] > 0
-					? Tags[MarkerKeys.TriggerDistance] : -1f;
-				_triggerBoxX = Tags.ContainsKey(MarkerKeys.TriggerBoxX) && Tags[MarkerKeys.TriggerBoxX] > 0
-					? Tags[MarkerKeys.TriggerBoxX] : -1f;
-				_triggerBoxY = Tags.ContainsKey(MarkerKeys.TriggerBoxY) && Tags[MarkerKeys.TriggerBoxY] > 0
-					? Tags[MarkerKeys.TriggerBoxY] : -1f;
-				_triggerBoxZ = Tags.ContainsKey(MarkerKeys.TriggerBoxZ) && Tags[MarkerKeys.TriggerBoxZ] > 0
-					? Tags[MarkerKeys.TriggerBoxZ] : -1f;
+				ReadTriggerVolume(false);
 			}
+		}
+
+		// A marker's own size goes before the size its actor type has.
+		protected void ReadTriggerVolume(bool useActorSizes)
+		{
+			var actorTags = ActorData.TagMap;
+			_isBoxTrigger = actorTags.ContainsKey(ActorKeys.TriggerShape) && actorTags[ActorKeys.TriggerShape] == 1;
+			_triggerDistance = Size(MarkerKeys.TriggerDistance, ActorKeys.TriggerDistance);
+			_triggerBoxX = Size(MarkerKeys.TriggerBoxX, ActorKeys.TriggerBoxX);
+			_triggerBoxY = Size(MarkerKeys.TriggerBoxY, ActorKeys.TriggerBoxY);
+			_triggerBoxZ = Size(MarkerKeys.TriggerBoxZ, ActorKeys.TriggerBoxZ);
+
+			float Size(TagKeyFloat marker, TagKeyFloat actor) =>
+				Tags.ContainsKey(marker) && Tags[marker] > 0 ? Tags[marker]
+				: useActorSizes && actorTags.ContainsKey(actor) && actorTags[actor] > 0 ? actorTags[actor] : -1f;
 		}
 
 		#endregion

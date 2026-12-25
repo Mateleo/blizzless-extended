@@ -15,6 +15,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	class ProximityTriggeredGizmo : Gizmo
 	{
 		private bool _collapsed = false;
+		private int _cooldownTicks;
+		private int _readyAtTick;
 
 		public ProximityTriggeredGizmo(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
@@ -23,11 +25,31 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		}
 
+		protected override float UntaggedTriggerRadius => ActorData.Sphere.Radius * Scale;
+
+		protected override void ReadTags()
+		{
+			base.ReadTags();
+			if (Tags == null) return;
+			ReadTriggerVolume(true);
+			// Seconds. Every other type of the kind goes off once.
+			var tags = ActorData.TagMap;
+			if (tags.ContainsKey(ActorKeys.TriggerOneShot) && tags[ActorKeys.TriggerOneShot] == 0 && tags.ContainsKey(ActorKeys.TriggerCooldown))
+				_cooldownTicks = tags[ActorKeys.TriggerCooldown] * 60;
+		}
+
 		public override void OnPlayerApproaching(Player player)
 		{
 			if (_collapsed || World == null) return;
-			var range = ActorData.Sphere.Radius * Scale;
-			if (player.Position.DistanceSquared(ref _position) >= range * range) return;
+			if (!IsRevealedToPlayer(player) || !IsInTriggerVolume(player)) return;
+
+			if (_cooldownTicks > 0)
+			{
+				if (World.Game.TickCounter < _readyAtTick) return;
+				_readyAtTick = World.Game.TickCounter + _cooldownTicks;
+				PlayCollapse();
+				return;
+			}
 			_collapsed = true;
 
 			if (SNO == ActorSno._caout_oasis_attack_plant)
@@ -43,14 +65,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		private void Collapse()
 		{
-			var animation = CollapseAnimation;
-			var ticks = animation == AnimationSno._NONE ? 0
-				: Anim.TicksOf(animation);
+			var ticks = PlayCollapse();
 			// Crows that fly off have no dead pose: the client would put them back on the ground, pecking (#367).
 			// Fallen masonry has one and lies there.
 			var leavesWreck = AnimationSet == null || HasAnimation(AnimationSetKeys.DeadDefault.ID);
 
-			if (ticks > 0) PlayAnimation(11, animation, ticksToPlay: ticks);
 			if (AnimationSet != null && leavesWreck)
 				World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
 				{
@@ -72,6 +91,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			}
 
 			World.Game.Play(new SceneScript(World, () => World != null).Wait(ticks / 60f).Then(Destroy));
+		}
+
+		private int PlayCollapse()
+		{
+			var animation = CollapseAnimation;
+			var ticks = animation == AnimationSno._NONE ? 0 : Anim.TicksOf(animation);
+			if (ticks > 0) PlayAnimation(11, animation, ticksToPlay: ticks);
+			return ticks;
 		}
 
 		private AnimationSno CollapseAnimation
