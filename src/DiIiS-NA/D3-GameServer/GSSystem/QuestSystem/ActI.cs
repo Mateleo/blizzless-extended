@@ -94,7 +94,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
                     world.LockNpcs(GateFight, ActorSno._captainrumfoord);
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, GuardsReturnToTheGate);
-                    UnlockTeleport(0);
                     if (world.GetActorsBySNO(ActorSno._trout_newtristram_gate_town).FirstOrDefault(d => d.Visible) != null)
                         Open(world, ActorSno._trout_newtristram_gate_town);
                     ActiveArrow(world, ActorSno._g_portal_rectangle_orange_icondoor, WorldSno.trout_tristram_inn);
@@ -237,7 +236,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 28,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(1);
                     ListenTeleport(101351, new Advance());
                     BringLeahAlong();
                     PointAtTownWaypoint();
@@ -466,7 +464,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     Game.GetWorld(WorldSno.trout_town).UnlockNpcs(CainWaitsForLeah);
-                    UnlockTeleport(2);
                     PlayCutscene(1);
                 }
             });
@@ -611,7 +608,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var world = Game.GetWorld(WorldSno.trout_town);
                     script = new CryptPortals();
                     script.Execute(world);
-                    if (Game.Players.Count == 0) UnlockTeleport(6);
                     if (world.GetActorsBySNO(ActorSno._cemetary_gate_trout_wilderness_no_lock).Where(d => d.Visible).FirstOrDefault() != null)
                         Open(world, ActorSno._cemetary_gate_trout_wilderness_no_lock);
                     ListenInteract(ActorSno._a1dun_crypts_leoric_crown_holder, 1, new Advance());
@@ -625,7 +621,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 61,
                 OnAdvance = () =>
                 {
-                    if (!Game.Players.IsEmpty) UnlockTeleport(6);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_crypt_skeletonkingcrown_02, () =>
                     {
                         var world = Game.GetWorld(WorldSno.trdun_crypt_skeletonkingcrown_02);
@@ -759,7 +754,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         }
                         catch { }
                     });
-                    if (Game.Players.IsEmpty) UnlockTeleport(3);
+                    if (Game.Empty) UnlockTeleport(3);
                     ListenKill(ActorSno._triunecultist_a_templar, 7, new Advance());
                 }
             });
@@ -856,7 +851,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             wall.Destroy();
                         }
                     });
-                    UnlockTeleport(3);
                     if (!Game.Empty)
                         foreach (var plr in Game.Players.Values)
                         {
@@ -893,7 +887,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     {
                         Game.GetWorld(WorldSno.a1trdun_king_level08).GetActorBySNO(ActorSno._trdun_skeletonking_bridge_active, true).Hidden = true;
                     });
-                    UnlockTeleport(4);
                     ListenTeleport(19789, new Advance());
                 }
             });
@@ -1011,7 +1004,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 24,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(5);
                     ListenConversation(117371, new Advance());
                 }
             });
@@ -1101,7 +1093,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 13,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(7);
                     ListenKill(ActorSno._triunecultist_e, 6, new LaunchConversation(131144));
                     ListenConversation(131144, new LaunchConversation(194412));
                     ListenConversation(194412, new LaunchConversation(141778));
@@ -1282,7 +1273,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
-                    UnlockTeleport(8);
                     ListenConversation(81576, new Advance());
                 }
             });
@@ -1326,7 +1316,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
-                    UnlockTeleport(9);
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield_02, true);
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield, true);
                     ListenInteract(ActorSno._keybox_trout_tristramfield_02, 1, new CompleteObjective(0));
@@ -1655,7 +1644,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = -1,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(10);
                 }
             });
             #endregion
@@ -1815,7 +1803,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     ListenInteract(ActorSno._trout_highlands_mystic_wagon, 1, new Advance());
-                    if (Game.Empty) UnlockTeleport(11);
                 }
             });
 
@@ -1827,7 +1814,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_highlands_goatmen_chokepoint_gate, true);
-                    UnlockTeleport(11);
                     ListenInteract(ActorSno._trout_highlands_goatmen_chokepoint_gate, 1, new Advance());
                 }
             });
@@ -1861,7 +1847,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 43,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(12);
                     ListenInteract(ActorSno._a1dun_leor_manor_deathofcain_door, 1, new Advance());
                 }
             });
@@ -1909,7 +1894,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 21,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(13);
                     ListenTeleport(19774, new Advance());
                 }
             });
@@ -1944,7 +1928,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 34,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(14);
                     ListenTeleport(94672, new Advance());
                 }
             });
@@ -2034,7 +2017,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             world.SpawnMonster(ActorSno._butcher, new Vector3D { X = 93.022f, Y = 89.86f, Z = 0.1f });
 
                     });
-                    UnlockTeleport(15);
                     ListenKill(ActorSno._butcher, 1, new Advance());
                 }
             });

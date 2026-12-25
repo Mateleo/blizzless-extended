@@ -213,7 +213,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 67,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(0);
 					var Tyrael = Game.GetWorld(WorldSno.x1_westmarch_hub).ShowOnlyNumNPC(ActorSno._x1_tyrael_hurt, 0) as InteractiveNPC;
 					AddQuestConversation(Tyrael, 252100);
 					ListenConversation(252100, new Advance());
@@ -297,7 +296,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 60,
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt);
-					UnlockTeleport(1);
 					foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_novendor_nonglobalfollower))
 					{
 						Myst.HideFromPlayers();
@@ -458,7 +456,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 53,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(2);
 					Game.AddOnLoadWorldAction(WorldSno.x1_westm_deathorb_kerwinsrow, () =>
 					{
 						if (Game.CurrentQuest == 284683 && Game.CurrentStep == 49)
@@ -600,7 +597,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 14,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(3);
 					ListenKill(ActorSno._x1_urzael_boss, 1, new Advance());
 				})
 			});
@@ -732,7 +728,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 73,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(4);
 					ListenInteract(ActorSno._x1_bog_catacombsportal_beaconloc_first, 1, new Advance());
 					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
 				})
@@ -762,7 +757,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 110,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(5);
 					ListenTeleport(283567, new AdvanceWithNotify());
 				})
 			});
@@ -773,7 +767,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 14,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(6);
 					ListenTeleport(287220, new AdvanceWithNotify());
 				})
 			});
@@ -1000,7 +993,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 45,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(8);
 					ListenInteract(ActorSno._x1_pandext_siegerune, 2, new Advance());
 				})
 			});
@@ -1068,7 +1060,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 25,
 				OnAdvance = new Action(() => {
-                    UnlockTeleport(9);
                     ListenTeleport(295228, new Advance());
 					var RamWorld = Game.GetWorld(WorldSno.x1_pand_batteringram);
                     var backgroundActor = RamWorld.GetActorBySNO(ActorSno._x1_pand_batteringram_background_static);
@@ -1227,7 +1218,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 36,
 				OnAdvance = new Action(() => {
 					RemoveConversations(Game.GetWorld(WorldSno.x1_fortress_level_01).GetActorBySNO(ActorSno._tyrael));
-					UnlockTeleport(10);
 					ListenInteract(ActorSno._x1_fortress_spiritbarbarian, 1, new LaunchConversation(335174));
 					ListenInteract(ActorSno._x1_fortress_spiritcrusadermmaster, 1, new LaunchConversation(336672));
 					ListenInteract(ActorSno._x1_fortress_spiritcrusaderfmaster, 1, new LaunchConversation(336674));
@@ -1287,7 +1277,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 3,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(11);
 					ListenKill(ActorSno._x1_fortress_soul_grinder_a, 1, new Advance());
 					Game.AddOnLoadWorldAction(WorldSno.x1_fortress_level_02, () =>
 					{

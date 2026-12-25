@@ -26,7 +26,7 @@ From the repository root, `tools/check.sh ci` runs the `login` scenario with a t
 ```bash
 dotnet publish src/DiIiS-NA -c Release -o /tmp/publish
 dotnet run --project tests/HeadlessPlay -c Release -- \
-  --publish /tmp/publish --game /path/to/DiabloIII [--fresh] [--bots 2] [--act 0] [--class Barbarian] smoke party rejoin
+  --publish /tmp/publish --game /path/to/DiabloIII [--fresh] [--bots 2] [--act 0] [--class Barbarian] [--female] smoke party rejoin
 ```
 
 Exit code 0 means every scenario passed. The server log goes to `<publish>/logs/headless.log`; `-v` also
@@ -56,6 +56,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
 | `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
 | `act1cain` | 2 (then 1 for resumes) | Rescue Cain story checks (#220): Leah opens the Old Ruins gate, follows into Adria's cellar and fights Daltyn and the Risen before walking to the book; Leoric's Passage collapse, visible Leoric, single Cain, bookshelf exit, Garden Cain walk to the waypoint, and one Leah and one Cain in New Tristram; skipping or leaving the ledge scene ends it cleanly, and quest resumes restore Leah, Daltyn and town NPCs |
+| `barklength` | 2 | A line with its own text for women lasts its full time for a heroine: Malachi's bubble in *A Shattered Crown*, then every timed line of the game data (#362) |
 | `act1conv` | 2 | What the people of New Tristram say (#216): each NPC has its own marker's conversations; they call out once to each hero who comes near; a click plays a line or opens a menu that holds only titled topics, new or heard for that hero; quest and other icons per hero; no campaign conversations in Adventure Mode |
 | `jointemplar` | 1 and 2 | Reign of the Black King (#286): killing Jondar completes step 42 and opens Join the Templar (56) before conversation 104676 plays; the exit bone wall stands until 104676 ends, which advances to 44, breaks the wall, removes the quest follower, unlocks waypoint 3 and the Templar (solo swap / party no-swap), and saves resumed at 72061/56 or 72061/44 complete cleanly |
 | `wortham` | 1 | The Doom in Wortham (#292): step 16 counts only its 3 spawned Dark Berserkers on objective index 1 (0/3 → 3/3) while ignoring ambient `_townattack_berserker` kills; step 63 shows *Talk to the Priest* without auto-starting conversation 120372, the Priest offers 120372 with a quest icon, talking through it advances to step 65 and clears the offer, and saves resumed at 73236/63 or 73236/16 restore the offer and spawns |
@@ -106,6 +107,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `bgsparty` | 0 | Battle.net side: party channel create/list/info, one of two members leaving keeps the party for the other, Game Settings in the party (a chosen campaign quest and Adventure Mode are kept), invite and accept, ask-to-invite reaches the leader, join, party chat, promote, kick, dissolve; JoinGame on a missing game answers 31001; matchmaking stats |
 | `bgsguilds` | 0 | Battle.net side: clan create/search/summaries/details, invite and accept, roster, MOTD, description, news post/edit/delete, ranks, notes, search settings, leader transfer, leave, disband and re-create; community create, privacy, join request, chat enter/leave, kick |
 | `genstall` | 1 | New levels are generated off the game loop: opening a rift on four tilesets and taking its town portal, map waypoints into eight unvisited worlds and the first portal from each into an unvisited level; the game loop never stalls over 100 ms during a trip (worst gap between updates, watched from outside) |
+| `endgameactors` | 1 | No Adventure Mode actor in the campaign (#365): in every world each act's waypoints and portals lead to, nothing stands from a marker set labelled "(Set Dungeons)", "(Adventure Mode)", "(Open World)" and the like, nor a Set Dungeon totem or tome placed by server code; the same for every such marker of the game data, whatever the random layout. Adventure Mode still gets all 28 totems and the tome. `ENDGAME` lines list what is found, per act |
 | `setdungeonmaps` | 0 | Set Dungeons (#185), all 28: the floor plan builds, every monster and elite has a place one can walk to from the entrance, the quests, achievements and season criteria behind it exist, and the totems in Tristram and Caldeum's outskirts can be walked to |
 | `setdungeon` | 1 | A totem turns away a hero without the set and offers the dungeon (468) to one who wears it; Accept (469) opens it. Kills, both objectives, the basic tier, mastery, results (527), achievements, the time limit, a lost set piece, fatal damage, the way out and a second visit |
 | `setdungeonparty` | 3 | The invitation (310) and its answers (313, 312), continue without the one who declined (314) or cancel (315), no answer, a player who leaves during the vote, kills shared and the owner leaving |
@@ -118,6 +120,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `rumford` | 1 | A game loaded at The Legacy of Cain: Captain Rumford stays at his place in town and offers only his two gossip topics (#299) |
 | `townportal` | 1 | Town Portal cast twice in a row: the return portal still leads to the spot it was cast from, in the campaign's shared world and from an adventure zone, and the hero stays there |
 | `legacyofcain` | 1 | The Legacy of Cain: Leah joins where she stands and goes around walls; the New Tristram waypoint is lit and marked, the closed gate and the Cathedral entrance are marked, and Leah answers at the cellar ladder (#307, #275) |
+| `waypointunlocks` | 1 | A new hero's New Tristram waypoint stays dark, even when stepped on, until the Wretched Queen dies; heroes resumed before and after that see the same; and stepping through all five acts opens every campaign waypoint at retail's quest step (#364) |
 | `advwaypoints` | 1 | Every Adventure Mode map waypoint of the five acts (TeleportToWaypoint, 477) lands in its world |
 | `portaldest` | 1 | The Old Ruins portal lands in the Stranger's room of ten generated Cathedrals; the Blood Marsh catacomb entrances each have a portal back that lands in the marsh |
 | `itherael` | 1 | Restoration of Hope: Itherael appears in the arena where The Thousand Monster died, in a world generated before his step, and reaching him advances the quest |

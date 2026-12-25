@@ -43,8 +43,14 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Deckard Cain's rescue plays closer to the live game.** The skeletons chase him well apart from each other. He stumbles over the breaking floor, catches himself and turns to face King Leoric, and the skeletons drop only as the floor gives way. While they besiege him he crouches, turns to each attacker, parries, and strikes back now and then (#368).
 
+### Campaign
+
+- **Waypoints open when they do on live, in all five acts.** New Tristram's stays dark until you kill the Wretched Queen; her death lights the one in the Old Ruins and lets you travel back to town. Until now it was already lit after the fight in the Slaughtered Calf Inn. Later waypoints open at the quest step the live game uses, or earlier if you step on them, and the quest now opens Act V's second Catacombs waypoint, which it never did (#364).
+- **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
+
 ### Conversations
 
+- **Lines are no longer cut off for heroines.** Brother Malachi's bubble in *A Shattered Crown* vanished as soon as it came up if you play a woman. So did lines in more than 300 other conversations of all acts, wherever women get their own version of a line, and in about 120 for men (#362).
 - **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
 
 ---
