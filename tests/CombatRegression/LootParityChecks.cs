@@ -4,7 +4,7 @@ static class LootParityChecks
 {
     public static void Run(Action<string, Action> check)
     {
-        check("AffixGenerator.WorldAncientChance scales across Normal..Torment XVI", () =>
+        check("LootRules.WorldAncientChance scales across Normal..Torment XVI", () =>
         {
             var expected = new[]
             {
@@ -14,13 +14,13 @@ static class LootParityChecks
             };
             foreach (var (diff, want) in expected)
             {
-                var got = AffixGenerator.WorldAncientChance(diff);
+                var got = LootRules.WorldAncientChance(diff);
                 if (Math.Abs(got - want) > 1e-9)
                     throw new Exception($"difficulty {diff}: expected {want}, got {got}");
             }
         });
 
-        check("AffixGenerator.SplitAffixCounts matches RoS primary/secondary caps", () =>
+        check("LootRules.SplitAffixCounts matches RoS primary/secondary caps", () =>
         {
             var expected = new[]
             {
@@ -35,7 +35,7 @@ static class LootParityChecks
             };
             foreach (var (total, p, s, r) in expected)
             {
-                var actual = AffixGenerator.SplitAffixCounts(total);
+                var actual = LootRules.SplitAffixCounts(total);
                 if (actual != (p, s, r))
                     throw new Exception($"total {total}: expected ({p},{s},{r}), got {actual}");
             }

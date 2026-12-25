@@ -13,7 +13,7 @@ using static DiIiS_NA.Core.MPQ.FileFormats.GameBalance;
 
 namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 {
-	public static class AffixGenerator
+	static class AffixGenerator
 	{
 		public static readonly Logger Logger = LogManager.CreateLogger();
 
@@ -32,39 +32,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
 		[ThreadStatic] internal static bool PrimalsUnlocked;
 
-		private const double AncientChance = 0.10;
 		private const double PrimalChance = 0.0025;
-
-		/// <summary>
-		/// World-drop ancient chance by difficulty index (0=Normal..3=Master, 4=Torment I..8=Torment V, 9+=Torment VI-XVI).
-		/// </summary>
-		public static double WorldAncientChance(int difficulty) => difficulty switch
-		{
-			< 4 => 0.0,
-			4 => 0.01,
-			5 => 0.02,
-			6 => 0.03,
-			7 => 0.05,
-			8 => 0.07,
-			_ => AncientChance
-		};
-
-		/// <summary>
-		/// Magic/Rare primary-secondary affix split using RoS caps (max 4 primary, max 2 secondary).
-		/// </summary>
-		public static (int Primary, int Secondary, int Remaining) SplitAffixCounts(int affixesCount)
-		{
-			if (affixesCount <= 0) return (0, 0, 0);
-			int secondary = affixesCount switch
-			{
-				<= 1 => 0,
-				<= 4 => 1,
-				_ => 2
-			};
-			int primary = Math.Min(4, affixesCount - secondary);
-			int remaining = Math.Max(0, affixesCount - primary - secondary);
-			return (primary, secondary, remaining);
-		}
 
 		private static readonly Dictionary<int, AffixTable> AffixesByHash = new();
 
@@ -254,7 +222,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				}
 				else
 				{
-					var chance = AncientChanceOverride ?? AncientChance;
+					var chance = AncientChanceOverride ?? LootRules.AncientChance;
 					item.Attributes[GameAttributes.Ancient_Rank] = RandomHelper.NextDouble() < chance ? 1 : 0;
 				}
 			}
@@ -358,7 +326,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			int remainingCount = affixesCount;
 			if (!isUnique && primaryCount == 0 && secondaryCount == 0 && affixesCount > 0)
 			{
-				(primaryCount, secondaryCount, remainingCount) = SplitAffixCounts(affixesCount);
+				(primaryCount, secondaryCount, remainingCount) = LootRules.SplitAffixCounts(affixesCount);
 			}
 			List<AffixTable> selectedGroups = Roll(pool.Where(a => a.AffixGroup != SecondaryAffixGroup), primaryCount, taken);
 			selectedGroups.AddRange(Roll(pool.Where(a => a.AffixGroup == SecondaryAffixGroup), secondaryCount, taken));
@@ -380,11 +348,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							float result;
 							float minValue;
 							float maxValue;
-							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue))
+							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue, maximize: isPrimal ? true : null))
 							{
 								if (effect.AttributeId == 369) continue;
-								if (isPrimal && effect.AttributeId != 380)
-									result = maxValue;
 								if (effect.AttributeId == 380)
 								{
 									result = Math.Max(result, 1f);

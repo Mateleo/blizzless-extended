@@ -728,7 +728,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					toonClass = ItemGenerator.SmartLootClass(player);
 				var ancientChance = Game.InGreaterRift(this)
 					? Game.GreaterRiftRow.AncientChance
-					: AffixGenerator.WorldAncientChance(Game.Difficulty);
+					: LootRules.WorldAncientChance(Game.Difficulty);
 				var item = ItemGenerator.GenerateRandomEquip(player, level, forceQuality, forceQuality, type: type,
 					ownerClass: toonClass, canBeUnidentified: canBeUnidentified,
 					torment: Game.InGreaterRift(this) ? Game.GreaterRiftRow.AncientChance > 0 : Game.Difficulty >= 4,
