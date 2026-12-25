@@ -187,6 +187,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			ClearQuestMarker();
 			try
 			{
+				Game.OpenReachedWaypoints();
 				Quests[Game.CurrentQuest].Steps[Game.CurrentStep].OnAdvance.Invoke();
 			}
 			catch (Exception e)
@@ -275,6 +276,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				Game.CurrentStep = -1;
 				try
 				{
+					Game.OpenReachedWaypoints();
 					Quests[Game.CurrentQuest].Steps[Game.CurrentStep].OnAdvance.Invoke();
 				}
 				catch (Exception e)
@@ -805,6 +807,13 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			bool WaitsFor(IQuestStep step) => step.StepObjectiveSets.Any(set => set.StepObjectives.Any(objective =>
 				objective.ObjectiveType == QuestStepObjectiveType.HadConversation && objective.SNOName1.Id == snoConversation));
 		}
+
+		/// <summary>As HasReachedStep; a step our script leaves out counts from the first step after it in the game data.</summary>
+		public bool HasReachedDataStep(int questSno, int step) => HasReachedStep(questSno, step) ||
+			step > 0 && Quests.TryGetValue(questSno, out var quest) && !quest.Steps.ContainsKey(step) &&
+			DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.Quest].TryGetValue(questSno, out var asset) &&
+			asset.Data is DiIiS_NA.Core.MPQ.FileFormats.Quest data &&
+			data.QuestSteps.SkipWhile(s => s.ID != step).Skip(1).Any(s => HasReachedStep(questSno, s.ID));
 
 		private bool RangeStarted(int questSno, int step)
 		{
