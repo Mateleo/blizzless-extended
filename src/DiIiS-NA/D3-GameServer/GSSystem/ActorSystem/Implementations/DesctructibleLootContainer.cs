@@ -35,6 +35,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			this.haveDrop = haveDrop;
 		}
 
+		/// <summary>
+		/// A door or barricade monsters break on their way. One with a quest range belongs to the story, whose script
+		/// breaks it: a pack that happened to stand behind Adria's hut tore its wall down early (#366). The town's
+		/// wagon barricade has a range too, but never gives way.
+		/// </summary>
+		public bool IsMonsterTarget => SNO.IsDoorOrBarricade() &&
+			(SNO.IsUndestroyable() || Tags == null || !Tags.ContainsKey(MarkerKeys.QuestRange));
+
 		public void ReceiveDamage(Actor source, float damage )
 		{
 			if (SNO == ActorSno._trout_highlands_goatman_totem_gharbad && World.Game.CurrentSideQuest != 225253) return;

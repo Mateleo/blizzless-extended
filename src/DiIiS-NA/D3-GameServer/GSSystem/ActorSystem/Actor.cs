@@ -610,8 +610,43 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public void ResetIdleAnimation()
 		{
 			if (World == null || !HasScriptedIdle) return;
-			SetIdleAnimation(this is Living && AnimationSet?.TagExists(AnimationTags.Idle) == true ? AnimationSetKeys.Idle : AnimationSetKeys.IdleDefault);
+			_idleTag = UsualIdleTag;
+			_idlePose = AnimationSno._NONE;
+			ShowIdle();
 			_idleTag = NoIdleTag;
+		}
+
+		private int UsualIdleTag => this is Living && AnimationSet?.TagExists(AnimationTags.Idle) == true ? AnimationSetKeys.Idle.ID : AnimationSetKeys.IdleDefault.ID;
+
+		private bool HasTalkIdle => !HasScriptedIdle && AnimationSet?.Animations.ContainsKey(AnimationSetKeys.Talk.ID) == true;
+
+		protected virtual bool IsBusy => IsWalkingScripted;
+
+		/// <summary>
+		/// Moves the actor's hands as it says a line. The 2.8.0 client does nothing with a line's AnimationTag of its own. Retail:
+		/// the animation the line names, else the first take of the talk animation as the actor begins to speak, and the talk
+		/// animation for an idle, whose takes the client picks (#366). One player sees it, as each hears a conversation of
+		/// their own.
+		/// </summary>
+		public void GestureTo(Player player, int lineTag, bool beginsToSpeak)
+		{
+			if (World == null || Dead || !IsRevealedToPlayer(player)) return;
+			if (beginsToSpeak && HasTalkIdle)
+				player.InGameClient.SendMessage(IdleMessage(player, AnimationSetKeys.Talk.ID, AnimationSno._NONE));
+			if (lineTag == -1 && beginsToSpeak && HasTalkIdle) lineTag = AnimationSetKeys.Talk.ID;
+			if (IsBusy || AnimationSet == null || !AnimationSet.Animations.TryGetValue(lineTag, out var gesture) || gesture == AnimationSno._NONE) return;
+			player.InGameClient.SendMessage(new PlayAnimationMessage
+			{
+				ActorID = DynamicID(player),
+				AnimReason = 5,
+				tAnim = new[] { new PlayAnimationMessageSpec { Duration = AnimationTicks(gesture), AnimationSNO = (int)gesture, Speed = 1f } }
+			});
+		}
+
+		public void StopGesturingTo(Player player)
+		{
+			if (World == null || Dead || !HasTalkIdle || !IsRevealedToPlayer(player)) return;
+			player.InGameClient.SendMessage(IdleMessage(player, UsualIdleTag, AnimationSno._NONE));
 		}
 
 		// An idle the actor's anim set does not hold can only be played, and kept.

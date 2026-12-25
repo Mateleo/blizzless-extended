@@ -158,26 +158,11 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Bounties.AddRange(actToKillUniqueBounties[BountyData.ActT.A5].Take(4));
 		}
 
-		private readonly struct Rewards
-		{
-			public int Experience { get; }
-			public int Gold { get; }
-
-			public Rewards(int experience, int gold)
-			{
-				Experience = experience;
-				Gold = gold;
-			}
-
-			public Rewards(float experience, float gold) : this((int) Math.Floor(experience), (int) Math.Floor(gold)) {}
-		}
-
-		private Rewards GetCurrentQuestRewards() =>
-			new Rewards(Quests[Game.CurrentQuest].RewardXp, Quests[Game.CurrentQuest].RewardGold);
 		public void Advance()
 		{
 			int oldQuest = Game.CurrentQuest;
 			int oldStep = Game.CurrentStep;
+			var questCompleted = false;
 			PlaythroughWatch.OnStepComplete(Game, oldQuest, oldStep, Quests[oldQuest].Steps[oldStep].NextStep);
 			Quests[Game.CurrentQuest].Steps[Game.CurrentStep].Completed = true;
 			Game.CurrentStep = Quests[Game.CurrentQuest].Steps[Game.CurrentStep].NextStep;
@@ -207,6 +192,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			}
 			else
 			{
+				questCompleted = true;
 				Quests[Game.CurrentQuest].Completed = true;
 				if (!Game.Empty)
 				{
@@ -222,52 +208,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					Game.BroadcastPlayers((client, player) =>
 					{
 						if (Game.IsCurrentOpenWorld) return;
-
-						var rewards = GetCurrentQuestRewards();
-						player.InGameClient.SendMessage(new QuestStepCompleteMessage()
-						{
-							QuestStepComplete = QuestStepComplete.CreateBuilder()
-
-								.SetReward(QuestReward.CreateBuilder()
-									.SetGoldGranted(rewards.Gold)
-									.SetXpGranted((ulong)rewards.Experience)
-									.SetSnoQuest(Game.CurrentQuest)
-								)
-								.SetIsQuestComplete(true)
-								.Build()
-						});
-						player.InGameClient.SendMessage(
-							new GameServer.MessageSystem.Message.Definitions.Base.
-								FloatingAmountMessage()
-								{
-									Place = new WorldPlace()
-									{
-										Position = player.Position,
-										WorldID = player.World.DynamicID(player),
-									},
-
-									Amount = rewards.Experience,
-									Type = GameServer.MessageSystem.Message.Definitions.Base
-										.FloatingAmountMessage.FloatType.Experience,
-								});
-						player.InGameClient.SendMessage(
-							new GameServer.MessageSystem.Message.Definitions.Base.
-								FloatingAmountMessage()
-								{
-									Place = new WorldPlace()
-									{
-										Position = player.Position,
-										WorldID = player.World.DynamicID(player),
-									},
-
-									Amount = rewards.Gold,
-									Type = GameServer.MessageSystem.Message.Definitions.Base
-										.FloatingAmountMessage.FloatType.Gold,
-								});
-						player.UpdateExp(rewards.Experience);
-						player.Inventory.AddGoldAmount(rewards.Gold);
-						player.AddAchievementCounter(74987243307173, (uint)rewards.Gold);
-						player.CheckQuestCriteria(Game.CurrentQuest);
+						QuestRewards.Grant(player, oldQuest, oldStep, true);
+						player.CheckQuestCriteria(oldQuest);
 					});
 				}
 
@@ -297,6 +239,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			if (!Game.Empty)
 			{
 				RevealQuestProgress();
+				if (!questCompleted && !Game.IsCurrentOpenWorld)
+					Game.BroadcastPlayers((client, player) => QuestRewards.Grant(player, oldQuest, oldStep, false));
 				if ((Game.CurrentActEnum != ActEnum.OpenWorld && GameModsConfig.Instance.Quest.AutoSave) ||
 				    Quests[Game.CurrentQuest].Steps[Game.CurrentStep].Saveable)
 					SaveQuestProgress(false);

@@ -121,6 +121,10 @@ class CampaignAudit(unittest.TestCase):
             pair = [actor(base), actor(alternate, 2, x=3)]
             self.assertIn("duplicate", findings(frame(0, *pair), frame(1000, *pair)))
 
+    def test_stacked_helper_proxies_are_not_duplicates(self):
+        pair = [actor("_generic_proxy"), actor("_generic_proxy", 2)]
+        self.assertEqual("[]", findings(frame(0, *pair), frame(1000, *pair)))
+
     def test_three_skeletons_chase_cain_before_the_guard(self):
         cast = [actor("_skeletonking_ghost"), actor("_cain_intro", 2),
                 actor("_skeleton_cain", 3), actor("_skeleton_cain", 4)]

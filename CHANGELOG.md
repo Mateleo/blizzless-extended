@@ -61,6 +61,23 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Lines are no longer cut off for heroines.** Brother Malachi's bubble in *A Shattered Crown* vanished as soon as it came up if you play a woman. So did lines in more than 300 other conversations of all acts, wherever women get their own version of a line, and in about 120 for men (#362).
 - **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
+- **People move their hands when they talk.** They used to stand like statues through every conversation. Now they nod, point, shrug or plead as each line asks, in all five acts and Adventure Mode, and Leah puts a hand to her hair (#366).
+
+### Leah and other archers
+
+- **Leah's arrows leave from her bow, not from between her legs.** The same goes for every other archer and knife thrower whose shots started at ground level: skeleton archers, grave robbers, the Necromancer's revived archers, the Crusader's Avatars of the Order and the Witch Doctor's fetish hunters (#366).
+
+### Quest rewards
+
+- **The Quest Complete box appears wherever the live game shows it**, not only at the end of a quest: after Leah's talk in the Hidden Cellar, the Skeleton King, the Warden, the Butcher and some fifty other moments across the five acts (#366). *The Broken Blade* and *The Doom in Wortham* pay along the way and, as on live, show no box when they end.
+- **Quest XP and gold follow your level and difficulty**, with the live game's amounts, instead of one fixed sum per quest. A quest your hero has already completed pays less, also as on live.
+- **Quests give items again**: 39 campaign steps put a magic item for your class in the box and in your backpack (at your feet if it is full).
+
+### The Legacy of Cain: Adria's hut
+
+- **"Find Adria's Hut" ends at the checkpoint outside and "Search Adria's Hut" in the hut.** Both used to complete together (#366).
+- **The hut's back wall stands until you climb out of the cellar.** Then the Risen tear it down. Any pack that happened to stand behind it used to break it before you arrived; the same goes for the other doors and barricades that belong to a quest.
+- **Leah calls out the hidden cellar the moment you step into the hut** and runs ahead of you. Down in the cellar she stands beside the ladder, turns to you and stays there.
 
 ---
 
