@@ -42,6 +42,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
 - **Infernal Machine bosses no longer placed in Act III.** Its Siegebreaker and Zoltun Kulle were on the battlefield before Arreat Crater, hidden, in the campaign and in Adventure Mode. They now belong to their own realm only (#365).
 - **The prison event of the Battlefields of Eternity** no longer has its demon spawners twice in Adventure Mode (#365).
+- **Taking Belial's soul** at the end of Act II no longer raises a server error halfway through the click.
 
 ### Act I
 
