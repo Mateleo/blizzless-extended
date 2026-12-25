@@ -32,6 +32,14 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.5.0
+
+### Server settings
+
+- **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
+
+---
+
 # Patch 2.4.0
 
 *December 25, 2026*

@@ -18,6 +18,8 @@ public class RateConfig
         diff = Math.Clamp(diff, 0, 19);
         return !DamageByDifficulty.ContainsKey(diff) ? 1f : DamageByDifficulty[diff];
     }
+    public float GetHealthByDifficulty(int diff) =>
+        HealthByDifficulty.TryGetValue(Math.Clamp(diff, 0, 19), out var multiplier) ? multiplier : 1f;
     public Dictionary<int, float> HealthByDifficulty { get; set; } = new()
     {
         [0] = 1.0f, [1] = 1.0f, [2] = 1.0f, [3] = 1.0f, [4] = 1.0f, [5] = 1.0f,
@@ -125,11 +127,11 @@ public class GameModsConfig
 
     static GameModsConfig()
     {
-        LoadSettings(isInitialLoad: true);
+        LoadSettings(ConfigPath, isInitialLoad: true);
         StartWatcher();
     }
 
-    public static bool ReloadSettings() => LoadSettings(isInitialLoad: false);
+    public static bool ReloadSettings() => LoadSettings(ConfigPath, isInitialLoad: false);
 
     private const string ConfigFileName = "config.mods.json";
     private const int ReloadDebounceMs = 250;
@@ -179,11 +181,10 @@ public class GameModsConfig
         }
     }
 
-    private static bool LoadSettings(bool isInitialLoad)
+    private static bool LoadSettings(string path, bool isInitialLoad)
     {
         lock (InstanceCreationLock)
         {
-            var path = ConfigPath;
             if (!File.Exists(path))
             {
                 if (!isInitialLoad)
@@ -196,10 +197,11 @@ public class GameModsConfig
                 return true;
             }
 
+            // Taken before reading, and kept for a broken file too, so polling reports each edit once.
+            _lastWriteTimeUtc = File.GetLastWriteTimeUtc(path);
             if (TryReadConfig(path, out var config, out var error))
             {
                 _instance = config;
-                _lastWriteTimeUtc = File.GetLastWriteTimeUtc(path);
                 Logger.Success(isInitialLoad
                     ? "Game mods loaded successfully!"
                     : $"Game mods hot-reloaded! (Exp={config.Rate.Experience}, Gold={config.Rate.Gold}, Drop={config.Rate.Drop})");

@@ -32,6 +32,49 @@ static class GameModsReloadChecks
             }
         });
 
+        check("A broken config.mods.json is reported once and keeps the previous settings", () =>
+        {
+            const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+            var instance = typeof(GameModsConfig).GetField("_instance", flags)!;
+            var written = typeof(GameModsConfig).GetField("_lastWriteTimeUtc", flags)!;
+            var load = typeof(GameModsConfig).GetMethod("LoadSettings", flags)!;
+            var (previous, previousTime) = (instance.GetValue(null), written.GetValue(null));
+            var file = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(file, "{ broken");
+                if ((bool)load.Invoke(null, new object[] { file, false })!) throw new Exception("Broken file was accepted");
+                if (!ReferenceEquals(instance.GetValue(null), previous)) throw new Exception("Broken file replaced the settings");
+                if ((DateTime)written.GetValue(null)! != File.GetLastWriteTimeUtc(file))
+                    throw new Exception("The broken file would be read again on every poll");
+            }
+            finally
+            {
+                written.SetValue(null, previousTime);
+                File.Delete(file);
+            }
+        });
+
+        check("Monster health and damage follow live multipliers, and a missing difficulty counts as 1", () =>
+        {
+            var field = typeof(GameModsConfig).GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!;
+            var prev = field.GetValue(null);
+            try
+            {
+                var game = (Game)RuntimeHelpers.GetUninitializedObject(typeof(Game));
+                game.HpModifier = 2f;
+                game.DmgModifier = 3f;
+                var cfg = new GameModsConfig();
+                cfg.Monster.HealthMultiplier = 5f;
+                cfg.Monster.DamageMultiplier = 7f;
+                cfg.Rate.HealthByDifficulty.Clear();
+                field.SetValue(null, cfg);
+                if (game.HpModifier != 10f || game.DmgModifier != 21f)
+                    throw new Exception($"Expected 10 and 21, got {game.HpModifier} and {game.DmgModifier}");
+            }
+            finally { field.SetValue(null, prev); }
+        });
+
         check("Game.XpModifier and GoldModifier reflect live GameModsConfig rate updates", () =>
         {
             var field = typeof(GameModsConfig).GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!;

@@ -145,6 +145,7 @@ Check("messages cannot consume bytes from the next packet", () =>
 TargetingChecks.Run(Check);
 ConversationEligibilityChecks.Run(Check);
 PilotApiChecks.Run(Check);
+GameModsReloadChecks.Run(Check);
 ClockChecks.Run(Check);
 MovementChecks.Run(Check);
 PlaythroughRuleChecks.Run(Check);
@@ -153,7 +154,6 @@ TwistedSwordChecks.Run(Check);
 TwisterCubeChecks.Run(Check);
 WizardChannelingChecks.Run(Check);
 EquippedLegendaryChecks.Run(Check);
-GameModsReloadChecks.Run(Check);
 SkillUnlockChecks.Run(Check);
 Check("dev-only test actors (Hidden Camp Wardrobe) never spawn", () =>
 {
