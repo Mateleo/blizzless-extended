@@ -41,6 +41,8 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Story characters keep the pose the story gives them.** It used to be lost, for example on the cultists who hold up their hands (#368).
 - **Characters fade away when they leave.** Deckard Cain fades out at the library passage and again at the waypoint to New Tristram, instead of vanishing. Leah does too as she climbs down into Adria's cellar and when she leaves you in the Drowned Temple, and so do Poltahr in Act II and Adria at the end of Act III (#368).
 
+- **Deckard Cain's rescue plays closer to the live game.** The skeletons chase him well apart from each other. He stumbles over the breaking floor, catches himself and turns to face King Leoric, and the skeletons drop only as the floor gives way. While they besiege him he crouches, turns to each attacker, parries, and strikes back now and then (#368).
+
 ### Conversations
 
 - **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
