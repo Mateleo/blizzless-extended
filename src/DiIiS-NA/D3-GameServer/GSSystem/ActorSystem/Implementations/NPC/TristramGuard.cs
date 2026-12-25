@@ -57,20 +57,32 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		}
 	}
 
-	// The villager by the well has no ConversationList tag in town (QuestRange 222439 "RumfordVillagers"); his list is
-	// the one his marker by the inn names.
+	// The villager by the well has no ConversationList tag in town (QuestRange 222439 "RumfordVillagers"). He only has the
+	// militia line; the gossip of the list his marker by the inn names is not his.
 	[HandledSNO(ActorSno._omninpc_tristram_male_a_nolook)]
 	public sealed class RumfordVillager : InteractiveNPC
 	{
-		private const int RumfordVillagers = 222439, VillagerList = 79540;
+		private const int RumfordVillagers = 222439;
 
-		protected override int UntaggedConversationList =>
-			Tags.ContainsKey(MarkerKeys.QuestRange) && Tags[MarkerKeys.QuestRange].Id == RumfordVillagers ? VillagerList : -1;
+		private static readonly ConversationList MilitiaList = new()
+		{
+			ConversationListEntries = new List<ConversationListEntry>
+			{
+				new(ConversationTypes.AmbientFloat, 0, 87700, 151107, 50, 0),
+			},
+		};
 
 		public RumfordVillager(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
 			if (ConversationList == null) Attributes[GameAttributes.MinimapActive] = false;
+		}
+
+		protected override void ReadTags()
+		{
+			base.ReadTags();
+			if (Tags != null && Tags.ContainsKey(MarkerKeys.QuestRange) && Tags[MarkerKeys.QuestRange].Id == RumfordVillagers)
+				ConversationList ??= MilitiaList;
 		}
 	}
 }
