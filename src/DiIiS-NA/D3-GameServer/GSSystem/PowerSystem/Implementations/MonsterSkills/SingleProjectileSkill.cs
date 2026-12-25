@@ -16,7 +16,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		protected Projectile projectile;
 		private float _speed;
 
-		protected void SetProjectile(PowerContext context, ActorSno actorSNO, Vector3D position, float speed = 1f, Action<Actor> OnCollision = null)
+		// Above the user's feet: a bow, a hand or a mouth.
+		private const float WeaponHeight = 5f;
+
+		protected void SetProjectile(PowerContext context, ActorSno actorSNO, Vector3D position, float speed = 1f, Action<Actor> OnCollision = null, float height = WeaponHeight)
 		{
 			if (User is Monster monster)
 				if (monster.World.WorldSNO.Id is 1)
@@ -25,6 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 			{
 				OnCollision = OnCollision
 			};
+			projectile.Position.Z += height;
 			_speed = speed;
 		}
 
@@ -52,8 +56,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.00f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			// From the guard's bow, not from between their knees.
-			if (User is ActorSystem.GateGuard) projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -121,7 +123,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.00f, DamageType.Arcane);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -137,7 +138,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.5f, DamageType.Cold);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -152,7 +152,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Lightning);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -168,7 +167,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.5f, DamageType.Cold);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -183,7 +181,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Fire);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -198,7 +195,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Fire);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -213,7 +209,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -228,7 +223,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.2f, DamageType.Poison);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -243,7 +237,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -258,7 +251,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -273,7 +265,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -288,7 +279,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Fire);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -303,7 +293,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1f, DamageType.Lightning);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -318,7 +307,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 0.5f, DamageType.Cold);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -340,7 +328,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, dmg, DamageType.Fire);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -355,7 +342,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.5f, DamageType.Poison);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -370,7 +356,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 0.5f, DamageType.Lightning);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -385,7 +370,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, ScriptFormula(1), DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -614,7 +598,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 2.00f, DamageType.Arcane);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -628,8 +611,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 			{
 				WeaponDamage(hit, 1.00f, DamageType.Physical);
 				projectile.Destroy();
-			});
-			projectile.Position.Z += 2f + (float)Rand.NextDouble() * 4;
+			}, height: 2f + (float)Rand.NextDouble() * 4);
 			return Launch();
 		}
 	}
@@ -645,7 +627,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.00f, DamageType.Poison);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -660,7 +641,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.00f, DamageType.Physical);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}
@@ -675,7 +655,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				WeaponDamage(hit, 1.00f, DamageType.Arcane);
 				projectile.Destroy();
 			});
-			projectile.Position.Z += 5f;
 			return Launch();
 		}
 	}

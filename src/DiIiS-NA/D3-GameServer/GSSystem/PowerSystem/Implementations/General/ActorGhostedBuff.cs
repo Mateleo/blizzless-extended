@@ -196,7 +196,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override void Init()
 		{
 			base.Init();
-			Timeout = WaitSeconds(15f);
+			Timeout = WaitSeconds(QuestSystem.QuestEvents.WavedInvasion.Duration);
 		}
 
 		public override bool Apply()

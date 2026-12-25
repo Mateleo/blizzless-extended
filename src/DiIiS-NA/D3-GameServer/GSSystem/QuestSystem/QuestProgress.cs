@@ -33,6 +33,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			public int TaskIndex;
 			public ConcurrentDictionary<uint, byte> TargetIds;
 			public bool Marked;
+			// Where an EnterTrigger ends, when not around the actor it leads to.
+			public Func<Player, bool> Reached;
 		}
 
 		public class Quest
@@ -40,8 +42,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			public bool Completed;
 			public Dictionary<int, QuestStep> Steps = new();
 			public int NextQuest;
-			public int RewardXp;
-			public int RewardGold;
 			public bool Saveable;
 		}
 
@@ -69,9 +69,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		public List<Actor> Arrows { get; } = new();
 		// The same for a place no actor stands for.
 		public List<(World World, Vector3D Position)> ArrowSpots { get; } = new();
-
-		public int CurrentQuestRewardXp = 0;
-		public int CurrentQuestRewardGold = 0;
 
 		public QuestRegistry(Game game)
 		{
@@ -217,6 +214,17 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger, Count = 1, Counter = 0, QuestEvent = qevent });
 		}
 
+		/// <summary>
+		/// The same for an area of its own: the quest leads the hero to the actor, and the step ends where <paramref name="reached"/> says.
+		/// </summary>
+		protected void ListenProximity(ActorSno actorSno, Func<Player, bool> reached, QuestEvent qevent)
+		{
+			QuestTriggers.TryAdd((int)actorSno, new QuestTrigger
+			{
+				TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger, Count = 1, QuestEvent = qevent, Reached = reached
+			});
+		}
+
 		protected void ListenInteract(ActorSno actorSno, int actorCount, QuestEvent qevent, WorldSno? world = null,
 			int taskIndex = 0, ConcurrentDictionary<uint, byte> targetIds = null)
 		{
@@ -243,6 +251,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor, Count = actorCount, Counter = 0, QuestEvent = qevent });
 		}
 
+		// The waypoints of the campaign open by their quest ranges (Game.OpenReachedWaypoints) or when a hero steps on them.
+		// Only the second kind needs this, when a save is loaded: the game does not save which ones were stepped on.
 		protected void UnlockTeleport(int waypointId)
 		{
 			Game.UnlockTeleport(waypointId);
@@ -333,6 +343,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			foreach (var player in Game.Players.Values)
 				player.DestroyFollower(sno);
+		}
+
+		// For a companion who walks out of the story in front of the party, with nobody taking their place.
+		public void FollowerLeaves(ActorSno sno)
+		{
+			foreach (var player in Game.Players.Values)
+				player.DestroyFollower(sno, fades: true);
 		}
 
 		protected void PlayCutscene(Int32 cutsceneId)

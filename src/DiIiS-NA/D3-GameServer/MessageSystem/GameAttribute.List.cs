@@ -682,7 +682,7 @@ namespace DiIiS_NA.GameServer.MessageSystem
         public static readonly GameAttributeF Scale_Bonus = new(660, "Scale_Bonus", encodingType: GameAttributeEncoding.Float16, bitCount: 16);
         public static readonly GameAttributeB Scale_Bonus_Is_Immediate = new(661, "Scale_Bonus_Is_Immediate");
         public static readonly GameAttributeB Deleted_On_Server = new(662, "Deleted_On_Server");
-        public static readonly GameAttributeF Scripted_Fade_Time = new(663, "Scripted_Fade_Time");
+        public static readonly GameAttributeI Scripted_Fade_Time = new(663, "Scripted_Fade_Time");
         public static readonly GameAttributeB Does_No_Damage = new(664, "Does_No_Damage");
         public static readonly GameAttributeB Does_Fake_Damage = new(665, "Does_Fake_Damage");
         public static readonly GameAttributeF SlowTime_Debuff = new(666, "SlowTime_Debuff", encodingType: GameAttributeEncoding.Float16, bitCount: 16);

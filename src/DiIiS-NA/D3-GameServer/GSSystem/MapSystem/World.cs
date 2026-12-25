@@ -442,10 +442,6 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			{
 				actor.Reveal(player);
 			}
-
-			if (SNO == WorldSno.trout_town &&
-			    actor.SNO is ActorSno._trout_oldtristram_cellardoor_boarded or ActorSno._trout_oldtristram_cellardoor_rubble)
-				actor.Destroy();
 		}
 
 		public void Leave(Actor actor)

@@ -1,5 +1,7 @@
+using System;
 using System.IO;
 using DiIiS_NA.Core.MPQ.FileFormats.Types;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.MPQ;
@@ -30,6 +32,24 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             stream.Position += 12;
             MachineTime = stream.ReadValueS32();
             stream.Close();
+        }
+
+        // An animation's frame rate is in frames a tick.
+        public static int TicksOf(AnimationSno animation)
+        {
+            var permutation = ((Anim)MPQStorage.Data.Assets[SNOGroup.Anim][(int)animation].Data).Permutations[0];
+            return (int)Math.Ceiling((permutation.KeyframePosCount - 1) / permutation.FrameRate);
+        }
+
+        // When it strikes: its contact frame, else the moment the model breaks into loose pieces or blows up.
+        public static int StrikeTicksOf(AnimationSno animation)
+        {
+            var permutation = ((Anim)MPQStorage.Data.Assets[SNOGroup.Anim][(int)animation].Data).Permutations[0];
+            var frame = permutation.ContactKeyframe0 > 0f
+                ? permutation.ContactKeyframe0
+                : (permutation.KeyedAttachments?.Find(k => k.Event.eType == TriggerEvent.TriggeredEventType.ENABLE_RAGDOLL) ??
+                   permutation.KeyedAttachments?.Find(k => k.Event.SNOHandle.Group == SNOGroup.Explosion))?.KeyframeIndex ?? 0f;
+            return (int)Math.Ceiling(frame / permutation.FrameRate);
         }
     }
 

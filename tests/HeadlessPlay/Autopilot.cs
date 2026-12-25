@@ -121,6 +121,8 @@ internal static class Autopilot
             var warningsAtStep = BotLogTarget.WarningCount;
             var lastAction = "start";
             Write($"START {current.CurrentQuest}/{current.CurrentStep}");
+            // The first step may wait for a hero to move in the world (the gate fight of 87700/-1).
+            stepLoadWorlds = LoadActionCounts().Where(kv => kv.Value > 0).Select(kv => kv.Key).ToHashSet();
             while (true)
             {
                 ReportFindings();
@@ -417,10 +419,8 @@ internal static class Autopilot
         string TowardsMarker(Bot bot, ActorSno sno)
         {
             var spots = WorldsByDistance(bot).SelectMany(w => w.Scenes.Values.SelectMany(sc =>
-                    Scene.PreCachedMarkers.TryGetValue(sc.SceneSNO.Id, out var markers)
-                        ? markers.Where(m => m.Type == DiIiS_NA.Core.MPQ.FileFormats.MarkerType.Actor && m.SNOHandle.Id == (int)sno)
-                            .Select(m => (World: w, Position: m.PRTransform.Vector3D + sc.Position))
-                        : Enumerable.Empty<(World World, Vector3D Position)>()))
+                    Scene.MarkersIn(w.SNO, sc.SceneSNO.Id, out _).Where(m => m.Type == DiIiS_NA.Core.MPQ.FileFormats.MarkerType.Actor && m.SNOHandle.Id == (int)sno)
+                        .Select(m => (World: w, Position: m.PRTransform.Vector3D + sc.Position))))
                 .Where(x => !markerSpotsTried.Contains((x.World.GlobalID, (int)x.Position.X, (int)x.Position.Y)))
                 .ToList();
             if (spots.Count == 0) return null;
@@ -453,7 +453,7 @@ internal static class Autopilot
 
         static IReadOnlyList<WorldSno> WorldsPlacing(ActorSno sno) => worldsPlacing.GetOrAdd(sno, _ =>
         {
-            var scenes = Scene.PreCachedMarkers
+            var scenes = Scene.PreCachedMarkers.Concat(Scene.BoundMarkers.Select(b => KeyValuePair.Create(b.Key, b.Value.SelectMany(s => s.Markers).ToList())))
                 .Where(kv => kv.Value.Any(m => m.Type == DiIiS_NA.Core.MPQ.FileFormats.MarkerType.Actor && m.SNOHandle.Id == (int)sno))
                 .Select(kv => kv.Key).ToHashSet();
             var worlds = new HashSet<WorldSno>();

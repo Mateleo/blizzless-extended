@@ -1,26 +1,228 @@
 ﻿using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
 
+    // What a gizmo does to everyone around it as it goes off. Radius, damage and delay are the power's own formulas; those
+    // that give monsters a damage of their own count it in monster health.
+    public abstract class Trap : PowerScript
+    {
+        protected TickTimer UntilStrike => WaitTicks(User is ProximityTriggeredGizmo gizmo ? gizmo.StrikeTicks : 0);
+
+        protected void Strike(float radius, DamageType type, (float Min, float Delta)? heroes, (float Min, float Delta)? monsters,
+            Func<Actor, bool> reaches = null, Action<Actor> onHit = null)
+        {
+            if (User.World == null) return;
+            // Armor and resistances are weighed against the attacker's level: at level 0 they would stop everything.
+            User.Attributes[GameAttributes.Level] = World.Game.MonsterLevel;
+
+            var caught = World.QuadTree.Query<Actor>(new DiIiS_NA.GameServer.Core.Types.Misc.Circle(User.Position.X, User.Position.Y, radius + 25f))
+                .Where(a => a is Player or Minion or Hireling or Monster && a.Visible && !a.Dead &&
+                            !a.Attributes[GameAttributes.Untargetable] && !World.PowerManager.IsDeletingActor(a) &&
+                            PowerMath.Distance2D(User.Position, a.Position) - a.HitRadius <= radius && (reaches == null || reaches(a)))
+                .ToLookup(a => a is Monster);
+            Hit(caught[false], heroes);
+            Hit(caught[true], monsters);
+
+            void Hit(IEnumerable<Actor> targets, (float Min, float Delta)? damage)
+            {
+                if (damage is not var (min, delta)) return;
+                var attack = new AttackPayload(this) { Targets = new TargetList { Actors = targets.ToList() } };
+                attack.AddDamage(min, delta, type);
+                if (onHit != null) attack.OnHit = hit => onHit(hit.Target);
+                attack.Apply();
+            }
+        }
+
+        protected (float, float) Formulas(int min, int delta) => (ScriptFormula(min), ScriptFormula(delta));
+
+        protected void SpawnAround(int count, float minRange, float maxRange, params ActorSno[] kinds)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var spot = Enumerable.Range(0, 10).Select(_ => RandomDirection(User.Position, minRange, maxRange))
+                    .FirstOrDefault(p => World.CheckLocationForFlag(p, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk));
+                World.SpawnMonster(kinds[Rand.Next(kinds.Length)], spot ?? User.Position);
+            }
+        }
+    }
+
     [ImplementsPowerSNO(102874)]
-    public class PlantAttack : PowerScript
+    public class PlantAttack : Trap
     {
         public override IEnumerable<TickTimer> Run()
         {
-            var Targets = User.GetActorsInRange(20f);
-            foreach (var target in Targets)
+            yield return WaitSeconds(ScriptFormula(5));
+            Strike(ScriptFormula(0), DamageType.Poison, Formulas(1, 2), Formulas(3, 4));
+        }
+    }
+
+    [ImplementsPowerSNO(91261)]
+    public class PunjiTrap : Trap
+    {
+        public override IEnumerable<TickTimer> Run()
+        {
+            yield return UntilStrike;
+            Strike(ScriptFormula(2), DamageType.Physical, Formulas(0, 1), Formulas(4, 5), InSweep);
+        }
+
+        // The spikes swing through half of the circle (formula 3: 180 degrees), the one on the right of the model's facing.
+        private bool InSweep(Actor target)
+        {
+            var facing = 2f * MathF.Atan2(User.RotationAxis?.Z ?? 0f, User.RotationW);
+            float dx = target.Position.X - User.Position.X, dy = target.Position.Y - User.Position.Y;
+            return dy * MathF.Cos(facing) - dx * MathF.Sin(facing) <= target.HitRadius;
+        }
+    }
+
+    [ImplementsPowerSNO(95387)]
+    public class PunjiTrapMirror : PunjiTrap;
+
+    [ImplementsPowerSNO(175069)]
+    public class DroppingLogTrap : Trap
+    {
+        public override IEnumerable<TickTimer> Run()
+        {
+            yield return UntilStrike;
+            Strike(ScriptFormula(0), DamageType.Physical, Formulas(2, 3), Formulas(4, 5));
+        }
+    }
+
+    [ImplementsPowerSNO(122327)]
+    public class DemonMine : Trap
+    {
+        public override IEnumerable<TickTimer> Run()
+        {
+            yield return UntilStrike;
+            Strike(ScriptFormula(0), DamageType.Physical, Formulas(1, 2), Formulas(5, 6),
+                onHit: target => Knockback(target, ScriptFormula(3), ScriptFormula(4)));
+        }
+    }
+
+    [ImplementsPowerSNO(189864)]
+    public class CaveLarvaBurst : Trap
+    {
+        public override IEnumerable<TickTimer> Run()
+        {
+            yield return WaitSeconds(ScriptFormula(1));
+            for (var second = 0; second < ScriptFormula(4); second++)
             {
-                WeaponDamage(Target, 50f, DamageType.Poison);
+                Strike(ScriptFormula(0), DamageType.Poison, Formulas(2, 3), Formulas(2, 3));
+                yield return WaitSeconds(1f);
             }
+        }
+    }
+
+    [ImplementsPowerSNO(234539)]
+    public class BogPlantTrap : Trap
+    {
+        public override IEnumerable<TickTimer> Run()
+        {
+            yield return WaitSeconds(ScriptFormula(1));
+            Strike(ScriptFormula(0), DamageType.Physical, Formulas(2, 3), Formulas(4, 5));
+        }
+    }
+
+    [ImplementsPowerSNO(Sno)]
+    public class OrdnanceMine : Trap
+    {
+        public const int Sno = 321168;
+
+        public override IEnumerable<TickTimer> Run()
+        {
+            User.PlayEffectGroup(EvalTag(PowerKeys.Buff0EffectGroup));
+            yield return WaitSeconds(ScriptFormula(3));
+            if (User.World == null) yield break;
+            (User as ProximityTriggeredGizmo)?.Collapse();
+            yield return UntilStrike;
+            Strike(ScriptFormula(0), DamageType.Physical, Formulas(1, 2), Formulas(1, 2));
+        }
+    }
+
+    [ImplementsPowerSNO(330593)]
+    public class FallingAsteroid : Trap
+    {
+        public override IEnumerable<TickTimer> Run()
+        {
+            yield return UntilStrike;
+            Strike(ScriptFormula(2), DamageType.Physical, Formulas(0, 1), Formulas(0, 1));
+        }
+    }
+
+    [ImplementsPowerSNO(442208)]
+    public class SmallFallingAsteroid : FallingAsteroid;
+
+    [ImplementsPowerSNO(330129)]
+    public class MoltenAsteroid : Trap
+    {
+        public override IEnumerable<TickTimer> Run()
+        {
+            yield return UntilStrike;
+            if (User.World == null) yield break;
+            Strike(ScriptFormula(3), DamageType.Physical, Formulas(0, 1), Formulas(0, 1));
+
+            var duration = ScriptFormula(5);
+            var tick = ScriptFormula(6);
+            SpawnEffect(ActorSno._x1_pand_ext_fallingrock_moltenpool, User.Position, 0, WaitSeconds(duration));
+            for (var burnt = tick; burnt <= duration; burnt += tick)
+            {
+                yield return WaitSeconds(tick);
+                var damage = (ScriptFormula(2) * tick, 0f);
+                Strike(ScriptFormula(7), DamageType.Fire, damage, damage);
+            }
+        }
+    }
+
+    [ImplementsPowerSNO(292865)]
+    public class AsteroidWithRocklings : Trap
+    {
+        public override IEnumerable<TickTimer> Run()
+        {
+            yield return UntilStrike;
+            if (User.World == null) yield break;
+            Strike(ScriptFormula(2), DamageType.Physical, Formulas(0, 1), Formulas(0, 1));
+            // What Pandemonium's two rockling spawners (326505, 326517) bring out.
+            SpawnAround((int)ScriptFormula(4) + Rand.Next((int)ScriptFormula(5) + 1), 0f, ScriptFormula(3),
+                ActorSno._x1_portalguardianminion_melee_a, ActorSno._x1_portalguardianminion_ranged_a);
+        }
+    }
+
+    // The data names the powers after the monsters; the cellars they stand in hold no others of the kind.
+    public abstract class AmbushPile : Trap
+    {
+        protected abstract ActorSno Kind { get; }
+
+        public override IEnumerable<TickTimer> Run()
+        {
+            SpawnAround((int)ScriptFormula(0) + Rand.Next((int)ScriptFormula(1) + 1), ScriptFormula(2), ScriptFormula(3), Kind);
             yield break;
         }
+    }
+
+    [ImplementsPowerSNO(433150)]
+    public class SkeletonZombiePile : AmbushPile
+    {
+        protected override ActorSno Kind => ActorSno._p4_forest_zombie_male_skeleton_a;
+    }
+
+    [ImplementsPowerSNO(435467)]
+    public class ScavengerPile : AmbushPile
+    {
+        protected override ActorSno Kind => ActorSno._scavenger_a;
     }
 
     [ImplementsPowerSNO(153000)]
@@ -70,35 +272,30 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         }
     }
 
+    // Both count their damage in monster health alone: heroes break them on monsters.
     [ImplementsPowerSNO(186216)]
-    public class WallCollapse : PowerScript
+    public class WallCollapse : Trap
     {
         public override IEnumerable<TickTimer> Run()
         {
-            var Targets = User.GetActorsInRange(20f);
-            foreach (var target in Targets)
-            {
-                AddBuff(target, new DebuffStunned(WaitSeconds(2f)));
-                WeaponDamage(Target, 20f, DamageType.Physical);
-            }
-            yield break;
+            yield return WaitSeconds(ScriptFormula(1));
+            Strike(ScriptFormula(0), DamageType.Physical, null, Formulas(2, 3),
+                onHit: target => AddBuff(target, new DebuffStunned(WaitSeconds(ScriptFormula(5)))));
         }
     }
 
     [ImplementsPowerSNO(30209)]
-    public class CathendralTrap : PowerScript
+    public class CathedralTrap : Trap
     {
         public override IEnumerable<TickTimer> Run()
         {
-            var Targets = User.GetActorsInRange(20f);
-            foreach (var target in Targets)
-            {
-                AddBuff(target, new DebuffStunned(WaitSeconds(2f)));
-                WeaponDamage(Target, 20f, DamageType.Physical);
-            }
-            yield break;
+            yield return WaitSeconds(EvalTag(PowerKeys.DestructableObjectDamageDelay));
+            Strike(EvalTag(PowerKeys.PayloadParam0), DamageType.Physical, null,
+                (EvalTag(PowerKeys.PhysicalDamageMin), EvalTag(PowerKeys.PhysicalDamageDelta)),
+                onHit: target => AddBuff(target, new DebuffStunned(WaitSeconds(EvalTag(PowerKeys.StunDurationMin)))));
         }
     }
+
     [ImplementsPowerSNO(223284)]
     public class a4dun_spire_firewall : PowerScript
     {

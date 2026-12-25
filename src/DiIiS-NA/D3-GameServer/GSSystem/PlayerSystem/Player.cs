@@ -172,6 +172,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public int LastActionTick = 0;
 
+    private int _lastPowerTick = -PowerAnimationTicks;
+    private const int PowerAnimationTicks = 60;
+
+    protected override bool IsBusy => base.IsBusy || IsCasting || World.Game.TickCounter - _lastPowerTick < PowerAnimationTicks;
+
+    // The client takes no input from a hero in an animation of reason 5 (0x1401de250), and drops one of reason 12 if they are
+    // on the move (0x140776d20).
+    protected override int GestureReason => 12;
+
     public int _spiritGenHit = 0;
 
     public int _SpiritGeneratorHit
@@ -295,6 +304,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var achievements =
             InGameClient.Game.GameDbSession.SessionQueryWhere<DBAchievements>(dba =>
                 dba.DBGameAccount.Id == Toon.GameAccount.PersistentID);
+
+        _questHistory = InGameClient.Game.GameDbSession.SessionQueryWhere<DBQuestHistory>(h => h.DBToon.Id == Toon.PersistentID)
+            .GroupBy(h => h.QuestId).ToDictionary(g => g.Key, g => (g.Any(h => h.isCompleted), g.First().QuestStep));
 
         BlacksmithUnlocked = achievements.Any(dba => dba.AchievementId == 74987243307766);
         JewelerUnlocked = achievements.Any(dba => dba.AchievementId == 74987243307780);
@@ -1590,20 +1602,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         // The client keeps its own hero locked in an action animation sent without a length (#329).
         if (ArrivalAnimation() is { } arrival)
-            PlayActionAnimation(arrival, ticksToPlay: AnimationTicks(arrival));
+            PlayActionAnimation(arrival, ticksToPlay: DiIiS_NA.Core.MPQ.FileFormats.Anim.TicksOf(arrival));
     }
 
     private AnimationSno? ArrivalAnimation()
     {
         var start = World?.StartingPoints.FirstOrDefault(point => point.ArrivalAnimationTag > 0 && PowerMath.Distance2D(point.Position, Position) < 5f);
         return start != null && AnimationSet.Animations.TryGetValue(start.ArrivalAnimationTag, out var arrival) ? arrival : null;
-    }
-
-    // An animation's frame rate is in frames a tick.
-    private static int AnimationTicks(AnimationSno animation)
-    {
-        var permutation = ((DiIiS_NA.Core.MPQ.FileFormats.Anim)MPQStorage.Data.Assets[SNOGroup.Anim][(int)animation].Data).Permutations[0];
-        return (int)Math.Ceiling((permutation.KeyframePosCount - 1) / permutation.FrameRate);
     }
 
     private const int EliteSighted = 355439;
@@ -2661,7 +2666,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var powerHandled =
             World.PowerManager.RunPower(this, message.PowerSNO, message.TargetID, message.Place.Position, message);
 
-        if (!powerHandled)
+        if (powerHandled)
+            _lastPowerTick = LastActionTick;
+        else
         {
             var actor = World.GetActorByGlobalId(message.TargetID);
             if (actor == null || actor is InteractiveNPC && World.EncounterLocks.IsLocked((int)actor.SNO)) return;
@@ -3617,12 +3624,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Conversations.Update(World.Game.TickCounter);
 
+        if (World.Game.QuestProgress.QuestTriggers.Values.FirstOrDefault(t => t.Reached != null && t.Reached(this)) is { QuestEvent: { } reached })
+            reached.Execute(World);
+
         foreach (var proximityGizmo in GetObjectsInRange<Actor>(20f, true).Where(proximityGizmo => proximityGizmo != null && proximityGizmo.SNO != ActorSno.__NONE))
         {
             if (World.Game.QuestProgress.QuestTriggers.ContainsKey((int)proximityGizmo.SNO) && proximityGizmo.Visible)
             {
                 var trigger = World.Game.QuestProgress.QuestTriggers[(int)proximityGizmo.SNO];
-                if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger)
+                if (trigger.Reached == null && trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterTrigger)
                     try
                     {
                         trigger.QuestEvent.Execute(World);
@@ -4603,6 +4613,41 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         var dbStats = Toon.DbToon;
         dbStats.Stats = serialized;
         World.Game.GameDbSession.SessionUpdate(dbStats);
+    }
+
+    // The hero's campaign as it stood when they joined.
+    private readonly Dictionary<int, (bool Completed, int Step)> _questHistory;
+
+    /// <summary>Whether the hero completed this step before this game: a repeat pays the data's smaller reward.</summary>
+    public bool HasBeenRewarded(int quest, int step)
+    {
+        if (!_questHistory.TryGetValue(quest, out var history)) return false;
+        if (history.Completed) return true;
+        if (!InGameClient.Game.QuestManager.Quests.TryGetValue(quest, out var campaignQuest)) return false;
+        var steps = campaignQuest.Steps;
+        for (var at = -1; at != history.Step && steps.TryGetValue(at, out var played); at = played.NextStep)
+        {
+            if (at == step) return true;
+            if (played.NextStep == -1) break;
+        }
+        return false;
+    }
+
+    /// <summary>Remembers a completed event or bounty whose data pays less the next time; the campaign saves its own progress.</summary>
+    public void RecordEventReward(int quest)
+    {
+        if (!QuestRewards.PaysLessAgain(quest) || !_questHistory.TryAdd(quest, (true, -1))) return;
+        var dbToon = Toon.DbToon;
+        int campaignResetCount;
+        lock (dbToon) campaignResetCount = dbToon.CampaignResetCount;
+        InGameClient.Game.GameDbSession.Enqueue(session =>
+        {
+            lock (dbToon)
+            {
+                if (dbToon.CampaignResetCount == campaignResetCount)
+                    session.Insert(new DBQuestHistory { DBToon = dbToon, QuestId = quest, QuestStep = -1, isCompleted = true });
+            }
+        });
     }
 
     public List<PlayerQuestRewardHistoryEntry> QuestRewardHistory
@@ -6370,12 +6415,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return Followers.ContainsValue(sno);
     }
 
-    public void DestroyFollower(ActorSno sno)
+    public void DestroyFollower(ActorSno sno, bool fades = false)
     {
         if (Followers.ContainsValue(sno))
         {
             var dynId = Followers.Where(x => x.Value == sno).First().Key;
             var actor = World.GetActorByGlobalId(dynId);
+            if (fades) actor?.FadeAway();
             if (actor != null)
                 actor.Destroy();
             Followers.Remove(dynId);

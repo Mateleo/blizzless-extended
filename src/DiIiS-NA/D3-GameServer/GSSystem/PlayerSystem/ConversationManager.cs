@@ -51,6 +51,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
+		private readonly System.Collections.Generic.List<ConversationTreeNode> lines;
 		private int LineIndex = 0;
 		private Player player;
 		private ConversationManager manager;
@@ -73,19 +74,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		internal bool IsDialogOf(ActorSystem.Actor actor) => !IsBark && lineSpeaker == actor;
 
-		private int GetDuration()
-		{
-			var node = currentLineNode.ChildNodes.FirstOrDefault(a => a.ClassFilter == player.Toon.VoiceClassId);
-			node ??= currentLineNode.ChildNodes.FirstOrDefault(a => a.ClassFilter == -1);
-
-			if (node == null)
-			{
-				return 1;
-			}
-
-			return System.Math.Max(1, node.CompressedDisplayTimes[(int)manager.ClientLanguage]
-				.Languages[player.Toon.VoiceClassId * 2 + (player.Toon.Gender == 0 ? 0 : 1)]);
-		}
+		private int GetDuration() =>
+			currentLineNode.DisplayTime((int)manager.ClientLanguage, player.Toon.VoiceClassId, player.Toon.Gender == 0 ? 0 : 1);
 
 		private ActorSystem.Actor GetSpeaker(Speaker speaker)
 		{
@@ -168,12 +158,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
-		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null, bool requirePresentSpeakers = false, string source = "script")
+		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null, bool requirePresentSpeakers = false, string source = "script",
+			System.Collections.Generic.List<ConversationTreeNode> lines = null)
 		{
 			this.speakerOverride = speakerOverride;
 			this.requirePresentSpeakers = requirePresentSpeakers;
 			this.source = source;
 			SNOId = snoConversation;
+			this.lines = lines ?? ConversationTree.Resolve(asset);
 			this.player = player;
 			this.manager = manager;
 		}
@@ -258,7 +250,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (ended) return;
 			StopLine(interrupt);
 
-			if (asset.RootTreeNodes.Count > LineIndex + 1)
+			if (lines.Count > LineIndex + 1)
 				PlayLine(++LineIndex);
 			else
 				EndConversation();
@@ -269,6 +261,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			// An end trigger can start a line that cuts this conversation off while it is still ending.
 			if (ended) return;
 			ended = true;
+			StopGestures();
 
 			player.InGameClient.SendMessage(new EndConversationMessage()
 			{
@@ -452,15 +445,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 							DisplayButton = true,
 							Failed = false
 						});
-						plr.InGameClient.SendMessage(new QuestStepCompleteMessage()
-						{
-							QuestStepComplete = D3.Quests.QuestStepComplete.CreateBuilder()
-								.SetIsQuestComplete(true)
-								.SetWasRewardAutoequipped(false)
-								.SetReward(D3.Quests.QuestReward.CreateBuilder().SetPlatinumGranted(1)
-									.SetGoldGranted(1000 * plr.Level).SetBonusXpGranted(10000 * (ulong)plr.Level))
-								.Build()
-						});
+						GameSystem.QuestRewards.Grant(plr, 0x00052654, 10, true, platinum: 1);
 
 						plr.InGameClient.SendMessage(new PlatinumAwardedMessage
 						{
@@ -469,8 +454,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						});
 						plr.InGameClient.BnetClient.Account.GameAccount.Platinum += 1;
 
-						plr.Inventory.AddGoldAmount(1000 * plr.Level);
-						plr.UpdateExp(10000 * plr.Level);
 						plr.Toon.TotalRifts++;
 
 						plr.GrantCriteria(74987243379080);
@@ -509,9 +492,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		private void PlayLine(int lineIndex)
 		{
-			while (lineIndex < asset.RootTreeNodes.Count)
+			while (lineIndex < lines.Count)
 			{
-				var root = asset.RootTreeNodes[lineIndex];
+				var root = lines[lineIndex];
 				if (root.ConvNodeType == 6)
 				{
 					if (GetSpeaker(root.LineSpeaker) == null || root.ChildNodes == null || root.ChildNodes.Count == 0)
@@ -521,10 +504,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 						continue;
 					}
 					var child = root.ChildNodes.FirstOrDefault(c => c.ConvNodeType == 3) ?? root.ChildNodes[0];
-					currentLineNode = child.ConvNodeType == 4 ? child.ChildNodes.PickRandom() : child;
+					currentLineNode = child.ConvNodeType == 4 ? ConversationTree.PickLine(child.ChildNodes) : child;
 				}
 				else if (root.ConvNodeType == 4)
-					currentLineNode = root.ChildNodes.PickRandom();
+					currentLineNode = ConversationTree.PickLine(root.ChildNodes);
 				else
 					currentLineNode = root;
 
@@ -549,6 +532,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			// The client stacks a speaker's bubbles, so the old bark has to end before its speaker's next line.
 			manager.EndBarks(speaker, this);
 			if (ended) return; // by an end trigger of the bark just cut off
+			var beginsToSpeak = lineSpeaker != speaker;
+			if (beginsToSpeak) StopGestures();
 			lineSpeaker = speaker;
 
 			currentUniqueLineID = manager.GetNextUniqueLineID();
@@ -599,6 +584,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				},
 				Duration = duration,
 			});
+			// A hero only plays what a line names.
+			speaker.GestureTo(player, currentLineNode.AnimationTag, beginsToSpeak && speaker is not Player);
+		}
+
+		private void StopGestures()
+		{
+			if (lineSpeaker is not (null or Player)) lineSpeaker.StopGesturingTo(player);
 		}
 	}
 
@@ -634,6 +626,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			new ConcurrentDictionary<int, Conversation>();
 
 		private int linesPlayedTotal = 0;
+
+		private readonly ConcurrentDictionary<int, int> _plays = new();
+
+		public int Plays(int snoConversation) => _plays.TryGetValue(snoConversation, out var plays) ? plays : 0;
 
 		internal Language ClientLanguage
 		{
@@ -709,10 +705,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				return false;
 			}
 
-			if (asset.ConversationType == ConversationTypes.FollowerCallout && !HasAvailableFollowerSpeaker(asset))
+			var lines = ConversationTree.Resolve(asset);
+			if (asset.ConversationType == ConversationTypes.FollowerCallout && !HasAvailableFollowerSpeaker(lines) &&
+				!(requirePresentSpeakers && !lines.Any(CallsForFollower)))
 				return false;
 
-			if (requirePresentSpeakers && !HasPlayableRootSpeaker(asset, speakerOverride))
+			if (requirePresentSpeakers && !HasPlayableRootSpeaker(asset, lines, speakerOverride))
 				return false;
 
 			if (snoConversation != 131349 && !openConversations.ContainsKey(snoConversation))
@@ -720,10 +718,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 #if DEBUG
 				Logger.Warn("Conversation started: {0}", snoConversation);
 #endif
-				Conversation newConversation = new Conversation(snoConversation, player, this, speakerOverride, requirePresentSpeakers, source);
+				Conversation newConversation = new Conversation(snoConversation, player, this, speakerOverride, requirePresentSpeakers, source, lines);
 				newConversation.ConversationEnded += new EventHandler(ConversationEnded);
 				if (!openConversations.TryAdd(snoConversation, newConversation))
 					return false;
+				_plays.AddOrUpdate(snoConversation, 1, (_, plays) => plays + 1);
 
 				newConversation.Start();
 
@@ -751,12 +750,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			_ => false
 		};
 
-		private bool HasAvailableFollowerSpeaker(DiIiS_NA.Core.MPQ.FileFormats.Conversation asset)
-		{
-			if (asset.RootTreeNodes == null || asset.RootTreeNodes.Count == 0)
-				return false;
+		private static bool CallsForFollower(ConversationTreeNode node) =>
+			node.LineSpeaker is Speaker.TemplarFollower or Speaker.ScoundrelFollower or Speaker.EnchantressFollower ||
+			node.ChildNodes != null && node.ChildNodes.Any(CallsForFollower);
 
-			foreach (var node in asset.RootTreeNodes)
+		private bool HasAvailableFollowerSpeaker(System.Collections.Generic.List<ConversationTreeNode> lines)
+		{
+			foreach (var node in lines)
 			{
 				if (HasActiveFollower(node.LineSpeaker)) return true;
 				if (node.ChildNodes != null && node.ChildNodes.Any(c => HasActiveFollower(c.LineSpeaker))) return true;
@@ -765,9 +765,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return false;
 		}
 
-		private bool HasPlayableRootSpeaker(DiIiS_NA.Core.MPQ.FileFormats.Conversation asset, ActorSystem.Actor speakerOverride)
+		private bool HasPlayableRootSpeaker(DiIiS_NA.Core.MPQ.FileFormats.Conversation asset,
+			System.Collections.Generic.List<ConversationTreeNode> lines, ActorSystem.Actor speakerOverride)
 		{
-			if (asset.RootTreeNodes == null || asset.RootTreeNodes.Count == 0 || player.World == null)
+			if (player.World == null)
 				return false;
 
 			bool IsAvailable(Speaker sp) => sp switch
@@ -782,7 +783,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				_ => false
 			};
 
-			foreach (var node in asset.RootTreeNodes)
+			foreach (var node in lines)
 			{
 				if (node.ConvNodeType == 4 && node.ChildNodes != null)
 				{

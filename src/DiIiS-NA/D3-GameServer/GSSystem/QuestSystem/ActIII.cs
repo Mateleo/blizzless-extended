@@ -26,7 +26,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		public override void SetQuests()
 		{
 			#region Siege of the Bastion
-			Game.QuestManager.Quests.Add(93595, new Quest { RewardXp = 6200, RewardGold = 580, Completed = false, Saveable = true, NextQuest = 93684, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(93595, new Quest { Completed = false, Saveable = true, NextQuest = 93684, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[93595].Steps.Add(-1, new QuestStep
 			{
@@ -59,7 +59,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 3,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(0);
 					ListenProximity(ActorSno._bastionskeepguard_melee_b_02_sgt_dalen, new LaunchConversation(196152));
 					ListenConversation(196152, new Advance());
 					if (Game.Empty) UnlockTeleport(1);
@@ -77,7 +76,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Raise the catapults
-			Game.QuestManager.Quests.Add(93684, new Quest { RewardXp = 9000, RewardGold = 980, Completed = false, Saveable = true, NextQuest = 93697, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(93684, new Quest { Completed = false, Saveable = true, NextQuest = 93697, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[93684].Steps.Add(-1, new QuestStep
 			{
@@ -117,7 +116,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 2,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(1);
 					ListenProximity(ActorSno._tyrael_act3, new Advance());
 				})
 			});
@@ -133,7 +131,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Bastion breach
-			Game.QuestManager.Quests.Add(93697, new Quest { RewardXp = 2475, RewardGold = 300, Completed = false, Saveable = true, NextQuest = 203595, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(93697, new Quest { Completed = false, Saveable = true, NextQuest = 203595, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[93697].Steps.Add(-1, new QuestStep
 			{
@@ -167,7 +165,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							world.GetActorBySNO(ActorSno._demontrooper_a, true).Destroy();
                     }
 
-                    UnlockTeleport(2);
 					ListenTeleport(136448, new Advance());
 				})
 			});
@@ -188,7 +185,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 16,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(3);
 					Game.AddOnLoadWorldAction(WorldSno.gluttony_boss, () =>
 					{
 						if (Game.CurrentQuest == 93697)
@@ -228,7 +224,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Stone shake
-			Game.QuestManager.Quests.Add(203595, new Quest { RewardXp = 0, RewardGold = 0, Completed = false, Saveable = true, NextQuest = 101756, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(203595, new Quest { Completed = false, Saveable = true, NextQuest = 101756, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[203595].Steps.Add(-1, new QuestStep
 			{
@@ -332,7 +328,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Machines of War
-			Game.QuestManager.Quests.Add(101756, new Quest { RewardXp = 9075, RewardGold = 900, Completed = false, Saveable = true, NextQuest = 101750, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(101756, new Quest { Completed = false, Saveable = true, NextQuest = 101750, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[101756].Steps.Add(-1, new QuestStep
 			{
@@ -389,7 +385,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 18,
 				Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
 				OnAdvance = new Action(() => {
-					if (Game.Empty) UnlockTeleport(4);
 					Game.AddOnLoadWorldAction(WorldSno.a3_battlefields_02, () =>
 					{
 						Open(Game.GetWorld(WorldSno.a3_battlefields_02), ActorSno._a3_battlefield_guardcatapult_door);
@@ -405,7 +400,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 21,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(4);
 					ListenProximity(ActorSno._tyrael_act3, new Advance());
 				})
 			});
@@ -439,7 +433,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Assault Beast
-			Game.QuestManager.Quests.Add(101750, new Quest { RewardXp = 0, RewardGold = 0, Completed = false, Saveable = true, NextQuest = 101758, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(101750, new Quest { Completed = false, Saveable = true, NextQuest = 101758, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[101750].Steps.Add(-1, new QuestStep
 			{
@@ -468,7 +462,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 17,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(5);
 					Game.AddOnLoadWorldAction(WorldSno.a3_battlefields_03, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a3_battlefields_03);
@@ -504,7 +497,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Heart of Sin
-			Game.QuestManager.Quests.Add(101758, new Quest { RewardXp = 24600, RewardGold = 1535, Completed = false, Saveable = true, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(101758, new Quest { Completed = false, Saveable = true, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[101758].Steps.Add(-1, new QuestStep
 			{
@@ -539,7 +532,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 25,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(6);
 					if (Game.Empty) UnlockTeleport(7);
 					ListenTeleport(85202, new Advance());
 				})
@@ -552,7 +544,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 14,
 				Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(7);
 					ListenKill(ActorSno._succubus_daughterofpain, 3, new CompleteObjective(0));
 					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new CompleteObjective(1));
 				})
@@ -564,7 +555,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 29,
 				OnAdvance = new Action(() => {
-					if (Game.Empty) UnlockTeleport(8);
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04, () =>
 					{
 						Open(Game.GetWorld(WorldSno.a3dun_crater_st_level04), ActorSno._a3dun_battlefield_demon_chainpylon_locked);
@@ -579,8 +569,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 23,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(8);
-					if (Game.Empty) UnlockTeleport(9);
 					ListenTeleport(119656, new Advance());
 				})
 			});
@@ -591,7 +579,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 27,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(9);
 					ListenKill(ActorSno._mistressofpain, 1, new Advance());
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04b, () =>
 					{
@@ -632,7 +619,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 32,
 				OnAdvance = new Action(() => {
-					if (Game.Empty) UnlockTeleport(10);
 					ListenKill(ActorSno._azmodan, 1, new Advance());
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
 					{
@@ -752,7 +738,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					});
 					ListenConversation(195719, new LeahTransformation_Line2());
 					Guardian.PlayActionAnimation(AnimationSno.omninpc_stranger_bss_event_crouching_knockback_intro);
-					Guardian.PlayActionAnimation(AnimationSno.omninpc_male_hth_crawl_event47_death_01);
+					Guardian.PlayActionAnimation(AnimationSno.omninpc_male_hth_crawl_event47_death_01, ticksToPlay: Actor.UntilReplaced);
 					ListenConversation(195721, new LeahTransformation_Line3());
 					ListenConversation(195723, new LaunchConversation(195725));
 					ListenConversation(195725, new LaunchConversation(195739));

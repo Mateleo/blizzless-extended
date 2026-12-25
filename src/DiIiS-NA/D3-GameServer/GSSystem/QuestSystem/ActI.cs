@@ -36,8 +36,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             #region Fallen Star
             Game.QuestManager.Quests.Add(87700, new Quest
             {
-                RewardXp = 1125,
-                RewardGold = 370,
                 Completed = false,
                 Saveable = true,
                 NextQuest = 72095,
@@ -94,7 +92,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
                     world.LockNpcs(GateFight, ActorSno._captainrumfoord);
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, GuardsReturnToTheGate);
-                    UnlockTeleport(0);
                     if (world.GetActorsBySNO(ActorSno._trout_newtristram_gate_town).FirstOrDefault(d => d.Visible) != null)
                         Open(world, ActorSno._trout_newtristram_gate_town);
                     ActiveArrow(world, ActorSno._g_portal_rectangle_orange_icondoor, WorldSno.trout_tristram_inn);
@@ -217,7 +214,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             });
             #endregion
             #region Rescue Cain
-            Game.QuestManager.Quests.Add(72095, new Quest { RewardXp = 3630, RewardGold = 190, Completed = false, Saveable = true, NextQuest = 72221});
+            Game.QuestManager.Quests.Add(72095, new Quest { Completed = false, Saveable = true, NextQuest = 72221});
 
             Game.QuestManager.Quests[72095].Steps.Add(-1, new QuestStep
             {
@@ -237,7 +234,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 28,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(1);
                     ListenTeleport(101351, new Advance());
                     BringLeahAlong();
                     PointAtTownWaypoint();
@@ -284,7 +280,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             if (Game.CurrentStep == 49 || Game.CurrentStep == 39)
                                 ActiveArrow(world, ActorSno._g_portal_square_blue_cellar, WorldSno.trout_adriascellar);
                     });
-                    ListenProximity(ActorSno._g_portal_square_blue_cellar, new Advance());
+                    ListenProximity(ActorSno._g_portal_square_blue_cellar, FoundAdriasHut, new Advance());
                 }
             });
 
@@ -296,8 +292,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     BringLeahAlong();
-                    ListenProximity(ActorSno._g_portal_square_blue_cellar, new Advance());
-
+                    ListenProximity(ActorSno._g_portal_square_blue_cellar, IsInAdriasHut, new Advance());
                 }
             });
 
@@ -362,6 +357,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 23,
                 OnAdvance = () =>
                 {
+                    RisenBreakIntoTheHut();
                     ListenProximity(ActorSno._trdun_cath_cathedraldoorexterior, new RunScript(() =>
                     {
                         StartConversation(Game.GetWorld(WorldSno.trout_town), 132451);
@@ -466,13 +462,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     Game.GetWorld(WorldSno.trout_town).UnlockNpcs(CainWaitsForLeah);
-                    UnlockTeleport(2);
                     PlayCutscene(1);
                 }
             });
             #endregion
             #region Shattered Crown
-            Game.QuestManager.Quests.Add(72221, new Quest { RewardXp = 900, RewardGold = 195, Completed = false, Saveable = true, NextQuest = 72061});
+            Game.QuestManager.Quests.Add(72221, new Quest { Completed = false, Saveable = true, NextQuest = 72061});
 
             Game.QuestManager.Quests[72221].Steps.Add(-1, new QuestStep
             {
@@ -611,7 +606,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var world = Game.GetWorld(WorldSno.trout_town);
                     script = new CryptPortals();
                     script.Execute(world);
-                    if (Game.Players.Count == 0) UnlockTeleport(6);
                     if (world.GetActorsBySNO(ActorSno._cemetary_gate_trout_wilderness_no_lock).Where(d => d.Visible).FirstOrDefault() != null)
                         Open(world, ActorSno._cemetary_gate_trout_wilderness_no_lock);
                     ListenInteract(ActorSno._a1dun_crypts_leoric_crown_holder, 1, new Advance());
@@ -625,7 +619,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 61,
                 OnAdvance = () =>
                 {
-                    if (!Game.Players.IsEmpty) UnlockTeleport(6);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_crypt_skeletonkingcrown_02, () =>
                     {
                         var world = Game.GetWorld(WorldSno.trdun_crypt_skeletonkingcrown_02);
@@ -668,7 +661,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             });
             #endregion
             #region Reign of Black King
-            Game.QuestManager.Quests.Add(72061, new Quest { RewardXp = 5625, RewardGold = 810, Completed = false, Saveable = true, NextQuest = 117779});
+            Game.QuestManager.Quests.Add(72061, new Quest { Completed = false, Saveable = true, NextQuest = 117779});
 
             Game.QuestManager.Quests[72061].Steps.Add(-1, new QuestStep
             {
@@ -759,7 +752,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         }
                         catch { }
                     });
-                    if (Game.Players.IsEmpty) UnlockTeleport(3);
+                    if (Game.Empty) UnlockTeleport(3);
                     ListenKill(ActorSno._triunecultist_a_templar, 7, new Advance());
                 }
             });
@@ -856,7 +849,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             wall.Destroy();
                         }
                     });
-                    UnlockTeleport(3);
                     if (!Game.Empty)
                         foreach (var plr in Game.Players.Values)
                         {
@@ -893,7 +885,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     {
                         Game.GetWorld(WorldSno.a1trdun_king_level08).GetActorBySNO(ActorSno._trdun_skeletonking_bridge_active, true).Hidden = true;
                     });
-                    UnlockTeleport(4);
                     ListenTeleport(19789, new Advance());
                 }
             });
@@ -1011,7 +1002,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 24,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(5);
                     ListenConversation(117371, new Advance());
                 }
             });
@@ -1028,7 +1018,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             });
             #endregion
             #region Tyrael Sword
-            Game.QuestManager.Quests.Add(117779, new Quest { RewardXp = 4125, RewardGold = 630, Completed = false, Saveable = true, NextQuest = 72738});
+            Game.QuestManager.Quests.Add(117779, new Quest { Completed = false, Saveable = true, NextQuest = 72738});
 
             Game.QuestManager.Quests[117779].Steps.Add(-1, new QuestStep
             {
@@ -1101,7 +1091,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 13,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(7);
                     ListenKill(ActorSno._triunecultist_e, 6, new LaunchConversation(131144));
                     ListenConversation(131144, new LaunchConversation(194412));
                     ListenConversation(194412, new LaunchConversation(141778));
@@ -1142,7 +1131,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             });
             #endregion
             #region Broken Blade
-            Game.QuestManager.Quests.Add(72738, new Quest { RewardXp = 6205, RewardGold = 1065, Completed = false, Saveable = true, NextQuest = 73236});
+            Game.QuestManager.Quests.Add(72738, new Quest { Completed = false, Saveable = true, NextQuest = 73236});
 
             Game.QuestManager.Quests[72738].Steps.Add(-1, new QuestStep
             {
@@ -1282,7 +1271,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
-                    UnlockTeleport(8);
                     ListenConversation(81576, new Advance());
                 }
             });
@@ -1326,7 +1314,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
-                    UnlockTeleport(9);
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield_02, true);
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield, true);
                     ListenInteract(ActorSno._keybox_trout_tristramfield_02, 1, new CompleteObjective(0));
@@ -1446,7 +1433,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             StartConversation(Game.GetWorld(WorldSno.trdun_cave_nephalem_03), 202967);
                         }
                     });
-                    DestroyFollower(ActorSno._leah);
+                    FollowerLeaves(ActorSno._leah);
                     ListenProximity(ActorSno._cain, new Advance());
                 }
             });
@@ -1462,7 +1449,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             });
             #endregion
             #region Doom of Vortham
-            Game.QuestManager.Quests.Add(73236, new Quest { RewardXp = 4950, RewardGold = 670, Completed = false, Saveable = true, NextQuest = 72546});
+            Game.QuestManager.Quests.Add(73236, new Quest { Completed = false, Saveable = true, NextQuest = 72546});
 
             Game.QuestManager.Quests[73236].Steps.Add(-1, new QuestStep
             {
@@ -1655,12 +1642,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = -1,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(10);
                 }
             });
             #endregion
             #region To the Black Cult
-            Game.QuestManager.Quests.Add(72546, new Quest { RewardXp = 8275, RewardGold = 455, Completed = false, Saveable = true, NextQuest = 72801});
+            Game.QuestManager.Quests.Add(72546, new Quest { Completed = false, Saveable = true, NextQuest = 72801});
 
             Game.QuestManager.Quests[72546].Steps.Add(-1, new QuestStep
             {
@@ -1815,7 +1801,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     ListenInteract(ActorSno._trout_highlands_mystic_wagon, 1, new Advance());
-                    if (Game.Empty) UnlockTeleport(11);
                 }
             });
 
@@ -1827,7 +1812,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_highlands_goatmen_chokepoint_gate, true);
-                    UnlockTeleport(11);
                     ListenInteract(ActorSno._trout_highlands_goatmen_chokepoint_gate, 1, new Advance());
                 }
             });
@@ -1861,7 +1845,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 43,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(12);
                     ListenInteract(ActorSno._a1dun_leor_manor_deathofcain_door, 1, new Advance());
                 }
             });
@@ -1890,7 +1873,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             });
             #endregion
             #region Captived Angel
-            Game.QuestManager.Quests.Add(72801, new Quest { RewardXp = 10925, RewardGold = 1465, Completed = false, Saveable = true, NextQuest = 136656});
+            Game.QuestManager.Quests.Add(72801, new Quest { Completed = false, Saveable = true, NextQuest = 136656});
 
             Game.QuestManager.Quests[72801].Steps.Add(-1, new QuestStep
             {
@@ -1909,7 +1892,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 21,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(13);
                     ListenTeleport(19774, new Advance());
                 }
             });
@@ -1944,7 +1926,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 34,
                 OnAdvance = () =>
                 {
-                    UnlockTeleport(14);
                     ListenTeleport(94672, new Advance());
                 }
             });
@@ -2034,7 +2015,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             world.SpawnMonster(ActorSno._butcher, new Vector3D { X = 93.022f, Y = 89.86f, Z = 0.1f });
 
                     });
-                    UnlockTeleport(15);
                     ListenKill(ActorSno._butcher, 1, new Advance());
                 }
             });
@@ -2089,7 +2069,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             });
             #endregion
             #region Return to New Tristram
-            Game.QuestManager.Quests.Add(136656, new Quest { RewardXp = 0, RewardGold = 0, Completed = false, Saveable = true, NextQuest = -1});
+            Game.QuestManager.Quests.Add(136656, new Quest { Completed = false, Saveable = true, NextQuest = -1});
 
             Game.QuestManager.Quests[136656].Steps.Add(-1, new QuestStep
             {

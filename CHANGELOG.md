@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.4.0](#patch-240)**: Act I fixes from playtests that reach every act: story characters gesture, pose and fade out as on live, Deckard Cain's rescue plays like the live game, waypoints open on the live game's schedule, traps hurt, campfire banter plays, quest, event, bounty and rift rewards follow the live game, and endgame and event objects stay out of the campaign.
 - **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
 - **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, your hero no longer freezes on entering the Cathedral, New Tristram's gate guards shoot with real bows, healers light you up when they heal you, the monsters you are hunting are red dots on the minimap, and Act I areas get their own number of elite packs.
 - **[Patch 2.2.2](#patch-222)**: the ground around lamps stays lit, and each area of Acts I and II has its own light, music and ambient sound again.
@@ -28,6 +29,70 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.4.0
+
+*December 25, 2026*
+
+A big Act I round from tester reports, each fix carried to every act and to Adventure Mode: characters move and speak like on live, the Legacy of Cain scenes play closer to the live game, traps and rewards work, and the campaign loses objects that belong to endgame content or to other events.
+
+### Cutscenes and story characters
+
+- **Characters no longer freeze at the end of a gesture.** The ghost of King Leoric hovers again once he has risen from the ledge, and Deckard Cain straightens up after parrying a blow instead of staying bent over, also when the fight is won. The same goes for story characters in every act (#368).
+- **Story characters keep the pose the story gives them.** It used to be lost, for example on the cultists who hold up their hands (#368).
+- **Characters fade away when they leave.** Deckard Cain fades out at the library passage and again at the waypoint to New Tristram, instead of vanishing. Leah does too as she climbs down into Adria's cellar and when she leaves you in the Drowned Temple, and so do Poltahr in Act II and Adria at the end of Act III (#368).
+- **Deckard Cain's rescue plays closer to the live game.** The skeletons chase him well apart from each other. He stumbles over the breaking floor, catches himself and turns to face King Leoric, and the skeletons drop only as the floor gives way. While they besiege him he crouches, turns to each attacker, parries, and strikes back now and then (#368).
+
+### Campaign
+
+- **Waypoints open when they do on live, in all five acts.** New Tristram's stays dark until you kill the Wretched Queen; her death lights the one in the Old Ruins and lets you travel back to town. Until now it was already lit after the fight in the Slaughtered Calf Inn. Later waypoints open at the quest step the live game uses, or earlier if you step on them, and the quest now opens Act V's second Catacombs waypoint, which it never did (#364).
+- **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
+- **Infernal Machine bosses no longer placed in Act III.** Its Siegebreaker and Zoltun Kulle were on the battlefield before Arreat Crater, hidden, in the campaign and in Adventure Mode. They now belong to their own realm only (#365).
+- **Events keep to their own places**, in every act and in Adventure Mode. Cultists of another event no longer wait in Leoric's crypts, Dirgest and his followers no longer stand in the Dahlgur Oasis, Whimsyshire loses a few bears and portals that were never part of it, and townsfolk and an exit from *His Brother's Keeper* are gone from the streets of Westmarch (#391).
+- **Open cellars look open.** In Stinging Winds, Alcarnus, the Dahlgur Oasis and the Battlefields, a closed door stood on the entrance of cellars you can enter (#391).
+- **The prison event of the Battlefields of Eternity** no longer has its demon spawners twice in Adventure Mode (#365).
+- **Traps, falling rocks and crumbling walls go off when they should**, in all acts and in Adventure Mode. Each now has its own distance, as on live: crows take off before you reach them, and big statues no longer fall while you are still far away. The rockfalls of Stinging Winds come again after five minutes instead of once a game.
+- **What has collapsed stays collapsed**, in all acts. Statues, walls, bannisters and log traps stood up whole again seconds after they fell, and when you left and came back.
+- **Traps hurt**, in all acts and in Adventure Mode. They went off and did nothing; now the punji gates of Tristram, falling logs, the oasis plants of Act II, the demon mines of Act III and the falling rocks and mines of Pandemonium all strike when you see them strike, monsters as well as heroes. Lure a pack into a log trap: it takes a large part of their health, and what it kills drops loot. Demon mines throw you back, molten rocks leave a burning pool, some rocks break into rocklings, and the corpse piles of Act I and the scavenger holes bring out their monsters (#388).
+- **Pandemonium's ordnance mines go off** as you come near. They used to just stand there (#388).
+- **The Cathedral's chandeliers and crumbling walls** crush and stun the monsters under them, as they should when you bring them down (#388).
+- **Taking Belial's soul** at the end of Act II no longer raises a server error halfway through the click.
+
+### Act I
+
+- **Crows that fly away are gone.** The crows feeding on the dead militiaman at the Old Ruins took off, then popped back beside the body and twitched there. They now leave for good, and so do the crows and flocks of the other acts and the rocks that fall in the Spire (#367).
+- **The dying guard dies.** The wounded guard on Cathedral Level 1 crawled on forever after his last words. He now collapses as they end, lies there for good and drops some gold (#363).
+
+### Conversations
+
+- **Your followers talk to each other at the camp fire.** The Templar, the Scoundrel and the Enchantress, once they have joined you, chat as you come near, in the towns of all five acts and in Adventure Mode: about something else each time, stories in the right order, and what they say alone follows the act. Tyrael and Lorath do the same in the Adventure Mode towns. None of it ever played before (#389).
+- **Conversations no longer open with an empty line from your hero.** 39 of them, in all acts, start with a choice between lines that the server took for a line (#389).
+- **Lines are no longer cut off for heroines.** Brother Malachi's bubble in *A Shattered Crown* vanished as soon as it came up if you play a woman. So did lines in more than 300 other conversations of all acts, wherever women get their own version of a line, and in about 120 for men (#362).
+- **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
+- **People move their hands when they talk.** They used to stand like statues through every conversation. Now they nod, point, shrug or plead as each line asks, in all five acts and Adventure Mode, and Leah puts a hand to her hair (#366).
+- **So does your hero**, of every class and gender, on the lines that ask for it: they point, shrug, nod or shake their head. You can walk off at any time (#392).
+
+### Leah and other archers
+
+- **Leah's arrows leave from her bow, not from between her legs.** The same goes for every other archer and knife thrower whose shots started at ground level: skeleton archers, grave robbers, the Necromancer's revived archers, the Crusader's Avatars of the Order and the Witch Doctor's fetish hunters (#366).
+
+### Quest rewards
+
+- **The Quest Complete box appears wherever the live game shows it**, not only at the end of a quest: after Leah's talk in the Hidden Cellar, the Skeleton King, the Warden, the Butcher and some fifty other moments across the five acts (#366). *The Broken Blade* and *The Doom in Wortham* pay along the way and, as on live, show no box when they end.
+- **Quest XP and gold follow your level and difficulty**, with the live game's amounts, instead of one fixed sum per quest. A quest your hero has already completed pays less, also as on live.
+- **Quests give items again**: 39 campaign steps put a magic item for your class in the box and in your backpack (at your feet if it is full).
+- **Events, bounties and Nephalem Rifts pay the live game's amounts too**, for your level and difficulty, instead of sums of our own. Many events paid next to nothing (*Last Stand of the Ancients* gave 100 XP and 100 gold) and some nothing at all. A bounty now pays less gold and a closed rift far more experience. An event that pays less the second time remembers that your hero has done it (#390).
+- **Cursed chests and *Carrion Farm* finish like on live**: the waves end with a last pack to kill, and the farmer thanks you before you are paid (#390).
+- **No more stray item in Act V.** Four moments, such as reaching the Survivors' Enclave, gave a magic item when you replayed the quest. The live game gives nothing there (#390).
+- **Resetting your campaign also resets what events have paid**, as the game's own warning says: all quest rewards start over (#390).
+
+### The Legacy of Cain: Adria's hut
+
+- **"Find Adria's Hut" ends at the checkpoint outside and "Search Adria's Hut" in the hut.** Both used to complete together (#366).
+- **The hut's back wall stands until you climb out of the cellar.** Then the Risen tear it down. Any pack that happened to stand behind it used to break it before you arrived; the same goes for the other doors and barricades that belong to a quest.
+- **Leah calls out the hidden cellar the moment you step into the hut** and runs ahead of you. Down in the cellar she stands beside the ladder, turns to you and stays there.
 
 ---
 

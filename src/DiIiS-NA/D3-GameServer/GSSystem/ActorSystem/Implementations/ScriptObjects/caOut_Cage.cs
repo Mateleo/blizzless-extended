@@ -23,7 +23,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			if (Attributes[GameAttributes.Disabled]) return;
 
 			PlayAnimation(5, (AnimationSno)AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening]);
-			SetIdleAnimation((AnimationSno)AnimationSetKeys.Open.ID);
+			SetIdleAnimation(AnimationSetKeys.Open);
 
 			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
 			Attributes.BroadcastChangedIfRevealed();

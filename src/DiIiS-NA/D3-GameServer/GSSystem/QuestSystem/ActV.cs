@@ -60,7 +60,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		public override void SetQuests()
 		{
 			#region The Fall of Westmarch.
-			Game.QuestManager.Quests.Add(251355, new Quest { RewardXp = 7000, RewardGold = 620, Completed = false, Saveable = true, NextQuest = 284683, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(251355, new Quest { Completed = false, Saveable = true, NextQuest = 284683, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[251355].Steps.Add(-1, new QuestStep
 			{
@@ -213,7 +213,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 67,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(0);
 					var Tyrael = Game.GetWorld(WorldSno.x1_westmarch_hub).ShowOnlyNumNPC(ActorSno._x1_tyrael_hurt, 0) as InteractiveNPC;
 					AddQuestConversation(Tyrael, 252100);
 					ListenConversation(252100, new Advance());
@@ -246,7 +245,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Souls of the Dead
-			Game.QuestManager.Quests.Add(284683, new Quest { RewardXp = 7000, RewardGold = 620, Completed = false, Saveable = true, NextQuest = 285098, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(284683, new Quest { Completed = false, Saveable = true, NextQuest = 285098, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[284683].Steps.Add(-1, new QuestStep
 			{
@@ -297,7 +296,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 60,
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt);
-					UnlockTeleport(1);
 					foreach (var Myst in world.GetActorsBySNO(ActorSno._pt_mystic_novendor_nonglobalfollower))
 					{
 						Myst.HideFromPlayers();
@@ -389,7 +387,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 									TurnImmediately = true
 								}, Myst);
 
-								Myst.PlayActionAnimation(AnimationSno.mystic_crawl_01);
+								Myst.PlayActionAnimation(AnimationSno.mystic_crawl_01, ticksToPlay: Actor.UntilReplaced);
 								AddQuestConversation(Myst, 305750);
 							}
 						}
@@ -458,7 +456,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 53,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(2);
 					Game.AddOnLoadWorldAction(WorldSno.x1_westm_deathorb_kerwinsrow, () =>
 					{
 						if (Game.CurrentQuest == 284683 && Game.CurrentStep == 49)
@@ -560,7 +557,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region The Harbinger
-			Game.QuestManager.Quests.Add(285098, new Quest { RewardXp = 7000, RewardGold = 620, Completed = false, Saveable = true, NextQuest = 257120, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(285098, new Quest { Completed = false, Saveable = true, NextQuest = 257120, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[285098].Steps.Add(-1, new QuestStep
 			{
@@ -600,7 +597,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 14,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(3);
 					ListenKill(ActorSno._x1_urzael_boss, 1, new Advance());
 				})
 			});
@@ -655,7 +651,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region The Witch
-			Game.QuestManager.Quests.Add(257120, new Quest { RewardXp = 7000, RewardGold = 620, Completed = false, Saveable = true, NextQuest = 263851, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(257120, new Quest { Completed = false, Saveable = true, NextQuest = 263851, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[257120].Steps.Add(-1, new QuestStep
 			{
@@ -732,7 +728,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 73,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(4);
 					ListenInteract(ActorSno._x1_bog_catacombsportal_beaconloc_first, 1, new Advance());
 					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
 				})
@@ -762,7 +757,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 110,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(5);
 					ListenTeleport(283567, new AdvanceWithNotify());
 				})
 			});
@@ -773,7 +767,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 14,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(6);
 					ListenTeleport(287220, new AdvanceWithNotify());
 				})
 			});
@@ -844,7 +837,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region The Pandemonium Gate
-			Game.QuestManager.Quests.Add(263851, new Quest { RewardXp = 7000, RewardGold = 620, Completed = false, Saveable = true, NextQuest = 273790, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(263851, new Quest { Completed = false, Saveable = true, NextQuest = 273790, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[263851].Steps.Add(-1, new QuestStep
 			{
@@ -911,7 +904,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region The Battlefields of Eternity
-			Game.QuestManager.Quests.Add(273790, new Quest { RewardXp = 7000, RewardGold = 620, Completed = false, Saveable = true, NextQuest = 269552, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(273790, new Quest { Completed = false, Saveable = true, NextQuest = 269552, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[273790].Steps.Add(-1, new QuestStep
 			{
@@ -1000,7 +993,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 45,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(8);
 					ListenInteract(ActorSno._x1_pandext_siegerune, 2, new Advance());
 				})
 			});
@@ -1051,7 +1043,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Breaching the Fortress
-			Game.QuestManager.Quests.Add(269552, new Quest { RewardXp = 7000, RewardGold = 620, Completed = false, Saveable = true, NextQuest = 273408, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(269552, new Quest { Completed = false, Saveable = true, NextQuest = 273408, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[269552].Steps.Add(-1, new QuestStep
 			{
@@ -1068,7 +1060,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 25,
 				OnAdvance = new Action(() => {
-                    UnlockTeleport(9);
                     ListenTeleport(295228, new Advance());
 					var RamWorld = Game.GetWorld(WorldSno.x1_pand_batteringram);
                     var backgroundActor = RamWorld.GetActorBySNO(ActorSno._x1_pand_batteringram_background_static);
@@ -1189,7 +1180,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 			#region Angel of Death
-			Game.QuestManager.Quests.Add(273408, new Quest { RewardXp = 7000, RewardGold = 620, Completed = false, Saveable = true, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+			Game.QuestManager.Quests.Add(273408, new Quest { Completed = false, Saveable = true, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
 			Game.QuestManager.Quests[273408].Steps.Add(-1, new QuestStep
 			{
@@ -1227,7 +1218,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 36,
 				OnAdvance = new Action(() => {
 					RemoveConversations(Game.GetWorld(WorldSno.x1_fortress_level_01).GetActorBySNO(ActorSno._tyrael));
-					UnlockTeleport(10);
 					ListenInteract(ActorSno._x1_fortress_spiritbarbarian, 1, new LaunchConversation(335174));
 					ListenInteract(ActorSno._x1_fortress_spiritcrusadermmaster, 1, new LaunchConversation(336672));
 					ListenInteract(ActorSno._x1_fortress_spiritcrusaderfmaster, 1, new LaunchConversation(336674));
@@ -1287,7 +1277,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 3,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(11);
 					ListenKill(ActorSno._x1_fortress_soul_grinder_a, 1, new Advance());
 					Game.AddOnLoadWorldAction(WorldSno.x1_fortress_level_02, () =>
 					{

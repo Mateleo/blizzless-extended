@@ -44,17 +44,29 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 
 		public static List<Monster> RaiseAll(World passage, int group) => Spawners(passage, group).Select(Raise).Where(guard => guard != null).ToList();
 
-		// The skeletons around Cain hack at him, and he parries with his staff, until a hero comes close or hurts them.
+		// The skeletons around Cain hack at him until a hero comes close or hurts them. He cowers, turns to parry their blows and
+		// now and then swings his staff round at them; once none is left beside him he stands up again.
 		public class Siege
 		{
+			const int TicksToSwing = 120, SwingLands = 30, PhysicalHit = 0;
+			const float SwingReach = 9f;
+
 			readonly Dictionary<Monster, int> _nextBlow = new();
-			int _nextParry;
+			int _nextAnswer, _answers;
+			int? _swingLands;
+			bool _cowers;
 
 			public void Update(Actor cain)
 			{
 				if (cain?.World == null) return;
 				var tick = cain.World.Game.TickCounter;
-				foreach (var guard in cain.World.GetActorsBySNO(ActorSno._skeleton_a_cain).OfType<Monster>().Where(g => !g.Dead))
+				var guards = cain.World.GetActorsBySNO(ActorSno._skeleton_a_cain).OfType<Monster>().Where(g => !g.Dead).ToList();
+				var besieged = guards.Any(guard => MovementHelpers.GetDistance(guard.Position, cain.Position) <= AtCain);
+				if (besieged && !_cowers) cain.SetIdleAnimation(AnimationSno.cain_emote_cower_01);
+				if (!besieged) Lift(cain);
+				_cowers = besieged;
+				if (tick >= _swingLands) LandSwing(cain, guards, tick);
+				foreach (var guard in guards)
 				{
 					if (!_nextBlow.TryGetValue(guard, out var blow))
 					{
@@ -72,11 +84,42 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 						{
 							_nextBlow[guard] = tick + TicksBetweenBlows;
 							guard.PlayActionAnimation(AnimationSno.skeleton_attacknew);
-							if (tick < _nextParry) continue;
-							_nextParry = tick + TicksBetweenBlows;
-							cain.PlayActionAnimation(AnimationSno.cain_emote_cower_parry_01);
+							if (tick >= _nextAnswer) Answer(cain, guard, tick);
 						}
 					}
+				}
+			}
+
+			public void Lift(Actor cain)
+			{
+				if (_cowers && cain?.World != null) cain.ResetIdleAnimation();
+				_cowers = false;
+				_swingLands = null;
+			}
+
+			void Answer(Actor cain, Monster guard, int tick)
+			{
+				cain.TranslateFacing(guard.Position);
+				if (++_answers % 3 == 0)
+				{
+					_nextAnswer = tick + TicksToSwing;
+					_swingLands = tick + SwingLands;
+					cain.PlayActionAnimation(AnimationSno.cain_swing_01, ticksToPlay: TicksToSwing);
+					return;
+				}
+				var take = _answers % 3 - 1;
+				_nextAnswer = tick + Actor.AnimationTicks(AnimationSno.cain_emote_cower_parry_01, permutation: take);
+				cain.PlayAnimation(3, AnimationSno.cain_emote_cower_parry_01, permutation: take);
+			}
+
+			void LandSwing(Actor cain, List<Monster> guards, int tick)
+			{
+				_swingLands = null;
+				foreach (var guard in guards.Where(g => g.Brain?.State == BrainState.Off && MovementHelpers.GetDistance(g.Position, cain.Position) <= SwingReach))
+				{
+					guard.PlayHitEffect(PhysicalHit, cain);
+					guard.PlayActionAnimation(AnimationSno.skeleton_gethit);
+					_nextBlow[guard] = tick + TicksBetweenBlows;
 				}
 			}
 		}

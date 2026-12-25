@@ -714,6 +714,8 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
+		private const int AdventureMode = 312429;
+
 		public void ResetCampaignProgress()
 		{
 			var dbToon = DbToon;
@@ -722,11 +724,12 @@ namespace DiIiS_NA.LoginServer.Toons
 				using var session = Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
 				using var transaction = session.BeginTransaction();
 				var persisted = session.Get<DBToon>(PersistentID, NHibernate.LockMode.Upgrade);
-				var campaignHistory = session.QueryOver<DBQuestHistory>()
-					.Where(h => h.DBToon.Id == PersistentID)
-					.WhereRestrictionOn(h => h.QuestId).IsIn(_allQuests)
+				// The client warns that "all quest rewards and first time boss kill rewards will be reset" (string list 333334,
+				// ResetQuestWarningTitleDescription), so what events already paid goes too: a hero earns the first rewards again.
+				var history = session.QueryOver<DBQuestHistory>()
+					.Where(h => h.DBToon.Id == PersistentID && h.QuestId != AdventureMode)
 					.List();
-				foreach (var quest in campaignHistory)
+				foreach (var quest in history)
 					session.Delete(quest);
 
 				persisted.CurrentAct = 0;
@@ -865,7 +868,7 @@ namespace DiIiS_NA.LoginServer.Toons
 				}
 				else
 				{
-					var dbQuests = DBSessions.SessionQueryWhere<DBQuestHistory>(dbi => dbi.DBToon.Id == PersistentID);
+					var dbQuests = ReadCampaignHistory();
 #if DEBUG
 					digest
 						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)

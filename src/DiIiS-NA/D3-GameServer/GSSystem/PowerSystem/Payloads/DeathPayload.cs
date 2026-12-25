@@ -849,7 +849,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (LootAndExp)
 				{
 					if (Context.User is Player || Context.User is Minion || Context.User is Hireling ||
-					    Context.User == Target)
+					    Context.User is Gizmo || Context.User == Target)
 					{
 						Player player = null;
 						switch (Context.User)

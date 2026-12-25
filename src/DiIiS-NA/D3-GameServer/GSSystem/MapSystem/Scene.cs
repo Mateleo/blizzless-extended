@@ -43,6 +43,109 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public static readonly Dictionary<int, List<Marker>> EventMarkers = new();
 		private const string EventLabel = "p43_", EventWorlds = "p43_ad_";
 
+		/// <summary>
+		/// Markers of the "(UberBoss)" sets: the Infernal Machine's bosses, their trigger and gate. Act III's battlefield
+		/// has them too, in every game mode, but they belong to the uber realms only (#365).
+		/// </summary>
+		public static readonly Dictionary<int, List<Marker>> UberMarkers = new();
+		private const string UberLabel = "(UberBoss)";
+
+		// Only the label of the marker set, "<scene> (Set Dungeons)", says that its markers belong to Adventure Mode:
+		// few of them carry the AdventureModeOnly tag themselves (#365).
+		private static readonly string[] AdventureLabels =
+			{ "Set Dungeon", "SetDung_", "Adventure Mode", "AdventureMode", "- Adventure", "Open World", "OpenWorld" };
+
+		private static bool IsAdventureMarkerSet(string name)
+		{
+			var label = name.IndexOf(" (", StringComparison.Ordinal);
+			return label >= 0 && AdventureLabels.Any(l => name.IndexOf(l, label, StringComparison.OrdinalIgnoreCase) >= 0);
+		}
+
+		// Where a scene has a story and an Adventure Mode version of an actor, live's data tags the story one StoryModeOnly.
+		// Two events of Act V's battlefields, "(Demons)" and "(Forgotten War)", miss the tag and got both in Adventure Mode.
+		private static void TagStoryTwins(List<Marker> markers, List<Marker> adventureMarkers)
+		{
+			foreach (var marker in markers.Except(adventureMarkers))
+			{
+				var at = marker.PRTransform.Vector3D;
+				if (!marker.TagMap.ContainsKey(MarkerKeys.StoryModeOnly) && adventureMarkers.Any(twin => twin.Type == marker.Type &&
+						twin.SNOHandle.Id == marker.SNOHandle.Id && twin.PRTransform.Vector3D.DistanceSquared(ref at) < 1f))
+					marker.TagMap.Add(MarkerKeys.StoryModeOnly, new TagMapEntry(0, MarkerKeys.StoryModeOnly.ID, 1, null));
+			}
+		}
+
+		/// <summary>
+		/// Markers of an event's sets, by scene, with the worlds that load them. Live's world rules pick the labels of a world;
+		/// the client data lacks all but a few old Act I rules, so every world got every set of its scenes (#391).
+		/// </summary>
+		public static readonly Dictionary<int, List<(string[] Worlds, List<Marker> Markers)>> BoundMarkers = new();
+
+		private static readonly string[] Nowhere = Array.Empty<string>(), Rifts = { "x1_lr_" }, DateDungeon = { "p2_datedungeon_" },
+			Scoundrel = { "p2_scoundrelevent", "x1_westm_scoundrelevent" };
+
+		// Label: the start of the names of its worlds.
+		private static readonly Dictionary<string, string[]> LabelWorlds = new(StringComparer.OrdinalIgnoreCase)
+		{
+			["Date"] = DateDungeon, ["DateDungeon"] = DateDungeon, ["DateEvent"] = DateDungeon, ["P2_DateDungeon_Event"] = DateDungeon,
+			["Scoundrel"] = Scoundrel, ["Scoundrel2"] = Scoundrel, ["Scoundrel Event"] = Scoundrel, ["Scoundrel Event Entrance"] = Scoundrel,
+			["ScoundrelEvent"] = Scoundrel, ["ScoundrelEvent02"] = Scoundrel, ["ScoundrelEvent2"] = Scoundrel,
+			["ScoundrelJailEvent"] = Scoundrel, ["ScoundrelLighting"] = Scoundrel,
+			// These still have a rule. Leoric's ruined tower in the Highlands has the event's entrance under the same label.
+			["Tower of Power"] = new[] { "a1trdun_cath_tower_of_power", "trout_town" },
+			["Event_Tower_Of_Power"] = new[] { "a1trdun_cath_tower_of_power" },
+			["TemplarIntro"] = new[] { "a1trdun_level05_templar" },
+			["NoCrown"] = new[] { "trdun_crypt_falsepassage_" },
+			["PvP Starts"] = new[] { "pvp_" },
+			// "Loot run" is the data's name for a rift. The Blood Marsh has its exits to the Catacombs in such sets only.
+			["LootRun"] = new[] { "x1_lr_", "x1_bog_01" },
+			["Loot Run"] = Rifts, ["LootRuns"] = Rifts, ["LootRun Exit"] = Rifts, ["LootRunDoor"] = Rifts,
+			// No world, quest or bounty of the game data has these.
+			["ShenAdventure"] = Nowhere, ["ShenAdventure2"] = Nowhere, ["MysticEntrance"] = Nowhere, ["TimedDungeon"] = Nowhere, ["Disabled"] = Nowhere,
+		};
+
+		// What stands in a scene without its cellar or event, and the label of that one: live loads one or the other. Here the
+		// cellar or event always loads; a rift has no cellar behind the door.
+		private static readonly Dictionary<string, (string[] Instead, string[] Worlds)> Fallbacks = new(StringComparer.OrdinalIgnoreCase)
+		{
+			["NoCellar"] = (new[] { "Cellar", "Vendor_Collector" }, Rifts),
+			["NoRandomCellar"] = (new[] { "RandomCellar", "RandonCellar" }, Rifts),
+			["WestNoCellar"] = (new[] { "WestCellar" }, Rifts),
+			["EastNoCellar"] = (new[] { "EastCellar" }, Rifts),
+			["Closed Cellar"] = (new[] { "Oasis Cellars A", "Zakarwa Merchant" }, Rifts),
+			["NoEvent"] = (new[] { "FireGrateEvent", "The Descent Event", "Scare Zombie Event" }, Nowhere),
+		};
+
+		private static string LabelOf(string set)
+		{
+			set = set.TrimEnd();
+			var start = set.LastIndexOf('(');
+			return start >= 0 && set.EndsWith(')') ? set[(start + 1)..^1] : "";
+		}
+
+		// The worlds a labelled set is bound to, null for one that loads with its scene.
+		private static string[] WorldsOf(string label, IEnumerable<string> sceneLabels)
+		{
+			if (LabelWorlds.TryGetValue(label, out var worlds)) return worlds;
+			return Fallbacks.TryGetValue(label, out var fallback) && sceneLabels.Any(l => fallback.Instead.Contains(l, StringComparer.OrdinalIgnoreCase))
+				? fallback.Worlds : null;
+		}
+
+		/// <summary>The markers a scene has in a world: its own, then those only that world's kind gets.</summary>
+		public static List<Marker> MarkersIn(WorldSno world, int scene, out int own)
+		{
+			own = 0;
+			if (!PreCachedMarkers.TryGetValue(scene, out var markers)) return new();
+			var name = world.ToString();
+			if (BoundMarkers.TryGetValue(scene, out var bound))
+				markers = markers.Concat(bound.Where(b => b.Worlds.Any(w => name.StartsWith(w, StringComparison.Ordinal))).SelectMany(b => b.Markers)).ToList();
+			own = markers.Count;
+			if (name.StartsWith(EventWorlds) && EventMarkers.TryGetValue(scene, out var eventMarkers))
+				markers = markers.Concat(eventMarkers).ToList();
+			if (world.IsUberWorld() && UberMarkers.TryGetValue(scene, out var uberMarkers))
+				markers = markers.Concat(uberMarkers).ToList();
+			return markers;
+		}
+
 		public SNOHandle SceneSNO { get; private set; }
 
 		public int SceneGroupSNO { get; set; }
@@ -184,10 +287,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		{
 			GizmoSpawningLocations = new List<PRTransform>[26];
 
-			if (!PreCachedMarkers.TryGetValue(SceneSNO.Id, out var markers)) return;
-			var ownMarkers = markers.Count;
-			if (World.SNO.ToString().StartsWith(EventWorlds) && EventMarkers.TryGetValue(SceneSNO.Id, out var eventMarkers))
-				markers = markers.Concat(eventMarkers).ToList();
+			var markers = MarkersIn(World.SNO, SceneSNO.Id, out var ownMarkers);
 
 			for (var i = 0; i < markers.Count; i++)
 			{
@@ -348,9 +448,12 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					PreCachedMarkers.Add(snoId, sceneMarkers);
 				}
 
-				List<Marker> eventMarkers = null;
+				List<Marker> eventMarkers = null, uberMarkers = null;
+				var adventureMarkers = new List<Marker>();
 				seen.Clear();
 				seenSets.Clear();
+				var labels = sets.Where(markerSetAssets.ContainsKey).Select(s => LabelOf(markerSetAssets[s].Name)).ToList();
+				var boundSets = new List<(string[] Worlds, List<Marker> Markers)>();
 				for (int j = 0; j < sets.Count; j++)
 				{
 					int markerSet = sets[j];
@@ -359,15 +462,33 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					var target = sceneMarkers;
 					if (markerSetAssets[markerSet].Name.Contains(EventLabel, StringComparison.OrdinalIgnoreCase))
 						target = eventMarkers ??= new List<Marker>();
+					else if (markerSetAssets[markerSet].Name.EndsWith(UberLabel, StringComparison.OrdinalIgnoreCase))
+						target = uberMarkers ??= new List<Marker>();
+					else if (WorldsOf(LabelOf(markerSetAssets[markerSet].Name), labels) is { } worlds)
+					{
+						boundSets.Add((worlds, markers));
+						continue;
+					}
+					var adventureOnly = IsAdventureMarkerSet(markerSetAssets[markerSet].Name);
 
 					for (int k = 0; k < markers.Count; k++)
 					{
 						var marker = markers[k];
 						if (!seen.Add(new MarkerDedupKey(marker))) { duplicates++; continue; }
+						if (adventureOnly && !marker.TagMap.ContainsKey(MarkerKeys.AdventureModeOnly))
+							marker.TagMap.Add(MarkerKeys.AdventureModeOnly, new TagMapEntry(0, MarkerKeys.AdventureModeOnly.ID, 1, null));
+						if (adventureOnly) adventureMarkers.Add(marker);
 						target.Add(marker);
 					}
 				}
+				// After the others: a marker both have loads everywhere.
+				var bound = boundSets.GroupBy(b => b.Worlds)
+					.Select(g => (g.Key, g.SelectMany(b => b.Markers).Where(m => !seen.Contains(new MarkerDedupKey(m))).DistinctBy(m => new MarkerDedupKey(m)).ToList()))
+					.Where(b => b.Item2.Count > 0).ToList();
+				if (bound.Count > 0) BoundMarkers[snoId] = bound;
 				if (eventMarkers != null) EventMarkers[snoId] = eventMarkers;
+				if (uberMarkers != null) UberMarkers[snoId] = uberMarkers;
+				if (adventureMarkers.Count > 0) TagStoryTwins(sceneMarkers, adventureMarkers);
 				if (sceneMarkers.Capacity != sceneMarkers.Count)
 					sceneMarkers.TrimExcess();
 			}

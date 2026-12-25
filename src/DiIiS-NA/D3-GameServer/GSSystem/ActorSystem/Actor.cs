@@ -101,7 +101,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public bool Visible { get; private set; }
 
 		public DiIiS_NA.Core.MPQ.FileFormats.QuestRange _questRange;
-		private AnimationSno _idleAnimation = AnimationSno._NONE;
 
 		protected DiIiS_NA.Core.MPQ.FileFormats.ConversationList ConversationList;
 		protected int ConversationListSno = -1;
@@ -573,23 +572,114 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}, target);
 		}
 
+		// PlayAnimationMessage.Duration: the client stores no end for -2 (0x140777ec0), so the actor never goes back to its
+		// idle and a one-shot animation stands still on its last frame (#368).
+		public const int UntilReplaced = -2;
+
+		private const int NoIdleTag = -1;
+		private int _idleTag = NoIdleTag;
+		private AnimationSno _idlePose = AnimationSno._NONE;
+
+		protected bool HasScriptedIdle => _idleTag != NoIdleTag || _idlePose != AnimationSno._NONE;
+
+		// The client keeps an actor's idle as a tag of its anim set (0x140776990) and finds nothing to play for an SNO.
 		public void SetIdleAnimation(AnimationSno animationSNO)
 		{
-			if (this.World == null || animationSNO == AnimationSno._NONE) return;
-			_idleAnimation = animationSNO;
-
-			World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
-			{
-				ActorID = this.DynamicID(plr),
-				AnimationSNO = (int)animationSNO
-			}, this);
+			if (World == null || animationSNO == AnimationSno._NONE) return;
+			var tagged = AnimationSet?.Animations.FirstOrDefault(entry => entry.Value == animationSNO) ?? default;
+			_idleTag = tagged.Value == animationSNO ? tagged.Key : NoIdleTag;
+			_idlePose = _idleTag == NoIdleTag ? animationSNO : AnimationSno._NONE;
+			ShowIdle();
 		}
+
+		public void SetIdleAnimation(TagKeyInt tag)
+		{
+			if (World == null) return;
+			_idleTag = tag.ID;
+			_idlePose = AnimationSno._NONE;
+			ShowIdle();
+		}
+
+		private void ShowIdle()
+		{
+			var (tag, pose) = (_idleTag, _idlePose);
+			World.BroadcastIfRevealed(plr => IdleMessage(plr, tag, pose), this);
+		}
+
+		// Back to the idle of the actor's anim set.
+		public void ResetIdleAnimation()
+		{
+			if (World == null || !HasScriptedIdle) return;
+			_idleTag = UsualIdleTag;
+			_idlePose = AnimationSno._NONE;
+			ShowIdle();
+			_idleTag = NoIdleTag;
+		}
+
+		private int UsualIdleTag => this is Living && AnimationSet?.TagExists(AnimationTags.Idle) == true ? AnimationSetKeys.Idle.ID : AnimationSetKeys.IdleDefault.ID;
+
+		private bool HasTalkIdle => !HasScriptedIdle && AnimationSet?.Animations.ContainsKey(AnimationSetKeys.Talk.ID) == true;
+
+		protected virtual bool IsBusy => IsWalkingScripted;
+
+		protected virtual int GestureReason => 5;
+
+		/// <summary>
+		/// Moves the actor's hands as it says a line. The 2.8.0 client does nothing with a line's AnimationTag of its own. Retail:
+		/// the animation the line names, else the first take of the talk animation as the actor begins to speak, and the talk
+		/// animation for an idle, whose takes the client picks (#366). One player sees it, as each hears a conversation of
+		/// their own.
+		/// </summary>
+		public void GestureTo(Player player, int lineTag, bool beginsToSpeak)
+		{
+			if (World == null || Dead || !IsRevealedToPlayer(player)) return;
+			if (beginsToSpeak && HasTalkIdle)
+				player.InGameClient.SendMessage(IdleMessage(player, AnimationSetKeys.Talk.ID, AnimationSno._NONE));
+			if (lineTag == -1 && beginsToSpeak && HasTalkIdle) lineTag = AnimationSetKeys.Talk.ID;
+			if (IsBusy || AnimationSet == null || !AnimationSet.Animations.TryGetValue(lineTag, out var gesture) || gesture == AnimationSno._NONE) return;
+			player.InGameClient.SendMessage(new PlayAnimationMessage
+			{
+				ActorID = DynamicID(player),
+				AnimReason = GestureReason,
+				tAnim = new[] { new PlayAnimationMessageSpec { Duration = DiIiS_NA.Core.MPQ.FileFormats.Anim.TicksOf(gesture), AnimationSNO = (int)gesture, Speed = 1f } }
+			});
+		}
+
+		public void StopGesturingTo(Player player)
+		{
+			if (World == null || Dead || !HasTalkIdle || !IsRevealedToPlayer(player)) return;
+			player.InGameClient.SendMessage(IdleMessage(player, UsualIdleTag, AnimationSno._NONE));
+		}
+
+		// An idle the actor's anim set does not hold can only be played, and kept.
+		private GameMessage IdleMessage(Player plr, int tag, AnimationSno pose) => tag != NoIdleTag
+			? new SetIdleAnimationMessage { ActorID = DynamicID(plr), AnimationSNO = tag }
+			: new PlayAnimationMessage
+			{
+				ActorID = DynamicID(plr),
+				AnimReason = 3,
+				tAnim = new[] { new PlayAnimationMessageSpec { Duration = UntilReplaced, AnimationSNO = (int)pose, Speed = 1f } }
+			};
+
+		// One pass of an animation. Its frame rate is in frames a tick.
+		public static int AnimationTicks(AnimationSno animation, float speed = 1f, int permutation = 0)
+		{
+			if (OneShot(animation) is not { } anim) return UntilReplaced;
+			var pass = anim.Permutations[Math.Clamp(permutation, 0, anim.Permutations.Count - 1)];
+			return pass.FrameRate > 0f && speed > 0f ? Math.Max(1, (int)Math.Ceiling((pass.KeyframePosCount - 1) / pass.FrameRate / speed)) : UntilReplaced;
+		}
+
+		private static DiIiS_NA.Core.MPQ.FileFormats.Anim OneShot(AnimationSno animation) =>
+			MPQStorage.Data.Assets[SNOGroup.Anim].TryGetValue((int)animation, out var asset) &&
+			asset.Data is DiIiS_NA.Core.MPQ.FileFormats.Anim { PlaybackMode: 0, Permutations.Count: > 0 } anim ? anim : null;
+
+		private const int DeathReason = 11;
 
 		public void PlayAnimationAsSpawn(AnimationSno animationSNO)
 		{
 			if (this is Monster)
 			{
-
+				var length = AnimationTicks(animationSNO);
 				World.BroadcastIfRevealed(plr => new PlayAnimationMessage
 					{
 						ActorID = DynamicID(plr),
@@ -599,7 +689,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						{
 							new PlayAnimationMessageSpec
 							{
-								Duration = -2,
+								Duration = length,
 								AnimationSNO = (int)animationSNO,
 								PermutationIndex = 0x0,
 								AnimationTag = 0,
@@ -620,6 +710,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 			if (this.World == null) return;
 
+			// Bodies and gizmos keep the last frame: a corpse stays down and a lever stays pulled.
+			var length = this is Living && animationType != DeathReason ? AnimationTicks(animationSNO, speed, permutation) : UntilReplaced;
 			World.BroadcastIfRevealed(plr => new PlayAnimationMessage
 			{
 				ActorID = DynamicID(plr),
@@ -629,7 +721,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				{
 					new()
 					{
-						Duration = ticksToPlay ?? -2,
+						Duration = ticksToPlay ?? length,
 						AnimationSNO = (int)animationSNO,
 						PermutationIndex = permutation,
 						AnimationTag = 0,
@@ -736,6 +828,19 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			SetVisible(false);
 		}
 
+		// Leaves the scene as an actor does who goes through a door or a portal. The client fades the body of an actor marked
+		// Deleted_On_Server over Scripted_Fade_Time ticks (0x1403ab440, 0x1403bbde0); any other vanishes at once (#368).
+		public void FadeAway()
+		{
+			if (World == null) return;
+			Attributes[GameAttributes.Deleted_On_Server] = true;
+			Attributes[GameAttributes.Scripted_Fade_Time] = 60;
+			Attributes.BroadcastChangedIfRevealed();
+			HideFromPlayers();
+			Attributes[GameAttributes.Deleted_On_Server] = false;
+			Attributes[GameAttributes.Scripted_Fade_Time] = 0;
+		}
+
 		public void SetVisible(bool visibility)
 		{
 			Visible = visibility;
@@ -774,20 +879,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			lock (player.RevealSync)
 			{
 				if (Hidden || Dead || !Visible || World == null) return false;
-
-                var mysticHiddenWorlds = new[] {
-                    WorldSno.trdun_crypt_falsepassage_01,
-					WorldSno.trdun_crypt_falsepassage_02,
-					WorldSno.trdun_crypt_fields_flooded_memories_level01,
-					WorldSno.trdun_crypt_fields_flooded_memories_level02,
-					WorldSno.trdun_crypt_skeletonkingcrown_00,
-					WorldSno.trdun_crypt_skeletonkingcrown_01,
-					WorldSno.trdun_crypt_skeletonkingcrown_02,
-				};
-				if (SNO == ActorSno._pt_mystic_novendor_nonglobalfollower && mysticHiddenWorlds.Contains(World.SNO)) return false;
-
-				if (World.SNO == WorldSno.a1trdun_level04 && SNO is ActorSno._trdun_cath_bonewall_a_door or ActorSno._adventurer_d_templarintrounique)
-					return false;
 
 				if (SNO.IsUberWorldActor() && !World.SNO.IsUberWorld()) return false;
 				if (SNO.IsAdventureModeActor() && World.Game.CurrentAct != 3000) return false;
@@ -898,9 +989,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 									PlayActionAnimation(AnimationSno.zombie_male_skinny_eating);
 						break;
 					}
-					case WorldSno.a1trdun_level01 when SNO == ActorSno._tristramguard_c_unarmed:
-						PlayActionAnimation(AnimationSno.omninpc_male_hth_crawl_loop_01);
-						break;
 					case WorldSno.trout_tristram_inn when SNO == ActorSno._omninpc_tristram_male_a:
 						PlayActionAnimation(AnimationSno.omninpc_male_hth_injured);
 						break;
@@ -917,12 +1005,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				#endregion
 
-				if (_idleAnimation != AnimationSno._NONE)
-					player.InGameClient.SendMessage(new SetIdleAnimationMessage
-					{
-						ActorID = DynamicID(player),
-						AnimationSNO = (int)_idleAnimation
-					});
+				if (HasScriptedIdle) player.InGameClient.SendMessage(IdleMessage(player, _idleTag, _idlePose));
 
 				return true;
 			}
@@ -1120,58 +1203,61 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (!_isTriggerGizmo && !IsRevealedToPlayer(player)) return;
 
 			var heroKey = player.HeroKey;
-			if (!IsInTriggerVolume(player))
+			if (!IsInTriggerVolume(player.Position))
 			{
 				_heroesInTrigger?.TryRemove(heroKey, out _);
 				return;
 			}
 
-			var convSno = ResolveTriggeredConversationSno();
-			if (convSno <= 0) return;
-
+			var now = World.Game.TickCounter;
 			if (_isOneShotTrigger)
 			{
 				_triggeredHeroes ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
 				if (_triggeredHeroes.ContainsKey(heroKey)) return;
-				if (!player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
-				_triggeredHeroes.TryAdd(heroKey, true);
-				return;
 			}
-
-			_heroesInTrigger ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
-			if (!_heroesInTrigger.TryAdd(heroKey, true)) return;
-
-			_lastTriggerTickByHero ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, int>();
-			var now = World.Game.TickCounter;
-			if (_lastTriggerTickByHero.TryGetValue(heroKey, out var lastTick) && now - lastTick < _triggerCooldownTicks)
-				return;
-
-			if (player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger"))
-				_lastTriggerTickByHero[heroKey] = now;
 			else
-				_heroesInTrigger.TryRemove(heroKey, out _);
-		}
-
-		private int ResolveTriggeredConversationSno()
-		{
-			if (_snoTriggeredConversation > 0) return _snoTriggeredConversation;
-			if (_snoTriggeredConversationList > 0 &&
-			    MPQStorage.Data.Assets[SNOGroup.ConversationList].TryGetValue(_snoTriggeredConversationList, out var asset) &&
-			    asset.Data is DiIiS_NA.Core.MPQ.FileFormats.ConversationList list &&
-			    list.ConversationListEntries != null)
 			{
-				foreach (var entry in list.ConversationListEntries)
-					if (entry.SNOConversation > 0 && MPQStorage.Data.Assets[SNOGroup.Conversation].ContainsKey(entry.SNOConversation))
-						return entry.SNOConversation;
+				_heroesInTrigger ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
+				_lastTriggerTickByHero ??= new System.Collections.Concurrent.ConcurrentDictionary<ulong, int>();
+				if (_heroesInTrigger.ContainsKey(heroKey)) return;
+				if (_lastTriggerTickByHero.TryGetValue(heroKey, out var lastTick) && now - lastTick < _triggerCooldownTicks)
+				{
+					_heroesInTrigger.TryAdd(heroKey, true);
+					return;
+				}
 			}
-			return -1;
+
+			var convSno = _snoTriggeredConversation > 0 ? _snoTriggeredConversation : PickBanter(player);
+			if (convSno <= 0 || !player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
+
+			if (_isOneShotTrigger)
+				_triggeredHeroes.TryAdd(heroKey, true);
+			else
+			{
+				_heroesInTrigger.TryAdd(heroKey, true);
+				_lastTriggerTickByHero[heroKey] = now;
+			}
 		}
 
-		private bool IsInTriggerVolume(Player player)
+		private int PickBanter(Player player)
 		{
-			float dx = player.Position.X - _position.X;
-			float dy = player.Position.Y - _position.Y;
-			float dz = player.Position.Z - _position.Z;
+			if (!MPQStorage.Data.Assets[SNOGroup.ConversationList].TryGetValue(_snoTriggeredConversationList, out var asset) ||
+				asset.Data is not DiIiS_NA.Core.MPQ.FileFormats.ConversationList list) return -1;
+			var state = InteractiveNPC.QuestStateOf(World.Game);
+			var present = GetActorsInRange(_position, 50f).Where(actor => actor is Living && actor.Visible && !actor.Hidden && IsInTriggerVolume(actor.Position) &&
+				actor.IsRevealedToPlayer(player)).Select(actor => (int)actor.SNO).ToHashSet();
+			return Interactions.Banter.Pick(list.ConversationListEntries
+				.Where(entry => Interactions.ConversationEligibility.IsEligible(_snoTriggeredConversationList, entry, state)).Select(entry => entry.SNOConversation),
+				present, player.Conversations.Plays);
+		}
+
+		protected virtual float UntaggedTriggerRadius => _isTriggerGizmo ? (Scale > 0f ? Scale : 10f) : 15f;
+
+		protected bool IsInTriggerVolume(Vector3D point)
+		{
+			float dx = point.X - _position.X;
+			float dy = point.Y - _position.Y;
+			float dz = point.Z - _position.Z;
 
 			if (_isBoxTrigger)
 			{
@@ -1189,7 +1275,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return MathF.Abs(lx) <= hx && MathF.Abs(ly) <= hy && MathF.Abs(dz) <= hz;
 			}
 
-			float r = _triggerDistance > 0f ? _triggerDistance : (_isTriggerGizmo ? (Scale > 0f ? Scale : 10f) : 15f);
+			float r = _triggerDistance > 0f ? _triggerDistance : UntaggedTriggerRadius;
 			return dx * dx + dy * dy <= r * r && MathF.Abs(dz) <= MathF.Max(r, 15f);
 		}
 
@@ -1284,7 +1370,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			{
 				var actorTags = ActorData.TagMap;
 				_isTriggerGizmo = actorTags.ContainsKey(ActorKeys.GizmoGroup) && actorTags[ActorKeys.GizmoGroup] == GizmoGroup.Trigger;
-				_isBoxTrigger = actorTags.ContainsKey(ActorKeys.TriggerShape) && actorTags[ActorKeys.TriggerShape] == 1;
 				_isOneShotTrigger = new[] { actorTags, Tags }.Any(tags => tags.ContainsKey(ActorKeys.TriggerOneShot) && tags[ActorKeys.TriggerOneShot] == 1);
 				if (!_isOneShotTrigger && _snoTriggeredConversation > 0 &&
 				    MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(_snoTriggeredConversation, out var convAsset) &&
@@ -1294,15 +1379,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				int cooldownSec = actorTags.ContainsKey(ActorKeys.TriggerCooldown) && actorTags[ActorKeys.TriggerCooldown] > 0
 					? actorTags[ActorKeys.TriggerCooldown] : 15;
 				_triggerCooldownTicks = cooldownSec * 60;
-				_triggerDistance = Tags.ContainsKey(MarkerKeys.TriggerDistance) && Tags[MarkerKeys.TriggerDistance] > 0
-					? Tags[MarkerKeys.TriggerDistance] : -1f;
-				_triggerBoxX = Tags.ContainsKey(MarkerKeys.TriggerBoxX) && Tags[MarkerKeys.TriggerBoxX] > 0
-					? Tags[MarkerKeys.TriggerBoxX] : -1f;
-				_triggerBoxY = Tags.ContainsKey(MarkerKeys.TriggerBoxY) && Tags[MarkerKeys.TriggerBoxY] > 0
-					? Tags[MarkerKeys.TriggerBoxY] : -1f;
-				_triggerBoxZ = Tags.ContainsKey(MarkerKeys.TriggerBoxZ) && Tags[MarkerKeys.TriggerBoxZ] > 0
-					? Tags[MarkerKeys.TriggerBoxZ] : -1f;
+				ReadTriggerVolume();
 			}
+		}
+
+		// A marker's own size goes before the size its actor type has.
+		protected void ReadTriggerVolume()
+		{
+			var actorTags = ActorData.TagMap;
+			_isBoxTrigger = actorTags.ContainsKey(ActorKeys.TriggerShape) && actorTags[ActorKeys.TriggerShape] == 1;
+			_triggerDistance = Size(MarkerKeys.TriggerDistance, ActorKeys.TriggerDistance);
+			_triggerBoxX = Size(MarkerKeys.TriggerBoxX, ActorKeys.TriggerBoxX);
+			_triggerBoxY = Size(MarkerKeys.TriggerBoxY, ActorKeys.TriggerBoxY);
+			_triggerBoxZ = Size(MarkerKeys.TriggerBoxZ, ActorKeys.TriggerBoxZ);
+
+			float Size(TagKeyFloat marker, TagKeyFloat actor) =>
+				Tags.ContainsKey(marker) && Tags[marker] > 0 ? Tags[marker]
+				: actorTags.ContainsKey(actor) && actorTags[actor] > 0 ? actorTags[actor] : -1f;
 		}
 
 		#endregion

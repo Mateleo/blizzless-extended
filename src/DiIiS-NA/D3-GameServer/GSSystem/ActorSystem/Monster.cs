@@ -150,10 +150,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Attributes[GameAttributes.Hitpoints_Cur] = healthFraction * Attributes[GameAttributes.Hitpoints_Max_Total];
 
 				var damage = monsterLevels.MonsterLevel[World.Game.MonsterLevel];
-				var damageModifier = World.Game.InGreaterRift(World)
-					? World.Game.GreaterRiftRow.DmgMod * GameModsConfig.Instance.Monster.DamageMultiplier
-					: World.Game.DmgModifier;
-				var scale = DmgMultiplier * damageModifier * WeaponDamageMultiplier *
+				var scale = DmgMultiplier * World.Game.MonsterDamageModifier(World) * WeaponDamageMultiplier *
 					bonus * PartyDamageMultiplier(_adjustedPlayers);
 				Attributes[GameAttributes.Damage_Weapon_Min, 0] = damage.Dmg * scale;
 				Attributes[GameAttributes.Damage_Weapon_Delta, 0] = damage.DmgDelta * scale;
@@ -225,10 +222,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private float SoloHitpointsMax(GameBalance monsterLevels, int level)
 		{
 			var row = monsterLevels.MonsterLevel[level];
-			var healthModifier = World.Game.InGreaterRift(World)
-				? World.Game.GreaterRiftRow.HPMod * GameModsConfig.Instance.Monster.HealthMultiplier
-				: World.Game.HpModifier;
-			return (row.HPMin + _hitpointsRoll * row.HPDelta) * HpMultiplier * healthModifier;
+			return (row.HPMin + _hitpointsRoll * row.HPDelta) * HpMultiplier * World.Game.MonsterHealthModifier(World);
 		}
 
 		internal void UpdatePartyScaling(int count)
