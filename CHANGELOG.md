@@ -49,6 +49,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Infernal Machine bosses no longer placed in Act III.** Its Siegebreaker and Zoltun Kulle were on the battlefield before Arreat Crater, hidden, in the campaign and in Adventure Mode. They now belong to their own realm only (#365).
 - **The prison event of the Battlefields of Eternity** no longer has its demon spawners twice in Adventure Mode (#365).
 - **Traps, falling rocks and crumbling walls go off when they should**, in all acts and in Adventure Mode. Each now waits for you at its own distance: crows at the Old Ruins let you come closer, statues in the Gardens of Hope no longer wait until you stand under them. The rockfalls of Stinging Winds come again after five minutes instead of once a game.
+- **What has collapsed stays collapsed**, in all acts. Statues, walls, bannisters and log traps stood up whole again seconds after they fell, and when you left and came back.
 - **Taking Belial's soul** at the end of Act II no longer raises a server error halfway through the click.
 
 ### Act I
