@@ -40,6 +40,8 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Waypoints open when they do on live, in all five acts.** New Tristram's stays dark until you kill the Wretched Queen; her death lights the one in the Old Ruins and lets you travel back to town. Until now it was already lit after the fight in the Slaughtered Calf Inn. Later waypoints open at the quest step the live game uses, or earlier if you step on them, and the quest now opens Act V's second Catacombs waypoint, which it never did (#364).
 - **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
+- **Infernal Machine bosses no longer placed in Act III.** Its Siegebreaker and Zoltun Kulle were on the battlefield before Arreat Crater, hidden, in the campaign and in Adventure Mode. They now belong to their own realm only (#365).
+- **The prison event of the Battlefields of Eternity** no longer has its demon spawners twice in Adventure Mode (#365).
 
 ### Act I
 

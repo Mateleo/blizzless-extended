@@ -43,6 +43,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public static readonly Dictionary<int, List<Marker>> EventMarkers = new();
 		private const string EventLabel = "p43_", EventWorlds = "p43_ad_";
 
+		/// <summary>
+		/// Markers of the "(UberBoss)" sets: the Infernal Machine's bosses, their trigger and gate. Act III's battlefield
+		/// has them too, in every game mode, but they belong to the uber realms only (#365).
+		/// </summary>
+		public static readonly Dictionary<int, List<Marker>> UberMarkers = new();
+		private const string UberLabel = "(UberBoss)";
+
 		// Only the label of the marker set, "<scene> (Set Dungeons)", says that its markers belong to Adventure Mode:
 		// few of them carry the AdventureModeOnly tag themselves (#365).
 		private static readonly string[] AdventureLabels =
@@ -52,6 +59,32 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		{
 			var label = name.IndexOf(" (", StringComparison.Ordinal);
 			return label >= 0 && AdventureLabels.Any(l => name.IndexOf(l, label, StringComparison.OrdinalIgnoreCase) >= 0);
+		}
+
+		// Where a scene has a story and an Adventure Mode version of an actor, live's data tags the story one StoryModeOnly.
+		// Two events of Act V's battlefields, "(Demons)" and "(Forgotten War)", miss the tag and got both in Adventure Mode.
+		private static void TagStoryTwins(List<Marker> markers, List<Marker> adventureMarkers)
+		{
+			foreach (var marker in markers.Except(adventureMarkers))
+			{
+				var at = marker.PRTransform.Vector3D;
+				if (!marker.TagMap.ContainsKey(MarkerKeys.StoryModeOnly) && adventureMarkers.Any(twin => twin.Type == marker.Type &&
+						twin.SNOHandle.Id == marker.SNOHandle.Id && twin.PRTransform.Vector3D.DistanceSquared(ref at) < 1f))
+					marker.TagMap.Add(MarkerKeys.StoryModeOnly, new TagMapEntry(0, MarkerKeys.StoryModeOnly.ID, 1, null));
+			}
+		}
+
+		/// <summary>The markers a scene has in a world: its own, then those only that world's kind gets.</summary>
+		public static List<Marker> MarkersIn(WorldSno world, int scene, out int own)
+		{
+			own = 0;
+			if (!PreCachedMarkers.TryGetValue(scene, out var markers)) return new();
+			own = markers.Count;
+			if (world.ToString().StartsWith(EventWorlds) && EventMarkers.TryGetValue(scene, out var eventMarkers))
+				markers = markers.Concat(eventMarkers).ToList();
+			if (world.IsUberWorld() && UberMarkers.TryGetValue(scene, out var uberMarkers))
+				markers = markers.Concat(uberMarkers).ToList();
+			return markers;
 		}
 
 		public SNOHandle SceneSNO { get; private set; }
@@ -195,10 +228,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		{
 			GizmoSpawningLocations = new List<PRTransform>[26];
 
-			if (!PreCachedMarkers.TryGetValue(SceneSNO.Id, out var markers)) return;
-			var ownMarkers = markers.Count;
-			if (World.SNO.ToString().StartsWith(EventWorlds) && EventMarkers.TryGetValue(SceneSNO.Id, out var eventMarkers))
-				markers = markers.Concat(eventMarkers).ToList();
+			var markers = MarkersIn(World.SNO, SceneSNO.Id, out var ownMarkers);
 
 			for (var i = 0; i < markers.Count; i++)
 			{
@@ -359,7 +389,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					PreCachedMarkers.Add(snoId, sceneMarkers);
 				}
 
-				List<Marker> eventMarkers = null;
+				List<Marker> eventMarkers = null, uberMarkers = null;
+				var adventureMarkers = new List<Marker>();
 				seen.Clear();
 				seenSets.Clear();
 				for (int j = 0; j < sets.Count; j++)
@@ -370,6 +401,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 					var target = sceneMarkers;
 					if (markerSetAssets[markerSet].Name.Contains(EventLabel, StringComparison.OrdinalIgnoreCase))
 						target = eventMarkers ??= new List<Marker>();
+					else if (markerSetAssets[markerSet].Name.EndsWith(UberLabel, StringComparison.OrdinalIgnoreCase))
+						target = uberMarkers ??= new List<Marker>();
 					var adventureOnly = IsAdventureMarkerSet(markerSetAssets[markerSet].Name);
 
 					for (int k = 0; k < markers.Count; k++)
@@ -378,10 +411,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 						if (!seen.Add(new MarkerDedupKey(marker))) { duplicates++; continue; }
 						if (adventureOnly && !marker.TagMap.ContainsKey(MarkerKeys.AdventureModeOnly))
 							marker.TagMap.Add(MarkerKeys.AdventureModeOnly, new TagMapEntry(0, MarkerKeys.AdventureModeOnly.ID, 1, null));
+						if (adventureOnly) adventureMarkers.Add(marker);
 						target.Add(marker);
 					}
 				}
 				if (eventMarkers != null) EventMarkers[snoId] = eventMarkers;
+				if (uberMarkers != null) UberMarkers[snoId] = uberMarkers;
+				if (adventureMarkers.Count > 0) TagStoryTwins(sceneMarkers, adventureMarkers);
 				if (sceneMarkers.Capacity != sceneMarkers.Count)
 					sceneMarkers.TrimExcess();
 			}
