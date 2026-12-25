@@ -830,7 +830,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
         public static bool IsHandXbow(ItemTypeTable itemType)
         {
-            return itemType.Name.Contains("HandXbow");
+            return itemType.Name.Contains("HandXbow") || itemType.Name.Equals("RepeatingCrossbow", StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool IsShield(ItemTypeTable itemType)
@@ -851,6 +851,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         public static bool IsBow(ItemTypeTable itemType)
         {
             return ItemGroup.IsSubType(itemType, "GenericBowWeapon");
+        }
+
+        public static bool IsBowClass(ItemTypeTable itemType)
+        {
+            return ItemGroup.IsSubType(itemType, "BowClass");
         }
 
         public static bool Is2H(ItemTypeTable itemType)
