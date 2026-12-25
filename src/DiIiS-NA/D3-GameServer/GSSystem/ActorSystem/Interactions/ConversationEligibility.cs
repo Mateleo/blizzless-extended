@@ -46,6 +46,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 			[(181329, 137270)] = new(181329, 137270, 72095, -1),
 			// The merchant's "I've dug up some new things": silent during The Fallen Star, heard from The Legacy of Cain (#338).
 			[(177862, 211399)] = new(177862, 211399, 72095, -1),
+			// The Traveling Scholar on seeing Cain: retail does not let him be clicked as A Shattered Crown begins (#343). The step at
+			// which it does is not known.
+			[(141847, 141854)] = new(141847, 141854, 72221, 43),
 
 			// Leah, on the testers' retail menus (#236, #248, #250): only the quest row at 87700#50, "Tristram" and
 			// "Adria's Death" in Adria's cellar (72095#47), "Life with Cain" and "Adria" once Cain is home.

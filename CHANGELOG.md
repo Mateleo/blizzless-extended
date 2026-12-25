@@ -31,6 +31,16 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.3.1
+
+*Unreleased*
+
+### Conversations
+
+- **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
+
+---
+
 # Patch 2.3.0
 
 *December 24, 2026*
