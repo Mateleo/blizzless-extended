@@ -59,7 +59,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 3,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(0);
 					ListenProximity(ActorSno._bastionskeepguard_melee_b_02_sgt_dalen, new LaunchConversation(196152));
 					ListenConversation(196152, new Advance());
 					if (Game.Empty) UnlockTeleport(1);
@@ -117,7 +116,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 2,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(1);
 					ListenProximity(ActorSno._tyrael_act3, new Advance());
 				})
 			});
@@ -167,7 +165,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							world.GetActorBySNO(ActorSno._demontrooper_a, true).Destroy();
                     }
 
-                    UnlockTeleport(2);
 					ListenTeleport(136448, new Advance());
 				})
 			});
@@ -188,7 +185,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 16,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(3);
 					Game.AddOnLoadWorldAction(WorldSno.gluttony_boss, () =>
 					{
 						if (Game.CurrentQuest == 93697)
@@ -389,7 +385,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 18,
 				Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
 				OnAdvance = new Action(() => {
-					if (Game.Empty) UnlockTeleport(4);
 					Game.AddOnLoadWorldAction(WorldSno.a3_battlefields_02, () =>
 					{
 						Open(Game.GetWorld(WorldSno.a3_battlefields_02), ActorSno._a3_battlefield_guardcatapult_door);
@@ -405,7 +400,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 21,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(4);
 					ListenProximity(ActorSno._tyrael_act3, new Advance());
 				})
 			});
@@ -468,7 +462,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 17,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(5);
 					Game.AddOnLoadWorldAction(WorldSno.a3_battlefields_03, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a3_battlefields_03);
@@ -539,7 +532,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 25,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(6);
 					if (Game.Empty) UnlockTeleport(7);
 					ListenTeleport(85202, new Advance());
 				})
@@ -552,7 +544,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 14,
 				Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(7);
 					ListenKill(ActorSno._succubus_daughterofpain, 3, new CompleteObjective(0));
 					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new CompleteObjective(1));
 				})
@@ -564,7 +555,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 29,
 				OnAdvance = new Action(() => {
-					if (Game.Empty) UnlockTeleport(8);
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04, () =>
 					{
 						Open(Game.GetWorld(WorldSno.a3dun_crater_st_level04), ActorSno._a3dun_battlefield_demon_chainpylon_locked);
@@ -579,8 +569,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 23,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(8);
-					if (Game.Empty) UnlockTeleport(9);
 					ListenTeleport(119656, new Advance());
 				})
 			});
@@ -591,7 +579,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 27,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(9);
 					ListenKill(ActorSno._mistressofpain, 1, new Advance());
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04b, () =>
 					{
@@ -632,7 +619,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 32,
 				OnAdvance = new Action(() => {
-					if (Game.Empty) UnlockTeleport(10);
 					ListenKill(ActorSno._azmodan, 1, new Advance());
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
 					{

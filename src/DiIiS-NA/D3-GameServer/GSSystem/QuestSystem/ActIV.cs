@@ -32,7 +32,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 2,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(0);
 					var Tyrael = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight_entrance).GetActorBySNO(ActorSno._tyrael) as InteractiveNPC;
 					Tyrael.WithdrawConversations();
 					Tyrael.OverridedConv = true;
@@ -48,7 +47,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 17,
 				OnAdvance = new Action(() => {
-					UnlockTeleport(1);
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_heaven_1000_monsters_fight_entrance, () =>
 					{
 						if (Game.CurrentQuest == 112498 && Game.CurrentStep == 2)
@@ -120,7 +118,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 58,
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight);
-					if (Game.Empty) UnlockTeleport(2);
 					Open(world, ActorSno._a4dungarden_corruption_gate);
 					SpawnAt(world, ActorSno._fate, ActorSno._spawner_itherael);
 					ListenProximity(ActorSno._fate, new Advance());
@@ -149,7 +146,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 17,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(2);
 					if (Game.Empty) UnlockTeleport(3);
 					var Ityrael = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight).GetActorBySNO(ActorSno._fate) as InteractiveNPC;
 					Ityrael.WithdrawConversations();
@@ -174,7 +170,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 13,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(3);
 					var Library = Game.GetWorld(WorldSno.a4dun_libraryoffate);
 
 					ListenKill(ActorSno._despair, 1, new Advance());
@@ -361,7 +356,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 23,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(4);
 
 					var Garden = Game.GetWorld(WorldSno.a4dun_garden_of_hope_random);
 					var Tyrael = Garden.GetActorBySNO(ActorSno._tyrael_heaven_spire);
@@ -490,7 +484,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 26,
 				OnAdvance = new Action(() => {
-					if (Game.Empty) UnlockTeleport(5);
 					ListenTeleport(215396, new Advance());
 				})
 			});
@@ -501,7 +494,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 7,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(5);
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_spire_exterior, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a4dun_spire_exterior);
@@ -534,7 +526,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 22,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(6);
 					if (Game.Empty) UnlockTeleport(7);
 					ListenProximity(ActorSno._tyrael_heaven_spire, new LaunchConversation(199698));
 					ListenConversation(199698, new Advance());
@@ -557,7 +548,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 1,
 				OnAdvance = new Action(() => {
-					if (!Game.Empty) UnlockTeleport(7);
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_diablo_arena, () =>
 					{
 						Open(Game.GetWorld(WorldSno.a4dun_diablo_arena), ActorSno._a4dun_diablo_bone_gate);

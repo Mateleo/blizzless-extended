@@ -40,8 +40,14 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Characters no longer freeze at the end of a gesture.** The ghost of King Leoric hovers again once he has risen from the ledge, and Deckard Cain straightens up after parrying a blow instead of staying bent over, also when the fight is won. The same goes for story characters in every act (#368).
 - **Story characters keep the pose the story gives them.** It used to be lost, for example on the cultists who hold up their hands (#368).
 
+### Campaign
+
+- **Waypoints open when they do on live, in all five acts.** New Tristram's stays dark until you kill the Wretched Queen; her death lights the one in the Old Ruins and lets you travel back to town. Until now it was already lit after the fight in the Slaughtered Calf Inn. Later waypoints open at the quest step the live game uses, or earlier if you step on them, and the quest now opens Act V's second Catacombs waypoint, which it never did (#364).
+- **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
+
 ### Conversations
 
+- **Lines are no longer cut off for heroines.** Brother Malachi's bubble in *A Shattered Crown* vanished as soon as it came up if you play a woman. So did lines in more than 300 other conversations of all acts, wherever women get their own version of a line, and in about 120 for men (#362).
 - **The Traveling Scholar talks to you.** He stood in New Tristram unable to be clicked through all of Act I. He now lights up and tells you why he came, and has something new to say as the story goes on. So does the villager on the inn side of town (#343).
 
 ---

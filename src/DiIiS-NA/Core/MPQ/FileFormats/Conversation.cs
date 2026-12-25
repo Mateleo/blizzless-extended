@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.GameServer.Core.Types.SNO;
@@ -133,6 +134,16 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             FalseNodes = stream.ReadSerializedData<ConversationTreeNode>();
             stream.Position += (2 * 4);
             ChildNodes = stream.ReadSerializedData<ConversationTreeNode>();
+        }
+
+        // Ticks the line lasts for a hero, 1 if the line isn't for them. A line with one text for men and one for women
+        // has a child node for each, both for every class, with 0 in the other gender's slots.
+        public int DisplayTime(int language, int voiceClass, int gender)
+        {
+            int Time(int classFilter) => ChildNodes.Where(c => c.ClassFilter == classFilter)
+                .Select(c => c.CompressedDisplayTimes[language].Languages[voiceClass * 2 + gender]).FirstOrDefault(time => time > 0);
+            var time = Time(voiceClass);
+            return System.Math.Max(1, time > 0 ? time : Time(-1));
         }
 
         public void AsText(StringBuilder s, int pad)
