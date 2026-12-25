@@ -18,15 +18,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 			StartConversation(world, 195769);
 			var Adria = world.GetActorBySNO(ActorSno._adria_event47);
 			var Portal = world.GetActorBySNO(ActorSno._townportal_red);
-			foreach (var plr in world.Players.Values) {
-				Adria.Unreveal(plr);
-				Portal.Unreveal(plr);
-			}
-			Adria.SetVisible(false);
-			Adria.Hidden = true;
-			Portal.SetVisible(false);
-			Portal.Hidden = true;
-
+			Adria.FadeAway();
+			Portal.HideFromPlayers();
 		}
 
 		private bool StartConversation(MapSystem.World world, Int32 conversationId)

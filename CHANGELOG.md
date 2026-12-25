@@ -36,12 +36,19 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 *Unreleased*
 
+### Cutscenes and story characters
+
+- **Characters no longer freeze at the end of a gesture.** The ghost of King Leoric hovers again once he has risen from the ledge, and Deckard Cain straightens up after parrying a blow instead of staying bent over, also when the fight is won. The same goes for story characters in every act (#368).
+- **Story characters keep the pose the story gives them.** It used to be lost, for example on the cultists who hold up their hands (#368).
+- **Characters fade away when they leave.** Deckard Cain fades out at the library passage and again at the waypoint to New Tristram, instead of vanishing. Leah does too as she climbs down into Adria's cellar and when she leaves you in the Drowned Temple, and so do Poltahr in Act II and Adria at the end of Act III (#368).
+
 ### Campaign
 
 - **Waypoints open when they do on live, in all five acts.** New Tristram's stays dark until you kill the Wretched Queen; her death lights the one in the Old Ruins and lets you travel back to town. Until now it was already lit after the fight in the Slaughtered Calf Inn. Later waypoints open at the quest step the live game uses, or earlier if you step on them, and the quest now opens Act V's second Catacombs waypoint, which it never did (#364).
 - **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
 - **Infernal Machine bosses no longer placed in Act III.** Its Siegebreaker and Zoltun Kulle were on the battlefield before Arreat Crater, hidden, in the campaign and in Adventure Mode. They now belong to their own realm only (#365).
 - **The prison event of the Battlefields of Eternity** no longer has its demon spawners twice in Adventure Mode (#365).
+- **Taking Belial's soul** at the end of Act II no longer raises a server error halfway through the click.
 
 ### Act I
 

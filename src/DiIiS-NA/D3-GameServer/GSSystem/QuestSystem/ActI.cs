@@ -1435,7 +1435,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             StartConversation(Game.GetWorld(WorldSno.trdun_cave_nephalem_03), 202967);
                         }
                     });
-                    DestroyFollower(ActorSno._leah);
+                    FollowerLeaves(ActorSno._leah);
                     ListenProximity(ActorSno._cain, new Advance());
                 }
             });

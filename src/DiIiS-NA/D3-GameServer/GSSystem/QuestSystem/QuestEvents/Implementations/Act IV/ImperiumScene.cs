@@ -85,17 +85,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 							Hope.SetVisible(true); Hope.Hidden = false; Hope.Reveal(plr);
 							Fate.SetVisible(true); Fate.Hidden = false; Fate.Reveal(plr);
 						}
-						Imperius.PlayActionAnimation(AnimationSno.omninpc_male_imperius_tyreal_purpose_fall_to_knee);
+						Imperius.PlayActionAnimation(AnimationSno.omninpc_male_imperius_tyreal_purpose_fall_to_knee, ticksToPlay: Actor.UntilReplaced);
 						Fate.PlayActionAnimation(AnimationSno.omninpc_male_fate_spawn_01);
 						Hope.PlayActionAnimation(AnimationSno.omninpc_male_fate_spawn_01);
 						Task.Delay(3000).ContinueWith(delegate
 						{
 							foreach (var Demon in Demons) (Demon as Monster).Kill();
-							world.BroadcastIfRevealed(plr => new SetIdleAnimationMessage
-							{
-								ActorID = Imperius.DynamicID(plr),
-								AnimationSNO = 205703,
-							}, Imperius);
+							Imperius.SetIdleAnimation(AnimationSno.omninpc_male_imperius_tyreal_purpose_kneel_idle);
 
 							StartConversation(world, 196579);
 							world.Game.QuestManager.Advance();

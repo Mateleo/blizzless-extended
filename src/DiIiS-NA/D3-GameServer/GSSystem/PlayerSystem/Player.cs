@@ -6363,12 +6363,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return Followers.ContainsValue(sno);
     }
 
-    public void DestroyFollower(ActorSno sno)
+    public void DestroyFollower(ActorSno sno, bool fades = false)
     {
         if (Followers.ContainsValue(sno))
         {
             var dynId = Followers.Where(x => x.Value == sno).First().Key;
             var actor = World.GetActorByGlobalId(dynId);
+            if (fades) actor?.FadeAway();
             if (actor != null)
                 actor.Destroy();
             Followers.Remove(dynId);

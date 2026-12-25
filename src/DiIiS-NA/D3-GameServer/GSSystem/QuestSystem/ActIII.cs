@@ -738,7 +738,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					});
 					ListenConversation(195719, new LeahTransformation_Line2());
 					Guardian.PlayActionAnimation(AnimationSno.omninpc_stranger_bss_event_crouching_knockback_intro);
-					Guardian.PlayActionAnimation(AnimationSno.omninpc_male_hth_crawl_event47_death_01);
+					Guardian.PlayActionAnimation(AnimationSno.omninpc_male_hth_crawl_event47_death_01, ticksToPlay: Actor.UntilReplaced);
 					ListenConversation(195721, new LeahTransformation_Line3());
 					ListenConversation(195723, new LaunchConversation(195725));
 					ListenConversation(195725, new LaunchConversation(195739));
