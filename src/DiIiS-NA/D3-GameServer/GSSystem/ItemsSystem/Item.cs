@@ -883,6 +883,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         public void Drop(Player owner, Vector3D position)
         {
             Owner = owner;
+            if (Attributes[GameAttributes.Item_Quality_Level] >= 9 || Attributes[GameAttributes.Ancient_Rank] > 0)
+                Attributes[GameAttributes.MinimapActive] = true;
             EnterWorld(position);
         }
 

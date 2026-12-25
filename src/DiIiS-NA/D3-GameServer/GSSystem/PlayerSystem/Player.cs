@@ -1893,7 +1893,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         int advance = game.LastTieredRiftTimeout > 600 ? 3 : game.LastTieredRiftTimeout > 300 ? 2 : 1;
         int unlocked = Math.Min(Game.GreaterRiftLevels.Count, tier + advance);
         var hero = Toon.DbToon;
-        bool best = game.RiftHeroes.Count(id => id != 0) == 1 && tier > hero.HighestSoloRift;
+        int prevSoloBest = hero.HighestSoloRift;
+        bool best = game.RiftHeroes.Count(id => id != 0) == 1 && tier > prevSoloBest;
         lock (hero)
         {
             if (best)
@@ -1906,6 +1907,23 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             hero.HighestUnlockedRift = Math.Max(Attributes[GameAttributes.Highest_Unlocked_Rift_Level], unlocked);
             Attributes[GameAttributes.Highest_Unlocked_Rift_Level] = hero.HighestUnlockedRift;
             DBSessions.SessionUpdate(hero);
+        }
+        if (best && prevSoloBest < 70 && tier >= 70 && !Attributes[GameAttributes.ReceivedPrimalWhenUnlocking])
+        {
+            Attributes[GameAttributes.ReceivedPrimalWhenUnlocking] = true;
+            var prevForced = AffixGenerator.ForcedAncientRank;
+            var prevPrimals = AffixGenerator.PrimalsUnlocked;
+            AffixGenerator.ForcedAncientRank = 2;
+            AffixGenerator.PrimalsUnlocked = true;
+            try
+            {
+                World.SpawnRandomEquip(this, this, forceQuality: 9, forceLevel: 70);
+            }
+            finally
+            {
+                AffixGenerator.ForcedAncientRank = prevForced;
+                AffixGenerator.PrimalsUnlocked = prevPrimals;
+            }
         }
         return best;
     }

@@ -726,8 +726,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				int level = (forceLevel > 0 ? forceLevel : source.Attributes[GameAttributes.Level]);
 				if (toonClass == ToonClass.Unknown && type == null)
 					toonClass = ItemGenerator.SmartLootClass(player);
+				var ancientChance = Game.InGreaterRift(this)
+					? Game.GreaterRiftRow.AncientChance
+					: AffixGenerator.WorldAncientChance(Game.Difficulty);
 				var item = ItemGenerator.GenerateRandomEquip(player, level, forceQuality, forceQuality, type: type,
-					ownerClass: toonClass, canBeUnidentified: canBeUnidentified, torment: Game.InGreaterRift(this) ? Game.GreaterRiftRow.AncientChance > 0 : Game.Difficulty >= 4);
+					ownerClass: toonClass, canBeUnidentified: canBeUnidentified,
+					torment: Game.InGreaterRift(this) ? Game.GreaterRiftRow.AncientChance > 0 : Game.Difficulty >= 4,
+					ancientChance: ancientChance);
 				if (item == null) return null;
 				player.GroundItems[item.GlobalID] = item;
 				DropItem(source, null, item);
