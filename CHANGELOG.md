@@ -35,6 +35,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 *Unreleased*
 
+### Campaign
+
+- **No more Set Dungeon pillars in the campaign.** The Tome of Set Dungeons and the green pillars around it on Overlook Road are gone, and so are the single pillars on Old Tristram Road, in the Old Ruins and in every other act. They are still there in Adventure Mode (#365).
+
 ### Conversations
 
 - **Lines are no longer cut off for heroines.** Brother Malachi's bubble in *A Shattered Crown* vanished as soon as it came up if you play a woman. So did lines in more than 300 other conversations of all acts, wherever women get their own version of a line, and in about 120 for men (#362).

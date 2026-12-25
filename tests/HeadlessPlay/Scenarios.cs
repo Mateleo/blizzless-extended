@@ -114,6 +114,7 @@ public static class Scenarios
         ["belialportal"] = BossPortalChecks.Belial,
         ["vendor"] = VendorChecks.Run,
         ["partyvotes"] = PartyVoteChecks.Run,
+        ["endgameactors"] = EndgameActorChecks.Run,
         ["setdungeonmaps"] = SetDungeonChecks.Maps,
         ["setdungeon"] = SetDungeonChecks.Solo,
         ["setdungeonparty"] = SetDungeonChecks.Party,

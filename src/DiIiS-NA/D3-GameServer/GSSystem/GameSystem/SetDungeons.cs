@@ -83,6 +83,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		internal static void PlaceMissingTotems(World world)
 		{
+			if (world.Game.CurrentAct != 3000) return;
 			switch (world.SNO)
 			{
 				case WorldSno.x1_tristram_adventure_mode_hub:
