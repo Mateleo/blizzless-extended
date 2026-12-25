@@ -24,21 +24,26 @@ public class DropCommand : CommandGroup
         if (invokerClient?.InGameClient?.Player is not { } player)
             return "You can only invoke from the client.";
 
+        if (ancientRank > 0 && player.Level < 70)
+            return $"{label} need a level 70 hero.";
+
+        int dropped = 0;
         var prevForced = AffixGenerator.ForcedAncientRank;
         if (ancientRank is { } rank)
             AffixGenerator.ForcedAncientRank = rank;
         try
         {
             for (var i = 0; i < amount; i++)
-                player.World.SpawnRandomEquip(player, player, quality, forceLevel: Math.Max(player.Level, 1),
-                    toonClass: player.Toon.Class, canBeUnidentified: false);
+                if (player.World.SpawnRandomEquip(player, player, quality, forceLevel: Math.Max(player.Level, 1),
+                        toonClass: player.Toon.Class, canBeUnidentified: false) != null)
+                    dropped++;
         }
         finally
         {
             AffixGenerator.ForcedAncientRank = prevForced;
         }
 
-        return $"Dropped {amount} random {label}.";
+        return dropped > 0 ? $"Dropped {dropped} random {label}." : $"No {label} can drop at level {player.Level}.";
     }
 
     [DefaultCommand(inGameOnly: true)]
