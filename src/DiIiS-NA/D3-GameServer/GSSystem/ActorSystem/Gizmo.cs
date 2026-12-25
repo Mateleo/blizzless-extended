@@ -35,17 +35,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (Attributes[GameAttributes.Disabled] == true) return;
 			Logger.Trace("(OnTargeted) Gizmo has been activated! Id: {0}, Type: {1}", SNO, ActorData.TagMap[ActorKeys.GizmoGroup]);
 
-			if (World.Game.QuestProgress.QuestTriggers.TryGetValue((int)SNO, out var questTrigger))
+			// The event of one trigger can remove this gizmo, as Belial's soul once it is taken.
+			var world = World;
+			var game = world.Game;
+			if (game.QuestProgress.QuestTriggers.TryGetValue((int)SNO, out var questTrigger))
 			{
 				if (questTrigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor &&
-					(questTrigger.World is not { } triggerWorld || triggerWorld == World.SNO) &&
+					(questTrigger.World is not { } triggerWorld || triggerWorld == world.SNO) &&
 					(questTrigger.TargetIds == null || questTrigger.TargetIds.TryRemove(GlobalID, out _)))
 				{
-					World.Game.QuestProgress.UpdateCounter((int)SNO);
-					if (questTrigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
+					game.QuestProgress.UpdateCounter((int)SNO);
+					if (questTrigger.Count == game.QuestProgress.QuestTriggers[(int)SNO].Counter)
 						try
 						{
-							questTrigger.QuestEvent.Execute(World);
+							questTrigger.QuestEvent.Execute(world);
 						}
 						catch (Exception e)
 						{
@@ -53,27 +56,27 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						}
 				}
 			}
-			else if (World.Game.SideQuestProgress.QuestTriggers.ContainsKey((int)SNO))
+			else if (game.SideQuestProgress.QuestTriggers.ContainsKey((int)SNO))
 			{
-				var trigger = World.Game.SideQuestProgress.QuestTriggers[(int)SNO];
+				var trigger = game.SideQuestProgress.QuestTriggers[(int)SNO];
 				if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor)
 				{
-					World.Game.SideQuestProgress.UpdateSideCounter((int)SNO);
-					if (trigger.Count == World.Game.SideQuestProgress.QuestTriggers[(int)SNO].Counter)
-						trigger.QuestEvent.Execute(World);
+					game.SideQuestProgress.UpdateSideCounter((int)SNO);
+					if (trigger.Count == game.SideQuestProgress.QuestTriggers[(int)SNO].Counter)
+						trigger.QuestEvent.Execute(world);
 				}
 			}
-			if (World.Game.SideQuestProgress.GlobalQuestTriggers.ContainsKey((int)SNO))
+			if (game.SideQuestProgress.GlobalQuestTriggers.ContainsKey((int)SNO))
 			{
-				var trigger = World.Game.SideQuestProgress.GlobalQuestTriggers[(int)SNO];
+				var trigger = game.SideQuestProgress.GlobalQuestTriggers[(int)SNO];
 				if (trigger.TriggerType == DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor)
 				{
-					World.Game.SideQuestProgress.UpdateGlobalCounter((int)SNO);
-					if (trigger.Count == World.Game.SideQuestProgress.GlobalQuestTriggers[(int)SNO].Counter)
+					game.SideQuestProgress.UpdateGlobalCounter((int)SNO);
+					if (trigger.Count == game.SideQuestProgress.GlobalQuestTriggers[(int)SNO].Counter)
 						try
 						{
-							trigger.QuestEvent.Execute(World);
-							World.Game.SideQuestProgress.GlobalQuestTriggers.Remove((int)SNO);
+							trigger.QuestEvent.Execute(world);
+							game.SideQuestProgress.GlobalQuestTriggers.Remove((int)SNO);
 						}
 						catch (Exception e)
 						{
