@@ -146,6 +146,7 @@ TargetingChecks.Run(Check);
 ConversationEligibilityChecks.Run(Check);
 PilotApiChecks.Run(Check);
 ClockChecks.Run(Check);
+QuiverAndResourceChecks.Run(Check);
 MovementChecks.Run(Check);
 PlaythroughRuleChecks.Run(Check);
 EtchedSigilChecks.Run(Check);
@@ -153,7 +154,6 @@ TwistedSwordChecks.Run(Check);
 TwisterCubeChecks.Run(Check);
 WizardChannelingChecks.Run(Check);
 EquippedLegendaryChecks.Run(Check);
-QuiverAndResourceChecks.Run(Check);
 SkillUnlockChecks.Run(Check);
 Check("dev-only test actors (Hidden Camp Wardrobe) never spawn", () =>
 {

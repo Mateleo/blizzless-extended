@@ -32,6 +32,16 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.5.0
+
+### Items and heroes
+
+- **Quivers work with every bow and crossbow**, and putting one on swaps out a weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
+- **Hatred, Discipline and the other resources keep their value when you change area.**
+- **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
+
+---
+
 # Patch 2.4.0
 
 *December 25, 2026*
