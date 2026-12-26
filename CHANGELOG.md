@@ -38,6 +38,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Evasive Fire follows your attack speed.** Clicking faster no longer fires extra shots ([#229](https://github.com/Mateleo/blizzless-extended/pull/229)).
 
+### Stability
+
+- **No more inventory crash when entering another area.** Entering the Slaughtered Calf Inn or any other door, portal or waypoint no longer re-initializes your hero's inventory on the way out, which stopped assertion-enabled clients and leaked memory on every area change (#403).
+
 ---
 
 # Patch 2.4.0

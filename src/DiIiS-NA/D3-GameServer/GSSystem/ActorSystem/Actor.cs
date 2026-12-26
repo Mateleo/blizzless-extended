@@ -1045,11 +1045,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					gbidbank[i] = affix.AffixGbid;
 					i++;
                 }
-				if (this is Player)
-					player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.InventoryCreateMessage)
-					{
-						ActorID = DynamicID(player),
-					});
+				// ACDEnterKnown already creates a player ACD's inventory (FUN_14073a1d0 -> FUN_140769930) and
+				// ACDDestroyActorMessage frees it (FUN_140736b30); InventoryCreateMessage here double-initialises it (#403).
 				if (this is Minion)
 				{
 					uint DynID = 0;
