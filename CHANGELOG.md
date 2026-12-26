@@ -32,6 +32,14 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.5.0
+
+### Combat
+
+- **Evasive Fire follows your attack speed.** Clicking faster no longer fires extra shots ([#229](https://github.com/Mateleo/blizzless-extended/pull/229)).
+
+---
+
 # Patch 2.4.0
 
 *December 25, 2026*

@@ -15,6 +15,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public Vector3D TargetPosition;
 		public TargetMessage TargetMessage;
 		public int CastTick;
+		public virtual double GetCastIntervalTicks(Actor user) => 0;
 		public abstract IEnumerable<TickTimer> Run();
 
 		public static readonly TickTimer StopExecution = null;

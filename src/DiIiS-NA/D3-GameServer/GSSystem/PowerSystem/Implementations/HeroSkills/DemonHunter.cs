@@ -626,6 +626,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	[ImplementsPowerSNO(SkillsSystem.Skills.DemonHunter.HatredGenerators.EvasiveFire)]
 	public class EvasiveFire : Skill
 	{
+		public static double MinCastIntervalTicks(Actor user)
+		{
+			float aps = user.Attributes[GameAttributes.Attacks_Per_Second_Total];
+			return aps > 0f ? 60.0 / aps : 60.0;
+		}
+
+		public override double GetCastIntervalTicks(Actor user) => MinCastIntervalTicks(user);
+
 		public override IEnumerable<TickTimer> Main()
 		{
 			GeneratePrimaryResource(ScriptFormula(4));

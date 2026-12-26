@@ -19,7 +19,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		private List<ChanneledSkill> _channeledSkills = new List<ChanneledSkill>();
 		private readonly Dictionary<(Actor, int), int> _channelResume = new();
+		private readonly Dictionary<(Actor, int), double> _nextCastTick = new();
 		private readonly Dictionary<Actor, StateMachines.ChanneledSkillStateMachine> _channelStates = new();
+
+		public bool TryAcquireCastWindow(Actor user, int powerSno, double minTicks)
+		{
+			if (user?.World?.Game == null || minTicks <= 0) return true;
+			int now = user.World.Game.TickCounter;
+			var key = (user, powerSno);
+			// TickCounter moves TickRate at a time, so an on-time cast can read as early. Windows follow the
+			// schedule, not the cast, so the slack never raises the average rate.
+			double slack = Math.Min(2 * user.World.Game.TickRate, minTicks / 2);
+			double due = _nextCastTick.TryGetValue(key, out var next) ? next : now;
+			if (now + slack < due) return false;
+			_nextCastTick[key] = Math.Max(now, due) + minTicks;
+			return true;
+		}
 
 		private StateMachines.ChanneledSkillStateMachine ChannelStateFor(Actor user)
 		{
@@ -89,6 +104,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			// A second Town Portal on top of the first would send the hero to town again, and lead the return portal there.
 			if (power is Implementations.TownTeleport && _IsRunning(user, power.PowerSNO)) return true;
+
+			// Reject spam before side effects, animations, or script coroutines run; return true so TargetMessage does not fall through to interact.
+			double castInterval = power.GetCastIntervalTicks(user);
+			if (castInterval > 0 && !TryAcquireCastWindow(user, power.PowerSNO, castInterval)) return true;
 
 			if (user is Player && targetPosition != null)
 				CheckItemProcs(user as Player);
@@ -322,6 +341,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				});
 
 				foreach (var key in _channelResume.Keys.Where(k => k.Item1 == user).ToList()) _channelResume.Remove(key);
+				foreach (var key in _nextCastTick.Keys.Where(k => k.Item1 == user).ToList()) _nextCastTick.Remove(key);
 				_executingScripts.RemoveAll((script) => script.Script.User == user);
 			}
 			catch { }
