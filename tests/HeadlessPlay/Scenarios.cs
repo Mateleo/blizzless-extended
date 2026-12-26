@@ -33,6 +33,7 @@ public static class Scenarios
     {
         ["smoke"] = Smoke,
         ["escorts"] = EscortChecks.Run,
+        ["escortcatchup"] = EscortCatchUpChecks.Run,
         ["adria"] = EscortChecks.Adria,
         ["escortstory"] = EscortStoryChecks.Run,
         ["act1mechanics"] = ActOneMechanicsChecks.Run,

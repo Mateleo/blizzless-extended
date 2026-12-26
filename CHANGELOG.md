@@ -92,6 +92,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### Campaign (unreleased)
 
 - **Story fights count in the right place.** Killing monsters elsewhere no longer skips campaign fights. Mira stays in the cellar and the Soul Grinder guardian stays at her post. Haedrig stops following when Mira dies even if you have already left the cellar. Adventure Mode bounties are unchanged.
+- **Companions keep up with you**, in all five acts. Lorath, Leah and every other story companion used to drop far behind, even out of sight, when you hurried ahead. They now run through winding corridors instead of strolling from corner to corner, and one you have left behind for a moment is back at your side ([#400](https://github.com/Mateleo/blizzless-extended/issues/400)).
 
 ### Conversations
 

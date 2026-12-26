@@ -28,7 +28,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			if (Owner is Minion { QuestFollower: true } && Owner.WalkSpeed > 0)
 			{
 				var from = Owner.Position;
-				var speed = Owner.WalkSpeed * (distance > 30f ? 3f : distance > 20f ? 2f : 1f);
+				// The whole way counts, not the next corner: else an escort strolls through every winding corridor.
+				var remaining = MovementHelpers.GetDistance(Owner.Position, Goal);
+				var speed = Owner.WalkSpeed * (remaining > Minion.EscortLeash ? 3f : remaining > 20f ? 2f : 1f);
 				// Replan after one client-safe leg, keeping Heading for the brain's stale-goal check.
 				Vector3D At(float t) => new(from.X + (Heading.X - from.X) * t,
 					from.Y + (Heading.Y - from.Y) * t, from.Z + (Heading.Z - from.Z) * t);
