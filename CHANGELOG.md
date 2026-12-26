@@ -102,6 +102,14 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Evasive Fire follows your attack speed.** Clicking faster no longer fires extra shots ([#229](https://github.com/Mateleo/blizzless-extended/pull/229)).
 
+### Conversations
+
+- **Town vendors speak up.** In every act and in Adventure Mode they call out their new goods when you come near and greet you when you click them. Each callout is heard once. Some vendors used to say nothing, and the miners could repeat another miner's line (#399).
+- **Tyrael has more to say in Adventure Mode.** Click him in town for *Bounties*, *The Horadrim Reborn*, *A New Cause*, *Kadala* and *Keeping Watch*. In Act V he also talks about Pandemonium beside the battering ram (#399).
+- **Bounties of Acts II to V can be handed in to Tyrael.** Clicking him did nothing (#399).
+- **The freed Iron Wolves are back in Khamsin Outpost** in *City of Blood*, each with a line to say (#399).
+- **One collector instead of two** stands in Bastion's Keep in Adventure Mode (#399).
+
 ### Stability
 
 - **No more inventory crash when entering another area.** Entering the Slaughtered Calf Inn or any other door, portal or waypoint no longer re-initializes your hero's inventory on the way out, which stopped assertion-enabled clients and leaked memory on every area change (#403).
