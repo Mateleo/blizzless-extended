@@ -1,20 +1,36 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
-using DiIiS_NA.GameServer.GSSystem.MapSystem;
-using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.SkillsSystem;
+using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
-using DiIiS_NA.LoginServer.Toons;
+using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 static class EvasiveFireChecks
 {
+    sealed class GatedTestPower : PowerScript
+    {
+        public int Runs;
+
+        public GatedTestPower(int powerSno)
+        {
+            PowerSNO = powerSno;
+        }
+
+        public override double GetCastIntervalTicks(Actor user) => EvasiveFire.MinCastIntervalTicks(user);
+
+        public override IEnumerable<TickTimer> Run()
+        {
+            Runs++;
+            yield break;
+        }
+    }
+
     static T Empty<T>() => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
 
     static void Set(object target, string field, object value)
@@ -27,24 +43,13 @@ static class EvasiveFireChecks
         throw new MissingFieldException(target.GetType().FullName, field);
     }
 
-    static Player MakeDemonHunter(Game game, World world, uint globalId, float aps, float discipline)
+    static Player MakeActor(World world, uint globalId, float aps)
     {
         var player = Empty<Player>();
         Set(player, "_globalID", globalId);
         player.World = world;
         Set(player, "<Attributes>k__BackingField", new GameAttributeMap(player));
-        var toon = Empty<Toon>();
-        Set(toon, "_toonClass", ToonClass.DemonHunter);
-        var hero = new GameBalance.HeroTable();
-        Set(hero, "<PrimaryResource>k__BackingField", GameBalance.HeroTable.Resource.Hatred);
-        Set(hero, "<SecondaryResource>k__BackingField", GameBalance.HeroTable.Resource.Discipline);
-        Set(toon, "HeroTable", hero);
-        Set(player, "<Toon>k__BackingField", toon);
-        var skills = Empty<SkillSet>();
-        Set(skills, "<PassiveSkills>k__BackingField", new[] { -1, -1, -1, -1 });
-        Set(player, "<SkillSet>k__BackingField", skills);
         player.Attributes[GameAttributes.Attacks_Per_Second] = aps;
-        player.Attributes[GameAttributes.Resource_Cur, player.SecondaryResourceID] = discipline;
         return player;
     }
 
@@ -59,23 +64,30 @@ static class EvasiveFireChecks
         Set(world, "<Game>k__BackingField", game);
         Set(world, "<WorldSNO>k__BackingField", new DiIiS_NA.GameServer.Core.Types.SNO.SNOHandle(DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.Worlds, 71150));
         Set(world, "_powerManager", new PowerManager());
+        Set(world, "_buffManager", new BuffManager());
         return (game, world);
     }
 
     public static void Run(Action<string, Action> check)
     {
-        check("Evasive Fire gates casts per actor and per game using Attacks_Per_Second_Total", () =>
+        check("Evasive Fire gates casts per actor and per game using attack speed", () =>
         {
             const int powerSno = Skills.DemonHunter.HatredGenerators.EvasiveFire;
             var (gameA, worldA) = MakeWorld(100);
             var (gameB, worldB) = MakeWorld(100);
 
-            var dhA = MakeDemonHunter(gameA, worldA, 1, aps: 2.0f, discipline: 30f);
-            var dhB = MakeDemonHunter(gameB, worldB, 1, aps: 2.0f, discipline: 30f);
+            var dhA = MakeActor(worldA, 1, aps: 2.0f);
+            var dhB = MakeActor(worldB, 1, aps: 2.0f);
 
             double interval = EvasiveFire.MinCastIntervalTicks(dhA);
             if (interval != 30)
                 throw new Exception($"Expected 30 ticks at 2.0 APS, got {interval}");
+            if (new EvasiveFire().GetCastIntervalTicks(dhA) != interval)
+                throw new Exception("EvasiveFire.GetCastIntervalTicks did not match MinCastIntervalTicks");
+
+            var slowed = MakeActor(worldA, 2, aps: 0.75f);
+            if (EvasiveFire.MinCastIntervalTicks(slowed) != 80)
+                throw new Exception($"Expected 80 ticks at 0.75 APS, got {EvasiveFire.MinCastIntervalTicks(slowed)}");
 
             if (!worldA.PowerManager.TryAcquireCastWindow(dhA, powerSno, interval))
                 throw new Exception("First cast in game A was blocked");
@@ -94,10 +106,14 @@ static class EvasiveFireChecks
             if (!worldA.PowerManager.TryAcquireCastWindow(dhA, powerSno, interval))
                 throw new Exception("Cast blocked once interval elapsed");
 
-            foreach (var aps in new[] { 1.0f, 1.2f, 1.4f, 1.5f, 1.6f, 2.0f, 2.3f, 3.0f })
+            worldA.PowerManager.CancelAllPowers(dhA);
+            if (!worldA.PowerManager.TryAcquireCastWindow(dhA, powerSno, interval))
+                throw new Exception("Cast blocked immediately after CancelAllPowers");
+
+            foreach (var aps in new[] { 0.75f, 1.0f, 1.2f, 1.4f, 1.5f, 1.6f, 2.0f, 2.3f, 3.0f })
             {
                 var (game, world) = MakeWorld(0);
-                var dh = MakeDemonHunter(game, world, 1, aps, discipline: 30f);
+                var dh = MakeActor(world, 1, aps);
                 double need = EvasiveFire.MinCastIntervalTicks(dh);
                 int accepted = 0, spam = 0;
                 for (int i = 0; i < 300; i++)
@@ -123,36 +139,31 @@ static class EvasiveFireChecks
                 throw new Exception("Unrelated power was blocked by Evasive Fire window");
         });
 
-        check("Evasive Fire checks Discipline with secondary resource cost reductions", () =>
+        check("PowerManager.RunPower skips side effects and script start when cast window rejects", () =>
         {
-            const int powerSno = Skills.DemonHunter.HatredGenerators.EvasiveFire;
-            var (game, world) = MakeWorld(0);
-            var dh = MakeDemonHunter(game, world, 1, aps: 1.5f, discipline: 3f);
+            var (game, world) = MakeWorld(100);
+            var dh = MakeActor(world, 1, aps: 2.0f);
 
-            if (dh.SecondaryResourceID != (int)GameBalance.HeroTable.Resource.Discipline)
-                throw new Exception($"Unexpected DH secondary resource id: {dh.SecondaryResourceID}");
-            if (EvasiveFire.CanAffordBackflip(dh, powerSno, 4f))
-                throw new Exception("Backflip allowed with 3 Discipline for cost 4");
+            // PowerSNO <= 0 skips MPQ tag lookups in offline tests while exercising the RunPower gate.
+            var first = new GatedTestPower(-1);
+            if (!world.PowerManager.RunPower(dh, first))
+                throw new Exception("First gated cast was not handled");
+            if (first.Runs != 1 || dh.LastSecondCasts != 1)
+                throw new Exception($"Expected first cast to run once (runs={first.Runs}, casts={dh.LastSecondCasts})");
 
-            // Arcane Power (1) must not be mistaken for Discipline.
-            dh.Attributes[GameAttributes.Resource_Cur, (int)GameBalance.HeroTable.Resource.Arcanum] = 100f;
-            if (EvasiveFire.CanAffordBackflip(dh, powerSno, 4f))
-                throw new Exception("Backflip read Arcane Power instead of Discipline");
+            Tick(game, 103);
+            var spam = new GatedTestPower(-1);
+            if (!world.PowerManager.RunPower(dh, spam))
+                throw new Exception("Rejected spam cast returned false and would fall through to interact");
+            if (spam.Runs != 0 || dh.LastSecondCasts != 1)
+                throw new Exception($"Rejected spam cast ran side effects (runs={spam.Runs}, casts={dh.LastSecondCasts})");
 
-            // Perfectionist (10% reduction): 4 * 0.9 = 3.6 > 3.0 still denied, 3.6 allowed.
-            dh.SkillSet.PassiveSkills[0] = 155722;
-            if (EvasiveFire.CanAffordBackflip(dh, powerSno, 4f))
-                throw new Exception("Backflip allowed with 3.0 Discipline and Perfectionist (needs 3.6)");
-
-            dh.Attributes[GameAttributes.Resource_Cur, dh.SecondaryResourceID] = 3.6f;
-            if (!EvasiveFire.CanAffordBackflip(dh, powerSno, 4f))
-                throw new Exception("Backflip denied with exact Perfectionist-reduced Discipline cost");
-
-            // Power_Resource_Reduction reduces the cost further.
-            dh.Attributes[GameAttributes.Resource_Cur, dh.SecondaryResourceID] = 2f;
-            dh.Attributes[GameAttributes.Power_Resource_Reduction, powerSno] = 2f;
-            if (!EvasiveFire.CanAffordBackflip(dh, powerSno, 4f))
-                throw new Exception("Backflip ignored Power_Resource_Reduction");
+            Tick(game, 130);
+            var next = new GatedTestPower(-1);
+            if (!world.PowerManager.RunPower(dh, next))
+                throw new Exception("Cast after interval was not handled");
+            if (next.Runs != 1 || dh.LastSecondCasts != 2)
+                throw new Exception($"Expected cast after interval to run (runs={next.Runs}, casts={dh.LastSecondCasts})");
         });
     }
 }

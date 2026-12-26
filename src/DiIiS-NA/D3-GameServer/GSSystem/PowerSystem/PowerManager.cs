@@ -105,6 +105,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			// A second Town Portal on top of the first would send the hero to town again, and lead the return portal there.
 			if (power is Implementations.TownTeleport && _IsRunning(user, power.PowerSNO)) return true;
 
+			// Reject spam before side effects, animations, or script coroutines run; return true so TargetMessage does not fall through to interact.
+			double castInterval = power.GetCastIntervalTicks(user);
+			if (castInterval > 0 && !TryAcquireCastWindow(user, power.PowerSNO, castInterval)) return true;
+
 			if (user is Player && targetPosition != null)
 				CheckItemProcs(user as Player);
 

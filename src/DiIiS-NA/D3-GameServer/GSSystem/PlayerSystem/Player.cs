@@ -6201,7 +6201,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         ModifyResourceAttribute(SecondaryResourceID, amount);
     }
 
-    public float EffectiveSecondaryResourceCost(float amount)
+    public void UseSecondaryResource(float amount)
     {
         amount = Math.Max(
             (amount - Attributes[GameAttributes.Resource_Cost_Reduction_Amount]) * (1f -
@@ -6210,13 +6210,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (SkillSet.HasPassive(155722))
             amount *= 0.9f;
-
-        return amount;
-    }
-
-    public void UseSecondaryResource(float amount)
-    {
-        amount = EffectiveSecondaryResourceCost(amount);
 
         if (Toon.Class == ToonClass.DemonHunter)
         {

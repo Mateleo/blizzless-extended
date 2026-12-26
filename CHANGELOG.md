@@ -36,7 +36,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ### Combat
 
-- **Evasive Fire follows your attack speed.** Clicking faster no longer fires extra shots, and the backflip needs the Discipline it costs ([#229](https://github.com/Mateleo/blizzless-extended/pull/229)).
+- **Evasive Fire follows your attack speed.** Clicking faster no longer fires extra shots ([#229](https://github.com/Mateleo/blizzless-extended/pull/229)).
 
 ---
 
