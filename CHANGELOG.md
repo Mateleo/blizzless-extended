@@ -93,6 +93,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Story fights count in the right place.** Killing monsters elsewhere no longer skips campaign fights. Mira stays in the cellar and the Soul Grinder guardian stays at her post. Haedrig stops following when Mira dies even if you have already left the cellar. Adventure Mode bounties are unchanged.
 
+### Conversations
+
+- **Your follower speaks up.** The Templar, the Scoundrel and the Enchantress you hired join in your talks with others and comment on the places you enter, in all five acts and in Adventure Mode. Hundreds of their lines never played (#398).
+- **No lines from followers you didn't hire.** A follower who isn't with you no longer answers from out of sight (#398).
+
 ### Combat
 
 - **Evasive Fire follows your attack speed.** Clicking faster no longer fires extra shots ([#229](https://github.com/Mateleo/blizzless-extended/pull/229)).

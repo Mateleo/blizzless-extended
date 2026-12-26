@@ -75,6 +75,7 @@ public static class Scenarios
         ["ambientdeaths"] = AmbientDeathChecks.Run,
         ["traps"] = TrapChecks.Run,
         ["banter"] = BanterChecks.Run,
+        ["followerlines"] = FollowerLineChecks.Run,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,
