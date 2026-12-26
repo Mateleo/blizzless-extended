@@ -790,13 +790,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			bool wasVisible = Visible;
 			bool hasQuestRange = _questRange != null;
 			bool inRange = hasQuestRange && World != null && World.Game.QuestManager.IsInQuestRange(_questRange);
-			bool advPersistent = hasQuestRange && World != null && World.Game.CurrentAct == 3000 && !(this is Monster) &&
-				World.Game.QuestManager.IsOpenInAdventureMode(_questRange);
+			bool advPersistent = hasQuestRange && World != null && StaysInAdventureMode;
 			Visible = GameServer.GSSystem.StateMachines.QuestVisibilityEvaluator.IsVisible(
 				World != null, Hidden, _scriptVisibility, hasQuestRange, inRange, advPersistent);
 
 			if (Visible != wasVisible || Hidden) RefreshRevealState();
 		}
+
+		private bool StaysInAdventureMode => World.Game.CurrentAct == 3000 && this is not Monster && World.Game.QuestManager.IsOpenInAdventureMode(_questRange);
 
 		public void RefreshRevealState()
 		{
@@ -1195,7 +1196,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (player?.World == null || World == null || Position == null || player.Position == null || Hidden) return;
 			if (Tags != null && Tags.ContainsKey(MarkerKeys.StoryModeOnly) && Tags[MarkerKeys.StoryModeOnly] == 1 &&
 			    World.Game.CurrentAct == 3000 && !World.IsPvP) return;
-			if (_questRange != null && !World.Game.QuestManager.IsInQuestRange(_questRange)) return;
+			if (_questRange != null && !World.Game.QuestManager.IsInQuestRange(_questRange) && (_isTriggerGizmo || !StaysInAdventureMode)) return;
 			if (_questRange2 != null && !World.Game.QuestManager.IsInQuestRange(_questRange2)) return;
 			if (!_isTriggerGizmo && !IsRevealedToPlayer(player)) return;
 
@@ -1224,7 +1225,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 
-			var convSno = _snoTriggeredConversation > 0 ? _snoTriggeredConversation : PickBanter(player);
+			var convSno = _snoTriggeredConversation > 0 && (_isTriggerGizmo || !IsOnceOnly(_snoTriggeredConversation) || player.Conversations.Plays(_snoTriggeredConversation) == 0)
+				? _snoTriggeredConversation : PickBanter(player);
 			// The way out of the second crypt without the crown: the data names the line of the first one in both.
 			if (convSno == FalseCrypt && player.Conversations.Plays(FalseCrypt) > 0) convSno = SecondFalseCrypt;
 			if (convSno <= 0 || !player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
@@ -1247,8 +1249,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				actor.IsRevealedToPlayer(player)).Select(actor => (int)actor.SNO).ToHashSet();
 			return Interactions.Banter.Pick(list.ConversationListEntries
 				.Where(entry => Interactions.ConversationEligibility.IsEligible(_snoTriggeredConversationList, entry, state)).Select(entry => entry.SNOConversation),
-				present, player.Conversations.Plays);
+				present, player.Conversations.Plays, _isTriggerGizmo ? -1 : (int)SNO);
 		}
+
+		private static bool IsOnceOnly(int snoConversation) => Interactions.ConversationMetadata.Get(snoConversation) is { } talk && Interactions.Banter.IsOnceOnly(talk);
 
 		protected virtual float UntaggedTriggerRadius => _isTriggerGizmo ? (Scale > 0f ? Scale : 10f) : 15f;
 
@@ -1370,10 +1374,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				var actorTags = ActorData.TagMap;
 				_isTriggerGizmo = actorTags.ContainsKey(ActorKeys.GizmoGroup) && actorTags[ActorKeys.GizmoGroup] == GizmoGroup.Trigger;
 				_isOneShotTrigger = new[] { actorTags, Tags }.Any(tags => tags.ContainsKey(ActorKeys.TriggerOneShot) && tags[ActorKeys.TriggerOneShot] == 1);
-				if (!_isOneShotTrigger && _snoTriggeredConversation > 0 &&
-				    MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(_snoTriggeredConversation, out var convAsset) &&
-				    convAsset.Data is DiIiS_NA.Core.MPQ.FileFormats.Conversation conv &&
-				    (conv.Flags & 0x4000) != 0)
+				if (_snoTriggeredConversation > 0 && _snoTriggeredConversationList <= 0 && IsOnceOnly(_snoTriggeredConversation))
 					_isOneShotTrigger = true;
 				int cooldownSec = actorTags.ContainsKey(ActorKeys.TriggerCooldown) && actorTags[ActorKeys.TriggerCooldown] > 0
 					? actorTags[ActorKeys.TriggerCooldown] : 15;

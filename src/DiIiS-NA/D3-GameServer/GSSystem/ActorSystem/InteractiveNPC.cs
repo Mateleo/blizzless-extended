@@ -183,7 +183,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		}
 
 		private static bool LeadsTo(int topic, int next) => topic != next &&
-			ConversationMetadata.Get(topic) is { ConversationType: ConversationTypes.TalkMenuGossip } metadata && metadata.snoConvUnlocks.Contains(next);
+			ConversationMetadata.Get(topic) is { ConversationType: ConversationTypes.TalkMenuGossip or ConversationTypes.QuestStandard } metadata &&
+			metadata.snoConvUnlocks.Contains(next);
 
 		private bool WasHeard(int snoConversation) => Conversations.Any(c => c.ConversationSNO == snoConversation && c.Read);
 
@@ -331,26 +332,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			else
 				UpdateConversationList();
 
-			var questEvent = false;
-			if (World.Game.QuestProgress.QuestTriggers.TryGetValue((int)SNO, out var trigger) &&
-				trigger.TriggerType == QuestStepObjectiveType.InteractWithActor &&
-				(trigger.World is not { } triggerWorld || triggerWorld == World.SNO) &&
-				(trigger.TargetIds == null || trigger.TargetIds.TryRemove(GlobalID, out _)))
-			{
-				World.Game.QuestProgress.UpdateCounter((int)SNO);
-				if (trigger.Count == World.Game.QuestProgress.QuestTriggers[(int)SNO].Counter)
-					try
-					{
-						questEvent = true;
-						trigger.QuestEvent.Execute(World);
-					}
-					catch (Exception e)
-					{
-						Logger.WarnException(e, "questEvent()");
-					}
-				UpdateConversationIcons();
-			}
-			if (World == null) return;
+			var questEvent = CountInteraction(World.Game.QuestProgress, quests => quests.UpdateCounter((int)SNO)) |
+				CountInteraction(World.Game.SideQuestProgress, quests => quests.UpdateSideCounter((int)SNO));
+			if (World == null || questEvent && player.Conversations.IsInDialog(this)) return;
 
 			var interactions = Interactions.Where(i => i.IsOffered(player)).ToList();
 
@@ -405,6 +389,30 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			if (OverridedConv)
 				UpdateConversationList();
+		}
+
+		// Whether the click completed what a quest waited for.
+		private bool CountInteraction(QuestSystem.QuestRegistry quests, Action<QuestSystem.QuestRegistry> count)
+		{
+			if (World == null || !quests.QuestTriggers.TryGetValue((int)SNO, out var trigger) ||
+				trigger.TriggerType != QuestStepObjectiveType.InteractWithActor ||
+				trigger.World is { } triggerWorld && triggerWorld != World.SNO ||
+				trigger.TargetIds != null && !trigger.TargetIds.TryRemove(GlobalID, out _))
+				return false;
+
+			count(quests);
+			var completed = trigger.Count == quests.QuestTriggers[(int)SNO].Counter;
+			if (completed)
+				try
+				{
+					trigger.QuestEvent.Execute(World);
+				}
+				catch (Exception e)
+				{
+					Logger.WarnException(e, "questEvent()");
+				}
+			UpdateConversationIcons();
+			return completed;
 		}
 
 		private void Talk(Player player, ConversationInteraction conversation)

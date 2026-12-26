@@ -346,6 +346,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 5,
 				OnAdvance = new Action(() => {
+					// The Iron Wolves freed from the mine, in place of the demons that posed as them (#399).
+					var town = Game.GetWorld(WorldSno.caout_town);
+					foreach (var wolf in new[] { ActorSno._kadin, ActorSno._aleser, ActorSno._caliem })
+						town.ShowOnlyNumNPC(wolf, 1);
 				})
 			});
 

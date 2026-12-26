@@ -76,6 +76,8 @@ public static class Scenarios
         ["traps"] = TrapChecks.Run,
         ["banter"] = BanterChecks.Run,
         ["followerlines"] = FollowerLineChecks.Run,
+        ["townlists"] = TownListChecks.Run,
+        ["tyraeltopics"] = TownListChecks.Tyrael,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,
