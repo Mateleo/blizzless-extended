@@ -1,6 +1,7 @@
 ﻿using DiIiS_NA.Core.Logging;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using System;
 using System.Collections.Generic;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
@@ -17,7 +18,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 {
-	public class ActII : QuestRegistry
+	public partial class ActII : QuestRegistry
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
@@ -96,9 +97,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.caout_town);
 					AddFollower(world, ActorSno._enchantressnpc);
-					script = new SpawnCultists();
-					script.Execute(world);
-					ListenProximity(ActorSno._enchantressnpc, new Advance());
+					WalkIntoTheAmbush(world);
 				})
 			});
 
@@ -108,8 +107,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 102,
 				OnAdvance = new Action(() => {
+					var stopped = Follower(ActorSno._enchantressnpc)?.Position;
 					DestroyFollower(ActorSno._enchantressnpc);
 					var EnchNPC = (Game.GetWorld(WorldSno.caout_town).GetActorBySNO(ActorSno._enchantressnpc) as InteractiveNPC);
+					if (stopped != null) EnchNPC.Position = MonsterAffixHelpers.WalkableNear(EnchNPC.World, stopped, 5f, 8f);
 					EnchNPC.Hidden = false;
 					EnchNPC.SetVisible(true);
 					EnchNPC.OfferConversation(85832);
@@ -184,7 +185,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 10,
 				OnAdvance = new Action(() => {
 					AddUniqueFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
-					OfferQuestTalk(ActorSno._enchantressnpc, new Advance(), 86196);
+					// "I think it is time for you to know my true tale."
+					EscortSays(ActorSno._enchantressnpc, 198579);
+					OfferQuestTalk(ActorSno._enchantressnpc, new Advance(), 145343);
 				})
 			});
 
@@ -382,6 +385,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 9,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._maghda, 1, new Advance(), WorldSno.caout_cellar_alcarnus_main);
+					Game.AddOnLoadWorldAction(WorldSno.caout_cellar_alcarnus_main, () =>
+					{
+						var arena = Game.GetWorld(WorldSno.caout_cellar_alcarnus_main);
+						if (!IsAt(74128, 26) || arena.GetActorBySNO(ActorSno._maghda, true) is not { Dead: false } maghda) return;
+						HoldBack(maghda, true);
+						PlayCutScene(arena, 201387, ActorSno._maghda, () => HoldBack(maghda, false));
+					});
 				})
 			});
 
@@ -392,6 +402,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 10,
 				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
+					StartConversation(Game.GetWorld(WorldSno.caout_cellar_alcarnus_main), 81414);
 					Game.AddOnLoadWorldAction(WorldSno.caout_cellar_alcarnus_main, () =>
 					{
 						Open(Game.GetWorld(WorldSno.caout_cellar_alcarnus_main), ActorSno._caout_stingingwinds_arena_bridge);
@@ -803,6 +814,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 40,
 				OnAdvance = new Action(() => {
 					ListenTeleport(62752, new Advance());
+					SetOutWithKulle(Game.GetWorld(WorldSno.caout_town));
 				})
 			});
 
@@ -847,6 +859,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 56,
 				OnAdvance = new Action(() => {
+					// "A secret door hidden behind a waterfall. How imaginative."
+					EscortSays(KullesSpirit, 187263);
 					Game.AddOnLoadWorldAction(WorldSno.a2dun_aqd_oasis_level00, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a2dun_aqd_oasis_level00);
@@ -987,6 +1001,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
 				OnAdvance = new Action(() => {
 					DestroyFollower(ActorSno._intro_jeweler);
+					EscortSays(KullesSpirit, 148714);
+					EscortSays(KullesSpirit, 187278, 40f);
 					ListenInteract(ActorSno._a2dun_zolt_blood_container, 1, new CompleteObjective(0));
 					ListenInteract(ActorSno._a2dun_zolt_blood_container_02, 1, new CompleteObjective(1), taskIndex: 1);
 				})
@@ -1022,6 +1038,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 39,
 				OnAdvance = new Action(() => {
 					ListenTeleport(19800, new Advance());
+					EscortSays(KullesSpirit, 147062);
 				})
 			});
 
@@ -1032,6 +1049,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 35,
 				OnAdvance = new Action(() => {
 					ListenProximity(ActorSno._hakanprojection, new Advance());
+					EscortSays(KullesSpirit, 177683);
 				})
 			});
 
@@ -1057,6 +1075,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						(Game.GetWorld(WorldSno.a2dun_zolt_level02).GetActorBySNO(ActorSno._spawner_zolt_centerpiece) as Spawner).Spawn();
 					});
 					ListenInteract(ActorSno._a2dun_zolt_centerpiece_a, 2, new Advance());
+					KulleInHisArchives();
 				})
 			});
 
@@ -1071,6 +1090,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						Open(Game.GetWorld(WorldSno.a2dun_zolt_lobby), ActorSno._a2dun_zolt_shadow_realm_portal_terminus);
 					});
 					ListenTeleport(80592, new Advance());
+					EscortSays(KullesSpirit, 149240);
 				})
 			});
 
@@ -1081,6 +1101,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 3,
 				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._a2dun_zolt_body_container, 1, new Advance());
+					EscortSays(KullesSpirit, 187549);
+					var realm = Game.GetWorld(WorldSno.a2dun_zolt_shadowrealm_level01);
+					if (realm.GetActorBySNO(ActorSno._a2dun_zolt_body_container) is { } body)
+						WhenHeroNears(realm, body.Position, 40f, () => EscortSays(KullesSpirit, 149178));
 				})
 			});
 
@@ -1090,7 +1114,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 26,
 				OnAdvance = new Action(() => {
-					OfferQuestTalk(ActorSno._leah, new Advance(), 62505);
+					_kulleHasRisen = false;
+					OfferQuestTalk(ActorSno._leah, new RunScript(KulleRises), 62505);
 					foreach (var act in Game.GetWorld(WorldSno.a2dun_zolt_lobby).GetActorsBySNO(ActorSno._temp_zknavblocker))
 						act.Destroy();
 				})
@@ -1114,12 +1139,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					Game.AddOnLoadWorldAction(WorldSno.a2dun_zolt_bossfight_level04, () =>
 					{
-						if (Game.CurrentQuest == 57337 && Game.CurrentStep == 27)
-						{
-							StartConversation(Game.GetWorld(WorldSno.a2dun_zolt_bossfight_level04), 202697);
-						}
+						if (IsAt(57337, 27)) KulleBetraysTheHero();
 					});
-					ListenConversation(202697, new Advance());
 				})
 			});
 
@@ -1129,6 +1150,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 31,
 				OnAdvance = new Action(() => {
+					HoldBack(Game.GetWorld(WorldSno.a2dun_zolt_bossfight_level04).GetActorBySNO(ActorSno._zoltunkulle, true), false);
 					ListenKill(ActorSno._zoltunkulle, 1, new Advance(), WorldSno.a2dun_zolt_bossfight_level04);
 				})
 			});
@@ -1143,7 +1165,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						Open(Game.GetWorld(WorldSno.a2dun_zolt_bossfight_level04), ActorSno._a2dun_zolt_sandbridgebase_bossfight);
 					});
-					ListenInteract(ActorSno._a2dun_zolt_black_soulstone, 1, new Advance());
+					ListenInteract(ActorSno._a2dun_zolt_black_soulstone, 1, new RunScript(TheSoulstoneIsTaken));
 				})
 			});
 
@@ -1218,9 +1240,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					try { (world.FindActorAt(ActorSno._a2dun_cald_exit_gate, new Vector3D { X = 3135.3f, Y = 1546.1f, Z = 250.545f }, 15.0f) as Door).Open(); } catch { }
 					foreach (var Ashe in world.GetActorsBySNO(ActorSno._asheara))
 						RemoveConversations(Ashe);
-					StartConversation(world, 178852);
-					// The step used to wait for 8 refugees from carts that Caldeum never spawns, so it never ended.
-					ListenConversation(178852, new Advance());
+					EvacuateTheBazaar(world);
 				})
 			});
 
@@ -1265,8 +1285,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 29,
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.a2dun_cald_uprising);
-					foreach (var door in world.GetActorsBySNO(ActorSno._a2dun_cald_gate_belial_destroyable))
-						door.Destroy();
 					foreach (var guard in world.GetActorsBySNO(ActorSno._caldeumguard_spear_b_nowander))
 						guard.Destroy();
 					AddUniqueFollower(Game.GetWorld(WorldSno.a2_belial_room_intro), ActorSno._leah);
@@ -1275,8 +1293,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						script = new SpawnBelialDefenders();
 						script.Execute(world);
-						Open(world, ActorSno._a2dun_cald_belial_magic_blocker);
 					});
+					StormThePalace(world);
 					ListenTeleport(60757, new Advance());
 				})
 			});
@@ -1289,6 +1307,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					DestroyFollower(ActorSno._leah);
 					DestroyFollower(ActorSno._adria);
+					foreach (var ally in _leftAtTheGate) ally?.Destroy();
+					_leftAtTheGate.Clear();
 					Game.AddOnLoadWorldAction(WorldSno.a2_belial_room_01, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a2_belial_room_01);
@@ -1356,7 +1376,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						(Game.GetWorld(WorldSno.a2_belial_room_01).GetActorBySNO(ActorSno._a2dun_cald_belial_room_a_breakable_main) as BelialRoom).Rebuild();
 					});
-					ListenInteract(ActorSno._belial_bss_soul, 1, new Advance());
+					ListenInteract(ActorSno._belial_bss_soul, 1, new RunScript(BelialsSoulIsTaken));
 				})
 			});
 
@@ -1370,7 +1390,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						var world = Game.GetWorld(WorldSno.a2_belial_room_01);
 						SetActorOperable(world, ActorSno._a2dun_cald_belial_room_gate_a, true);
-						world.GetActorBySNO(ActorSno._belial_bss_soul, true).Destroy();
+						world.GetActorBySNO(ActorSno._belial_bss_soul, true)?.Destroy();
 					});
 					OfferQuestTalk(ActorSno._tyrael, new Advance(), 80329);
 				})
@@ -1399,6 +1419,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 		}
+
+		private bool IsAt(int quest, int step) => Game.CurrentQuest == quest && Game.CurrentStep == step;
 
 		// A ritual lasts as long as one of the cultists around its victim lives, whoever killed the others and when.
 		private void ListenRitual(ActorSno victim, WorldSno lair, int cultists, int objective) =>

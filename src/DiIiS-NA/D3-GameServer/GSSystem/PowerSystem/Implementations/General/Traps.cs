@@ -241,8 +241,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             Fire.OnUpdate = () =>
             {
                 AttackPayload Attack = new AttackPayload(this);
-                Attack.Targets = GetEnemiesInRadius(User.Position, 15f);
-                Attack.AddWeaponDamage(10f, DamageType.Poison);
+                // The power's formulas: a radius of 12 and three times the damage in all, here over the three seconds it burns.
+                Attack.Targets = GetEnemiesInRadius(User.Position, 12f);
+                Attack.AddWeaponDamage(1f, DamageType.Poison);
                 Attack.OnHit = hitPayload =>
                 {
                     if (hitPayload.Target is ActorSystem.Monster)

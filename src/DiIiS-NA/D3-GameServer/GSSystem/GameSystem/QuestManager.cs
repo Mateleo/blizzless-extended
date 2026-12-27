@@ -174,6 +174,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Game.QuestProgress.Arrows.Clear();
 			Game.QuestProgress.ArrowSpots.Clear();
 			Game.QuestProgress.Approaches.Clear();
+			Game.QuestProgress.EndTimedEvent();
 			ClearQuestMarker();
 			try
 			{
@@ -728,6 +729,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				DisplayButton = true,
 				Failed = false
 			});
+			Game.QuestProgress.ShowTimedEvent(joinedPlayer);
 		}
 
 		public bool IsDone(int snoQuest) => Quests.ContainsKey(snoQuest) && Quests[snoQuest].Completed;

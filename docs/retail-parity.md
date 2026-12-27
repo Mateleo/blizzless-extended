@@ -100,6 +100,15 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 | Gavin and Shen | 57335/60 → 44 | `a2dun_aqd_oasis_level01` | Gavin dies, the hero takes the crucible, Shen explains his craft | 93546 | Pbs-B7Jci9g 05:01:10, 05:01:28 | HeadlessPlay `act2mechanics` |
 | Hakan in the Archives | 57337/35 | `a2dun_zolt_lobby` | The arrival scene, from the lobby's own trigger, then Belial's Identity as a topic. Leah is missing from ours | 61866, 187015 | Pbs-B7Jci9g 05:26:35, 05:27:04 | HeadlessPlay `act2mechanics` |
 | Belial's last scene in a party | 57339/29 | `a2_belial_room_01` | Every hero gets the camera back, one Belial rises | 62229 | `BelialStageOne`, audit | HeadlessPlay `act2mechanics`, 2 heroes |
+| The Enchantress's ambush | 80322/61 → 52 | `caout_town`, by the illusory wall | She walks with the hero, then the cultists come out, and all of them must die | 198467, 169360, 86460; markers of group -1206770000 (7) | Pbs-B7Jci9g 03:11:12–03:13:13 and CASC | HeadlessPlay `act2story` |
+| The Enchantress's true story | 80322/117 | `caout_town` | Her last talk, on a click | 198579, 145343 | Pbs-B7Jci9g 03:31:19 | HeadlessPlay `act2story` |
+| Maghda's greeting | 74128/26 → 9 | `caout_cellar_alcarnus_main` | She speaks before the fight and at her death. Campaign only | 201387, 81414 | Pbs-B7Jci9g 04:04:08, 04:04:55 | HeadlessPlay `act2story` |
+| Kulle's ghost | 57335/34 → 57337/3 | Dahlgur Oasis to the Archives | Follows the hero and comments, until Leah gives him his body | 187265; 204714, 148643, 155292, 187263, 148714, 187278, 147062, 177683, 148796, 62519, 149240, 187549, 149178 | Audit 2.6 and CASC | HeadlessPlay `act2story` |
+| Kulle's return and betrayal | 57337/3 → 26, 27 | `a2dun_zolt_lobby`, `a2dun_zolt_bossfight_level04` | He rises and speaks; in his sanctum he speaks three times before he fights | 62511; 179614 → 201414 → 202697 | Pbs-B7Jci9g 05:41:41–05:42:30 | HeadlessPlay `act2story` |
+| The Black Soulstone | 57337/31 → 33 | `a2dun_zolt_bossfight_level04` | Leah, Adria and Tyrael come for the scene and leave. 33 still waits for Adria in the Hidden Camp | 167635 | Pbs-B7Jci9g 05:43:14 | HeadlessPlay `act2story`, `hiddenmarkers` |
+| The evacuation | 121792/21 | `caout_town` | A timed event: carts to open, people to lead to the sewers, fire bombs and snakemen | Event 115494; 163800 (9 carts), 157519, 211835; 178852, 214226, 147089, 214053, 155908 | Pbs-B7Jci9g 05:50:16–05:50:58 and CASC | HeadlessPlay `act2story`. Three people per cart is our reading of the footage; the green sky is not played |
+| The siege of Caldeum | 57339/12 → 29 | `a2dun_cald_uprising` | The barrier falls with Kamyr. The palace gate opens after Adria's words; she and Leah stay there | 180254, 51298, 154322; 141550, 210605 | Pbs-B7Jci9g 05:51:28–05:53:05 | HeadlessPlay `act2story` |
+| Belial's soul | 57339/13 → 27 | `a2_belial_room_01` | Adria and Tyrael come for the scene once it is taken | 80312 | Pbs-B7Jci9g 05:54:40 | HeadlessPlay `act2story`, `belialsoul` |
 
 ### Boss powers
 
@@ -125,7 +134,7 @@ summonings of Shadow Clones (retail clip), and that Diablo's first bone prison g
 |---|---|---|---|---|---|---|
 | Nobody waits in the Drowned Temple | 72738/38 → 103 | `trdun_cave_nephalem_03` | Alaric comes once Ezek and his brothers are dead, Maghda once the hero is near the shard | 108882, 129345 | Pbs-B7Jci9g 01:54:45, 01:55:50 | HeadlessPlay `act1mechanics` |
 | One Adria in her prison | 78264/2 | `a2dun_swr_adria_level01` | One Adria, chained, then freed | 3095; hidden: marker `AdriaDummy` | CASC, scene 58491 | HeadlessPlay `hiddenmarkers` |
-| Kulle fights alone | 57337/27 → 33 | `a2dun_zolt_bossfight_level04` | Only Kulle and the hero. Adria, Leah and Tyrael come for the scene after his death (167635, not played yet) | Hidden: 3095, 151989, 6353 | Pbs-B7Jci9g 05:42:24, 05:43:24 | HeadlessPlay `hiddenmarkers` |
+| Kulle fights alone | 57337/27 → 33 | `a2dun_zolt_bossfight_level04` | Only Kulle and the hero. Adria, Leah and Tyrael come only for the scene after his death (167635) | Hidden: 3095, 151989, 6353 | Pbs-B7Jci9g 05:42:24, 05:43:24 | HeadlessPlay `hiddenmarkers` |
 | Talk to Adria in the Hidden Camp | 57337/33 | `caout_refugeecamp` | The hero goes back to camp for the talk | 80513 | Pbs-B7Jci9g 05:44:10, 05:46:12 | HeadlessPlay `hiddenmarkers` |
 | The cultists' footprints | 80322/91 | `caout_town` | None until the Enchantress says "There is another illusion here", then a trail to each lair. We show every trail at once; live reveals them stretch by stretch (`TempScryingDetector`, 178375) | 170540–170542, 170545; 169938 | Pbs-B7Jci9g 03:14:28, 03:28:34 | HeadlessPlay `act2mechanics` |
 | No allies in Belial's room | 57339/29 | `a2_belial_room_01` | Only Belial, his guards and the hero | Hidden: 4580, 151989, 6353, 205450 | Pbs-B7Jci9g 05:53:16, 05:54:16 | HeadlessPlay `hiddenmarkers` |
@@ -179,7 +188,7 @@ A companion is a copy of the NPC with the same SNO. Code that shows or hides an 
 | Beat | Quest/step | Where | Retail | Ids | Source | Status |
 |---|---|---|---|---|---|---|
 | Leah through Caldeum | 57331/21 → 7 | `a2_belial_room_intro` → `a2c1dun_swr_caldeum_01` | She follows, then the sewers have their own Leah (57608, not played yet) | 4580, sewers 87496 | Pbs-B7Jci9g 04:09:39–04:11:23 | HeadlessPlay `escortstory` |
-| Leah and Adria leave before Belial | 57339/10 → 29 | Caldeum → `a2_belial_room_01` | One of each until the palace, nobody in the room | 4580, 3095 | Pbs-B7Jci9g 05:48:48–05:52:46 | HeadlessPlay `escortstory` |
+| Leah and Adria leave before Belial | 57339/10 → 29 | Caldeum → `a2_belial_room_01` | One of each until the palace gate, where both stay behind; nobody in the room | 4580, 3095 | Pbs-B7Jci9g 05:48:48–05:52:46 | HeadlessPlay `escortstory` |
 | Lorath stays behind | 257120/10 | the Ruins of Corvus | "Wait here, Lorath." He stops following and stays there | 284530, 348502 | Pbs-B7Jci9g 10:25:25 | HeadlessPlay `escortstory` |
 | Myriam waits | 284683/49 → 40 | `x1_westm_deathorb_kerwinsrow` | At the crossing before the crucible: "Don't mind me. I'll just be waiting over here." Afterwards a gold `!` and a click | 175310, 61524, 249324, 305871 | Pbs-B7Jci9g 09:37:57, 09:39:31 | HeadlessPlay `escortstory` |
 
