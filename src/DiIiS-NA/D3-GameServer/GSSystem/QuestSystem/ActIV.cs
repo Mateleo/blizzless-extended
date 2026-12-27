@@ -3,6 +3,8 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using System.Linq;
+using DiIiS_NA.Core.Helpers.Math;
+using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using System;
 using System.Collections.Generic;
 using DiIiS_NA.LoginServer.AccountsSystem;
@@ -51,14 +53,117 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				}));
 		}
 
-		private static void Speak(Actor diablo, int conversation)
+		private static void Speak(Actor speaker, int conversation)
 		{
-			foreach (var player in diablo.World.Players.Values)
+			foreach (var player in speaker.World.Players.Values)
 			{
-				if (!diablo.IsRevealedToPlayer(player)) diablo.Reveal(player);
-				player.Conversations.StartConversation(conversation, diablo, requirePresentSpeakers: true);
+				if (!speaker.IsRevealedToPlayer(player)) speaker.Reveal(player);
+				player.Conversations.StartConversation(conversation, speaker, requirePresentSpeakers: true);
 			}
 		}
+
+		private bool AtStep(int quest, int step) =>
+			Game.CurrentAct == 300 && Game.CurrentQuest == quest && Game.CurrentStep == step;
+
+		private static bool Silent(World world, int conversation) =>
+			world.Players.Values.All(p => !p.Conversations.IsOpen(conversation));
+
+		private const float IzualGreets = 60f;
+
+		#region Hell Rifts
+		private const int BastionsKeep = 197101, HellRift = 109526;
+
+		// A Corrupt Growth's death opens the way to its garden's rift: always at the one that hides it, now and then at another.
+		internal static void RevealHellRift(Actor growth)
+		{
+			var garden = growth.World;
+			if (garden.SNO is not (WorldSno.a4dun_garden_of_hope_01 or WorldSno.a4dun_garden_of_hope_random) ||
+				garden.GetActorBySNO(ActorSno._a4_heaven_gardens_hellportal) != null)
+				return;
+			if (growth.SNO != ActorSno._a4dun_garden_corruption_hellrift_monster &&
+				garden.GetActorsBySNO(ActorSno._a4dun_garden_corruption_monster).Count > 1 && RandomHelper.Next(0, 30) <= 26)
+				return;
+
+			new Portal(garden, ActorSno._a4_heaven_gardens_hellportal, garden.StartingPoints[0].Tags).EnterWorld(growth.Position);
+
+			if (garden.Game.CurrentAct == 300 && garden.Game.QuestProgress is ActIV act) act.OnHellRiftRevealed(garden);
+		}
+
+		private void OnHellRiftRevealed(World garden)
+		{
+			var first = garden.SNO == WorldSno.a4dun_garden_of_hope_01;
+			StartConversation(garden, first ? 217226 : 217228);
+			if (AtStep(113910, first ? 42 : 52)) Game.QuestManager.Advance();
+		}
+
+		private void FindHellRift(int step, WorldSno garden, WorldSno rift)
+		{
+			ListenKill(ActorSno._a4dun_garden_corruption_hellrift_monster, 1, new RunScript(() =>
+			{
+				if (AtStep(113910, step)) Game.QuestManager.Advance();
+			}), garden);
+			ListenTeleport(HellRift, new AdvanceInWorld(rift), rift);
+
+			// The growth may be long dead: then the step ends as soon as it has begun.
+			var world = Game.Worlds.FirstOrDefault(w => w.SNO == garden);
+			if (world?.GetActorBySNO(ActorSno._a4_heaven_gardens_hellportal) != null)
+				Game.Play(new SceneScript(world, () => AtStep(113910, step)).Then(() => Game.QuestManager.Advance()));
+		}
+
+		private void DestroyOculus(int step, WorldSno rift)
+		{
+			ListenKill(ActorSno._a4dun_garden_hellportal_pillar, 1, new Advance(), rift);
+			// The data keeps Auriel and her portal hidden until the Oculus is gone.
+			Game.AddOnLoadWorldAction(rift, () =>
+			{
+				if (!AtStep(113910, step)) return;
+				foreach (var actor in AurielAndPortal(Game.GetWorld(rift))) actor.HideFromPlayers();
+			});
+		}
+
+		private static IEnumerable<Actor> AurielAndPortal(World rift) =>
+			rift.GetActorsBySNO(ActorSno._hope, ActorSno._g_portal_heaventeal);
+
+		// Auriel speaks, then her portal opens. Diablo answers once the party is back in the Gardens.
+		private void LeaveHellRift(int step, WorldSno rift, int gardenArea, int conversation)
+		{
+			ListenTeleport(gardenArea, new Advance());
+			ListenTeleport(BastionsKeep, new Advance());
+
+			var world = Game.Worlds.FirstOrDefault(w => w.SNO == rift);
+			if (world == null || world.Players.IsEmpty) return;
+			var hope = world.GetActorBySNO(ActorSno._hope);
+			if (hope == null)
+			{
+				var hero = world.Players.Values.First().Position;
+				hope = world.SpawnMonster(ActorSno._hope, world.NearestWalkable(hero.X, hero.Y, 8f, 20f) ?? hero);
+			}
+			Show(hope);
+			Game.Play(new SceneScript(world, () => AtStep(113910, step), () =>
+				{
+					foreach (var actor in AurielAndPortal(world)) Show(actor);
+					Game.QuestManager.AutoSetQuestMarker();
+				})
+				.Then(() => Speak(hope, conversation))
+				.WaitUntil(() => Silent(world, conversation), 15));
+		}
+
+		private static void Show(Actor actor)
+		{
+			actor.Hidden = false;
+			actor.SetVisible(true);
+		}
+
+		private void AnswerInGarden(WorldSno garden, int conversation, params int[] steps) =>
+			Game.AddOnLoadWorldAction(garden, () =>
+			{
+				var world = Game.GetWorld(garden);
+				bool Now() => steps.Any(step => AtStep(113910, step));
+				Game.Play(new SceneScript(world, Now)
+					.WaitUntil(() => world.Players.Values.All(p => !p.BetweenWorlds), 15)
+					.Then(() => StartConversation(world, conversation)));
+			});
+		#endregion
 
 		public override void SetQuests()
 		{
@@ -121,7 +226,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						var world = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight);
 						script = new Invasion(world.Players.First().Value.Position, 50f, new List<ActorSno> { ActorSno._shadowvermin_a }, 30f, ActorSno._terrordemon_a_unique_1000monster, true);
-						script.Execute(world);
+						Game.Play(new SceneScript(world, () => AtStep(112498, 15))
+							.WaitUntil(() => world.Players.Values.All(p => !p.BetweenWorlds), 15)
+							.Then(() => StartConversation(world, 217187))
+							.WaitUntil(() => Silent(world, 217187), 15)
+							.Then(() => script.Execute(world)));
 						ListenKill(ActorSno._terrordemon_a_unique_1000monster, 1, new Advance(), WorldSno.a4dun_heaven_1000_monsters_fight);
 					}
 				})
@@ -304,7 +413,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 44,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._a4_heaven_gardens_hellportal, new Advance());
+					FindHellRift(42, WorldSno.a4dun_garden_of_hope_01, WorldSno.a4dun_hell_portal_01);
 				})
 			});
 
@@ -314,8 +423,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 62,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._a4dun_garden_hellportal_pillar, 1, new Advance(), WorldSno.a4dun_hell_portal_01);
-
+					DestroyOculus(44, WorldSno.a4dun_hell_portal_01);
 				})
 			});
 
@@ -325,10 +433,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 50,
 				OnAdvance = new Action(() => {
-					var World = Game.GetWorld(WorldSno.a4dun_hell_portal_01);
-					World.SpawnMonster(ActorSno._diablo_vo, World.Players.Values.First().Position);
-					StartConversation(World, 217230);
-					ListenTeleport(109514, new Advance());
+					LeaveHellRift(62, WorldSno.a4dun_hell_portal_01, 109514, 219660);
 				})
 			});
 
@@ -339,6 +444,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 52,
 				OnAdvance = new Action(() => {
 					ListenTeleport(109516, new Advance());
+					AnswerInGarden(WorldSno.a4dun_garden_of_hope_01, 217230, 50, 52);
 				})
 			});
 
@@ -349,7 +455,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 48,
 				OnAdvance = new Action(() => {
 					if (Game.Empty) UnlockTeleport(4);
-					ListenProximity(ActorSno._a4_heaven_gardens_hellportal, new AdvanceInWorld(WorldSno.a4dun_garden_of_hope_random));
+					FindHellRift(52, WorldSno.a4dun_garden_of_hope_random, WorldSno.a4dun_hell_portal_02);
 				})
 			});
 
@@ -359,7 +465,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 60,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._a4dun_garden_hellportal_pillar, 1, new Advance(), WorldSno.a4dun_hell_portal_02);
+					DestroyOculus(48, WorldSno.a4dun_hell_portal_02);
 				})
 			});
 
@@ -369,10 +475,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 56,
 				OnAdvance = new Action(() => {
-					var World = Game.GetWorld(WorldSno.a4dun_hell_portal_02);
-					World.SpawnMonster(ActorSno._diablo_vo, World.Players.Values.First().Position);
-					StartConversation(World, 217232);
-					ListenTeleport(109516, new Advance());
+					LeaveHellRift(60, WorldSno.a4dun_hell_portal_02, 109516, 219663);
 				})
 			});
 
@@ -386,6 +489,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					// The unique guarding the portal can die before this step (a hero clearing the Gardens during the
 					// hell rift steps), and a dead one never triggers: Tyrael waits at the same portal (#97).
 					ListenProximity(ActorSno._tyrael_heaven_spire, new Advance());
+					AnswerInGarden(WorldSno.a4dun_garden_of_hope_random, 217232, 56, 54, 23);
 				})
 			});
 
@@ -486,10 +590,21 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage) { });
 						}
 
-						if (Game.CurrentQuest == 114795 && Game.CurrentStep == 16)
-						{
-							StartConversation(CrystalWorld, 196566);
-						}
+						if (!AtStep(114795, 16)) return;
+						// The Tyrael placed here would leave with Imperius (quest range 220544), but he still answers Auriel.
+						var tyrael = CrystalWorld.GetActorBySNO(ActorSno._tyrael_heaven_spire);
+						tyrael?.SetScriptVisibility(true);
+						var hope = CrystalWorld.GetActorBySNO(ActorSno._hope, true) ?? CrystalWorld.GetActorBySNO(ActorSno._hope);
+						Game.Play(new SceneScript(CrystalWorld, () => AtStep(114795, 16))
+							.WaitUntil(() => CrystalWorld.Players.Values.All(p => !p.BetweenWorlds), 15)
+							.Then(() =>
+							{
+								foreach (var plr in CrystalWorld.Players.Values)
+									if (tyrael != null && !tyrael.IsRevealedToPlayer(plr)) tyrael.Reveal(plr);
+								Speak(hope, 196583);
+							})
+							.WaitUntil(() => Silent(CrystalWorld, 196583), 25)
+							.Then(() => StartConversation(CrystalWorld, 196566)));
 					});
 					ListenTeleport(198564, new Advance());
 				})
@@ -501,6 +616,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = -1,
 				OnAdvance = new Action(() => {
+					Game.Worlds.FirstOrDefault(w => w.SNO == WorldSno.a4dun_garden3_spireentrance)
+						?.GetActorBySNO(ActorSno._tyrael_heaven_spire)?.SetScriptVisibility(null);
 				})
 			});
 
@@ -536,13 +653,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_spire_exterior, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a4dun_spire_exterior);
-						world.SpawnMonster(ActorSno._bigred_izual, new Vector3D { X = 585.439f, Y = 560.823f, Z = 0.1f });
+						var izual = world.SpawnMonster(ActorSno._bigred_izual, new Vector3D { X = 585.439f, Y = 560.823f, Z = 0.1f });
 						var iceBarrier = world.GetActorBySNO(ActorSno._a4dunspire_interactives_izual_ice_barrier_a);
 						while (iceBarrier != null)
 						{
 							iceBarrier.Destroy();
 							iceBarrier = world.GetActorBySNO(ActorSno._a4dunspire_interactives_izual_ice_barrier_a);
 						}
+						Game.Play(new SceneScript(world, () => AtStep(114901, 26) && !izual.Dead)
+							.WaitUntil(() => izual.GetPlayersInRange(IzualGreets).Any(p => !p.BetweenWorlds))
+							.Then(() => Speak(izual, 149890)));
 					});
 					ListenKill(ActorSno._bigred_izual, 1, new Advance(), WorldSno.a4dun_spire_exterior);
 				})
@@ -555,6 +675,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 20,
 				OnAdvance = new Action(() => {
 					if (Game.Empty) UnlockTeleport(6);
+					var span = Game.Worlds.FirstOrDefault(w => w.SNO == WorldSno.a4dun_spire_exterior);
+					if (span != null)
+					{
+						foreach (var player in span.Players.Values) player.Conversations.Stop(149890);
+						StartConversation(span, 217239);
+					}
 					ListenTeleport(205434, new Advance());
 				})
 			});
@@ -682,6 +808,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = -1,
 				OnAdvance = new Action(() => {
+					// The client asks to travel on when the talk ends. A hero who refused can talk to her again.
+					var hope = Game.Worlds.FirstOrDefault(w => w.SNO == WorldSno.a4dun_diablo_arena_phase3)?.GetActorBySNO(ActorSno._hope);
+					(hope as InteractiveNPC)?.OfferConversation(199726, force: true);
 				})
 			});
 			#endregion

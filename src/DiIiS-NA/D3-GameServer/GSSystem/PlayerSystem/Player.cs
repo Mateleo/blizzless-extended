@@ -3156,37 +3156,28 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private const float NpcPortraitRange = 60f;
 
-    private static int CampaignActOf(int sno)
+    // The conversations after which the client asks "Do you wish to travel to the next Act?" (its SNO table entry 0x663).
+    // Its Ok names the conversation, not an act. Act III ends at a portal instead, and Act V is the last.
+    private static (int Act, int Quest, int Step, int NextAct)? ActFarewell(int snoConversation) => snoConversation switch
     {
-        if (sno is 0 or 100 or 200 or 300 or 400) return sno;
-        if (sno is >= 1 and <= 5) return (sno - 1) * 100;
-        return (WorldSno)sno switch
-        {
-            WorldSno.trout_town => 0,
-            WorldSno.caout_refugeecamp => 100,
-            WorldSno.a3dun_hub_keep => 200,
-            WorldSno.a4dun_heaven_hub_keep => 300,
-            WorldSno.x1_westmarch_hub => 400,
-            _ => -1
-        };
-    }
+        177564 => (0, 136656, 8, 100),
+        177669 => (100, 57339, 14, 200),
+        199726 => (300, 114901, 5, 400),
+        _ => null
+    };
 
     private void OnActTransitionRequest(int sno)
     {
         var game = World?.Game;
-        var act = CampaignActOf(sno);
-        if (act < 0)
+        if (game == null || game.PvP || ActFarewell(sno) is not { } farewell || game.CurrentAct != farewell.Act ||
+            game.CurrentQuest != farewell.Quest || game.CurrentStep != farewell.Step ||
+            Conversations.Plays(sno) == 0 || Conversations.IsOpen(sno))
         {
-            // The 2.8.0 client sends the SNO of the conversation that ended (its table entry 0x663), not an act: the
-            // act cannot be read from it, so it stays at a log line for whoever captures it (#206).
-            Logger.Info("ActTransition: {0} asked to travel with SNO {1}, which names no act (now act {2}).", Toon?.Name, sno, game?.CurrentAct);
+            Logger.Info("ActTransition: {0} cannot travel with SNO {1} (act {2}, quest {3}/{4}).", Toon?.Name, sno,
+                game?.CurrentAct, game?.CurrentQuest, game?.CurrentStep);
             return;
         }
-        if (game == null || game.PvP || game.CurrentAct is 3000 or -1 || act == game.CurrentAct)
-        {
-            Logger.Debug("ActTransition: {0} cannot travel to {1} (act {2}, now {3}).", Toon?.Name, sno, act, game?.CurrentAct);
-            return;
-        }
+        var act = farewell.NextAct;
         if (game.Players.Count > 1 && game.Votes.Guide != this)
         {
             Logger.Debug("ActTransition: {0} is not the party guide.", Toon?.Name);
