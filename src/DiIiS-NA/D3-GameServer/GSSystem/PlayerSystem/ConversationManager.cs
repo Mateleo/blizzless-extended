@@ -651,6 +651,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			this.player = player;
 		}
 
+		public bool IsAnythingSaid => !openConversations.IsEmpty;
+
 		public bool IsOpen(int snoConversation) => openConversations.ContainsKey(snoConversation);
 
 		public bool IsInDialog(ActorSystem.Actor speaker) => openConversations.Values.Any(c => c.IsDialogOf(speaker));

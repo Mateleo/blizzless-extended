@@ -10,6 +10,7 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
@@ -201,8 +202,9 @@ public static class PlaythroughWatch
         {
             var world = inWorld.Key;
             var name = world.SNO.ToString();
-            var here = world.Actors.Values.ToArray();
-            (Player Hero, float Distance) Nearest(Actor a) => inWorld.Select(h => (h, PowerMath.Distance2D(h.Position, a.Position)))
+            // Each hero sees the spirit of their own class only.
+            var here = world.Actors.Values.Where(a => a is not A5ClassGhost ghost || inWorld.Any(ghost.IsMeantFor)).ToArray();
+            (Player Hero, float Distance) Nearest(Actor a) => inWorld.Where(h => a is not A5ClassGhost ghost || ghost.IsMeantFor(h)).Select(h => (h, PowerMath.Distance2D(h.Position, a.Position)))
                 .MinBy(x => x.Item2);
             foreach (var a in here)
             {
@@ -262,7 +264,8 @@ public static class PlaythroughWatch
                     continue;
                 // Its speaker may stand in another world than the hero's (Leah in the inn).
                 var portraying = game.Worlds.ToArray().SelectMany(w => w.Actors.Values.ToArray())
-                    .Where(a => (int)a.SNO == conversation.SNOPrimaryNpc && a.Position != null).ToList();
+                    .Where(a => (int)a.SNO == conversation.SNOPrimaryNpc && a.Position != null &&
+                        (a is not A5ClassGhost ghost || inWorld.Any(ghost.IsMeantFor))).ToList();
                 // A follower's lines, and those of a speaker without a conversation list, are started by a script.
                 if (!portraying.Any(a => a is InteractiveNPC { HasConversationList: true }) || portraying.Any(a => a is Minion)) continue;
                 speakers.Add(new(key, portraying[0].SNO.ToString(), name, portraying.Select(a =>

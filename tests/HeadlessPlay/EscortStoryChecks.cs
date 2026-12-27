@@ -131,7 +131,12 @@ internal static class EscortStoryChecks
         var mark = s.Bot0.Client.MarkInbox();
         Go(s, WorldSno.x1_catacombs_level01);
         var ruins = s.Bot0.Player.World;
-        ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 10, TimeSpan.FromSeconds(5)), $"257120/73: entering the ruins ends the step ({Step(s)})");
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 108, TimeSpan.FromSeconds(5)), $"257120/73: finding the passage ends the step ({Step(s)})");
+        ok &= Following(s, who, 1);
+        mark = s.Bot0.Client.MarkInbox();
+        Go(s, WorldSno.x1_catacombs_level02);
+        ruins = s.Bot0.Player.World;
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 10, TimeSpan.FromSeconds(5)), $"257120/108: entering the ruins ends the step ({Step(s)})");
         ok &= Following(s, who, 0) & Standing(s, ruins, 1, who);
         ok &= Scenarios.Expect(s.WaitUntil(() =>
         {

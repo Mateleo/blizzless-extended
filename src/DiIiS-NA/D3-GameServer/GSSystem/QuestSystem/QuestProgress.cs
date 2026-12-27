@@ -50,6 +50,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			public bool Completed;
 			public List<Objective> Objectives = new() { Objective.Default() };
 			public int NextStep;
+			// The steps that can follow instead of NextStep: a save made in one of them is reached through here.
+			public int[] Branches = Array.Empty<int>();
 			public Action OnAdvance;
 			public bool Saveable;
 		}

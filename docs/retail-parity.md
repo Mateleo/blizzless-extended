@@ -148,6 +148,22 @@ A counter update names its objective's row (`taskIndex` of `ListenKill` and `Lis
 | The Bridge of Korsikk | 101756/9 | `a3_battlefields_02` | Crossing it ends the step. Nobody gossips | Level area 112565 | Quest data | HeadlessPlay `act3mechanics` |
 | The betrayal | 101758/34 | `a3dun_hub_adria_tower` | Tyrael, Adria and Leah speak where they stand | 195376–195378 play 144681 and 4580, 170038 and 3095 in 195719–195776 | Pbs-B7Jci9g | HeadlessPlay `act3mechanics` |
 
+### Act V quest mechanics
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| The guidestones | 257120/106 → 73 → 61, 98, 101 or 102 → 108 | `x1_bog_01` | Each stone strikes out a wrong sigil, and the last names the right passage | 346878, 341214; lines 346611, 347205, 351902, 351884, 351849, 351834, 351869 | Pbs-B7Jci9g 10:06:10, 10:14:34, 10:16:09 | HeadlessPlay `act5mechanics`. Where the other two stones stand, and which rune is which sigil, are not in the data: ours |
+| Dead ends | 257120/73 | `x1_catacombs_fakeentrance_02`–`04` | Three passages end nowhere, and the hero says so. Only `x1_catacombs_level01` goes on | Areas 341036, 341039, 341041; right one 283553; line 341467 | CASC; Pbs-B7Jci9g 10:16:42 | HeadlessPlay `act5mechanics` |
+| First cutscene | 257120/67 | `x1_bog_adriaritual` | On leaving town for the bog | Index 1 | Pbs-B7Jci9g 10:02:47 | HeadlessPlay `act5mechanics` |
+| Second cutscene | 263851/11 → 273790 | Path of War | On entering it | Index 2 | Pbs-B7Jci9g 10:35:24 | HeadlessPlay `act5mechanics` |
+| Third cutscene | 273408/36 | `x1_fortress_level_01` | After the spirit's talk | Index 3 | Pbs-B7Jci9g 11:08:24 | HeadlessPlay `act5mechanics` |
+| The ending | 273408/7 | `x1_malthael_boss_arena` | Closing cinematic, "Congratulations!" and the credits | Quit reason 10 in the 2.8.0 client | Pbs-B7Jci9g 11:25:43–11:26:39 | HeadlessPlay `act5mechanics` checks the message. Not seen on a real client yet |
+| The spirit of a hero's past | 273408/12, 36, 3 | `x1_fortress_level_01`, `x1_fortress_level_02` | One per class and gender, seen by that hero only. A first talk, a second beside the Soul Grinder, and topics after each | Necromancer 469534, 469542, 469645; topics 469593, 469602, 469651, 469661, 469669 | Pbs-B7Jci9g 11:08, 11:15:53 | HeadlessPlay `act5mechanics` |
+| Myriam on the road | 284683/57 → 49 | Gideon's Court → Nobles' Rest | She comments all the way | 313333, 325537, 305820, 351567, 307395, 273981, 275908, 308292, 327931, 249324 | Pbs-B7Jci9g 09:01–09:37:57 | HeadlessPlay `act5mechanics`. Four cemetery lines are timed as heard: the data ties them to no place |
+| Back in Westmarch | 257120/67 | `x1_westmarch_hub` | Lorath insists on coming. Myriam does not repeat her thanks (305750) | 346844 | Pbs-B7Jci9g 10:02 | HeadlessPlay `act5mechanics` |
+| Malthael leaves | 285098/16 | `x1_urzael_arena` | He vanishes after his line | 274423 | Pbs-B7Jci9g 10:00:39 | HeadlessPlay `act5mechanics` |
+| One Adria | 257120/14 | `x1_adria_boss_arena_02` | The demon alone | Hidden: 62644 and the transformation's prop | Pbs-B7Jci9g | HeadlessPlay `act5mechanics`. The transformation is not played yet |
+
 ### Companions who stop following
 
 A companion is a copy of the NPC with the same SNO. Code that shows or hides an NPC's variants (`World.ShowOnlyNumNPC`) must leave the copies alone.

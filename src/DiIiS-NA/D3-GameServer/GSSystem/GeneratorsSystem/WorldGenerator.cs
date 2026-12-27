@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.Extensions;
@@ -1258,7 +1259,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				{
 					if (drlgParam.LevelArea != -1)
 					{
-						chunk.SceneSpecification.SNOLevelAreas[0] = drlgParam.LevelArea;
+						chunk.SceneSpecification.SNOLevelAreas[0] = CatacombsDeadEnds.GetValueOrDefault(worldSNO, drlgParam.LevelArea);
 						chunk.SceneSpecification.SNOWeather = drlgParam.Weather;
 					}
 					if (worldSNO == WorldSno.x1_bog_01)
@@ -1270,6 +1271,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 			return true;
 		}
+
+		// The bog's three false passages. Their DRLG parameters name the Ruins' own area (283553), their scenes the ones here.
+		internal static readonly FrozenDictionary<WorldSno, int> CatacombsDeadEnds = new Dictionary<WorldSno, int>
+		{
+			[WorldSno.x1_catacombs_fakeentrance_02] = 341036,
+			[WorldSno.x1_catacombs_fakeentrance_03] = 341039,
+			[WorldSno.x1_catacombs_fakeentrance_04] = 341041,
+		}.ToFrozenDictionary();
 
 		private void AddFillers(Dictionary<Vector3D, TileInfo> worldTiles, Dictionary<int, TileInfo> tiles, int chunkSize)
 		{

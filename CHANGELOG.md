@@ -60,6 +60,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - A red dome protects the first Sin Heart until you kill its three Daughters of Pain.
 - Tyrael, Adria and Leah now speak their own lines when Adria betrays you.
 - Quests with two objectives, such as the ballistae and the trebuchet, now count each one on its own line.
+- **The Paths of the Drowned puzzle works.** Only one of the four passages leads to the Ruins of Corvus, and walking into a dead end no longer counts as finding them. Each of the three guidestones strikes out a wrong sigil, the last one names the right passage, and Lorath and your hero talk about it on the way.
+- Act V's cutscenes play when they should: the first on leaving Westmarch for the Blood Marsh, the second on entering the Path of War, the third after you have met the spirit from your past in the Pandemonium Fortress. Ending the game after Malthael's death asks your client for the closing cinematic and the credits.
+- The spirit from your past meets you again beside the Soul Grinder, and has more to tell you both times. Female Crusaders now meet theirs: until now they only heard a voice.
+- Myriam talks to you all the way through the cemetery, and no longer thanks you a second time for her rescue when you are back in Westmarch.
+- Malthael leaves Urzael's arena after his words, and Adria's human self no longer stands beside the demon she has become.
 
 # Patch 2.5.0
 

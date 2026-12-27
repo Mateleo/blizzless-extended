@@ -3187,7 +3187,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         game.ChangeAct(act);
     }
 
-    private void OnGameEndRequest() => InGameClient?.SendMessage(new QuitGameMessage { Reason = QuitGameMessage.LeftGame });
+    // The client asks once the hero confirms the end of the game, after Tyrael's last talk.
+    private void OnGameEndRequest() => InGameClient?.SendMessage(new QuitGameMessage
+    {
+        Reason = World?.Game is { CurrentQuest: 273408, CurrentStep: 7 } ? QuitGameMessage.CampaignEnded : QuitGameMessage.LeftGame
+    });
 
     private void OnSummonVanityPet(int sno)
     {

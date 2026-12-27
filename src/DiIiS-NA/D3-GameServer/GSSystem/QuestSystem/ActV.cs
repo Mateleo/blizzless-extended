@@ -1,6 +1,7 @@
 ﻿using DiIiS_NA.Core.Logging;
 using System.Linq;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
@@ -16,7 +17,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 {
-	public class ActV : QuestRegistry
+	public partial class ActV : QuestRegistry
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
@@ -348,6 +349,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							ActivateQuestMonsters(world, ActorSno._x1_deathorb_bodypile);
 							SetActorOperable(world, ActorSno._x1_deathmaiden_unique_deathorb_b, false);
 							SetActorOperable(world, ActorSno._x1_death_orb_monster, false);
+							HeroesSay(world, 313333);
 						}
 					});
 				})
@@ -425,6 +427,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 								Myst.PlayActionAnimation(AnimationSno.mystic_crawl_01, ticksToPlay: Actor.UntilReplaced);
 								AddQuestConversation(Myst, 305750);
 							}
+							Say(() => Mysts[0], 325537, () => At(SoulsOfTheDead, 30));
 						}
 					});
 					ListenConversation(305750, new AdvanceWithNotify());
@@ -466,6 +469,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						}
 						Open(world, ActorSno._x1_westm_door_gate);
 						AddFollower(world, ActorSno._pt_mystic_novendor_nonglobalfollower);
+						MyriamJoins(world);
 					});
 					ListenTeleport(338946, new AdvanceWithNotify());
 				})
@@ -482,6 +486,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
 					}
+					MyriamTalksOnTheRoad();
 				})
 			});
 
@@ -543,6 +548,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 42,
 				OnAdvance = new Action(() => {
 					ListenConversation(305871, new AdvanceWithNotify());
+					UrzaelCriesOut();
 					Game.AddOnLoadWorldAction(WorldSno.x1_westm_deathorb_kerwinsrow, () =>
 					{
 						if (Game.CurrentQuest == 284683 && Game.CurrentStep == 40)
@@ -635,6 +641,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					Game.AddOnLoadWorldAction(WorldSno.x1_urzael_arena, () =>
 					{
+						if (!At(TheHarbinger, 14)) return;
 						var malthael = Game.GetWorld(WorldSno.x1_urzael_arena).SpawnMonster(ActorSno._x1_malthael, new Vector3D { X = 97.65f, Y = 350.23f, Z = 0.1f });
 						malthael.NotifyConversation(1);
 					});
@@ -651,6 +658,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 18,
 				OnAdvance = new Action(() => {
 					ListenTeleport(270011, new AdvanceWithNotify());
+					Game.AddOnLoadWorldAction(WorldSno.x1_urzael_arena, () =>
+					{
+						foreach (var malthael in Game.GetWorld(WorldSno.x1_urzael_arena).GetActorsBySNO(ActorSno._x1_malthael)) malthael.FadeAway();
+					});
 				})
 			});
 
@@ -671,7 +682,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = -1,
 				OnAdvance = new Action(() => {
-					PlayCutscene(1);
 				})
 			});
 
@@ -704,8 +714,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     ListenProximity(ActorSno._x1_spawner_bogmelee_adriaritual_burrow, new LaunchConversation(345820));
                     ListenConversation(345820, new AdvanceWithNotify());
                     AddUniqueFollower(westmarchWorld, ActorSno._x1_npc_lorathnahr);
+					LorathSays(346844, 67);
 					Game.AddOnLoadWorldAction(WorldSno.x1_bog_adriaritual, () =>
 					{
+						if (At(TheWitch, 67)) PlayCutscene(1);
 						var world = Game.GetWorld(WorldSno.x1_bog_adriaritual);
                         SetActorOperable(world, ActorSno._x1_catacombs_door_b, false);
 					});
@@ -756,6 +768,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._x1_bog_catacombsportal_beaconloc_first, 1, new Advance());
 					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
+					LorathSays(346611, 106);
 				})
 			});
 
@@ -763,17 +776,28 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				Completed = false,
 				Saveable = true,
+				NextStep = 108,
+				Branches = Sigils.Select(sigil => sigil.Step).ToArray(),
+				OnAdvance = new Action(SearchForThePassage)
+			});
+
+			foreach (var sigil in Sigils)
+				Game.QuestManager.Quests[257120].Steps.Add(sigil.Step, new QuestStep
+				{
+					Completed = false,
+					Saveable = true,
+					NextStep = 108,
+					OnAdvance = new Action(() => EnterThePassageOf(sigil))
+				});
+
+			Game.QuestManager.Quests[257120].Steps.Add(108, new QuestStep
+			{
+				Completed = false,
+				Saveable = true,
 				NextStep = 10,
 				OnAdvance = new Action(() => {
-					var world = Game.GetWorld(WorldSno.x1_bog_adriaritual);
-
-					Portal Dest = null;
-					foreach (Portal prtl in world.GetActorsBySNO(ActorSno._g_portal_square_blue))
-						if (prtl.Destination.WorldSNO == (int)WorldSno.x1_catacombs_level01) Dest = prtl;
-
-					if (Dest != null)
-						ActiveArrow(Dest);
-					ListenTeleport(283553, new AdvanceWithNotify());
+					ListenTeleport(283567, new AdvanceWithNotify());
+					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
 				})
 			});
 
@@ -783,7 +807,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 110,
 				OnAdvance = new Action(() => {
-					ListenTeleport(283567, new AdvanceWithNotify());
+					ListenProximity(ActorSno._x1_boss_portal_adria, IsAtTheGreatHall, new AdvanceWithNotify());
 					LorathStaysBehind();
 				})
 			});
@@ -856,7 +880,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = -1,
 				OnAdvance = new Action(() => {
-					PlayCutscene(2);
 				})
 			});
 
@@ -924,6 +947,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = -1,
 				OnAdvance = new Action(() => {
+					PlayCutscene(2);
 				})
 			});
 
@@ -1193,7 +1217,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = -1,
 				OnAdvance = new Action(() => {
-					PlayCutscene(3);
 				})
 			});
 
@@ -1237,32 +1260,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 36,
 				OnAdvance = new Action(() => {
 					RemoveConversations(Game.GetWorld(WorldSno.x1_fortress_level_01).GetActorBySNO(ActorSno._tyrael));
-					ListenInteract(ActorSno._x1_fortress_spiritbarbarian, 1, new LaunchConversation(335174));
-					ListenInteract(ActorSno._x1_fortress_spiritcrusadermmaster, 1, new LaunchConversation(336672));
-					ListenInteract(ActorSno._x1_fortress_spiritcrusaderfmaster, 1, new LaunchConversation(336674));
-					ListenInteract(ActorSno._x1_fortress_spiritdemonhunter, 1, new LaunchConversation(336676));
-					ListenInteract(ActorSno._x1_fortress_spiritmonkpatriarch, 1, new LaunchConversation(336678));
-					ListenInteract(ActorSno._x1_fortress_spiritwitchdoctor, 1, new LaunchConversation(336680));
-					ListenInteract(ActorSno._x1_fortress_spiritwizard, 1, new LaunchConversation(336682));
-					ListenInteract(ActorSno._x1_fortress_spiritnecromancerordan, 1, new LaunchConversation(469534));
-
-					ListenConversation(335174, new LaunchConversation(308752));
-					ListenConversation(336672, new LaunchConversation(314906));
-					ListenConversation(336674, new LaunchConversation(319523));
-					ListenConversation(336676, new LaunchConversation(314911));
-					ListenConversation(336678, new LaunchConversation(314915));
-					ListenConversation(336680, new LaunchConversation(314919));
-					ListenConversation(336682, new LaunchConversation(314924));
-					ListenConversation(469534, new LaunchConversation(469542));
-
-					ListenConversation(308752, new Advance());
-					ListenConversation(314906, new Advance());
-					ListenConversation(319523, new Advance());
-					ListenConversation(314911, new Advance());
-					ListenConversation(314915, new Advance());
-					ListenConversation(314919, new Advance());
-					ListenConversation(314924, new Advance());
-					ListenConversation(469542, new Advance());
+					foreach (var (spirit, first, reunion) in A5ClassGhost.FirstTalks)
+					{
+						ListenInteract(spirit, 1, new SpiritTalks(spirit, first), WorldSno.x1_fortress_level_01);
+						ListenConversation(first, new SpiritTalks(spirit, reunion));
+						ListenConversation(reunion, new Advance());
+					}
 				})
 			});
 
@@ -1272,6 +1275,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 65,
 				OnAdvance = new Action(() => {
+					PlayCutscene(3);
 					ListenTeleport(360494, new Advance());
 				})
 			});
@@ -1311,6 +1315,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 8,
 				OnAdvance = new Action(() => {
 					ListenTeleport(330576, new Advance());
+					RevealClassSpirits();
 				})
 			});
 
@@ -1321,6 +1326,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 21,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._x1_malthael_boss, 1, new Advance(), WorldSno.x1_malthael_boss_arena);
+					RevealClassSpirits();
 				})
 			});
 

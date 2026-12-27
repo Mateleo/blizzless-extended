@@ -882,7 +882,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				if (SNO.IsUberWorldActor() && !World.SNO.IsUberWorld()) return false;
 				if (SNO.IsAdventureModeActor() && World.Game.CurrentAct != 3000) return false;
-				if (SNO == ActorSno._x1_adria_boss_scriptedsequenceonly) return false;
 
 				if (player.RevealedObjects.ContainsKey(GlobalID)) return false;
 
