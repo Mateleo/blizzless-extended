@@ -387,6 +387,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				player.DestroyFollower(sno, fades: true);
 		}
 
+		// For a companion who stops following and stays behind: an NPC takes the escort's place, a step away from the hero
+		// it may have arrived on.
+		protected InteractiveNPC FollowerWaits(ActorSno sno, ActorSno waiting)
+		{
+			if (Follower(sno) is not { World: { } world } escort) return null;
+			var place = PowerSystem.Implementations.MonsterAffixHelpers.WalkableNear(world, escort.Position, 5f, 8f);
+			DestroyFollower(sno);
+			return world.SpawnMonster(waiting, place) as InteractiveNPC;
+		}
+
 		protected static void RevealStartsHidden(World world, ActorSno sno)
 		{
 			foreach (var actor in world.GetActorsBySNO(sno).Where(actor => actor is not Minion && StartsHiddenActors.IsTagged(actor.Tags)))

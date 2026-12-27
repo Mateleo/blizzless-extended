@@ -516,6 +516,10 @@ internal static class Autopilot
             if (target == null) return Missing(bot, sno, $"no {sno} in the loaded worlds");
             var travel = GoTo(bot, target.World, target.Position, 2f);
             if (travel != null && travel.Contains("no walkable route")) travel = GoTo(bot, target.World, target.Position, 15f);
+            // A step that ends in an area of its own needs no contact: the Master Soul Crucible stands 37 units from any floor.
+            if (travel != null && travel.Contains("no walkable route") &&
+                game.QuestProgress.QuestTriggers.TryGetValue((int)sno, out var trigger) && trigger.Reached != null)
+                travel = GoTo(bot, target.World, target.Position, 40f);
             if (travel != null) return Unreachable(target, travel);
             var before = (game.CurrentQuest, game.CurrentStep);
             if (s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))) return null;

@@ -1200,6 +1200,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (act < 3000) QuestManager.SaveQuestProgress(false);
 			OpenedWaypoints = new List<int>() { };
 			OpenReachedWaypoints();
+			QuestManager.BeginAct();
 			foreach (var plr in Players)
 			{
 				plr.Key.SendMessage(new ActTransitionMessage
@@ -1322,14 +1323,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				plr.Value.PlayCutscene(0);
 			}
 
-			try
-			{
-				QuestManager.Quests[QuestsOrder[0]].Steps[-1].OnAdvance.Invoke();
-			}
-			catch (Exception e)
-			{
-				Logger.WarnException(e, "onAdvance():");
-			}
+			QuestManager.PublishStep();
 		}
 
 		private void RefreshMonsterStats()

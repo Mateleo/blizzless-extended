@@ -41,6 +41,8 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | Name | Bots | Checks |
 | --- | --- | --- |
 | `escorts` | 2 | Exercise NPC replacement, lost targets, catch-up and dismissal in each act, comparing the pilot with both clients |
+| `escortstory` | 1 | Who follows the hero at which step: hiding an NPC's variants leaves its escort alone in every act; Leah and Adria in Act II, Lorath and Myriam in Act V join once, stay in sight and leave on time; Myriam waits at Nobles' Rest with a talk to click |
+| `actchange` | 1 | Going from each act into the next: the NPCs of the arrival world offer what they do in a new game of that act, and the client is told its first quest begins |
 | `adria` | 2 | Verify the two Act III armory quest ranges reveal the right Adria to both clients |
 | `smoke` | 1 | Join over TCP, enter the world, receive ticks and actors, hero has HP |
 | `waypoints` | 1 | Every waypoint of the act through `TryWaypointMessage` lands in the waypoint's world and level area |
