@@ -567,7 +567,9 @@ internal static class Autopilot
             var asked = DateTime.UtcNow;
             var use = UseActor(bot, npc, conversation);
             if (use != null) return use;
-            if (s.WaitUntil(() => conversations[bot].TryGetValue(conversation, out var at) && at >= asked, TimeSpan.FromSeconds(5))) return null;
+            // An optional talk (Hakan, 78266/31) can be repeated for ever: leave the step's other objectives their turn.
+            if (s.WaitUntil(() => conversations[bot].TryGetValue(conversation, out var at) && at >= asked, TimeSpan.FromSeconds(5)))
+                return heard >= stepStarted ? $"conversation {conversation} was heard without moving the step" : null;
             usedTargets.Add(npc.GlobalID);
             return $"{npc.SNO} did not start conversation {conversation}";
         }
