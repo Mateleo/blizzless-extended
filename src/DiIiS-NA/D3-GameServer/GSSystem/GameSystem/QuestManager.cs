@@ -252,6 +252,28 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				$"$[white]$(Advance)$[/]$ Game {Game.GameId} Advanced to quest $[underline white]${Game.CurrentQuest}$[/]$, step $[underline white]${Game.CurrentStep}$[/]$");
 		}
 
+		// The first step of an act starts before the heroes enter its world, as in a new game: an NPC offers what the step
+		// waits for from its creation on. Those created earlier have to be told.
+		public void BeginAct()
+		{
+			var existing = OnQuestProgress;
+			try
+			{
+				Quests[Game.CurrentQuest].Steps[Game.CurrentStep].OnAdvance.Invoke();
+			}
+			catch (Exception e)
+			{
+				Logger.WarnException(e, "BeginAct() exception caught:");
+			}
+			existing();
+		}
+
+		public void PublishStep()
+		{
+			RevealQuestProgress();
+			AutoSetQuestMarker();
+		}
+
 		public void SideAdvance()
 		{
 			if (Game.CurrentSideQuest == -1) return;

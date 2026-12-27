@@ -2,6 +2,8 @@
 using System.Linq;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
 using System;
 using System.Collections.Generic;
@@ -55,6 +57,38 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			{
 				npc.WithdrawConversations();
 			}
+		}
+
+		// The crossing before the courtyard, where the data's Event_DeathOrbC_Proximity_Start lies.
+		private const float MasterCrucibleRange = 141f;
+
+		private static bool IsAtMasterCrucible(Player hero) =>
+			hero.World?.SNO == WorldSno.x1_westm_deathorb_kerwinsrow &&
+			hero.World.GetActorBySNO(ActorSno._x1_death_orb_master_monster) is { } crucible &&
+			PowerSystem.PowerMath.Distance2D(hero.Position, crucible.Position) <= MasterCrucibleRange;
+
+		private InteractiveNPC WaitingMyriam()
+		{
+			var world = Game.GetWorld(WorldSno.x1_westm_deathorb_kerwinsrow);
+			if (world.GetActorBySNO(ActorSno._pt_mystic_novendor) is InteractiveNPC waiting) return waiting;
+			// A game resumed here brings no escort who could have stayed.
+			return world.Players.Values.FirstOrDefault() is { } hero
+				? world.SpawnMonster(ActorSno._pt_mystic_novendor, MonsterAffixHelpers.WalkableNear(world, hero.Position, 5f, 8f)) as InteractiveNPC
+				: null;
+		}
+
+		// "Wait here, Lorath. You can join me when it's finished."
+		private void LorathStaysBehind()
+		{
+			if (FollowerWaits(ActorSno._x1_npc_lorathnahr, ActorSno._x1_npc_lorathnahr) is not { } lorath) return;
+			var ruins = lorath.World;
+			Game.Play(new SceneScript(ruins, () => Game.CurrentQuest == 257120 && lorath.World == ruins)
+				.WaitUntil(() => ruins.Players.Values.Any(hero => !hero.Attributes[GameAttributes.Loading] && lorath.IsRevealedToPlayer(hero)), 30)
+				.Then(() =>
+				{
+					foreach (var hero in ruins.Players.Values)
+						hero.Conversations.StartConversation(348502, lorath, requirePresentSpeakers: true);
+				}));
 		}
 
 		public override void SetQuests()
@@ -442,7 +476,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 49,
 				OnAdvance = new Action(() => {
-					ListenTeleport(339158, new AdvanceWithNotify());
+					ListenProximity(ActorSno._x1_death_orb_master_monster, IsAtMasterCrucible, new AdvanceWithNotify());
 					if (!Game.Empty)
 					{
 						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
@@ -467,10 +501,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						}
 					});
 					ListenKill(ActorSno._x1_deathorb_bodypile, 6, new Advance(), WorldSno.x1_westm_deathorb_kerwinsrow);
-					if (!Game.Empty)
-					{
-						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
-					}
+					if (FollowerWaits(ActorSno._pt_mystic_novendor_nonglobalfollower, ActorSno._pt_mystic_novendor) is { } myriam)
+						foreach (var player in myriam.World.Players.Values)
+							player.Conversations.StartConversation(249324, myriam, requirePresentSpeakers: true);
 				})
 			});
 
@@ -485,10 +518,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						SetActorOperable(Game.GetWorld(WorldSno.x1_westm_deathorb_kerwinsrow), ActorSno._x1_deathmaiden_unique_deathorb_c, true);
 					});
 					ListenKill(ActorSno._x1_deathmaiden_unique_deathorb_c, 1, new Advance(), WorldSno.x1_westm_deathorb_kerwinsrow);
-					if (!Game.Empty)
-					{
-						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
-					}
 				})
 			});
 
@@ -503,10 +532,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						SetActorOperable(Game.GetWorld(WorldSno.x1_westm_deathorb_kerwinsrow), ActorSno._x1_death_orb_master_monster, true);
 					});
 					ListenKill(ActorSno._x1_death_orb_master_monster, 1, new Advance(), WorldSno.x1_westm_deathorb_kerwinsrow);
-					if (!Game.Empty)
-					{
-						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
-					}
 				})
 			});
 
@@ -516,12 +541,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 42,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._pt_mystic_novendor_nonglobalfollower, new LaunchConversation(305871));
 					ListenConversation(305871, new AdvanceWithNotify());
-					if (!Game.Empty)
+					Game.AddOnLoadWorldAction(WorldSno.x1_westm_deathorb_kerwinsrow, () =>
 					{
-						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
-					}
+						if (Game.CurrentQuest == 284683 && Game.CurrentStep == 40)
+							WaitingMyriam()?.OfferConversation(305871);
+					});
 				})
 			});
 
@@ -542,7 +567,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 								plr.LoadCrafterData();
 							}
 						}
-					DestroyFollower(ActorSno._pt_mystic_novendor_nonglobalfollower);
 				})
 			});
 
@@ -758,6 +782,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 110,
 				OnAdvance = new Action(() => {
 					ListenTeleport(283567, new AdvanceWithNotify());
+					LorathStaysBehind();
 				})
 			});
 
@@ -793,9 +818,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					var lorath = world.GetActorsBySNO(ActorSno._x1_npc_lorathnahr).OfType<InteractiveNPC>().FirstOrDefault();
 					if (lorath == null)
 					{
-						var at = world.GetActorBySNO(ActorSno._x1_npc_lorathnahr)?.Position ??
-							world.Players.Values.FirstOrDefault()?.Position ?? world.StartingPoints.First().Position;
-						DestroyFollower(ActorSno._x1_npc_lorathnahr);
+						var at = world.Players.Values.FirstOrDefault()?.Position ?? world.StartingPoints.First().Position;
 						lorath = world.SpawnMonster(ActorSno._x1_npc_lorathnahr, at) as InteractiveNPC;
 					}
 					if (lorath != null)
