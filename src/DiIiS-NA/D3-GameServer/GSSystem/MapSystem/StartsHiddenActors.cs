@@ -10,6 +10,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
     // check that a quest step reveals it (QuestProgress.RevealStartsHidden) or that the story does without it.
     public static class StartsHiddenActors
     {
+        internal static readonly ActorSno[] ClassSpirits =
+        {
+            ActorSno._x1_fortress_spiritbarbarian, ActorSno._x1_fortress_spiritcrusadermmaster, ActorSno._x1_fortress_spiritcrusaderfmaster,
+            ActorSno._x1_fortress_spiritdemonhunter, ActorSno._x1_fortress_spiritmonkpatriarch, ActorSno._x1_fortress_spiritwitchdoctor,
+            ActorSno._x1_fortress_spiritwizard, ActorSno._x1_fortress_spiritnecromancerordan
+        };
+
         private static readonly FrozenDictionary<WorldSno, ActorSno[]> ByWorld = new Dictionary<WorldSno, ActorSno[]>
         {
             // AdriaDummy, on the spot of the Adria who talks.
@@ -28,6 +35,10 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
             [WorldSno.a3_battlefields_02] = new[] { ActorSno._siegebreakerdemon },
             // The cast of the intro in front of the Cathedral. Town has its own Lorath, Tyrael and Myriam, by quest range.
             [WorldSno.x1_westmarch_hub] = new[] { ActorSno._pt_mystic_novendor_nonglobalfollower, ActorSno._x1_npc_lorathnahr, ActorSno._x1_tyrael_hurt },
+            // The human Adria turns into the boss in a scene we do not play yet, made with the third one. All three share a spot.
+            [WorldSno.x1_adria_boss_arena_02] = new[] { ActorSno._x1_catacombs_adria, ActorSno._x1_adria_boss_scriptedsequenceonly },
+            // Revealed at 273408/3, once the Soul Grinder is broken.
+            [WorldSno.x1_fortress_level_02] = ClassSpirits,
             // Revealed at 273408/21.
             [WorldSno.x1_malthael_boss_arena] = new[] { ActorSno._tyrael },
         }.ToFrozenDictionary();
@@ -35,7 +46,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
         public static bool IsTagged(TagMap tags) =>
             tags != null && tags.ContainsKey(MarkerKeys.StartsHidden) && tags[MarkerKeys.StartsHidden] == 1;
 
+        // The human Adria is the only one listed without the tag.
         public static bool Hides(WorldSno world, ActorSno actor, TagMap tags) =>
-            IsTagged(tags) && ByWorld.TryGetValue(world, out var actors) && System.Array.IndexOf(actors, actor) >= 0;
+            (IsTagged(tags) || actor == ActorSno._x1_catacombs_adria) && ByWorld.TryGetValue(world, out var actors) && System.Array.IndexOf(actors, actor) >= 0;
     }
 }

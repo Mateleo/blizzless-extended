@@ -417,6 +417,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			// Step -1 is the start of the quest: its unassigned step, or its first objective when nothing assigns it.
 			while (!(Game.CurrentQuest == snoQuest && (stepId == -1 || Game.CurrentStep == stepId)) && Game.Working)
 			{
+				if (Game.CurrentQuest == snoQuest && quest.Steps[Game.CurrentStep] is { } fork && fork.Branches.Contains(stepId))
+					fork.NextStep = stepId;
 				Advance();
 				cycle++;
 				if (cycle > 200) break;

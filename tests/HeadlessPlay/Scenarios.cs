@@ -121,6 +121,7 @@ public static class Scenarios
         ["diablomechanics"] = DiabloMechanicsChecks.Run,
         ["hiddenmarkers"] = HiddenMarkerChecks.Run,
         ["act2mechanics"] = Act2MechanicsChecks.Run,
+        ["act5mechanics"] = Act5MechanicsChecks.Run,
         ["legacyofcain"] = LegacyOfCainChecks.Run,
         ["waypointunlocks"] = WaypointUnlockChecks.Run,
         ["portaldest"] = PortalDestinationChecks.Run,
