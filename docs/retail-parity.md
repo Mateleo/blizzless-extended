@@ -82,6 +82,17 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 | No Myriam in town before her rescue | up to 284683/42 | `x1_westmarch_hub` | None. One Lorath and one Tyrael | Hidden: 175310, 284530, 289293 | Pbs-B7Jci9g 09:01–09:39 | HeadlessPlay `hiddenmarkers` |
 | Tyrael comes after Malthael's death | 273408/21 | `x1_malthael_boss_arena` | Absent during the fight (8) | 6353, 351334 | Pbs-B7Jci9g 11:22:59, 11:24:53 | HeadlessPlay `hiddenmarkers` |
 
+### Companions who stop following
+
+A companion is a copy of the NPC with the same SNO. Code that shows or hides an NPC's variants (`World.ShowOnlyNumNPC`) must leave the copies alone.
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| Leah through Caldeum | 57331/21 → 7 | `a2_belial_room_intro` → `a2c1dun_swr_caldeum_01` | She follows, then the sewers have their own Leah (57608, not played yet) | 4580, sewers 87496 | Pbs-B7Jci9g 04:09:39–04:11:23 | HeadlessPlay `escortstory` |
+| Leah and Adria leave before Belial | 57339/10 → 29 | Caldeum → `a2_belial_room_01` | One of each until the palace, nobody in the room | 4580, 3095 | Pbs-B7Jci9g 05:48:48–05:52:46 | HeadlessPlay `escortstory` |
+| Lorath stays behind | 257120/10 | the Ruins of Corvus | "Wait here, Lorath." He stops following and stays there | 284530, 348502 | Pbs-B7Jci9g 10:25:25 | HeadlessPlay `escortstory` |
+| Myriam waits | 284683/49 → 40 | `x1_westm_deathorb_kerwinsrow` | At the crossing before the crucible: "Don't mind me. I'll just be waiting over here." Afterwards a gold `!` and a click | 175310, 61524, 249324, 305871 | Pbs-B7Jci9g 09:37:57, 09:39:31 | HeadlessPlay `escortstory` |
+
 ### Act I opening: Overlook Road → New Tristram → Slaughtered Calf Inn (quest 87700 `ProtectorOfTristram`)
 
 | Beat | Quest/step | Where | Retail | Ids | Source | Status |
