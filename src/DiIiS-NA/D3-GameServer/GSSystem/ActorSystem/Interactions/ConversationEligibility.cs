@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.MPQ.FileFormats;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 {
@@ -71,6 +72,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 		private static readonly int[] FallenStarRows = { 151087, 198503, 198521 };
 		// The two villagers by the well, about the militia: silent once The Legacy of Cain begins (#338).
 		private const int RumfordVillagers = 151107;
+
+		// Lavail thanks the hero in Bastion's Keep (101758/39). His double in Stonefort holds the same list.
+		private static readonly Dictionary<int, WorldSno> TalkWorlds = new() { [160644] = WorldSno.a3dun_hub_keep };
+
+		public static bool IsOfferedIn(WorldSno world, int conversation) => !TalkWorlds.TryGetValue(conversation, out var place) || place == world;
 
 		public static ConversationSlot Classify(ConversationTypes type) => type switch
 		{

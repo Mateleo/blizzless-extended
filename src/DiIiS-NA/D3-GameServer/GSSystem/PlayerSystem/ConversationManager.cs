@@ -115,12 +115,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			.Where(actor => actor.SNO == sno && actor.IsRevealedToPlayer(player))
 			.OrderBy((actor) => PowerMath.Distance2D(actor.Position, player.Position)).FirstOrDefault();
 
+		// The betrayal has its own copies of the cast, and its lines name the usual ones.
+		private ActorSystem.Actor Performing(ActorSno sno) => SearchFunc(sno) ?? sno switch
+		{
+			ActorSno._adria => SearchFunc(ActorSno._adria_event47),
+			ActorSno._tyrael_act3 => SearchFunc(ActorSno._tyrael_event47),
+			ActorSno._leah_party => SearchFunc(ActorSno._leah_event47),
+			ActorSno._leah => SearchFunc(ActorSno._leah_adriacellar) ?? SearchFunc(ActorSno._leah_event47),
+			ActorSno._caindungeon => SearchFunc(ActorSno._cain_intro),
+			_ => null
+		};
+
 		private uint AltNpcId(int sno) =>
-			sno > 0 && SearchFunc((ActorSno)sno) is { } npc ? npc.DynamicID(player) : 0xFFFFFFFF;
+			sno > 0 && Performing((ActorSno)sno) is { } npc ? npc.DynamicID(player) : 0xFFFFFFFF;
 
 		private ActorSystem.Actor GetActorBySNO(ActorSno sno)
 		{
-			var result = SearchFunc(sno);
+			var result = Performing(sno);
 
 			if (result != null)
 			{
@@ -130,14 +141,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (sno == ActorSno._templarnpc)
 			{
 				return SearchFunc(ActorSno._templarnpc_imprisoned);
-			}
-			else if (sno == ActorSno._caindungeon && SearchFunc(ActorSno._cain_intro) is { } cainIntro)
-			{
-				return cainIntro;
-			}
-			else if (sno == ActorSno._leah && SearchFunc(ActorSno._leah_adriacellar) is { } cellarLeah)
-			{
-				return cellarLeah;
 			}
 			else
 			{
@@ -323,6 +326,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					}
 				}
 			}
+
+			(lineSpeaker as VisionOfAzmodan)?.Fade(player);
 
 			foreach (var standIn in standIns)
 				if (standIn.World != null) standIn.Destroy();

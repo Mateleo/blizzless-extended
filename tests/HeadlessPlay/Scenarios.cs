@@ -94,6 +94,7 @@ public static class Scenarios
         ["density"] = DensityChecks.Run,
         ["northgate"] = NorthGateChecks.Run,
         ["killscope"] = KillScopeChecks.Run,
+        ["act3mechanics"] = ActThreeMechanicsChecks.Run,
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,
         ["challengerift"] = ChallengeRiftChecks.Run,
