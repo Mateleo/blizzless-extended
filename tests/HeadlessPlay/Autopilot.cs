@@ -520,6 +520,10 @@ internal static class Autopilot
             CampaignNavigation.Approach(s, bot, new Vector3D(p.X + 4f, p.Y, p.Z), 2f, out _);
             CampaignNavigation.Approach(s, bot, target.Position, 1.5f, out _);
             if (s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))) return null;
+            // The end may wait for a fight there: a cultists' ritual, 80322/91.
+            if (game.QuestProgress.QuestTriggers.TryGetValue((int)sno, out var waiting) && waiting.Reached != null &&
+                FightNearby(bot, 60f, TimeSpan.FromSeconds(60)) &&
+                s.WaitUntil(() => waiting.QuestEvent.IsConsumed || (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))) return null;
             usedTargets.Add(target.GlobalID);
             return $"stood at {sno} ({target.Position}) without effect";
         }

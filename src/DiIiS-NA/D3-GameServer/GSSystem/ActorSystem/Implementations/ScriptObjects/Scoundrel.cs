@@ -5,7 +5,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 {
-	[HandledSNO(ActorSno._scoundrelnpc, ActorSno._mystic_b, ActorSno._intro_jeweler)]
+	[HandledSNO(ActorSno._scoundrelnpc, ActorSno._mystic_b, ActorSno._intro_jeweler, ActorSno._hakanprojection)]
 	public class QuestSpeaker : InteractiveNPC
 	{
 		public QuestSpeaker(World world, ActorSno sno, TagMap tags) : base(world, sno, tags)
@@ -17,7 +17,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 	[HandledSNO(
 		ActorSno._zoltunkulletownhead,
 		ActorSno._kullevoiceover,
-		ActorSno._hakanprojection,
 		ActorSno._caout_raven_perched_a, ActorSno._caout_raven_pecking_a,
 		ActorSno._diablo_vo,
 		ActorSno._a4_heaven_hellportal_summoner_loc

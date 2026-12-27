@@ -49,6 +49,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - Lorath waits behind when you enter the Ruins of Corvus, with his parting words, instead of trailing you to the end of Act V and standing beside himself in Westmarch.
 - Myriam waits outside Nobles' Rest while you destroy the Master Soul Crucible, then has her talk ready for you to click.
 - Going from one act straight into the next now starts its first quest properly: Leah has her talk in the Hidden Camp, Tyrael his in Bastion's Keep, and the quest shows on your tracker.
+- Act II's story steps wait for you: the waterfall needs both levers, the two rituals end when you have killed their cultists, Hakan finishes his warning in the sewers, and Gavin the Thief has to die before you take the crucible.
+- The cultists' footprints on the Howling Plateau stay hidden until the Enchantress reveals them.
+- Adria's portal out of the sewers stays open and takes you to the Hidden Camp. Shen explains his craft once you hold the crucible, and Hakan's *Belial's Identity* in the Archives is a topic you can click instead of talking over his arrival.
+- In a party, Belial's last scene gives every player the camera back, and only one Belial rises.
 
 # Patch 2.5.0
 
