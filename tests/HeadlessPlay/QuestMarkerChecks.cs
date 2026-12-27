@@ -27,6 +27,8 @@ internal static class QuestMarkerChecks
 
     static bool Marked(List<Vector3D> markers, Actor actor) => markers.Any(p => MovementHelpers.GetDistance(p, actor.Position) < 1f);
 
+    internal static bool Marked(Bot bot, Actor actor) => Marked(ActiveMarkers(bot, actor.World.GlobalID), actor);
+
     public static bool Run(Options o) => Levers(o) & BogPlace(o);
 
     // Walks the hero beside the actor and waits until it is a quest target on the client's minimap list.

@@ -53,7 +53,9 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `reveal` | 1 | An actor missing from a player's revealed objects is named in a warning instead of throwing |
 | `revealstress` | 4 | Concurrent teleports, moves and broadcasts finish without missing reveals, duplicate dynamic IDs or game-logic exceptions |
 | `movestress` | 0 | The world's position index alone, with four threads moving the same objects while others spawn, remove and query: nothing throws, no query misses an object or returns it twice, and afterwards every object is indexed where it stands (#190; `revealstress` hits this race only once in dozens of runs) |
-| `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
+| `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint, then verify Karyna waits for a click with her icon and map marker |
+| `questopenings` | 1 | Resume fourteen campaign quests in Acts I, II, III and V and verify their unassigned steps hold through the opening dialogue |
+| `questdialogue` | 1 | Approach Imperius without a click, then click the Stranger and Adria and verify the conversations through the following quest opening |
 | `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
 | `act1cain` | 2 (then 1 for resumes) | Rescue Cain story checks (#220): Leah opens the Old Ruins gate, follows into Adria's cellar and fights Daltyn and the Risen before walking to the book; Leoric's Passage collapse, visible Leoric, single Cain, bookshelf exit, Garden Cain walk to the waypoint, and one Leah and one Cain in New Tristram; skipping or leaving the ledge scene ends it cleanly, and quest resumes restore Leah, Daltyn and town NPCs |
 | `barklength` | 2 | A line with its own text for women lasts its full time for a heroine: Malachi's bubble in *A Shattered Crown*, then every timed line of the game data (#362) |

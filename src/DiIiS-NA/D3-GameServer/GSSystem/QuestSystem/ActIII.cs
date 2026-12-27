@@ -139,6 +139,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 20,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(134311);
 				})
 			});
 
@@ -340,6 +341,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 4,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(134423);
 				})
 			});
 
@@ -445,6 +447,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 1,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(203711);
 				})
 			});
 
@@ -483,8 +486,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 3,
 				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
-					ListenProximity(ActorSno._adria, new LaunchConversation(196366));
-					ListenConversation(196366, new Advance());
+					OfferQuestTalk(ActorSno._adria, new Advance(), 196366);
 					if (Game.Empty) UnlockTeleport(6);
 				})
 			});

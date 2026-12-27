@@ -167,6 +167,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Quests[Game.CurrentQuest].Steps[Game.CurrentStep].Completed = true;
 			Game.CurrentStep = Quests[Game.CurrentQuest].Steps[Game.CurrentStep].NextStep;
 			Game.QuestProgress.QuestTriggers.Clear();
+			Game.QuestProgress.Talk = null;
+			Game.QuestProgress.Opening = 0;
 			Game.QuestProgress.Arrows.Clear();
 			Game.QuestProgress.ArrowSpots.Clear();
 			ClearQuestMarker();
@@ -248,6 +250,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 			OnQuestProgress();
 			AutoSetQuestMarker();
+			if (Game.QuestProgress.Opening > 0 && !Game.Empty)
+				foreach (var player in Game.Players.Values)
+					player.Conversations.StartConversation(Game.QuestProgress.Opening);
 			Logger.Trace(
 				$"$[white]$(Advance)$[/]$ Game {Game.GameId} Advanced to quest $[underline white]${Game.CurrentQuest}$[/]$, step $[underline white]${Game.CurrentStep}$[/]$");
 		}
@@ -511,6 +516,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 							(trigger.World is not { } triggerWorld || triggerWorld == world.SNO) &&
 							(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID))),
 					QuestStepObjectiveType.KillMonster when trigger.Marked => world.GetActorsBySNO((ActorSno)sno).Where(a => !a.Dead).Take(1),
+					QuestStepObjectiveType.HadConversation when Game.QuestProgress.Talk is { } talk && talk.Conversation == sno =>
+						world.GetActorsBySNO(talk.Speaker).Where(a => a.Visible && !a.Hidden && a is InteractiveNPC or Minion { QuestFollower: true }).Take(1),
 					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
 					// A step that ends by walking up to something; a proximity bark is not an objective.

@@ -253,6 +253,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 47,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(284649);
 				})
 			});
 
@@ -516,8 +517,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 42,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._pt_mystic_novendor_nonglobalfollower, new LaunchConversation(305871));
-					ListenConversation(305871, new AdvanceWithNotify());
+					OfferQuestTalk(ActorSno._pt_mystic_novendor_nonglobalfollower, new AdvanceWithNotify(), 305871);
 					if (!Game.Empty)
 					{
 						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
@@ -565,6 +565,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 1,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(285100, 344228);
 				})
 			});
 
@@ -659,6 +660,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 67,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(346431);
 				})
 			});
 
@@ -677,7 +679,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     ListenProximity(ActorSno._x1_spawner_bogmelee_adriaritual_burrow, new LaunchConversation(345820));
                     ListenConversation(345820, new AdvanceWithNotify());
                     AddFollower(westmarchWorld, ActorSno._x1_npc_lorathnahr);
-                    StartConversation(westmarchWorld, 305750);
 					Game.AddOnLoadWorldAction(WorldSno.x1_bog_adriaritual, () =>
 					{
 						var world = Game.GetWorld(WorldSno.x1_bog_adriaritual);
@@ -938,14 +939,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 1,
 				OnAdvance = new Action(() => {
-                    ListenInteract(ActorSno._x1_imperius, 1, new LaunchConversation(361245));
-                    ListenConversation(361245, new Advance());
-					Game.AddOnLoadWorldAction(WorldSno.x1_pand_ext_gateoverlook, () =>
-					{
-                        var world = Game.GetWorld(WorldSno.x1_pand_ext_gateoverlook);
-                        if (world.GetActorBySNO(ActorSno._x1_imperius, true) != null)
-                            world.GetActorBySNO(ActorSno._x1_imperius, true).NotifyConversation(1);
-					});
+					ListenProximity(ActorSno._x1_imperius, new LaunchConversation(361245));
+					ListenConversation(361245, new Advance());
 				})
 			});
 
@@ -1312,8 +1307,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 7,
 				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
-					ListenProximity(ActorSno._tyrael, new LaunchConversation(351334));
-					ListenConversation(351334, new Advance());
+					OfferQuestTalk(ActorSno._tyrael, new Advance(), 351334);
 					if (Game.IsHardcore)
 					{
 						foreach (var plr in Game.Players.Values)

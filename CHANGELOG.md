@@ -34,6 +34,8 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Unreleased
 
+- Quest markers now lead you to story characters who wait for a click in Acts I, II, III and V. You can hear the missing quest introductions, Haedrig repairing the crown, the Stranger revealing his identity and Kulle awakening.
+
 - Diablo speaks before banishing you and again on your return to the Crystal Arch. Even a lethal opening hit now takes you through the Realm of Terror.
 - Story characters no longer stand around before their time: one Adria in her prison, no onlookers when you fight Zoltun Kulle, Belial or Malthael, no demons in Bastion's Keep before they attack, and no second Lorath or early Myriam in Westmarch.
 - *The Black Soulstone* now sends you back to the Hidden Camp to talk to Adria, instead of ending in Kulle's chamber.

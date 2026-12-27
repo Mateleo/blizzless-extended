@@ -176,9 +176,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			{
 				PlayLine(LineIndex);
 			}
-			catch
+			catch (Exception e)
 			{
-				Logger.Warn("Conversation start error!");
+				Logger.WarnException(e, "Conversation {0} failed to start", SNOId);
 			}
 		}
 

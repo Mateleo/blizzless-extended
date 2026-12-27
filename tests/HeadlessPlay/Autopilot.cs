@@ -184,6 +184,12 @@ internal static class Autopilot
 
                 var objectives = Objectives();
                 if (leader.Player.Dead) { Thread.Sleep(500); continue; }
+                if (objectives.Any(x => x.Type == ObjectiveType.HadConversation && leader.Player.Conversations.IsOpen(x.Key)))
+                {
+                    lastAction = "listen to quest dialogue";
+                    Thread.Sleep(100);
+                    continue;
+                }
                 if (cutscenes.TryGetValue(leader, out var since) && DateTime.UtcNow - since < TimeSpan.FromSeconds(90))
                 {
                     lastAction = "watch cutscene";
@@ -527,8 +533,8 @@ internal static class Autopilot
                 Thread.Sleep(500);
                 return null;
             }
-            var npc = FindActors(bot, a => a is InteractiveNPC n && !a.Dead &&
-                    n.Conversations.Any(c => c.ConversationSNO == conversation))
+            var npc = FindActors(bot, a => !a.Dead && (a is InteractiveNPC n &&
+                    n.Conversations.Any(c => c.ConversationSNO == conversation) || a is Minion m && m.OffersTalk(conversation)))
                 .FirstOrDefault();
             if (npc == null)
             {
@@ -938,7 +944,7 @@ internal static class Autopilot
             ObjectiveType.KillMonster or ObjectiveType.MonsterFromGroup or ObjectiveType.InteractWithActor or
                 ObjectiveType.EnterTrigger => world.Actors.Values.Any(a => (int)a.SNO == x.Key && !a.Dead && !unreachable.Contains(a.GlobalID)),
             ObjectiveType.HadConversation => world.Actors.Values.Any(a => !a.Dead && !unreachable.Contains(a.GlobalID) &&
-                (a is InteractiveNPC n && n.Conversations.Any(c => c.ConversationSNO == x.Key) || Speakers(x.Key).Contains((int)a.SNO))),
+                (a is InteractiveNPC n && n.Conversations.Any(c => c.ConversationSNO == x.Key) || a is Minion m && m.OffersTalk(x.Key) || Speakers(x.Key).Contains((int)a.SNO))),
             ObjectiveType.EnterLevelArea => world.Scenes.Values.Any(sc => sc.Specification?.SNOLevelAreas.Contains(x.Key) == true),
             _ => false,
         };

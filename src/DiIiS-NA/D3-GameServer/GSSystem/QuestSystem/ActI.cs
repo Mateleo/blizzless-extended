@@ -523,7 +523,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     });
                     ListenInteract(ActorSno._trdun_blacksmith_cellardoor_breakable, 1, new CellarZombies());
                     ListenConversation(131339, new LaunchConversation(131774));
-                    ListenKill(ActorSno._zombieskinny_a_leahinn, 14, new Advance());
+                    ListenKill(ActorSno._zombieskinny_a_leahinn, 14, StartQuestDialogue(131345, 193264), WorldSno.trout_oldtristram_cellar_f);
                 }
             });
 
@@ -534,9 +534,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 45,
                 OnAdvance = () =>
                 {
-                    ListenProximity(ActorSno._blacksmithwife, new LaunchConversation(131345));
-                    ListenConversation(131345, new LaunchConversation(193264));
-                    ListenConversation(193264, new SpawnMiraImon());
+                    if (!Game.Empty) new SpawnMiraImon().Execute(Game.GetWorld(WorldSno.trout_oldtristram_cellar_f));
                     ListenKill(ActorSno._zombiefemale_a_blacksmitha, 1, new Advance());
                 }
             });
@@ -646,7 +644,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 17,
                 OnAdvance = () =>
                 {
-                    ListenConversation(196041, new Advance());
+                    OfferQuestTalk(ActorSno._pt_blacksmith, new Advance(), 196041, 195714, 195804, 196043);
                 }
             });
 
@@ -1213,8 +1211,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
-                    ListenProximity(ActorSno._scoundrelnpc, new LaunchConversation(111899));
-                    ListenConversation(111899, new Advance());
+                    OfferQuestTalk(ActorSno._scoundrelnpc, new Advance(), 111899);
                 }
             });
 
@@ -1655,6 +1652,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 1,
                 OnAdvance = () =>
                 {
+                    PlayQuestScene(138268);
                 }
             });
 
@@ -1788,8 +1786,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     SetActorOperable(Game.GetWorld(WorldSno.trout_town), ActorSno._trout_highlands_goatmen_chokepoint_gate, false);
-                    ListenProximity(ActorSno._mystic_b, new LaunchConversation(191511));
-                    ListenConversation(191511, new Advance());
+                    OfferQuestTalk(ActorSno._mystic_b, new Advance(), 191511);
                 }
             });
 
@@ -1882,6 +1879,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 1,
                 OnAdvance = () =>
                 {
+                    // The wounded man is in the manor. A resumed game starts back in town with Leah.
+                    PlayQuestScene(Game.Empty ? 141902 : 136385);
                 }
             });
 
@@ -2053,8 +2052,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 13,
                 OnAdvance = () =>
                 {
-                    ListenProximity(ActorSno._stranger_ritual, new LaunchConversation(120220));
-                    ListenConversation(120220, new Advance());
+                    OfferQuestTalk(ActorSno._stranger_ritual, new Advance(), 119680, 97231, 120220);
                 }
             });
 
@@ -2078,6 +2076,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 1,
                 OnAdvance = () =>
                 {
+                    PlayQuestScene(120253);
                 }
             });
 
@@ -2089,8 +2088,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
 
-                    ListenProximity(ActorSno._tyrael, new LaunchConversation(72897));
-                    ListenConversation(72897, new Advance());
+                    OfferQuestTalk(ActorSno._tyrael, new Advance(), 72897);
                 }
             });
 
