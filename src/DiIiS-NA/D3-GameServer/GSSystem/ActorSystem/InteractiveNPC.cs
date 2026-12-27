@@ -167,6 +167,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			AmbientGossips = Renew(AmbientGossips, gossips);
 
 			var scripted = Conversations.Where(c => !c.FromList && !IsOver(c)).GroupBy(c => c.ConversationSNO).Select(g => g.Last()).ToList();
+			if (World.Game.QuestProgress?.Talk is { } talk && talk.Speaker == SNO &&
+				scripted.All(c => c.ConversationSNO != talk.Conversation))
+				scripted.Add(new ConversationInteraction(talk.Conversation));
 			if (ForceConversationSNO > 0 && scripted.All(c => c.ConversationSNO != ForceConversationSNO))
 				scripted.Add(new ConversationInteraction(ForceConversationSNO));
 			// Quest rows come first. A topic another topic leads to ("Who Are You?", then "The Horadrim") waits until that one was heard.

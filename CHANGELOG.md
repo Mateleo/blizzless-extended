@@ -34,6 +34,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Unreleased
 
+- Quest markers now lead you to story characters who wait for a click in Acts I, II, III and V. You can hear the missing quest introductions, Haedrig repairing the crown, the Stranger revealing his identity and Kulle awakening.
 - Act IV's Hell Rifts play like the live game: slaying the Corrupt Growth reveals the rift, Auriel appears to speak and open the way out once the Oculus falls, Diablo answers in the Gardens, and leaving for Bastion's Keep no longer leaves the quest stuck.
 - Diablo sends Iskatu before the fight in the Vestibule, Auriel and Tyrael talk after Imperius falls, and Izual and Diablo have their lines on the Great Span.
 - Accepting the prompt after Auriel's farewell now takes you from Act IV to Act V.

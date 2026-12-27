@@ -93,8 +93,30 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
+		private bool _offersTalk;
+
+		internal bool OffersTalk(int conversation) => QuestFollower && World?.Game.QuestProgress?.Talk is { } talk &&
+			talk.Speaker == SNO && talk.Conversation == conversation;
+
+		private void RefreshTalk()
+		{
+			var offered = World.Game.QuestProgress?.Talk is { } talk && talk.Speaker == SNO;
+			if (offered == _offersTalk) return;
+			_offersTalk = offered;
+			Attributes[GameAttributes.Untargetable] = !offered;
+			Attributes[GameAttributes.NPC_Is_Operatable] = offered;
+			for (var slot = 0; slot < 8; slot++)
+			{
+				Attributes[GameAttributes.NPC_Has_Interact_Options, slot] = offered;
+				Attributes[GameAttributes.Conversation_Icon, slot] = offered ? 2 : 0;
+			}
+			Attributes.BroadcastChangedIfRevealed();
+		}
+
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
+			if (World.Game.QuestProgress?.Talk is { } talk && OffersTalk(talk.Conversation))
+				player.Conversations.StartConversation(talk.Conversation, this);
 		}
 
 		public void Update(int tickCounter)
@@ -102,6 +124,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (Brain == null || World == null)
 				return;
 
+			if (QuestFollower) RefreshTalk();
 			Brain.Update(tickCounter);
 
 			if (World.Game.TickCounter % 30 == 0 && !Dead)

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using D3.Quests;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.Extensions;
 using DiIiS_NA.Core.Helpers.Hash;
@@ -167,6 +169,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Quests[Game.CurrentQuest].Steps[Game.CurrentStep].Completed = true;
 			Game.CurrentStep = Quests[Game.CurrentQuest].Steps[Game.CurrentStep].NextStep;
 			Game.QuestProgress.QuestTriggers.Clear();
+			Game.QuestProgress.Talk = null;
+			Game.QuestProgress.Opening = 0;
 			Game.QuestProgress.Arrows.Clear();
 			Game.QuestProgress.ArrowSpots.Clear();
 			ClearQuestMarker();
@@ -248,8 +252,33 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 			OnQuestProgress();
 			AutoSetQuestMarker();
+			if (Game.QuestProgress.Opening > 0 && !Game.Empty)
+				foreach (var player in Game.Players.Values)
+					PlayOpening(player);
 			Logger.Trace(
 				$"$[white]$(Advance)$[/]$ Game {Game.GameId} Advanced to quest $[underline white]${Game.CurrentQuest}$[/]$, step $[underline white]${Game.CurrentStep}$[/]$");
+		}
+
+		// The step can start while the hero is still on the way into its world. An opening waits for them, and shows its
+		// speaker first: one not revealed yet would be voiced by an unseen stand-in (Leah in the sewers, 78264/9).
+		internal void PlayOpening(Player player)
+		{
+			var progress = Game.QuestProgress;
+			var opening = progress.Opening;
+			if (player.BetweenWorlds || player.Attributes[GameAttributes.Loading])
+			{
+				player.AddTimedAction(0.1f, _ =>
+				{
+					if (Game.QuestProgress == progress && progress.Opening == opening) PlayOpening(player);
+				});
+				return;
+			}
+			if (player.World != null && ConversationMetadata.Get(opening) is { } conversation)
+				foreach (var speaker in player.World.GetActorsBySNO((ActorSno)conversation.SNOPrimaryNpc))
+					if (speaker.Visible && !speaker.Hidden && !speaker.IsRevealedToPlayer(player) &&
+						PowerMath.Distance2D(speaker.Position, player.Position) < 100f)
+						speaker.Reveal(player);
+			player.Conversations.StartConversation(opening);
 		}
 
 		// The first step of an act starts before the heroes enter its world, as in a new game: an NPC offers what the step
@@ -533,6 +562,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 							(trigger.World is not { } triggerWorld || triggerWorld == world.SNO) &&
 							(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID))),
 					QuestStepObjectiveType.KillMonster when trigger.Marked => world.GetActorsBySNO((ActorSno)sno).Where(a => !a.Dead).Take(1),
+					QuestStepObjectiveType.HadConversation when Game.QuestProgress.Talk is { } talk && talk.Conversation == sno =>
+						world.GetActorsBySNO(talk.Speaker).Where(a => a.Visible && !a.Hidden && a is InteractiveNPC or Minion { QuestFollower: true }).Take(1),
 					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
 					// A step that ends by walking up to something; a proximity bark is not an objective.

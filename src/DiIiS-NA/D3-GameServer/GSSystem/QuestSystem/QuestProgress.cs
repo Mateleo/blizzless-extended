@@ -92,6 +92,41 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			Game.QuestManager.LaunchQuestTimer(questId, duration, new Action<int>((q) => { qevent.Execute(world); }), Meterid);
 		}
 
+		internal (ActorSno Speaker, int Conversation)? Talk { get; set; }
+		internal int Opening { get; set; }
+
+		protected void PlayQuestScene(params int[] conversations)
+		{
+			Opening = conversations[0];
+			ListenForLine(conversations, 0, new QuestEvents.Advance());
+		}
+
+		protected void OfferQuestTalk(ActorSno speaker, QuestEvent finish, params int[] conversations)
+		{
+			Talk = (speaker, conversations[0]);
+			ListenForLine(conversations, 0, finish);
+		}
+
+		protected QuestEvent StartQuestDialogue(params int[] conversations) =>
+			new ContinueTalk(this, conversations, -1, new QuestEvents.Advance());
+
+		private void ListenForLine(int[] lines, int index, QuestEvent finish)
+		{
+			ListenConversation(lines[index], index == lines.Length - 1 ? finish : new ContinueTalk(this, lines, index, finish));
+		}
+
+		// Only the current line can advance the scene, even if a later line is also in an NPC's list.
+		private sealed class ContinueTalk(QuestRegistry registry, int[] lines, int index, QuestEvent finish) : QuestEvent(0)
+		{
+			public override void Execute(World world)
+			{
+				registry.Talk = null;
+				if (index >= 0) registry.QuestTriggers.Remove(lines[index]);
+				registry.ListenForLine(lines, index + 1, finish);
+				registry.StartConversation(world, lines[index + 1]);
+			}
+		}
+
 		protected void ListenConversation(int convId, QuestEvent qevent)
 		{
 			QuestTriggers.TryAdd(convId,

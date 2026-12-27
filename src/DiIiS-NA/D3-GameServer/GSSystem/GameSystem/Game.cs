@@ -837,6 +837,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 							.Position);
 					}
 
+					// Enter runs off the game thread. A tick during StartConversation can finish a line before it starts.
+					if (Empty && QuestProgress is { Opening: > 0 } progress)
+					{
+						var opening = progress.Opening;
+						EnqueueTickAction(() =>
+						{
+							if (QuestProgress == progress && progress.Opening == opening && Players.ContainsKey(joinedPlayer.InGameClient))
+								QuestManager.PlayOpening(joinedPlayer);
+						});
+					}
 					Empty = false;
 					joinedPlayer.SendLastWaypointLevelArea();
 					joinedPlayer.Armory.SendAll();

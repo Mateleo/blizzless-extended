@@ -179,8 +179,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 10,
 				OnAdvance = new Action(() => {
 					AddUniqueFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
-					ListenProximity(ActorSno._enchantressnpc, new LaunchConversation(86196));
-					ListenConversation(86196, new Advance());
+					OfferQuestTalk(ActorSno._enchantressnpc, new Advance(), 86196);
 				})
 			});
 
@@ -417,6 +416,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 1,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(213860);
 				})
 			});
 
@@ -592,6 +592,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 2,
 				OnAdvance = new Action(() => {
+					// The data's unassigned step waits for no talk: Leah, shown from this step on, speaks with the objective already up.
+					Opening = 57608;
 					ListenTeleport(58494, new Advance());
 				})
 			});
@@ -686,6 +688,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 2,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(123146);
 				})
 			});
 			Game.QuestManager.Quests[78266].Steps.Add(2, new QuestStep
@@ -776,8 +779,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 11,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._tyrael, new LaunchConversation(123146));
-					ListenConversation(123146, new Advance());
+					OfferQuestTalk(ActorSno._adria, new Advance(), 82727, 185928);
 				})
 			});
 
@@ -800,6 +802,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 34,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(145891);
 				})
 			});
 
@@ -891,8 +894,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						var world = Game.GetWorld(WorldSno.a2dun_aqd_oasis_level00);
 						SpawnAt(world, ActorSno._intro_jeweler, ActorSno._spawner_leor_iron_maiden_jewelerquest);
 					});
-					ListenProximity(ActorSno._intro_jeweler, new LaunchConversation(168948));
-					ListenConversation(168948, new Advance());
+					OfferQuestTalk(ActorSno._intro_jeweler, new Advance(), 168948);
 				})
 			});
 
@@ -1098,10 +1100,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 26,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._leah, new LaunchConversation(62505));
+					OfferQuestTalk(ActorSno._leah, new Advance(), 62505);
 					foreach (var act in Game.GetWorld(WorldSno.a2dun_zolt_lobby).GetActorsBySNO(ActorSno._temp_zknavblocker))
 						act.Destroy();
-					ListenConversation(62505, new Advance());
 				})
 			});
 
@@ -1162,8 +1163,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 6,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._adria, new LaunchConversation(80513));
-					ListenConversation(80513, new Advance());
+					OfferQuestTalk(ActorSno._adria, new Advance(), 80513);
 				})
 			});
 
@@ -1186,6 +1186,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 34,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(59896);
 				})
 			});
 
@@ -1263,7 +1264,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					AddFollower(Game.GetWorld(WorldSno.a2_belial_room_intro), ActorSno._leah);
 					AddFollower(Game.GetWorld(WorldSno.caout_refugeecamp), ActorSno._adria);
-					ListenTeleport(210451, new Advance());
+					ListenTeleport(210451, StartQuestDialogue(122192));
 				})
 			});
 
@@ -1381,8 +1382,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						SetActorOperable(world, ActorSno._a2dun_cald_belial_room_gate_a, true);
 						world.GetActorBySNO(ActorSno._belial_bss_soul, true).Destroy();
 					});
-					ListenProximity(ActorSno._zoltunkulletownhead, new LaunchConversation(80329));
-					ListenConversation(80329, new Advance());
+					OfferQuestTalk(ActorSno._tyrael, new Advance(), 80329);
 				})
 			});
 

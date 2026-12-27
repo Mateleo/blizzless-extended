@@ -2,6 +2,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace HeadlessPlay;
@@ -54,6 +55,53 @@ internal static class HiddenMarkerChecks
 
     public static bool Run(Options o) => Prison(o) & SoulstoneChamber(o) & BelialsRoom(o) & BastionsKeep(o) & Westmarch(o) & MalthaelsArena(o) & AdventureMode(o);
 
+    static bool Imperius(Options o)
+    {
+        using var s = Start(o, 400, 273790, 41);
+        var world = s.Game.GetWorld(WorldSno.x1_pand_ext_gateoverlook);
+        var imperius = world.GetActorsBySNO(ActorSno._x1_imperius).FirstOrDefault(Shown);
+        if (!Scenarios.Expect(imperius != null, "273790/41: Imperius is at the overlook")) return false;
+        Go(s, world, new Vector3D(imperius.Position.X + 32, imperius.Position.Y, imperius.Position.Z));
+        var ok = Scenarios.Expect(s.WaitUntil(() => imperius.IsRevealedToPlayer(s.Bot0.Player), TimeSpan.FromSeconds(5)) &&
+            !QuestMarkerChecks.Marked(s.Bot0, imperius) && imperius.Attributes[DiIiS_NA.GameServer.MessageSystem.GameAttributes.Conversation_Icon, 0] == 0 &&
+            s.Bot0.Player.Conversations.Plays(361245) == 0, "273790/41: Imperius has no quest icon or map marker");
+        ok &= Scenarios.Expect(!s.WaitUntil(() => PlaythroughWatch.Findings(s.Game).Any(f => f.Rule == "no-marker"), TimeSpan.FromSeconds(6)),
+            "273790/41: the detectors expect no marker on him either");
+        Go(s, world, imperius.Position);
+        return ok & Scenarios.Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(361245) == 1,
+            TimeSpan.FromSeconds(5)), "273790/41: Imperius speaks on approach");
+    }
+
+    public static bool Dialogue(Options o) =>
+        Imperius(o) &
+        Sequence(o, 0, 72801, 11, WorldSno.a1dun_labyrinth_01, ActorSno._stranger_ritual, 136656, 119680, 97231, 120220, 120253) &
+        Sequence(o, 100, 78266, 26, WorldSno.caout_refugeecamp, ActorSno._adria, 57335, 82727, 185928, 145891);
+
+    static bool Sequence(Options o, int act, int quest, int step, WorldSno location, ActorSno speaker, int next, params int[] talks)
+    {
+        using var s = Start(o, act, quest, step);
+        var world = s.Game.GetWorld(location);
+        var npc = world.GetActorsBySNO(speaker).OfType<InteractiveNPC>().FirstOrDefault(Shown);
+        if (!Scenarios.Expect(npc != null, $"{quest}/{step}: {speaker} is present in {location}")) return false;
+        Go(s, world, npc.Position);
+        var conversations = s.Bot0.Player.Conversations;
+        if (!Scenarios.Expect(s.WaitUntil(() => npc.IsRevealedToPlayer(s.Bot0.Player) && QuestMarkerChecks.Marked(s.Bot0, npc),
+                TimeSpan.FromSeconds(5)) && npc.OffersConversation(talks[0]) &&
+                !s.WaitUntil(() => talks.Any(t => conversations.Plays(t) > 0), TimeSpan.FromSeconds(1)),
+            $"{quest}/{step}: marked {speaker} waits for a click")) return false;
+        s.Bot0.Use(-1, npc);
+        for (var i = 0; i < talks.Length; i++)
+        {
+            var talk = talks[i];
+            if (!Scenarios.Expect(s.WaitUntil(() => conversations.IsOpen(talk), TimeSpan.FromSeconds(5)) &&
+                    (i == talks.Length - 1 ? At(s, next, -1) : At(s, quest, step)) &&
+                    talks.Skip(i + 1).All(t => conversations.Plays(t) == 0),
+                $"{quest}/{step}: {talk} plays in order at {s.Game.CurrentQuest}/{s.Game.CurrentStep}")) return false;
+            lock (s.Game.UpdateLock) conversations.Stop(talk);
+        }
+        return Scenarios.Expect(s.Game.CurrentQuest == next && s.Game.CurrentStep != -1, $"{next}: the opening ended");
+    }
+
     static bool Prison(Options o)
     {
         using var s = Start(o, 100, 78264, -1);
@@ -95,6 +143,10 @@ internal static class HiddenMarkerChecks
         var adria = camp.GetActorBySNO(ActorSno._adria, true);
         if (!Scenarios.Expect(adria != null, "57337/33: Adria is in the Hidden Camp")) return false;
         Go(s, camp, adria.Position);
+        ok &= Scenarios.Expect(adria is InteractiveNPC npc && npc.Conversations.Any(c => c.ConversationSNO == 80513) &&
+            !s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(80513) > 0, TimeSpan.FromSeconds(1)),
+            "57337/33: Adria waits for a click in camp");
+        s.Bot0.Use(-1, adria);
         ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentQuest == 121792, TimeSpan.FromSeconds(120)),
             $"57337/33: talking to her there ends the quest (step {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
         Advance(s, 121792, 21);
@@ -116,7 +168,7 @@ internal static class HiddenMarkerChecks
         if (!Scenarios.Expect(tyrael != null, "57339/27: Tyrael is in the Hidden Camp")) return false;
         Go(s, camp, tyrael.Position);
         ok &= Scenarios.Expect(s.WaitUntil(() => tyrael.IsRevealedToPlayer(s.Bot0.Player) && tyrael.OffersConversation(80329), TimeSpan.FromSeconds(10)), "57339/27: he offers his talk");
-        lock (s.Game.UpdateLock) s.Bot0.Player.Conversations.StartConversation(80329, tyrael);
+        s.Bot0.Use(-1, tyrael);
         return ok & Scenarios.Expect(s.WaitUntil(() => At(s, 57339, 14), TimeSpan.FromSeconds(120)),
             $"57339/27: the talk in the Hidden Camp ends the step (step {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
     }
@@ -176,6 +228,10 @@ internal static class HiddenMarkerChecks
         ok &= TaggedShown(s, arena, 1, ActorSno._tyrael) &
             Scenarios.Expect(s.WaitUntil(() => tyrael.IsRevealedToPlayer(s.Bot0.Player), TimeSpan.FromSeconds(10)), "273408/21: the hero sees Tyrael");
         Go(s, arena, tyrael.Position);
+        ok &= Scenarios.Expect(tyrael is InteractiveNPC npc && npc.Conversations.Any(c => c.ConversationSNO == 351334) &&
+            !s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(351334) > 0, TimeSpan.FromSeconds(1)),
+            "273408/21: Tyrael waits for a click after Malthael");
+        s.Bot0.Use(-1, tyrael);
         return ok & Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep != 21, TimeSpan.FromSeconds(120)),
             $"273408/21: talking to him ends the campaign (step {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
     }

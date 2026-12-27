@@ -103,7 +103,9 @@ internal static class EscortStoryChecks
         ok &= Following(s, ActorSno._leah, 1);
         Go(s, WorldSno.a2c1dun_swr_caldeum_01);
         Advance(s, 78264, 9);
-        ok &= Following(s, ActorSno._leah, 0) & Standing(s, s.Bot0.Player.World, 1, ActorSno._leah, ActorSno._leahsewer);
+        ok &= Following(s, ActorSno._leah, 0) & Standing(s, s.Bot0.Player.World, 1, ActorSno._leah, ActorSno._leahsewer) &
+            Scenarios.Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(57608) == 1, TimeSpan.FromSeconds(5)) && s.Game.CurrentStep == 9,
+                "78264/9: Leah tells of her mother with the objective already up") & Standing(s, s.Bot0.Player.World, 1, ActorSno._leahsewer);
         Go(s, WorldSno.caout_town);
         Advance(s, 57339, 10);
         s.WaitUntil(() => Escorts(s, ActorSno._leah).Count > 0, TimeSpan.FromSeconds(5));

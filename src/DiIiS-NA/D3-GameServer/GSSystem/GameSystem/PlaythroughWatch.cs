@@ -13,6 +13,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
@@ -243,7 +244,7 @@ public static class PlaythroughWatch
                     ObjectiveType.InteractWithActor => (int)a.SNO == key && !a.Attributes[GameAttributes.Disabled] &&
                         !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated] &&
                         (trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID)),
-                    ObjectiveType.EnterTrigger => (int)a.SNO == key,
+                    ObjectiveType.EnterTrigger => (int)a.SNO == key && trigger.QuestEvent is not LaunchConversation { HasNoIcon: true },
                     ObjectiveType.KillMonster => trigger.Marked && (int)a.SNO == key,
                     ObjectiveType.HadConversation => a is InteractiveNPC n && n.OffersConversation(key),
                     ObjectiveType.EnterLevelArea => a is Portal { Destination: { } to } && to.DestLevelAreaSNO == key,
