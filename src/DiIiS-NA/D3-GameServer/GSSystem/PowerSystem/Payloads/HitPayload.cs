@@ -840,6 +840,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			float oldHp = Target.Attributes[GameAttributes.Hitpoints_Cur];
 			float newHp = Math.Max(oldHp - TotalDamage, 0f);
+			// Phase one ends on the monster update, after this hit would otherwise dispatch death.
+			if (newHp <= 0f && Target.SNO == ActorSno._diablo && QuestSystem.ActIV.IsFirstDiabloPhase(Target))
+				newHp = 1f;
 			Target.Attributes[GameAttributes.Hitpoints_Cur] = newHp;
 			if (newHp < oldHp)
 				Target.World.BuffManager.GetFirstBuff<SquirtsBuff>(Target)?.OnHealthDamage();

@@ -21,6 +21,45 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 		}
 
+		private bool _banishing;
+
+		private static bool DiabloStep(Game game, int step) =>
+			game.CurrentAct == 300 && game.CurrentQuest == 114901 && game.CurrentStep == step;
+
+		internal static bool IsFirstDiabloPhase(Actor actor) =>
+			actor.World.SNO == WorldSno.a4dun_diablo_arena && DiabloStep(actor.World.Game, 1);
+
+		internal void CheckBanishment(Monster diablo)
+		{
+			if (_banishing || !IsFirstDiabloPhase(diablo) ||
+				diablo.Attributes[GameAttributes.Hitpoints_Cur] >= diablo.Attributes[GameAttributes.Hitpoints_Max_Total] / 2)
+				return;
+
+			var arena = diablo.World;
+			if (arena.Players.IsEmpty) return;
+			_banishing = true;
+			diablo.Attributes[GameAttributes.Hitpoints_Cur] = diablo.Attributes[GameAttributes.Hitpoints_Max_Total];
+			Game.Play(new SceneScript(arena, () => DiabloStep(Game, 1), () => _banishing = false)
+				.Then(() => Speak(diablo, 220040))
+				.WaitUntil(() => arena.Players.Values.All(p => !p.Conversations.IsOpen(220040)), 15)
+				.Then(() =>
+				{
+					if (arena.Players.IsEmpty) return;
+					var shadow = Game.GetWorld(WorldSno.a4dun_diablo_shadowrealm_01);
+					Game.QuestManager.Advance();
+					TeleportToWorld(arena, shadow, 172);
+				}));
+		}
+
+		private static void Speak(Actor diablo, int conversation)
+		{
+			foreach (var player in diablo.World.Players.Values)
+			{
+				if (!diablo.IsRevealedToPlayer(player)) diablo.Reveal(player);
+				player.Conversations.StartConversation(conversation, diablo, requirePresentSpeakers: true);
+			}
+		}
+
 		public override void SetQuests()
 		{
 			#region Fall of Heavens
@@ -578,7 +617,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 12,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._terrordiablo, 1, new Advance(), WorldSno.a4dun_diablo_shadowrealm_01);
+					ListenKill(ActorSno._terrordiablo, 1, new RunScript(() =>
+					{
+						if (DiabloStep(Game, 6)) Game.QuestManager.Advance();
+					}), WorldSno.a4dun_diablo_shadowrealm_01);
 				})
 			});
 
@@ -590,8 +632,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					var targetWorld = Game.GetWorld(WorldSno.a4dun_diablo_arena_phase3);
 					TeleportToWorld(Game.GetWorld(WorldSno.a4dun_diablo_shadowrealm_01), targetWorld, 172);
-					StartConversation(targetWorld, 132640);
 					ListenKill(ActorSno._diablo, 1, new Advance(), WorldSno.a4dun_diablo_arena_phase3);
+					var diablo = targetWorld.GetActorBySNO(ActorSno._diablo);
+					Game.Play(new SceneScript(targetWorld, () => DiabloStep(Game, 12))
+						.Then(() => Speak(diablo, 132638))
+						.WaitUntil(() => targetWorld.Players.Values.All(p => !p.Conversations.IsOpen(132638)), 15)
+						.Then(() => Speak(diablo, 132640)));
 				})
 			});
 

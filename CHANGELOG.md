@@ -32,6 +32,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+- Diablo speaks before banishing you and again on your return to the Crystal Arch. Even a lethal opening hit now takes you through the Realm of Terror.
+
 # Patch 2.5.0
 
 ### Campaign (unreleased)

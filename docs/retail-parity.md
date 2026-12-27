@@ -63,6 +63,12 @@ The 2.8.0 main quest `KillMonster` objectives overlap the random unique tables i
 The expected retail behavior, one row per beat. HeadlessPlay checks for parity issues should assert these rows,
 not the implementation. Clip times are seconds into the tester's retail clip.
 
+### Act IV · Prime Evil
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| Diablo changes phases | 114901/1 → 6 → 12 | 109561 → 153670 → 196292 | Diablo finishes banishment before the party moves. Killing the Shadow returns the party to the Arch for the interruption before the final taunt. | Diablo 114917, Shadow 133562, 132632 → 220040 → 132638 → 132640 | Pbs-B7Jci9g 08:42:31, 08:44:55 and CASC | HeadlessPlay `diablophases` |
+
 ### Act I opening: Overlook Road → New Tristram → Slaughtered Calf Inn (quest 87700 `ProtectorOfTristram`)
 
 | Beat | Quest/step | Where | Retail | Ids | Source | Status |

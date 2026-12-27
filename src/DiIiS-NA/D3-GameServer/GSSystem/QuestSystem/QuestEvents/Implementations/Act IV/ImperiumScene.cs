@@ -94,7 +94,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 							Imperius.SetIdleAnimation(AnimationSno.omninpc_male_imperius_tyreal_purpose_kneel_idle);
 
 							StartConversation(world, 196579);
-							world.Game.QuestManager.Advance();
+							lock (world.Game.UpdateLock)
+							{
+								if (world.Game.CurrentAct != 300 || world.Game.CurrentQuest != 114795 || world.Game.CurrentStep != 14) return;
+								world.Game.QuestManager.Advance();
+							}
 
 						});
 					});
