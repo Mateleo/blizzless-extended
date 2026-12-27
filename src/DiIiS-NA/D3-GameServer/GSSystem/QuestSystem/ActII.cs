@@ -567,16 +567,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = -1,
 				OnAdvance = new Action(() => {
-					Game.AddOnLoadWorldAction(WorldSno.a2dun_cald, () =>
-					{
-						if (Game.CurrentQuest == 57331 && Game.CurrentStep == 7)
-						{
-							var world = Game.GetWorld(WorldSno.a2c1dun_swr_caldeum_01);
-							DestroyFollower(ActorSno._leah);
-							world.ShowOnlyNumNPC(ActorSno._leah, -1);
-							world.ShowOnlyNumNPC(ActorSno._leahsewer, -1);
-						}
-					});
+					// The Leah of the sewers (_leahsewer) takes over.
+					DestroyFollower(ActorSno._leah);
 					Game.CurrentEncounter.Activated = false;
 				})
 			});
