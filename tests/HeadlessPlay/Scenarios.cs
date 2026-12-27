@@ -122,6 +122,7 @@ public static class Scenarios
         ["commandlist"] = CommandListChecks.Run,
         ["animations"] = AnimationChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,
+        ["bosspowers"] = BossPowerChecks.Run,
         ["belialportal"] = BossPortalChecks.Belial,
         ["belialsoul"] = BossPortalChecks.BelialSoul,
         ["vendor"] = VendorChecks.Run,
