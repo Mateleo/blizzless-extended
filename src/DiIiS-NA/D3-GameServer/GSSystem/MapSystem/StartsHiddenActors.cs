@@ -14,8 +14,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
         {
             // AdriaDummy, on the spot of the Adria who talks.
             [WorldSno.a2dun_swr_adria_level01] = new[] { ActorSno._adria },
-            // Leah and Adria follow the hero here: these two are copies.
-            [WorldSno.caout_town] = new[] { ActorSno._adria_uprising, ActorSno._leah_in_caldeum_uprising },
+            // Leah and Adria follow the hero here: these two are copies. The cultists' footprints are revealed at 80322/91.
+            [WorldSno.caout_town] = new[] { ActorSno._adria_uprising, ActorSno._leah_in_caldeum_uprising,
+                ActorSno._scryingarrow_a, ActorSno._scryingarrow_b, ActorSno._scryingarrow_c, ActorSno._scryingarrow_d },
             // Cast of the scenes after the fights, which we do not play yet.
             [WorldSno.a2dun_zolt_bossfight_level04] = new[] { ActorSno._adria, ActorSno._leahrefugeecamp, ActorSno._tyrael },
             [WorldSno.a2_belial_room_01] = new[] { ActorSno._leah, ActorSno._leahrefugeecamp, ActorSno._tyrael, ActorSno._adria_azmodan_bss },

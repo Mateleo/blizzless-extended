@@ -156,8 +156,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					AddUniqueFollower(world, ActorSno._enchantressnpc);
 					var Leader = (world.GetActorBySNO(ActorSno._caldeumguard_cleaver_a_jarulf) as InteractiveNPC);
 					Leader.WithdrawConversations();
-					ListenProximity(ActorSno._caldeumtortured_poor_male_a_ritualvictim, new CompleteObjective(0));
-					ListenProximity(ActorSno._caldeumtortured_poor_male_a, new CompleteObjective(1));
+					// The Enchantress lifts the illusion over the cultists' footprints.
+					StartConversation(world, 169938);
+					foreach (var print in new[] { ActorSno._scryingarrow_a, ActorSno._scryingarrow_b, ActorSno._scryingarrow_c, ActorSno._scryingarrow_d })
+						RevealStartsHidden(world, print);
+					// The group tags of the cultists' markers: the Hidden Conclave in the west, the Secret Altar in the east.
+					ListenRitual(ActorSno._caldeumtortured_poor_male_a_ritualvictim, WorldSno.caout_interior_d, 464983918, 0);
+					ListenRitual(ActorSno._caldeumtortured_poor_male_a, WorldSno.caout_interior_f, -1039654281, 1);
 				})
 			});
 
@@ -647,20 +652,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 					var Adria = world.ShowOnlyNumNPC(ActorSno._adria, 0);
 					var Portal = world.GetActorBySNO(ActorSno._adria_town_portal);
-					var AltPortal = world.SpawnMonster(ActorSno._adria_town_portal, Portal.Position);
-
+					// Its quest range only opens it once the quest is over.
+					Portal.SetScriptVisibility(true);
 					Adria.Move(Portal.Position, ActorSystem.Movement.MovementHelpers.GetFacingAngle(Adria, Portal));
-					Portal.SetVisible(true);
-					Portal.Hidden = false;
+					Game.Players.Values.FirstOrDefault()?.AddTimedAction(3f, _ => Adria.FadeAway());
 
-                    System.Threading.Tasks.Task.Delay(3000).ContinueWith(delegate
-					{
-						world.ShowOnlyNumNPC(ActorSno._adria, -1);
-						Portal.Destroy();
-						AltPortal.Destroy();
-					});
-
-						AddQuestConversation(Game.GetWorld(WorldSno.caout_refugeecamp).GetActorBySNO(ActorSno._adria), 58139);
+					AddQuestConversation(Game.GetWorld(WorldSno.caout_refugeecamp).GetActorBySNO(ActorSno._adria), 58139);
 
 					ListenConversation(58139, new Advance());
 				})
@@ -721,7 +718,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 31,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._hakan, new Advance());
+					OfferQuestTalk(ActorSno._hakan, new Advance(), 180063);
+					ListenProximity(ActorSno._hakan, new LaunchConversation(180063));
 				})
 			});
 
@@ -731,15 +729,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 4,
 				OnAdvance = new Action(() => {
-					ListenConversation(180063, new LaunchConversation(187093));
 					ListenTeleport(175367, new Advance());
-					Game.AddOnLoadWorldAction(WorldSno.a2_swr_fcauseway_01, () =>
-					{
-						if (Game.CurrentQuest == 78266 && Game.CurrentStep == 31)
-						{
-							StartConversation(Game.GetWorld(WorldSno.a2_swr_fcauseway_01), 180063);
-						}
-					});
 				})
 			});
 
@@ -829,7 +819,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						(world.FindActorAt(ActorSno._a2dun_aqd_act_stone_slab_a_01, new Vector3D { X = 175.1f, Y = 62.275f, Z = 50.17f }, 20.0f) as Door).Open();
 					});
 					ListenInteract(ActorSno._a2dun_aqd_act_waterwheel_lever_a_01, 1, new CompleteObjective(0));
-					ListenInteract(ActorSno._a2dun_aqd_act_waterwheel_lever_b_01, 1, new Advance());
+					ListenInteract(ActorSno._a2dun_aqd_act_waterwheel_lever_b_01, 1, new CompleteObjective(1));
 					StartConversation(world, 186905);
 				})
 			});
@@ -911,7 +901,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							AddFollower(Game.GetWorld(WorldSno.a2dun_aqd_oasis_level00), ActorSno._intro_jeweler);
 						}
 					});
-					ListenProximity(ActorSno._zombie_unique_jewelerquest, new Advance());
+					// Killed from afar, he would never be met.
+					ListenProximity(ActorSno._zombie_unique_jewelerquest, hero => hero.World.SNO == WorldSno.a2dun_aqd_oasis_level01 &&
+						(LivingGavin(hero.World) is not { } gavin || PowerSystem.PowerMath.Distance2D(gavin.Position, hero.Position) < 20f), new Advance());
 				})
 			});
 
@@ -929,18 +921,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							AddUniqueFollower(world, ActorSno._intro_jeweler);
 						}
 					});
-					bool Killed = true;
-					foreach (var act in world.Actors.Values)
-						if (act.SNO == ActorSno._zombie_unique_jewelerquest)
-							Killed = false;
-					if (!Killed)
-						ListenKill(ActorSno._zombie_unique_jewelerquest, 1, new Advance(), WorldSno.a2dun_aqd_oasis_level00);
-					else
+					ListenKill(ActorSno._zombie_unique_jewelerquest, 1, new Advance(), WorldSno.a2dun_aqd_oasis_level01);
+					Game.AddOnLoadWorldAction(WorldSno.a2dun_aqd_oasis_level01, () =>
 					{
-						script = new Advance();
-						script.Execute(world);
-					}
-
+						var gavins = Game.GetWorld(WorldSno.a2dun_aqd_oasis_level01);
+						if (Game.CurrentQuest == 57335 && Game.CurrentStep == 62 && LivingGavin(gavins) == null) new Advance().Execute(gavins);
+					});
 				})
 			});
 
@@ -973,6 +959,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						{
 							AddUniqueFollower(Game.GetWorld(WorldSno.a2dun_aqd_oasis_level00), ActorSno._intro_jeweler);
 						}
+					});
+					Game.AddOnLoadWorldAction(WorldSno.a2dun_aqd_oasis_level01, () =>
+					{
+						if (Game.CurrentQuest == 57335 && Game.CurrentStep == 44)
+							StartConversation(Game.GetWorld(WorldSno.a2dun_aqd_oasis_level01), 93546);
 					});
 					ListenTeleport(175330, new Advance());
 					if (!Game.Empty)
@@ -1053,10 +1044,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					Game.AddOnLoadWorldAction(WorldSno.a2dun_zolt_lobby, () =>
 					{
+						// The scene of the arrival (61866) comes from a trigger of the lobby itself.
 						if (Game.CurrentQuest == 57337 && Game.CurrentStep == 35)
-						{
-							StartConversation(Game.GetWorld(WorldSno.a2dun_zolt_lobby), 187015);
-						}
+							(Game.GetWorld(WorldSno.a2dun_zolt_lobby).GetActorBySNO(ActorSno._hakanprojection, true) as InteractiveNPC)?.OfferConversation(187015);
 					});
 					Game.AddOnLoadWorldAction(WorldSno.a2dun_zolt_level01, () =>
 					{
@@ -1409,6 +1399,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 			#endregion
 		}
+
+		// A ritual lasts as long as one of the cultists around its victim lives, whoever killed the others and when.
+		private void ListenRitual(ActorSno victim, WorldSno lair, int cultists, int objective) =>
+			ListenProximity(victim, hero => hero.World.SNO == lair && !Cultists(hero.World, cultists).Any(c => !c.Dead),
+				new RitualDisrupted(objective, world => Cultists(world, cultists).FirstOrDefault()));
+
+		private static IEnumerable<Monster> Cultists(MapSystem.World lair, int group) => lair.GetActorsInGroup(group).OfType<Monster>();
+
+		private static Monster LivingGavin(MapSystem.World world) =>
+			world.GetActorsBySNO(ActorSno._zombie_unique_jewelerquest).OfType<Monster>().FirstOrDefault(gavin => !gavin.Dead);
 
 		public static void AddQuestConversation(Actor actor, int conversation)
 		{
