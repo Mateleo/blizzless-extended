@@ -3617,6 +3617,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (World.Game.QuestProgress.QuestTriggers.Values.FirstOrDefault(t => t.Reached != null && t.Reached(this)) is { QuestEvent: { } reached })
             reached.Execute(World);
+        World.Game.QuestProgress.HeroMoves(this);
 
         foreach (var proximityGizmo in GetObjectsInRange<Actor>(20f, true).Where(proximityGizmo => proximityGizmo != null && proximityGizmo.SNO != ActorSno.__NONE))
         {
@@ -6390,7 +6391,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         minion.Hidden = false;
         minion.SetVisible(true);
 
-        if (minion.SNO is ActorSno._leah or ActorSno._leah_adriacellar)
+        if (minion.SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leah_in_wortham)
         {
             (minion.Brain as MinionBrain).PresetPowers.Clear();
             (minion.Brain as MinionBrain).AddPresetPower(30599);

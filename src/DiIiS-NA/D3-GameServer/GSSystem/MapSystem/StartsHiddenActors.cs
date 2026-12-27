@@ -14,6 +14,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
         {
             // AdriaDummy, on the spot of the Adria who talks.
             [WorldSno.a2dun_swr_adria_level01] = new[] { ActorSno._adria },
+            // Revealed at 72738/99 and in 72738/103.
+            [WorldSno.trdun_cave_nephalem_03] = new[] { ActorSno._ghostknight1_festering, ActorSno._maghda_a_tempprojection },
             // Leah and Adria follow the hero here: these two are copies. The cultists' footprints are revealed at 80322/91.
             [WorldSno.caout_town] = new[] { ActorSno._adria_uprising, ActorSno._leah_in_caldeum_uprising,
                 ActorSno._scryingarrow_a, ActorSno._scryingarrow_b, ActorSno._scryingarrow_c, ActorSno._scryingarrow_d },

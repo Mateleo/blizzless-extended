@@ -12,9 +12,9 @@ namespace HeadlessPlay;
 // Who follows the hero at which step (retail: Pbs-B7Jci9g), and what the first step of an act offers after the act before it.
 internal static class EscortStoryChecks
 {
-    static bool Shown(Actor a) => a.Visible && !a.Hidden && !a.Dead;
+    internal static bool Shown(Actor a) => a.Visible && !a.Hidden && !a.Dead;
 
-    static Session Start(Options o, int act, int quest, int step)
+    internal static Session Start(Options o, int act, int quest, int step)
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"esc{Guid.NewGuid():N}"), act: act, quest: quest, step: step, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
@@ -22,14 +22,14 @@ internal static class EscortStoryChecks
         return s;
     }
 
-    static string Step(Session s) => $"{s.Game.CurrentQuest}/{s.Game.CurrentStep}";
+    internal static string Step(Session s) => $"{s.Game.CurrentQuest}/{s.Game.CurrentStep}";
 
-    static void Advance(Session s, int quest, int step)
+    internal static void Advance(Session s, int quest, int step)
     {
         lock (s.Game.UpdateLock) s.Game.QuestManager.AdvanceTo(quest, step);
     }
 
-    static void Go(Session s, World world, Vector3D at)
+    internal static void Go(Session s, World world, Vector3D at)
     {
         var player = s.Bot0.Player;
         lock (s.Game.UpdateLock)
@@ -43,16 +43,16 @@ internal static class EscortStoryChecks
         s.WaitUntil(() => false, TimeSpan.FromMilliseconds(500));
     }
 
-    static void Go(Session s, WorldSno sno)
+    internal static void Go(Session s, WorldSno sno)
     {
         var world = s.Game.GetWorld(sno);
         Go(s, world, world.StartingPoints.First().Position);
     }
 
-    static List<Minion> Escorts(Session s, ActorSno who) =>
+    internal static List<Minion> Escorts(Session s, ActorSno who) =>
         s.Game.Worlds.SelectMany(w => w.GetActorsBySNO(who)).OfType<Minion>().Where(m => m.QuestFollower).ToList();
 
-    static bool Following(Session s, ActorSno who, int want)
+    internal static bool Following(Session s, ActorSno who, int want)
     {
         var escorts = Escorts(s, who);
         var seen = escorts.Count(m => m.World == s.Bot0.Player.World && Shown(m) && m.IsRevealedToPlayer(s.Bot0.Player));
@@ -60,7 +60,7 @@ internal static class EscortStoryChecks
             $"{Step(s)} {s.Bot0.Player.World.SNO}: {want} {who} follow ({escorts.Count} exist, {seen} seen, {s.Bot0.Player.CountFollowers(who)} counted)");
     }
 
-    static bool Standing(Session s, World world, int want, params ActorSno[] who)
+    internal static bool Standing(Session s, World world, int want, params ActorSno[] who)
     {
         var shown = world.GetActorsBySNO(who).Where(Shown).ToList();
         return Scenarios.Expect(shown.Count == want,

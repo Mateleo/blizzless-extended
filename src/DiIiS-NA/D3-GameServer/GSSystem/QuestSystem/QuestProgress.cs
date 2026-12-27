@@ -70,6 +70,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		// The same for a place no actor stands for.
 		public List<(World World, Vector3D Position)> ArrowSpots { get; } = new();
 
+		// What a step does once, when a hero first comes near a place (the client data's trigger volumes); gone with the step.
+		internal List<(World World, Vector3D Place, float Radius, Action Reached)> Approaches { get; } = new();
+
 		public QuestRegistry(Game game)
 		{
 			Game = game;
@@ -92,6 +95,18 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			Game.QuestManager.LaunchQuestTimer(questId, duration, new Action<int>((q) => { qevent.Execute(world); }), Meterid);
 		}
 
+		protected void WhenHeroNears(World world, Vector3D place, float radius, Action reached) =>
+			Approaches.Add((world, place, radius, reached));
+
+		internal void HeroMoves(Player hero)
+		{
+			if (Approaches.Count == 0) return;
+			foreach (var approach in Approaches.ToArray())
+				if (approach.World == hero.World && PowerSystem.PowerMath.Distance2D(hero.Position, approach.Place) <= approach.Radius &&
+					Approaches.Remove(approach))
+					approach.Reached();
+		}
+
 		internal (ActorSno Speaker, int Conversation)? Talk { get; set; }
 		internal int Opening { get; set; }
 
@@ -105,6 +120,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			Talk = (speaker, conversations[0]);
 			ListenForLine(conversations, 0, finish);
+		}
+
+		// For a talk offered in the middle of a step: its speaker and the markers only look again when a step begins.
+		protected void RefreshTalk(World world)
+		{
+			foreach (var speaker in world.GetActorsBySNO(Talk.Value.Speaker).OfType<InteractiveNPC>()) speaker.UpdateConversationList();
+			Game.QuestManager.AutoSetQuestMarker();
 		}
 
 		protected QuestEvent StartQuestDialogue(params int[] conversations) =>
@@ -386,6 +408,23 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			foreach (var player in Game.Players.Values)
 				player.DestroyFollower(sno, fades: true);
+		}
+
+		// For a companion who goes on as another actor (in other clothes, or the one another world knows).
+		protected void FollowerBecomes(World world, ActorSno from, ActorSno to)
+		{
+			var leader = Game.Players.Values.FirstOrDefault(player => player.HaveFollower(from)) ?? world.Players.Values.FirstOrDefault();
+			if (leader == null || HasFollower(to)) return;
+			var place = Follower(from)?.Position ?? leader.Position;
+			DestroyFollower(from);
+			if (world.GetActorsBySNO(to).FirstOrDefault(actor => actor is not Minion) is { } known)
+			{
+				leader.AddFollower(known);
+				return;
+			}
+			var source = world.SpawnMonster(to, place);
+			leader.AddFollower(source);
+			source?.Destroy();
 		}
 
 		// For a companion who stops following and stays behind: an NPC takes the escort's place, a step away from the hero
