@@ -40,6 +40,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - Diablo speaks before banishing you and again on your return to the Crystal Arch. Even a lethal opening hit now takes you through the Realm of Terror.
 - Story characters no longer stand around before their time: one Adria in her prison, no onlookers when you fight Zoltun Kulle, Belial or Malthael, no demons in Bastion's Keep before they attack, and no second Lorath or early Myriam in Westmarch.
 - *The Black Soulstone* now sends you back to the Hidden Camp to talk to Adria, instead of ending in Kulle's chamber.
+- **Six more bosses fight with their own powers**, in the campaign and in Adventure Mode, instead of only swinging at you: Siegebreaker stomps, grabs and charges, Cydaea fires pain bolts, spins webs and calls spiderlings, Azmodan throws globes and corpses and burns the ground with his laser, Urzael fires his cannon, leaps and brings down the ceiling, Adria spits, sweeps and floods the room, and Malthael changes his powers as he weakens.
 - Leah no longer turns invisible while she follows you through Caldeum, leaves when the sewers' own scene takes over, and no longer follows you twice or into Belial's room.
 - Lorath waits behind when you enter the Ruins of Corvus, with his parting words, instead of trailing you to the end of Act V and standing beside himself in Westmarch.
 - Myriam waits outside Nobles' Rest while you destroy the Master Soul Crucible, then has her talk ready for you to click.

@@ -100,6 +100,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `commandlist` | 1 | `!commands` lists what each user level may use, and nothing above it, from User to Owner (#356) |
 | `animations` | 1 | A one-shot scripted animation is sent with its length, a looping one without end, and a scripted idle as its anim set tag, also to a hero who comes back (#368) |
 | `skeletonking` | 1 | Adventure Mode crypt: the throne room gate is open, one throne shows, and a double use raises one Skeleton King |
+| `bosspowers` | 1 | Siegebreaker, Cydaea (campaign and rift), Azmodan, Urzael, Adria and Malthael: each has its own powers, goes from one to the next on a hero, lands every one of them, throws nothing, and leaves no projectile, pool or spiderling behind when it dies; Adventure Mode's Siegebreaker and Azmodan have the same powers |
 | `vendor` | 1 | Selling pays 4% of a magic item's value and buying it back costs the same; the repair slot and Repair All charge the client's repair price, (1 - durability) x value x 2% below item level 50 |
 | `bossvote` | 2 | Boss vote: the player at the portal is asked to start the fight (298), the other to join it (295); when one player declines, starter (299) or not, the one who accepted is asked to continue without them, and Continue takes only that player in; a vote everyone declines is cancelled for both |
 | `belialportal` | 1 | End of the Road: the uprising's boss portal names Belial's room as its level area, is offered on click and completes the step on accept |
