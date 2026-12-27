@@ -17,8 +17,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 			var Boom = System.Threading.Tasks.Task<bool>.Factory.StartNew(() => WaitToSpawn(Timeout));
 			Boom.ContinueWith(delegate
 			{
-				world.Game.QuestManager.NotifyQuest(1, true);
-				world.Game.QuestManager.Advance();
+				lock (world.Game.UpdateLock)
+				{
+					if (world.Game.CurrentAct != 400 || world.Game.CurrentQuest != 269552 || world.Game.CurrentStep != 29) return;
+					world.Game.QuestManager.NotifyQuest(1, true);
+					world.Game.QuestManager.Advance();
+				}
 			});
 			
 		}

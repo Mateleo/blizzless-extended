@@ -175,16 +175,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return;
 			Brain.Update(tickCounter);
 
-			if (World.SNO == WorldSno.a4dun_diablo_arena)
-				if (SNO == ActorSno._diablo)
-					if (Attributes[GameAttributes.Hitpoints_Cur] < (Attributes[GameAttributes.Hitpoints_Max_Total] / 2))
-					{
-						Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-						World.Game.QuestManager.Advance();
-						var nextWorld = World.Game.GetWorld(WorldSno.a4dun_diablo_shadowrealm_01);
-						foreach (var plr in World.Players.Values)
-							plr.ChangeWorld(nextWorld, nextWorld.GetStartingPointById(172).Position);
-					}
+			if (SNO == ActorSno._diablo && World.Game.QuestProgress is QuestSystem.ActIV act)
+				act.CheckBanishment(this);
 
 			if (this is Boss)
 			{
