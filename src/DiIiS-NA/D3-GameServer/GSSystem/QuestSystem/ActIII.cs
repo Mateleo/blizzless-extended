@@ -148,6 +148,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 18,
 				OnAdvance = new Action(() => {
+					Game.AddOnLoadWorldAction(WorldSno.a3dun_hub_keep, () =>
+					{
+						if (Game.CurrentQuest == 93697 && Game.CurrentStep == 20)
+							RevealStartsHidden(Game.GetWorld(WorldSno.a3dun_hub_keep), ActorSno._demontrooper_a);
+					});
 					ListenTeleport(93103, new Advance());
 				})
 			});
@@ -158,12 +163,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 22,
 				OnAdvance = new Action(() => {
-					if (Game.Empty)
-                    {
-						var world = Game.GetWorld(WorldSno.a3dun_hub_keep);
-						while (world.GetActorBySNO(ActorSno._demontrooper_a, true) != null)
-							world.GetActorBySNO(ActorSno._demontrooper_a, true).Destroy();
-                    }
+					Game.AddOnLoadWorldAction(WorldSno.a3dun_hub_keep, () =>
+					{
+						foreach (var demon in Game.GetWorld(WorldSno.a3dun_hub_keep).GetActorsBySNO(ActorSno._demontrooper_a))
+							demon.Destroy();
+					});
 
 					ListenTeleport(136448, new Advance());
 				})

@@ -1332,7 +1332,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					}
 					Game.AddOnLoadWorldAction(WorldSno.x1_malthael_boss_arena, () =>
 					{
-						Game.GetWorld(WorldSno.x1_malthael_boss_arena).GetActorBySNO(ActorSno._tyrael).NotifyConversation(1);
+						var arena = Game.GetWorld(WorldSno.x1_malthael_boss_arena);
+						RevealStartsHidden(arena, ActorSno._tyrael);
+						arena.GetActorBySNO(ActorSno._tyrael).NotifyConversation(1);
 					});
 				})
 			});
