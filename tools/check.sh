@@ -48,7 +48,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-build() { dotnet build "$@" -c Release -warnaserror --nologo -v quiet; }
+build() { nice -n 10 dotnet build "$@" -c Release -warnaserror --nologo -v quiet -m:"${CHECK_BUILD_JOBS:-4}" --disable-build-servers; }
 build tests/Blizzless-Tests.sln
 echo "Running TlaCs self-test"
 dotnet run --project tests/TlaCs -c Release --no-build -- self-test
