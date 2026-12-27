@@ -95,8 +95,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					case ActorSno._diablo:
 						monsterBrain.AddPresetPower(136223);
 						monsterBrain.AddPresetPower(136226);
-						;
-
+						break;
+					case ActorSno._terrordiablo:
+						monsterBrain.AddPresetPower(136281);
+						monsterBrain.AddPresetPower(136223);
+						monsterBrain.AddPresetPower(136226);
 						break;
 					case ActorSno._skeletonking:
 						monsterBrain.RemovePresetPower(30592);
