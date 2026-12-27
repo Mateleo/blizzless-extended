@@ -38,7 +38,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 					Task.Delay(3000).ContinueWith(delegate
 					{
 
-						world.Game.QuestManager.Advance();
+						lock (world.Game.UpdateLock)
+						{
+							if (world.Game.CurrentAct != 200 || world.Game.CurrentQuest != 101758 || world.Game.CurrentStep != 34) return;
+							world.Game.QuestManager.Advance();
+						}
 						foreach (var actor in world.GetActorsBySNO(ActorSno._leah_event47)) actor.Destroy();
 						foreach (var plr in world.Players.Values)
 						{
