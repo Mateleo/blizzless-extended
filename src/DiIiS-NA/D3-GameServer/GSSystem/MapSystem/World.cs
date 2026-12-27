@@ -458,6 +458,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 			if (!(actor is Player)) return;
 
+			PowerSystem.Implementations.Diablo_ShadowClones.OnHeroLeft(this, (Player)actor);
+
 			var revealedObjects = (actor as Player).RevealedObjects.Keys.ToList();
 			foreach (var obj_id in revealedObjects)
 			{

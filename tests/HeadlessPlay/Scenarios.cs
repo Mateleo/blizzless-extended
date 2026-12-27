@@ -116,6 +116,7 @@ public static class Scenarios
         ["itherael"] = QuestScriptSpawnChecks.Itherael,
         ["diablophases"] = DiabloPhaseChecks.Run,
         ["act4rifts"] = ActFourRiftChecks.Run,
+        ["diablomechanics"] = DiabloMechanicsChecks.Run,
         ["hiddenmarkers"] = HiddenMarkerChecks.Run,
         ["legacyofcain"] = LegacyOfCainChecks.Run,
         ["waypointunlocks"] = WaypointUnlockChecks.Run,
