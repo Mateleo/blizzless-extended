@@ -40,6 +40,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 2.5.0
 
+### Campaign (unreleased)
+
+- **Story fights count in the right place.** Killing monsters elsewhere no longer skips campaign fights. Mira stays in the cellar and the Soul Grinder guardian stays at her post. Haedrig stops following when Mira dies even if you have already left the cellar. Adventure Mode bounties are unchanged.
+
 ### Combat
 
 - **Evasive Fire follows your attack speed.** Clicking faster no longer fires extra shots ([#229](https://github.com/Mateleo/blizzless-extended/pull/229)).

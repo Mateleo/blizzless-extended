@@ -127,7 +127,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					world.GetActorBySNO(ActorSno._enchantressnpc).Hidden = true;
 					AddFollower(world, ActorSno._enchantressnpc);
 					Open(world, ActorSno._caoutstingingwinds_illusion_rocks);
-					ListenKill(ActorSno._lacunifemale_a, 5, new Advance());
+					ListenKill(ActorSno._lacunifemale_a, 5, new Advance(), WorldSno.caout_town);
 				})
 			});
 
@@ -288,7 +288,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							ListenConversation(195060, new LaunchConversation(195062));
 							ListenConversation(195062, new KhasimHQ());
 
-							ListenKill(ActorSno._snakeman_melee_c, 6, new CompleteObjective(0));
+							ListenKill(ActorSno._snakeman_melee_c, 6, new CompleteObjective(0), WorldSno.caout_khamsin_mine);
 							ListenInteract(ActorSno._caout_cage_noscript, 1, new CompleteObjective(1));
 						}
 					});
@@ -304,7 +304,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					script = new SpawnSnakemans();
 					script.Execute(Game.GetWorld(WorldSno.caout_town));
-					ListenKill(ActorSno._khamsin_snakeman_melee, 3, new Advance());
+					ListenKill(ActorSno._khamsin_snakeman_melee, 3, new Advance(), WorldSno.caout_town);
 				})
 			});
 
@@ -377,7 +377,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 9,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._maghda, 1, new Advance());
+					ListenKill(ActorSno._maghda, 1, new Advance(), WorldSno.caout_cellar_alcarnus_main);
 				})
 			});
 
@@ -494,7 +494,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						}
 					});
 
-					ListenKill(ActorSno._khamsin_snakeman_melee, snakes, new Advance());
+					ListenKill(ActorSno._khamsin_snakeman_melee, snakes, new Advance(), WorldSno.a2_belial_room_intro);
 				})
 			});
 
@@ -537,7 +537,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 						}
 					});
-					ListenKill(ActorSno._a2dun_cald_belial_summoningmachine_node_monster, 4, new Advance());
+					ListenKill(ActorSno._a2dun_cald_belial_summoningmachine_node_monster, 4, new Advance(), WorldSno.a2dun_cald);
 				})
 			});
 
@@ -623,7 +623,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							ListenConversation(81197, new EndCutScene());
 						}
 					});
-					ListenKill(ActorSno._snakeman_caster_a_adriatorturer, 1, new Advance());
+					ListenKill(ActorSno._snakeman_caster_a_adriatorturer, 1, new Advance(), WorldSno.a2dun_swr_adria_level01);
 				})
 			});
 
@@ -870,7 +870,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						world.SpawnMonster(ActorSno._fastmummy_a, new Vector3D { X = 44.703f, Y = 179.753f, Z = -1.56f });
 						world.SpawnMonster(ActorSno._fastmummy_a, new Vector3D { X = 43.304f, Y = 205.28f, Z = -0.34f });
 					});
-					ListenKill(ActorSno._fastmummy_a, 3, new Advance());
+					ListenKill(ActorSno._fastmummy_a, 3, new Advance(), WorldSno.a2dun_aqd_oasis_level00);
 				})
 			});
 
@@ -940,7 +940,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (act.SNO == ActorSno._zombie_unique_jewelerquest)
 							Killed = false;
 					if (!Killed)
-						ListenKill(ActorSno._zombie_unique_jewelerquest, 1, new Advance());
+						ListenKill(ActorSno._zombie_unique_jewelerquest, 1, new Advance(), WorldSno.a2dun_aqd_oasis_level00);
 					else
 					{
 						script = new Advance();
@@ -1146,7 +1146,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 31,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._zoltunkulle, 1, new Advance());
+					ListenKill(ActorSno._zoltunkulle, 1, new Advance(), WorldSno.a2dun_zolt_bossfight_level04);
 				})
 			});
 
@@ -1358,7 +1358,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 					ListenKill(ActorSno._belial_trueform, 1, new LaunchConversationWithCutScene(62229, ActorSno._belial_trueform), WorldSno.a2_belial_room_01);
 					ListenConversation(62229, new BelialStageThree());
-					ListenKill(ActorSno._belial, 1, new Advance());
+					ListenKill(ActorSno._belial, 1, new Advance(), WorldSno.a2_belial_room_01);
 				})
 			});
 
