@@ -92,7 +92,8 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 
 Damage, radius, speed and cooldown come from the client's power data (CASC, `Power` ScriptFormulas), and strike times from
 the bosses' animations. The data has no cooldown for some powers, no charge speed for Siegebreaker, and no health at which Malthael
-changes form (we use thirds) or Azmodan starts his lava pools (we use 35%): those are our estimates.
+changes form (we use thirds) or Azmodan starts his lava pools (we use 35%): those are our estimates. So are the 50 seconds between two
+summonings of Shadow Clones (retail clip), and that Diablo's first bone prison goes for his target itself.
 
 | Boss | Where | Powers | Not done | Status |
 |---|---|---|---|---|
@@ -102,6 +103,8 @@ changes form (we use thirds) or Azmodan starts his lava pools (we use 35%): thos
 | Urzael 291368 | Act V | Cannon 340870, leap 346045, ceiling 346168, flame sweep 292061; below half health burning cannon 347799 and ceiling 347842 | Stomp 361300 | HeadlessPlay `bosspowers` |
 | Adria 279394 | Act V | Spit 359746, wing sweeps 354328/354340, teleport 293151, blood pools 355825 | Jump back 284247 | HeadlessPlay `bosspowers` |
 | Malthael 297730 | `x1_malthael_boss_arena` | Sickle 327847, drain 327766; death fog 325184 and sword shield 325648; then skulls 323604, hoarfrost 324846, poison 330366; then fire nova and lightning 334760 | Appendages 330063, rift 330084, orbs 347681, lightning 348226/358059 | HeadlessPlay `bosspowers` |
+| Diablo 114917 | Crystal Arch 109561 and 196292, Adventure Mode | Bone prisons 136226: 6 or 7, 0.65 s apart (7 or 8, 0.8 s apart in the last phase), each with 1.05 s to step out of its 5 yd, 12 s standing, 3.5 s root; ring of fire 136223 | Lightning breath, charge, stomp, teleport | HeadlessPlay `diablomechanics` |
+| Shadow of Diablo 133562 | Realm of Terror 153670 | One Shadow Clone per hero 136281, of the hero's class and gender (Necromancer 462773/462774); bone prisons and ring of fire as above. Clones go when the Shadow dies, their hero leaves or the party wipes | Vanish 136237 and its grab and charge; the clones' class attacks, which the data leaves to retail's own AI: ours fight hand to hand | Pbs-B7Jci9g 08:43:03, 08:44:09, 08:44:17; HeadlessPlay `diablomechanics` |
 
 ### Actors that start hidden (M15)
 

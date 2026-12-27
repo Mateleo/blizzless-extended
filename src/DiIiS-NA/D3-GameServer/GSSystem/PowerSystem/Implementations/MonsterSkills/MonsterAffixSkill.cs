@@ -372,8 +372,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 
 		[ImplementsPowerBuff(0)]
-		public class RootDebuff : PowerBuff
+		public class RootDebuff : PowerBuff, IRoot
 		{
+			public bool Roots { get; private set; }
+
 			public override void Init() => Timeout = WaitSeconds(2.5f);
 
 			public override bool Apply()
@@ -381,6 +383,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply()) return false;
 				if (!Target.Attributes[GameAttributes.Root_Immune] && !Target.Attributes[GameAttributes.Immunity])
 				{
+					Roots = true;
 					Target.Attributes[GameAttributes.IsRooted] = true;
 					Target.Attributes.BroadcastChangedIfRevealed();
 				}
@@ -396,7 +399,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			public override void Remove()
 			{
 				base.Remove();
-				Target.Attributes[GameAttributes.IsRooted] = false;
+				Target.Attributes[GameAttributes.IsRooted] = IRoot.HeldByAnother(this);
 				Target.Attributes.BroadcastChangedIfRevealed();
 			}
 		}
