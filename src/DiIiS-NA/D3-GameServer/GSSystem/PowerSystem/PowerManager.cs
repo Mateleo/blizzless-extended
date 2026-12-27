@@ -287,6 +287,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		private bool _IsRunning(Actor user, int powerSNO) =>
 			_executingScripts.Any(running => running.Script.User == user && running.Script.PowerSNO == powerSNO);
 
+		public bool IsRunning(PowerScript script) => _executingScripts.Any(running => running.Script == script);
+
 		private void _StartScript(PowerScript script)
 		{
 			var powerEnum = script.Run().GetEnumerator();

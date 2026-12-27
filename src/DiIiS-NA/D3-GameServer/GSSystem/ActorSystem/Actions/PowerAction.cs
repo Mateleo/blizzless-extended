@@ -1,7 +1,9 @@
 ﻿using DiIiS_NA.GameServer.Core.Types.TagMap;
 using System;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using System.Linq;
@@ -42,7 +44,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 		{
 			if (_powerRan)
 			{
-				if (_powerFinishTimer.TimedOut)
+				if (_powerFinishTimer.TimedOut && !(_power is BossSkill { Casting: true } && Owner.World.PowerManager.IsRunning(_power)))
 					Done = true;
 
 				return;
@@ -83,8 +85,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 			{
 				float targetDistance = PowerMath.Distance2D(_target.Position, Owner.Position);
 
-				// An ally's brain picked this target within the power's own range: dropping it at 30 left no target at all.
-				float maxRange = Owner is Minion or NPC ? Math.Max(MaxTargetRange, _baseAttackRadius + _target.ActorData.Cylinder.Ax2) : MaxTargetRange;
+				// The brain picked this target within the power's own range: dropping it at 30 left an ally or a boss standing there without one.
+				float maxRange = Owner is Minion or NPC or Boss ? Math.Max(MaxTargetRange, _baseAttackRadius + _target.ActorData.Cylinder.Ax2) : MaxTargetRange;
 
 				if (targetDistance > maxRange)
 				{
@@ -108,7 +110,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 				}
 			}
 
-			if (_target == null && Owner is Minion or NPC)
+			if (_target == null && Owner is Minion or NPC or Boss)
 				Done = true;
 		}
 

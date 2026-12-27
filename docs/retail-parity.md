@@ -82,6 +82,21 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 |---|---|---|---|---|---|---|
 | Diablo changes phases | 114901/1 → 6 → 12 | 109561 → 153670 → 196292 | Diablo finishes banishment before the party moves. Killing the Shadow returns the party to the Arch for the interruption before the final taunt. | Diablo 114917, Shadow 133562, 132632 → 220040 → 132638 → 132640 | Pbs-B7Jci9g 08:42:31, 08:44:55 and CASC | HeadlessPlay `diablophases` |
 
+### Boss powers
+
+Damage, radius, speed and cooldown come from the client's power data (CASC, `Power` ScriptFormulas), and strike times from
+the bosses' animations. The data has no cooldown for some powers, no charge speed for Siegebreaker, and no health at which Malthael
+changes form (we use thirds) or Azmodan starts his lava pools (we use 35%): those are our estimates.
+
+| Boss | Where | Powers | Not done | Status |
+|---|---|---|---|---|
+| Siegebreaker 96192 | `a3_battlefields_03`, Adventure Mode | Stomp 30492, triple swipe 30490, grab 30487, charge 182586 | Bite | HeadlessPlay `bosspowers` |
+| Cydaea 95250, rift 358429 | Act III, rifts | Pain bolts 136790 (rift 369693), web 136722, spiderlings 136958/137143 | Climbing her web 212136/212237 | HeadlessPlay `bosspowers` |
+| Azmodan 89690 | `a3dun_azmodan_arena`, Adventure Mode | Globe 122699, corpses 122700, laser 129243, lava pools 123466 when low, melee 133744 | Demon portals | HeadlessPlay `bosspowers` |
+| Urzael 291368 | Act V | Cannon 340870, leap 346045, ceiling 346168, flame sweep 292061; below half health burning cannon 347799 and ceiling 347842 | Stomp 361300 | HeadlessPlay `bosspowers` |
+| Adria 279394 | Act V | Spit 359746, wing sweeps 354328/354340, teleport 293151, blood pools 355825 | Jump back 284247 | HeadlessPlay `bosspowers` |
+| Malthael 297730 | `x1_malthael_boss_arena` | Sickle 327847, drain 327766; death fog 325184 and sword shield 325648; then skulls 323604, hoarfrost 324846, poison 330366; then fire nova and lightning 334760 | Appendages 330063, rift 330084, orbs 347681, lightning 348226/358059 | HeadlessPlay `bosspowers` |
+
 ### Actors that start hidden (M15)
 
 | Beat | Quest/step | Where | Retail | Ids | Source | Status |
