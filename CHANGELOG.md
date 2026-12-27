@@ -35,6 +35,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 # Unreleased
 
 - Quest markers now lead you to story characters who wait for a click in Acts I, II, III and V. You can hear the missing quest introductions, Haedrig repairing the crown, the Stranger revealing his identity and Kulle awakening.
+- Act IV's Hell Rifts play like the live game: slaying the Corrupt Growth reveals the rift, Auriel appears to speak and open the way out once the Oculus falls, Diablo answers in the Gardens, and leaving for Bastion's Keep no longer leaves the quest stuck.
+- Diablo sends Iskatu before the fight in the Vestibule, Auriel and Tyrael talk after Imperius falls, and Izual and Diablo have their lines on the Great Span.
+- Accepting the prompt after Auriel's farewell now takes you from Act IV to Act V.
+- Killing monsters for a bounty that hunts a unique can no longer freeze the server.
 - Diablo speaks before banishing you and again on your return to the Crystal Arch. Even a lethal opening hit now takes you through the Realm of Terror.
 - Story characters no longer stand around before their time: one Adria in her prison, no onlookers when you fight Zoltun Kulle, Belial or Malthael, no demons in Bastion's Keep before they attack, and no second Lorath or early Myriam in Westmarch.
 - *The Black Soulstone* now sends you back to the Hidden Camp to talk to Adria, instead of ending in Kulle's chamber.

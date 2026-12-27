@@ -232,10 +232,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.MonsterFromGroup, Count = monsterCount, Counter = 0, QuestEvent = qevent });
 		}
 
-		protected void ListenTeleport(int laId, QuestEvent qevent)
+		// The world tells apart worlds that share the level area, for the quest marker; the event still has to check it.
+		protected void ListenTeleport(int laId, QuestEvent qevent, WorldSno? world = null)
 		{
 			QuestTriggers.TryAdd(laId,
-				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea, Count = 1, Counter = 0, QuestEvent = qevent });
+				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea, Count = 1, Counter = 0, QuestEvent = qevent, World = world });
 		}
 		protected void GlobalListenTeleport(int laId, QuestEvent qevent)
 		{

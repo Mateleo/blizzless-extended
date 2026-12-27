@@ -504,13 +504,6 @@ internal static class Autopilot
 
         string Approach(Bot bot, ActorSno sno)
         {
-            if (sno == ActorSno._a4_heaven_gardens_hellportal && !bot.Player.World.Actors.Values.Any(a => a.SNO == sno))
-                foreach (var corruption in new[] { ActorSno._a4dun_garden_corruption_hellrift_monster, ActorSno._a4dun_garden_corruption_monster })
-                    if (bot.Player.World.Actors.Values.Any(a => a.SNO == corruption && Killable(a) && !a.Dead && !unreachable.Contains(a.GlobalID)))
-                    {
-                        var hunt = Kill(bot, corruption, bot.Player.World.SNO);
-                        return hunt == null ? null : $"opening the rift: {hunt}";
-                    }
             var target = FindActors(bot, a => a.SNO == sno && !usedTargets.Contains(a.GlobalID)).FirstOrDefault() ??
                 WorldsByDistance(bot).SelectMany(w => w.Actors.Values.Where(a => a.SNO == sno && !usedTargets.Contains(a.GlobalID) && !unreachable.Contains(a.GlobalID))).FirstOrDefault();
             if (target == null) return Missing(bot, sno, $"no {sno} in the loaded worlds");

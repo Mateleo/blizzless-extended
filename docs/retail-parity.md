@@ -81,6 +81,12 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 | Beat | Quest/step | Where | Retail | Ids | Source | Status |
 |---|---|---|---|---|---|---|
 | Diablo changes phases | 114901/1 → 6 → 12 | 109561 → 153670 → 196292 | Diablo finishes banishment before the party moves. Killing the Shadow returns the party to the Arch for the interruption before the final taunt. | Diablo 114917, Shadow 133562, 132632 → 220040 → 132638 → 132640 | Pbs-B7Jci9g 08:42:31, 08:44:55 and CASC | HeadlessPlay `diablophases` |
+| Iskatu's order | 112498/15 | 109143 | Diablo sends Iskatu, then the fight begins. | 217187 by 215103 | Pbs-B7Jci9g 07:47:31 | HeadlessPlay `act4rifts` |
+| Hell Rift revealed | 113910/42, 52 | Gardens of Hope, each step in its own | The Corrupt Growth dies and the rift opens in its place, which ends the search. | Growth 210268, area 109526, 217226 / 217228 | CASC and Pbs-B7Jci9g | HeadlessPlay `act4rifts` |
+| Hell Rift closed | 113910/44 → 62 → 50, 48 → 60 → 56 | Both rifts | Auriel appears when the Oculus dies and speaks; her portal opens after her. Diablo answers in the Gardens. Bastion's Keep (197101) is a way out too. | Oculus 208561, Auriel 114074, 219660 / 219663, then 217230 / 217232, portal 204901 | Pbs-B7Jci9g 08:01:25–08:02:05, 08:14:20–08:14:40 | HeadlessPlay `act4rifts` |
+| After Imperius | 114795/16 | Crystal Colonnade | Auriel, then Tyrael. Auriel and Itherael stay until 114901/3. | 196583, quest range 220922 | Pbs-B7Jci9g and CASC | HeadlessPlay `act4rifts` |
+| Izual | 114901/26 → 7 | Great Span | Izual greets Tyrael as the hero nears; Diablo speaks at his death. | 149890, 217239 | Pbs-B7Jci9g and CASC | HeadlessPlay `act4rifts` |
+| On to Act V | 114901/5 | Crystal Arch | The client asks to travel on when Auriel's farewell ends. | 199726 → act 400 | 2.8.0 client, table 0x663 | HeadlessPlay `act4rifts` |
 
 ### Boss powers
 
