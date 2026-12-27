@@ -31,6 +31,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
             [WorldSno.a2_belial_room_01] = new[] { ActorSno._leah, ActorSno._leahrefugeecamp, ActorSno._tyrael, ActorSno._adria_azmodan_bss },
             // Revealed at 93697/20.
             [WorldSno.a3dun_hub_keep] = new[] { ActorSno._demontrooper_a },
+            // Dragus' escort, revealed when the lift comes up in 93684/18.
+            [WorldSno.a3dun_rmpt_level02] = new[] { ActorSno._demontrooper_a },
             // The boss of the arena behind the seal (a3_battlefields_03), in the copy of it at the end of the battlefield.
             [WorldSno.a3_battlefields_02] = new[] { ActorSno._siegebreakerdemon },
             // The cast of the intro in front of the Cathedral. Town has its own Lorath, Tyrael and Myriam, by quest range.

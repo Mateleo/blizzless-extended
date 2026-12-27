@@ -20,7 +20,7 @@ internal static class ActThreeMechanicsChecks
         Daughter = ActorSno._succubus_daughterofpain, Siegebreaker = ActorSno._siegebreakerdemon;
 
     static readonly int[] VisionLines = { 202714, 202570, 202785, 149010, 215318, 203707, 204070, 204074, 134723 };
-    static readonly TimeSpan Soon = TimeSpan.FromSeconds(8);
+    internal static readonly TimeSpan Soon = TimeSpan.FromSeconds(8);
 
     public static bool Run(Options o)
     {
@@ -38,9 +38,9 @@ internal static class ActThreeMechanicsChecks
         return ok;
     }
 
-    static bool Shown(Actor a) => a.Visible && !a.Hidden && !a.Dead && a.World != null;
+    internal static bool Shown(Actor a) => a.Visible && !a.Hidden && !a.Dead && a.World != null;
 
-    static Session Start(Options o, int quest, int step, int act = 200)
+    internal static Session Start(Options o, int quest, int step, int act = 200)
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"am{Guid.NewGuid():N}"), act: act, quest: act == 3000 ? null : quest, step: act == 3000 ? null : step, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
@@ -48,7 +48,7 @@ internal static class ActThreeMechanicsChecks
         return s;
     }
 
-    static void Go(Session s, World world, Vector3D at)
+    internal static void Go(Session s, World world, Vector3D at)
     {
         var player = s.Bot0.Player;
         lock (s.Game.UpdateLock) player.ArriveAt(world, at);
@@ -57,18 +57,18 @@ internal static class ActThreeMechanicsChecks
         s.Bot0.MoveTo(new Vector3D(at.X + 1f, at.Y, at.Z));
     }
 
-    static void Advance(Session s, int quest, int step)
+    internal static void Advance(Session s, int quest, int step)
     {
         lock (s.Game.UpdateLock)
             if (!At(s, quest, step)) s.Game.QuestManager.AdvanceTo(quest, step);
     }
 
-    static bool At(Session s, int quest, int step) => s.Game.CurrentQuest == quest && s.Game.CurrentStep == step;
-    static string Now(Session s) => $"now {s.Game.CurrentQuest}/{s.Game.CurrentStep}";
+    internal static bool At(Session s, int quest, int step) => s.Game.CurrentQuest == quest && s.Game.CurrentStep == step;
+    internal static string Now(Session s) => $"now {s.Game.CurrentQuest}/{s.Game.CurrentStep}";
 
     static bool Hears(Session s, int line) => s.WaitUntil(() => s.Bot0.Player.Conversations.IsOpen(line) && LineOf(s, line) != null, Soon);
 
-    static void End(Session s, int line)
+    internal static void End(Session s, int line)
     {
         lock (s.Game.UpdateLock) s.Bot0.Player.Conversations.Stop(line);
     }
@@ -250,15 +250,16 @@ internal static class ActThreeMechanicsChecks
         Go(s, worlds[0], worlds[0].GetActorBySNO(ActorSno._adria).Position);
         var ok = Expect(s.WaitUntil(() => At(s, 101750, 10), Soon) && !Living().Any(a => a.World == worlds[0]), $"101750/10: none before the demonic seal ({Where()})");
         ok &= Expect(worlds[0].Actors.Values.OfType<BossPortal>().Any(p => Shown(p) && p.Destination.WorldSNO == (int)WorldSno.a3_battlefields_03), "101750/10: the way to the fight is open");
-        // The step puts him by Adria, in place of the marker behind the inner gate.
         var marked = worlds[1].GetActorBySNO(Siegebreaker).Position;
         Go(s, worlds[1], worlds[1].GetStartingPointById(172).Position);
-        ok &= Expect(s.WaitUntil(() => Living() is [var boss] && boss.World == worlds[1] && PowerMath.Distance2D(boss.Position, marked) > 30f, Soon), $"101750/10: exactly one Siegebreaker, in the arena ({Where()})");
+        // He breaks through the gate once a hero is near it.
+        s.Bot0.MoveTo(new Vector3D(marked.X + 115f, marked.Y, marked.Z));
+        ok &= Expect(s.WaitUntil(() => Living() is [var boss] && boss.World == worlds[1] && PowerMath.Distance2D(boss.Position, marked) > 30f, TimeSpan.FromSeconds(30)), $"101750/10: exactly one Siegebreaker, in the arena ({Where()})");
         foreach (var boss in Living().Where(a => a.World == worlds[1])) Kill(s, boss);
         return ok & Expect(s.WaitUntil(() => At(s, 101750, 17), Soon) && Living().Count == 0, $"101750/17: none is left alive ({Now(s)}; {Where()})");
     }
 
-    static void Kill(Session s, Actor actor)
+    internal static void Kill(Session s, Actor actor)
     {
         lock (s.Game.UpdateLock)
         {
@@ -315,11 +316,10 @@ internal static class ActThreeMechanicsChecks
 
     static bool SinHeart(Options o)
     {
-        using var s = Start(o, 101758, 41);
+        using var s = Start(o, 101758, 25);
         var tower = s.Game.GetWorld(WorldSno.a3dun_crater_st_level04);
         var heart = tower.GetActorBySNO(Heart, true) ?? tower.GetActorBySNO(Heart);
         Go(s, tower, heart.Position);
-        s.WaitUntil(() => At(s, 101758, 25), Soon);
         var player = s.Bot0.Player;
         var dome = tower.GetActorBySNO(Dome);
         var daughters = tower.GetActorsBySNO(Daughter).Where(Shown).ToList();

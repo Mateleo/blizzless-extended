@@ -1368,15 +1368,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			{
 				newTile = GetTile(tiles, 91612);
 			}
-			if (tiles.ContainsKey(72876) && incCounter)
-			{
-				if (!ContainsTileType(worldTiles, TileTypes.EventTile1))
-					newTile = GetTile(tiles, 72876);
-				if (counter == 1)
-					newTile = GetTile(tiles, 111118);
-				if (counter == 2)
-					newTile = GetTile(tiles, 71341);
-			}
+			// Stonefort: the lift ambush (a3dun_rmpt_EW_01) is missing from the world's tile list, then come the catapults.
+			if (tiles.TryGetValue(72876, out var firstCatapult) && incCounter)
+				newTile = counter switch
+				{
+					0 => firstCatapult.WithScene(71078),
+					1 => firstCatapult,
+					2 => GetTile(tiles, 111118),
+					3 => GetTile(tiles, 71341),
+					_ => newTile
+				};
 
 			if (tiles.ContainsKey(69230) && counter == 1 && incCounter)
 			{

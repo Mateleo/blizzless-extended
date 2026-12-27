@@ -249,6 +249,23 @@ internal static class Autopilot
                     }
                     if (boss == null)
                     {
+                        // A place the quest marks, where its next scene waits (Cydaea's lair, 101758/41).
+                        var marked = game.QuestProgress.ArrowSpots.ToArray().FirstOrDefault(x => x.World == leader.Player.World);
+                        if (marked.World != null && MovementHelpers.GetDistance(leader.Player.Position, marked.Position) > 20f)
+                        {
+                            lastAction = "walk to the marked place (no trigger)";
+                            if (GoTo(leader, marked.World, marked.Position, 12f) != null) Thread.Sleep(500);
+                            continue;
+                        }
+                        // A boss whose scene has not let go of it yet.
+                        if (game.HasActiveScene(leader.Player.World) && leader.Player.World.Actors.Values.Any(a =>
+                                a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Boss { Dead: false, Visible: true } &&
+                                a.Attributes[GameAttributes.Untargetable] && MovementHelpers.GetDistance(leader.Player.Position, a.Position) < 80f))
+                        {
+                            lastAction = "wait for the boss's scene (no trigger)";
+                            Thread.Sleep(500);
+                            continue;
+                        }
                         if (stepLoadWorlds.Contains(leader.Player.World.SNO) &&
                             LoadActionCounts().GetValueOrDefault(leader.Player.World.SNO) > 0)
                         {
@@ -330,7 +347,9 @@ internal static class Autopilot
             {
                 try
                 {
-                    return game.QuestProgress.QuestTriggers
+                    // An event of the story (the catapults of 93684/18) keeps its own objective.
+                    var events = game.CurrentSideQuest != -1 && game.QuestProgress.QuestTriggers.Values.All(t => t.QuestEvent?.IsConsumed == true);
+                    return (events ? game.SideQuestProgress : game.QuestProgress).QuestTriggers
                         .Where(t => t.Value.QuestEvent?.IsConsumed != true)
                         .Select(t => new Objective(t.Value.TriggerType, t.Key, t.Value.Counter, t.Value.Count, t.Value.World))
                         .ToList();
