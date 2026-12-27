@@ -703,7 +703,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
                     ListenProximity(ActorSno._x1_spawner_bogmelee_adriaritual_burrow, new LaunchConversation(345820));
                     ListenConversation(345820, new AdvanceWithNotify());
-                    AddFollower(westmarchWorld, ActorSno._x1_npc_lorathnahr);
+                    AddUniqueFollower(westmarchWorld, ActorSno._x1_npc_lorathnahr);
 					Game.AddOnLoadWorldAction(WorldSno.x1_bog_adriaritual, () =>
 					{
 						var world = Game.GetWorld(WorldSno.x1_bog_adriaritual);

@@ -844,7 +844,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						EnqueueTickAction(() =>
 						{
 							if (QuestProgress == progress && progress.Opening == opening && Players.ContainsKey(joinedPlayer.InGameClient))
-								joinedPlayer.Conversations.StartConversation(opening);
+								QuestManager.PlayOpening(joinedPlayer);
 						});
 					}
 					Empty = false;

@@ -583,7 +583,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 9,
 				OnAdvance = new Action(() => {
-					PlayQuestScene(57608);
 				})
 			});
 
@@ -593,6 +592,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 2,
 				OnAdvance = new Action(() => {
+					// The data's unassigned step waits for no talk: Leah, shown from this step on, speaks with the objective already up.
+					Opening = 57608;
 					ListenTeleport(58494, new Advance());
 				})
 			});
