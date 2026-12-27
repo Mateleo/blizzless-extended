@@ -65,6 +65,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - The spirit from your past meets you again beside the Soul Grinder, and has more to tell you both times. Female Crusaders now meet theirs: until now they only heard a voice.
 - Myriam talks to you all the way through the cemetery, and no longer thanks you a second time for her rescue when you are back in Westmarch.
 - Malthael leaves Urzael's arena after his words, and Adria's human self no longer stands beside the demon she has become.
+- **Raising the catapults in Stonefort is a fight again.** Each of the three has its event: free Burroughs' recruits, protect Lavail's soldiers from the siege beasts, or turn Clyfton's winch, and the catapult goes up once you have won. On the way, Captain Haile holds the lift against an ambush led by Dragus. All four pay their event rewards.
+- Tyrael fights beside you from Rakkis Crossing until Siegebreaker is dead.
+- Tyrael breaks the demonic gate open, and Siegebreaker charges out of it.
+- **You meet Cydaea in the first tower.** She introduces herself, fights you, and leaves you to her Daughters at half health. She also taunts you through your second fight.
+- Azmodan speaks to you before the last fight of Act III. When he has fallen, click his soul to watch Adria and Leah bind it into the Black Soulstone.
 
 # Patch 2.5.0
 

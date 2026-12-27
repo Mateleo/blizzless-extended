@@ -1,6 +1,7 @@
 ﻿using DiIiS_NA.Core.Logging;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -23,6 +24,38 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		public override void SetQuests()
 		{
+			// ActIII.Stonefort.cs plays these four.
+			#region Waiting for Reinforcements (lift ambush)
+			Game.QuestManager.SideQuests.Add(106221, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+
+			Game.QuestManager.SideQuests[106221].Steps.Add(-1, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 1,
+				OnAdvance = new Action(() => {
+				})
+			});
+
+			Game.QuestManager.SideQuests[106221].Steps.Add(1, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 3,
+				OnAdvance = new Action(() => {
+				})
+			});
+
+			Game.QuestManager.SideQuests[106221].Steps.Add(3, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = -1,
+				OnAdvance = new Action(() => {
+				})
+			});
+			#endregion
+
 			#region Raising Recruits (followers)
 			Game.QuestManager.SideQuests.Add(154195, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
 
@@ -41,7 +74,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 4,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._terrordemon_a_unique_1000monster, 1, new SideAdvance());
+					ListenKill(ActorSno._barricade_breakable_snow_a, 1, new SideAdvance());
 				})
 			});
 
@@ -51,11 +84,73 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 3,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._terrordemon_a_unique_1000monster, 1, new SideAdvance());
 				})
 			});
 
 			Game.QuestManager.SideQuests[154195].Steps.Add(3, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = -1,
+				OnAdvance = new Action(() => {
+				})
+			});
+			#endregion
+
+			#region Protect and Serve
+			Game.QuestManager.SideQuests.Add(154436, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+
+			Game.QuestManager.SideQuests[154436].Steps.Add(-1, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 6,
+				OnAdvance = new Action(() => {
+				})
+			});
+
+			Game.QuestManager.SideQuests[154436].Steps.Add(6, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 2,
+				OnAdvance = new Action(() => {
+				})
+			});
+
+			Game.QuestManager.SideQuests[154436].Steps.Add(2, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = -1,
+				OnAdvance = new Action(() => {
+				})
+			});
+			#endregion
+
+			#region Manual Override
+			Game.QuestManager.SideQuests.Add(168859, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });
+
+			Game.QuestManager.SideQuests[168859].Steps.Add(-1, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 1,
+				OnAdvance = new Action(() => {
+				})
+			});
+
+			Game.QuestManager.SideQuests[168859].Steps.Add(1, new QuestStep
+			{
+				Completed = false,
+				Saveable = false,
+				NextStep = 3,
+				OnAdvance = new Action(() => {
+					ListenInteract(ActorSno._a3dun_rmpt_ropeswitch_a_multiuse, CatapultWinch.TurnsToRaise, new RunScript(() => { }));
+				})
+			});
+
+			Game.QuestManager.SideQuests[168859].Steps.Add(3, new QuestStep
 			{
 				Completed = false,
 				Saveable = false,

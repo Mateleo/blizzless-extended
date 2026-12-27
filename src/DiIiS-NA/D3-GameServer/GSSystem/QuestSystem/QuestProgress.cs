@@ -151,10 +151,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			}
 		}
 
-		protected void ListenConversation(int convId, QuestEvent qevent)
+		protected void ListenConversation(int convId, QuestEvent qevent, WorldSno? world = null)
 		{
 			QuestTriggers.TryAdd(convId,
-				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.HadConversation, Count = 1, Counter = 0, QuestEvent = qevent });
+				new QuestTrigger { TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.HadConversation, Count = 1, Counter = 0, QuestEvent = qevent, World = world });
 		}
 
 		protected void GlobalListenConversation(int convId, QuestEvent qevent)
@@ -198,6 +198,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		{
 			ArrowSpots.Add((world, spot));
 			Game.QuestManager.AutoSetQuestMarker();
+		}
+
+		public void DisableArrow(World world, Vector3D spot)
+		{
+			if (ArrowSpots.Remove((world, spot))) Game.QuestManager.AutoSetQuestMarker();
 		}
 
 		public void DisableArrow(World world, Actor target)

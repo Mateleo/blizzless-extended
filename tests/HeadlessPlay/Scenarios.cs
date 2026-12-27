@@ -95,6 +95,7 @@ public static class Scenarios
         ["northgate"] = NorthGateChecks.Run,
         ["killscope"] = KillScopeChecks.Run,
         ["act3mechanics"] = ActThreeMechanicsChecks.Run,
+        ["act3story"] = ActThreeStoryChecks.Run,
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,
         ["challengerift"] = ChallengeRiftChecks.Run,

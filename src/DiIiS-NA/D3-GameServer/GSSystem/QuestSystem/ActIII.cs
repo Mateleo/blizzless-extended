@@ -15,7 +15,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 {
-	public class ActIII : QuestRegistry
+	public partial class ActIII : QuestRegistry
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
@@ -110,19 +110,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 20,
 				Objectives = new List<Objective> { new Objective { Limit = 3, Counter = 0 } },
 				OnAdvance = new Action(() => {
-					Game.AddOnLoadWorldAction(WorldSno.a3dun_rmpt_level02, () =>
-					{
-						var world = Game.GetWorld(WorldSno.a3dun_rmpt_level02);
-						if (Game.CurrentQuest == 93684 && Game.CurrentStep == 18)
-						{
-						}
-						world.GetActorBySNO(ActorSno._bastionskeepguard_melee_a_02_event_injured_catapult_follower).NotifyConversation(2);
-						world.GetActorBySNO(ActorSno._a3_rampart_guard_captain_alt).NotifyConversation(2);
-						world.GetActorBySNO(ActorSno._act3_melee_soldier_manual_captain).NotifyConversation(2);
-					});
-					ListenInteract(ActorSno._bastionskeepguard_melee_a_02_event_injured_catapult_follower, 1, new FirstCatapult());
-					ListenInteract(ActorSno._a3_rampart_guard_captain_alt, 1, new SecondCatapult());
-					ListenInteract(ActorSno._act3_melee_soldier_manual_captain, 1, new LastCatapult());
+					RaiseTheCatapults();
 				})
 			});
 
@@ -469,6 +457,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 10,
 				OnAdvance = new Action(() => {
 					if (Game.Empty) UnlockTeleport(5);
+					TyraelFollows();
 					ListenProximity(ActorSno._a3dun_crater_st_demon_chainpylon_fire_azmodan, new Advance());
 					ListenTeleport(112580, new Advance());
 				})
@@ -480,12 +469,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 17,
 				OnAdvance = new Action(() => {
-					Game.AddOnLoadWorldAction(WorldSno.a3_battlefields_03, () =>
-					{
-						var world = Game.GetWorld(WorldSno.a3_battlefields_03);
-						try { world.GetActorBySNO(ActorSno._siegebreakerdemon).Destroy(); } catch { }
-						SpawnAt(world, ActorSno._siegebreakerdemon, ActorSno._adria);
-					});
+					TyraelFollows();
+					SiegebreakerWaits();
 					ListenKill(ActorSno._siegebreakerdemon, 1, new Advance(), WorldSno.a3_battlefields_03);
 				})
 			});
@@ -497,6 +482,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 3,
 				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
+					TyraelStaysBehind();
 					OfferQuestTalk(ActorSno._adria, new Advance(), 196366);
 					if (Game.Empty) UnlockTeleport(6);
 				})
@@ -550,7 +536,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 25,
 				OnAdvance = new Action(() => {
 					if (Game.Empty) UnlockTeleport(7);
-					ListenTeleport(85202, new Advance());
+					ListenTeleport(85202, new RunScript(() => { }), WorldSno.a3dun_crater_st_level04);
+					MeetCydaea();
 				})
 			});
 
@@ -583,6 +570,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 29,
 				OnAdvance = new Action(() => {
+					if (!Game.Empty) StartConversation(Game.GetWorld(WorldSno.a3dun_crater_st_level04), 195530);
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04, () =>
 					{
 						Open(Game.GetWorld(WorldSno.a3dun_crater_st_level04), ActorSno._a3dun_battlefield_demon_chainpylon_locked);
@@ -608,16 +596,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 27,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._mistressofpain, 1, new Advance(), WorldSno.a3dun_crater_st_level04b);
+					CydaeaTaunts();
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04b, () =>
 					{
-						try
-						{
-							var world = Game.GetWorld(WorldSno.a3dun_crater_st_level04b);
-							(world.FindActorAt(ActorSno._a3dun_crater_st_demon_chainpylon_fire_mistressofpain, new Vector3D { X = 457.04f, Y = 359.03f, Z = 0.39f }, 20f) as Door).Open();
-							(world.FindActorAt(ActorSno._a3dun_crater_st_demon_chainpylon_fire_mistressofpain, new Vector3D { X = 356.04f, Y = 267.03f, Z = 0.28f }, 20f) as Door).Open();
-							SetActorOperable(world, ActorSno._a3dun_crater_st_giantdemonheart_mob, false);
-						}
-						catch { }
+						if (!AtStep(101758, 23)) return;
+						var tower = Game.GetWorld(WorldSno.a3dun_crater_st_level04b);
+						SetActorOperable(tower, ActorSno._a3dun_crater_st_giantdemonheart_mob, false);
+						foreach (var door in tower.GetAllDoors(ActorSno._a3dun_crater_st_demon_chainpylon_fire_mistressofpain).Where(d => d.Visible && !d.isOpened)) door.Open();
 					});
 				})
 			});
@@ -648,13 +633,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 32,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._azmodan, 1, new Advance(), WorldSno.a3dun_azmodan_arena);
-					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
-					{
-						var world = Game.GetWorld(WorldSno.a3dun_azmodan_arena);
-						Open(world, ActorSno._a3dun_crater_st_demon_chainpylon_fire_azmodan);
-						try { world.GetActorBySNO(ActorSno._azmodan).Destroy(); } catch { };
-						world.SpawnMonster(ActorSno._azmodan, new Vector3D { X = 395.553f, Y = 394.966f, Z = 0.1f });
-					});
+					AzmodanWaits();
 				})
 			});
 
@@ -665,11 +644,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 5,
 				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
-					ListenProximity(ActorSno._azmodan_bss_soulremnants, new Advance());
-					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
-					{
-						Game.GetWorld(WorldSno.a3dun_azmodan_arena).SpawnMonster(ActorSno._azmodan_bss_soulremnants, new Vector3D { X = 395.553f, Y = 394.966f, Z = 0.1f });
-					});
+					AzmodansSoul();
 				})
 			});
 
@@ -680,10 +655,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 39,
 				OnAdvance = new Action(() => {
 					ListenTeleport(BastionsKeep, new Advance());
-					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
-					{
-						Game.GetWorld(WorldSno.a3dun_azmodan_arena).GetActorBySNO(ActorSno._azmodan_bss_soulremnants).Destroy();
-					});
 				})
 			});
 
