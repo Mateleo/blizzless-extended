@@ -29,7 +29,7 @@ internal static class Autopilot
 {
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
 
-    sealed record Objective(ObjectiveType Type, int Key, int Counter, int Count)
+    sealed record Objective(ObjectiveType Type, int Key, int Counter, int Count, WorldSno? World)
     {
         public string Describe() => $"{Type switch
         {
@@ -332,7 +332,7 @@ internal static class Autopilot
                 {
                     return game.QuestProgress.QuestTriggers
                         .Where(t => t.Value.QuestEvent?.IsConsumed != true)
-                        .Select(t => new Objective(t.Value.TriggerType, t.Key, t.Value.Counter, t.Value.Count))
+                        .Select(t => new Objective(t.Value.TriggerType, t.Key, t.Value.Counter, t.Value.Count, t.Value.World))
                         .ToList();
                 }
                 catch (InvalidOperationException) { Thread.Sleep(20); }
@@ -342,7 +342,7 @@ internal static class Autopilot
 
         string Pursue(Bot bot, Objective x) => x.Type switch
         {
-            ObjectiveType.KillMonster or ObjectiveType.MonsterFromGroup => Kill(bot, (ActorSno)x.Key),
+            ObjectiveType.KillMonster or ObjectiveType.MonsterFromGroup => Kill(bot, (ActorSno)x.Key, x.World),
             ObjectiveType.InteractWithActor => Interact(bot, (ActorSno)x.Key),
             ObjectiveType.EnterTrigger => Approach(bot, (ActorSno)x.Key),
             ObjectiveType.HadConversation => Talk(bot, x.Key),
@@ -352,9 +352,11 @@ internal static class Autopilot
 
         static bool Killable(Actor a) => a is Monster or DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.DesctructibleLootContainer;
 
-        string Kill(Bot bot, ActorSno sno)
+        string Kill(Bot bot, ActorSno sno, WorldSno? world)
         {
-            var targets = FindActors(bot, a => a.SNO == sno && Killable(a) && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
+            if (world is { } destination && bot.Player.World.SNO != destination)
+                return Travel(bot, destination);
+            var targets = FindActors(bot, a => (world == null || a.World.SNO == world) && a.SNO == sno && Killable(a) && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
             var target = targets.FirstOrDefault(a => a.Attributes[GameAttributes.Quest_Monster]) ?? targets.FirstOrDefault();
             var stuck = bot.Player.World.Actors.Values.FirstOrDefault(a => a.SNO == sno && Killable(a) && !a.Dead &&
                 a.Visible && !a.Hidden && !a.Attributes[GameAttributes.God] && unreachable.Contains(a.GlobalID) &&
@@ -506,7 +508,7 @@ internal static class Autopilot
                 foreach (var corruption in new[] { ActorSno._a4dun_garden_corruption_hellrift_monster, ActorSno._a4dun_garden_corruption_monster })
                     if (bot.Player.World.Actors.Values.Any(a => a.SNO == corruption && Killable(a) && !a.Dead && !unreachable.Contains(a.GlobalID)))
                     {
-                        var hunt = Kill(bot, corruption);
+                        var hunt = Kill(bot, corruption, bot.Player.World.SNO);
                         return hunt == null ? null : $"opening the rift: {hunt}";
                     }
             var target = FindActors(bot, a => a.SNO == sno && !usedTargets.Contains(a.GlobalID)).FirstOrDefault() ??
@@ -939,7 +941,7 @@ internal static class Autopilot
         void FailExit(uint id) { if ((exitFailures[id] = exitFailures.GetValueOrDefault(id) + 1) >= 2) failedExits.Add(id); }
         readonly HashSet<uint> unreachable = new();
 
-        bool IsHere(Objective x, World world) => x.Type switch
+        bool IsHere(Objective x, World world) => (x.World == null || x.World == world.SNO) && x.Type switch
         {
             ObjectiveType.KillMonster or ObjectiveType.MonsterFromGroup or ObjectiveType.InteractWithActor or
                 ObjectiveType.EnterTrigger => world.Actors.Values.Any(a => (int)a.SNO == x.Key && !a.Dead && !unreachable.Contains(a.GlobalID)),

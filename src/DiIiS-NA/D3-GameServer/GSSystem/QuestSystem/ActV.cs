@@ -68,7 +68,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 2,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_ghost_dark_introoverlook, 1, new LaunchConversation(320130));
+					ListenKill(ActorSno._x1_ghost_dark_introoverlook, 1, new LaunchConversation(320130), WorldSno.x1_westmarch_overlook_d);
 					ListenConversation(320130, new Advance());
 				})
 			});
@@ -139,7 +139,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							try { world.FindActorAt(ActorSno._x1_westm_door_cloister_locked, new Vector3D { X = 555.9f, Y = 403.47f, Z = 10.2f }, 5.0f).Destroy(); } catch { }
 						}
 					});
-					ListenKill(ActorSno._x1_skeleton_westmarch_a, 10, new Advance());
+					ListenKill(ActorSno._x1_skeleton_westmarch_a, 10, new Advance(), WorldSno.x1_westm_intro);
 					var Tyrael = world.ShowOnlyNumNPC(ActorSno._x1_tyrael_hurt, 0) as InteractiveNPC;
 					foreach (var general in world.GetActorsBySNO(
 						ActorSno._x1_westmhub_general,
@@ -202,7 +202,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 11,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_deathmaiden_unique_b, 1, new AfterKillBoss());
+					ListenKill(ActorSno._x1_deathmaiden_unique_b, 1, new AfterKillBoss(), WorldSno.x1_westmarch_cath_int);
 					Game.AddOnLoadWorldAction(WorldSno.x1_westmarch_cath_int, () => ActivateQuestMonsters(Game.GetWorld(WorldSno.x1_westmarch_cath_int), ActorSno._x1_deathmaiden_unique_b));
 				})
 			});
@@ -305,7 +305,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						Myst.HideFromPlayers();
 					}
-					ListenKill(ActorSno._x1_deathorb_bodypile, 4, new Advance());
+					ListenKill(ActorSno._x1_deathorb_bodypile, 4, new Advance(), WorldSno.x1_westm_deathorb_gideonscourt);
 					Game.AddOnLoadWorldAction(WorldSno.x1_westm_deathorb_gideonscourt, () =>
 					{
 
@@ -329,7 +329,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						SetActorOperable(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._x1_deathmaiden_unique_deathorb_b, true);
 					});
-					ListenKill(ActorSno._x1_deathmaiden_unique_deathorb_b, 1, new Advance());
+					ListenKill(ActorSno._x1_deathmaiden_unique_deathorb_b, 1, new Advance(), WorldSno.x1_westm_deathorb_gideonscourt);
 				})
 			});
 
@@ -343,7 +343,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						SetActorOperable(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._x1_death_orb_monster, true);
 					});
-					ListenKill(ActorSno._x1_death_orb_monster, 1, new Advance());
+					ListenKill(ActorSno._x1_death_orb_monster, 1, new Advance(), WorldSno.x1_westm_deathorb_gideonscourt);
 				})
 			});
 
@@ -467,7 +467,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							SetActorOperable(world, ActorSno._x1_death_orb_master_monster, false);
 						}
 					});
-					ListenKill(ActorSno._x1_deathorb_bodypile, 6, new Advance());
+					ListenKill(ActorSno._x1_deathorb_bodypile, 6, new Advance(), WorldSno.x1_westm_deathorb_kerwinsrow);
 					if (!Game.Empty)
 					{
 						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
@@ -485,7 +485,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						SetActorOperable(Game.GetWorld(WorldSno.x1_westm_deathorb_kerwinsrow), ActorSno._x1_deathmaiden_unique_deathorb_c, true);
 					});
-					ListenKill(ActorSno._x1_deathmaiden_unique_deathorb_c, 1, new Advance());
+					ListenKill(ActorSno._x1_deathmaiden_unique_deathorb_c, 1, new Advance(), WorldSno.x1_westm_deathorb_kerwinsrow);
 					if (!Game.Empty)
 					{
 						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
@@ -503,7 +503,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						SetActorOperable(Game.GetWorld(WorldSno.x1_westm_deathorb_kerwinsrow), ActorSno._x1_death_orb_master_monster, true);
 					});
-					ListenKill(ActorSno._x1_death_orb_master_monster, 1, new Advance());
+					ListenKill(ActorSno._x1_death_orb_master_monster, 1, new Advance(), WorldSno.x1_westm_deathorb_kerwinsrow);
 					if (!Game.Empty)
 					{
 						AddUniqueFollower(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._pt_mystic_novendor_nonglobalfollower);
@@ -598,7 +598,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 14,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_urzael_boss, 1, new Advance());
+					ListenKill(ActorSno._x1_urzael_boss, 1, new Advance(), WorldSno.x1_urzael_arena);
 				})
 			});
 
@@ -703,7 +703,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						);
 						script.Execute(Game.GetWorld(WorldSno.x1_bog_adriaritual));
 					});
-					ListenKill(ActorSno._x1_bogfamily_brute_bogmonsterevent_unique, 1, new Advance());
+					ListenKill(ActorSno._x1_bogfamily_brute_bogmonsterevent_unique, 1, new Advance(), WorldSno.x1_bog_adriaritual);
 					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
 				})
 			});
@@ -778,7 +778,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 78,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_adria_boss, 1, new Advance());
+					ListenKill(ActorSno._x1_adria_boss, 1, new Advance(), WorldSno.x1_adria_boss_arena_02);
 				})
 			});
 
@@ -865,7 +865,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 19,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_deathmaiden_unique_heaven, 1, new Advance());
+					ListenKill(ActorSno._x1_deathmaiden_unique_heaven, 1, new Advance(), WorldSno.x1_heaven_pandemonium_portal);
 				})
 			});
 
@@ -1008,7 +1008,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 33,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_bigred_chronodemon_burned_ramguard, 1, new Advance());
+					ListenKill(ActorSno._x1_bigred_chronodemon_burned_ramguard, 1, new Advance(), WorldSno.x1_pand_ext_batteringram_entrance_a);
 				})
 			});
 
@@ -1090,7 +1090,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 27,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_westmarchranged_b, 2, new Advance());
+					ListenKill(ActorSno._x1_westmarchranged_b, 2, new Advance(), WorldSno.x1_pand_batteringram);
 					Game.AddOnLoadWorldAction(WorldSno.x1_pand_batteringram, () =>
 					{
 						var ram = Game.GetWorld(WorldSno.x1_pand_batteringram);
@@ -1109,7 +1109,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 29,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_westmarchbrute_batteringramboss, 1, new Advance());
+					ListenKill(ActorSno._x1_westmarchbrute_batteringramboss, 1, new Advance(), WorldSno.x1_pand_batteringram);
 					Game.AddOnLoadWorldAction(WorldSno.x1_pand_batteringram, () =>
 					{
 						if (Game.CurrentQuest == 269552)
@@ -1133,9 +1133,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							script.Execute(Game.GetWorld(WorldSno.x1_pand_batteringram));
 						}
 					});
-					ListenKill(ActorSno._x1_leaperangel_a_fortressunique, 1, new SecondWaveRam());
-					ListenKill(ActorSno._x1_sniperangel_a_fortressunique, 1, new ThirdWaveRam());
-					ListenKill(ActorSno._x1_westmarchbrute_c_fortressunique, 1, new BatteringRamImpact());
+					ListenKill(ActorSno._x1_leaperangel_a_fortressunique, 1, new SecondWaveRam(), WorldSno.x1_pand_batteringram);
+					ListenKill(ActorSno._x1_sniperangel_a_fortressunique, 1, new ThirdWaveRam(), WorldSno.x1_pand_batteringram);
+					ListenKill(ActorSno._x1_westmarchbrute_c_fortressunique, 1, new BatteringRamImpact(), WorldSno.x1_pand_batteringram);
 				})
 			});
 
@@ -1258,7 +1258,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 61,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_deathmaiden_pand_a_fortressunique, 1, new Advance());
+					ListenKill(ActorSno._x1_deathmaiden_pand_a_fortressunique, 1, new Advance(), WorldSno.x1_fortress_level_02);
 					Game.AddOnLoadWorldAction(WorldSno.x1_fortress_level_02, () =>
 					{
 						SetActorOperable(Game.GetWorld(WorldSno.x1_fortress_level_02), ActorSno._x1_fortress_soul_grinder_a, false);
@@ -1272,7 +1272,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 3,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_fortress_soul_grinder_a, 1, new Advance());
+					ListenKill(ActorSno._x1_fortress_soul_grinder_a, 1, new Advance(), WorldSno.x1_fortress_level_02);
 					Game.AddOnLoadWorldAction(WorldSno.x1_fortress_level_02, () =>
 					{
 						SetActorOperable(Game.GetWorld(WorldSno.x1_fortress_level_02), ActorSno._x1_fortress_soul_grinder_a, true);
@@ -1296,7 +1296,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 21,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_malthael_boss, 1, new Advance());
+					ListenKill(ActorSno._x1_malthael_boss, 1, new Advance(), WorldSno.x1_malthael_boss_arena);
 				})
 			});
 

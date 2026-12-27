@@ -49,6 +49,17 @@ The playthrough detectors ([HeadlessPlay README](../tests/HeadlessPlay/README.md
 symptoms of these gaps in any run, headless or real client: `needed-npc` and `npc-not-interactable` (M3, M4, M6),
 `step-without-condition` (M4, M5). They do not replace a pinned beat.
 
+## Campaign kill objectives
+
+Campaign kill listeners in Acts I–V match the monster’s world. The same actor can serve different fights, including the inn and cellar zombies and the two Sin Hearts. Siegebreaker counts in the scripted arena (`a3_battlefields_03`). The earlier battlefield marker still creates a duplicate and needs a separate visibility fix.
+
+The 2.8.0 main quest `KillMonster` objectives overlap the random unique tables in two actors. Campaign generation excludes Mira (85900, area 19954) and the Soul Grinder guardian (360241, areas 360494, 360797 and 331389). Adventure Mode keeps the full tables.
+
+| Quest/step | Expected behavior | Proof |
+|---|---|---|
+| 72221/51 → 45 | Only Mira in the blacksmith’s cellar counts. Haedrig stops following even if the hero has returned to town. | Retail walkthrough 0:28:45, `killscope`, solo Act I |
+| 57335/54 | Only the three mummies in `a2dun_aqd_oasis_level00` count. | Step spawn script, `killscope`, solo Act II |
+
 ## Pinned beats
 
 The expected retail behavior, one row per beat. HeadlessPlay checks for parity issues should assert these rows,
@@ -62,7 +73,7 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 | The Stranger | 72801/11 → 136656/-1 | Chamber of Suffering exit | Click, scream, revelation, warning | 119680 → 97231 → 120220 → 120253 | Walkthrough 3:01:52–3:02:30 | `questdialogue` |
 | Awakening | 78266/26 | Hidden Camp | Adria calls for the spell, then Kulle argues with Tyrael | 82727 → 185928 | Walkthrough 4:43:26 | `questdialogue` |
 | The sliver | 285098/-1 | Westmarch | The sliver changes and Myriam names Urzael before the new objective | 285100 → 344228, which links to 285106 | Walkthrough 9:41:29 and CASC | `questopenings` |
-| Imperius | 273790/41 | Pandemonium | Speaks on approach with no quest icon | 361245 | Walkthrough 10:36:21 | `questdialogue` |
+| Imperius | 273790/41 | Pandemonium | Speaks on approach with no quest icon or map marker | 361245 | Walkthrough 10:36:21 | `questdialogue` |
 
 ### Act IV · Prime Evil
 

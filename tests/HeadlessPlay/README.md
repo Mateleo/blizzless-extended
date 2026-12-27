@@ -82,6 +82,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `pilotreach` | 1 | `/debug/pilot?reach=1` on every rift tileset: monsters ordered by walking distance over the navmesh (`pd`), none shorter than the straight line, a route to the nearest and a bot walking to it; a monster placed off the navmesh is reported unreachable (`pd: null`, listed last). Every tile of the layout with walkable ground is reached by a walk from the start (#189: hexmaze edges grew cut-off branches). `PILOTREACH_MAPS=hexmaze` limits the tilesets, `PILOTREACH_DIAG=1` lists the unreachable monsters |
 | `afk` | 1-2 | The AFK kick with `AfkTimeoutSeconds = 4`: an idle player is removed; outside a rift an idle party member is removed while the other plays; with an open Nephalem Rift the idle member stays while the other plays, and both go once nobody does; `AfkTimeoutSeconds = 0` turns the kick off |
 | `lastmode` | 1 | A hero entering an Adventure game gets last played mode 1 in its ToonSettings, a campaign game 0, in memory and in the database: the client resumes a hero in that mode, and a new hero with none came back in Campaign Act V after a restart; an adventure game keeps the hero's campaign quest, and a hero saved at the open-world quest is offered The Fallen Star |
+| `killscope` | 1 | Wrong-world Mira and mummy kills, Haedrig dismissal outside the cellar, and campaign versus Adventure Mode unique pools |
 | `northgate` | 1 | Down the north-gate ladder into the Weeping Hollow and back up the far ladder, whose adventure-hub destination is redirected in the campaign (#14) |
 | `monsterz` | 1 | Run by `full`: in every waypoint world of the act, no two monsters stand at the same spot at different heights, and monsters off the navmesh height are listed (#38) |
 | `sidedungeons` | 1 | Side dungeons without layout data are built from their tileset or their own scene: the Act V bog caves, the Portal Roulette worlds and the Act II cellars generate, the hero stands in them, and the way out of a bog cave lands beside the portal taken in (#99) |
@@ -239,7 +240,7 @@ with the rule, quest and step, actor SNO, world and position. A finding does not
 | `needed-npc` | The speaker of an awaited conversation is hidden, unrevealed, not offering it or not interactable for 5 s |
 | `npc-not-interactable` | An NPC whose `QuestRange` is active and that has menu conversations cannot be talked to for 8 s |
 | `never-revealed` | A visible actor within 40 units of the hero was never revealed to the client |
-| `no-marker` | An open objective's target in the hero's world has no minimap marker for 4 s |
+| `no-marker` | An open objective's target in the hero's world has no minimap marker for 4 s. A talk without a quest icon in the game data that starts on approach is not a target |
 | `waypoint-inactive` | A waypoint the hero can travel to was not sent to the client as active |
 | `npc-jump` | An NPC or follower moves more than 20 units at once while the hero walks |
 | `npc-inside-hero` | A follower stands inside a standing hero, having walked there |

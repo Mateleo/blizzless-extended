@@ -2,6 +2,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace HeadlessPlay;
@@ -64,6 +65,8 @@ internal static class HiddenMarkerChecks
         var ok = Scenarios.Expect(s.WaitUntil(() => imperius.IsRevealedToPlayer(s.Bot0.Player), TimeSpan.FromSeconds(5)) &&
             !QuestMarkerChecks.Marked(s.Bot0, imperius) && imperius.Attributes[DiIiS_NA.GameServer.MessageSystem.GameAttributes.Conversation_Icon, 0] == 0 &&
             s.Bot0.Player.Conversations.Plays(361245) == 0, "273790/41: Imperius has no quest icon or map marker");
+        ok &= Scenarios.Expect(!s.WaitUntil(() => PlaythroughWatch.Findings(s.Game).Any(f => f.Rule == "no-marker"), TimeSpan.FromSeconds(6)),
+            "273790/41: the detectors expect no marker on him either");
         Go(s, world, imperius.Position);
         return ok & Scenarios.Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(361245) == 1,
             TimeSpan.FromSeconds(5)), "273790/41: Imperius speaks on approach");
