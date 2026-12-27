@@ -69,8 +69,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     world.LockNpcs(GateFight, ActorSno._captainrumfoord);
                     var waves = new SurviveTheWaves();
                     script = waves;
-                    ListenKill(ActorSno._zombieskinny_a, 6, new SecondWave());
-                    ListenKill(ActorSno._zombiecrawler_a, 7, new Advance());
+                    ListenKill(ActorSno._zombieskinny_a, 6, new SecondWave(), WorldSno.trout_town);
+                    ListenKill(ActorSno._zombiecrawler_a, 7, new Advance(), WorldSno.trout_town);
                     Game.AddOnLoadWorldAction(WorldSno.trout_town, () =>
                     {
                         if (Game.CurrentQuest == 87700 && Game.CurrentStep == 66)
@@ -113,7 +113,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     {
                         StartConversation(Game.GetWorld(WorldSno.trout_tristram_inn), 151156);
                         Game.QuestManager.Advance();
-                    }));
+                    }), WorldSno.trout_tristram_inn);
                     Game.AddOnLoadWorldAction(WorldSno.trout_tristram_inn, () =>
                     {
                         if (Game.CurrentQuest != 87700 || Game.CurrentStep != 75) return;
@@ -172,7 +172,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     }
 
                     ActivateQuestMonsters(world, ActorSno._zombiefemale_a_tristramquest_unique);
-                    ListenKill(ActorSno._zombiefemale_a_tristramquest_unique, 1, new Advance());
+                    ListenKill(ActorSno._zombiefemale_a_tristramquest_unique, 1, new Advance(), WorldSno.trout_town);
                 }
             });
 
@@ -184,7 +184,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     StartConversation(Game.GetWorld(WorldSno.trout_town), 156223);
-                    ListenKill(ActorSno._zombiefemale_unique_wretchedqueen, 1, new Advance(), marked: true);
+                    ListenKill(ActorSno._zombiefemale_unique_wretchedqueen, 1, new Advance(), WorldSno.trout_town, marked: true);
                     ListenKillBonus(ActorSno._zombiefemale_a_tristramquest_unique, 3, new SideTarget());
                 }
             });
@@ -523,7 +523,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     });
                     ListenInteract(ActorSno._trdun_blacksmith_cellardoor_breakable, 1, new CellarZombies());
                     ListenConversation(131339, new LaunchConversation(131774));
-                    ListenKill(ActorSno._zombieskinny_a_leahinn, 14, new Advance());
+                    ListenKill(ActorSno._zombieskinny_a_leahinn, 14, new Advance(), WorldSno.trout_oldtristram_cellar_f);
                 }
             });
 
@@ -537,7 +537,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     ListenProximity(ActorSno._blacksmithwife, new LaunchConversation(131345));
                     ListenConversation(131345, new LaunchConversation(193264));
                     ListenConversation(193264, new SpawnMiraImon());
-                    ListenKill(ActorSno._zombiefemale_a_blacksmitha, 1, new Advance());
+                    ListenKill(ActorSno._zombiefemale_a_blacksmitha, 1, new Advance(), WorldSno.trout_oldtristram_cellar_f);
                 }
             });
 
@@ -548,17 +548,15 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 35,
                 OnAdvance = () =>
                 {
+                    var escort = Follower(ActorSno._pt_blacksmith_nonvendor);
+                    var inCellar = escort?.World?.SNO == WorldSno.trout_oldtristram_cellar_f;
+                    DestroyFollower(ActorSno._pt_blacksmith_nonvendor);
                     var world = Game.GetWorld(WorldSno.trout_oldtristram_cellar_f);
-                    var Hedric = world.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor, true);
-                    if (Hedric != null)
-                    {
-                        Vector3D PositionToSpawn = Hedric.Position;
-                        DestroyFollower(ActorSno._pt_blacksmith_nonvendor);
-                        world.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor).Teleport(PositionToSpawn);
-                    }
-                    world.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor).Hidden = false;
-                    world.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor).SetVisible(true);
-                    foreach (var plr in world.Players.Values) world.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor).Reveal(plr);
+                    var haedrig = world.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor);
+                    if (inCellar) haedrig.Teleport(escort.Position);
+                    haedrig.Hidden = false;
+                    haedrig.SetVisible(true);
+                    foreach (var player in world.Players.Values) haedrig.Reveal(player);
                     ListenConversation(198312, new Advance());
                 }
             });
@@ -624,7 +622,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         var world = Game.GetWorld(WorldSno.trdun_crypt_skeletonkingcrown_02);
                         world.SpawnMonster(ActorSno._ghost_a_unique_chancellor, world.GetActorBySNO(ActorSno._ghost_a_unique_chancellor_spawner).Position);
                     });
-                    ListenKill(ActorSno._ghost_a_unique_chancellor, 1, new Advance());
+                    ListenKill(ActorSno._ghost_a_unique_chancellor, 1, new Advance(), WorldSno.trdun_crypt_skeletonkingcrown_02);
                 }
             });
 
@@ -753,7 +751,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         catch { }
                     });
                     if (Game.Empty) UnlockTeleport(3);
-                    ListenKill(ActorSno._triunecultist_a_templar, 7, new Advance());
+                    ListenKill(ActorSno._triunecultist_a_templar, 7, new Advance(), WorldSno.a1trdun_level05_templar);
                 }
             });
 
@@ -801,7 +799,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             });
                         }
                     });
-                    ListenKill(ActorSno._adventurer_d_templarintrounique, 1, new Advance());
+                    ListenKill(ActorSno._adventurer_d_templarintrounique, 1, new Advance(), WorldSno.a1trdun_level05_templar);
                 }
             });
 
@@ -903,7 +901,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
                     });
 
-                    ListenKill(ActorSno._skeletonking_shield_skeleton, 4, new Advance());
+                    ListenKill(ActorSno._skeletonking_shield_skeleton, 4, new Advance(), WorldSno.a1trdun_king_level08);
                 }
             });
 
@@ -946,7 +944,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         portal.First().SetUsable(false);
                     });
 
-                    ListenKill(ActorSno._skeletonking, 1, new Advance());
+                    ListenKill(ActorSno._skeletonking, 1, new Advance(), WorldSno.a1trdun_king_level08);
                 }
             });
 
@@ -1091,7 +1089,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 13,
                 OnAdvance = () =>
                 {
-                    ListenKill(ActorSno._triunecultist_e, 6, new LaunchConversation(131144));
+                    ListenKill(ActorSno._triunecultist_e, 6, new LaunchConversation(131144), WorldSno.fields_cave_swordofjustice_level01);
                     ListenConversation(131144, new LaunchConversation(194412));
                     ListenConversation(194412, new LaunchConversation(141778));
                     ListenConversation(141778, new Advance());
@@ -1201,7 +1199,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
                     world.SpawnMonster(ActorSno._graverobber_c_nigel, new Vector3D { X = 1471.473f, Y = 747.4875f, Z = 40.1f });
-                    ListenKill(ActorSno._graverobber_c_nigel, 1, new Advance());
+                    ListenKill(ActorSno._graverobber_c_nigel, 1, new Advance(), WorldSno.trout_town);
                 }
             });
 
@@ -1346,7 +1344,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
 
                     ListenProximity(ActorSno._a1dun_caves_ropebridge_b_destructable, new DrownedTemple1());
-                    ListenKill(ActorSno._skeleton_b, 14, new LaunchConversation(108256));
+                    ListenKill(ActorSno._skeleton_b, 14, new LaunchConversation(108256), WorldSno.trdun_cave_nephalem_03);
                     ListenConversation(108256, new DrownedTemple2());
 
                 }
@@ -1365,7 +1363,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     foreach (var act in world.GetActorsBySNO(ActorSno._nephalem_ghost_a_drownedtemple_martyr_skeleton)) act.Destroy();
                     world.SpawnMonster(ActorSno._nephalem_ghost_a_drownedtemple_martyr_skeleton, new Vector3D(292f, 275f, -76f));
 
-                    ListenKill(ActorSno._nephalem_ghost_a_drownedtemple_martyr_skeleton, 1, new Advance());
+                    ListenKill(ActorSno._nephalem_ghost_a_drownedtemple_martyr_skeleton, 1, new Advance(), WorldSno.trdun_cave_nephalem_03);
                 }
             });
 
@@ -1504,7 +1502,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             Count++;
                         }
 
-                    ListenKill(ActorSno._townattackcultistmelee, Count, new AttackTownKilled());
+                    ListenKill(ActorSno._townattackcultistmelee, Count, new AttackTownKilled(), WorldSno.trout_townattack);
                     ListenConversation(194933, new LaunchConversation(194942));
                     ListenConversation(194942, new Advance());
 
@@ -1525,7 +1523,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             Game.GetWorld(WorldSno.trout_townattack).SpawnMonster(ActorSno._townattack_summoner_unique, new Vector3D { X = 581.237f, Y = 584.346f, Z = 70.1f });
                             ActivateQuestMonsters(Game.GetWorld(WorldSno.trout_townattack), ActorSno._townattack_summoner_unique);
                         }
-                        ListenKill(ActorSno._townattack_summoner_unique, 1, new Advance());
+                        ListenKill(ActorSno._townattack_summoner_unique, 1, new Advance(), WorldSno.trout_townattack);
                     });
                 }
             });
@@ -1730,7 +1728,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     Game.AddOnLoadWorldAction(WorldSno.a1dun_spidercave_02, WakeSpiderQueen);
-                    ListenKill(ActorSno._spiderqueen, 1, new Advance());
+                    ListenKill(ActorSno._spiderqueen, 1, new Advance(), WorldSno.a1dun_spidercave_02);
                 }
             });
 
@@ -1858,7 +1856,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     if (!Game.Empty) StartConversation(Game.GetWorld(WorldSno.a1dun_leor_manor), 134968);
                     ListenConversation(134968, new LaunchConversation(134565));
-                    ListenKill(ActorSno._triunecultist_a, 7, new Advance());
+                    ListenKill(ActorSno._triunecultist_a, 7, new Advance(), WorldSno.a1dun_leor_manor);
                 }
             });
 
@@ -1980,7 +1978,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     {
                         Game.GetWorld(WorldSno.trdun_jail_level01).SpawnMonster(ActorSno._gravedigger_warden, new Vector3D { X = 360.236f, Y = 840.47f, Z = 0.1f });
                     });
-                    ListenKill(ActorSno._gravedigger_warden, 1, new Advance());
+                    ListenKill(ActorSno._gravedigger_warden, 1, new Advance(), WorldSno.trdun_jail_level01);
                 }
             });
 
@@ -2015,7 +2013,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                             world.SpawnMonster(ActorSno._butcher, new Vector3D { X = 93.022f, Y = 89.86f, Z = 0.1f });
 
                     });
-                    ListenKill(ActorSno._butcher, 1, new Advance());
+                    ListenKill(ActorSno._butcher, 1, new Advance(), WorldSno.trdun_butcherslair_02);
                 }
             });
 
@@ -2042,7 +2040,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 11,
                 OnAdvance = () =>
                 {
-                    ListenKill(ActorSno._triunevessel_event31, 6, new Advance());
+                    ListenKill(ActorSno._triunevessel_event31, 6, new Advance(), WorldSno.a1dun_labyrinth_01);
                 }
             });
 

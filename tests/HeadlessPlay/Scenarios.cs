@@ -90,6 +90,7 @@ public static class Scenarios
         ["gateguards"] = GateGuardChecks.Run,
         ["density"] = DensityChecks.Run,
         ["northgate"] = NorthGateChecks.Run,
+        ["killscope"] = KillScopeChecks.Run,
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,
         ["challengerift"] = ChallengeRiftChecks.Run,

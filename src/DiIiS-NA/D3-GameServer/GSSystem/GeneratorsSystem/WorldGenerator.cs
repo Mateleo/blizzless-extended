@@ -1730,9 +1730,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							LoadMonstersLayout(world, wid, scene);
 					}
 					#region unique spawn
-					if (SpawnGenerator.Spawns.ContainsKey(wid) && SpawnGenerator.Spawns[wid].Dangerous.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
+					var uniques = SpawnGenerator.UniquePool(wid, Game.CurrentActEnum == ActEnum.OpenWorld);
+					if (uniques.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
 					{
-						var randomUnique = new SNOHandle(SpawnGenerator.Spawns[wid].Dangerous.PickRandom());
+						var randomUnique = new SNOHandle(uniques.PickRandom());
 						var scene = levelAreas.First().Value.PickRandom();
 						int x = FastRandom.Instance.Next(scene.NavMesh.SquaresCountX);
 						int y = FastRandom.Instance.Next(scene.NavMesh.SquaresCountY);
@@ -1811,9 +1812,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							LoadMonstersLayout(world, la, scene);
 					}
 					#region unique spawn
-					if (SpawnGenerator.Spawns.ContainsKey(la) && SpawnGenerator.Spawns[la].Dangerous.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
+					var uniques = SpawnGenerator.UniquePool(la, Game.CurrentActEnum == ActEnum.OpenWorld);
+					if (uniques.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
 					{
-						var randomUnique = new SNOHandle(SpawnGenerator.Spawns[la].Dangerous.PickRandom());
+						var randomUnique = new SNOHandle(uniques.PickRandom());
 						var scene = levelAreas[la].PickRandom();
 						int x = FastRandom.Instance.Next(scene.NavMesh.SquaresCountX);
 						int y = FastRandom.Instance.Next(scene.NavMesh.SquaresCountY);
