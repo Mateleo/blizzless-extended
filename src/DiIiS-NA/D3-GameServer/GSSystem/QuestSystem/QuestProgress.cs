@@ -352,6 +352,15 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				player.DestroyFollower(sno, fades: true);
 		}
 
+		protected static void RevealStartsHidden(World world, ActorSno sno)
+		{
+			foreach (var actor in world.GetActorsBySNO(sno).Where(actor => actor is not Minion && StartsHiddenActors.IsTagged(actor.Tags)))
+			{
+				actor.Hidden = false;
+				actor.UpdateQuestRangeVisibility();
+			}
+		}
+
 		protected void PlayCutscene(Int32 cutsceneId)
 		{
 			if (!Game.Empty)

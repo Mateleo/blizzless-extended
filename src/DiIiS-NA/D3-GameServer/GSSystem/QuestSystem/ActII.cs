@@ -619,7 +619,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							foreach (var plr in Game.Players.Values)
 								plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraCriptedSequenceStartMessage() { Activate = true });
 							foreach (var plr in Game.Players.Values)
-								plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraFocusMessage() { ActorID = (int)world.GetActorBySNO(ActorSno._adria).DynamicID(plr), Duration = 1f, Snap = false });
+								plr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Camera.CameraFocusMessage() { ActorID = (int)world.GetActorBySNO(ActorSno._adria, true).DynamicID(plr), Duration = 1f, Snap = false });
 							ListenConversation(81197, new EndCutScene());
 						}
 					});
@@ -635,7 +635,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					Game.AddOnLoadWorldAction(WorldSno.a2dun_swr_adria_level01, () =>
 					{
-						AddQuestConversation(Game.GetWorld(WorldSno.a2dun_swr_adria_level01).GetActorBySNO(ActorSno._adria), 81674);
+						AddQuestConversation(Game.GetWorld(WorldSno.a2dun_swr_adria_level01).GetActorBySNO(ActorSno._adria, true), 81674);
 						ListenConversation(81674, new Advance());
 					});
 				})
@@ -649,8 +649,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.a2dun_swr_adria_level01);
 					Game.CurrentEncounter.Activated = false;
-					if (world.GetActorBySNO(ActorSno._adria) != null)
-						RemoveConversations(world.GetActorBySNO(ActorSno._adria));
+					RemoveConversations(world.GetActorBySNO(ActorSno._adria, true));
 
 					var Adria = world.ShowOnlyNumNPC(ActorSno._adria, 0);
 					var Portal = world.GetActorBySNO(ActorSno._adria_town_portal);
