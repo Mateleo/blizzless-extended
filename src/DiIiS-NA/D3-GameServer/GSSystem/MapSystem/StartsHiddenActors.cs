@@ -1,0 +1,36 @@
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
+
+namespace DiIiS_NA.GameServer.GSSystem.MapSystem
+{
+    // Retail keeps every marker tagged StartsHidden out of sight until a script shows it. The scripts we lack would leave their
+    // actors hidden for good (Maghda, the siege runes, 3,485 markers in all), so only these obey the tag. Before adding one,
+    // check that a quest step reveals it (QuestProgress.RevealStartsHidden) or that the story does without it.
+    public static class StartsHiddenActors
+    {
+        private static readonly FrozenDictionary<WorldSno, ActorSno[]> ByWorld = new Dictionary<WorldSno, ActorSno[]>
+        {
+            // AdriaDummy, on the spot of the Adria who talks.
+            [WorldSno.a2dun_swr_adria_level01] = new[] { ActorSno._adria },
+            // Leah and Adria follow the hero here: these two are copies.
+            [WorldSno.caout_town] = new[] { ActorSno._adria_uprising, ActorSno._leah_in_caldeum_uprising },
+            // Cast of the scenes after the fights, which we do not play yet.
+            [WorldSno.a2dun_zolt_bossfight_level04] = new[] { ActorSno._adria, ActorSno._leahrefugeecamp, ActorSno._tyrael },
+            [WorldSno.a2_belial_room_01] = new[] { ActorSno._leah, ActorSno._leahrefugeecamp, ActorSno._tyrael, ActorSno._adria_azmodan_bss },
+            // Revealed at 93697/20.
+            [WorldSno.a3dun_hub_keep] = new[] { ActorSno._demontrooper_a },
+            // The cast of the intro in front of the Cathedral. Town has its own Lorath, Tyrael and Myriam, by quest range.
+            [WorldSno.x1_westmarch_hub] = new[] { ActorSno._pt_mystic_novendor_nonglobalfollower, ActorSno._x1_npc_lorathnahr, ActorSno._x1_tyrael_hurt },
+            // Revealed at 273408/21.
+            [WorldSno.x1_malthael_boss_arena] = new[] { ActorSno._tyrael },
+        }.ToFrozenDictionary();
+
+        public static bool IsTagged(TagMap tags) =>
+            tags != null && tags.ContainsKey(MarkerKeys.StartsHidden) && tags[MarkerKeys.StartsHidden] == 1;
+
+        public static bool Hides(WorldSno world, ActorSno actor, TagMap tags) =>
+            IsTagged(tags) && ByWorld.TryGetValue(world, out var actors) && System.Array.IndexOf(actors, actor) >= 0;
+    }
+}
