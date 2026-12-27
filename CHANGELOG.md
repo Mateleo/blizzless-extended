@@ -54,6 +54,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - The cultists' footprints on the Howling Plateau stay hidden until the Enchantress reveals them.
 - Adria's portal out of the sewers stays open and takes you to the Hidden Camp. Shen explains his craft once you hold the crucible, and Hakan's *Belial's Identity* in the Archives is a topic you can click instead of talking over his arrival.
 - In a party, Belial's last scene gives every player the camera back, and only one Belial rises.
+- **Azmodan taunts you through Act III.** His burning head appears in Bastion's Keep, on the Skycrown Battlements, in the Breach, on Rakkis Crossing and in both craters, and his voice follows the fall of the siege machines.
+- In Act III, returning to Bastion's Keep completes the quest step as soon as you arrive, Captain Lavail has his talk in town only, and the Bridge of Korsikk step ends once you are across.
+- There is only one Siegebreaker now, behind the demonic seal.
+- A red dome protects the first Sin Heart until you kill its three Daughters of Pain.
+- Tyrael, Adria and Leah now speak their own lines when Adria betrays you.
+- Quests with two objectives, such as the ballistae and the trebuchet, now count each one on its own line.
 
 # Patch 2.5.0
 

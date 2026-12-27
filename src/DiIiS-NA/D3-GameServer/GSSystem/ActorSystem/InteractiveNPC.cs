@@ -153,7 +153,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (ConversationList != null)
 				foreach (var entry in ConversationList.ConversationListEntries)
 				{
-					if (!ConversationEligibility.IsEligible(ConversationListSno, entry, QuestState(entry))) continue;
+					if (!ConversationEligibility.IsOfferedIn(World.SNO, entry.SNOConversation) ||
+						!ConversationEligibility.IsEligible(ConversationListSno, entry, QuestState(entry))) continue;
 					var type = ConversationMetadata.Get(entry.SNOConversation)?.ConversationType;
 					if (type == null) continue;
 					switch (ConversationEligibility.Classify(type.Value))
@@ -167,7 +168,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			AmbientGossips = Renew(AmbientGossips, gossips);
 
 			var scripted = Conversations.Where(c => !c.FromList && !IsOver(c)).GroupBy(c => c.ConversationSNO).Select(g => g.Last()).ToList();
-			if (World.Game.QuestProgress?.Talk is { } talk && talk.Speaker == SNO &&
+			if (World.Game.QuestProgress?.Talk is { } talk && talk.Speaker == SNO && ConversationEligibility.IsOfferedIn(World.SNO, talk.Conversation) &&
 				scripted.All(c => c.ConversationSNO != talk.Conversation))
 				scripted.Add(new ConversationInteraction(talk.Conversation));
 			if (ForceConversationSNO > 0 && scripted.All(c => c.ConversationSNO != ForceConversationSNO))

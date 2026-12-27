@@ -293,7 +293,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							ListenConversation(195062, new KhasimHQ());
 
 							ListenKill(ActorSno._snakeman_melee_c, 6, new CompleteObjective(0), WorldSno.caout_khamsin_mine);
-							ListenInteract(ActorSno._caout_cage_noscript, 1, new CompleteObjective(1));
+							ListenInteract(ActorSno._caout_cage_noscript, 1, new CompleteObjective(1), taskIndex: 1);
 						}
 					});
 
@@ -819,7 +819,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						(world.FindActorAt(ActorSno._a2dun_aqd_act_stone_slab_a_01, new Vector3D { X = 175.1f, Y = 62.275f, Z = 50.17f }, 20.0f) as Door).Open();
 					});
 					ListenInteract(ActorSno._a2dun_aqd_act_waterwheel_lever_a_01, 1, new CompleteObjective(0));
-					ListenInteract(ActorSno._a2dun_aqd_act_waterwheel_lever_b_01, 1, new CompleteObjective(1));
+					ListenInteract(ActorSno._a2dun_aqd_act_waterwheel_lever_b_01, 1, new CompleteObjective(1), taskIndex: 1);
 					StartConversation(world, 186905);
 				})
 			});
@@ -988,7 +988,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					DestroyFollower(ActorSno._intro_jeweler);
 					ListenInteract(ActorSno._a2dun_zolt_blood_container, 1, new CompleteObjective(0));
-					ListenInteract(ActorSno._a2dun_zolt_blood_container_02, 1, new CompleteObjective(1));
+					ListenInteract(ActorSno._a2dun_zolt_blood_container_02, 1, new CompleteObjective(1), taskIndex: 1);
 				})
 			});
 

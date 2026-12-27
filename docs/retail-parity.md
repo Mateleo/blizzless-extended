@@ -51,7 +51,7 @@ symptoms of these gaps in any run, headless or real client: `needed-npc` and `np
 
 ## Campaign kill objectives
 
-Campaign kill listeners in Acts I–V match the monster’s world. The same actor can serve different fights, including the inn and cellar zombies and the two Sin Hearts. Siegebreaker counts in the scripted arena (`a3_battlefields_03`). The earlier battlefield marker still creates a duplicate and needs a separate visibility fix.
+Campaign kill listeners in Acts I–V match the monster’s world. The same actor can serve different fights, including the inn and cellar zombies and the two Sin Hearts. Siegebreaker counts in the scripted arena (`a3_battlefields_03`). His copy at the end of the battlefield (`a3_battlefields_02`) stays hidden (M15).
 
 The 2.8.0 main quest `KillMonster` objectives overlap the random unique tables in two actors. Campaign generation excludes Mira (85900, area 19954) and the Soul Grinder guardian (360241, areas 360494, 360797 and 331389). Adventure Mode keeps the full tables.
 
@@ -132,6 +132,21 @@ summonings of Shadow Clones (retail clip), and that Diablo's first bone prison g
 | Demons reach Bastion's Keep | 93697/20 | `a3dun_hub_keep` | Town is clear before. Three demons attack by the stairs after Krist's shout (202801, not played yet) | 77796 | Pbs-B7Jci9g 06:26:24 | HeadlessPlay `hiddenmarkers`. Ours leave when the hero reaches the depths (18) |
 | No Myriam in town before her rescue | up to 284683/42 | `x1_westmarch_hub` | None. One Lorath and one Tyrael | Hidden: 175310, 284530, 289293 | Pbs-B7Jci9g 09:01–09:39 | HeadlessPlay `hiddenmarkers` |
 | Tyrael comes after Malthael's death | 273408/21 | `x1_malthael_boss_arena` | Absent during the fight (8) | 6353, 351334 | Pbs-B7Jci9g 11:22:59, 11:24:53 | HeadlessPlay `hiddenmarkers` |
+
+### Act III quest mechanics
+
+A counter update names its objective's row (`taskIndex` of `ListenKill` and `ListenInteract`). In a step with several objectives, each listener after the first has to pass its own. Audit of all five acts: 101756/1 and 101758/25, and in Act II 57335/24, 57335/40 and 93396/30. Acts I, IV and V have none that count in the wrong row.
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| Azmodan's visions | 93595/8, 93595/26, 93697/-1, 93697/18, 203595/-1, 101750/-1, 101758/10, 101758/14 | Bastion's Keep, the Skycrown, the Breach, Rakkis Crossing, both craters | His burning head appears, taunts the hero and fades. His words in the Breach end 93697/18. After the siege machines fall only his voice is heard | Head 197138, tag `526337`. Lines 202714, 202570, 202785, 149010, 215318, 203707, 204070, 204074; voice 134723 | Pbs-B7Jci9g 06:33:50, CASC markers | HeadlessPlay `act3mechanics`. The Breach has no marker for the head: ours appears beside the hero. 134722 is his whole body and stays hidden |
+| Back to Bastion's Keep | 93684/20, 93697/16, 101758/5 | `a3dun_hub_keep` | Entering town ends the step | Level area 92945 | Quest data | HeadlessPlay `act3mechanics` |
+| Lavail's talk | 101758/39 | `a3dun_hub_keep` | A click on Lavail in town. The Lavail in Stonefort does not have it | 162406, 160644 | Pbs-B7Jci9g | HeadlessPlay `act3mechanics` |
+| One Siegebreaker | 101750/10 | `a3_battlefields_03` | One, behind the demonic seal | 96192, `QuestRange` 228271, tag `526337` | Pbs-B7Jci9g 07:08:30 | HeadlessPlay `act3mechanics`. His entrance through the gate is not played yet |
+| Siege machines | 101756/1 | `a3_battlefields_02` | Ballistae on the first row, the trebuchet on the second | 2 ballistae: the level is static and has two ballista chunks (cluster 45), with one ballista each (subscene 100217) | CASC, 13 generated games | HeadlessPlay `act3mechanics` |
+| The first Sin Heart's shield | 101758/25 | `a3dun_crater_st_level04` | A red dome protects it until the three Daughters of Pain are dead | 193077, dome 210419, 152535 | Pbs-B7Jci9g | HeadlessPlay `act3mechanics` |
+| The Bridge of Korsikk | 101756/9 | `a3_battlefields_02` | Crossing it ends the step. Nobody gossips | Level area 112565 | Quest data | HeadlessPlay `act3mechanics` |
+| The betrayal | 101758/34 | `a3dun_hub_adria_tower` | Tyrael, Adria and Leah speak where they stand | 195376–195378 play 144681 and 4580, 170038 and 3095 in 195719–195776 | Pbs-B7Jci9g | HeadlessPlay `act3mechanics` |
 
 ### Companions who stop following
 
