@@ -173,7 +173,7 @@ namespace DiIiS_NA.REST
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.HadConversation =>
 					a => a is InteractiveNPC npc && npc.Conversations.ToArray().Any(c => c.ConversationSNO == key),
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.EnterLevelArea =>
-					a => Dest(a)?.DestLevelAreaSNO == key,
+					a => Dest(a) is { } d && d.DestLevelAreaSNO == key && (trigger.World is not { } tw || d.WorldSNO == (int)tw),
 				DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor =>
 					a => (int)a.SNO == key && !a.Dead &&
 						!a.Attributes[GameAttributes.Disabled] && !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated] &&

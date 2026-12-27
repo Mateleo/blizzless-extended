@@ -11,6 +11,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat;
@@ -349,68 +350,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 
 			if (Target.SNO is ActorSno._a4dun_garden_corruption_monster or ActorSno._a4dun_garden_corruption_hellrift_monster)
-			{
-				if (Target.World.SNO == WorldSno.a4dun_garden_of_hope_01)
-				{
-					var portalToHell =
-						Target.World.GetActorsBySNO(ActorSno
-							._a4_heaven_gardens_hellportal);
-					if (portalToHell.Count == 0)
-					{
-						var corruptions = Target.World.GetActorsBySNO(ActorSno._a4dun_garden_corruption_monster);
-						if (corruptions.Count > 1 && Target.SNO != ActorSno._a4dun_garden_corruption_hellrift_monster)
-						{
-							if (RandomHelper.Next(0, 30) > 26)
-							{
-								Portal hellPortal = new Portal(Target.World, ActorSno._a4_heaven_gardens_hellportal,
-									Target.World.StartingPoints[0].Tags);
-								hellPortal.EnterWorld(Target.Position);
-								Context.User.World.SpawnMonster(ActorSno._diablo_vo, Context.User.Position);
-								StartConversation(Target.World, 217226);
-							}
-						}
-						else
-						{
-							Portal hellPortal = new Portal(Target.World, ActorSno._a4_heaven_gardens_hellportal,
-								Target.World.StartingPoints[0].Tags);
-							hellPortal.EnterWorld(Target.Position);
-							Context.User.World.SpawnMonster(ActorSno._diablo_vo, Context.User.Position);
-							StartConversation(Target.World, 217226);
-						}
-					}
-				}
-				else if (Target.World.SNO == WorldSno.a4dun_garden_of_hope_random)
-				{
-					var portalToHell =
-						Target.World.GetActorsBySNO(ActorSno
-							._a4_heaven_gardens_hellportal);
-					if (portalToHell.Count == 0)
-					{
-						var corruptions = Target.World.GetActorsBySNO(ActorSno._a4dun_garden_corruption_monster);
-						if (corruptions.Count > 1 && Target.SNO != ActorSno._a4dun_garden_corruption_hellrift_monster)
-						{
-							if (RandomHelper.Next(0, 30) > 26)
-							{
-								Portal hellPortal = new Portal(Target.World, ActorSno._a4_heaven_gardens_hellportal,
-									Target.World.StartingPoints[0].Tags);
-								hellPortal.EnterWorld(Target.Position);
-								if (Context.User.World.GetActorsBySNO(ActorSno._diablo_vo).Count == 0)
-									Context.User.World.SpawnMonster(ActorSno._diablo_vo, Context.User.Position);
-								StartConversation(Target.World, 217228);
-							}
-						}
-						else
-						{
-							Portal hellPortal = new Portal(Target.World, ActorSno._a4_heaven_gardens_hellportal,
-								Target.World.StartingPoints[0].Tags);
-							hellPortal.EnterWorld(Target.Position);
-							if (Context.User.World.GetActorsBySNO(ActorSno._diablo_vo).Count == 0)
-								Context.User.World.SpawnMonster(ActorSno._diablo_vo, Context.User.Position);
-							StartConversation(Target.World, 217228);
-						}
-					}
-				}
-			}
+				ActIV.RevealHellRift(Target);
 
 			List<Player> players = Target.GetPlayersInRange(100f);
 			foreach (Player rangedPlayer in players)

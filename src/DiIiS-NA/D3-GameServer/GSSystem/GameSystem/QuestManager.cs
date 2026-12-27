@@ -519,7 +519,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		static readonly int[] QuestMarkerHashes = Enumerable.Range(0, MaxQuestMarkers)
 			.Select(i => StringHashHelper.HashItemName(i == 0 ? "QuestMarker" : $"QuestMarker{i}")).ToArray();
 
-		IEnumerable<Actor> QuestMarkerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world) =>
+		internal IEnumerable<Actor> QuestMarkerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world) =>
 			Game.QuestProgress.Arrows.Where(a => a.World == world).Concat(TriggerTargets(world)).Distinct();
 
 		IEnumerable<Actor> TriggerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world)
@@ -539,6 +539,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					QuestStepObjectiveType.EnterTrigger when trigger.QuestEvent is not (LaunchConversation or AskBossEncounter or LaunchConversationWithCutScene) =>
 						world.GetActorsBySNO((ActorSno)sno).Where(a => a.Visible && !a.Hidden),
 					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
+						(trigger.World is not { } entered || p.Destination.WorldSNO == (int)entered) &&
 						(p.Visible || world.Actors.Values.Any(a => a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door { isOpened: false } d && d.Hides(p)))),
 					_ => Enumerable.Empty<Actor>()
 				};
@@ -1016,16 +1017,20 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 									scenes.Add(scene);
 						}
 
-						GameServer.Core.Types.Math.Vector3D scenePoint = scenes.PickRandom().Position;
+						// Some scenes have no walkable ground. If no spot is found, the next kill tries again.
 						GameServer.Core.Types.Math.Vector3D point = null;
-						while (true)
+						for (var attempt = 0; attempt < 200 && point == null && scenes.Count > 0; attempt++)
 						{
-							point = new GameServer.Core.Types.Math.Vector3D(scenePoint.X + RandomHelper.Next(0, 240), scenePoint.Y + RandomHelper.Next(0, 240), scenePoint.Z);
-							if (QuestManager.Game.GetWorld(world).CheckLocationForFlag(point, Scene.NavCellFlags.AllowWalk))
-								break;
+							var corner = scenes.PickRandom().Position;
+							var candidate = new GameServer.Core.Types.Math.Vector3D(corner.X + RandomHelper.Next(0, 240), corner.Y + RandomHelper.Next(0, 240), corner.Z);
+							if (QuestManager.Game.GetWorld(world).CheckLocationForFlag(candidate, Scene.NavCellFlags.AllowWalk))
+								point = candidate;
 						}
-						QuestManager.Game.GetWorld(world).SpawnMonster((ActorSno)Target, point);
-						TargetSpawned = true;
+						if (point != null)
+						{
+							QuestManager.Game.GetWorld(world).SpawnMonster((ActorSno)Target, point);
+							TargetSpawned = true;
+						}
 					}
 
 				if (AdditionalTargetNeed <= AdditionalTargetCounter && TargetKilled)

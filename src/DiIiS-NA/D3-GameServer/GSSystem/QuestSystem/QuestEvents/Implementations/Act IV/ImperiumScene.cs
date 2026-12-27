@@ -26,8 +26,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 		{
 			List<Vector3D> Plants = new List<Vector3D> { };
 			List<Actor> Demons = new List<Actor> { };
-			var Hope = world.GetActorBySNO(ActorSno._hope);
-			var Fate = world.GetActorBySNO(ActorSno._fate);
+			// Two of each stand here: one leaves with Imperius, the other stays for the talk after him.
+			var Hope = Staying(world, ActorSno._hope);
+			var Fate = Staying(world, ActorSno._fate);
 			var Imperius = world.GetActorBySNO(ActorSno._imperius);
 
 			foreach (var plr in world.Players.Values)
@@ -106,6 +107,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 				});
 			});
 		}
+
+		private const int UntilTheSpire = 220922;
+
+		private static Actor Staying(MapSystem.World world, ActorSno sno) =>
+			world.GetActorsBySNO(sno).FirstOrDefault(a => a._questRange?.Header.SNOId == UntilTheSpire) ?? world.GetActorBySNO(sno);
 
 		private bool StartConversation(MapSystem.World world, Int32 conversationId)
 		{
