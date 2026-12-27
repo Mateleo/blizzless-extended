@@ -749,7 +749,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         catch { }
                     });
                     if (Game.Empty) UnlockTeleport(3);
-                    ListenKill(ActorSno._triunecultist_a_templar, 7, new Advance(), WorldSno.a1trdun_level05_templar);
+                    CultistsHoldTheWarrior(Game.GetWorld(WorldSno.a1trdun_level05_templar), Kormak_Imprisoned);
                 }
             });
 
@@ -769,8 +769,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                                 act.Brain.Activate();
                             if (ProxyObject != null)
                                 ProxyObject.Destroy();
-                            AddFollower(world, ActorSno._templarnpc_imprisoned);
-                            StartConversation(world, 104782);
+                            WarriorLeadsToHisGear(world);
                         }
                     });
                     ListenInteract(ActorSno._templarintro_stash, 1, new Advance());
@@ -789,15 +788,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         if (Game.CurrentQuest == 72061 && Game.CurrentStep == 42)
                         {
                             var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
-                            AddUniqueFollower(world, ActorSno._templarnpc_imprisoned);
-                            StartConversation(world, 168278);
-                            Game.AddOnLoadSceneAction(32993, () =>
-                            {
-                                StartConversation(world, 168282);
-                            });
+                            TemplarHuntsJondar(world);
                         }
                     });
-                    ListenKill(ActorSno._adventurer_d_templarintrounique, 1, new Advance(), WorldSno.a1trdun_level05_templar);
+                    ListenKill(ActorSno._adventurer_d_templarintrounique, 1, new RunScript(() =>
+                    {
+                        _jondarFell = true;
+                        Game.QuestManager.Advance();
+                    }), WorldSno.a1trdun_level05_templar);
                 }
             });
 
@@ -808,8 +806,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 44,
                 OnAdvance = () =>
                 {
+                    // Jondar's last words come first; a game loaded into the step is past them.
+                    var opening = _jondarFell ? 104670 : 104676;
+                    ListenConversation(104670, new LaunchConversation(104676));
                     ListenConversation(104676, new JondarDeath());
-                    // Schedule on the next tick so QuestUpdateMessage(56) reaches the client before 104676 starts,
+                    // Schedule on the next tick so QuestUpdateMessage(56) reaches the client before the talk starts,
                     // and queue via OnLoadWorldAction so a save resumed at 72061/56 replays 104676 on arrival.
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
                     {
@@ -817,7 +818,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         {
                             var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
                             foreach (var plr in world.Players.Values)
-                                plr.Conversations.Schedule(104676, 1,
+                                plr.Conversations.Schedule(opening, 1,
                                     () => Game.CurrentQuest == 72061 && Game.CurrentStep == 56,
                                     source: "script");
                         }
@@ -836,14 +837,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     {
                         var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
                         DestroyFollower(ActorSno._templarnpc_imprisoned);
-                        foreach (var wall in world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door))
-                        {
-                            wall.PlayAnimation(11, AnimationSno.trdun_cath_bonewall_a_death);
-                            wall.Attributes[GameAttributes.Deleted_On_Server] = true;
-                            wall.Attributes[GameAttributes.Could_Have_Ragdolled] = true;
-                            wall.Attributes.BroadcastChangedIfRevealed();
-                            wall.Destroy();
-                        }
+                        DestroyFollower(ActorSno._templarnpc);
+                        foreach (var wall in world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door)) BreakBoneWall(wall);
                     });
                     if (!Game.Empty)
                         foreach (var plr in Game.Players.Values)
@@ -1152,6 +1147,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     LeahTempId = leah.GlobalID;
                     leah.Hidden = true;
                     AddFollower(world, ActorSno._leah);
+                    CaptorsFight(world, false);
+                    WhenHeroNears(world, world.GetActorBySNO(ActorSno._scoundrelnpc).Position, 45f, () => StartConversation(world, 141772));
                     ListenProximity(ActorSno._scoundrelnpc, new LaunchConversation(111893));
                     ListenConversation(111893, new Advance());
                 }
@@ -1166,8 +1163,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
-                    AddFollower(world, ActorSno._scoundrelnpc);
-                    StartConversation(world, 167656);
+                    var scoundrel = world.GetActorBySNO(ActorSno._scoundrelnpc);
+                    ActiveArrow(scoundrel);
+                    WhenHeroNears(world, scoundrel.Position, 25f, () => StartConversation(world, 167656));
                     ListenConversation(167656, new Advance());
                 }
             });
@@ -1182,7 +1180,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
                     try { (world.FindActorAt(ActorSno._trout_tristramfield_field_gate, new Vector3D { X = 1523.13f, Y = 857.71f, Z = 39.26f }, 5.0f) as Door).Open(); } catch { }
-                    StartConversation(world, 167677);
+                    ListenProximity(ActorSno._graverobber_d_npc, new RunScript(() => StartConversation(world, 167677)));
                     ListenConversation(167677, new Advance());
                 }
             });
@@ -1196,8 +1194,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
-                    world.SpawnMonster(ActorSno._graverobber_c_nigel, new Vector3D { X = 1471.473f, Y = 747.4875f, Z = 40.1f });
-                    ListenKill(ActorSno._graverobber_c_nigel, 1, new Advance(), WorldSno.trout_town);
+                    InStep(WorldSno.trout_town, BrokenBlade, 92, BrigandsAttack);
                 }
             });
 
@@ -1225,21 +1222,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     try { (world.FindActorAt(ActorSno._trout_tristramfield_field_gate, new Vector3D { X = 1444.1f, Y = 786.64f, Z = 39.7f }, 4.0f) as Door).Open(); } catch { }
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield_02, false);
                     SetActorOperable(world, ActorSno._keybox_trout_tristramfield, false);
-                    ListenProximity(ActorSno._waypoint, new Advance());
-                    if (!Game.Empty)
-                        foreach (var plr in Game.Players.Values)
-                        {
-                            if (!plr.HirelingScoundrelUnlocked)
-                            {
-                                plr.HirelingScoundrelUnlocked = true;
-                                plr.InGameClient.SendMessage(new HirelingNewUnlocked() { NewClass = 2 });
-                                plr.GrantAchievement(74987243307147);
-                            }
-                            if (Game.Players.Count > 1)
-                                plr.InGameClient.SendMessage(new HirelingNoSwapMessage() { NewClass = 2 });
-                            else
-                                plr.InGameClient.SendMessage(new HirelingSwapMessage() { NewClass = 2 });
-                        }
+                    InStep(WorldSno.trout_town, BrokenBlade, 112, ScoundrelComesAlong);
                 }
             });
 
@@ -1251,7 +1234,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
-                    StartConversation(world, 223934);
                     AddUniqueFollower(world, ActorSno._leah);
                     DestroyFollower(ActorSno._scoundrelnpc);
                     ListenProximity(ActorSno._ghostknight1_festering, new Advance());
@@ -1289,13 +1271,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 Completed = false,
                 Saveable = true,
                 NextStep = 14,
-                Objectives = new List<Objective> { Objective.WithLimit(2) },
+                Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
                 OnAdvance = () =>
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
                     ListenInteract(ActorSno._a1dun_caves_nephalem_altar_a_chest_03, 1, new CompleteObjective(0));
-                    ListenInteract(ActorSno._a1dun_caves_nephalem_altar_a_chest_03_b, 1, new CompleteObjective(0));
+                    ListenInteract(ActorSno._a1dun_caves_nephalem_altar_a_chest_03_b, 1, new CompleteObjective(1), taskIndex: 1);
                 }
             });
 
@@ -1341,9 +1323,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
 
                     ListenProximity(ActorSno._a1dun_caves_ropebridge_b_destructable, new DrownedTemple1());
-                    ListenKill(ActorSno._skeleton_b, 14, new LaunchConversation(108256), WorldSno.trdun_cave_nephalem_03);
-                    ListenConversation(108256, new DrownedTemple2());
-
+                    ListenKill(ActorSno._skeleton_b, 14, new RunScript(() =>
+                    {
+                        var temple = Game.GetWorld(WorldSno.trdun_cave_nephalem_03);
+                        EzekAppears(temple);
+                        StartConversation(temple, 133216);
+                    }), WorldSno.trdun_cave_nephalem_03);
+                    ListenConversation(133216, new Advance());
                 }
             });
 
@@ -1355,12 +1341,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
-
-                    var world = Game.GetWorld(WorldSno.trdun_cave_nephalem_03);
-                    foreach (var act in world.GetActorsBySNO(ActorSno._nephalem_ghost_a_drownedtemple_martyr_skeleton)) act.Destroy();
-                    world.SpawnMonster(ActorSno._nephalem_ghost_a_drownedtemple_martyr_skeleton, new Vector3D(292f, 275f, -76f));
-
-                    ListenKill(ActorSno._nephalem_ghost_a_drownedtemple_martyr_skeleton, 1, new Advance(), WorldSno.trdun_cave_nephalem_03);
+                    InStep(WorldSno.trdun_cave_nephalem_03, BrokenBlade, 69, EzekCallsHisBrothers);
                 }
             });
 
@@ -1372,8 +1353,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OnAdvance = () =>
                 {
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
-                    StartConversation(Game.GetWorld(WorldSno.trdun_cave_nephalem_03), 133372);
-                    ListenConversation(133372, new Advance());
+                    InStep(WorldSno.trdun_cave_nephalem_03, BrokenBlade, 99, temple => RevealStartsHidden(temple, ActorSno._ghostknight1_festering));
+                    OfferQuestTalk(ActorSno._ghostknight1_festering, new Advance(), 108256, 133372);
                 }
             });
 
@@ -1386,15 +1367,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cave_nephalem_03, () =>
-                    {
-                        var world = Game.GetWorld(WorldSno.trdun_cave_nephalem_03);
-                        Open(world, ActorSno._a1dun_caves_drownedtemple_walldoor);
-                        if (Game.CurrentQuest == 72738 && Game.CurrentStep == 103)
-                        {
-                            StartConversation(world, 108256);
-                        }
-                    });
-                    ListenProximity(ActorSno._trdun_cave_swordofjustice_shard, new Advance());
+                        Open(Game.GetWorld(WorldSno.trdun_cave_nephalem_03), ActorSno._a1dun_caves_drownedtemple_walldoor));
+                    ListenProximity(ActorSno._trdun_cave_swordofjustice_shard, new RunScript(MaghdaClaimsTheShard));
                 }
             });
 
@@ -1407,9 +1381,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
-                    ListenInteract(ActorSno._trdun_cave_swordofjustice_shard, 1, new LaunchConversation(198925));
-                    ListenConversation(198925, new LaunchConversation(133487));
-                    ListenConversation(133487, new Advance());
+                    ListenInteract(ActorSno._trdun_cave_swordofjustice_shard, 1, new Advance());
+                    InStep(WorldSno.trdun_cave_nephalem_03, BrokenBlade, 71, temple => StartConversation(temple, 120086));
                     world.GetActorByGlobalId(LeahTempId).Hidden = false;
                 }
             });
@@ -1464,6 +1437,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 20,
                 OnAdvance = () =>
                 {
+                    LeahEscortsToWortham();
                     ListenConversation(72817, new Advance());
                 }
             });
@@ -1501,7 +1475,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
                     ListenKill(ActorSno._townattackcultistmelee, Count, new AttackTownKilled(), WorldSno.trout_townattack);
                     ListenConversation(194933, new LaunchConversation(194942));
-                    ListenConversation(194942, new Advance());
+                    ListenConversation(194942, new RunScript(() =>
+                    {
+                        MaghdaVanishes(Game.GetWorld(WorldSno.trout_townattack));
+                        Game.QuestManager.Advance();
+                    }));
 
                 }
             });
@@ -1589,6 +1567,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 67,
                 OnAdvance = () =>
                 {
+                    // "I'm going back to Tristram to check on Uncle Deckard."
+                    ListenConversation(129613, new RunScript(() => FollowerLeaves(ActorSno._leah_in_wortham)));
+                    StartConversation(Game.GetWorld(WorldSno.trout_townattack), 129613);
                     ListenTeleport(119870, new Advance());
                 }
             });
@@ -1600,6 +1581,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 69,
                 OnAdvance = () =>
                 {
+                    DestroyFollower(ActorSno._leah_in_wortham);
                     ListenInteract(ActorSno._trout_townattack_cellar_altar, 1, new LaunchConversation(165080));
                     ListenConversation(165080, new LaunchConversation(165101));
                     ListenConversation(165101, new Advance());
@@ -1613,8 +1595,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 9,
                 OnAdvance = () =>
                 {
-
-                    if (!Game.Empty) StartConversation(Game.GetWorld(WorldSno.fields_cave_swordofjustice_level01), 130225);
+                    // "I should have known. I must get back to Cain's house."
+                    StartConversation(Game.GetWorld(WorldSno.trout_townattack_chapelcellar_a), 143182);
                     ListenTeleport(130163, new StartSceneinHome());
                     ListenConversation(165125, new LaunchConversation(190199));
                     ListenConversation(190199, new LaunchConversation(190201));

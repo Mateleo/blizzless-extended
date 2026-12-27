@@ -132,6 +132,7 @@ See [campaign regression checks](../../docs/campaign-audit.md) for the all-act g
 | `presence` | 1 | A hero joining an Adventure game is told its own level area in a type-1 trickle after the act transition, so the client's rich presence leaves "In Menus" without the hero moving (#107, #169) |
 | `campaignreset` | 1 | Battle.net's campaign reset (GameUtilities v2) restarts only the caller's own hero at The Fallen Star in Campaign mode, clears its quest history and keeps its siblings and other accounts' heroes |
 | `hardcore` | 1 | A hardcore hero that dies is saved dead with its time of death, listed among the fallen heroes and kept out of play; a softcore hero's death changes nothing |
+| `act1mechanics` | 1 | What six stretches of Act I wait for and in which order: a beacon per objective, Ezek with his brothers and the cult's ambush, the Old Mill up to Lyndon's hire prompt, Leah in Wortham, the Templar's rescue and armor, and Mira's cellar |
 | `act1handoff` | 2 | The end of Rescue Cain in a party: both heroes are handed the next quest (A Shattered Crown) exactly once |
 | `oldruins` | 1 | The Fallen Star's hunt: Wretched Mothers never crowd a scene and stop being quest targets after three kills, a resumed game marks the Wretched Queen, and the hero remarks on Old Tristram |
 | `rumford` | 1 | A game loaded at The Legacy of Cain: Captain Rumford stays at his place in town and offers only his two gossip topics (#299) |

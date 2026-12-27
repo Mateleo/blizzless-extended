@@ -173,6 +173,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Game.QuestProgress.Opening = 0;
 			Game.QuestProgress.Arrows.Clear();
 			Game.QuestProgress.ArrowSpots.Clear();
+			Game.QuestProgress.Approaches.Clear();
 			ClearQuestMarker();
 			try
 			{
