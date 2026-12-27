@@ -199,7 +199,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						}
 					});
 					ListenConversation(137018, new EndCutScene());
-					ListenKill(ActorSno._gluttony, 1, new Advance());
+					ListenKill(ActorSno._gluttony, 1, new Advance(), WorldSno.gluttony_boss);
 				})
 			});
 
@@ -289,7 +289,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						}
 					});
 					ListenConversation(134282, new SpawnShadows());
-					ListenKill(ActorSno._shadowvermin_soulstoneevent, 8, new Advance());
+					ListenKill(ActorSno._shadowvermin_soulstoneevent, 8, new Advance(), WorldSno.a3dun_keep_hub_inn);
 				})
 			});
 
@@ -389,8 +389,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						Open(Game.GetWorld(WorldSno.a3_battlefields_02), ActorSno._a3_battlefield_guardcatapult_door);
 					});
-					ListenKill(ActorSno._a3_battlefield_demonic_ballista, 2, new CompleteObjective(0));
-					ListenKill(ActorSno._a3battlefield_demon_trebuchetdevice, 1, new CompleteObjective(1));
+					ListenKill(ActorSno._a3_battlefield_demonic_ballista, 2, new CompleteObjective(0), WorldSno.a3_battlefields_02);
+					ListenKill(ActorSno._a3battlefield_demon_trebuchetdevice, 1, new CompleteObjective(1), WorldSno.a3_battlefields_02);
 				})
 			});
 
@@ -468,7 +468,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						try { world.GetActorBySNO(ActorSno._siegebreakerdemon).Destroy(); } catch { }
 						SpawnAt(world, ActorSno._siegebreakerdemon, ActorSno._adria);
 					});
-					ListenKill(ActorSno._siegebreakerdemon, 1, new Advance());
+					ListenKill(ActorSno._siegebreakerdemon, 1, new Advance(), WorldSno.a3_battlefields_03);
 				})
 			});
 
@@ -544,8 +544,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 14,
 				Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._succubus_daughterofpain, 3, new CompleteObjective(0));
-					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new CompleteObjective(1));
+					ListenKill(ActorSno._succubus_daughterofpain, 3, new CompleteObjective(0), WorldSno.a3dun_crater_st_level04);
+					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new CompleteObjective(1), WorldSno.a3dun_crater_st_level04);
 				})
 			});
 
@@ -579,7 +579,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 27,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._mistressofpain, 1, new Advance());
+					ListenKill(ActorSno._mistressofpain, 1, new Advance(), WorldSno.a3dun_crater_st_level04b);
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04b, () =>
 					{
 						try
@@ -601,7 +601,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 1,
 				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
-					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new Advance());
+					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new Advance(), WorldSno.a3dun_crater_st_level04b);
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04b, () =>
 					{
 						try
@@ -619,7 +619,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 32,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._azmodan, 1, new Advance());
+					ListenKill(ActorSno._azmodan, 1, new Advance(), WorldSno.a3dun_azmodan_arena);
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
 					{
 						var world = Game.GetWorld(WorldSno.a3dun_azmodan_arena);

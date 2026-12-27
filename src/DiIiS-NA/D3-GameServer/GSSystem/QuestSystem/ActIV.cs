@@ -83,7 +83,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						var world = Game.GetWorld(WorldSno.a4dun_heaven_1000_monsters_fight);
 						script = new Invasion(world.Players.First().Value.Position, 50f, new List<ActorSno> { ActorSno._shadowvermin_a }, 30f, ActorSno._terrordemon_a_unique_1000monster, true);
 						script.Execute(world);
-						ListenKill(ActorSno._terrordemon_a_unique_1000monster, 1, new Advance());
+						ListenKill(ActorSno._terrordemon_a_unique_1000monster, 1, new Advance(), WorldSno.a4dun_heaven_1000_monsters_fight);
 					}
 				})
 			});
@@ -172,7 +172,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					var Library = Game.GetWorld(WorldSno.a4dun_libraryoffate);
 
-					ListenKill(ActorSno._despair, 1, new Advance());
+					ListenKill(ActorSno._despair, 1, new Advance(), WorldSno.a4dun_libraryoffate);
 					Game.AddOnLoadWorldAction(WorldSno.a4dun_libraryoffate, () =>
 					{
 						var Fate = Library.GetActorBySNO(ActorSno._fate); Vector3D Fate_Dist = Fate.Position; Library.Leave(Fate);
@@ -275,7 +275,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 62,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._a4dun_garden_hellportal_pillar, 1, new Advance());
+					ListenKill(ActorSno._a4dun_garden_hellportal_pillar, 1, new Advance(), WorldSno.a4dun_hell_portal_01);
 
 				})
 			});
@@ -320,7 +320,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 60,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._a4dun_garden_hellportal_pillar, 1, new Advance());
+					ListenKill(ActorSno._a4dun_garden_hellportal_pillar, 1, new Advance(), WorldSno.a4dun_hell_portal_02);
 				})
 			});
 
@@ -505,7 +505,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 							iceBarrier = world.GetActorBySNO(ActorSno._a4dunspire_interactives_izual_ice_barrier_a);
 						}
 					});
-					ListenKill(ActorSno._bigred_izual, 1, new Advance());
+					ListenKill(ActorSno._bigred_izual, 1, new Advance(), WorldSno.a4dun_spire_exterior);
 				})
 			});
 
@@ -578,7 +578,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 12,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._terrordiablo, 1, new Advance());
+					ListenKill(ActorSno._terrordiablo, 1, new Advance(), WorldSno.a4dun_diablo_shadowrealm_01);
 				})
 			});
 
@@ -591,7 +591,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					var targetWorld = Game.GetWorld(WorldSno.a4dun_diablo_arena_phase3);
 					TeleportToWorld(Game.GetWorld(WorldSno.a4dun_diablo_shadowrealm_01), targetWorld, 172);
 					StartConversation(targetWorld, 132640);
-					ListenKill(ActorSno._diablo, 1, new Advance());
+					ListenKill(ActorSno._diablo, 1, new Advance(), WorldSno.a4dun_diablo_arena_phase3);
 				})
 			});
 

@@ -47,6 +47,17 @@ The playthrough detectors ([HeadlessPlay README](../tests/HeadlessPlay/README.md
 symptoms of these gaps in any run, headless or real client: `needed-npc` and `npc-not-interactable` (M3, M4, M6),
 `step-without-condition` (M4, M5). They do not replace a pinned beat.
 
+## Campaign kill objectives
+
+Campaign kill listeners in Acts I–V match the monster’s world. The same actor can serve different fights, including the inn and cellar zombies and the two Sin Hearts. Siegebreaker counts in the scripted arena (`a3_battlefields_03`). The earlier battlefield marker still creates a duplicate and needs a separate visibility fix.
+
+The 2.8.0 main quest `KillMonster` objectives overlap the random unique tables in two actors. Campaign generation excludes Mira (85900, area 19954) and the Soul Grinder guardian (360241, areas 360494, 360797 and 331389). Adventure Mode keeps the full tables.
+
+| Quest/step | Expected behavior | Proof |
+|---|---|---|
+| 72221/51 → 45 | Only Mira in the blacksmith’s cellar counts. Haedrig stops following even if the hero has returned to town. | Retail walkthrough 0:28:45, `killscope`, solo Act I |
+| 57335/54 | Only the three mummies in `a2dun_aqd_oasis_level00` count. | Step spawn script, `killscope`, solo Act II |
+
 ## Pinned beats
 
 The expected retail behavior, one row per beat. HeadlessPlay checks for parity issues should assert these rows,

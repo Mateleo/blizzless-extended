@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using System.Text;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.Helpers.Math;
@@ -38,6 +39,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		public static bool IsRange(int la, int monsterId) => Spawns[la].Range.Contains(monsterId);
 
 		public static bool IsDangerous(int la, int monsterId) => Spawns[la].Dangerous.Contains(monsterId);
+
+		public static List<int> UniquePool(int area, bool adventure)
+		{
+			if (!Spawns.TryGetValue(area, out var layout)) return [];
+			if (adventure) return layout.Dangerous;
+
+			// MainQuest KillMonster targets also present in the random unique tables.
+			return layout.Dangerous.FindAll(id => (ActorSno)id is not
+				(ActorSno._zombiefemale_a_blacksmitha or ActorSno._x1_deathmaiden_pand_a_fortressunique));
+		}
 
 		private static readonly Lazy<Dictionary<int, List<(int Weight, int Champions, int Rares)>>> ElitePopulations = new(LoadElitePopulations);
 
