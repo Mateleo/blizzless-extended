@@ -84,6 +84,8 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - Lorath, Tyrael and the Soulstone sliver say more of their lines on the way through Act V.
 - **Bosses have the health of the game's data.** They had twice as much, until something like a level-up reset it. An existing `config.mods.json` keeps its old value: set `HealthMultiplier` under `Boss` to 1 there.
 - In the sewers of Caldeum, Leah waits to tell of her mother until you are near her, instead of a second Leah appearing beside you.
+- Once the evacuation of Caldeum begins, the Leah by the sewers leaves, so there are no longer two of her.
+- Urzael's first burning beam always falls on you if you stand still. About one in five came down beside you.
 
 # Patch 2.5.0
 

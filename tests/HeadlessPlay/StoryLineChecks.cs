@@ -128,6 +128,9 @@ internal static class StoryLineChecks
         return ok;
     }
 
+    // The same one each time: a world can have several, in no fixed order.
+    static Vector3D Entrance(World world) => world.StartingPoints.MinBy(start => start.GlobalID).Position;
+
     static Vector3D PlaceOf(Line line, World world)
     {
         if (line.Place != null) return line.Place(world);
@@ -135,7 +138,7 @@ internal static class StoryLineChecks
             return world.Scenes.Values.First(scene => scene.SceneSNO.Id == spot.Scene).Position + new Vector3D(spot.X, spot.Y, 0f);
         if (line.Next != ActorSno.__NONE)
             return world.GetActorsBySNO(line.Next).OrderBy(actor => Shown(actor) ? 0 : 1).First().Position;
-        return world.StartingPoints.First().Position;
+        return Entrance(world);
     }
 
     static bool IsSaid(Session s, Line line)
@@ -146,7 +149,7 @@ internal static class StoryLineChecks
         {
             var world = s.Game.GetWorld(line.World);
             // The heroes' arrival sets the scene.
-            if (s.Bot0.Player.World != world) Go(s, world, world.StartingPoints.First().Position);
+            if (s.Bot0.Player.World != world) Go(s, world, Entrance(world));
             if (line.Next != ActorSno.__NONE) s.WaitUntil(() => world.GetActorsBySNO(line.Next).Any(), Soon);
             var place = PlaceOf(line, world);
             Go(s, world, new Vector3D(place.X - line.Away, place.Y, place.Z));
