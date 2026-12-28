@@ -15,6 +15,7 @@ using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -22,6 +23,7 @@ using DiIiS_NA.GameServer.GSSystem.QuestSystem;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
@@ -584,10 +586,42 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		internal IEnumerable<Actor> QuestMarkerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world) =>
 			Game.QuestProgress.Arrows.Where(a => a.World == world).Concat(TriggerTargets(world)).Distinct();
 
-		IEnumerable<Actor> TriggerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world)
+		private readonly HashSet<Actor> _questDots = new();
+
+		// The gold dot in the ring: something other than a way out or an NPC, which have icons of their own, that the
+		// objective wants used or reached. The client draws it (MarkerQuestDot) for a gizmo with Quest_Monster.
+		private void SetQuestDots()
+		{
+			lock (_questDots)
+			{
+				var wanted = Game.Worlds.SelectMany(world => TriggerTargets(world,
+						QuestStepObjectiveType.InteractWithActor, QuestStepObjectiveType.EnterTrigger))
+					.Where(actor => actor is Gizmo and not Waypoint && (_questDots.Contains(actor) || !actor.Attributes[GameAttributes.MinimapActive]))
+					.ToHashSet();
+				foreach (var done in _questDots.Where(actor => !wanted.Contains(actor)).ToList())
+				{
+					_questDots.Remove(done);
+					if (done.World != null) Mark(done, false);
+				}
+				foreach (var actor in wanted)
+					if (_questDots.Add(actor)) Mark(actor, true);
+			}
+
+			static void Mark(Actor actor, bool dot)
+			{
+				actor.Attributes[GameAttributes.Quest_Monster] = dot;
+				actor.Attributes.BroadcastChangedIfRevealed();
+				if (!dot) return;
+				foreach (var player in actor.World.Players.Values)
+					if (actor.TryGetDynamicID(player, out var id)) player.InGameClient.SendMessage(new ACDCreateActorMessage(id));
+			}
+		}
+
+		IEnumerable<Actor> TriggerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world, params QuestStepObjectiveType[] types)
 		{
 			foreach (var (sno, trigger) in Game.QuestProgress.QuestTriggers.ToArray())
 			{
+				if (types.Length > 0 && !types.Contains(trigger.TriggerType)) continue;
 				IEnumerable<Actor> targets = trigger.TriggerType switch
 				{
 					QuestStepObjectiveType.InteractWithActor => world.GetActorsBySNO((ActorSno)sno)
@@ -646,6 +680,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		public void SetQuestMarkers(Player player)
 		{
 			if (player.World == null || player.InGameClient == null) return;
+			SetQuestDots();
 			var world = player.World;
 			var i = 0;
 			foreach (var (position, name) in QuestMarkerTargets(world).Select(actor => (actor.Position, MarkerName(actor)))

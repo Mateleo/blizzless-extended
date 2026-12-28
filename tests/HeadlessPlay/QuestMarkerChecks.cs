@@ -52,7 +52,45 @@ internal static class QuestMarkerChecks
 
     // The red minimap dots of the monsters an objective or a waved event wants dead: the Corpse Piles of Souls of the
     // Dead, then every monster of a waved invasion.
-    public static bool Dots(Options o) => PileDots(o) & KasadyaDot(o);
+    public static bool Dots(Options o) => PileDots(o) & KasadyaDot(o) & ThingDots(o);
+
+    // The gold dot (#438), as the retail longplay shows it: on the Chancellor's altar while the hero looks for it and again
+    // while the crown is to be taken, not during the fight in between; on the Cathedral's door; on the Northwest Gate.
+    static bool ThingDots(Options o)
+    {
+        var ok = true;
+        foreach (var (quest, step, sno, name) in new[]
+                 {
+                     (72095, 47, ActorSno._trdun_cath_cathedraldoorexterior, "the Cathedral's door"),
+                     (72221, 35, ActorSno._trout_newtristram_gate_town_nw, "the Northwest Gate"),
+                     (72221, 37, ActorSno._a1dun_crypts_leoric_crown_holder, "the Chancellor's altar"),
+                 })
+        {
+            using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"gold{Guid.NewGuid():N}"), act: 0, quest: quest, step: step, level: 12);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            var player = s.Bot0.Player;
+            lock (s.Game.UpdateLock) player.Attributes[GameAttributes.Invulnerable] = true;
+            var world = s.Game.GetWorld(sno == ActorSno._a1dun_crypts_leoric_crown_holder ? WorldSno.trdun_crypt_skeletonkingcrown_02 : WorldSno.trout_town);
+            var thing = world.GetActorsBySNO(sno).FirstOrDefault(a => a.Visible);
+            if (!Scenarios.Expect(thing != null, $"{quest}/{step}: {name} is there"))
+            {
+                ok = false;
+                continue;
+            }
+            ok &= Scenarios.Expect(Arrive(s, world, thing), $"{quest}/{step} puts a gold dot on {name}");
+            var exits = world.Portals.Where(p => p.Attributes[GameAttributes.Quest_Monster]).ToList();
+            ok &= Scenarios.Expect(exits.Count == 0, $"{quest}/{step}: ways out keep their own icon ({exits.Count} with a dot)");
+            if (sno != ActorSno._a1dun_crypts_leoric_crown_holder) continue;
+
+            lock (s.Game.UpdateLock) s.Game.QuestManager.Advance();
+            ok &= Scenarios.Expect(s.Game.CurrentStep == 59 && !thing.Attributes[GameAttributes.Quest_Monster] &&
+                !world.Actors.Values.Any(a => a is Gizmo && a.Attributes[GameAttributes.Quest_Monster]), "72221/59: no gold dot while the Chancellor fights");
+            lock (s.Game.UpdateLock) s.Game.QuestManager.Advance();
+            var crown = world.GetActorsBySNO(ActorSno._a1dun_crypts_leoric_crown_holder_crowntreasureclass).FirstOrDefault(a => a.Visible);
+            ok &= Scenarios.Expect(crown != null && s.WaitUntil(() => Listed(s, crown), TimeSpan.FromSeconds(10)), $"72221/61 puts a gold dot on the crown ({(crown == null ? "absent" : "present")})");
+        }
+        return ok;
+    }
 
     static bool KasadyaDot(Options o)
     {
