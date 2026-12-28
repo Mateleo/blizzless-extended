@@ -68,6 +68,15 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   Temple (`questdots`).
 - **Quest rings** take their label from a string list: `Gizmos` 52003 or `Monsters` 52021 (`QuestManager.MarkerName`).
 - **Elites** lose their ground ring at death only through `PlayEffect` 24 (`eliteaffixes`).
+- **Channeled skills** end when the hero is teleported or knocked away: the client creates the hero anew, and the beam's effect with it
+  (`channelteleport`).
+- **Barks** wait for each other: nobody starts one while the hero is spoken to, and who had to wait speaks once it is quiet
+  (`barkoverlap`).
+- **The gold dot** in a quest ring is `Quest_Monster` on a gizmo listed after `ACDCreateActorMessage`: what the objective wants
+  used or reached, but not a way out or an NPC (`questdots`).
+- **Checkpoints and savepoints** go off at their marker's or actor's trigger size, once per hero (`legacyofcain`).
+- **Torn zombies** die with animation tag 71424 if their set has it, and the crawler rises where the upper half lies
+  (`tornzombie`).
 - **Weapons in hand:** the client draws them only for an actor sent with bit 0 of `ACDEnterKnown.Flags` (`follower`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and friends shoot only where `World.HasClearShot`.
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type
@@ -83,6 +92,10 @@ Retail data and footage don't give these. Correct them if a clip does.
 - **Companions:** one more than 50 units behind for a second is brought back (`Minion.EscortLeash`).
 - **Elites:** areas without population data get at most three packs, one per eight scenes. "A foe worth killing!" comes
   within 40 yards, once per pack and at most once a minute.
+- **New Tristram's towers:** which projectile burns. No data names it; `Ranger_BombArrow` looks like the one in the footage.
+- **Monster count:** one pack per 4000 square units of walkable ground at most, set so that Act I's open areas have what a full
+  retail video shows, four to nine monsters per 10,000 (`density`). Small caves hold about twelve, not six to nine. The
+  populations' own `Density` fits no single unit.
 - **Act I:** the dying guard's spot, which blows Cain parries, how Leah gives ground in the inn, the number of cultists at the
   Drowned Temple, the brigands' variants, and that topic 141854 waits for 72221/43.
 - **Act II:** three people per evacuation cart. The cultists' footprints all show at once; live reveals them in stretches.
@@ -96,7 +109,7 @@ Retail data and footage don't give these. Correct them if a clip does.
 
 ## Still open
 
-- **Monster count per area** (#222). `mpqdata.db`'s spawn populations have a `Density` of unknown unit.
+- **Monster count in small caves** (#222): about twelve per 10,000 square units, where footage shows six to nine.
 - **Boss powers not done:** Siegebreaker's bite; Cydaea climbing her web (212136, 212237); Azmodan's demon portals; Urzael's
   stomp (361300); Adria's jump back (284247); Malthael's appendages (330063), rift (330084), orbs (347681) and lightning
   (348226, 358059); Diablo's lightning breath, charge, stomp and teleport; his Shadow's vanish (136237).

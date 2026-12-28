@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -11,7 +12,7 @@ namespace DiIiS_NA.Core.Logging
 
 		internal static readonly List<LogTarget> Targets = new();
 
-		internal readonly static Dictionary<string, Logger> Loggers = new();
+		internal readonly static ConcurrentDictionary<string, Logger> Loggers = new();
 
 		public static Logger CreateLogger(string name = null, [CallerFilePath] string filePath = "")
 		{
@@ -21,10 +22,7 @@ namespace DiIiS_NA.Core.Logging
 				name = frame.GetMethod()?.DeclaringType?.Name ?? "Unknown";
 			}
 
-			if (!Loggers.ContainsKey(name))
-				Loggers.Add(name, new Logger(name, filePath));
-
-			return Loggers[name];
+			return Loggers.GetOrAdd(name, static (key, path) => new Logger(key, path), filePath);
 		}
 
         public static Logger CreateLogger<T>([CallerFilePath] string filePath = "")

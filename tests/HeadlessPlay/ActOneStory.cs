@@ -21,6 +21,8 @@ internal static class ActOneStory
     const int AdriaLine = 167034, GateLine = 166678, CainRunning = 80920, LeoricTaunt = 17692, PassageLine = 72496, FollowLine = 72498;
     static readonly Vector3D CellarLadder = new(149.85f, 60.33f, 0f), BookLocation = new(71.57f, 67.17f, 0f);
     static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f), CainRunTo = new(120.68f, 164.23f, 0.24f);
+    static readonly Vector3D BrokenLedge = new(112.4f, 153.4f, 0.4f);
+    const int WalkBack = 397344;
     static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
     static readonly Vector3D Bookshelf = new(85.64f, 158.13f, 0.26f);
     static readonly Vector3D[] SkeletonSpots = { new(113.58f, 140.07f, 0f), new(115.74f, 133.24f, 0f), new(122.66f, 135.55f, 0f) };
@@ -299,6 +301,14 @@ internal static class ActOneStory
         var backToTheBridge = MathF.Atan2(KingGhost.Y - CainRunTo.Y, KingGhost.X - CainRunTo.X);
         if (When(bot, caught, m => m is ACDTranslateFacingMessage turn && turn.ActorId == runner.Id && MathF.Cos(turn.Angle - backToTheBridge) > 0.9f) is not { } turned ||
             turned > collapse + TimeSpan.FromSeconds(1.7)) return "Cain did not turn round to the falling ledge";
+        // #444, measured on retail footage: he goes and looks over the edge, then backs away from the king and stands facing him.
+        if (Animated(bot, turned, runner.Id, AnimationSno.cain_emote_lookdown_01) is not { } looksDown || looksDown > collapse + TimeSpan.FromSeconds(3))
+            return "Cain did not look down over the broken ledge";
+        if (At(runner.Position, cainWalks, looksDown) is var edge && Distance(edge, BrokenLedge) > 1f) return $"Cain looked down at {edge}, not at the broken ledge";
+        if (cainWalks.Where(w => w.At > looksDown && w.Move.AnimationTag == WalkBack).ToList() is not { Count: > 0 } back) return "Cain did not back away from the king";
+        if (MathF.Cos(back[0].Move.Angle.Value - MathF.Atan2(edge.Y - back[^1].Move.Position.Y, edge.X - back[^1].Move.Position.X)) < 0.9f) return "Cain turned his back on the king";
+        if (cainWalks[^1].At - back[0].At is var stands && stands.TotalSeconds is < 12.5 or > 15.5) return $"Cain ran {stands.TotalSeconds:0.0} s after he had begun to back away, not 14.1";
+
         if (SkeletonSpots.Any(spot => ends.Count(end => Distance(end, spot) <= 1f) != 1)) return $"The skeletons stopped at {string.Join("; ", ends)}";
 
         var ghost = Appeared(bot, start, ActorSno._skeletonking_ghost);
@@ -317,6 +327,7 @@ internal static class ActOneStory
             ("the view fades", When(bot, start, m => m.Id == (int)Opcodes.CameraTriggerFadeToBlackMessage)),
             ("Cain is gone", Vanished(bot, start, runner.Id)), ("the camera stops", stop),
         };
+        if ((order[2].At - collapse)?.TotalSeconds is not (> 0.9 and < 2.3)) return $"The king rose {(order[2].At - collapse)?.TotalSeconds:0.0} s after the ledge began to fall, not 2";
         for (var i = 0; i < order.Length; i++)
         {
             if (order[i].At == null) return $"Missing from the scene: {order[i].What}";

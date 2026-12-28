@@ -1,4 +1,5 @@
-﻿using System.Drawing;
+﻿using System.Collections.Concurrent;
+using System.Drawing;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
@@ -9,7 +10,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
 	class Savepoint : Gizmo
 	{
-		private bool _savepointReached = false;
+		private readonly ConcurrentDictionary<ulong, bool> _reached = new();
 
 		public int SavepointId { get; private set; }
 
@@ -26,12 +27,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			SNOLevelArea = scene.Specification.SNOLevelAreas[0];
 		}
 
+		protected override void ReadTags()
+		{
+			base.ReadTags();
+			if (Tags != null) ReadTriggerVolume();
+		}
+
 		public override void OnPlayerApproaching(PlayerSystem.Player player)
 		{
-			if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale * Scale && !_savepointReached)
+			if (IsInTriggerVolume(player.Position) && _reached.TryAdd(player.HeroKey, true))
 			{
-				_savepointReached = true;
-
 				player.InGameClient.SendMessage(new SavePointInfoMessage
 				{
 					snoLevelArea = SNOLevelArea,

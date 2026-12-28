@@ -2,7 +2,9 @@
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
+using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using System;
@@ -74,17 +76,34 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			public override void OnPayload(Payload payload)
 			{
-				if (payload.Target == User && payload is DeathPayload)
+				if (payload.Target != User || payload is not DeathPayload death || User.GetActorsInRange(80f).Count > 100) return;
+				var summon = (User as Monster).FirstSummon;
+				if (User.AnimationSet?.TagMapAnimDefault.ContainsKey(AnimationSetKeys.DeathInTwo) != true)
 				{
-					if (User.GetActorsInRange(80f).Count > 100) return;
-					var monster = ActorFactory.Create(User.World, (User as Monster).FirstSummon, new TagMap());
-					if (monster != null)
-					{
-						monster.Scale = 1.35f;
-						monster.EnterWorld(User.Position);
-						World.BuffManager.AddBuff(User, monster, new SummonedBuff());
-					}
+					Spawn(User.World, summon, User.Position, 1.35f, null);
+					return;
 				}
+
+				// The body falls in two: the crawler takes the place of the upper half once the client has let go of it (#443).
+				death.DeathAnimation = (AnimationSno)User.AnimationSet.TagMapAnimDefault[AnimationSetKeys.DeathInTwo];
+				var (world, scale) = (User.World, User.Scale);
+				var facing = MathF.Atan2(User.RotationAxis?.Z ?? 0f, User.RotationW) * 2f;
+				var torso = new Vector3D(User.Position.X + MathF.Cos(facing) * TorsoFalls * scale, User.Position.Y + MathF.Sin(facing) * TorsoFalls * scale, User.Position.Z);
+				if (!MovementHelpers.IsWalkable(world, torso)) torso = User.Position;
+				world.Game.Play(new SceneScript(world, () => true).Wait(TorsoComesOff).Then(() => Spawn(world, summon, MovementHelpers.OnGround(world, torso), scale, facing)));
+			}
+
+			// Zombie_male_death_02: when it changes the body's look, and how far ahead of the crawler's own hips it leaves the hips.
+			const float TorsoComesOff = 48 / 60f, TorsoFalls = 4.1f;
+
+			static void Spawn(MapSystem.World world, ActorSno summon, Vector3D place, float scale, float? facing)
+			{
+				var monster = ActorFactory.Create(world, summon, new TagMap());
+				if (monster == null) return;
+				monster.Scale = scale;
+				if (facing is { } angle) monster.SetFacingRotation(angle);
+				monster.EnterWorld(place);
+				world.BuffManager.AddBuff(monster, monster, new SummonedBuff());
 			}
 		}
 	}
@@ -106,10 +125,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			public override void OnPayload(Payload payload)
 			{
-				if (payload.Target == User && payload is DeathPayload)
+				if (payload.Target == User && payload is DeathPayload death)
 				{
 					if (User.GetActorsInRange(80f).Count > 100) return;
-					User.PlayAnimation(11, (AnimationSno)User.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Explode]);
+					death.DeathAnimation = (AnimationSno)User.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Explode];
 					for (int i = 0; i < 3; i++)
 					{
 						var monster = ActorFactory.Create(User.World, (User as Monster).FirstSummon, new TagMap());

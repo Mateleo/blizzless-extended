@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.5.1](#patch-251)**: Act I fixes that reach every act: fewer monsters where areas were overrun, one voice at a time, torn zombies, burning arrows, gold dots on the minimap, checkpoints that count for everyone, and story scenes with Leah and Deckard Cain that move like the live game.
 - **[Patch 2.5.0](#patch-250)**: full-campaign retail parity across Acts I–V: six more bosses fight with their own powers and data health, Diablo's Shadow Clones and Bone Prisons work, Caldeum's evacuation, Kulle's ghost, Stonefort catapults, Azmodan's visions, the Paths of the Drowned puzzle, guarded siege runes, Act V's closing cinematic and credits, 23 side events, hired follower lines, town NPC conversation lists, companion catch-up, Evasive Fire attack-speed pacing, and the area-change inventory crash fix.
 - **[Patch 2.4.0](#patch-240)**: Act I fixes from playtests that reach every act: story characters gesture, pose and fade out as on live, Deckard Cain's rescue plays like the live game, waypoints open on the live game's schedule, traps hurt, campfire banter plays, quest, event, bounty and rift rewards follow the live game, and endgame and event objects stay out of the campaign.
 - **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
@@ -33,11 +34,56 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Unreleased
+# Patch 2.5.1
+
+### Altar of Rites
+
+- **Primordial Ashes work.** Salvage a Primal Ancient item for 55, and spend them on the Altar's powers. Ancient items give 3 Forgotten Souls and Primal Ancients 15.
+- **Props no longer stand inside the Altar in New Tristram** ([#257](https://github.com/Mateleo/blizzless-extended/pull/257)).
 
 ### Kanai's Cube
 
 - **A fourth Cube slot that takes any power.** Turn on `FourthKanaiCubeSlot` under `Items` in `config.mods.json`. The choice is saved, and armory sets remember it ([#258](https://github.com/Mateleo/blizzless-extended/pull/258)).
+
+### Act I and the story
+
+A round of Act I fixes, each checked against footage of the live game, that reach the other acts too.
+
+- A channeled skill such as Ray of Frost stops cleanly when you are teleported or thrown to another place, instead of firing on and shaking across the screen ([#439](https://github.com/Mateleo/blizzless-extended/issues/439)).
+- **People you pass speak one after the other.** Several used to start at once, and all but the first were silent or cut off. Whoever has to wait now speaks once it is quiet ([#435](https://github.com/Mateleo/blizzless-extended/issues/435)).
+- Leah keeps moving when the sick turn in the Slaughtered Calf Inn: she runs clear instead of walking a few steps and standing still among the Risen. Everyone who fights beside you in the story does the same ([#437](https://github.com/Mateleo/blizzless-extended/issues/437)).
+- The minimap shows a gold dot inside the ring around a thing your objective wants you to use or reach, such as the Cathedral's door or the Chancellor's altar ([#438](https://github.com/Mateleo/blizzless-extended/issues/438)).
+- The guards on New Tristram's gate towers shoot burning arrows ([#436](https://github.com/Mateleo/blizzless-extended/issues/436)).
+- *Reached Checkpoint* appears as you find Adria's hut, not some way past it. Every checkpoint and savepoint now has the size the game's data gives it, and counts for each player of a party, not only the first to arrive ([#440](https://github.com/Mateleo/blizzless-extended/issues/440)).
+- At Adria's hut, Leah speaks, runs to the cellar's stairs, stops and only then fades. Below, she waits right in front of the ladder ([#442](https://github.com/Mateleo/blizzless-extended/issues/442)).
+- Deckard Cain's meeting with the Skeleton King plays like the live game: he looks down over the broken ledge, backs away from it as the king rises, and faces him ([#444](https://github.com/Mateleo/blizzless-extended/issues/444)).
+- **A zombie that crawls on is really cut in two.** Its legs stay behind and the upper half crawls away from there. Before, the whole body stayed and a second torso appeared ([#443](https://github.com/Mateleo/blizzless-extended/issues/443)).
+- **Campaign areas are no longer overrun.** Every piece of the map used to get the same four or five packs, however small, so small caves were packed. The number now follows the ground there is to stand on, which gives Act I's open country about as many monsters as the live game. Small caves are half as full as before and still a bit fuller than live. Adventure Mode and rifts are unchanged ([#222](https://github.com/Mateleo/blizzless-extended/issues/222)).
+
+### Loot
+
+- **Primal Ancient items drop.** Finish a solo Greater Rift 70 to unlock them; the first one is guaranteed, and every property rolls at its best.
+- **Ancient items get more common from Torment I to VI**, instead of dropping at full rate at once.
+- **Kadala gives more rares**, magic and rare items split their primary and secondary properties like the live game, and items below level 70 no longer drop above your level.
+- **Legendary drops show on the minimap** ([#256](https://github.com/Mateleo/blizzless-extended/pull/256)).
+
+### Items and heroes
+
+- **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
+- **Hatred, Discipline and the other resources keep their value when you change area.**
+- **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
+
+### Rifts and Treasure Goblins
+
+- **Treasure Goblins run.** They no longer stand still, have the health the game gives them, and no longer show a boss health bar.
+- **Townsfolk no longer turn up inside rifts.** Urshi and your follower stay.
+- **Monsters forget heroes who died, left or are out of reach.**
+- **Very high experience bonuses no longer overflow**, and ordinary gems drop at their intended rate ([#230](https://github.com/Mateleo/blizzless-extended/pull/230)).
+
+### Server settings
+
+- **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
+- **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
 
 ---
 
