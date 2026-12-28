@@ -33,12 +33,37 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Unreleased
+# Patch 2.5.1
 
 ### Altar of Rites
 
 - **Primordial Ashes work.** Salvage a Primal Ancient item for 55, and spend them on the Altar's powers. Ancient items give 3 Forgotten Souls and Primal Ancients 15.
 - **Props no longer stand inside the Altar in New Tristram** ([#257](https://github.com/Mateleo/blizzless-extended/pull/257)).
+
+### Loot
+
+- **Primal Ancient items drop.** Finish a solo Greater Rift 70 to unlock them; the first one is guaranteed, and every property rolls at its best.
+- **Ancient items get more common from Torment I to VI**, instead of dropping at full rate at once.
+- **Kadala gives more rares**, magic and rare items split their primary and secondary properties like the live game, and items below level 70 no longer drop above your level.
+- **Legendary drops show on the minimap** ([#256](https://github.com/Mateleo/blizzless-extended/pull/256)).
+
+### Items and heroes
+
+- **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
+- **Hatred, Discipline and the other resources keep their value when you change area.**
+- **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
+
+### Rifts and Treasure Goblins
+
+- **Treasure Goblins run.** They no longer stand still, have the health the game gives them, and no longer show a boss health bar.
+- **Townsfolk no longer turn up inside rifts.** Urshi and your follower stay.
+- **Monsters forget heroes who died, left or are out of reach.**
+- **Very high experience bonuses no longer overflow**, and ordinary gems drop at their intended rate ([#230](https://github.com/Mateleo/blizzless-extended/pull/230)).
+
+### Server settings
+
+- **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
+- **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
 
 ---
 
@@ -146,6 +171,8 @@ A full-campaign retail parity update across Acts I–V and Adventure Mode, built
 
 - **No more inventory crash when entering another area.** Entering the Slaughtered Calf Inn or any other door, portal or waypoint no longer re-initializes your hero's inventory on the way out, which stopped assertion-enabled clients and leaked memory on every area change (#403).
 - Killing monsters for a bounty that hunts a unique can no longer freeze the server.
+>>>>>>> mine/dev
+>>>>>>> mine/dev
 
 ---
 
