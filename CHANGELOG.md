@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.5.1](#patch-251)**: Act I fixes that reach every act: fewer monsters where areas were overrun, one voice at a time, torn zombies, burning arrows, gold dots on the minimap, checkpoints that count for everyone, and story scenes with Leah and Deckard Cain that move like the live game.
 - **[Patch 2.5.0](#patch-250)**: full-campaign retail parity across Acts I–V: six more bosses fight with their own powers and data health, Diablo's Shadow Clones and Bone Prisons work, Caldeum's evacuation, Kulle's ghost, Stonefort catapults, Azmodan's visions, the Paths of the Drowned puzzle, guarded siege runes, Act V's closing cinematic and credits, 23 side events, hired follower lines, town NPC conversation lists, companion catch-up, Evasive Fire attack-speed pacing, and the area-change inventory crash fix.
 - **[Patch 2.4.0](#patch-240)**: Act I fixes from playtests that reach every act: story characters gesture, pose and fade out as on live, Deckard Cain's rescue plays like the live game, waypoints open on the live game's schedule, traps hurt, campfire banter plays, quest, event, bounty and rift rewards follow the live game, and endgame and event objects stay out of the campaign.
 - **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
@@ -34,6 +35,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ---
 
 # Patch 2.5.1
+
+### Act I and the story
+
+A round of Act I fixes, each checked against footage of the live game, that reach the other acts too.
+
+- A channeled skill such as Ray of Frost stops cleanly when you are teleported or thrown to another place, instead of firing on and shaking across the screen ([#439](https://github.com/Mateleo/blizzless-extended/issues/439)).
 
 ### Loot
 
@@ -166,8 +173,6 @@ A full-campaign retail parity update across Acts I–V and Adventure Mode, built
 
 - **No more inventory crash when entering another area.** Entering the Slaughtered Calf Inn or any other door, portal or waypoint no longer re-initializes your hero's inventory on the way out, which stopped assertion-enabled clients and leaked memory on every area change (#403).
 - Killing monsters for a bounty that hunts a unique can no longer freeze the server.
->>>>>>> mine/dev
->>>>>>> mine/dev
 
 ---
 

@@ -68,6 +68,8 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   Temple (`questdots`).
 - **Quest rings** take their label from a string list: `Gizmos` 52003 or `Monsters` 52021 (`QuestManager.MarkerName`).
 - **Elites** lose their ground ring at death only through `PlayEffect` 24 (`eliteaffixes`).
+- **Channeled skills** end when the hero is teleported or knocked away: the client creates the hero anew, and the beam's effect with it
+  (`channelteleport`).
 - **Weapons in hand:** the client draws them only for an actor sent with bit 0 of `ACDEnterKnown.Flags` (`follower`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and friends shoot only where `World.HasClearShot`.
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type

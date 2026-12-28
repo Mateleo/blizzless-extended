@@ -356,6 +356,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Position = position;
 			if (this is Player player)
 			{
+				// The client is about to create the hero again, and what was attached to the old one goes with it (#439).
+				World.PowerManager.InterruptChannels(player);
 				player.BetweenWorlds = true;
 				player.InGameClient.SendMessage(new ACDTranslateSyncMessage()
 				{
