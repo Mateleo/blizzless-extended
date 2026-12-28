@@ -30,6 +30,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public float CooldownReduction = 1f;
 
+		// Farther than this from the hero, a quest follower stops fighting and catches up.
+		public const float EscortLeash = 50f;
+
 		public bool QuestFollower = false;
 		public int? LastAttackTick { get; internal set; }
 		private int _lastResourceUpdateTick;

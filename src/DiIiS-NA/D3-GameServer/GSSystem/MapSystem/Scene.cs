@@ -61,6 +61,15 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return label >= 0 && AdventureLabels.Any(l => name.IndexOf(l, label, StringComparison.OrdinalIgnoreCase) >= 0);
 		}
 
+		// Bastion's Keep has each vendor twice on one spot, Act III's and Act IV's, for Adventure Mode to keep Act IV's: the data tags
+		// Act III's miner and fence StoryModeOnly, but misses the collector (#399).
+		private static void TagKeepCollector(List<Marker> markers)
+		{
+			if (markers.All(m => m.SNOHandle.Id != (int)ActorSno._a4_uniquevendor_collector_intown_01)) return;
+			foreach (var marker in markers.Where(m => m.SNOHandle.Id == (int)ActorSno._a3_uniquevendor_collector_intown_01 && !m.TagMap.ContainsKey(MarkerKeys.StoryModeOnly)))
+				marker.TagMap.Add(MarkerKeys.StoryModeOnly, new TagMapEntry(0, MarkerKeys.StoryModeOnly.ID, 1, null));
+		}
+
 		// Where a scene has a story and an Adventure Mode version of an actor, live's data tags the story one StoryModeOnly.
 		// Two events of Act V's battlefields, "(Demons)" and "(Forgotten War)", miss the tag and got both in Adventure Mode.
 		private static void TagStoryTwins(List<Marker> markers, List<Marker> adventureMarkers)
@@ -504,6 +513,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				if (eventMarkers != null) EventMarkers[snoId] = eventMarkers;
 				if (uberMarkers != null) UberMarkers[snoId] = uberMarkers;
 				if (adventureMarkers.Count > 0) TagStoryTwins(sceneMarkers, adventureMarkers);
+				TagKeepCollector(sceneMarkers);
 				if (sceneMarkers.Capacity != sceneMarkers.Count)
 					sceneMarkers.TrimExcess();
 			}

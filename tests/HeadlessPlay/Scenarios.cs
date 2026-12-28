@@ -33,6 +33,7 @@ public static class Scenarios
     {
         ["smoke"] = Smoke,
         ["escorts"] = EscortChecks.Run,
+        ["escortcatchup"] = EscortCatchUpChecks.Run,
         ["adria"] = EscortChecks.Adria,
         ["escortstory"] = EscortStoryChecks.Run,
         ["act1mechanics"] = ActOneMechanicsChecks.Run,
@@ -75,6 +76,9 @@ public static class Scenarios
         ["ambientdeaths"] = AmbientDeathChecks.Run,
         ["traps"] = TrapChecks.Run,
         ["banter"] = BanterChecks.Run,
+        ["followerlines"] = FollowerLineChecks.Run,
+        ["townlists"] = TownListChecks.Run,
+        ["tyraeltopics"] = TownListChecks.Tyrael,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,

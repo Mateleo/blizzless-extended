@@ -45,8 +45,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 			[(18151, 86674)] = new(18151, 86674, 87700, 46),
 			// Malachi still says Last Rites (108743) at 87700#50; his first prophecy is The Legacy of Cain's (#338).
 			[(181329, 137270)] = new(181329, 137270, 72095, -1),
-			// The merchant's "I've dug up some new things": silent during The Fallen Star, heard from The Legacy of Cain (#338).
-			[(177862, 211399)] = new(177862, 211399, 72095, -1),
 			// The Traveling Scholar on seeing Cain: retail does not let him be clicked as A Shattered Crown begins (#343). The step at
 			// which it does is not known.
 			[(141847, 141854)] = new(141847, 141854, 72221, 43),

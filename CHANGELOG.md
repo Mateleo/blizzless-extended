@@ -92,10 +92,24 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### Campaign (unreleased)
 
 - **Story fights count in the right place.** Killing monsters elsewhere no longer skips campaign fights. Mira stays in the cellar and the Soul Grinder guardian stays at her post. Haedrig stops following when Mira dies even if you have already left the cellar. Adventure Mode bounties are unchanged.
+- **Companions keep up with you**, in all five acts. Lorath, Leah and every other story companion used to drop far behind, even out of sight, when you hurried ahead. They now run through winding corridors instead of strolling from corner to corner, and one you have left behind for a moment is back at your side ([#400](https://github.com/Mateleo/blizzless-extended/issues/400)).
+
+### Conversations
+
+- **Your follower speaks up.** The Templar, the Scoundrel and the Enchantress you hired join in your talks with others and comment on the places you enter, in all five acts and in Adventure Mode. Hundreds of their lines never played (#398).
+- **No lines from followers you didn't hire.** A follower who isn't with you no longer answers from out of sight (#398).
 
 ### Combat
 
 - **Evasive Fire follows your attack speed.** Clicking faster no longer fires extra shots ([#229](https://github.com/Mateleo/blizzless-extended/pull/229)).
+
+### Conversations
+
+- **Town vendors speak up.** In every act and in Adventure Mode they call out their new goods when you come near and greet you when you click them. Each callout is heard once. Some vendors used to say nothing, and the miners could repeat another miner's line (#399).
+- **Tyrael has more to say in Adventure Mode.** Click him in town for *Bounties*, *The Horadrim Reborn*, *A New Cause*, *Kadala* and *Keeping Watch*. In Act V he also talks about Pandemonium beside the battering ram (#399).
+- **Bounties of Acts II to V can be handed in to Tyrael.** Clicking him did nothing (#399).
+- **The freed Iron Wolves are back in Khamsin Outpost** in *City of Blood*, each with a line to say (#399).
+- **One collector instead of two** stands in Bastion's Keep in Adventure Mode (#399).
 
 ### Stability
 

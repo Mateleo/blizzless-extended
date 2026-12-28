@@ -50,7 +50,8 @@ class CampaignAudit(unittest.TestCase):
     def test_stuck_and_jump_reset_on_world_change(self):
         far = actor("_leah", escort=True, owner=8, x=80)
         self.assertIn("left behind", findings(*(frame(t, far) for t in range(0, 5000, 500))))
-        self.assertIn("jump", findings(frame(0, far), frame(250, actor("_leah"))))
+        npc = actor("_leah", x=80)
+        self.assertIn("jump", findings(frame(0, npc), frame(250, actor("_leah"))))
         self.assertEqual("[]", findings(frame(0, far), frame(250, actor("_leah"), world="cellar")))
 
     def test_shared_goal_even_when_positions_are_distinct(self):
@@ -85,6 +86,13 @@ class CampaignAudit(unittest.TestCase):
         moved = dict(escort, x=840)
         self.assertEqual("[]", findings(frame(0, escort), frame(250, moved, x=840)))
         self.assertIn("jump", findings(frame(0, escort), frame(250, moved)))
+
+    def test_escort_left_behind_catches_up_in_one_step(self):
+        def leah(x):
+            return actor("_leah", escort=True, owner=8, x=x)
+        self.assertEqual("[]", findings(frame(0, leah(60)), frame(250, leah(6))))
+        self.assertIn("jump", findings(frame(0, leah(35)), frame(250, leah(6))))
+        self.assertIn("jump", findings(frame(0, leah(60)), frame(250, leah(120))))
 
     def test_leaving_garden_closes_observation_before_turn_in(self):
         cain = actor("_caindungeon", known=False)

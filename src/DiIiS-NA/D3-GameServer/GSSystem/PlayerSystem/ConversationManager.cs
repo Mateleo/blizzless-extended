@@ -77,104 +77,94 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private int GetDuration() =>
 			currentLineNode.DisplayTime((int)manager.ClientLanguage, player.Toon.VoiceClassId, player.Toon.Gender == 0 ? 0 : 1);
 
-		private ActorSystem.Actor GetSpeaker(Speaker speaker)
+		private ActorSno SpeakerSno(Speaker speaker) => speaker switch
 		{
-			switch (speaker)
-			{
-				case Speaker.AltNPC1:
-					return GetActorBySNO((ActorSno)asset.SNOAltNpc1);
-				case Speaker.AltNPC2:
-					return GetActorBySNO((ActorSno)asset.SNOAltNpc2);
-				case Speaker.AltNPC3:
-					return GetActorBySNO((ActorSno)asset.SNOAltNpc3);
-				case Speaker.AltNPC4:
-					return GetActorBySNO((ActorSno)asset.SNOAltNpc4);
-				case Speaker.Player:
-					return player;
-				case Speaker.PrimaryNPC:
-					// An escort who speaks lines the data gives to an invisible voice on the way (Kulle's spirit).
-					if (requirePresentSpeakers && speakerOverride is ActorSystem.Minion { QuestFollower: true } escort && escort.World == player.World)
-						return escort;
-					if (speakerOverride != null && speakerOverride.World == player.World &&
-						(speakerOverride.SNO == (ActorSno)asset.SNOPrimaryNpc ||
-						 speakerOverride is ActorSystem.InteractiveNPC npc && npc.OffersConversation(SNOId)))
-						return speakerOverride;
-					return GetActorBySNO((ActorSno)asset.SNOPrimaryNpc)
-						?? (requirePresentSpeakers && speakerOverride is not (null or ActorSystem.Gizmo) && speakerOverride.World == player.World ? speakerOverride : null);
-				case Speaker.EnchantressFollower:
-					return player.ActiveHireling is Enchantress en && en.World == player.World ? en : null;
-				case Speaker.ScoundrelFollower:
-					return player.ActiveHireling is Scoundrel sc && sc.World == player.World ? sc : null;
-				case Speaker.TemplarFollower:
-					return player.ActiveHireling is Templar tm && tm.World == player.World ? tm : null;
-				case Speaker.None:
-					return null;
-			}
-
-			return null;
-		}
-
-		private ActorSystem.Actor SearchFunc(ActorSno sno) => player.World.Actors.Values
-			.Where(actor => actor.SNO == sno && actor.IsRevealedToPlayer(player))
-			.OrderBy((actor) => PowerMath.Distance2D(actor.Position, player.Position)).FirstOrDefault();
-
-		// The betrayal has its own copies of the cast, and its lines name the usual ones.
-		private ActorSystem.Actor Performing(ActorSno sno) => SearchFunc(sno) ?? sno switch
-		{
-			ActorSno._adria => SearchFunc(ActorSno._adria_event47),
-			ActorSno._tyrael_act3 => SearchFunc(ActorSno._tyrael_event47),
-			ActorSno._leah_party => SearchFunc(ActorSno._leah_event47),
-			ActorSno._leah => SearchFunc(ActorSno._leah_adriacellar) ?? SearchFunc(ActorSno._leah_event47),
-			ActorSno._caindungeon => SearchFunc(ActorSno._cain_intro),
-			ActorSno._leahrefugeecamp => SearchFunc(ActorSno._leah_in_caldeum_uprising) ?? SearchFunc(ActorSno._leah),
-			_ => null
+			Speaker.PrimaryNPC => (ActorSno)asset.SNOPrimaryNpc,
+			Speaker.AltNPC1 => (ActorSno)asset.SNOAltNpc1,
+			Speaker.AltNPC2 => (ActorSno)asset.SNOAltNpc2,
+			Speaker.AltNPC3 => (ActorSno)asset.SNOAltNpc3,
+			Speaker.AltNPC4 => (ActorSno)asset.SNOAltNpc4,
+			Speaker.TemplarFollower => ActorSno._hireling_templar,
+			Speaker.ScoundrelFollower => ActorSno._hireling_scoundrel,
+			Speaker.EnchantressFollower => ActorSno._hireling_enchantress,
+			_ => ActorSno.__NONE
 		};
 
-		private uint AltNpcId(int sno) =>
-			sno > 0 && Performing((ActorSno)sno) is { } npc ? npc.DynamicID(player) : 0xFFFFFFFF;
-
-		private ActorSystem.Actor GetActorBySNO(ActorSno sno)
+		// The speaker if they are there, else null.
+		private ActorSystem.Actor FindSpeaker(Speaker speaker)
 		{
-			var result = Performing(sno);
+			if (speaker == Speaker.Player) return player;
+			var sno = SpeakerSno(speaker);
+			if ((int)sno <= 0 || player.World == null) return null;
+			if (speaker != Speaker.PrimaryNPC) return FindActor(sno);
+			// An escort who speaks lines the data gives to an invisible voice on the way (Kulle's spirit).
+			if (requirePresentSpeakers && speakerOverride is ActorSystem.Minion { QuestFollower: true } escort && escort.World == player.World)
+				return escort;
+			var overrideIsHere = speakerOverride != null && speakerOverride.World == player.World;
+			if (overrideIsHere && (speakerOverride.SNO == sno ||
+				speakerOverride is ActorSystem.InteractiveNPC npc && npc.OffersConversation(SNOId)))
+				return speakerOverride;
+			return FindActor(sno) ?? (overrideIsHere && requirePresentSpeakers && speakerOverride is not ActorSystem.Gizmo ? speakerOverride : null);
+		}
 
-			if (result != null)
-			{
-				return result;
-			}
+		private ActorSystem.Actor GetSpeaker(Speaker speaker)
+		{
+			if (FindSpeaker(speaker) is { } present) return present;
+			var sno = SpeakerSno(speaker);
+			// Nobody stands in for a follower the hero didn't hire.
+			if (requirePresentSpeakers || (int)sno <= 0 || Hireling.IsFollower(sno)) return null;
+			var standIn = player.World.SpawnMonster(sno, new Vector3D(player.Position.X, player.Position.Y, player.Position.Z + 150));
+			if (standIn != null) standIns.Add(standIn);
+			return standIn;
+		}
 
-			if (sno == ActorSno._templarnpc)
+		private ActorSystem.Actor FindActor(ActorSno sno)
+		{
+			if (player.ActiveHireling is { } hired && hired.IsSameFollower(sno)) return hired.World == player.World ? hired : null;
+			// The betrayal has its own copies of the cast, and its lines name the usual ones.
+			return Search(sno) ?? sno switch
 			{
-				return SearchFunc(ActorSno._templarnpc_imprisoned);
-			}
-			else
+				ActorSno._adria => Search(ActorSno._adria_event47),
+				ActorSno._tyrael_act3 => Search(ActorSno._tyrael_event47),
+				ActorSno._leah_party => Search(ActorSno._leah_event47),
+				ActorSno._leah => Search(ActorSno._leah_adriacellar) ?? Search(ActorSno._leah_event47),
+				ActorSno._caindungeon => Search(ActorSno._cain_intro),
+				ActorSno._leahrefugeecamp => Search(ActorSno._leah_in_caldeum_uprising) ?? Search(ActorSno._leah),
+				ActorSno._templarnpc => Search(ActorSno._templarnpc_imprisoned),
+				_ => null
+			};
+
+			ActorSystem.Actor Search(ActorSno wanted) => player.World.Actors.Values
+				.Where(actor => actor.SNO == wanted && actor.IsRevealedToPlayer(player))
+				.OrderBy(actor => PowerMath.Distance2D(actor.Position, player.Position)).FirstOrDefault();
+		}
+
+		private uint SpeakerId(ActorSystem.Actor speaker) => speaker != null && speaker.TryGetDynamicID(player, out var id) ? id : 0xFFFFFFFF;
+
+		private System.Collections.Generic.IEnumerable<Speaker> Speakers => lines.SelectMany(ConversationTree.LinesOf).Select(line => line.LineSpeaker);
+
+		internal bool HasPresentSpeaker => Speakers.Any(speaker => FindSpeaker(speaker) != null);
+
+		// The followers' talks need one of the followers they are for, except the few whose lines are for a hero or for Leah alone.
+		internal bool LacksFollower
+		{
+			get
 			{
-				if (requirePresentSpeakers) return null;
-				result = SearchFunc(sno);
-				if (result == null)
-				{
-					var standIn = player.World.SpawnMonster(sno,
-						new Vector3D(player.Position.X, player.Position.Y, player.Position.Z + 150));
-					if (standIn != null) standIns.Add(standIn);
-					return standIn;
-				}
-				else
-				{
-					result.Reveal(player);
-					return result;
-				}
+				if (ConversationType is not (ConversationTypes.FollowerCallout or ConversationTypes.FollowerBanter or ConversationTypes.FollowerSoundset)) return false;
+				var followers = Speakers.Where(speaker => Hireling.IsFollower(SpeakerSno(speaker))).ToArray();
+				return lines.Count == 0 || followers.Length > 0 && followers.All(speaker => FindSpeaker(speaker) == null);
 			}
 		}
 
-		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null, bool requirePresentSpeakers = false, string source = "script",
-			System.Collections.Generic.List<ConversationTreeNode> lines = null)
+		public Conversation(int snoConversation, Player player, ConversationManager manager, ActorSystem.Actor speakerOverride = null, bool requirePresentSpeakers = false, string source = "script")
 		{
 			this.speakerOverride = speakerOverride;
 			this.requirePresentSpeakers = requirePresentSpeakers;
 			this.source = source;
 			SNOId = snoConversation;
-			this.lines = lines ?? ConversationTree.Resolve(asset);
 			this.player = player;
 			this.manager = manager;
+			lines = ConversationTree.Resolve(asset, speaker => FindSpeaker(speaker) != null);
 		}
 
 		public void Start()
@@ -504,21 +494,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			while (lineIndex < lines.Count)
 			{
 				var root = lines[lineIndex];
-				if (root.ConvNodeType == 6)
-				{
-					if (GetSpeaker(root.LineSpeaker) == null || root.ChildNodes == null || root.ChildNodes.Count == 0)
-					{
-						lineIndex++;
-						LineIndex = lineIndex;
-						continue;
-					}
-					var child = root.ChildNodes.FirstOrDefault(c => c.ConvNodeType == 3) ?? root.ChildNodes[0];
-					currentLineNode = child.ConvNodeType == 4 ? ConversationTree.PickLine(child.ChildNodes) : child;
-				}
-				else if (root.ConvNodeType == 4)
-					currentLineNode = ConversationTree.PickLine(root.ChildNodes);
-				else
-					currentLineNode = root;
+				currentLineNode = ConversationTree.IsPick(root) ? ConversationTree.PickLine(root.ChildNodes) : root;
 
 				var speaker = GetSpeaker(currentLineNode.LineSpeaker);
 				if (speaker == null)
@@ -558,14 +534,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			player.InGameClient.SendMessage(new PlayConvLineMessage()
 			{
 				ActorID = speaker.DynamicID(player),
-				Field1 = new[]
+				Field1 = new[] // by Speaker
 				{
 					player.DynamicID(player),
-					asset.SNOPrimaryNpc != -1
-						? GetSpeaker(Speaker.PrimaryNPC)?.DynamicID(player) ?? 0xFFFFFFFF
-						: 0xFFFFFFFF,
-					AltNpcId(asset.SNOAltNpc1), AltNpcId(asset.SNOAltNpc2), AltNpcId(asset.SNOAltNpc3), AltNpcId(asset.SNOAltNpc4),
-					0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF
+					SpeakerId(GetSpeaker(Speaker.PrimaryNPC)),
+					SpeakerId(FindSpeaker(Speaker.AltNPC1)), SpeakerId(FindSpeaker(Speaker.AltNPC2)),
+					SpeakerId(FindSpeaker(Speaker.AltNPC3)), SpeakerId(FindSpeaker(Speaker.AltNPC4)),
+					SpeakerId(FindSpeaker(Speaker.TemplarFollower)), SpeakerId(FindSpeaker(Speaker.ScoundrelFollower)),
+					SpeakerId(FindSpeaker(Speaker.EnchantressFollower))
 				},
 
 				PlayLineParams = new PlayLineParams()
@@ -710,26 +686,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		public bool StartConversation(int snoConversation, ActorSystem.Actor speakerOverride, bool requirePresentSpeakers, string source = "script")
 		{
 			if (!MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(snoConversation, out var assetEntry) ||
-			    assetEntry.Data is not DiIiS_NA.Core.MPQ.FileFormats.Conversation asset)
+			    assetEntry.Data is not DiIiS_NA.Core.MPQ.FileFormats.Conversation)
 			{
 				Logger.Warn("Conversation not found: {0}", snoConversation);
 				return false;
 			}
 
-			var lines = ConversationTree.Resolve(asset);
-			if (asset.ConversationType == ConversationTypes.FollowerCallout && !HasAvailableFollowerSpeaker(lines) &&
-				!(requirePresentSpeakers && !lines.Any(CallsForFollower)))
-				return false;
-
-			if (requirePresentSpeakers && !HasPlayableRootSpeaker(asset, lines, speakerOverride))
-				return false;
-
-			if (snoConversation != 131349 && !openConversations.ContainsKey(snoConversation))
+			if (!openConversations.ContainsKey(snoConversation))
 			{
+				var newConversation = new Conversation(snoConversation, player, this, speakerOverride, requirePresentSpeakers, source);
+				if (newConversation.LacksFollower || requirePresentSpeakers && !newConversation.HasPresentSpeaker) return false;
 #if DEBUG
 				Logger.Warn("Conversation started: {0}", snoConversation);
 #endif
-				Conversation newConversation = new Conversation(snoConversation, player, this, speakerOverride, requirePresentSpeakers, source, lines);
 				newConversation.ConversationEnded += new EventHandler(ConversationEnded);
 				if (!openConversations.TryAdd(snoConversation, newConversation))
 					return false;
@@ -751,71 +720,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 
 			return false;
-		}
-
-		private bool HasActiveFollower(Speaker speaker) => speaker switch
-		{
-			Speaker.TemplarFollower => player.ActiveHireling is Templar t && t.World == player.World,
-			Speaker.ScoundrelFollower => player.ActiveHireling is Scoundrel s && s.World == player.World,
-			Speaker.EnchantressFollower => player.ActiveHireling is Enchantress e && e.World == player.World,
-			_ => false
-		};
-
-		private static bool CallsForFollower(ConversationTreeNode node) =>
-			node.LineSpeaker is Speaker.TemplarFollower or Speaker.ScoundrelFollower or Speaker.EnchantressFollower ||
-			node.ChildNodes != null && node.ChildNodes.Any(CallsForFollower);
-
-		private bool HasAvailableFollowerSpeaker(System.Collections.Generic.List<ConversationTreeNode> lines)
-		{
-			foreach (var node in lines)
-			{
-				if (HasActiveFollower(node.LineSpeaker)) return true;
-				if (node.ChildNodes != null && node.ChildNodes.Any(c => HasActiveFollower(c.LineSpeaker))) return true;
-			}
-
-			return false;
-		}
-
-		private bool HasPlayableRootSpeaker(DiIiS_NA.Core.MPQ.FileFormats.Conversation asset,
-			System.Collections.Generic.List<ConversationTreeNode> lines, ActorSystem.Actor speakerOverride)
-		{
-			if (player.World == null)
-				return false;
-
-			bool IsAvailable(Speaker sp) => sp switch
-			{
-				Speaker.Player => true,
-				Speaker.TemplarFollower or Speaker.ScoundrelFollower or Speaker.EnchantressFollower => HasActiveFollower(sp),
-				Speaker.PrimaryNPC => HasNpcInWorld(asset.SNOPrimaryNpc, speakerOverride),
-				Speaker.AltNPC1 => HasNpcInWorld(asset.SNOAltNpc1, null),
-				Speaker.AltNPC2 => HasNpcInWorld(asset.SNOAltNpc2, null),
-				Speaker.AltNPC3 => HasNpcInWorld(asset.SNOAltNpc3, null),
-				Speaker.AltNPC4 => HasNpcInWorld(asset.SNOAltNpc4, null),
-				_ => false
-			};
-
-			foreach (var node in lines)
-			{
-				if (node.ConvNodeType == 4 && node.ChildNodes != null)
-				{
-					if (node.ChildNodes.Any(c => IsAvailable(c.LineSpeaker))) return true;
-					continue;
-				}
-				if (node.ConvNodeType == 6 && node.ChildNodes is not { Count: > 0 }) continue;
-				if (IsAvailable(node.LineSpeaker)) return true;
-			}
-
-			return false;
-		}
-
-		private bool HasNpcInWorld(int snoNpc, ActorSystem.Actor speakerOverride)
-		{
-			if (speakerOverride != null && speakerOverride.World == player.World &&
-			    (speakerOverride.SNO == (ActorSno)snoNpc || speakerOverride is not ActorSystem.Gizmo))
-				return true;
-			if (snoNpc <= 0 || player.World == null) return false;
-			var target = (ActorSno)snoNpc;
-			return player.World.Actors.Values.Any(a => a.SNO == target && a.IsRevealedToPlayer(player));
 		}
 
 		void ConversationEnded(object sender, EventArgs e)
