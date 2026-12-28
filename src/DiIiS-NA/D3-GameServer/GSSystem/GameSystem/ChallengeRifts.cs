@@ -212,7 +212,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			skills.Skill5 = Skill(5); skills.Rune5 = Rune(5);
 			skills.Passive0 = Passive(0); skills.Passive1 = Passive(1);
 			skills.Passive2 = Passive(2); skills.Passive3 = Passive(3);
-			skills.LegendaryPower0 = Cube(0); skills.LegendaryPower1 = Cube(1); skills.LegendaryPower2 = Cube(2);
+			skills.LegendaryPower0 = Cube(0); skills.LegendaryPower1 = Cube(1); skills.LegendaryPower2 = Cube(2); skills.LegendaryPower3 = Cube(3);
 			skills.PotionGBID = -1;
 			if (skills.Id == 0) DBSessions.SessionSave(skills);
 			else DBSessions.SessionUpdate(skills);

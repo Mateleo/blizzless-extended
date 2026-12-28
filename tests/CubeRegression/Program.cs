@@ -112,6 +112,16 @@ Check("wildcard 4th Kanai's Cube slot accepts any category for eligible classes 
 
     var skills = new DBActiveSkills { LegendaryPower3 = 12345 };
     Assert(skills.LegendaryPower3 == 12345, "LegendaryPower3 did not round-trip");
+
+    Func<int, int?> powerSno = gbid => gbid switch { 10 => 484709, 11 => 484709, 20 => 478491, _ => null };
+    var slots = new[] { 10, 20, -1, -1 };
+    var fromRegularToWildcard = (int[])Call("DuplicateSlots", slots, 3, 484709, powerSno);
+    Assert(fromRegularToWildcard.SequenceEqual(new[] { 0 }), "Assigning an already-slotted power to slot 3 did not clear its regular slot");
+    slots = new[] { -1, 20, -1, 11 };
+    var fromWildcardToRegular = (int[])Call("DuplicateSlots", slots, 0, 484709, powerSno);
+    Assert(fromWildcardToRegular.SequenceEqual(new[] { 3 }), "Assigning a wildcard power to its regular slot did not clear slot 3");
+    var unrelated = (int[])Call("DuplicateSlots", slots, 0, 999999, powerSno);
+    Assert(unrelated.Length == 0, "Assigning a distinct power cleared an unrelated slot");
 });
 
 var databaseConfig = args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..];

@@ -42,24 +42,24 @@ static class DatabaseChecks
 
                 var skills = new DBActiveSkills { Skill0 = 12345 };
                 Save(skills);
-                Execute("ALTER TABLE skills DROP COLUMN legendarypower0, DROP COLUMN legendarypower1, DROP COLUMN legendarypower2");
+                Execute("ALTER TABLE skills DROP COLUMN legendarypower0, DROP COLUMN legendarypower1, DROP COLUMN legendarypower2, DROP COLUMN legendarypower3");
                 var migration = new SchemaUpdate(config);
                 migration.Execute(false, true);
                 Require(migration.Exceptions.Count == 0, "Cube column migration failed");
                 skills = Read<DBActiveSkills>(skills.Id);
-                void ExpectSlots(int weapon, int armor, int jewelry)
+                void ExpectSlots(int weapon, int armor, int jewelry, int wildcard)
                 {
-                    var actual = (skills.LegendaryPower0, skills.LegendaryPower1, skills.LegendaryPower2);
-                    Require(actual == (weapon, armor, jewelry), $"Expected Cube slots {(weapon, armor, jewelry)}, got {actual}");
+                    var actual = (skills.LegendaryPower0, skills.LegendaryPower1, skills.LegendaryPower2, skills.LegendaryPower3);
+                    Require(actual == (weapon, armor, jewelry, wildcard), $"Expected Cube slots {(weapon, armor, jewelry, wildcard)}, got {actual}");
                     Require(skills.Skill0 == 12345, $"Migration changed existing skill 12345 to {skills.Skill0}");
                 }
-                ExpectSlots(-1, -1, -1);
-                (skills.LegendaryPower0, skills.LegendaryPower1, skills.LegendaryPower2) = (-844626822, 334197455, 42);
+                ExpectSlots(-1, -1, -1, -1);
+                (skills.LegendaryPower0, skills.LegendaryPower1, skills.LegendaryPower2, skills.LegendaryPower3) = (-844626822, 334197455, 42, 27086075);
                 Update(skills);
                 migration.Execute(false, true);
                 Require(migration.Exceptions.Count == 0, "Repeated Cube migration failed");
                 skills = Read<DBActiveSkills>(skills.Id);
-                ExpectSlots(-844626822, 334197455, 42);
+                ExpectSlots(-844626822, 334197455, 42, 27086075);
                 if (recipe == null) return;
 
                 DBGameAccount Account() => new() { CraftItem4 = 100, HoradricA1 = 100, HoradricA2 = 100, HoradricA3 = 100, HoradricA4 = 100, HoradricA5 = 100,

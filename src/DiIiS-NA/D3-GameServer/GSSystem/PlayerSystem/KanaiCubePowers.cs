@@ -200,29 +200,51 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
+		internal static int[] DuplicateSlots(int[] slots, int targetSlot, int powerSno, Func<int, int?> resolvePowerSno)
+		{
+			var duplicates = new List<int>();
+			for (var other = 0; other < slots.Length; other++)
+				if (other != targetSlot && slots[other] != -1 && resolvePowerSno(slots[other]) == powerSno)
+					duplicates.Add(other);
+			return duplicates.ToArray();
+		}
+
+		private static void SetSavedSlot(DBActiveSkills skills, int slot, int gbid)
+		{
+			switch (slot)
+			{
+				case 0: skills.LegendaryPower0 = gbid; break;
+				case 1: skills.LegendaryPower1 = gbid; break;
+				case 2: skills.LegendaryPower2 = gbid; break;
+				case 3: skills.LegendaryPower3 = gbid; break;
+			}
+		}
+
 		public static void AssignPower(Player player, AssignLegendaryPowerMessage message)
 		{
 			var slot = message.Field1;
 			if (slot < 0 || slot >= SlotCount(player)) return;
 			var gbid = message.SNOSkill;
+			LegendaryPower power = null;
 			if (gbid != -1)
 			{
-				var power = GetPower(gbid);
+				power = GetPower(gbid);
 				if (!CanAssign(power, player.Toon.Class, slot) ||
 					!ReadCollection(Collection(player)).Any(i => GetPower(i)?.PowerSno == power.PowerSno)) return;
 				gbid = power.Item.Hash;
 			}
+			var cleared = power == null
+				? Array.Empty<int>()
+				: DuplicateSlots(player.SkillSet.LegendaryPowers, slot, power.PowerSno, i => GetPower(i)?.PowerSno);
 			player.UpdateSavedSkills(skills =>
 			{
-				switch (slot)
-				{
-					case 0: skills.LegendaryPower0 = gbid; break;
-					case 1: skills.LegendaryPower1 = gbid; break;
-					case 2: skills.LegendaryPower2 = gbid; break;
-					case 3: skills.LegendaryPower3 = gbid; break;
-				}
+				SetSavedSlot(skills, slot, gbid);
+				foreach (var other in cleared)
+					SetSavedSlot(skills, other, -1);
 			});
 			player.SkillSet.LegendaryPowers[slot] = gbid;
+			foreach (var other in cleared)
+				player.SkillSet.LegendaryPowers[other] = -1;
 			ApplyPowers(player);
 			player.SetAttributesByItemProcs();
 			player.UpdateHeroState();
