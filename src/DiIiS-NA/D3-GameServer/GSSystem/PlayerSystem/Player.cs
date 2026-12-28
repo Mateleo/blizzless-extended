@@ -1055,22 +1055,22 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public void SetAttributesByItemProcs()
     {
         EquippedLegendaryPowers.ApplyStoneOfJordan(this, EquippedLegendaryPowers.Elements(Toon.Class));
-        Attributes[GameAttributes.Item_Power_Passive, 248776] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 248776);
-        Attributes[GameAttributes.Item_Power_Passive, 248629] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 248629);
-        Attributes[GameAttributes.Item_Power_Passive, 247640] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 247640);
-        Attributes[GameAttributes.Item_Power_Passive, 249963] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 249963);
-        Attributes[GameAttributes.Item_Power_Passive, 249954] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 249954);
-        Attributes[GameAttributes.Item_Power_Passive, 246116] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 246116);
-        Attributes[GameAttributes.Item_Power_Passive, 247724] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 247724);
-        Attributes[GameAttributes.Item_Power_Passive, 245741] =
-            Inventory.GetItemBonus(GameAttributes.Item_Power_Passive, 245741);
+        SetItemPowersByItems();
+    }
+
+    private HashSet<int> _itemPowers = new();
+
+    // Skill speed formulas (bTraitActive) read the hero's own Item_Power_Passive. Only powers set here are cleared: the Altar has its own.
+    private void SetItemPowersByItems()
+    {
+        var powers = Inventory.GetItemPowers().Union(CubedPowerValues.Keys).ToHashSet();
+        foreach (var power in powers.Union(_itemPowers))
+        {
+            var value = GetLegendaryPowerValue(power);
+            if (Attributes[GameAttributes.Item_Power_Passive, power] != value)
+                Attributes[GameAttributes.Item_Power_Passive, power] = value;
+        }
+        _itemPowers = powers;
     }
 
     public void SetAttributesByItemSets()

@@ -265,6 +265,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 				case 22:
 				case 94:
 					return Evaluate(numb2, new TagKeyScript(numb3), attributes, rand, out result);
+				case 113: // bTraitActive: the item power this formula belongs to is equipped or cubed
+					result = attributes[GameAttributes.Item_Power_Passive, powerSNO] > 0f ? 1 : 0;
+					return true;
 				default:
 					if (numb1 >= 23 && numb1 <= 62)
 					{
@@ -272,7 +275,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 						TagKeyScript relativeTag = PowerTagHelper.GenerateTagForScriptFormula(SF_N);
 						return Evaluate(powerSNO, relativeTag, attributes, rand, out result);
 					}
-					else if (numb1 >= 63 && numb1 <= 113)
+					else if (numb1 >= 63 && numb1 <= 112)
 					{
 						result = BinaryIntToFloat(numb1);
 						return true;

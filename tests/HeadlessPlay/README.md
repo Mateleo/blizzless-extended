@@ -119,6 +119,7 @@ recordings.
 | `kadala70` | 1 | Kadala at level 70 |
 | `urshi` | 1 | Gem upgrade odds and attempts |
 | `altar` | 1 | Altar of Rites: prices, order, bonuses, hardcore |
+| `itemspeed` | 1 | An item power speeds its skill up while equipped or cubed, and the Altar's powers stay |
 | `armory` | 1 | Save, rename, icon, equip and clear a loadout |
 | `paragon` | 1 | GM command rights, `!levelup`, shared Paragon |
 | `achievementcmd` | 1 | `!achievement` by name, number and `all` |

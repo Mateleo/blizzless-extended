@@ -632,7 +632,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			return aps > 0f ? 60.0 / aps : 60.0;
 		}
 
-		public override double GetCastIntervalTicks(Actor user) => MinCastIntervalTicks(user);
+		private const int HuntersWrath = 440743;
+
+		public override double GetCastIntervalTicks(Actor user)
+		{
+			double interval = MinCastIntervalTicks(user);
+			if (user.Attributes[GameAttributes.Item_Power_Passive, HuntersWrath] > 0f &&
+				ScriptFormulaEvaluator.Evaluate(HuntersWrath, PowerTagHelper.GenerateTagForScriptFormula(0), user.Attributes, Rand, out float speed) && speed > 0f)
+				return interval / speed;
+			return interval;
+		}
 
 		public override IEnumerable<TickTimer> Main()
 		{

@@ -33,6 +33,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+- **Legendary items that make a skill faster do so**, equipped or in Kanai's Cube. Yang's Recurve, for example, makes Multishot 50% faster.
+
+---
+
 # Patch 2.5.0
 
 *December 28, 2026*
