@@ -123,6 +123,7 @@ public static class Scenarios
         ["paragon"] = EndgameChecks.Paragon,
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,
+        ["attackspeed"] = AttackSpeedChecks.Run,
         ["necro"] = NecromancerChecks.Run,
         ["questmarkers"] = QuestMarkerChecks.Run,
         ["questdots"] = QuestMarkerChecks.Dots,

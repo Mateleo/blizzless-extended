@@ -860,18 +860,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			Item itemOffHand = _equipment.GetEquipment(EquipmentSlotId.Off_Hand);
 			if (itemMainHand != null)
 			{
-				float main_aps = itemMainHand.Attributes[GameAttributes.Attacks_Per_Second_Item];
+				float main_aps = itemMainHand.Attributes[GameAttributes.Attacks_Per_Second_Item_Subtotal];
 				aps = main_aps;
 				if (itemOffHand != null && !Item.IsOffhand(itemOffHand.ItemType))
 				{
-					float off_aps = itemOffHand.Attributes[GameAttributes.Attacks_Per_Second_Item];
+					float off_aps = itemOffHand.Attributes[GameAttributes.Attacks_Per_Second_Item_Subtotal];
 					if (main_aps > 0f && off_aps > 0f)
 						aps = 2f / ((1f / (main_aps * 1.15f)) + (1f / (off_aps * 1.15f)));
 				}
 			}
 			else if (itemOffHand != null)
 			{
-				aps = itemOffHand.Attributes[GameAttributes.Attacks_Per_Second_Item];
+				aps = itemOffHand.Attributes[GameAttributes.Attacks_Per_Second_Item_Subtotal];
 			}
 
 			if (aps < 0.5f)
@@ -2182,7 +2182,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			foreach (var item in damaged)
 				item.UpdateDurability(item.Attributes[GameAttributes.Durability_Max]);
 			RemoveGoldAmount(cost);
-			if (fixedBroken) _owner.SetAttributesByItems();
+			if (fixedBroken) _owner.RefreshAttributes();
 			_owner.GrantAchievement(74987243307773);
 		}
 
@@ -2679,6 +2679,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return Loaded ? GetEquippedItems().Where(Counts).Sum(item => item.Attributes[attributeI, attributeKey]) : _owner.Attributes[attributeI];
 		}
 
+		// A weapon's own attack speed bonus is part of its Attacks_Per_Second_Item_Subtotal.
+		public float GetNonWeaponAttackSpeedPercent() => GetEquippedItems()
+			.Where(item => Counts(item) && item.Attributes[GameAttributes.Attacks_Per_Second_Item] <= 0f)
+			.Sum(item => item.Attributes[GameAttributes.Attacks_Per_Second_Item_Percent]);
+
 		public void SetGemBonuses()
 		{
 			uint countofGems = 0;
@@ -2700,7 +2705,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 								if (attr.SNOParam != -1)
 									_owner.Attributes[attrib, attr.SNOParam] += result;
 								else
-									_owner.Attributes[attrib] += result;
+									_owner.AddOnRefresh(attrib, result);
 							}
 					}
 					_owner.Attributes.BroadcastChangedIfRevealed();
@@ -2730,7 +2735,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 								if (attr.SNOParam != -1)
 									_owner.Attributes[attrib, attr.SNOParam] += result;
 								else
-									_owner.Attributes[attrib] += result;
+									_owner.AddOnRefresh(attrib, result);
 							}
 					}
 				}
@@ -2754,7 +2759,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 					broke |= counted && !Counts(equip);
 				}
 			}
-			if (broke) _owner.SetAttributesByItems();
+			if (broke) _owner.RefreshAttributes();
 		}
 
 		#endregion

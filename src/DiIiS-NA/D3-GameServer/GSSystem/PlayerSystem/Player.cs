@@ -596,7 +596,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             Attributes[attr, bonus.AttributeSpecifiers[0].SNOParam] +=
                                 result * assigned_bonuses[slot_index];
                         else
-                            Attributes[attr] += result * assigned_bonuses[slot_index];
+                            AddOnRefresh(attr, result * assigned_bonuses[slot_index]);
                     }
                     else if (GameAttributes.Attributes[bonus.AttributeSpecifiers[0].AttributeId] is GameAttributeI)
                     {
@@ -617,6 +617,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public float PercHPbeforeChange = 0;
 
     private float _apsPercentFromItems, _apsBonusFromItems;
+
+    // A refresh keeps the buffs' share of the attack speed attributes, so gems, sets and paragon record theirs to be replaced.
+    internal void AddOnRefresh(GameAttributeF attribute, float value)
+    {
+        Attributes[attribute] += value;
+        if (attribute == GameAttributes.Attacks_Per_Second_Percent) _apsPercentFromItems += value;
+        if (attribute == GameAttributes.Attacks_Per_Second_Bonus) _apsBonusFromItems += value;
+    }
 
     public void SetAttributesByItems()
     {
@@ -715,7 +723,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         Attributes[GameAttributes.Attacks_Per_Second] = Inventory.GetAPS();
 
-        var apsPercentItems = Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item_Percent) +
+        var apsPercentItems = Inventory.GetNonWeaponAttackSpeedPercent() +
             Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Percent);
         Attributes[GameAttributes.Attacks_Per_Second_Percent] += apsPercentItems - _apsPercentFromItems;
         _apsPercentFromItems = apsPercentItems;
@@ -724,7 +732,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         _apsBonusFromItems = apsBonusItems;
         Attributes[GameAttributes.Attacks_Per_Second_Item] = Inventory.IsDualWielding()
             ? Inventory.GetAPS()
-            : Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item);
+            : Inventory.GetItemBonus(GameAttributes.Attacks_Per_Second_Item_Subtotal);
         var a = Attributes[GameAttributes.Attacks_Per_Second];
         var b = Attributes[GameAttributes.Attacks_Per_Second_Percent];
         var c = Attributes[GameAttributes.Attacks_Per_Second_Bonus];
@@ -2640,11 +2648,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public void SetNewAttributes()
     {
-        Attributes[GameAttributes.Attacks_Per_Second_Percent] = 0;
-        _apsPercentFromItems = 0;
         Attributes[GameAttributes.Attacks_Per_Second_Percent_Uncapped] = 0;
         Attributes[GameAttributes.Attacks_Per_Second_Percent_Reduction] = 0;
-        Attributes[GameAttributes.Attacks_Per_Second_Percent_Cap] = 0;
     }
 
     private void _StartSkillCooldown(int snoPower, float seconds)
