@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.MPQ.FileFormats;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 {
@@ -44,8 +45,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 			[(18151, 86674)] = new(18151, 86674, 87700, 46),
 			// Malachi still says Last Rites (108743) at 87700#50; his first prophecy is The Legacy of Cain's (#338).
 			[(181329, 137270)] = new(181329, 137270, 72095, -1),
-			// The merchant's "I've dug up some new things": silent during The Fallen Star, heard from The Legacy of Cain (#338).
-			[(177862, 211399)] = new(177862, 211399, 72095, -1),
 			// The Traveling Scholar on seeing Cain: retail does not let him be clicked as A Shattered Crown begins (#343). The step at
 			// which it does is not known.
 			[(141847, 141854)] = new(141847, 141854, 72221, 43),
@@ -71,6 +70,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 		private static readonly int[] FallenStarRows = { 151087, 198503, 198521 };
 		// The two villagers by the well, about the militia: silent once The Legacy of Cain begins (#338).
 		private const int RumfordVillagers = 151107;
+
+		// Lavail thanks the hero in Bastion's Keep (101758/39). His double in Stonefort holds the same list.
+		private static readonly Dictionary<int, WorldSno> TalkWorlds = new() { [160644] = WorldSno.a3dun_hub_keep };
+
+		public static bool IsOfferedIn(WorldSno world, int conversation) => !TalkWorlds.TryGetValue(conversation, out var place) || place == world;
 
 		public static ConversationSlot Classify(ConversationTypes type) => type switch
 		{

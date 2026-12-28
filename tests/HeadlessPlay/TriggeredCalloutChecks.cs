@@ -1,11 +1,8 @@
-using DiIiS_NA.Core.Helpers.Hash;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
-using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
-using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
@@ -151,7 +148,7 @@ internal static class TriggeredCalloutChecks
         ok &= Scenarios.Expect(!Lines(bot, mark, FolScoundrelWortham).Any(),
             $"Follower callout {FolScoundrelWortham} stays silent without Scoundrel");
 
-        var scoundrel = HireScoundrel(world, player);
+        var scoundrel = FollowerLineChecks.Hire(player, FollowerLineChecks.Follower.Scoundrel);
         s.WaitUntil(() => scoundrel.TryGetDynamicID(player, out _), TimeSpan.FromSeconds(3));
         mark = bot.Client.MarkInbox();
         WalkAcross(s, bot, sphereOneShot.Position, 22f, 0f);
@@ -251,23 +248,6 @@ internal static class TriggeredCalloutChecks
         actor.AdjustPosition = false;
         actor.EnterWorld(pos);
         return actor;
-    }
-
-    static Scoundrel HireScoundrel(World world, DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player player)
-    {
-        var scoundrel = new Scoundrel(world, ActorSno._hireling_scoundrel, new TagMap());
-        scoundrel.SetUpAttributes(player);
-        scoundrel.GBHandle.Type = 4;
-        scoundrel.GBHandle.GBID = StringHashHelper.HashItemName("Scoundrel");
-        scoundrel.Attributes[GameAttributes.Pet_Creator] = player.PlayerIndex + 1;
-        scoundrel.Attributes[GameAttributes.Pet_Type] = 1;
-        scoundrel.Attributes[GameAttributes.Pet_Owner] = player.PlayerIndex + 1;
-        scoundrel.Attributes[GameAttributes.Untargetable] = false;
-        scoundrel.Attributes[GameAttributes.NPC_Is_Escorting] = true;
-        scoundrel.EnterWorld(player.Position);
-        scoundrel.Brain = new HirelingBrain(scoundrel, player);
-        player.ActiveHireling = scoundrel;
-        return scoundrel;
     }
 
     static void WalkAcross(Session s, Bot bot, Vector3D center, float fromDist, float toDist)

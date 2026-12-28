@@ -19,6 +19,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		private bool triggered = false;
 
+		// Every other spawner puts a copy of itself in the world instead: what their markers name was never tried in play.
+		private bool SpawnsWhatItsMarkerNames => SNO == ActorSno._snakeman_melee_a_spawner_evacuation;
+
 		public override ActorType ActorType
 		{
 			get { return ActorType.Gizmo; }
@@ -40,7 +43,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			if (SNO == ActorSno._spawner_zolt_centerpiece) return;
 
-            ActorToSpawnSNO = new SNOHandle(SNOGroup.Actor, (int)SNO);
+            if (!SpawnsWhatItsMarkerNames) ActorToSpawnSNO = new SNOHandle(SNOGroup.Actor, (int)SNO);
 
             try
             {

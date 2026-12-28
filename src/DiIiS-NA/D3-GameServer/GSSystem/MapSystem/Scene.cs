@@ -61,6 +61,15 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return label >= 0 && AdventureLabels.Any(l => name.IndexOf(l, label, StringComparison.OrdinalIgnoreCase) >= 0);
 		}
 
+		// Bastion's Keep has each vendor twice on one spot, Act III's and Act IV's, for Adventure Mode to keep Act IV's: the data tags
+		// Act III's miner and fence StoryModeOnly, but misses the collector (#399).
+		private static void TagKeepCollector(List<Marker> markers)
+		{
+			if (markers.All(m => m.SNOHandle.Id != (int)ActorSno._a4_uniquevendor_collector_intown_01)) return;
+			foreach (var marker in markers.Where(m => m.SNOHandle.Id == (int)ActorSno._a3_uniquevendor_collector_intown_01 && !m.TagMap.ContainsKey(MarkerKeys.StoryModeOnly)))
+				marker.TagMap.Add(MarkerKeys.StoryModeOnly, new TagMapEntry(0, MarkerKeys.StoryModeOnly.ID, 1, null));
+		}
+
 		// Where a scene has a story and an Adventure Mode version of an actor, live's data tags the story one StoryModeOnly.
 		// Two events of Act V's battlefields, "(Demons)" and "(Forgotten War)", miss the tag and got both in Adventure Mode.
 		private static void TagStoryTwins(List<Marker> markers, List<Marker> adventureMarkers)
@@ -115,6 +124,19 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			["NoEvent"] = (new[] { "FireGrateEvent", "The Descent Event", "Scare Zombie Event" }, Nowhere),
 		};
 
+		// The houses of Westmarch's events share their scenes with the rifts, where only the general encounters belong. By id:
+		// both kinds are labelled alike.
+		private static readonly Dictionary<int, string[]> SetWorlds = new()
+		{
+			[294635] = new[] { "x1_westm_int_rescue_guards_01" },
+			[321957] = new[] { "x1_westm_int_gen_a_01_captainstokely" },
+			[336243] = new[] { "x1_westm_int_gen_a_03_kingevent01" },
+			[336841] = new[] { "x1_westm_int_gen_b_02_kingevent02" }, [356841] = new[] { "x1_westm_int_gen_b_02_kingevent02" },
+			[336904] = new[] { "x1_westm_int_gen_a_04_kingevent03" },
+			[302894] = new[] { "x1_westm_int_gen_a_01zombiesorcerer" },
+			[294383] = Rifts, [289269] = Rifts, [331290] = Rifts, [362011] = Rifts, [362006] = Rifts,
+		};
+
 		private static string LabelOf(string set)
 		{
 			set = set.TrimEnd();
@@ -123,8 +145,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		}
 
 		// The worlds a labelled set is bound to, null for one that loads with its scene.
-		private static string[] WorldsOf(string label, IEnumerable<string> sceneLabels)
+		private static string[] WorldsOf(int set, string label, IEnumerable<string> sceneLabels)
 		{
+			if (SetWorlds.TryGetValue(set, out var bound)) return bound;
 			if (LabelWorlds.TryGetValue(label, out var worlds)) return worlds;
 			return Fallbacks.TryGetValue(label, out var fallback) && sceneLabels.Any(l => fallback.Instead.Contains(l, StringComparer.OrdinalIgnoreCase))
 				? fallback.Worlds : null;
@@ -311,6 +334,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 						actor.RotationAxis = marker.PRTransform.Quaternion.Vector3D;
 						actor.AdjustPosition = false;
 						if (actor is ActorSystem.Environment scenery) scenery.ClientBuilt = i < ownMarkers;
+						if (StartsHiddenActors.Hides(World.SNO, actor.SNO, marker.TagMap)) actor.HideFromPlayers();
 						actor.EnterWorld(position);
 						break;
 
@@ -464,7 +488,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 						target = eventMarkers ??= new List<Marker>();
 					else if (markerSetAssets[markerSet].Name.EndsWith(UberLabel, StringComparison.OrdinalIgnoreCase))
 						target = uberMarkers ??= new List<Marker>();
-					else if (WorldsOf(LabelOf(markerSetAssets[markerSet].Name), labels) is { } worlds)
+					else if (WorldsOf(markerSet, LabelOf(markerSetAssets[markerSet].Name), labels) is { } worlds)
 					{
 						boundSets.Add((worlds, markers));
 						continue;
@@ -489,6 +513,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				if (eventMarkers != null) EventMarkers[snoId] = eventMarkers;
 				if (uberMarkers != null) UberMarkers[snoId] = uberMarkers;
 				if (adventureMarkers.Count > 0) TagStoryTwins(sceneMarkers, adventureMarkers);
+				TagKeepCollector(sceneMarkers);
 				if (sceneMarkers.Capacity != sceneMarkers.Count)
 					sceneMarkers.TrimExcess();
 			}

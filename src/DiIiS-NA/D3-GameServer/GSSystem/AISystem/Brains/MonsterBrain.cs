@@ -495,7 +495,9 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
             var availablePowers = PresetPowers
                 .Where(p => (p.Value.CooldownTimer == null || p.Value.CooldownTimer.TimedOut) &&
-                            PowerLoader.HasImplementationForPowerSNO(p.Key)).Select(p => p.Key).ToList();
+                            PowerLoader.HasImplementationForPowerSNO(p.Key) &&
+                            (Body is not Boss || PowerLoader.CreateImplementationForPowerSNO(p.Key) is not BossSkill skill || skill.CanCast(Body, Target)))
+                .Select(p => p.Key).ToList();
             if (availablePowers.Where(p => p != 30592).TryPickRandom(out var selectedPower))
             {
                 return selectedPower;

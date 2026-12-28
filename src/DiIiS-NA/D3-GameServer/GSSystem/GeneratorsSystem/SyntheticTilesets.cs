@@ -50,10 +50,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			: prefix == ZoltRandom ? 19798
 			: null;
 
-		public static bool Covers(WorldSno world) => Tilesets.ContainsKey(world) || Named.Contains(world) || Listed.Contains(world);
+		public static bool Covers(WorldSno world) => Tilesets.ContainsKey(world) || Named.Contains(world) || Listed.Contains(world) || WestmarchHouses.Of(world) != null;
 
-		public static int? NamedScene(string worldName)
+		public static int? NamedScene(WorldSno world, string worldName)
 		{
+			if (WestmarchHouses.Of(world) is { } house) return house.Scene;
 			int? best = null;
 			var length = 0;
 			foreach (var (id, asset) in MPQStorage.Data.Assets[SNOGroup.Scene])
@@ -66,7 +67,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return best;
 		}
 
-		public static int LevelAreaFor(Game game, WorldSno world, string worldName) => game.Worlds
+		public static int LevelAreaFor(Game game, WorldSno world, string worldName) => WestmarchHouses.Of(world)?.LevelArea ?? game.Worlds
 			.SelectMany(w => w.Portals).Select(p => p.Destination)
 			.FirstOrDefault(d => d?.WorldSNO == (int)world && d.DestLevelAreaSNO > 0)?.DestLevelAreaSNO ?? LevelAreaNamed(worldName);
 
