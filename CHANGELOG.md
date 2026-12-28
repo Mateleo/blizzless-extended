@@ -33,6 +33,17 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Patch 2.5.1
+
+### Rifts and Treasure Goblins
+
+- **Treasure Goblins run.** They no longer stand still, have the health the game gives them, and no longer show a boss health bar.
+- **Townsfolk no longer turn up inside rifts.** Urshi and your follower stay.
+- **Monsters forget heroes who died, left or are out of reach.**
+- **Very high experience bonuses no longer overflow**, and ordinary gems drop at their intended rate ([#230](https://github.com/Mateleo/blizzless-extended/pull/230)).
+
+---
+
 # Patch 2.5.0
 
 *December 28, 2026*
@@ -137,6 +148,7 @@ A full-campaign retail parity update across Acts I–V and Adventure Mode, built
 
 - **No more inventory crash when entering another area.** Entering the Slaughtered Calf Inn or any other door, portal or waypoint no longer re-initializes your hero's inventory on the way out, which stopped assertion-enabled clients and leaked memory on every area change (#403).
 - Killing monsters for a bounty that hunts a unique can no longer freeze the server.
+>>>>>>> mine/dev
 
 ---
 
