@@ -306,7 +306,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			foreach (var existing in hub.Actors.Values.ToList())
 			{
 				if (!IsClearableProp(existing) || existing.Hidden) continue;
-				if (Vector3D.Distance(existing.Position, position) < 18f)
+				if (PowerMath.Distance2D(existing.Position, position) < 18f)
 				{
 					Logger.Info("Altar of Rites: hiding nearby actor {0} ({1}).", existing.SNO, existing.GetType().Name);
 					existing.Hidden = true;
