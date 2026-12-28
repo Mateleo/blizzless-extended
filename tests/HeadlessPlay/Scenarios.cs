@@ -124,6 +124,7 @@ public static class Scenarios
         ["autoplay"] = Autopilot.Run,
         ["barbarian"] = BarbarianChecks.Run,
         ["necro"] = NecromancerChecks.Run,
+        ["charges"] = ChargeCooldownChecks.Run,
         ["questmarkers"] = QuestMarkerChecks.Run,
         ["questdots"] = QuestMarkerChecks.Dots,
         ["itherael"] = QuestScriptSpawnChecks.Itherael,

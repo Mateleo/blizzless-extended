@@ -1483,9 +1483,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					if (!CoolDownStarted)
 					{
-						StartCooldownCharges(6f); CoolDownStarted = true;
+						int recharge = StartCooldownCharges(6f);
+						CoolDownStarted = true;
 
-						Task.Delay(6100).ContinueWith(delegate
+						Task.Delay(recharge + 100).ContinueWith(delegate
 						{
 							CoolDownStarted = false;
 							User.Attributes[GameAttributes.Skill_Charges, PowerSNO] = Math.Min(User.Attributes[GameAttributes.Skill_Charges, PowerSNO] + 1, Max);
@@ -1525,9 +1526,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					if (!CoolDownStarted)
 					{
-						StartCooldownCharges(6f); CoolDownStarted = true;
+						int recharge = StartCooldownCharges(6f);
+						CoolDownStarted = true;
 
-						Task.Delay(6100).ContinueWith(delegate
+						Task.Delay(recharge + 100).ContinueWith(delegate
 						{
 							CoolDownStarted = false;
 							User.Attributes[GameAttributes.Skill_Charges, PowerSNO] = Math.Min(User.Attributes[GameAttributes.Skill_Charges, PowerSNO] + 1, Max);

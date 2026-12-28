@@ -1298,7 +1298,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			if (Rune_A > 0)
 			{
-				StartCooldown(WaitSeconds(ScriptFormula(27)));
+				StartCooldown(ScriptFormula(27));
 				int maxAvatars = 4;
 				List<Actor> avatars = new List<Actor>();
 
@@ -1327,7 +1327,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (Rune_D > 0)
 			{
 				UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
-				StartCooldown(WaitSeconds(ScriptFormula(25)));
+				StartCooldown(ScriptFormula(25));
 				SpawnEffect(ActorSno._x1_crusader_phalanx3_blocker, User.Position, 0, WaitSeconds(5f));
 				yield break;
 			}
@@ -1335,7 +1335,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			if (Rune_E > 0)
 			{
 				UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
-				StartCooldown(WaitSeconds(ScriptFormula(32)));
+				StartCooldown(ScriptFormula(32));
 				int maxAvatars = 2;
 				List<Actor> avatars = new List<Actor>();
 

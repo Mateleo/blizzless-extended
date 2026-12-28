@@ -33,6 +33,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+- **Cooldown reduction shortens every wait.** Skills with charges, such as Sentry, Dashing Strike and Furious Charge, always took their full time to recharge, and Phalanx with the Bowmen, Shield Bearers or Bodyguard rune and Blood Rush always had their full cooldown.
+
+---
+
 # Patch 2.5.0
 
 *December 28, 2026*
