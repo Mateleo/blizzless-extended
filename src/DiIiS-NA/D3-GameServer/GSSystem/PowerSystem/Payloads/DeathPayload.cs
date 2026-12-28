@@ -60,6 +60,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 		static readonly Logger Logger = LogManager.CreateLogger();
 		public DamageType DeathDamageType;
 		public bool LootAndExp;
+		// How a body goes whose own power decides it, as one that bursts; unset, the blow does.
+		public AnimationSno DeathAnimation = AnimationSno._NONE;
 
 		public bool Successful = false;
 		public bool AutomaticHitEffects = true;
@@ -262,7 +264,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					Target.PlayAnimation(11, AnimationSno.angel_corrupt_death_01, 1f);
 					break;
 				default:
-					var animation = FindBestDeathAnimationSNO();
+					var animation = DeathAnimation != AnimationSno._NONE ? DeathAnimation : FindBestDeathAnimationSNO();
 					if (animation != AnimationSno._NONE)
 						Target.PlayAnimation(11, animation, 1f);
 					else

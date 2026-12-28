@@ -181,6 +181,7 @@ recordings.
 | `questdialogue` | 1 | Imperius, the Stranger and Adria through the next opening |
 | `questmarkers` | 1 | Map markers follow the quest |
 | `channelteleport` | 1 | Ray of Frost ends when the hero is teleported, and comes back with the held button |
+| `tornzombie` | 1 | A torn zombie dies in two and its crawler rises where the upper half lies |
 | `questdots` | 1 | Red minimap dots on the right monsters, gold ones on the things an objective wants |
 | `actchange` | 1 | Going from each act into the next |
 | `act1` | 1, then 2 | The Fallen Star and Rescue Cain, played through |
