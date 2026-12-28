@@ -147,6 +147,7 @@ EvasiveFireChecks.Run(Check);
 ConversationEligibilityChecks.Run(Check);
 RiftAndGoblinChecks.Run(Check);
 PilotApiChecks.Run(Check);
+GameModsReloadChecks.Run(Check);
 ClockChecks.Run(Check);
 MovementChecks.Run(Check);
 PlaythroughRuleChecks.Run(Check);
