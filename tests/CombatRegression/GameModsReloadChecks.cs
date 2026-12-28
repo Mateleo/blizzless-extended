@@ -20,6 +20,14 @@ static class GameModsReloadChecks
                 if (GameModsConfig.TryReadConfig(tempFile, out _, out var parseErr) || string.IsNullOrEmpty(parseErr))
                     throw new Exception("Corrupt JSON should be rejected");
 
+                File.WriteAllText(tempFile, "null");
+                if (GameModsConfig.TryReadConfig(tempFile, out _, out var nullErr) || string.IsNullOrEmpty(nullErr))
+                    throw new Exception("Literal null config should be rejected");
+
+                File.WriteAllText(tempFile, """{"Rate":null}""");
+                if (GameModsConfig.TryReadConfig(tempFile, out _, out var nullSectionErr) || string.IsNullOrEmpty(nullSectionErr))
+                    throw new Exception("Null config section should be rejected");
+
                 File.WriteAllText(tempFile, """{"Rate":{"Experience":5.0,"Gold":3.0,"Drop":2.0}}""");
                 if (!GameModsConfig.TryReadConfig(tempFile, out var cfg, out var okErr) || cfg == null)
                     throw new Exception($"Valid config failed to parse: {okErr}");

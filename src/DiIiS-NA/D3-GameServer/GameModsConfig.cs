@@ -165,14 +165,21 @@ public class GameModsConfig
                 return false;
             }
 
-            if (content.TryFromJson(out GameModsConfig parsed, out Exception ex) && parsed != null)
+            var parsed = JsonSerializer.Deserialize<GameModsConfig>(content, JsonExtensions.IndentedOptions);
+            if (parsed == null)
             {
-                config = parsed;
-                return true;
+                error = "deserialized to null";
+                return false;
             }
 
-            error = ex?.Message ?? "deserialized to null";
-            return false;
+            if (HasNullSection(parsed))
+            {
+                error = $"{ConfigFileName} contains a null configuration section.";
+                return false;
+            }
+
+            config = parsed;
+            return true;
         }
         catch (Exception ex)
         {
@@ -180,6 +187,15 @@ public class GameModsConfig
             return false;
         }
     }
+
+    private static bool HasNullSection(GameModsConfig cfg) =>
+        cfg.Rate == null || cfg.Rate.HealthByDifficulty == null || cfg.Rate.DamageByDifficulty == null
+        || cfg.Health == null || cfg.Monster == null || cfg.Boss == null || cfg.Quest == null
+        || cfg.Player == null || cfg.Player.Multipliers == null
+        || cfg.Player.Multipliers.Strength == null || cfg.Player.Multipliers.Dexterity == null
+        || cfg.Player.Multipliers.Intelligence == null || cfg.Player.Multipliers.Vitality == null
+        || cfg.Items == null || cfg.Items.UnidentifiedDropChances == null
+        || cfg.Minimap == null || cfg.NephalemRift == null;
 
     private static bool LoadSettings(string path, bool isInitialLoad)
     {
@@ -224,13 +240,17 @@ public class GameModsConfig
 
     private static void StartWatcher()
     {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(ConfigPath));
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+            return;
+
         try
         {
-            var dir = Path.GetDirectoryName(Path.GetFullPath(ConfigPath));
-            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
-                return;
-
-            _debounceTimer = new Timer(_ => ReloadSettings(), null, Timeout.Infinite, Timeout.Infinite);
+            _debounceTimer = new Timer(_ =>
+            {
+                try { ReloadSettings(); }
+                catch (Exception ex) { Logger.Error($"Failed to reload {ConfigFileName}: {ex.Message}"); }
+            }, null, Timeout.Infinite, Timeout.Infinite);
             _watcher = new FileSystemWatcher(dir, ConfigFileName)
             {
                 NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
@@ -244,27 +264,31 @@ public class GameModsConfig
             _watcher.Changed += onChange;
             _watcher.Created += onChange;
             _watcher.Renamed += onRename;
-
-            // Polling fallback for Docker bind mounts / network filesystems where inotify events do not fire.
-            _pollTimer = new Timer(_ =>
-            {
-                try
-                {
-                    var path = ConfigPath;
-                    if (!File.Exists(path)) return;
-                    var writeTime = File.GetLastWriteTimeUtc(path);
-                    if (writeTime != _lastWriteTimeUtc)
-                        ReloadSettings();
-                }
-                catch { }
-            }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
-
-            Logger.Info($"Watching {ConfigFileName} for live changes.");
         }
         catch (Exception ex)
         {
-            Logger.Warn($"Could not start file watcher for {ConfigFileName}: {ex.Message}. Use !game reload-mods instead.");
+            _debounceTimer?.Dispose();
+            _debounceTimer = null;
+            Logger.Warn($"Could not start file watcher for {ConfigFileName}: {ex.Message}. Falling back to polling and !game reload-mods.");
         }
+
+        // Polling fallback for Docker bind mounts / network filesystems where inotify events do not fire.
+        _pollTimer = new Timer(_ =>
+        {
+            try
+            {
+                var path = ConfigPath;
+                if (!File.Exists(path)) return;
+                var writeTime = File.GetLastWriteTimeUtc(path);
+                DateTime lastWrite;
+                lock (InstanceCreationLock) lastWrite = _lastWriteTimeUtc;
+                if (writeTime != lastWrite)
+                    ReloadSettings();
+            }
+            catch { }
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+        Logger.Info($"Watching {ConfigFileName} for live changes.");
     }
 
     private static GameModsConfig CreateDefaultFile(string path)
@@ -282,7 +306,7 @@ public static class JsonExtensions
 {
     private const bool Indented = true;
 
-    private static readonly JsonSerializerOptions IndentedOptions = new()
+    internal static readonly JsonSerializerOptions IndentedOptions = new()
     {
         WriteIndented = true,
         IncludeFields = true,

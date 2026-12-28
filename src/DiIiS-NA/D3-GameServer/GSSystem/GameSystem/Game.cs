@@ -235,12 +235,20 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private GameModsConfig _appliedMods;
 		public float HpModifier
 		{
-			get => _baseHpModifier * GameModsConfig.Instance.Rate.GetHealthByDifficulty(Difficulty) * GameModsConfig.Instance.Monster.HealthMultiplier;
+			get
+			{
+				var mods = GameModsConfig.Instance;
+				return _baseHpModifier * mods.Rate.GetHealthByDifficulty(Difficulty) * mods.Monster.HealthMultiplier;
+			}
 			set => _baseHpModifier = value;
 		}
 		public float DmgModifier
 		{
-			get => _baseDmgModifier * GameModsConfig.Instance.Rate.GetDamageByDifficulty(Difficulty) * GameModsConfig.Instance.Monster.DamageMultiplier;
+			get
+			{
+				var mods = GameModsConfig.Instance;
+				return _baseDmgModifier * mods.Rate.GetDamageByDifficulty(Difficulty) * mods.Monster.DamageMultiplier;
+			}
 			set => _baseDmgModifier = value;
 		}
 
