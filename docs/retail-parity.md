@@ -74,6 +74,7 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   (`barkoverlap`).
 - **The gold dot** in a quest ring is `Quest_Monster` on a gizmo listed after `ACDCreateActorMessage`: what the objective wants
   used or reached, but not a way out or an NPC (`questdots`).
+- **Checkpoints and savepoints** go off at their marker's or actor's trigger size, once per hero (`legacyofcain`).
 - **Weapons in hand:** the client draws them only for an actor sent with bit 0 of `ACDEnterKnown.Flags` (`follower`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and friends shoot only where `World.HasClearShot`.
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type

@@ -45,6 +45,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - Leah keeps moving when the sick turn in the Slaughtered Calf Inn: she runs clear instead of walking a few steps and standing still among the Risen. Everyone who fights beside you in the story does the same ([#437](https://github.com/Mateleo/blizzless-extended/issues/437)).
 - The minimap shows a gold dot inside the ring around a thing your objective wants you to use or reach, such as the Cathedral's door or the Chancellor's altar ([#438](https://github.com/Mateleo/blizzless-extended/issues/438)).
 - The guards on New Tristram's gate towers shoot burning arrows ([#436](https://github.com/Mateleo/blizzless-extended/issues/436)).
+- *Reached Checkpoint* appears as you find Adria's hut, not some way past it. Every checkpoint and savepoint now has the size the game's data gives it, and counts for each player of a party, not only the first to arrive ([#440](https://github.com/Mateleo/blizzless-extended/issues/440)).
 
 ### Loot
 

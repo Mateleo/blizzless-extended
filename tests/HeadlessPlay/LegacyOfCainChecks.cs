@@ -9,6 +9,8 @@ using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
@@ -52,6 +54,7 @@ internal static class LegacyOfCainChecks
         ok &= WaypointAndGate(o);
         ok &= CathedralEntrance(o);
         ok &= HutObjectives(o);
+        ok &= HutCheckpoint(o);
         ok &= HutWall(o);
         ok &= Cellar(o);
         return ok;
@@ -190,6 +193,49 @@ internal static class LegacyOfCainChecks
         return ok & Scenarios.Expect(s.WaitUntil(() => s.Bot0.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>()
                 .Any(m => m.PlayLineParams.SNOConversation == 167051), TimeSpan.FromSeconds(1)),
             "and Leah calls out the hidden cellar at once");
+    }
+
+    // #440: the checkpoint's own circle (25 units) reaches as far as the objective's, and every hero gets it.
+    static bool HutCheckpoint(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"hut{Guid.NewGuid():N}"), act: 0, quest: Quest, step: 49, level: 7);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var hole = town.GetActorsBySNO(ActorSno._g_portal_square_blue_cellar).First();
+        ClearMonsters(s, hole);
+        var checkpoint = town.Actors.Values.OfType<Checkpoint>().OrderBy(c => MovementHelpers.GetDistance(c.Position, hole.Position)).First();
+        var ok = true;
+        foreach (var bot in s.Bots)
+        {
+            bot.Player.Attributes[GameAttributes.Invulnerable] = true;
+            var mark = bot.Client.MarkInbox();
+            bool Told() => bot.Client.MessagesAfter(mark).OfType<PlayEffectMessage>().Any(m => m.Effect == Effect.Checkpoint);
+            void Stand(float away)
+            {
+                lock (s.Game.UpdateLock) bot.Player.ArriveAt(town, new Vector3D(checkpoint.Position.X, checkpoint.Position.Y + away, checkpoint.Position.Z));
+                Thread.Sleep(500);
+                bot.MoveTo(bot.Player.Position);
+            }
+            Stand(32f);
+            s.WaitUntil(Told, TimeSpan.FromSeconds(3));
+            ok &= Scenarios.Expect(!Told(), $"{bot.Name} is not at the checkpoint from 32 units away");
+            Stand(20f);
+            ok &= Scenarios.Expect(s.WaitUntil(Told, TimeSpan.FromSeconds(3)), $"{bot.Name} reaches it from 20 units away");
+        }
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 39, TimeSpan.FromSeconds(2)), $"as \"Find Adria's Hut\" is done (step {s.Game.CurrentStep})");
+
+        // A savepoint is each hero's own too.
+        var save = town.Actors.Values.OfType<Savepoint>().First();
+        foreach (var bot in s.Bots)
+        {
+            var mark = bot.Client.MarkInbox();
+            lock (s.Game.UpdateLock) bot.Player.ArriveAt(town, new Vector3D(save.Position));
+            Thread.Sleep(500);
+            bot.MoveTo(bot.Player.Position);
+            ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<SavePointInfoMessage>().Any(), TimeSpan.FromSeconds(3)),
+                $"{bot.Name} reaches the savepoint at {save.Position}");
+        }
+        return ok;
     }
 
     static void ClearMonsters(Session s, Actor around)
