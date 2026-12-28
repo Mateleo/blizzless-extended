@@ -51,9 +51,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				case ActorSno._fleshpitflyer_b: projectileId = ActorSno._skeletonmage_poison_projectile; break;
 				case ActorSno._demonflyer_c_bomber: projectileId = ActorSno._demonflyer_bomb_projectile; break;
 			}
+			// The guards on New Tristram's towers shoot burning arrows, the ones on the ground plain ones. No data names the
+			// burning one: of all the arrows with fire this one looks like the retail video's (#436).
+			var burning = User.SNO is ActorSno._tristramgateguardr or ActorSno._tristramgateguardr_event;
+			if (burning) projectileId = ActorSno._ranger_bombarrow;
 			SetProjectile(this, projectileId, User.Position, 1f, (hit) =>
 			{
-				WeaponDamage(hit, 1.00f, DamageType.Physical);
+				WeaponDamage(hit, 1.00f, burning ? DamageType.Fire : DamageType.Physical);
 				projectile.Destroy();
 			});
 			return Launch();

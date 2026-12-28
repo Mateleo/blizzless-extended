@@ -56,6 +56,10 @@ internal static class GateGuardChecks
         ok &= Scenarios.Expect(shots.All(a => a.Height >= 4f),
             $"arrows leave at bow height (lowest {shots.Select(a => a.Height).DefaultIfEmpty().Min():0.0} above the guard's feet)");
 
+        // Retail (#436): the towers' arrows burn, the ground guards' don't.
+        ok &= Scenarios.Expect(shots.Any() && shots.All(a => a.Sno == (a.Guard.SNO == tower.SNO ? ActorSno._ranger_bombarrow : ActorSno._d3arrow)),
+            $"the towers' arrows burn, the others don't ({string.Join(", ", shots.Select(a => $"{a.Guard.SNO}:{a.Sno}").Distinct())})");
+
         var inbox = s.Bot0.Client.Inbox.ToList();
         foreach (var guard in shooters)
         {
@@ -115,7 +119,7 @@ internal static class GateGuardChecks
                 monster.Destroy();
     }
 
-    record Arrow(Actor Guard, Actor Target, float Height);
+    record Arrow(Actor Guard, Actor Target, float Height, ActorSno Sno);
 
     static List<Arrow> Watch(World world, List<Actor> guards, TimeSpan time)
     {
@@ -125,7 +129,7 @@ internal static class GateGuardChecks
         {
             foreach (var p in world.Actors.Values.OfType<Projectile>())
                 if (p.Context is PowerScript power && guards.Contains(power.User) && !seen.ContainsKey(p))
-                    seen[p] = new Arrow(power.User, power.Target, p.Position.Z - power.User.Position.Z);
+                    seen[p] = new Arrow(power.User, power.Target, p.Position.Z - power.User.Position.Z, p.SNO);
             Thread.Sleep(20);
         }
         return seen.Values.ToList();
