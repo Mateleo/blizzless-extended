@@ -67,8 +67,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private bool ended;
 
 		// A bark is a bubble over its speaker; the other types are dialogs, which only end by themselves.
-		private bool IsBark => ConversationType is ConversationTypes.AmbientFloat or ConversationTypes.AmbientGossip
-			or ConversationTypes.GlobalFloat;
+		private bool IsBark => IsBarkType(ConversationType);
+
+		internal static bool IsBarkType(ConversationTypes type) => type is ConversationTypes.AmbientFloat
+			or ConversationTypes.AmbientGossip or ConversationTypes.GlobalFloat;
 
 		internal bool IsBarkOf(ActorSystem.Actor actor) => IsBark && lineSpeaker == actor;
 
@@ -633,6 +635,26 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public bool IsAnythingSaid => !openConversations.IsEmpty;
 
+		private readonly ConcurrentDictionary<ActorSystem.Actor, bool> _waitingToBark = new();
+
+		// Nobody barks while the hero is spoken to: the client would show both bubbles and play one voice (#435). Who has to
+		// wait gets another try once it is quiet, whether the hero walks or stands.
+		internal bool MustWaitToBark(ActorSystem.Actor speaker)
+		{
+			if (!IsAnythingSaid) return false;
+			_waitingToBark[speaker] = true;
+			return true;
+		}
+
+		private void LetNextBark()
+		{
+			if (_waitingToBark.IsEmpty || IsAnythingSaid || player.World == null) return;
+			var waiting = _waitingToBark.Keys.Where(actor => actor.World == player.World)
+				.OrderBy(actor => PowerMath.Distance2D(actor.Position, player.Position)).ToList();
+			_waitingToBark.Clear();
+			foreach (var actor in waiting) actor.OnPlayerApproaching(player);
+		}
+
 		public bool IsOpen(int snoConversation) => openConversations.ContainsKey(snoConversation);
 
 		public bool IsInDialog(ActorSystem.Actor speaker) => openConversations.Values.Any(c => c.IsDialogOf(speaker));
@@ -896,6 +918,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			foreach (var pair in openConversations)
 				pair.Value.Update(tickCounter);
+
+			LetNextBark();
 		}
 
 		public void Consume(GameClient client, GameMessage message)
