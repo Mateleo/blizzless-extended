@@ -276,6 +276,15 @@ internal static class Autopilot
                             Thread.Sleep(500);
                             continue;
                         }
+                        // The step's fight is still going in a world the bot has left.
+                        var fight = game.Worlds.FirstOrDefault(w => w != leader.Player.World && visitedWorlds.Contains(w.SNO) && !failedHints.Contains(w.SNO) &&
+                            w.Actors.Values.Any(a => a is Monster { Dead: false, Visible: true } && a.Attributes[GameAttributes.Quest_Monster]));
+                        if (fight != null && stepClock.Elapsed > TimeSpan.FromSeconds(30))
+                        {
+                            lastAction = $"go back to the fight in {fight.SNO} (no trigger)";
+                            if (Travel(leader, fight.SNO) is { } lost) { failedHints.Add(fight.SNO); Log.Info($"autoplay {now.CurrentQuest}/{now.CurrentStep} no route back to {fight.SNO}: {lost}"); }
+                            continue;
+                        }
                         var back = stepLoadWorlds.FirstOrDefault(w => w != leader.Player.World.SNO && !failedHints.Contains(w));
                         if (back != default && stepClock.Elapsed > TimeSpan.FromSeconds(3))
                         {
@@ -347,8 +356,12 @@ internal static class Autopilot
             {
                 try
                 {
-                    // An event of the story (the catapults of 93684/18) keeps its own objective.
-                    var events = game.CurrentSideQuest != -1 && game.QuestProgress.QuestTriggers.Values.All(t => t.QuestEvent?.IsConsumed == true);
+                    // An event of the story (the catapults of 93684/18) keeps its own objective. A cursed chest or shrine the
+                    // party walked past does not: the brigands of 72738/92 have no trigger either, and come first.
+                    // Nor does one in another world: a bot that left the Drowned Temple for it left its story fight behind.
+                    var passedBy = game.SideQuestGizmo is { } gizmo && (gizmo.World != s.Bot0.Player.World ||
+                        game.SideQuestProgress.QuestTriggers.ContainsKey((int)gizmo.SNO) && !gizmo.IsRevealedToPlayer(s.Bot0.Player));
+                    var events = game.CurrentSideQuest != -1 && !passedBy && game.QuestProgress.QuestTriggers.Values.All(t => t.QuestEvent?.IsConsumed == true);
                     return (events ? game.SideQuestProgress : game.QuestProgress).QuestTriggers
                         .Where(t => t.Value.QuestEvent?.IsConsumed != true)
                         .Select(t => new Objective(t.Value.TriggerType, t.Key, t.Value.Counter, t.Value.Count, t.Value.World))
@@ -417,7 +430,9 @@ internal static class Autopilot
 
         string Interact(Bot bot, ActorSno sno)
         {
+            // Only one chest in five of a cursed chest's model is cursed; the others are never shown.
             var target = FindActors(bot, a => a.SNO == sno && !a.Dead && !usedTargets.Contains(a.GlobalID) &&
+                a is not DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.CursedChest { IsCursed: false } &&
                 !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated]).FirstOrDefault();
             if (target == null && usedTargets.Count > 0 && FindActors(bot, a => a.SNO == sno && !a.Dead &&
                     !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated]).Any())

@@ -95,14 +95,26 @@ internal static class EscortChecks
                     !actors.Any(a => a.GetProperty("id").GetUInt32() == source.GlobalID && a.GetProperty("known").GetBoolean()),
                     $"{act}/{b.Name}: pilot snapshot agrees with the client");
             }
+            // A blink leaves the escort walking after the hero, a longer jump brings them along; neither announces them again.
             var tpMarks = s.Bots.ToDictionary(b => b, b => b.Client.MarkInbox());
             lock (s.Game.UpdateLock) owner.Teleport(new Vector3D(owner.Position));
+            Thread.Sleep(500);
+            foreach (var b in s.Bots)
+                ok &= Scenarios.Expect(escort.IsRevealedToPlayer(b.Player) && !b.Client.MessagesAfter(tpMarks[b]).OfType<PetMessage>().Any(),
+                    $"{act}/{b.Name}: a blink leaves {source.SNO} and the portrait alone");
+            tpMarks = s.Bots.ToDictionary(b => b, b => b.Client.MarkInbox());
+            lock (s.Game.UpdateLock)
+            {
+                var spot = new Vector3D(owner.Position);
+                owner.Teleport(new Vector3D(spot.X + 40f, spot.Y, spot.Z));
+                owner.Teleport(spot);
+            }
             foreach (var b in s.Bots)
                 ok &= Scenarios.Expect(s.WaitUntil(() => escort.TryGetDynamicID(b.Player, out var pet) &&
                     b.Client.MessagesAfter(tpMarks[b]).OfType<PetMessage>().Any(m => m.PetId == pet && m.Type == 27),
                     TimeSpan.FromSeconds(4)) &&
                     !b.Client.MessagesAfter(tpMarks[b]).OfType<PetMessage>().Any(m => m.Type == 24),
-                    $"{act}/{b.Name}: teleport keeps {source.SNO} portrait without re-announcing");
+                    $"{act}/{b.Name}: a jump keeps {source.SNO} portrait without re-announcing");
 
             if (act == 0)
             {
