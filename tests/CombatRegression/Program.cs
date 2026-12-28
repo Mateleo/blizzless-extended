@@ -151,6 +151,7 @@ GameModsReloadChecks.Run(Check);
 ClockChecks.Run(Check);
 QuiverAndResourceChecks.Run(Check);
 MovementChecks.Run(Check);
+LootParityChecks.Run(Check);
 PlaythroughRuleChecks.Run(Check);
 EtchedSigilChecks.Run(Check);
 TwistedSwordChecks.Run(Check);

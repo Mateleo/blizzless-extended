@@ -35,6 +35,13 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 2.5.1
 
+### Loot
+
+- **Primal Ancient items drop.** Finish a solo Greater Rift 70 to unlock them; the first one is guaranteed, and every property rolls at its best.
+- **Ancient items get more common from Torment I to VI**, instead of dropping at full rate at once.
+- **Kadala gives more rares**, magic and rare items split their primary and secondary properties like the live game, and items below level 70 no longer drop above your level.
+- **Legendary drops show on the minimap** ([#256](https://github.com/Mateleo/blizzless-extended/pull/256)).
+
 ### Items and heroes
 
 - **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
@@ -159,6 +166,7 @@ A full-campaign retail parity update across Acts I–V and Adventure Mode, built
 
 - **No more inventory crash when entering another area.** Entering the Slaughtered Calf Inn or any other door, portal or waypoint no longer re-initializes your hero's inventory on the way out, which stopped assertion-enabled clients and leaked memory on every area change (#403).
 - Killing monsters for a bounty that hunts a unique can no longer freeze the server.
+>>>>>>> mine/dev
 >>>>>>> mine/dev
 
 ---
