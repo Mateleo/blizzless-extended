@@ -11,12 +11,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		private readonly int _startTick;
 		private Vector3D _position;
 
-		public WalkStep(Actor owner, Vector3D end)
+		public WalkStep(Actor owner, Vector3D end, float? speed = null)
 		{
 			_owner = owner;
 			_start = owner.Position;
 			End = end;
-			_speed = owner.WalkSpeed;
+			_speed = speed ?? owner.WalkSpeed;
 			_startTick = owner.World.Game.TickCounter;
 			_position = owner.Position;
 		}

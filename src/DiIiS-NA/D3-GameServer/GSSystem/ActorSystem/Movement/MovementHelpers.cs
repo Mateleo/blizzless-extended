@@ -64,7 +64,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			return IsWalkable(world, to);
 		}
 
-		private static bool IsWalkable(MapSystem.World world, Vector3D point) =>
+		internal static bool IsWalkable(MapSystem.World world, Vector3D point) =>
 			world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) &&
 			!world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.NoNavMeshIntersected);
 
