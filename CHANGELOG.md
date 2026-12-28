@@ -46,6 +46,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - The minimap shows a gold dot inside the ring around a thing your objective wants you to use or reach, such as the Cathedral's door or the Chancellor's altar ([#438](https://github.com/Mateleo/blizzless-extended/issues/438)).
 - The guards on New Tristram's gate towers shoot burning arrows ([#436](https://github.com/Mateleo/blizzless-extended/issues/436)).
 - *Reached Checkpoint* appears as you find Adria's hut, not some way past it. Every checkpoint and savepoint now has the size the game's data gives it, and counts for each player of a party, not only the first to arrive ([#440](https://github.com/Mateleo/blizzless-extended/issues/440)).
+- At Adria's hut, Leah speaks, runs to the cellar's stairs, stops and only then fades. Below, she waits right in front of the ladder ([#442](https://github.com/Mateleo/blizzless-extended/issues/442)).
 
 ### Loot
 
