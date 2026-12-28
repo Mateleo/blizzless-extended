@@ -44,6 +44,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **People you pass speak one after the other.** Several used to start at once, and all but the first were silent or cut off. Whoever has to wait now speaks once it is quiet ([#435](https://github.com/Mateleo/blizzless-extended/issues/435)).
 - Leah keeps moving when the sick turn in the Slaughtered Calf Inn: she runs clear instead of walking a few steps and standing still among the Risen. Everyone who fights beside you in the story does the same ([#437](https://github.com/Mateleo/blizzless-extended/issues/437)).
 - The minimap shows a gold dot inside the ring around a thing your objective wants you to use or reach, such as the Cathedral's door or the Chancellor's altar ([#438](https://github.com/Mateleo/blizzless-extended/issues/438)).
+- The guards on New Tristram's gate towers shoot burning arrows ([#436](https://github.com/Mateleo/blizzless-extended/issues/436)).
 
 ### Loot
 

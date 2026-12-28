@@ -89,6 +89,7 @@ Retail data and footage don't give these. Correct them if a clip does.
 - **Companions:** one more than 50 units behind for a second is brought back (`Minion.EscortLeash`).
 - **Elites:** areas without population data get at most three packs, one per eight scenes. "A foe worth killing!" comes
   within 40 yards, once per pack and at most once a minute.
+- **New Tristram's towers:** which projectile burns. No data names it; `Ranger_BombArrow` looks like the one in the footage.
 - **Act I:** the dying guard's spot, which blows Cain parries, how Leah gives ground in the inn, the number of cultists at the
   Drowned Temple, the brigands' variants, and that topic 141854 waits for 72221/43.
 - **Act II:** three people per evacuation cart. The cultists' footprints all show at once; live reveals them in stretches.
