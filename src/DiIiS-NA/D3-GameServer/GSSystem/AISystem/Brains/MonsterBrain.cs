@@ -155,16 +155,15 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
                 _powerDelay = new SecondsTickTimer(Body.World.Game, 1.0f);
 
-                if (AttackedBy != null)
-                    PriorityTarget = AttackedBy;
+                RefreshPriorityTarget();
 
                 if (PriorityTarget == null)
                 {
                     Actor[] targets;
 
                     if (Body.Attributes[GameAttributes.Team_Override] == 1)
-                        targets = Body.GetObjectsInRange<Monster>(GameModsConfig.Instance.Monster.LookupRange +10f)
-                            .Where(p => !p.Dead)
+                        targets = Body.GetObjectsInRange<Monster>(GameModsConfig.Instance.Monster.LookupRange + 10f)
+                            .Where(p => !p.Dead && p != Body)
                             .OrderBy((monster) => PowerMath.Distance2D(monster.Position, Body.Position))
                             .ToArray();
                     else
@@ -289,8 +288,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                 if (!_powerDelay.TimedOut) return;
                 _powerDelay = new SecondsTickTimer(Body.World.Game, 1.0f);
 
-                if (AttackedBy != null)
-                    PriorityTarget = AttackedBy;
+                RefreshPriorityTarget();
 
                 if (PriorityTarget == null)
                 {
@@ -316,7 +314,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
                         foreach (var monsterActor in targets.Where(tar => Target == null))
                             if (monsterActor is Monster { Brain: MonsterBrain brain } monster && monsterActor != Body)
-                                if (brain.AttackedBy != null)
+                                if (brain.AttackedBy != null && !IsInvalidPriorityTarget(brain.AttackedBy, GameModsConfig.Instance.Monster.LookupRange * 1.5f))
                                     Target = brain.AttackedBy;
                     }
                     else
@@ -460,6 +458,29 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                     CooldownTimer = new SecondsTickTimer(Body.World.Game, PresetPowers[skillSno].CooldownTime),
                     CooldownTime = PresetPowers[skillSno].CooldownTime
                 };
+        }
+
+        public bool IsInvalidPriorityTarget(Actor target, float maxRange) =>
+            target.Dead
+            || target.World != Body.World
+            || (target is Player p && (p.Attributes[GameAttributes.Loading] || p.World?.BuffManager?.GetFirstBuff<ActorGhostedBuff>(p) != null))
+            || PowerMath.Distance2D(target.Position, Body.Position) > maxRange;
+
+        public void RefreshPriorityTarget()
+        {
+            var maxRange = GameModsConfig.Instance.Monster.LookupRange * 1.5f;
+            if (Target != null && IsInvalidPriorityTarget(Target, maxRange))
+                Target = null;
+            if (PriorityTarget != null && IsInvalidPriorityTarget(PriorityTarget, maxRange))
+                PriorityTarget = null;
+
+            if (AttackedBy != null)
+            {
+                if (IsInvalidPriorityTarget(AttackedBy, maxRange))
+                    AttackedBy = null;
+                else
+                    PriorityTarget = AttackedBy;
+            }
         }
 
         protected virtual int PickPowerToUse()
