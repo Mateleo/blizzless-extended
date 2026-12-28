@@ -94,6 +94,7 @@ recordings.
 | Name | Bots | Checks |
 | --- | --- | --- |
 | `combat` | 1 | A monster hurts the hero and the hero hurts it |
+| `arsenal` | 1 | Multishot's Arsenal rockets damage a monster 40 yards away |
 | `walkpull` | 1 | A bot pulled by Vortex on its way still arrives |
 | `eliteaffixes` | 1 | Elite affix rules, and the effect of each affix. An encounter of 100-199 ms is replayed once for timing |
 | `affixload` | 1 | Effects of 60 elites stay bounded, end, and keep updates under 100 ms |

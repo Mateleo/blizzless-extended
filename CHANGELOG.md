@@ -33,6 +33,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+- **The rockets of Multishot's Arsenal rune hurt monsters.** They flew and exploded without doing any damage, and only aimed at monsters right beside you.
+
+---
+
 # Patch 2.5.0
 
 *December 28, 2026*

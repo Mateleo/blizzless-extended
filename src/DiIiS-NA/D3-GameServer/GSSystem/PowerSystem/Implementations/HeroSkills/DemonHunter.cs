@@ -1427,7 +1427,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				targetDirs = new Vector3D[(int)ScriptFormula(3)];
 
 				int takenPos = 0;
-				foreach (Actor actor in GetEnemiesInRadius(User.Position, ScriptFormula(24)).Actors)
+				foreach (Actor actor in GetEnemiesInRadius(User.Position, ScriptFormula(4)).Actors)
 				{
 					targetDirs[takenPos] = actor.Position;
 					++takenPos;
@@ -1449,8 +1449,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						hit.PlayEffectGroup(196636);
 
-						if (Rune_B > 0)
-							WeaponDamage(hit, ScriptFormula(6), DamageType.Fire);
+						WeaponDamage(hit, ScriptFormula(6), DamageType.Fire);
 
 						proj.Destroy();
 					};
