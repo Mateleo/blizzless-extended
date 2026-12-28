@@ -34,6 +34,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
         public override void OnPlayerApproaching(PlayerSystem.Player player)
         {
+            // Kasadya kills the ones in the alley (ActV.KasadyaInTheStreet).
+            if (CurrentScene?.SceneSNO.Id == 306708) return;
             try
             {
                 if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale * Scale && ! _collapsed)

@@ -7,11 +7,23 @@ using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using System.Linq;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
-	public class SimpleBooleanStatusDebuff : PowerBuff
+	// Several buffs can root the same actor at once: the last one to go frees it.
+	public interface IRoot
 	{
+		bool Roots { get; }
+
+		static bool HeldByAnother(Buff leaving) => leaving.World.BuffManager.GetAllBuffs(leaving.Target).Keys
+			.Any(buff => buff != leaving && !buff.Removed && buff is IRoot { Roots: true });
+	}
+
+	public class SimpleBooleanStatusDebuff : PowerBuff, IRoot
+	{
+		public bool Roots => _statusAttribute == GameAttributes.IsRooted;
+
 		GameAttributeB _statusAttribute;
 		GameAttributeB _immuneCheckAttribute;
 		FloatingNumberMessage.FloatType? _floatMessage;
@@ -63,7 +75,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override void Remove()
 		{
 			base.Remove();
-			Target.Attributes[_statusAttribute] = false;
+			Target.Attributes[_statusAttribute] = Roots && IRoot.HeldByAnother(this);
 			Target.Attributes.BroadcastChangedIfRevealed();
 		}
 

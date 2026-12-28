@@ -247,7 +247,7 @@ internal static class ActOne
         // The waves rise by the gate; the same zombies also roam farther off.
         var gate = world.GetActorBySNO(ActorSno._captainrumfoord).Position;
         var failure = Fight(s, 42, null, false, TimeSpan.FromSeconds(75), false,
-            monster => MovementHelpers.GetDistance(monster.Position, gate) < 60f, ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a);
+            monster => MovementHelpers.GetDistance(monster.Position, gate) < 60f, [ActorSno._zombieskinny_a, ActorSno._zombiecrawler_a]);
         if (failure != null) return failure;
 
         var captain = (InteractiveNPC)world.GetActorBySNO(ActorSno._captainrumfoord);
@@ -267,8 +267,11 @@ internal static class ActOne
         bool recover, params ActorSno[] targets) =>
         Fight(s, nextStep, update, requireQuestMarker, timeout, recover, _ => true, targets);
 
+    internal static string Fight(Session s, int step, Func<bool> won, TimeSpan timeout, params ActorSno[] targets) =>
+        Fight(s, step, null, false, timeout, true, _ => true, targets, won);
+
     static string Fight(Session s, int nextStep, Action update, bool requireQuestMarker, TimeSpan timeout,
-        bool recover, Func<Monster, bool> wanted, params ActorSno[] targets)
+        bool recover, Func<Monster, bool> wanted, ActorSno[] targets, Func<bool> won = null)
     {
         var bots = s.Bots;
         var world = s.Bot0.Player.World;
@@ -281,7 +284,7 @@ internal static class ActOne
         while (clock.Elapsed < timeout)
         {
             update?.Invoke();
-            if (s.Game.CurrentQuest == quest && s.Game.CurrentStep == nextStep) return null;
+            if (s.Game.CurrentQuest == quest && s.Game.CurrentStep == nextStep && won?.Invoke() != false) return null;
             var mobs = world.GetActorsBySNO(targets)
                 .OfType<Monster>().Where(m => !m.Dead && (!requireQuestMarker || m.Attributes[GameAttributes.Quest_Monster]) &&
                     !m.Attributes[GameAttributes.God] && wanted(m)).ToArray();

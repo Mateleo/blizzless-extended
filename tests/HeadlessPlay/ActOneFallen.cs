@@ -185,12 +185,13 @@ internal static class ActOneFallen
                     });
                     offered = true;
                 }
-                if (message is not PlayConvLineMessage line || line.PlayLineParams.SNOConversation != conversation) continue;
+                if (message is not PlayConvLineMessage line || (line.PlayLineParams.SNOConversation != conversation &&
+                    !(conversation == 196041 && line.PlayLineParams.SNOConversation is 195714 or 195804 or 196043))) continue;
                 answered = true;
                 bot.Client.Send(new AdvanceConvMessage
                 {
                     Id = (int)Opcodes.AdvanceConvMessage,
-                    SNOConversation = conversation,
+                    SNOConversation = line.PlayLineParams.SNOConversation,
                     PlayLineParamsId = line.PlayLineParams.LineID,
                 });
             }

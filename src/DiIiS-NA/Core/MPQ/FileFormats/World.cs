@@ -247,6 +247,13 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
         [PersistentProperty("CustomTileInfo")]
         public CustomTileInfo CustomTileInfo { get; private set; }
 
+        public TileInfo WithScene(int scene)
+        {
+            var tile = (TileInfo)MemberwiseClone();
+            tile.SNOScene = scene;
+            return tile;
+        }
+
         public void Read(Stream stream)
         {
             ExitDirectionBits = stream.ReadValueS32();
