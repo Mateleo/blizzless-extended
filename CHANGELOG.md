@@ -41,6 +41,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 A round of Act I fixes, each checked against footage of the live game, that reach the other acts too.
 
 - A channeled skill such as Ray of Frost stops cleanly when you are teleported or thrown to another place, instead of firing on and shaking across the screen ([#439](https://github.com/Mateleo/blizzless-extended/issues/439)).
+- **People you pass speak one after the other.** Several used to start at once, and all but the first were silent or cut off. Whoever has to wait now speaks once it is quiet ([#435](https://github.com/Mateleo/blizzless-extended/issues/435)).
 
 ### Loot
 

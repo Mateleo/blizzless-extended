@@ -1249,7 +1249,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				? _snoTriggeredConversation : PickBanter(player);
 			// The way out of the second crypt without the crown: the data names the line of the first one in both.
 			if (convSno == FalseCrypt && player.Conversations.Plays(FalseCrypt) > 0) convSno = SecondFalseCrypt;
-			if (convSno <= 0 || !player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
+			if (convSno <= 0 || IsIdleTalk(convSno) && player.Conversations.MustWaitToBark(this)) return;
+			if (!player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
 
 			if (_isOneShotTrigger)
 				_triggeredHeroes.TryAdd(heroKey, true);
@@ -1259,6 +1260,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				_lastTriggerTickByHero[heroKey] = now;
 			}
 		}
+
+		// A bark no objective waits for.
+		private bool IsIdleTalk(int snoConversation) => !World.Game.QuestProgress.QuestTriggers.ContainsKey(snoConversation) &&
+			Interactions.ConversationMetadata.Get(snoConversation) is { } talk && PlayerSystem.Conversation.IsBarkType(talk.ConversationType);
 
 		private int PickBanter(Player player)
 		{

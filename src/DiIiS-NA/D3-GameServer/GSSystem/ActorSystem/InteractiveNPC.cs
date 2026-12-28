@@ -302,7 +302,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return;
 			}
 			// Fire at most one AmbientFloat per visit so walking away after the first line does not trigger a second one.
-			if (!_inBarkRange.TryAdd(player.HeroKey, true)) return;
+			if (_inBarkRange.ContainsKey(player.HeroKey)) return;
+			if (!player.Conversations.IsInDialog(this) && player.Conversations.MustWaitToBark(this)) return;
+			_inBarkRange.TryAdd(player.HeroKey, true);
 			if (player.PlayerIndex is >= 0 and < PlayerSlots && Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex] == Icons.Quest) return;
 
 			if (player.Conversations.IsInDialog(this)) return;
@@ -327,6 +329,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			Logger.Trace(" (OnTargeted) the npc has dynID {0} and Actor snoId {1}", DynamicID(player), SNO);
 			player.SelectedNPC = this;
+			_inBarkRange.TryAdd(player.HeroKey, true); // whoever is spoken to has no bark left to say on this visit
 			if (OverridedConv)
 				UpdateImportantConversation();
 			else

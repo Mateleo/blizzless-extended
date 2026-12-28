@@ -70,6 +70,8 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 - **Elites** lose their ground ring at death only through `PlayEffect` 24 (`eliteaffixes`).
 - **Channeled skills** end when the hero is teleported or knocked away: the client creates the hero anew, and the beam's effect with it
   (`channelteleport`).
+- **Barks** wait for each other: nobody starts one while the hero is spoken to, and who had to wait speaks once it is quiet
+  (`barkoverlap`).
 - **Weapons in hand:** the client draws them only for an actor sent with bit 0 of `ACDEnterKnown.Flags` (`follower`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and friends shoot only where `World.HasClearShot`.
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type
