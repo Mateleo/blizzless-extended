@@ -62,6 +62,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public float DmgMultiplier => Monster.IsValid ? (1f + ((MonsterFF)Monster.Target).AttributeModifiers[55]) : 1f;
 		protected virtual float WeaponDamageMultiplier => 1f;
+		protected virtual float HealthMultiplier => 1f;
 		public Vector3D BasePoint { get; set; }
 
 		public ActorSno[] SnoSummons => (Monster.Target as MonsterFF)?.SNOSummonActor?.Select(x => (ActorSno)x).ToArray() ?? Array.Empty<ActorSno>();
@@ -214,7 +215,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private float SoloHitpointsMax(GameBalance monsterLevels, int level)
 		{
 			var row = monsterLevels.MonsterLevel[level];
-			return (row.HPMin + _hitpointsRoll * row.HPDelta) * HpMultiplier * World.Game.MonsterHealthModifier(World);
+			return (row.HPMin + _hitpointsRoll * row.HPDelta) * HpMultiplier * HealthMultiplier * World.Game.MonsterHealthModifier(World);
 		}
 
 		internal void UpdatePartyScaling(int count)

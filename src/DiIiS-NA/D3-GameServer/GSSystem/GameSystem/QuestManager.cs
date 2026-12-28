@@ -263,7 +263,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 		// The step can start while the hero is still on the way into its world. An opening waits for them, and shows its
 		// speaker first: one not revealed yet would be voiced by an unseen stand-in (Leah in the sewers, 78264/9).
-		internal void PlayOpening(Player player)
+		internal void PlayOpening(Player player, bool awaited = false)
 		{
 			var progress = Game.QuestProgress;
 			var opening = progress.Opening;
@@ -271,15 +271,25 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			{
 				player.AddTimedAction(0.1f, _ =>
 				{
-					if (Game.QuestProgress == progress && progress.Opening == opening) PlayOpening(player);
+					if (Game.QuestProgress == progress && progress.Opening == opening) PlayOpening(player, awaited);
 				});
 				return;
 			}
 			if (player.World != null && ConversationMetadata.Get(opening) is { } conversation)
-				foreach (var speaker in player.World.GetActorsBySNO((ActorSno)conversation.SNOPrimaryNpc))
-					if (speaker.Visible && !speaker.Hidden && !speaker.IsRevealedToPlayer(player) &&
-						PowerMath.Distance2D(speaker.Position, player.Position) < 100f)
-						speaker.Reveal(player);
+			{
+				var speakers = player.World.GetActorsBySNO((ActorSno)conversation.SNOPrimaryNpc).Where(speaker => speaker.Visible && !speaker.Hidden).ToList();
+				var around = speakers.Where(speaker => PowerMath.Distance2D(speaker.Position, player.Position) < 100f).ToList();
+				// A comment no step waits for keeps until the hero is in earshot of the one who makes it.
+				if (around.Count == 0 && (speakers.Count > 0 || awaited) && !progress.QuestTriggers.ContainsKey(opening))
+				{
+					player.AddTimedAction(0.5f, _ =>
+					{
+						if (Game.QuestProgress == progress && progress.Opening == opening) PlayOpening(player, awaited: true);
+					});
+					return;
+				}
+				foreach (var speaker in around.Where(speaker => !speaker.IsRevealedToPlayer(player))) speaker.Reveal(player);
+			}
 			player.Conversations.StartConversation(opening);
 		}
 
@@ -357,6 +367,22 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 			OnQuestProgress();
 			Logger.Trace($"$[white]$(Side-Advance)$[/]$ Game {Game.GameId} Side-Advanced to side-quest {Game.CurrentSideQuest} completed: {Game.CurrentSideStep}");
+		}
+
+		// For an event with a script of its own, which goes on beside any other that is running. Gives the step it is at now,
+		// null once it is over.
+		public int? AdvanceBeside(int quest, int step)
+		{
+			if (SideQuests[quest].Completed) return null;
+			var (otherQuest, otherStep, timer) = (Game.CurrentSideQuest, Game.CurrentSideStep, Game.QuestTimer);
+			var triggers = Game.SideQuestProgress.QuestTriggers.ToArray();
+			(Game.CurrentSideQuest, Game.CurrentSideStep) = (quest, step);
+			SideAdvance();
+			int? now = Game.CurrentSideQuest == quest ? Game.CurrentSideStep : null;
+			if (otherQuest == -1 || otherQuest == quest) return now;
+			(Game.CurrentSideQuest, Game.CurrentSideStep, Game.QuestTimer) = (otherQuest, otherStep, timer);
+			foreach (var (sno, trigger) in triggers) Game.SideQuestProgress.QuestTriggers[sno] = trigger;
+			return now;
 		}
 
 		public void LaunchSideQuest(int questId, bool forceAbandon = false)
@@ -520,14 +546,17 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				});
 		}
 
-		public void NotifySideQuest(int value, bool complete, int taskIndex = 0)
+		public void NotifySideQuest(int value, bool complete, int taskIndex = 0) =>
+			NotifySideQuest(Game.CurrentSideQuest, Game.CurrentSideStep, taskIndex, value, complete);
+
+		public void NotifySideQuest(int quest, int step, int taskIndex, int value, bool complete)
 		{
 			foreach (var player in Game.Players.Values)
 				player.InGameClient.SendMessage(new QuestCounterMessage()
 				{
-					snoQuest = Game.CurrentSideQuest,
+					snoQuest = quest,
 					snoLevelArea = -1,
-					StepID = Game.CurrentSideStep,
+					StepID = step,
 					TaskIndex = taskIndex,
 					Counter = value,
 					Checked = complete ? 1 : 0,

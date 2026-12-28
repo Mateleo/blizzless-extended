@@ -141,6 +141,7 @@ summonings of Shadow Clones (retail clip), and that Diablo's first bone prison g
 | Demons reach Bastion's Keep | 93697/20 | `a3dun_hub_keep` | Town is clear before. Three demons attack by the stairs after Krist's shout (202801, not played yet) | 77796 | Pbs-B7Jci9g 06:26:24 | HeadlessPlay `hiddenmarkers`. Ours leave when the hero reaches the depths (18) |
 | No Myriam in town before her rescue | up to 284683/42 | `x1_westmarch_hub` | None. One Lorath and one Tyrael | Hidden: 175310, 284530, 289293 | Pbs-B7Jci9g 09:01–09:39 | HeadlessPlay `hiddenmarkers` |
 | Tyrael comes after Malthael's death | 273408/21 | `x1_malthael_boss_arena` | Absent during the fight (8) | 6353, 351334 | Pbs-B7Jci9g 11:22:59, 11:24:53 | HeadlessPlay `hiddenmarkers` |
+| Side events of Westmarch | 321939, 322261, 356212 | Houses of Westmarch | Captain Stokely's ghosts come when their event calls them. The hoist trap and the red portal, which live never showed in use, stay hidden | 321931, tag `526337` | CASC; Pbs-B7Jci9g | HeadlessPlay `act5events` |
 
 ### Act III quest mechanics
 
@@ -188,9 +189,16 @@ A counter update names its objective's row (`taskIndex` of `ListenKill` and `Lis
 | Adria's ritual | 257120/14 | `x1_adria_boss_arena_02` | Adria the witch, the hero's challenge, her transformation, then the fight | 62644 variants, prop `_x1_adria_boss_scriptedsequenceonly`; lines 351142, 377054, 260103, 353175, then 326076 | Pbs-B7Jci9g 10:30:45–10:31:52 | HeadlessPlay `act5story`. Campaign only |
 | Lamiel and Imperius | 263851/15 → 19 | `x1_heaven_pandemonium_portal` | Lamiel gives her orders, then sees the hero. Imperius speaks at the gate | 361123, 361166; 361184 | Pbs-B7Jci9g 10:34:10, 10:34:35 | HeadlessPlay `act5story` |
 | Imperius on the Path of War | 273790/1 → 51 → 11 | `x1_pand_ext_gateoverlook` | He leaps away, lands beside the first siege rune, and leaves when the hero takes it | 361265, 361280 | Pbs-B7Jci9g 10:36:50, 10:38:51 | HeadlessPlay `act5story` |
-| The guarded siege runes | 273790/43 | `x1_pand_ext_2_battlefields` | A rune appears when its guardian dies, and the arrow leads to him | Rune 361364, tag `526337`. Korchoroth in scene 346282, Volux in 300692; other tiles have Rekkar or Emikdeva | CASC; Pbs-B7Jci9g | HeadlessPlay `act5story`. The event *The War that Time Forgot* (301058) around Volux is not played yet |
+| The guarded siege runes | 273790/43 | `x1_pand_ext_2_battlefields` | A rune appears when its guardian dies, and the arrow leads to him | Rune 361364, tag `526337`. Korchoroth in scene 346282, Volux in 300692; other tiles have Rekkar or Emikdeva | CASC; Pbs-B7Jci9g | HeadlessPlay `act5story`. Volux's event is under *Events of the maps* |
 | The Battering Ram | 269552/25 → 22 | `x1_pand_batteringram` | Tyrael follows the hero on the ram. Mordrath and the Siege Hooks both have to fall | Hooks at `locHook1`–`4` of scene 295373; lines 312669, 292240, 292310 | Quest data; Pbs-B7Jci9g 11:03:38–11:04:57 | HeadlessPlay `act5story` |
 | Malthael's fight | 273408/8 | `x1_malthael_boss_arena` | He speaks first. At a third of his health he takes the Black Soulstone's power, which no hit can skip, then has his last words | 328785, 364144, 364146, 351537, 328787; 328791, 364682; 358159 | Pbs-B7Jci9g 11:22:34–11:24:11 | HeadlessPlay `act5story`. Campaign only. The pauses are estimates, and the last phase's lights were not checked on a real client |
+| Another way into the city | 251355/2 | `x1_westmarch_overlook_d` | The hero says so at the broken gate | 293446 | Pbs-B7Jci9g 08:54:33 | HeadlessPlay `act5events` |
+| The Soulstone sliver | 285098/18 | `x1_westmarch_hub`, scene 311298 | It mutters as the hero comes to Tyrael | 364134 | Pbs-B7Jci9g 10:01:29 | HeadlessPlay `act5events` |
+| Lorath in the marsh | 257120/67, 92, 73, 108 | `x1_bog_adriaritual`, `x1_bog_01`, `x1_catacombs_level01` | He speaks of the ruins, the guidestones, Adria, Leah and the nephalem | 343564, 343883, 256637, 350609, 350621 | Pbs-B7Jci9g 10:03:24–10:18:47 | HeadlessPlay `act5events`. The last two are tied to no place in the data: a minute into their step |
+| The Pandemonium Fortress | 273408/30 | `x1_fortress_level_01` | Tyrael speaks as the hero comes to him | 302948 | Pbs-B7Jci9g 11:05:18 | HeadlessPlay `act5events` |
+| Houses of Westmarch | Events 322261, 321939, 336583, 357198, 361550, 356582, 356212 | `x1_westm_zone_01`, `x1_westm_zone_03` | Seven houses with an event each, behind doors in the streets | Rooms `x1_westm_int_*`; the doors stand on the streets' type K gizmo spots. Which spots live used is not in the data | Pbs-B7Jci9g | HeadlessPlay `act5events` |
+| Events of the maps | Events 348273, 343103, 338054, 353677, 301058 | Scenes 289135, 341531 or 306986, 256956, 352998, 300692 | Walk in the Park, Research Problems, The Lost Treasure, The Hive, The War that Time Forgot. Each plays once a game, where its scene is on the map | Steps and groups of the quests and markers | Pbs-B7Jci9g | HeadlessPlay `act5events`. 289135, 256956 and 352998 are on some maps only. No monsters are added where no source names them |
+| Events without a place | 365120, 368970 | | Not played: Firestorm's scene 293622 is in the abattoir worlds only, which no portal leads to, and no map holds scene 360583 of Treason's Final Reward | | CASC | pending |
 
 ### Companions who stop following
 
@@ -318,8 +326,8 @@ The server does not generate the event bounty 350560 (Guardian Spirits), so it i
 All 61 `PlayerCallout` conversations scanned against 51,763 CASC files (`*.qst`, `*.mrk`, `*.scn`, `*.lvl`, `*.wrl`, `*.qsr`, `*.enc`, `*.act`, `*.cnd`, `*.acr`, `*.glo`, `*.gam`, `*.cnv`) for 4-byte aligned references outside `.cnv`/`.scn` and against `markers.tsv` tags `528128`/`528129`:
 
 - **5 data-triggered (`528128`):** play through M1 (`77312`, `101585`, `123267`, `123303`, `294218`).
-- **19 code-triggered (wired):** `100913` (#235), `132451` (#268), `130225`, `134565`, `205783`, and the 14 of Acts I to III whose place or event the names, markers and scenes of the data settle: `96958`, `114739`, `123280`, `131925`, `131927`, `132531`, `134777`, `134987`, `137582`, `138273`, `138995`, `140481`, `195284`, `204930`.
-- **37 unknown (pending):** no aligned CASC reference outside `.cnv`/`.scn`; do not guess hooks without retail footage or matching event code.
+- **21 code-triggered (wired):** `100913` (#235), `132451` (#268), `130225`, `134565`, `205783`, the 14 of Acts I to III whose place or event the names, markers and scenes of the data settle: `96958`, `114739`, `123280`, `131925`, `131927`, `132531`, `134777`, `134987`, `137582`, `138273`, `138995`, `140481`, `195284`, `204930`, and two of Act V: `344958`, `344976`.
+- **35 unknown (pending):** no aligned CASC reference outside `.cnv`/`.scn`; do not guess hooks without retail footage or matching event code.
 
 | ID | Name | Trigger / Source | Status |
 |---|---|---|---|
@@ -381,8 +389,8 @@ All 61 `PlayerCallout` conversations scanned against 51,763 CASC files (`*.qst`,
 | 205783 | `Player_DemonGateEnd` | code (`ActIV.cs:624`, phase 3 boss death) | wired |
 | 207515 | `Player_TorturedAngel_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 294218 | `X1_Abattoir_EntranceBanter` | data (M1 `528128`: x1_abattoir_E_Entrance_01:3462:BoxTrigger, x1_abattoir_N_Entrance_01:3462:BoxTrigger (+2)) | wired (M1) |
-| 344958 | `X1_Westm_KingEvent02_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 344976 | `X1_Westm_KingEvent02_PlayerCallout02` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 344958 | `X1_Westm_KingEvent02_PlayerCallout` | code (`ActV.Events.cs`, event 361550: at the bodies in the first room; Pbs-B7Jci9g) | wired |
+| 344976 | `X1_Westm_KingEvent02_PlayerCallout02` | code (`ActV.Events.cs`, event 361550: at the bodies in the next room; Pbs-B7Jci9g) | wired |
 | 377054 | `x1_Catacombs_AdriaBossIntro_PlayerCallout` | code (`ActV.Story.cs`, `AdriasEntrance`) | wired |
 
 ### Note on tag `528129` (`TriggeredConversation1`)

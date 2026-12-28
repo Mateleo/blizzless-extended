@@ -115,6 +115,19 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			["NoEvent"] = (new[] { "FireGrateEvent", "The Descent Event", "Scare Zombie Event" }, Nowhere),
 		};
 
+		// The houses of Westmarch's events share their scenes with the rifts, where only the general encounters belong. By id:
+		// both kinds are labelled alike.
+		private static readonly Dictionary<int, string[]> SetWorlds = new()
+		{
+			[294635] = new[] { "x1_westm_int_rescue_guards_01" },
+			[321957] = new[] { "x1_westm_int_gen_a_01_captainstokely" },
+			[336243] = new[] { "x1_westm_int_gen_a_03_kingevent01" },
+			[336841] = new[] { "x1_westm_int_gen_b_02_kingevent02" }, [356841] = new[] { "x1_westm_int_gen_b_02_kingevent02" },
+			[336904] = new[] { "x1_westm_int_gen_a_04_kingevent03" },
+			[302894] = new[] { "x1_westm_int_gen_a_01zombiesorcerer" },
+			[294383] = Rifts, [289269] = Rifts, [331290] = Rifts, [362011] = Rifts, [362006] = Rifts,
+		};
+
 		private static string LabelOf(string set)
 		{
 			set = set.TrimEnd();
@@ -123,8 +136,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		}
 
 		// The worlds a labelled set is bound to, null for one that loads with its scene.
-		private static string[] WorldsOf(string label, IEnumerable<string> sceneLabels)
+		private static string[] WorldsOf(int set, string label, IEnumerable<string> sceneLabels)
 		{
+			if (SetWorlds.TryGetValue(set, out var bound)) return bound;
 			if (LabelWorlds.TryGetValue(label, out var worlds)) return worlds;
 			return Fallbacks.TryGetValue(label, out var fallback) && sceneLabels.Any(l => fallback.Instead.Contains(l, StringComparer.OrdinalIgnoreCase))
 				? fallback.Worlds : null;
@@ -465,7 +479,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 						target = eventMarkers ??= new List<Marker>();
 					else if (markerSetAssets[markerSet].Name.EndsWith(UberLabel, StringComparison.OrdinalIgnoreCase))
 						target = uberMarkers ??= new List<Marker>();
-					else if (WorldsOf(LabelOf(markerSetAssets[markerSet].Name), labels) is { } worlds)
+					else if (WorldsOf(markerSet, LabelOf(markerSetAssets[markerSet].Name), labels) is { } worlds)
 					{
 						boundSets.Add((worlds, markers));
 						continue;

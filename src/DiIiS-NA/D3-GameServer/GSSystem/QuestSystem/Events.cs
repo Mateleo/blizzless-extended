@@ -25,6 +25,15 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		public override void SetQuests()
 		{
 			SetSideScenes();
+			// ActV.Events.cs plays these.
+			foreach (var (quest, steps) in ActV.SideEventSteps)
+				Game.QuestManager.SideQuests.Add(quest, new Quest
+				{
+					NextQuest = -1,
+					Steps = steps.Select((step, i) => (step, new QuestStep { NextStep = i + 1 < steps.Length ? steps[i + 1] : -1, OnAdvance = () => { } }))
+						.ToDictionary(pair => pair.step, pair => pair.Item2)
+				});
+
 			// ActIII.Stonefort.cs plays these four.
 			#region Waiting for Reinforcements (lift ambush)
 			Game.QuestManager.SideQuests.Add(106221, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });

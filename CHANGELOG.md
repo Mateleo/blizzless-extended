@@ -80,6 +80,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Siege runes have guardians.** On the Battlefields of Eternity each rune appears once the demon guarding it is dead, your quest marker leads you to him, and every map now has both guardians.
 - Tyrael fights beside you on the Battering Ram, and you have to destroy the four Siege Hooks as well as Mordrath before it moves on.
 - Westmarch's opening tells its story: Kasadya strikes down the townsfolk in the alley, and the general calls you to the Cathedral and leads you in. Drygha, Lamiel and Imperius have their lines too, and Imperius lands beside the first siege rune.
+- **Twelve side events of Act V can be played.** Doors in the streets of Westmarch lead to *Last Stand*, *A Shameful Death*, *The Rebellious Rabble*, *The Lost Patrol*, *Noble Deaths*, *Magic Misfire* and *True Son of the Wolf*. *Walk in the Park*, *Research Problems*, *The Lost Treasure*, *The Hive* and *The War that Time Forgot* wait on the way, though not every map has all of them.
+- Lorath, Tyrael and the Soulstone sliver say more of their lines on the way through Act V.
+- **Bosses have the health of the game's data.** They had twice as much, until something like a level-up reset it. An existing `config.mods.json` keeps its old value: set `HealthMultiplier` under `Boss` to 1 there.
+- In the sewers of Caldeum, Leah waits to tell of her mother until you are near her, instead of a second Leah appearing beside you.
 
 # Patch 2.5.0
 

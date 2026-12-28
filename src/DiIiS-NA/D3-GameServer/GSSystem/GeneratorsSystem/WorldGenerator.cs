@@ -189,6 +189,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			SyntheticTilesets.Layout synthetic = null;
 			if (SyntheticTilesets.IsTileset(worldSNO))
 				world.worldData.DynamicWorld = true;
+			if (WestmarchHouses.Of(worldSNO) != null)
+				world.worldData.DynamicWorld = false;
 			// Adventure Mode's Gardens of Hope tiers (#161) and the Set Dungeons (#185) have no layout data: built from
 			// their scenes' grid.
 			var fixedPlan = GardensOfHopeTiers.Scenes(worldSNO) ?? SetDungeonLayouts.Scenes(worldSNO);
@@ -357,7 +359,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			float minY = 0.0f;
 
 			if (world.worldData.SceneParams?.SceneChunks is not { Count: > 0 } && SyntheticTilesets.Covers(worldSNO) &&
-			    SyntheticTilesets.NamedScene(worldAsset.Name) is { } named)
+			    SyntheticTilesets.NamedScene(worldSNO, worldAsset.Name) is { } named)
 			{
 				var area = SyntheticTilesets.LevelAreaFor(Game, worldSNO, worldAsset.Name);
 				world.worldData.CreateNewSceneParams();
