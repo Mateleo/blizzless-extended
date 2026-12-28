@@ -72,25 +72,31 @@ static class MovementChecks
             Assert(ranked.Count == 2 && Near(ranked[0], 6.8f, 1.8f), "It walked away to avoid the crowd");
         });
 
-        check("a ranged ally steps away from a monster that closes in, and no farther than its leash", () =>
+        check("a ranged ally runs off from a monster that closes in, well out of its reach", () =>
         {
-            var post = new Vector3D(0, 0, 0);
+            var here = new Vector3D(0, 0, 0);
             var threat = new Vector3D(4, 0, 0);
-            var spot = AggressiveNPCBrain.PickRetreat(post, post, new[] { threat }, 10f, _ => true);
-            Assert(spot != null && PowerMath.Distance2D(spot, threat) >= 10f && PowerMath.Distance2D(spot, post) <= 20f,
-                $"It went to {spot?.X}, {spot?.Y}");
-            var far = new Vector3D(19, 0, 0);
-            var back = AggressiveNPCBrain.PickRetreat(far, post, new[] { new Vector3D(17, 0, 0) }, 10f, _ => true);
-            Assert(back == null || PowerMath.Distance2D(back, post) <= 20f, "It left its post behind");
+            var path = AggressiveNPCBrain.PickRetreat(here, new[] { threat }, 10f, to => new[] { to });
+            Assert(path != null && PowerMath.Distance2D(path[^1], threat) >= 18f, $"It went to {path?[^1].X}, {path?[^1].Y}");
+        });
+
+        check("a cornered ranged ally breaks out past the monsters (#437)", () =>
+        {
+            // A wall along x = -3 behind it, three monsters in front, the open room beyond them.
+            var here = new Vector3D(0, 0, 0);
+            var threats = new[] { new Vector3D(4, 4, 0), new Vector3D(5, 0, 0), new Vector3D(4, -5, 0) };
+            var path = AggressiveNPCBrain.PickRetreat(here, threats, 10f,
+                to => to.X > -3f && to.X < 40f && MathF.Abs(to.Y) < 12f ? new[] { to } : null);
+            Assert(path != null && threats.All(t => PowerMath.Distance2D(path[^1], t) >= 10f), $"It stayed put or went to {path?[^1].X}, {path?[^1].Y}");
         });
 
         check("a ranged ally holds its ground when nothing is near, or there is nowhere better", () =>
         {
-            var post = new Vector3D(0, 0, 0);
-            Assert(AggressiveNPCBrain.PickRetreat(post, post, new[] { new Vector3D(12, 0, 0) }, 10f, _ => true) == null,
-                "It stepped away from a monster far enough off");
-            Assert(AggressiveNPCBrain.PickRetreat(post, post, new[] { new Vector3D(3, 0, 0) }, 10f, _ => false) == null,
-                "It walked through a wall");
+            var here = new Vector3D(0, 0, 0);
+            Assert(AggressiveNPCBrain.PickRetreat(here, new[] { new Vector3D(12, 0, 0) }, 10f, to => new[] { to }) == null,
+                "It ran from a monster far enough off");
+            Assert(AggressiveNPCBrain.PickRetreat(here, new[] { new Vector3D(3, 0, 0) }, 10f, _ => null) == null,
+                "It ran through a wall");
         });
     }
 

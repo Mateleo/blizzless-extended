@@ -1436,6 +1436,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			int aniTag;
 			if (AnimationSet == null)
 				aniTag = -1;
+			else if (speed != null)
+				aniTag = Gait(speed.Value);
 			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk) && !(this is Minion) && !(this is Hireling))
 				aniTag = AnimationSet.GetAnimationTag(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk);
 			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run))
@@ -1454,21 +1456,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}, this);
 		}
 
+		private int Gait(float speed)
+		{
+			if (AnimationSet == null) return -1;
+			foreach (var gait in speed >= 0.2f
+				? new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk }
+				: new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run })
+				if (AnimationSet.TagExists(gait)) return AnimationSet.GetAnimationTag(gait);
+			return -1;
+		}
+
 		public int MoveScripted(Vector3D dest, float facingAngle, float speed, int animationTag = -1, int maxTicksToWalk = 0)
 		{
 			if (speed <= 0f) speed = WalkSpeed;
 			float distance = Movement.MovementHelpers.GetDistance(Position, dest);
 			if (World == null || distance < 0.1f || speed <= 0f) return 0;
 
-			if (animationTag == -1 && AnimationSet != null)
-				foreach (var gait in speed >= 0.2f
-					? new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk }
-					: new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run })
-					if (AnimationSet.TagExists(gait))
-					{
-						animationTag = AnimationSet.GetAnimationTag(gait);
-						break;
-					}
+			if (animationTag == -1) animationTag = Gait(speed);
 
 			SetFacingRotation(facingAngle);
 			World.BroadcastIfRevealed(plr => new ACDTranslateNormalMessage

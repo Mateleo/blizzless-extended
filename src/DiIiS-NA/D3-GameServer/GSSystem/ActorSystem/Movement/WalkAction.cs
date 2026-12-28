@@ -3,22 +3,33 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 {
-	// One straight walk, with the server's position kept where the client draws the actor. MoveToPointAction runs ahead of
-	// it and snaps back, which an actor that judges its distance to others can't afford.
+	// A walk or run along the corners of a path, with the server's position kept where the client draws the actor.
+	// MoveToPointAction runs ahead of it and snaps back, which an actor that judges its distance to others can't afford.
 	public class WalkAction : ActorAction
 	{
-		public Vector3D End { get; }
+		public Vector3D End => _corners[^1];
+		private readonly Vector3D[] _corners;
+		private readonly float _speed;
+		private int _corner;
 		private WalkStep _step;
 		private int _arrival;
 
-		public WalkAction(Actor owner, Vector3D end) : base(owner) => End = end;
+		public WalkAction(Actor owner, params Vector3D[] corners) : this(owner, owner.WalkSpeed, corners) { }
+
+		public WalkAction(Actor owner, float speed, params Vector3D[] corners) : base(owner) => (_speed, _corners) = (speed, corners);
 
 		public override void Start(int tickCounter)
 		{
 			Started = true;
-			Owner.Move(End, MovementHelpers.GetFacingAngle(Owner, End));
-			_arrival = tickCounter + (int)(MovementHelpers.GetDistance(Owner.Position, End) / Owner.WalkSpeed);
-			_step = new WalkStep(Owner, End);
+			Leg(tickCounter);
+		}
+
+		private void Leg(int tickCounter)
+		{
+			var to = _corners[_corner];
+			Owner.Move(to, MovementHelpers.GetFacingAngle(Owner, to), _speed);
+			_arrival = tickCounter + (int)(MovementHelpers.GetDistance(Owner.Position, to) / _speed);
+			_step = new WalkStep(Owner, to, _speed);
 		}
 
 		public override void Update(int tickCounter)
@@ -26,7 +37,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			_step.Follow();
 			if (tickCounter < _arrival) return;
 			_step.Finish();
-			Done = true;
+			if (++_corner < _corners.Length) Leg(tickCounter);
+			else Done = true;
 		}
 
 		public override void Cancel(int tickCounter)
