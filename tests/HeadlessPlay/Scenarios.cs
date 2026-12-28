@@ -85,6 +85,7 @@ public static class Scenarios
         ["presence"] = PresenceChecks.Run,
         ["inventory"] = InventoryTravel.Run,
         ["affixes"] = AffixChecks.Run,
+        ["skillbonuses"] = SkillBonusChecks.Run,
         ["eliteaffixes"] = EliteAffixChecks.Run,
         ["affixload"] = AffixLoadChecks.Run,
         ["minimap"] = MinimapChecks.Run,
