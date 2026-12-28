@@ -126,6 +126,14 @@ static class RiftAndGoblinChecks
             player.Dead = true;
             if (!brain.IsInvalidPriorityTarget(player, 50f))
                 throw new Exception("Dead player was accepted");
+
+            Set(brain, "<Target>k__BackingField", player);
+            brain.PriorityTarget = player;
+            brain.AttackedBy = player;
+            brain.RefreshPriorityTarget();
+            var targetField = typeof(MonsterBrain).GetField("<Target>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (targetField?.GetValue(brain) != null || brain.PriorityTarget != null || brain.AttackedBy != null)
+                throw new Exception("RefreshPriorityTarget left a stale Target, PriorityTarget, or AttackedBy");
         });
     }
 }

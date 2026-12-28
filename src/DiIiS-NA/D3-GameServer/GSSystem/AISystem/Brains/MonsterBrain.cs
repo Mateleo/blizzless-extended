@@ -314,7 +314,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
                         foreach (var monsterActor in targets.Where(tar => Target == null))
                             if (monsterActor is Monster { Brain: MonsterBrain brain } monster && monsterActor != Body)
-                                if (brain.AttackedBy != null)
+                                if (brain.AttackedBy != null && !IsInvalidPriorityTarget(brain.AttackedBy, GameModsConfig.Instance.Monster.LookupRange * 1.5f))
                                     Target = brain.AttackedBy;
                     }
                     else
@@ -466,9 +466,11 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             || (target is Player p && (p.Attributes[GameAttributes.Loading] || p.World?.BuffManager?.GetFirstBuff<ActorGhostedBuff>(p) != null))
             || PowerMath.Distance2D(target.Position, Body.Position) > maxRange;
 
-        private void RefreshPriorityTarget()
+        public void RefreshPriorityTarget()
         {
             var maxRange = GameModsConfig.Instance.Monster.LookupRange * 1.5f;
+            if (Target != null && IsInvalidPriorityTarget(Target, maxRange))
+                Target = null;
             if (PriorityTarget != null && IsInvalidPriorityTarget(PriorityTarget, maxRange))
                 PriorityTarget = null;
 
