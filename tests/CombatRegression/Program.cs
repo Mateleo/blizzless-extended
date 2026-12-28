@@ -143,8 +143,11 @@ Check("messages cannot consume bytes from the next packet", () =>
         throw new Exception("A message crossed its declared packet boundary");
 });
 TargetingChecks.Run(Check);
+EvasiveFireChecks.Run(Check);
 ConversationEligibilityChecks.Run(Check);
+RiftAndGoblinChecks.Run(Check);
 PilotApiChecks.Run(Check);
+GameModsReloadChecks.Run(Check);
 ClockChecks.Run(Check);
 QuiverAndResourceChecks.Run(Check);
 MovementChecks.Run(Check);

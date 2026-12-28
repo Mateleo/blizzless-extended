@@ -1,8 +1,7 @@
 # Client → server game messages (2.8.0.99920)
 
 Every game-server message the 2.8.0.99920 PC client can send, the UI action that sends it, the server code that
-answers it and how far that is verified. Game-server protocol only (GameMessage opcodes); battle.net (BGS) and
-REST calls are covered elsewhere.
+answers it and how far that is verified. Battle.net and REST calls are in [battle.net coverage](bgs-coverage.md).
 
 ## How the list was built
 
@@ -12,7 +11,7 @@ REST calls are covered elsewhere.
   `Opcodes.cs`, their message class and where `GameClient` routes them.
 - **Send sites.** Every message goes out through `0x1404a33f0(opcode, message, size, …)`; protobuf blob messages
   through `0x1404a3350`. A scan of the direct calls to these (with the opcode loaded into `ecx`) found 156 send
-  sites. *Sites* below counts them per opcode. Some messages are sent without a direct call with a constant opcode
+  sites. Some messages are sent without a direct call with a constant opcode
   (518 SwitchCosmetic and 495 Gamble have no site but are sent), so *no send site* means "not found", not "never".
 - **UI action.** The client registers its UI callbacks in `0x140035190` as `{name, hash, function}` entries (411
   of them, e.g. `UI_EquipmentManager_SaveLoadout`). Walking up to four callers from each send site to a registered
@@ -20,63 +19,43 @@ REST calls are covered elsewhere.
   *not identified*.
 - **Message types.** `0x1408a6e00(opcode, &type, &size)` is the client's own opcode → message class table; its answer
   beats a guess from the layout (332 SimpleMessage, 489 OpenWorldModeChangeMessage, 556 ActivateNodeMessage).
-- **Real sessions.** The live server's session logs (12 sessions, 4.3 GB) list 25 incoming opcodes, nearly all from
-  the pilot; their counts are given as evidence. None of them logged an unhandled message.
+- **Real sessions.** Counts from 12 logged sessions of a live server, nearly all driven by the pilot.
 - **HeadlessPlay.** Scenario names in back-quotes send the message over TCP the way the client does and check the
-  server's answer and saved state (see `tests/HeadlessPlay/README.md`).
+  server's answer and saved state (see the [guide](../tests/HeadlessPlay/README.md)).
 
 ## Status
 
 | Status | Meaning | Count |
 | --- | --- | --- |
 | works | Answered, with the evidence named (a HeadlessPlay scenario, a regression test, or real sessions) | 87 |
-| handled | The routed consumer has a branch for it; not exercised in this survey | 45 |
-| missing | The client sends it (a send site exists) and nothing answers it | 0 |
+| handled | The routed consumer has a branch for it; not exercised by a test | 45 |
 | ignored-by-design | Sent, but there is nothing for the server to do (acks, preferences, console/LAN, PVP) | 25 |
 | not-sent | No send site found, or no UI in 2.8.0 that reaches it; console, LAN or older-version messages | 46 |
 
-Fixed in this change (each with a HeadlessPlay check): 89 cancel a looping cast, 119 potion button, 461 paragon
-tab reset (reset all tabs before), 518/519 cosmetics (only frames worked, none came off), 528/530/531/532/534/535
-the armory, 542 skill swap. Also: a message class whose `AsText` threw made `GameClient` drop the request when
-packet dumps were on (`LoggingRegression`), and the saved skills row lost one of two quick changes.
+Nothing the client is known to send goes unanswered.
 
 ## Table
 
 | Opcode | Name (Opcodes.cs) | Class | UI action | Handler | Status | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| 3 | QuitGameMessage | QuitGameMessage | — | none | not-sent | no send site in the PC client |
-| 13 | SetKeepTOCLoaded | — | — | none | not-sent | no send site in the PC client |
-| 14 | RequestLANGameParamsMessage | DWordDataMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 15 | ? | — | — | none | not-sent | no send site in the PC client |
 | 16 | JoinBNetGameMessage | JoinBNetGameMessage | Join the game (after battle.net matchmaking) | ClientManager.OnJoinGame | works | every scenario; 27 in real sessions |
-| 17 | JoinLANGameMessage | JoinLANGameMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 18 | JoinConsoleGameMessage | JoinConsoleGameMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 19 | LeaveConsoleGame | SimpleMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 20 | VersionsMessage | VersionsMessage | — | none | not-sent | no send site in the PC client |
 | 22 | ArtisanWindowClosedMessage | ArtisanWindowClosedMessage | Close the blacksmith/jeweler/mystic window | Player.OnArtisanWindowClosed | handled | 2 in real sessions |
 | 24 | RequestBuyItemMessage | RequestBuyItemMessage | Vendor: buy (right-click or drag from the shop / buyback tab) | Player.OnRequestBuyItem | works | `vendor` |
 | 25 | RequestSellItemMessage | RequestSellItemMessage | Vendor: sell (right-click an item while the shop is open) | Player.OnRequestSellItem | works | `vendor` |
-| 26 | StackPortionMessage | StackPortionMessage | — | none | not-sent | no send site in the PC client |
 | 27 | LogoutContextMessage | LogoutContextMessage | Game menu → Leave Game | LogoutContextMessage.Handle | works | `logout` |
-| 28 | LogoutTickTimeMessage | LogoutTickTimeMessage | — | none | not-sent | no send site in the PC client |
 | 29 | LogoutComplete | LogoutComplete | Leave Game countdown finished | LogoutComplete.Handle | works | `logout` |
 | 30 | LogoutCancel | LogoutContextMessage | Leave Game → Cancel | LogoutContextMessage.Handle | handled |  |
 | 33 | RessurectionPlayerMessage | RessurectionPlayerMessage | Death menu: revive at corpse / checkpoint / in town (Choice 0/1/2) | Player.OnResurrectOption | works | CampaignNavigation (act1); 186 in real sessions |
 | 38 | ClientStashIconStateMessage | StashIconStateAssignMessage | Stash: pick a tab icon / tab filter | Player.OnStashIconsAssign | handled |  |
-| 40 | CombatLogToogleMessage | SimpleMessage | — | none | not-sent | no send site in the PC client |
-| 41 | ConnectionEstablishedMessage | ConnectionEstablishedMessage | — | none | not-sent | no send site in the PC client |
-| 42 | ConnectionAddPlayerMessage | — | — | none | not-sent | no send site in the PC client |
-| 43 | GameSetupMessage | GameSetupMessage | — | none | not-sent | no send site in the PC client |
 | 44 | GameSetupMessageFinished | GameSetupMessageAck | Game setup acknowledged | GameSetupMessageAck.Handle | works | every scenario; 27 in real sessions |
-| 45 | GameSetupMessageDone | SimpleMessage | — | none | not-sent | no send site in the PC client |
 | 84 | TargetMessage | TargetMessage | Click to move / attack / interact (mouse or force-move) | Player.OnObjectTargeted | works | every scenario; 189316 in real sessions |
 | 85 | SecondaryAnimationPowerMessage | SecondaryAnimationPowerMessage | Secondary power animation | Player.OnSecondaryAnimationPowerMessage | handled | 3166 in real sessions |
 | 86 | LoopingAnimationPowerMessage | LoopingAnimationPowerMessage | Channelled/looping power tick | Player.OnLoopingAnimationPowerMessage | handled | 3 in real sessions |
 | 87 | ExecuteNonPrimaryPowerMessage | MiscPowerMessage | Use a skill (non-primary button) | Player.OnMiscPowerMessage | handled |  |
 | 88 | CancelChanneledSkillMessage | CancelChanneledSkillMessage | Release a channelled skill | Player.OnCancelChanneledSkill | handled | 30133 in real sessions |
-| 89 | CancelLoopingSkillMessage | DWordDataMessage | Click away during a looping cast (town portal, banner, …) | Player.Consume → StopCasting (routed to Player in GameClient) | works | `uiactions` (fixed: was unhandled) |
+| 89 | CancelLoopingSkillMessage | DWordDataMessage | Click away during a looping cast (town portal, banner, …) | Player.Consume → StopCasting (routed to Player in GameClient) | works | `uiactions` |
 | 90 | CancelWalkMessageg | DWordDataMessage | Cancel a walk-to-target (client-side path cancel) | none | ignored-by-design | the client stops on its own; nothing to undo on the server |
-| 91 | TryChatMessage | TryChatMessage | Type in chat when no battle.net chat channel is open | none | ignored-by-design | chat goes through the BGS chat channel in this server (other agent's scope) |
+| 91 | TryChatMessage | TryChatMessage | Type in chat when no battle.net chat channel is open | none | ignored-by-design | chat goes through the BGS chat channel |
 | 93 | DropItemMessage | InventoryDropItemMessage | Drop an item on the ground | Inventory.OnInventoryDropItemMessage | handled |  |
 | 94 | InventoryRequestMoveMessage | InventoryRequestMoveMessage | Drag an item: bag ↔ equipment ↔ stash | Inventory.HandleInventoryRequestMoveMessage | works | `inventory`, `armory` |
 | 95 | InventoryRequestQuickMoveMessage | InventoryRequestQuickMoveMessage | Right-click/shift-click to move an item between bag and stash | Inventory.HandleInventoryRequestQuickMoveMessage | handled |  |
@@ -85,26 +64,23 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 98 | InventorySplitStackMessage | InventorySplitStackMessage | Shift-drag a stack to split it | Inventory.OnInventorySplitStackMessage | handled |  |
 | 99 | InventoryDropStackPortion | StackPortionMessage | Split a stack (shift-click), then click the ground with the part on the cursor | Inventory.OnDropStackPortion | works | `uiactions`; send site `0x1404a632d`: item ANN at +8, amount (int64) at +0x10, the layout of 26 |
 | 100 | InventoryStackTransferMessage | InventoryStackTransferMessage | Merge two stacks | Inventory.OnInventoryStackTransferMessage | handled |  |
-| 101 | GoldTransferMessage | GoldTransferMessage | — | none | not-sent | no send site in the PC client |
-| 107 | InventorySwapToBody | ANNDataMessage | — | none | not-sent | no send site in the PC client |
 | 108 | InventoryRequestUseMessage | InventoryRequestUseMessage | Right-click to use an item / the potion button | Inventory.OnInventoryRequestUseMessage | works | `crafting`; 381 in real sessions |
-| 109 | HelperDetachMessage | HelperDetachMessage | Dismiss a helper (follower detach) | Player.DismissHelper | works | `npcsolo`; dismisses a hireling or a summoned follower, never the cosmetic pet | |
+| 109 | HelperDetachMessage | HelperDetachMessage | Dismiss a helper (follower detach) | Player.DismissHelper | works | `npcsolo`; dismisses a hireling or a summoned follower, never the cosmetic pet |
 | 110 | AssignSkillMessage | AssignSkillMessage | Skills panel: put a skill on a button | Player.OnAssignActiveSkill | works | `armory` (Equip path) |
 | 111 | UnassignSkillMessage | UnassignSkillMessage | Skills panel: clear a button | Player.OnUnassignActiveSkill | handled |  |
 | 112 | AssignTraitsMessage | AssignTraitsMessage | Skills panel: passives | Player.OnAssignPassiveSkills | handled |  |
 | 113 | AssignLegendaryPowerMessage | AssignLegendaryPowerMessage | Kanai's Cube: set a cube power | KanaiCubePowers.AssignPower | handled | CubeRegression |
 | 117 | HirelingRequestLearnSkillMessage | HirelingRequestLearnSkillMessage | Follower panel: pick a skill | Player.OnHirelingRequestLearnSkill | handled |  |
-| 118 | TryPortraitDropMessage | ANNDataMessage | Drop an item on a player portrait (give) | PlayerTrade.RequestFromPortrait | works | `npcsolo`; asks the hero on that portrait to trade, as the menu's Trade entry | |
-| 119 | ChangeUsableItemMessage | ChangeUsableItemMessage | Drag a potion onto the potion button | Player.OnEquipPotion | works | `uiactions` (fixed: went to Inventory, which had no branch; the button was always reset) |
+| 118 | TryPortraitDropMessage | ANNDataMessage | Drop an item on a player portrait (give) | PlayerTrade.RequestFromPortrait | works | `npcsolo`; asks the hero on that portrait to trade, as the menu's Trade entry |
+| 119 | ChangeUsableItemMessage | ChangeUsableItemMessage | Drag a potion onto the potion button | Player.OnEquipPotion | works | `uiactions` |
 | 135 | ACDClientTranslateMessage | ACDClientTranslateMessage | Movement | Player.OnPlayerMovement | works | every scenario; 50451 in real sessions |
 | 136 | PlayerTranslateFacingMessage | PlayerTranslateFacingMessage | Facing | Player (facing) | works | 152379 in real sessions |
 | 137 | ACDTranslateAckMessage | ACDTranslateAckMessage | Movement ack | none | ignored-by-design | acknowledgement only |
 | 154 | AcceptConfirmMessage | AcceptConfirmMessage | Accept a confirmation dialog | Player.OnConfirm | handled | 1 in real sessions |
 | 155 | AcceptResurrectMessage | SimpleMessage | Death menu: confirm revive in town | none | ignored-by-design | the choice itself comes as 33; 155 only closes the client's confirm dialog |
-| 158 | GameTickMessage | GameTickMessage | — | none | not-sent | no send site in the PC client |
 | 162 | TryWaypointMessage | TryWaypointMessage | Waypoint map: click a waypoint | Player.TeleportToWaypoint | works | `waypoints` |
-| 164 | NPCTalkRequestMessage | ANNDataMessage | Click an NPC's portrait to talk | Player.OnNpcPortrait | works | `npcsolo`; as clicking the NPC, only while the hero is within 60 yards | |
-| 165 | NPCVendorRequestMessage | ANNDataMessage | Open an NPC's shop from its conversation menu | Player.OnNpcPortrait | works | `npcsolo`; opens a vendor's shop window and selects it | |
+| 164 | NPCTalkRequestMessage | ANNDataMessage | Click an NPC's portrait to talk | Player.OnNpcPortrait | works | `npcsolo`; as clicking the NPC, only while the hero is within 60 yards |
+| 165 | NPCVendorRequestMessage | ANNDataMessage | Open an NPC's shop from its conversation menu | Player.OnNpcPortrait | works | `npcsolo`; opens a vendor's shop window and selects it |
 | 183 | PlayerBusyMessage | BoolDataMessage | Open/close a panel (busy flag) | Player (Busy attribute) | works | 32 in real sessions |
 | 184 | PlayerLorePlayingMessage | BoolDataMessage | Lore book playing | Player (LorePlaying attribute) | handled |  |
 | 185 | ClientTradeMessage | TradeMessage | Trade window | PlayerTrade.Handle | handled |  |
@@ -115,15 +91,12 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 221 | UpdateConvAutoAdvanceMessage | UpdateConvAutoAdvanceMessage | Conversation: auto-advance | ConversationManager | works | 21 in real sessions |
 | 222 | RequestCloseConversationWindowMessage | RequestCloseConversationWindowMessage | Close the conversation window | ConversationManager | handled |  |
 | 226 | HirelingSwapAgreeMessage | HirelingSwapAgreeMessage | Follower swap: agree | Player.OnHirelingSwapAgreeMessage | handled |  |
-| 249 | AVCameraModeToogleMessage | — | — | none | not-sent | no send site in the PC client |
-| 250 | AVCameraLocationMessage | — | — | none | not-sent | no send site in the PC client |
 | 264 | RequestBuySharedStashSlotsMessage | RequestBuySharedStashSlotsMessage | Stash: buy a tab | Inventory.OnBuySharedStashSlots | handled |  |
 | 268 | TrySalvageMessage | TrySalvageMessage | Blacksmith: salvage one item | Inventory.OnTrySalvageMessage | works | `crafting` |
 | 269 | TrySalvageAllMessage | TrySalvageAllMessage | Blacksmith: salvage all of a quality | Inventory.OnTrySalvageAllMessage | handled |  |
-| 293 | RequestDebugActorTooltipMessage | ANNDataMessage | — | none | not-sent | no send site in the PC client |
 | 296 | BossJoinAcceptMessage | BossEncounterAcceptMessage | Boss vote: Accept (join) | Game.AcceptBossEncounter | works | `bossvote` |
 | 297 | BossStartAcceptMessage | BossEncounterAcceptMessage | Boss vote: Accept (start, the player who used the portal) | Game.AcceptBossEncounter | works | `bossvote`; real client |
-| 299 | BossStartDeclinedMessage | SimpleMessage | Boss vote: Decline (start, the player who used the portal) | Game.DeclineBossEncounter | works | `bossvote`; real client (was unhandled, and the server never opened the start window, 298) |
+| 299 | BossStartDeclinedMessage | SimpleMessage | Boss vote: Decline (start, the player who used the portal) | Game.DeclineBossEncounter | works | `bossvote`; real client |
 | 300 | BossJoinDeclinedMessage | SimpleMessage | Boss vote: Decline (join) | Game.DeclineBossEncounter | works | `bossvote` |
 | 305 | BossVoteContinueMessage | SimpleMessage | Boss vote: Continue without | Game.ContinueBossEncounter | works | `bossvote` |
 | 306 | BossVoteCancelMessagge | SimpleMessage | Boss vote: Cancel | Game.CancelBossEncounter | works | `bossvote` |
@@ -132,14 +105,13 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 314 | SetDungeonVoteContinueMessage | SimpleMessage | Set Dungeon vote: Continue without those who declined | SetDungeonEntry.Continue | works | `setdungeonparty` |
 | 315 | SetDungeonVoteCancelMessage | SimpleMessage | Set Dungeon vote: Cancel instead of continuing | SetDungeonEntry.Continue | works | `setdungeonparty` |
 | 317 | RiftStartAcceptedMessage | RiftStartAcceptedMessage | Rift obelisk: start a rift | Player.OpenNephalem | works | `rifts`; 10 in real sessions |
-| 318 | RiftStartDeclinedMessageg | SimpleMessage | Rift obelisk: window closed without Accept | PartyVotes.CloseRiftWindow | works | `partyvotes`; real client (was unhandled) |
-| 321 | RiftJoinDeclinedMessage | SimpleMessage | Greater Rift invitation: Cancel, or its 30 s ran out | PartyVotes.DeclineRift | works | `partyvotes`; real client (was unhandled) |
-| 322 | RiftJoinAcceptedMessage | BoolDataMessage | Greater Rift invitation: Accept (bool: own Empower tick) | PartyVotes.AcceptRift | works | `partyvotes`; real client (was unhandled) |
-| 323 | RiftJoinInfoRequest | SimpleMessage | Rift join info | none | not-sent | no send site |
-| 327 | RiftVoteContinueMessage | BoolDataMessage | "… has declined the Greater Rift. Continue?": OK | PartyVotes.ContinueRift | works | `partyvotes`; real client (was unhandled) |
-| 328 | RiftVoteCancelMessage | SimpleMessage | "… has declined the Greater Rift. Continue?": Cancel | PartyVotes.CancelRift | works | `partyvotes`; real client (was unhandled) |
-| 330 | RiftPaymentAcceptedMessage | BoolDataMessage | "You must pay a rift keystone fragment": OK (bool: at the portal) | PartyVotes.PayRift | works | `partyvotes`; real client at the portal (was unhandled) |
-| 332 | CloseGreaterRiftMessage | SimpleMessage | Orek's menu: Close Greater Rift | Player → Rifts.CloseGreaterRift | works | `openworld`; NPC menu entry type 11, which the server offers and the client greys out in a party; real client (was unhandled, and the entry was never offered) |
+| 318 | RiftStartDeclinedMessageg | SimpleMessage | Rift obelisk: window closed without Accept | PartyVotes.CloseRiftWindow | works | `partyvotes`; real client |
+| 321 | RiftJoinDeclinedMessage | SimpleMessage | Greater Rift invitation: Cancel, or its 30 s ran out | PartyVotes.DeclineRift | works | `partyvotes`; real client |
+| 322 | RiftJoinAcceptedMessage | BoolDataMessage | Greater Rift invitation: Accept (bool: own Empower tick) | PartyVotes.AcceptRift | works | `partyvotes`; real client |
+| 327 | RiftVoteContinueMessage | BoolDataMessage | "… has declined the Greater Rift. Continue?": OK | PartyVotes.ContinueRift | works | `partyvotes`; real client |
+| 328 | RiftVoteCancelMessage | SimpleMessage | "… has declined the Greater Rift. Continue?": Cancel | PartyVotes.CancelRift | works | `partyvotes`; real client |
+| 330 | RiftPaymentAcceptedMessage | BoolDataMessage | "You must pay a rift keystone fragment": OK (bool: at the portal) | PartyVotes.PayRift | works | `partyvotes`; real client at the portal |
+| 332 | CloseGreaterRiftMessage | SimpleMessage | Orek's menu: Close Greater Rift | Player → Rifts.CloseGreaterRift | works | `openworld`; real client |
 | 342 | ReforgeMessage | ANNDataMessage | Old vendor reforge panel (Kanai's Cube reforge is 359) | none | not-sent | send site `0x1403f9976` in `UIReforge_OnUpdate` (`vendor_dialog_mainPage.reforge_dialog`), but no 2.8.0 vendor shows that panel: the Mystic has Enchant/Transmogrify/Dye/Train, the blacksmith Forge/Salvage/Repair/Train (real client); the only other code that touches the dialog (`0x140278820`, quick-move to a slot) acts only once it is already open |
 | 344 | EnchantAffixMessage | EnchantAffixMessage | Mystic: enchant a property | Inventory.OnEnchantAffixMessage | works | `crafting` |
 | 346 | ServerChooseEnchantAffix | IntDataMessage | Mystic: pick one of the offered properties (Select Property) | Inventory.OnChooseEnchantAffix | works | `crafting`, `itemcmd`, real client; 345 offers the old property (-1) and two new rolls by seed, 346 carries the list index, 347 answers with the item |
@@ -151,21 +123,18 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 357 | UnlockedDyesRequestMessage | GenericBlobMessage | Mystic: open the Dye tab (`UIDyeItem_OnUpdate`, once) | Inventory.SendUnlockedDyes | works | `uiactions`, real client (one 357 per opening); 358 `UnlockedDyesData` lists every dye |
 | 359 | TransmuteItemsMessage | TransmuteItemsMessage | Kanai's Cube: Transmute | Player.TransmuteItemsPlayer | handled | CubeRegression |
 | 362 | RequestTrainArtisanMessage | RequestTrainArtisanMessage | Train an artisan | Player.TrainArtisan | works | 2 in real sessions |
-| 364 | MysteyItemResultsMessage | ANNDataMessage | — | none | not-sent | no send site in the PC client |
 | 365 | JewelUpgradeMessage | JewelUpgradeMessage | Urshi: upgrade a legendary gem | Player.JewelUpgrade | works | `crafting` |
 | 369 | CraftItemMessage | GBIDDataMessage | Craft one item | Inventory.CraftRecipe | handled |  |
 | 370 | CraftItemsMessage | CraftItemsMessage | Craft N items | Inventory.CraftRecipe | handled |  |
 | 373 | UseIdentifyItemMessage | InventoryUseIdentifyItemMessage | Identify one item | Inventory.OnInventoryUseIdentifyItemMessage | handled |  |
 | 374 | UseIdentifyAllItemMessagge | SimpleMessage | NPC menu option Identify All (interaction type 6), offered by the artisans while the backpack holds unidentified items | Inventory.IdentifyAll | works | `uiactions`, real client |
 | 375 | GemsExtractMessage | InventoryGemsExtractMessage | Jeweler: remove gems | Inventory.OnGemsExtractMessage | works | `crafting` |
-| 378 | HirelingRetrainMessage | HirelingRetrainMessage | — | yes | not-sent | no send site in the PC client |
 | 383 | TutorialShownMessage | TutorialShownMessage | Tutorial tip shown | Player.OnTutorialShown | works | 4 in real sessions |
 | 384 | RequestBuffCancelMessage | RequestBuffCancelMessage | Right-click a buff to cancel it | Player.OnRequestBuffCancel | handled |  |
 | 385 | DeactivateCameraCutsceneMessage | DeActivateCameraCutsceneMode | Skip a cutscene | Player.DeactivateCamera | handled |  |
 | 387 | OpenGameToPublicMessage | OpenGameToPublicMessage | Open the game to the public | Game: OpenGameToPublicMessage | handled |  |
 | 389 | SendPlayerPrefsMessage | DWordDataMessage | Player preferences | none | ignored-by-design | preferences are kept client-side; 27 in real sessions |
 | 390 | PingMessage | PingMessage | Ping | PingMessage.Handle | works | 16247 in real sessions |
-| 391 | PongMessage | PongMessage | — | none | not-sent | no send site in the PC client |
 | 392 | SpingMessage | SPingMessage | Ping | SPingMessage.Handle | handled |  |
 | 393 | SpongMessage | SpongMessage | Pong | none | ignored-by-design | reply to a server ping |
 | 396 | LoadCompleteMessage | LoadCompleteMessage | World loaded | LoadCompleteMessage.Handle | works | every scenario; 83 in real sessions |
@@ -175,88 +144,65 @@ packet dumps were on (`LoggingRegression`), and the saved skills row lost one of
 | 400 | CraftInteractionMessage | CraftInteractionMessage | Open an artisan's window | InteractiveNPC | works | 1 in real sessions |
 | 401 | HirelingHireMessage | HirelingHireMessage | Hire a follower | InteractiveNPC | handled |  |
 | 402 | HirelingInventoryMessage | HirelingInventoryMessage | Follower inventory | InteractiveNPC | handled |  |
-| 403 | GameEndRequestMessageg | SNODataMessage | NPC menu: end the game ("PromptToEndGame") | Player.OnGameEndRequest | works | `npcsolo`; sends this hero QuitGameMessage (left the game) | |
-| 404 | ActTransitionRequestMessagge | SNODataMessage | NPC menu: travel to another act ("ActSwitchConfirm") | Player.OnActTransitionRequest | works | `npcsolo`; campaign only: the party guide (or a lone hero) restarts at that act's first quest; the SNO is read as an act id, its number or its hub world. In the 2.8.0 client the confirmation (`0x140353620`, "Gizmos:ActSwitchConfirm") opens when EndConversation (223) names the conversation in its SNO table entry 0x663, and 404 echoes that conversation's SNO, so a real client's value names no act and is only logged (#206); this server offers no menu entry that does it | |
-| 405 | ActTransitionRequestOpenWorldMessage | IntDataMessage | — | none | not-sent | no send site in the PC client |
-| 407 | StartVoteKick | VoteKickMessage | Vote Kick: reason entered; also Kick from Party | PartyVotes.StartKick | works | `partyvotes`; real client for the vote (was unhandled) |
-| 408 | TryVoteKick | PlayerIndexMessage | Portrait menu: Vote Kick | PartyVotes.TryKick | works | `partyvotes`; real client (had no message class) |
-| 411 | ClientVoteKickVote | BoolDataMessage | Vote Kick question: Yes / No | PartyVotes.VoteKick | works | `partyvotes`; real client, both answers (was unhandled) |
+| 403 | GameEndRequestMessageg | SNODataMessage | NPC menu: end the game ("PromptToEndGame") | Player.OnGameEndRequest | works | `npcsolo`; sends this hero QuitGameMessage (left the game) |
+| 404 | ActTransitionRequestMessagge | SNODataMessage | NPC menu: travel to another act ("ActSwitchConfirm") | Player.OnActTransitionRequest | works | `npcsolo`, `act4rifts`; the 2.8.0 client's confirmation (`0x140353620`, "Gizmos:ActSwitchConfirm") opens when EndConversation (223) names the conversation in its SNO table entry 0x663, and 404 echoes that conversation's SNO: 177564 (Act I), 177669 (Act II) or 199726 (Act IV). The party guide (or a lone hero) then goes on to the next act, only in that act's campaign, at its last step and after hearing the conversation; any other value is logged |
+| 407 | StartVoteKick | VoteKickMessage | Vote Kick: reason entered; also Kick from Party | PartyVotes.StartKick | works | `partyvotes`; real client for the vote |
+| 408 | TryVoteKick | PlayerIndexMessage | Portrait menu: Vote Kick | PartyVotes.TryKick | works | `partyvotes`; real client |
+| 411 | ClientVoteKickVote | BoolDataMessage | Vote Kick question: Yes / No | PartyVotes.VoteKick | works | `partyvotes`; real client, both answers |
 | 414 | PauseGameMessage | PauseGameMessage | Pause (solo) | Game: PauseGameMessage | handled |  |
-| 415 | FreezeGameMessage | FreezeGameMessage | — | none | not-sent | no send site in the PC client |
-| 416 | SoftPauseStateMessage | BoolDataMessage | — | none | not-sent | no send site in the PC client |
-| 417 | AccountFlagsSyncMessage | DWordDataMessage | — | none | not-sent | no send site in the PC client |
-| 418 | AdventureModeUnlockedMessage | — | — | none | not-sent | no send site in the PC client |
-| 419 | AccountStashTabsRewardedForSeasonSyncMessagge | DWordDataMessage | — | none | not-sent | no send site in the PC client |
 | 420 | TriedSalvage | SimpleMessage | Salvage (blacksmith tab) | Player (no answer) | works | 1 in real sessions |
-| 421 | PoolMailMessage | SimpleMessage | — | none | not-sent | no send site in the PC client |
-| 422 | FetchMailMessage | SimpleMessage | — | none | not-sent | no send site in the PC client |
-| 423 | MailSendMessage | MailSendMessage | — | none | not-sent | no send site in the PC client |
 | 424 | MailOperandMessage | MailReadMessage | Mail: read / claim | Player.OnMailRead / OnMailRetrieve | handled | the 2.8.0 client closes on a MailDigestMessage, so no mail is shown and this is not sent; a mailed item (the Challenge Rift cache) goes to the backpack in the hero's next game (`challengerift`, real client) |
 | 430 | RedeemPVPTokens | SimpleMessage | PVP vendor: redeem tokens | none | ignored-by-design | no PVP in this server |
-| 435 | ConsoleSetCameraDefaults | GenericBlobMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 436 | ConsoleValidateAccount | GenericBlobMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 437 | ConsoleSaveMessage | DWordDataMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 438 | PlayerSavedQuestUpdateMessage | PlayerSavedQuestUpdateMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 439 | PlayerQuestHistoryUpdateMessage | PlayerQuestHistoryUpdateMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 440 | PlayerQuestRewardHistoryUpdateMessage | PlayerQuestRewardHistoryUpdateMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 441 | PlayerSavedConversationsUpdateMessage | PlayerSavedConversationsUpdateMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 442 | ConsoleSyncHeroSavedConversations | IntDataMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 443 | ConsoleSyncHeroActiveHireling | DWordDataMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 444 | ConsoleSyncHeroTimePlayed | GenericBlobMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 445 | ConsoleCounterIncrementMessage | ConsoleCounterIncrementMessage | Console/LAN only | none | ignored-by-design | PC client never sends it |
-| 446 | GameEndedMessage | SimpleMessage | — | none | not-sent | no send site in the PC client |
 | 447 | UpdateBannerMessage | UpdateBannerMessage | Edit the banner | Player.UpdateBanner | handled |  |
 | 450 | AchievementsGetSnapshot | GenericBlobMessage | Achievements panel (snapshot) | Player → GameUtilitiesService | handled |  |
-| 455 | MultiplayerBuffOn | SimpleMessage | — | none | not-sent | no send site in the PC client |
-| 456 | MultiplayerBuffOff | SimpleMessage | — | none | not-sent | no send site in the PC client |
-| 459 | ItemJunkFlagChangedMessage | ItemJunkFlagChangedMessage | — | none | not-sent | no send site in the PC client |
 | 460 | SpendParagonPointsMessage | SpendParagonPointsMessage | Paragon: spend points | Player.OnSpendParagonPointsMessage | handled |  |
-| 461 | ResetParagonPointsMessage | ResetParagonPointsMessage | Paragon: Reset (current tab) | Player.OnResetParagonPointsMessage | works | `uiactions` (fixed: reset all four tabs) |
-| 462 | ParagonPurchaseResetCategory | IntDataMessage | — | none | not-sent | no send site in the PC client |
-| 463 | RequestPromoteToPartyGuide | ANNDataMessage | Portrait menu: Promote to Party Guide (public game) | PartyVotes.PromoteGuide | works | `partyvotes`; real client (was unhandled) |
+| 461 | ResetParagonPointsMessage | ResetParagonPointsMessage | Paragon: Reset (current tab) | Player.OnResetParagonPointsMessage | works | `uiactions` |
+| 463 | RequestPromoteToPartyGuide | ANNDataMessage | Portrait menu: Promote to Party Guide (public game) | PartyVotes.PromoteGuide | works | `partyvotes`; real client |
 | 467 | ChallengeAcceptMessage | SNODataMessage | Challenge rift: accept/cancel | Player.OnChallengeAccept | works | `challengerift`; in the Challenge Hub it opens the week's rift, as the obelisk does, and is ignored anywhere else. Only the dialog's Ok sends it (Cancel sends nothing), and the 2.8.0 client never opens that dialog: its challenge list (SNO group) is empty. Real client through the obelisk: mode panel, hub, rift, victory screen, cache handed to the real hero and opened |
 | 469 | SetDungeonAcceptMessage | SimpleMessage | Set Dungeon totem: Accept | SetDungeonEntry.Accept | works | `setdungeon`, `setdungeonparty` |
-| 472 | WarpDeadPlayerMessageg | — | — | none | not-sent | no send site in the PC client |
-| 473 | RequestSoftPauseStateChangeMessage | BoolDataMessage | Soft pause (menu open in solo) | Game.SoftPause | works | `npcsolo`; a lone player stops the game tick until it asks to resume, answered with SoftPauseStateMessage; in a party it answers off | |
+| 473 | RequestSoftPauseStateChangeMessage | BoolDataMessage | Soft pause (menu open in solo) | Game.SoftPause | works | `npcsolo`; a lone player stops the game tick until it asks to resume, answered with SoftPauseStateMessage; in a party it answers off |
 | 476 | TeleportToPlayerMessage | PlayerIndexMessage | Waypoint map: teleport to a party member | Player.TeleportToPlayer | works | 26 in real sessions |
 | 477 | TeleportToWaypoint | DWordDataMessage | Waypoint map: teleport (adventure) | Player.TeleportToWaypoint | works | `questresume`, `advwaypoints` |
-| 478 | SummonVanityPet | SNODataMessage | Vanity pet: summon | Player.OnSummonVanityPet | works | `npcsolo`; the worn pet is summoned again at the hero's side, any other actor is ignored | |
-| 486 | DungeonFinderBossStart | SimpleMessage | Rift HUD: Enter Boss Room | Player → Rifts.GoToGuardian | works | `openworld`; with a full progress bar it brings the guardian, or takes the hero to the one already there (was unhandled). The 2.8.0 HUD keeps the button hidden (real client) |
+| 478 | SummonVanityPet | SNODataMessage | Vanity pet: summon | Player.OnSummonVanityPet | works | `npcsolo`; the worn pet is summoned again at the hero's side, any other actor is ignored |
+| 486 | DungeonFinderBossStart | SimpleMessage | Rift HUD: Enter Boss Room | Player → Rifts.GoToGuardian | works | `openworld`; with a full progress bar it brings the guardian, or takes the hero to the one already there. The 2.8.0 HUD keeps the button hidden (real client) |
 | 489 | OpenWorldModeChangeMessageRequest | OpenWorldModeChangeMessage | Game Reset window, as its starter: Accept | OpenWorldModes.Request | works | `openworld`; real client. The send site is the window's Ok callback (`0x1403ea3b0`) |
-| 491 | OpenWorldModeChangeAcceptMessage | SimpleMessage | Game Reset window, as another party member: Accept | OpenWorldModes.Accept | works | `openworld`; real client. Cancel only hides the window and sends nothing (was unhandled) |
+| 491 | OpenWorldModeChangeAcceptMessage | SimpleMessage | Game Reset window, as another party member: Accept | OpenWorldModes.Accept | works | `openworld`; real client. Cancel only hides the window and sends nothing |
 | 492 | OpenWorldModeResetRequestMessage | SimpleMessage | — | OpenWorldModes.Offer (Game Reset) | not-sent | no send site in the PC client; answered like `!openworld reset` if one ever comes |
 | 495 | GambleMessage | GBIDDataMessage | Kadala: gamble | Player (routed in GameClient) | works | `crafting` |
 | 496 | LowGameDifficulty | LowGameDifficulty | Lower difficulty | Game: LowGameDifficulty | handled |  |
 | 500 | RaiseGameDifficulty | RaiseGameDifficulty | Raise difficulty | Game: RaiseGameDifficulty | handled |  |
-| 505 | ANNDataMessage43 | ANNDataMessage | — | none | not-sent | no send site in the PC client |
-| 506 | ANNDataMessage44 | ANNDataMessage | — | none | not-sent | no send site in the PC client |
 | 509 | SimpleMessage91 | SimpleMessage | Waypoint map tutorial step | none | ignored-by-design | tutorial tracking only |
-| 513 | DWordDataMessage16 | DWordDataMessage | — | none | not-sent | no send site in the PC client |
-| 516 | IntDataMessage21 | IntDataMessage | — | none | not-sent | no send site in the PC client |
-| 518 | SwitchCosmeticMessage | SwitchCosmeticMessage | Appearance: wear wings / pennant / pet / frame | Player.SwitchCosmetic | works | `uiactions` (fixed: only portrait frames were saved; the pet had no actor, real client qa10) |
-| 519 | RemoveCosmeticMessage | IntDataMessage | Appearance: take a cosmetic off (click the worn one) | Player.SetCosmetic(slot, -1) | works | `uiactions` (fixed: was unhandled) |
-| 528 | EquipmentManagerClosedMessage | SimpleMessage | Armory window closed | Armory.Consume (no answer) | works | `armory` (was unhandled) |
-| 529 | IntDataMessage23 | IntDataMessage | — | none | not-sent | no send site in the PC client |
-| 530 | PlayerLoadoutEquipMessage | IntDataMessage | Armory: Equip | Armory.Equip | works | `armory` (was unhandled) |
-| 531 | PlayerLoadoutSaveMessage | PlayerLoadoutSaveMessage | Armory: Save | Armory.Save | works | `armory` (was unhandled) |
-| 532 | PlayerLoadoutClearMessage | IntDataMessage | Armory: Clear | Armory.Clear | works | `armory` (was unhandled) |
-| 533 | PlayerLoadoutSetSlotMessage | PlayerLoadoutSetSlotMessage | Armory: set one slot | none | not-sent | no send site in the client |
-| 534 | PlayerLoadoutTabIconMessage | PlayerLoadoutTabIconMessage | Armory: pick a tab icon | Armory.SetIcon | works | `armory` (was unhandled) |
-| 535 | PlayerLoadoutRenameMessage | PlayerLoadoutSaveMessage | Armory: Rename | Armory.Rename | works | `armory` (was unhandled) |
-| 542 | SwapSkillsMessage | SwapSkillsMessage | Skills: drag a skill onto another button (swap) | Player.OnSwapSkills | works | `uiactions` (fixed: was unhandled) |
-| 543 | GBIDDataMessage5 | GBIDDataMessage | — | none | not-sent | no send site in the PC client |
-| 544 | BoolDataMessage15 | BoolDataMessage | — | none | not-sent | no send site in the PC client |
-| 556 | ActivateNodeMessage | ActivateNodeMessage | Altar of Rites: Sacrifice | AltarOfRites.Unlock | works | `altar`; real client. {node, item to sacrifice or -1} (was unhandled, and the altar was not in the world) |
+| 518 | SwitchCosmeticMessage | SwitchCosmeticMessage | Appearance: wear wings / pennant / pet / frame | Player.SwitchCosmetic | works | `uiactions` |
+| 519 | RemoveCosmeticMessage | IntDataMessage | Appearance: take a cosmetic off (click the worn one) | Player.SetCosmetic(slot, -1) | works | `uiactions` |
+| 528 | EquipmentManagerClosedMessage | SimpleMessage | Armory window closed | Armory.Consume (no answer) | works | `armory` |
+| 530 | PlayerLoadoutEquipMessage | IntDataMessage | Armory: Equip | Armory.Equip | works | `armory` |
+| 531 | PlayerLoadoutSaveMessage | PlayerLoadoutSaveMessage | Armory: Save | Armory.Save | works | `armory` |
+| 532 | PlayerLoadoutClearMessage | IntDataMessage | Armory: Clear | Armory.Clear | works | `armory` |
+| 534 | PlayerLoadoutTabIconMessage | PlayerLoadoutTabIconMessage | Armory: pick a tab icon | Armory.SetIcon | works | `armory` |
+| 535 | PlayerLoadoutRenameMessage | PlayerLoadoutSaveMessage | Armory: Rename | Armory.Rename | works | `armory` |
+| 542 | SwapSkillsMessage | SwapSkillsMessage | Skills: drag a skill onto another button (swap) | Player.OnSwapSkills | works | `uiactions` |
+| 556 | ActivateNodeMessage | ActivateNodeMessage | Altar of Rites: Sacrifice | AltarOfRites.Unlock | works | `altar`; real client. {node, item to sacrifice or -1} |
 
-## Still missing, by player impact
+Not in the table, because nothing in the PC client was found to send them:
 
-Nothing known. The last entry, the Mystic tooltip after an enchant, is fixed (#202): 2.8.0 replicates
-`EnchantedAffixOld`/`New`/`Seed`/`Count` (423-426) as raw 32-bit integers. The client rolls each affix of the list
-from the item's seed and swaps `EnchantedAffixOld` for `EnchantedAffixNew` rolled from `EnchantedAffixSeed`, so the
-affix list keeps the property the item rolled in the enchanted slot (`Item.ClientAffixGbids`), and the client names
-that one when the property is enchanted again.
+- **No send site (44):** 3 QuitGameMessage, 13 SetKeepTOCLoaded, 15, 20 VersionsMessage, 26 StackPortionMessage, 28 LogoutTickTimeMessage, 40 CombatLogToogleMessage, 41 ConnectionEstablishedMessage, 42 ConnectionAddPlayerMessage, 43 GameSetupMessage, 45 GameSetupMessageDone, 101 GoldTransferMessage, 107 InventorySwapToBody, 158 GameTickMessage, 249 AVCameraModeToogleMessage, 250 AVCameraLocationMessage, 293 RequestDebugActorTooltipMessage, 323 RiftJoinInfoRequest, 364 MysteyItemResultsMessage, 378 HirelingRetrainMessage, 391 PongMessage, 405 ActTransitionRequestOpenWorldMessage, 415 FreezeGameMessage, 416 SoftPauseStateMessage, 417 AccountFlagsSyncMessage, 418 AdventureModeUnlockedMessage, 419 AccountStashTabsRewardedForSeasonSyncMessagge, 421 PoolMailMessage, 422 FetchMailMessage, 423 MailSendMessage, 446 GameEndedMessage, 455 MultiplayerBuffOn, 456 MultiplayerBuffOff, 459 ItemJunkFlagChangedMessage, 462 ParagonPurchaseResetCategory, 472 WarpDeadPlayerMessageg, 505 ANNDataMessage43, 506 ANNDataMessage44, 513 DWordDataMessage16, 516 IntDataMessage21, 529 IntDataMessage23, 533 PlayerLoadoutSetSlotMessage, 543 GBIDDataMessage5, 544 BoolDataMessage15.
+- **Console and LAN only (15):** 14 RequestLANGameParamsMessage, 17 JoinLANGameMessage, 18 JoinConsoleGameMessage, 19 LeaveConsoleGame, 435 ConsoleSetCameraDefaults, 436 ConsoleValidateAccount, 437 ConsoleSaveMessage, 438 PlayerSavedQuestUpdateMessage, 439 PlayerQuestHistoryUpdateMessage, 440 PlayerQuestRewardHistoryUpdateMessage, 441 PlayerSavedConversationsUpdateMessage, 442 ConsoleSyncHeroSavedConversations, 443 ConsoleSyncHeroActiveHireling, 444 ConsoleSyncHeroTimePlayed, 445 ConsoleCounterIncrementMessage.
 
-Every one of the 34 messages #165 found unanswered is now answered.
+## Client behavior that looks like a bug
+
+Seen on the real client, and right as it is:
+
+- Delete Hero is greyed out while the account is in a party with more than one member.
+- Raise and Lower Difficulty are greyed out in a public game, Vote Kick in a private two-player game.
+- Game menu → Current Settings shows the party's `D3.Party.GameCreateParams`, set by the leader's client, not the game's
+  state.
+- The Mystic answers "needs to be level 5" to Enchant below that rank.
+- One of the four Cemetery crypt entrances has no portal.
+- The language list of the Account options is empty.
+
+After an enchant, the client rolls each affix of the list from the item's seed and swaps `EnchantedAffixOld` for
+`EnchantedAffixNew`, rolled from `EnchantedAffixSeed` (423-426, 32-bit integers). So the affix list keeps the property the
+item first rolled in that slot (`Item.ClientAffixGbids`).
 
 ## Game reset, rift guardian and Altar of Rites
 
@@ -320,7 +266,7 @@ empty reason and no 408; only `partyvotes` covers that.
 id. 463 carries the promoted player's actor id, and the new guide goes out in 201 (GameSyncedData). The client offers the promotion only if
 it takes the game for a public one: its `OnlineService::GameSession` flag at +0x50 (menu builder 0x1402b2240, item 32;
 guide test 0x1406ee300). The client sets that flag itself only in `PartyCreateGame`/`PartyFindGame::Begin`, so a member
-who followed the leader in (`BnetParty::EnterGame` builds a new session) kept a private one. The server now sends 388
+who followed the leader in (`BnetParty::EnterGame` builds a new session) kept a private one. The server sends 388
 (OpenedGameToPublicMessage {char[16] game name, bool party-leader update}) to every player joining a game whose battle.net
 game is public, and to everyone when 387 makes the game public; the client's handler (0x1404a0300, "GameSession
 promoted to public.") sets the flag (#205).

@@ -12,13 +12,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 	{
 		private static readonly HashSet<ActorSno> hidden = new HashSet<ActorSno>
 		{
-			ActorSno._mouthofazmodan,
 			ActorSno._a1_sk_throne_gate,
 			ActorSno._gluttony_fading_block_collision,
 			ActorSno._caout_militarywallb,
 			ActorSno._caout_militarywallb_invisible_teleportblocker,
 			ActorSno._a3_battlefield_barricade_solid,
-			ActorSno._a3dun_crater_st_giantdemonheart_shield,
 			ActorSno._temp_zknavblocker,
 			ActorSno._adriacover,
 			ActorSno._caout_militarywallb_invisible_cemeterygate,
@@ -46,7 +44,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		// Props the client is deliberately never told about.
 		internal bool ServerOnly => hidden.Contains(SNO) ||
 			(SNO == ActorSno._x1_westm_door_cloister_locked && World.Game.CurrentQuest != 251355) ||
-			(SNO == ActorSno._cain_intro_bridge_invisi_wall && _questRange == null);
+			(SNO == ActorSno._cain_intro_bridge_invisi_wall && _questRange == null) ||
+			// Without the story nobody takes the dome off the heart.
+			(SNO == ActorSno._a3dun_crater_st_giantdemonheart_shield && World.Game.IsCurrentOpenWorld);
 
 		protected override bool OnReveal(Player player)
 		{

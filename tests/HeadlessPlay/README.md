@@ -21,7 +21,9 @@ stub backend on 21346) and never connects to the live battle server, so it can r
 
 ## Run
 
-From the repository root, `tools/check.sh ci` runs the `login` scenario with a temporary PostgreSQL container. Running `login` alone skips game initialization and accepts an omitted `--game`. Use `tools/check.sh play /path/to/DiabloIII` for the gameplay suite with a fresh database.
+`tools/check.sh ci` runs `login`, and `tools/check.sh play /path/to/DiabloIII [SCENARIO ...]` the gameplay suite or the
+scenarios you name, both on a temporary PostgreSQL. By hand, from the repository root with PostgreSQL running (`login`
+alone needs no `--game`):
 
 ```bash
 dotnet publish src/DiIiS-NA -c Release -o /tmp/publish
@@ -30,175 +32,227 @@ dotnet run --project tests/HeadlessPlay -c Release -- \
 ```
 
 Exit code 0 means every scenario passed. The server log goes to `<publish>/logs/headless.log`; `-v` also
-echoes it. `HEADLESS_FIRST_CHANCE=1` prints every
-first-chance exception thrown in server code, which finds exceptions swallowed by background tasks.
+echoes it. `HEADLESS_FIRST_CHANCE=1` prints every first-chance exception thrown in server code, which finds exceptions
+swallowed by background tasks.
 
-See [campaign regression checks](../../docs/campaign-audit.md) for the all-act gate,
-`--campaign-trace`, per-hero checks and native client recordings.
+[Campaign checks](../../docs/campaign-audit.md) has the all-act gate, `--campaign-trace` audits and real-client
+recordings.
 
 ## Scenarios
 
+`tools/check.sh full` runs all of them but `assets` and `autoplay`. What each one asserts in detail is in its code.
+
+### Protocol and session
+
 | Name | Bots | Checks |
 | --- | --- | --- |
-| `escorts` | 2 | Exercise NPC replacement, lost targets, catch-up and dismissal in each act, comparing the pilot with both clients |
-| `adria` | 2 | Verify the two Act III armory quest ranges reveal the right Adria to both clients |
-| `smoke` | 1 | Join over TCP, enter the world, receive ticks and actors, hero has HP |
-| `waypoints` | 1 | Every waypoint of the act through `TryWaypointMessage` lands in the waypoint's world and level area |
-| `party` | `--bots` (≥2) | Everyone is told about everyone; monster HP scales with party size and keeps injuries; leaving is clean |
-| `rejoin` | 2 | Leave and rejoin the same game 8 times; the host receives a fresh message with the returning hero’s name and slot each time, and the returning player's index stays in 0-3 |
-| `logout` | 1 | The client's own Leave Game flow twice on one connection: LogoutContextMessage gets the countdown, LogoutComplete gets the QuitGameMessage, and a retried pair is answered even after the player and the game session are gone (#115) |
-| `full` | 5 | Four players take slots 0-3; a fifth connection is refused and its battle.net session gets matchmaking result 31003 (game full); matchmaking stops offering the game until a slot frees up |
-| `combat` | 1 | A nearby monster hurts the hero and the hero's primary attack hurts it |
-| `probe` | 0 | Connections that open and close without joining are dropped without an error in the server log |
-| `reveal` | 1 | An actor missing from a player's revealed objects is named in a warning instead of throwing |
-| `revealstress` | 4 | Concurrent teleports, moves and broadcasts finish without missing reveals, duplicate dynamic IDs or game-logic exceptions |
-| `movestress` | 0 | The world's position index alone, with four threads moving the same objects while others spawn, remove and query: nothing throws, no query misses an object or returns it twice, and afterwards every object is indexed where it stands (#190; `revealstress` hits this race only once in dozens of runs) |
-| `questresume` | 1 | Resume from the final Fallen Star save and decode the first Rescue Cain checkpoint |
-| `act1` | Solo, then 2 (or solo with `--bots 1`) | Play The Fallen Star and Rescue Cain, ending at the start of A Shattered Crown; test Crown separately from its checkpoints |
-| `act1cain` | 2 (then 1 for resumes) | Rescue Cain story checks (#220): Leah opens the Old Ruins gate, follows into Adria's cellar and fights Daltyn and the Risen before walking to the book; Leoric's Passage collapse, visible Leoric, single Cain, bookshelf exit, Garden Cain walk to the waypoint, and one Leah and one Cain in New Tristram; skipping or leaving the ledge scene ends it cleanly, and quest resumes restore Leah, Daltyn and town NPCs |
-| `barklength` | 2 | A line with its own text for women lasts its full time for a heroine: Malachi's bubble in *A Shattered Crown*, then every timed line of the game data (#362) |
-| `gestures` | 1 | NPCs move their hands while they talk (#366): the animation a line names, on top of their talk idle until their turn ends; no gesture while they walk. Heroes of every class and gender do so on their own lines (#392), for one pass and with a reason that leaves them free to move |
-| `act1conv` | 2 | What the people of New Tristram say (#216): each NPC has its own marker's conversations; they call out once to each hero who comes near; a click plays a line or opens a menu that holds only titled topics, new or heard for that hero; quest and other icons per hero; no campaign conversations in Adventure Mode |
-| `jointemplar` | 1 and 2 | Reign of the Black King (#286): killing Jondar completes step 42 and opens Join the Templar (56) before conversation 104676 plays; the exit bone wall stands until 104676 ends, which advances to 44, breaks the wall, removes the quest follower, unlocks waypoint 3 and the Templar (solo swap / party no-swap), and saves resumed at 72061/56 or 72061/44 complete cleanly |
-| `wortham` | 1 | The Doom in Wortham (#292): step 16 counts only its 3 spawned Dark Berserkers on objective index 1 (0/3 → 3/3) while ignoring ambient `_townattack_berserker` kills; step 63 shows *Talk to the Priest* without auto-starting conversation 120372, the Priest offers 120372 with a quest icon, talking through it advances to step 65 and clears the offer, and saves resumed at 73236/63 or 73236/16 restore the offer and spawns |
-| `angel` | 1 | The Imprisoned Angel (#294): step 17 spawns 6 distinct `_ghost_jail_prisoner` actors with minimap quest markers, frees each once from 1/6 to 6/6 while clearing its marker and ignoring re-clicks or untracked prisoners, advances to *Kill the Warden* (19) only on the 6th, works when resumed at 72801/17, and spawns no stray prisoners when resumed at 72801/19 |
-| `spiderqueen` | 1 | Trailing the Coven (#293): entering Caverns of Araneae sends `QuestCounterMessage` (checked) for step 8 before advancing to 17; entering the Chamber of Queen Araneae opens Talk to the woman trapped in the web (31) with Queen Araneae hidden and inactive (no boss bar); approaching `_a2dun_spider_queen_web_door` plays conversation 191494 (`WebGuyIntro`) and its end advances to 19, waking a single Queen Araneae in the arena whose death advances to 21 and enables the Pool of Venom; saves resumed at 72546/31 and 72546/19 complete cleanly |
-| `walkpull` | 1 | On the walk from Old Tristram's gate to Adria's cellar, champions cast Vortex at the hero four times; the bot plans its route again after each pull and still arrives (#159) |
-| `inventory` | 1 | A new hero's backpack and equipment are kept, and still known to the client, after a waypoint into another world and back, with the same item IDs and counts (#36) |
-| `affixes` | 1 | Legendaries with a fixed weapon or elemental damage affix roll no further random damage affix (#23) |
-| `eliteaffixes` | 1 | Elite affixes follow the 2.8.0 table: 1-4 random affixes by monster level (not difficulty) plus the elite's marker, at most one defensive and one crowd-control affix, champion-only and rare-only affixes kept apart, and a rare's minions carry only the inheritable ones; for each of the 28 affixes (plus Extra Health and Vampiric) an elite spawned with it tells the client its affix list (RareMonsterNamesMessage) and shows the affix's effect on the hero or itself (cast hazard and damage, root, fear, pull, knockback, shield, reflect (and the reflected amount: 0.6 x the elite's minimum damage, whatever the hit), clones, sibling enrage, shared damage...) without a server error, and the client is never sent a path message with a DPath it cannot play (DPath 0 stops the 2.8 client); Orbiter orbs keep circling their focal point at radius 7 and the client gets the legs of the circle; a hero killed by a rare gets its name GBIDs and level in the VictimMessage. Tick actions and world updates during combat must take under 100 ms, excluding waits for the test's setup lock. One encounter at 100–199 ms gets a single replay for timing. Gameplay and server errors count on both attempts. |
-| `affixload` | 1 | Affix effects stay bounded in trout_town (#204): 60 Electrified, Molten and Missile Dampening elites far from the hero leave no effects after 15 s; an effect and a projectile out of everyone's range still time out, once; a pack's effects end when the hero leaves and when the pack dies, stop growing while it fights, and updates stay under 100 ms |
-| `minimap` | 1 | Every Act IV vendor scene revealed through the waypoints is visible on the minimap (#23) |
-| `scenelight` | 1 | The client gets no second copy of the lamps and other scenery it builds from the scene markers itself. Every scene of the Act I and Act II overworlds is sent to the client with its own area's weather (New Tristram, Weeping Hollow, Desolate Sands ...), or its world's when it has none, and most scenes of an area with its own music and ambient sound (#219) |
-| `gateguards` | 1 | New Tristram's gate guards (#334): they carry a bow, draw it, shoot from bow height only at monsters (also one past 30 units), stop when none is left, and nothing shoots from the towers after 87700 step 27 |
-| `questrewards` | 1 | Campaign steps pay what the data says, with one Quest Complete box: first and repeated amounts, an item in the backpack, a quest that ends without one, and every rewarded step of the five acts is one the scripts play (#366); Act V steps typed as a recipe pay nothing, first or repeated (#390) |
-| `eventrewards` | 1 | Events, bounties and Nephalem Rifts pay the tiers of the data once: 14 events, a cursed chest played through its waves and last pack, the farmer's thanks, two bounties and a rift turn-in; a repeated event pays its replay tier, and the first one again after a campaign reset (#390) |
-| `follower` | 1 | The Templar, Scoundrel and Enchantress, set up as Hireling.OnHire does, attack a monster next to their idle player (#26). Leah is sent with her bow, alone and following, shoots at once and never through walls (#307) |
-| `itemcmd` | 2 | `!item` legendaries for level-70 heroes are level 70 and carry only the hero's class main stat (#28, #30) ; artisans train to level 12 for their recipes' cost, crafted items up to level 35 can be worn at 35, picked-up materials go to the currency tab with their whole stack, and gems stack (#35); quality rolls give magic or better items and blood shards on every Torment level (#18) |
-| `necro` | 1 | A Necromancer commanding the golem with each rune starts the Command Golem cooldown from the power data (45 s) (#35) |
-| `rifts` | 1 | A Nephalem rift opens from the obelisk and leads into a populated rift world; every rift tileset, generated eight times, has monsters and an entry start point, and a crypt layout without start point 172 can still be entered (#19, #20) |
-| `pilotreach` | 1 | `/debug/pilot?reach=1` on every rift tileset: monsters ordered by walking distance over the navmesh (`pd`), none shorter than the straight line, a route to the nearest and a bot walking to it; a monster placed off the navmesh is reported unreachable (`pd: null`, listed last). Every tile of the layout with walkable ground is reached by a walk from the start (#189: hexmaze edges grew cut-off branches). `PILOTREACH_MAPS=hexmaze` limits the tilesets, `PILOTREACH_DIAG=1` lists the unreachable monsters |
-| `afk` | 1-2 | The AFK kick with `AfkTimeoutSeconds = 4`: an idle player is removed; outside a rift an idle party member is removed while the other plays; with an open Nephalem Rift the idle member stays while the other plays, and both go once nobody does; `AfkTimeoutSeconds = 0` turns the kick off |
-| `lastmode` | 1 | A hero entering an Adventure game gets last played mode 1 in its ToonSettings, a campaign game 0, in memory and in the database: the client resumes a hero in that mode, and a new hero with none came back in Campaign Act V after a restart; an adventure game keeps the hero's campaign quest, and a hero saved at the open-world quest is offered The Fallen Star |
-| `northgate` | 1 | Down the north-gate ladder into the Weeping Hollow and back up the far ladder, whose adventure-hub destination is redirected in the campaign (#14) |
-| `monsterz` | 1 | Run by `full`: in every waypoint world of the act, no two monsters stand at the same spot at different heights, and monsters off the navmesh height are listed (#38) |
-| `sidedungeons` | 1 | Side dungeons without layout data are built from their tileset or their own scene: the Act V bog caves, the Portal Roulette worlds and the Act II cellars generate, the hero stands in them, and the way out of a bog cave lands beside the portal taken in (#99) |
-| `gardens` | 1 | Adventure Mode's Gardens of Hope 2nd and 3rd tiers, which have no layout data, are built from their scenes' grid in several games: each in its own level area, their waypoints land there, and the portals chain 1st floor, 2nd tier, 3rd tier and Crystal Arch both ways; the campaign floors are unchanged (#161) |
-| `scriptdoors` | 1 | Doors the client can't click that nothing opens are shown open (#188): each is spawned beside the hero from its own marker in the game data, told to the client with no collision and the open animation, and opening it again plays nothing; clickable doors, quest gates and markers that don't start open stay shut |
-| `ambientdeaths` | 1 | Every proximity gizmo of the game data (crows, falling rocks, collapsing walls and floors), spawned beside the hero: those without a dead pose are gone once their animation ends, the others stay as wreckage, also for a hero who comes back (#367). Each goes off at the distance its marker or its type gives, not before, and those with a cooldown go off again after it. The dying guard of Cathedral Level 1 crawls, collapses once his line is over, then drops gold once, and is dead for a hero who comes back (#363) |
-| `traps` | 1 | Every trap of the game data (punji gates, falling logs, demon and ordnance mines, Pandemonium's asteroids, ambush piles) goes off on the hero who walks up to it: the hero is hurt when the animation strikes, monsters lose a share of their health, nobody outside the radius or on the other side of a punji gate is touched, and the piles bring out their monsters. The Cathedral's chandelier and wall hurt and stun monsters, and what a trap kills gives experience and loot (#388) |
-| `banter` | 1 | The camp fire of each act's town and the Adventure Mode hubs (#389): the followers, or Tyrael and Lorath, talk as the hero comes within the reach of the marker or of its type, not before, with everyone the talk needs there, a different talk on each visit, and a story's next part only after the one before |
-| `detectors` | 1 | The playthrough detectors run inside a game: an NPC beside the hero raises nothing while it is revealed, and once the client is made to lose it, `never-revealed` is reported and published in the event trace (see [Playthrough detectors](#playthrough-detectors)) |
-| `assets` | 0 | Development: lists game-data assets (`ASSET_GROUP`, default `Scene`; `ASSET_MATCH` regex). Worlds also show their scene list and DRLG tiles; `ITEMTYPES=1` lists item types with their body slots; `POWERS=<regex>` lists the matching powers' script formulas with their source text, value and opcodes; `ITEMSETS=1` lists the item sets with their pieces; `ASSET_FULL=1` prints every field of the matching assets |
-| `login` | 0 | The REST login endpoint accepts an address in any case (#39) and answers a login post without a body, or with a truncated one, with 400 (#25); account lookups on a missing, null, duplicate or legacy mixed-case address never throw, a login shared by two accounts is refused, and a battle.net call with an unknown method, a stale ticket or a throwing handler is dropped without escaping the channel handler |
-| `depot` | 0 | Every content handle the server gives out (achievements, rich presence, profanity filter) carries a `proto_url` that, expanded as the 2.8.0 client does, is a URL on the REST listener answering the file whose sha256 is the handle hash; the server loads the same achievements table (#104) |
-| `bountyach` | 1 | Five bounties completed in Adventure Mode: each advances every bounty-count achievement by one and the bounty criteria 3367569 by one, only the 5-bounty achievements are earned, and the counts are the same after reloading from the database (#23) |
-| `achievementcmd` | 1 | `!achievement` (#354): refused below GM; Instant Karma by name unlocks the regular one for a non-seasonal hero, not the seasonal one of the same name, and tells the client (452) so its Achievements panel follows; part of a name or a name two achievements share only lists them; a number unlocks that one; a later tier brings the earlier ones; `all` unlocks the 939 of regular play at once and pays their platinum once; all still unlocked after reloading from the database |
-| `commandlist` | 1 | `!commands` lists what each user level may use, and nothing above it, from User to Owner (#356) |
-| `animations` | 1 | A one-shot scripted animation is sent with its length, a looping one without end, and a scripted idle as its anim set tag, also to a hero who comes back (#368) |
-| `skeletonking` | 1 | Adventure Mode crypt: the throne room gate is open, one throne shows, and a double use raises one Skeleton King |
-| `vendor` | 1 | Selling pays 4% of a magic item's value and buying it back costs the same; the repair slot and Repair All charge the client's repair price, (1 - durability) x value x 2% below item level 50 |
-| `bossvote` | 2 | Boss vote: the player at the portal is asked to start the fight (298), the other to join it (295); when one player declines, starter (299) or not, the one who accepted is asked to continue without them, and Continue takes only that player in; a vote everyone declines is cancelled for both |
-| `belialportal` | 1 | End of the Road: the uprising's boss portal names Belial's room as its level area, is offered on click and completes the step on accept |
-| `belialsoul` | 1 | End of the Road: taking Belial's soul advances the quest, whose next step removes the soul; the rest of the click still runs |
-| `partyvotes` | 4 | Party votes (#182). Greater Rift: invitation, decline, continue, cancel, accept with Empower, a late keystone at the portal or by teleport, and the leader closing the obelisk; each player who enters pays. Vote kick: try, reason, yes / no / no answer, cooldown, and the leader's Kick from Party. Party guide: promotion and the guide leaving |
-| `challengerift` | 1 | Challenge Rifts (#186): the mode's game puts the player on the week's hidden hero (gear, skills, passives, Paragon) in the Challenge Hub; the obelisk or the dialog's accept (467) opens the same seeded floor every attempt; clock, guardian, victory screen against the time to beat, way back, the cache mailed once a week, handed to the real hero's backpack in its next game, and opened; the game is created at act 3000, as the real client does; the real hero and its achievements are untouched; every week's build joins and enters its floor; 467 outside the mode is ignored |
-| `uiactions` | 1 | Client buttons that had no or a wrong handler (`docs/client-message-coverage.md`): a potion dragged onto the potion button (119) is saved and shown on it, one it doesn't carry is refused; dragging skill 0 onto button 1 (542) swaps them and saves both; a paragon tab's Reset (461) refunds only that tab; cancelling a looping cast (89) stops it before its result; wings, pennant, pet and portrait frame (518) are worn, saved, shown in the visual inventory and the battle.net appearance, and taken off one slot at a time (519); joining sends the owned cosmetics (511, the in-game Collection was empty), the pet is an actor following the hero at a visible size, and the pet and frame attributes go out as ints |
-| `openworld` | 1 and 3 | Adventure Mode requests (#187): Orek's menu closes a Greater Rift (332) only while one is open, Enter Boss Room (486) brings the guardian once the bar is full and later leads to it, and the Game Reset window (488/489, for a party 490/491 with a countdown) puts everyone in town in rebuilt worlds with new bounties |
-| `altar` | 1 | Altar of Rites (#187): a click opens its window (558), all 26 seals are bought (556, answered by 557) for exactly their price and refused out of turn, from afar or with anything missing, their bonuses apply once, they are kept in the next game, and a hardcore hero has its own |
-| `resistances` | 1 | The elemental resistances the client is told equal the server's and include Intelligence and all-resistance (#203): on joining a game, after taking a helm off and putting it on again, and under an all-resistance buff |
-| `npcsolo` | 3 | NPC menu, solo and portrait messages (#184): an NPC's portrait talks (164) and opens a vendor's shop (165) only while the hero is near, the menu's act travel (404) restarts the campaign at that act for a lone hero or the guide and is ignored in Adventure Mode, End Game (403) tells the hero to leave, the vanity pet summon (478) brings the worn pet back and ignores any other actor, solo soft pause (473) stops the game tick and is confirmed, a party never pauses, Dismiss helper (109) sends a hireling away, and an item dropped on a portrait (118) asks that hero to trade. |
-| `armory` | 1 | The armory's ten tabs are sent on join; Save (531) stores the worn items, skills and passives and answers with the loadout (537); Rename (535) and the tab icon (534) are saved; after another weapon and a skill swap, Equip (530) puts the saved weapon and skill back and lists the weapon taken off (541); Clear (532) empties the loadout, keeps its icon and tells the client (539); an empty loadout equips nothing |
-| `bgsheroes` | 0 | Battle.net side, called on the production services (GameUtilities through v2 ProcessTask as the 2.8.0 client does): create a hero of every class incl. Necromancer, hardcore and seasonal, each with its own starter items; select, rename, delete (the hero leaves the list), restore; archive, list and delete a fallen hardcore hero; rebirth; career and hero profiles; banner, account/hero settings, options and tutorial flags read back; collection; challenge rift, achievements and leaderboards; store, Warden, region transfer and web proxy requests all answered; see `docs/bgs-coverage.md` |
-| `bgssocial` | 0 | Battle.net side: connection echo, account and game account state, sessions, presence subscribe/query, friend invite/accept/note/list/remove, whispers to an online, unknown (status 4), logged-out (316802, the client's "player offline" text) and blocking (403) player, recent players add/clear, block/unblock/session block, player reports saved |
-| `bgsparty` | 0 | Battle.net side: party channel create/list/info, one of two members leaving keeps the party for the other, Game Settings in the party (a chosen campaign quest and Adventure Mode are kept), invite and accept, ask-to-invite reaches the leader, join, party chat, promote, kick, dissolve; JoinGame on a missing game answers 31001; matchmaking stats |
-| `bgsguilds` | 0 | Battle.net side: clan create/search/summaries/details, invite and accept, roster, MOTD, description, news post/edit/delete, ranks, notes, search settings, leader transfer, leave, disband and re-create; community create, privacy, join request, chat enter/leave, kick |
-| `genstall` | 1 | New levels are generated off the game loop: opening a rift on four tilesets and taking its town portal, map waypoints into eight unvisited worlds and the first portal from each into an unvisited level; the game loop never stalls over 100 ms during a trip (worst gap between updates, watched from outside) |
-| `endgameactors` | 1 | No Adventure Mode actor in the campaign (#365): in every world each act's waypoints and portals lead to, nothing stands from a marker set labelled "(Set Dungeons)", "(Adventure Mode)", "(Open World)" and the like, nor a Set Dungeon totem or tome placed by server code; the same for every such marker of the game data, whatever the random layout. Adventure Mode still gets all 28 totems and the tome. `ENDGAME` lines list what is found, per act No world outside the uber realms has the actors of the "(UberBoss)" sets, in either mode, and the realms' scenes still get their bosses. An actor a scene has in a story and an Adventure Mode set comes once in each mode. |
-| `eventmarkers` | 1 | Event actors stay in their event (#391): the marker sets of events with worlds of their own ("(DateDungeon)", "(ScoundrelEvent)", "(LootRun)" and the like) load there and in no other world, whatever the random layout, and no "(NoCellar)" door stands on an open cellar. Cursed chests, bounty events, cellars and the Blood Marsh's exits still load. Then the same in every world each act's waypoints and portals lead to, in both modes. `EVENT` lines list what is found |
-| `setdungeonmaps` | 0 | Set Dungeons (#185), all 28: the floor plan builds, every monster and elite has a place one can walk to from the entrance, the quests, achievements and season criteria behind it exist, and the totems in Tristram and Caldeum's outskirts can be walked to |
-| `setdungeon` | 1 | A totem turns away a hero without the set and offers the dungeon (468) to one who wears it; Accept (469) opens it. Kills, both objectives, the basic tier, mastery, results (527), achievements, the time limit, a lost set piece, fatal damage, the way out and a second visit |
-| `setdungeonparty` | 3 | The invitation (310) and its answers (313, 312), continue without the one who declined (314) or cancel (315), no answer, a player who leaves during the vote, kills shared and the owner leaving |
-| `setdungeongoals` | 7 | Both objectives of every dungeon (the one of `setdungeon` apart), with that set's skills on its own monsters. `SETDUNGEON=<part of a key>` picks the dungeons |
-| `presence` | 1 | A hero joining an Adventure game is told its own level area in a type-1 trickle after the act transition, so the client's rich presence leaves "In Menus" without the hero moving (#107, #169) |
-| `campaignreset` | 1 | Battle.net's campaign reset (GameUtilities v2) restarts only the caller's own hero at The Fallen Star in Campaign mode, clears its quest history and keeps its siblings and other accounts' heroes |
-| `hardcore` | 1 | A hardcore hero that dies is saved dead with its time of death, listed among the fallen heroes and kept out of play; a softcore hero's death changes nothing |
-| `act1handoff` | 2 | The end of Rescue Cain in a party: both heroes are handed the next quest (A Shattered Crown) exactly once |
-| `oldruins` | 1 | The Fallen Star's hunt: Wretched Mothers never crowd a scene and stop being quest targets after three kills, a resumed game marks the Wretched Queen, and the hero remarks on Old Tristram |
-| `rumford` | 1 | A game loaded at The Legacy of Cain: Captain Rumford stays at his place in town and offers only his two gossip topics (#299) |
-| `townportal` | 1 | Town Portal cast twice in a row: the return portal still leads to the spot it was cast from, in the campaign's shared world and from an adventure zone, and the hero stays there |
-| `waypointunlocks` | 1 | A new hero's New Tristram waypoint stays dark, even when stepped on, until the Wretched Queen dies; heroes resumed before and after that see the same; and stepping through all five acts opens every campaign waypoint at retail's quest step (#364) |
-| `legacyofcain` | 1 | The Legacy of Cain: Leah joins where she stands and goes around walls; the New Tristram waypoint is lit and marked, the closed gate and the Cathedral entrance are marked, and Leah answers at the cellar ladder (#307, #275); the hut's two objectives end apart and its wall stands until the hero leaves the cellar (#366) |
-| `advwaypoints` | 1 | Every Adventure Mode map waypoint of the five acts (TeleportToWaypoint, 477) lands in its world |
-| `portaldest` | 1 | The Old Ruins portal lands in the Stranger's room of ten generated Cathedrals; the Blood Marsh catacomb entrances each have a portal back that lands in the marsh |
-| `itherael` | 1 | Restoration of Hope: Itherael appears in the arena where The Thousand Monster died, in a world generated before his step, and reaching him advances the quest |
-| `questdots` | 1 | Monsters an objective or waved event wants dead get the client's red minimap dot (#223): a Corpse Pile of Souls of the Dead, Kasadya and every monster of a waved invasion are quest targets on the client's minimap list |
-| `questmarkers` | 1 | Map markers follow the quest: the Ancient Waterway entrance in Dahlgur Oasis, then both Flow Control levers inside |
-| `westmgate` | 1 | Westmarch gates on rift floors start open (shown open, no collision); Gideon's Court's quest gate starts open in Adventure Mode and shut at the start of the Act V campaign (its quest range, #252) |
-| `riftfloors` | 1 | Rift floors on several tilesets: the way to the second floor exists and is shown, no campaign voice-over monsters, the second floor completes only with its last monster, no server errors |
-| `riftparty` | 2 | A Nephalem Rift in a party: a member's kills fill the progress and the guardian spawns beside that member while the leader is in town |
-| `greaterrift` | 1 | Greater Rift refusals (no keystone, under level 70, a locked tier, an Empowered rift without the gold), each told in chat with the rift canceled; the tier table; the guardian at full progress |
-| `urshi` | 1 | Urshi's legendary gem upgrades: the success odds by level gap, rank and upgrade counts, and refused attempts past the allowance |
-| `difficulties` | 1 | Torment VI before level 70 and Torment XVI at 70; each difficulty's monster health and damage, item level and drop flags |
-| `kadala70` | 1 | Kadala for a geared level 70 Necromancer: 17 slots including the phylactery, gambles pay blood shards and give level 70 items of magic quality or better |
-| `paragon` | 1 | GM-only commands are refused to users; `!levelup` to 70, the first Paragon levels and large experience awards are saved and shared with the account's other heroes |
-| `crafting` | 1 | Salvaging a magic item gives crafting materials, deletes its row, and the item does not come back after a trip to another world and back; Kadala's blood-shard gambles |
-| `barbarian` | 1 | Attack speed buffs (Frenzy's bonus, a percent buff) survive a gear refresh and end cleanly; casting Revenge on a free cast without a target uses the free cast up |
-| `autoplay` | `--autoplay-bots` (1) | Diagnostic, not in the gate: play the campaign from the quest data until `--autoplay-until <quest>`; see below |
+| `smoke` | 1 | Join over TCP, enter the world, receive ticks and actors |
+| `login` | 0 | REST login: address in any case, broken posts answered with 400, odd account lookups, bad battle.net calls dropped |
+| `probe` | 0 | Connections that close without joining cause no server error |
+| `depot` | 0 | Every content handle leads to a file on the REST listener whose sha256 matches |
+| `logout` | 1 | Leave Game twice on one connection, and a retry after the session is gone |
+| `full` | 5 | A fifth player is refused with result 31003 until a slot frees up; runs `monsterz` |
+| `rejoin` | 2 | Leave and rejoin eight times; index stays 0-3, the host gets a fresh player message |
+| `party` | `--bots` (≥2) | Everyone is told about everyone; monster health scales with the party |
+| `afk` | 1-2 | The AFK kick: party, open rift, and turned off |
+| `lastmode` | 1 | The last played mode is saved; an Adventure game keeps the campaign quest |
+| `presence` | 1 | A hero's level area reaches rich presence without moving |
+| `hardcore` | 1 | A hardcore death is saved and listed among the fallen; a softcore one changes nothing |
+| `campaignreset` | 1 | A campaign reset restarts only the caller's hero |
+| `bgsheroes` | 0 | Hero, profile, settings, collection and store requests ([coverage](../../docs/bgs-coverage.md)) |
+| `bgssocial` | 0 | Account, session, presence, friends, whispers, blocks, reports |
+| `bgsparty` | 0 | Party channel, settings, invites, chat, promote, kick, matchmaking |
+| `bgsguilds` | 0 | Clans and communities |
 
-For Act I diagnostics, set `HEADLESS_FIRST_CHANCE=1` and pass `--act1-report <file>` to save
-the checkpoint table. `--act1-step 66` starts at the gate-defense checkpoint, `--act1-step 42`
-starts at the Tristram Inn entrance, and `--act1-step 75` starts at the inn fight. Steps `46` and `50`
-start at Leah's follow-up and the return to Rumford, respectively. Steps `60`, `27`, and `55` start at
-the Wretched Mother, Wretched Queen, and Old Tristram waypoint objectives. Pass
-`--act1-quest 72095 --act1-step 7` to start directly at Rescue Cain. Steps `28` and `32` start at
-the Old Tristram exit and the return to Leah, respectively. For A Shattered Crown (`--act1-quest 72221`),
-steps `41`, `43`, `35`, and `25` start at Haedrig, the cellar entrance, the north gate, and the
-cemetery approach, respectively. The cemetery checkpoint uses the in-world ladder into
-the Weeping Hollow. It checks a decoded position sync and the destination level area
-before walking to the cemetery gate and expecting step `37` (#66).
-Step `37` starts at the Defiled Crypt objective and checks the story portal, both crypt
-transitions, the interaction with Leoric's crown holder (#67), the Chancellor fight,
-the crown pickup (#68), and the town portal back to Haedrig. Use step `41` or `43` to
-include the cellar conversation that unlocks the artisan before the turn-in. Direct starts
-at `37` or `54` can reach the turn-in without that unlock (#69); they do not replace the
-continuous Crown run.
-`--act1-quest 72061 --act1-step 30` tests the New Tristram waypoint trip to the
-Cathedral Garden and checks that each bot decodes step `28`. It continues through the Hall of
-Leoric and the next two Cathedral levels, frees the templar, opens his stash, kills Jondar
-(step `56`), hears his conversation and ends at step `44`.
-Give each run a separate `--log` file outside the live publish directory.
+### World, movement and travel
 
-Bots use separate accounts (`bot0@`, `bot1@`, ...) and heroes (`Bot0Barbarian`, `Bot1Wizard`, ...).
-Their levels and gear persist in the harness database. For a clean Act I comparison, use
-`--act1-fresh-heroes`; each bot count starts with its own level-one heroes on new test accounts.
-This does not reset the harness database or affect the other scenarios.
+| Name | Bots | Checks |
+| --- | --- | --- |
+| `waypoints` | 1 | Every campaign waypoint of the act lands in its world and level area |
+| `advwaypoints` | 1 | The same for every Adventure Mode waypoint of the five acts |
+| `waypointunlocks` | 1 | Campaign waypoints open at retail's quest step, in all five acts |
+| `townportal` | 1 | Town Portal cast twice still leads back to where it was cast |
+| `northgate` | 1 | The north-gate ladder into the Weeping Hollow and back |
+| `portaldest` | 1 | The Old Ruins portal and the Blood Marsh catacomb entrances lead to the right place |
+| `sidedungeons` | 1 | Side dungeons without layout data generate and can be left |
+| `gardens` | 1 | Adventure Mode's Gardens of Hope tiers generate and chain both ways |
+| `genstall` | 1 | New levels never stall the game loop over 100 ms. It measures time: run it alone if it fails |
+| `monsterz` | 1 | No two monsters on one spot at different heights |
+| `density` | 1 | Elite packs per level area of the campaign |
+| `reveal` | 1 | An actor missing from the revealed objects is logged instead of throwing |
+| `revealstress` | 4 | Concurrent teleports, moves and broadcasts lose no reveal |
+| `movestress` | 0 | Four threads on the world's position index lose no object |
+| `minimap` | 1 | Act IV's vendor scenes show on the minimap |
+| `scenelight` | 1 | No second copy of client scenery; each scene has its own weather, music and sound |
+| `scriptdoors` | 1 | Doors nobody can open are shown open; quest gates stay shut |
+| `westmgate` | 1 | Westmarch gates start open or shut as their mode and quest want |
+| `ambientdeaths` | 1 | Crows, rocks and collapsing walls go off at their distance and leave the right remains |
+| `traps` | 1 | Every trap hurts who it should, when its animation strikes |
+
+### Combat and monsters
+
+| Name | Bots | Checks |
+| --- | --- | --- |
+| `combat` | 1 | A monster hurts the hero and the hero hurts it |
+| `walkpull` | 1 | A bot pulled by Vortex on its way still arrives |
+| `eliteaffixes` | 1 | Elite affix rules, and the effect of each affix. An encounter of 100-199 ms is replayed once for timing |
+| `affixload` | 1 | Effects of 60 elites stay bounded, end, and keep updates under 100 ms |
+| `bosspowers` | 1 | Siegebreaker, Cydaea, Azmodan, Urzael, Adria and Malthael land each of their powers and leave nothing behind |
+| `diablophases` | 2 | Diablo's phases and lines in the campaign, also after a lethal hit; bounties are untouched |
+| `diablomechanics` | 2 | Shadow Clones and bone prisons |
+| `skeletonking` | 1 | Adventure Mode raises one Skeleton King |
+| `follower` | 1 | Hired followers and Leah attack beside an idle hero, never through walls |
+| `necro` | 1 | Command Golem's cooldown for each rune |
+| `barbarian` | 1 | Attack speed buffs end cleanly; Revenge uses up its free cast |
+| `resistances` | 1 | The client is told the server's resistances |
+| `killscope` | 1 | Kills in another world don't count; story uniques stay out of the campaign's random pool |
+
+### Items, rewards and progress
+
+| Name | Bots | Checks |
+| --- | --- | --- |
+| `inventory` | 1 | A backpack survives a trip to another world |
+| `itemcmd` | 2 | `!item`, artisan training, crafting levels, material tab, drop quality |
+| `affixes` | 1 | Legendaries with a fixed damage affix roll no second one |
+| `vendor` | 1 | Sell, buyback and repair prices |
+| `crafting` | 1 | Salvage, sockets, enchants and Kadala |
+| `kadala70` | 1 | Kadala at level 70 |
+| `urshi` | 1 | Gem upgrade odds and attempts |
+| `altar` | 1 | Altar of Rites: prices, order, bonuses, hardcore |
+| `armory` | 1 | Save, rename, icon, equip and clear a loadout |
+| `paragon` | 1 | GM command rights, `!levelup`, shared Paragon |
+| `achievementcmd` | 1 | `!achievement` by name, number and `all` |
+| `commandlist` | 1 | `!commands` per user level |
+| `bountyach` | 1 | Bounties advance their achievements by one, also after a reload |
+| `questrewards` | 1 | Every rewarded campaign step pays what the data says, once |
+| `eventrewards` | 1 | Events, bounties and rifts pay their tiers; replay tiers and reset |
+| `difficulties` | 1 | Monster health, damage and drops per difficulty |
+
+### Rifts, set dungeons and party votes
+
+| Name | Bots | Checks |
+| --- | --- | --- |
+| `rifts` | 1 | Every rift tileset has monsters and an entry |
+| `riftfloors` | 1 | The second floor can be reached and completed |
+| `riftparty` | 2 | A member's kills count while the leader is in town |
+| `greaterrift` | 1 | Refusals, tier table, guardian |
+| `pilotreach` | 1 | Monsters by walking distance on every tileset (`PILOTREACH_MAPS`, `PILOTREACH_DIAG=1`) |
+| `challengerift` | 1 | The week's hero, floor, clock, victory and cache |
+| `openworld` | 1 and 3 | Close Greater Rift, Enter Boss Room and Game Reset |
+| `partyvotes` | 4 | Greater Rift invitation, vote kick, party guide |
+| `bossvote` | 2 | Boss vote: accept, decline, continue without |
+| `setdungeonmaps` | 0 | All 28 set dungeons build and can be walked |
+| `setdungeon` | 1 | One set dungeon from the totem to mastery |
+| `setdungeonparty` | 3 | Its invitation and votes |
+| `setdungeongoals` | 7 | Both objectives of every dungeon (`SETDUNGEON=<part of a key>`) |
+| `uiactions` | 1 | Client buttons: potion, skill swap, Paragon reset, cosmetics, stack split, Identify All, dyes |
+| `npcsolo` | 3 | NPC portrait and menu, act travel, pause, pet, trade by portrait |
+
+### NPCs, talks and companions
+
+| Name | Bots | Checks |
+| --- | --- | --- |
+| `act1conv` | 2 | New Tristram's barks, menus and icons per hero |
+| `townlists` | 1 | Vendors' callouts and greetings in every town; the freed Iron Wolves |
+| `tyraeltopics` | 1 | Tyrael's topics in Pandemonium and the hubs |
+| `banter` | 1 | Camp fire and hub talks |
+| `healers` | 1 | Every town's healer heals and speaks on each click |
+| `followerlines` | 1 | The hired follower's lines in every talk of the data |
+| `triggeredcallouts` | 1 | Marker-triggered lines, the hero's arrival lines and the elite callout |
+| `retailcallouts` | 1 | Hero callouts of Acts I to III at their place |
+| `barkoverlap` | 2 | A speaker's next line replaces the last; others' stay |
+| `barklength` | 2 | Lines with a text per gender last their time |
+| `gestures` | 1 | NPCs and heroes gesture on their lines |
+| `animations` | 1 | Scripted animations carry their length, idles their tag |
+| `escorts` | 2 | NPC replacement, catch-up and dismissal in each act |
+| `escortstory` | 1 | Who follows the hero at which step |
+| `escortcatchup` | 1 | Companions keep up with a hero in a hurry |
+| `adria` | 2 | The right Adria in Act III's armory |
+| `hiddenmarkers` | 1 | Actors that wait for the story stay hidden until then |
+| `endgameactors` | 1 | No Adventure Mode actor in the campaign, and the other way round |
+| `eventmarkers` | 1 | Event actors stay in their event |
+
+### Campaign
+
+| Name | Bots | Checks |
+| --- | --- | --- |
+| `questresume` | 1 | Resuming a save at a quest's first checkpoint |
+| `questopenings` | 1 | Opening steps hold until their dialogue is over |
+| `questdialogue` | 1 | Imperius, the Stranger and Adria through the next opening |
+| `questmarkers` | 1 | Map markers follow the quest |
+| `questdots` | 1 | Red minimap dots on the right monsters |
+| `actchange` | 1 | Going from each act into the next |
+| `act1` | 1, then 2 | The Fallen Star and Rescue Cain, played through |
+| `oldruins` | 1 | The hunt for the Wretched Queen |
+| `rumford` | 1 | Captain Rumford in town |
+| `gateguards` | 1 | New Tristram's gate guards shoot as they should |
+| `legacyofcain` | 1 | The Legacy of Cain: gate, hut, cellar, markers |
+| `act1cain` | 2, then 1 | Cain's rescue, with skips and resumes |
+| `act1handoff` | 2 | Both heroes get the next quest once |
+| `jointemplar` | 1 and 2 | Reign of the Black King: Join the Templar |
+| `wortham` | 1 | The Doom in Wortham: berserkers and priest |
+| `spiderqueen` | 1 | Trailing the Coven: the web woman and Queen Araneae |
+| `angel` | 1 | The Imprisoned Angel: the six prisoners |
+| `act1mechanics` | 1 | Act I: beacons, Old Mill, Wortham, Templar, Mira |
+| `act2mechanics` | 1, then 2 | Act II: levers, rituals, Hakan, Shen, Adria's portal, Belial's last scene |
+| `act2story` | 1 | Act II: Enchantress, Maghda, Kulle, evacuation, siege |
+| `belialportal` | 1 | The portal to Belial |
+| `belialsoul` | 1 | Taking Belial's soul |
+| `act3mechanics` | 1 | Act III: visions, objective rows, Sin Heart, betrayal |
+| `act3story` | 1 | Act III: lift, catapults, Tyrael, Cydaea, Azmodan |
+| `itherael` | 1 | Itherael appears after The Thousand Monster |
+| `act4rifts` | 1 | Act IV: Hell Rifts, Auriel, act farewells |
+| `act5mechanics` | 1, then 4 | Act V: guidestones, cutscenes, ending, hero spirits |
+| `act5story` | 1 | Act V: siege runes, ram, boss entrances, Malthael's soulstone phase |
+| `act5events` | 1 | Act V: houses of Westmarch and map events |
+| `act1lines` | 1 | Story lines on the way, Act I |
+| `act2lines` | 1 | The same, Act II |
+| `act3lines` | 1 | The same, Act III |
+| `sideevents` | 1 | Side events of Acts I and II |
+| `sideevents3` | 1 | Side events of Act III |
+
+### Tools
+
+| Name | Bots | Checks |
+| --- | --- | --- |
+| `detectors` | 1 | The [playthrough detectors](#playthrough-detectors) work inside a game |
+| `autoplay` | `--autoplay-bots` (1) | Plays the campaign; see [Autoplay](#autoplay) |
+| `assets` | 0 | Lists game data: `ASSET_GROUP`, `ASSET_MATCH`, `ASSET_FULL=1`, `ITEMTYPES=1`, `ITEMSETS=1`, `POWERS=<regex>` |
+
+### Act I checkpoints
+
+`act1` can start at a quest step: `--act1-quest QUEST --act1-step STEP`. `--act1-report FILE` saves the checkpoint table,
+and `--act1-fresh-heroes` uses new level-one heroes on their own accounts, for clean comparisons.
+
+| Quest | Steps |
+| --- | --- |
+| 87700 (default) | 66 gate fight, 42 inn entrance, 75 inn fight, 46 Leah, 50 Rumford, 60 Wretched Mother, 27 Wretched Queen, 55 Old Tristram waypoint |
+| 72095 | 7 start, 28 Old Tristram exit, 32 back to Leah |
+| 72221 | 41 Haedrig, 43 cellar, 35 north gate, 25 cemetery, 37 Defiled Crypt, 54 turn-in. Starting at 37 or later skips the artisan unlock |
+| 72061 | 30 waypoint trip to the Cathedral Garden, then on to step 44 |
+
+Bots use the accounts `bot0@`, `bot1@`, ... and heroes such as `Bot0Barbarian`. Levels and gear stay in the harness
+database.
 
 ## Autoplay
 
-### Solo run of one act, with compact output
-
-From the repository root, use a new results directory, an unused game port and
-a dedicated test database. The database is retained after the run.
+### Solo run of one act
 
 ```sh
 tests/HeadlessPlay/solo-act.sh 2 /tmp/solo-act2 --game ../game --port 21925
 ```
 
-Without `--publish` it starts its own disposable PostgreSQL 17 container (removed on exit) and writes the
-configuration into the results directory; pass `--publish DIR` (and `--db NAME`) to use an existing setup.
+The arguments are the act (1-5) and a new results directory; runs side by side need their own `--port`. Without
+`--publish` it starts its own PostgreSQL 17 container. One assisted hero (invulnerable, boosted damage, levelled and
+geared from Act II on) plays from the act's first quest to the next act's, or to the end in Acts IV and V. It gives up after
+`SOLO_STALL` seconds without progress (default 600).
 
-The first argument is the act (1-5). A single assisted hero starts the act's first quest (level 1, 20, 35, 45
-or 60, geared from Act II on) and plays up to the next act's first quest; Act V plays to the campaign's end.
-Assistance grants invulnerability and boosted damage. The runner keeps detailed logs and a per-hero trace on
-disk. Follow `report.md` for one line per transition and its `FINDING` lines. Check `audit.log` for missing
-story coverage or suspicious NPC behavior (the story beats are only required for Act I). A stalled run, missing
-handoff or audit failure returns a nonzero exit; findings alone do not. `solo-act1.sh` is `solo-act.sh 1`.
+Read `report.md` for one line per step and the `FINDING` lines, and `audit.log` for missing story beats or odd NPC
+movement. A stall, a missing handoff or an audit failure exits nonzero; findings alone don't. `solo-act1.sh` is
+`solo-act.sh 1`.
 
-The optional `--autoplay-fast` switch used by this runner combines up to four
-straight walkable cells into one movement request. Turns, approaches, steep terrain
-and travel with followers keep the smaller steps. Use ordinary autoplay for
-movement timing comparisons and for reproducing proximity-trigger failures.
+It uses `--autoplay-fast`, which joins up to four straight cells into one movement. Use ordinary autoplay for movement
+timing and proximity triggers.
 
 ### General autoplay
 
@@ -236,7 +290,7 @@ with the rule, quest and step, actor SNO, world and position. A finding does not
 | `needed-npc` | The speaker of an awaited conversation is hidden, unrevealed, not offering it or not interactable for 5 s |
 | `npc-not-interactable` | An NPC whose `QuestRange` is active and that has menu conversations cannot be talked to for 8 s |
 | `never-revealed` | A visible actor within 40 units of the hero was never revealed to the client |
-| `no-marker` | An open objective's target in the hero's world has no minimap marker for 4 s |
+| `no-marker` | An open objective's target in the hero's world has no minimap marker for 4 s. A talk without a quest icon in the game data that starts on approach is not a target |
 | `waypoint-inactive` | A waypoint the hero can travel to was not sent to the client as active |
 | `npc-jump` | An NPC or follower moves more than 20 units at once while the hero walks |
 | `npc-inside-hero` | A follower stands inside a standing hero, having walked there |
@@ -250,7 +304,7 @@ opens wrongly, a waypoint the client leaves unlit although the server sent it as
 
 ## Writing a scenario
 
-Add a method to `Scenarios.cs` and register it in `Scenarios.All`. A `Session` is one game; `Bot` sends
+Add a `*Checks.cs`, register it in `Scenarios.All`, and add its row above. A `Session` is one game; `Bot` sends
 client messages (`Use`, `MoveTo`, or `Client.Send(any GameMessage)`) and exposes the server-side
 `Player`. Assert on server state or on decoded messages in `Bot.Client.Inbox`; use `Expect` so failures
 print a reason.

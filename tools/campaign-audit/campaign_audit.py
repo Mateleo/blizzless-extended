@@ -20,7 +20,7 @@ EXPECTED = {
     (72095, 43): {"_leah_adriacellar": 1, "_unique_captaindaltyn": 1, "_zombieskinny_a": 4},
     (72095, 15): {"_skeleton_a_cain_unique": 1, "_cain_intro": 1},
     (72095, 11): {"_skeletonking_ghost": 1, "_cain_intro": 1, "_skeleton_cain": 3},
-    (72061, 56): {"_templarnpc_imprisoned": 1},
+    (72061, 56): {"_templarnpc": 1},
     (80322, -1): {"_leahrefugeecamp": 1},
     (80322, 102): {"_enchantressnpc": 1},
     (93595, -1): {"_tyrael_act3": 1},
@@ -116,7 +116,10 @@ class Observer:
                 if key in self.previous and 0 < frame["time"] - previous["time"] <= 500:
                     # A waypoint relocates the hero and their escort together.
                     together = a["escort"] and distance(frame, previous) > 25 and distance(a, frame) < 10
-                    if not together and distance(a, self.previous[key]) > 25 and (name in STORY or a["escort"]):
+                    # One left far behind catches up in one step, as PlaythroughRules allows.
+                    caught_up = a["escort"] and distance(self.previous[key], previous) > 40 and distance(a, frame) < 40
+                    if not together and not caught_up and distance(a, self.previous[key]) > 25 and (
+                            name in STORY or a["escort"]):
                         self.flag(f"position jump {name} #{key}")
         for name, group in groups.items():
             for a, b in combinations(group, 2):

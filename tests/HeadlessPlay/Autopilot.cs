@@ -29,7 +29,7 @@ internal static class Autopilot
 {
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
 
-    sealed record Objective(ObjectiveType Type, int Key, int Counter, int Count)
+    sealed record Objective(ObjectiveType Type, int Key, int Counter, int Count, WorldSno? World)
     {
         public string Describe() => $"{Type switch
         {
@@ -184,6 +184,12 @@ internal static class Autopilot
 
                 var objectives = Objectives();
                 if (leader.Player.Dead) { Thread.Sleep(500); continue; }
+                if (objectives.Any(x => x.Type == ObjectiveType.HadConversation && leader.Player.Conversations.IsOpen(x.Key)))
+                {
+                    lastAction = "listen to quest dialogue";
+                    Thread.Sleep(100);
+                    continue;
+                }
                 if (cutscenes.TryGetValue(leader, out var since) && DateTime.UtcNow - since < TimeSpan.FromSeconds(90))
                 {
                     lastAction = "watch cutscene";
@@ -243,6 +249,23 @@ internal static class Autopilot
                     }
                     if (boss == null)
                     {
+                        // A place the quest marks, where its next scene waits (Cydaea's lair, 101758/41).
+                        var marked = game.QuestProgress.ArrowSpots.ToArray().FirstOrDefault(x => x.World == leader.Player.World);
+                        if (marked.World != null && MovementHelpers.GetDistance(leader.Player.Position, marked.Position) > 20f)
+                        {
+                            lastAction = "walk to the marked place (no trigger)";
+                            if (GoTo(leader, marked.World, marked.Position, 12f) != null) Thread.Sleep(500);
+                            continue;
+                        }
+                        // A boss whose scene has not let go of it yet.
+                        if (game.HasActiveScene(leader.Player.World) && leader.Player.World.Actors.Values.Any(a =>
+                                a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Boss { Dead: false, Visible: true } &&
+                                a.Attributes[GameAttributes.Untargetable] && MovementHelpers.GetDistance(leader.Player.Position, a.Position) < 80f))
+                        {
+                            lastAction = "wait for the boss's scene (no trigger)";
+                            Thread.Sleep(500);
+                            continue;
+                        }
                         if (stepLoadWorlds.Contains(leader.Player.World.SNO) &&
                             LoadActionCounts().GetValueOrDefault(leader.Player.World.SNO) > 0)
                         {
@@ -324,9 +347,11 @@ internal static class Autopilot
             {
                 try
                 {
-                    return game.QuestProgress.QuestTriggers
+                    // An event of the story (the catapults of 93684/18) keeps its own objective.
+                    var events = game.CurrentSideQuest != -1 && game.QuestProgress.QuestTriggers.Values.All(t => t.QuestEvent?.IsConsumed == true);
+                    return (events ? game.SideQuestProgress : game.QuestProgress).QuestTriggers
                         .Where(t => t.Value.QuestEvent?.IsConsumed != true)
-                        .Select(t => new Objective(t.Value.TriggerType, t.Key, t.Value.Counter, t.Value.Count))
+                        .Select(t => new Objective(t.Value.TriggerType, t.Key, t.Value.Counter, t.Value.Count, t.Value.World))
                         .ToList();
                 }
                 catch (InvalidOperationException) { Thread.Sleep(20); }
@@ -336,7 +361,7 @@ internal static class Autopilot
 
         string Pursue(Bot bot, Objective x) => x.Type switch
         {
-            ObjectiveType.KillMonster or ObjectiveType.MonsterFromGroup => Kill(bot, (ActorSno)x.Key),
+            ObjectiveType.KillMonster or ObjectiveType.MonsterFromGroup => Kill(bot, (ActorSno)x.Key, x.World),
             ObjectiveType.InteractWithActor => Interact(bot, (ActorSno)x.Key),
             ObjectiveType.EnterTrigger => Approach(bot, (ActorSno)x.Key),
             ObjectiveType.HadConversation => Talk(bot, x.Key),
@@ -346,9 +371,21 @@ internal static class Autopilot
 
         static bool Killable(Actor a) => a is Monster or DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.DesctructibleLootContainer;
 
-        string Kill(Bot bot, ActorSno sno)
+        string Kill(Bot bot, ActorSno sno, WorldSno? world)
         {
-            var targets = FindActors(bot, a => a.SNO == sno && Killable(a) && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
+            if (world is { } destination && bot.Player.World.SNO != destination)
+                return Travel(bot, destination);
+            // A boss's entrance starts when a hero comes, and nobody can fight it before the end.
+            var arena = bot.Player.World;
+            Actor Performer() => game.HasActiveScene(arena) ? arena.GetActorsBySNO(sno).FirstOrDefault(a => !a.Dead && (a.Hidden || a.Attributes[GameAttributes.Immunity])) : null;
+            bool Performing() => Performer() != null;
+            if (Performer() is { } performer)
+            {
+                GoTo(bot, arena, performer.Position, 30f);
+                s.WaitUntil(() => !Performing(), TimeSpan.FromSeconds(90));
+                return null;
+            }
+            var targets = FindActors(bot, a => (world == null || a.World.SNO == world) && a.SNO == sno && Killable(a) && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
             var target = targets.FirstOrDefault(a => a.Attributes[GameAttributes.Quest_Monster]) ?? targets.FirstOrDefault();
             var stuck = bot.Player.World.Actors.Values.FirstOrDefault(a => a.SNO == sno && Killable(a) && !a.Dead &&
                 a.Visible && !a.Hidden && !a.Attributes[GameAttributes.God] && unreachable.Contains(a.GlobalID) &&
@@ -390,6 +427,9 @@ internal static class Autopilot
             }
             if (target == null)
             {
+                // The arrow leads to who guards it (the siege runes, 273790/43).
+                if (game.QuestProgress.Arrows.OfType<Monster>().FirstOrDefault(a => !a.Dead && a.World != null) is { } guardian)
+                    return GoTo(bot, guardian.World, guardian.Position, 15f) ?? Attack(bot, guardian, TimeSpan.FromSeconds(25));
                 return Missing(bot, sno, $"no visible {sno} in the loaded worlds");
             }
             string travel = null;
@@ -496,18 +536,15 @@ internal static class Autopilot
 
         string Approach(Bot bot, ActorSno sno)
         {
-            if (sno == ActorSno._a4_heaven_gardens_hellportal && !bot.Player.World.Actors.Values.Any(a => a.SNO == sno))
-                foreach (var corruption in new[] { ActorSno._a4dun_garden_corruption_hellrift_monster, ActorSno._a4dun_garden_corruption_monster })
-                    if (bot.Player.World.Actors.Values.Any(a => a.SNO == corruption && Killable(a) && !a.Dead && !unreachable.Contains(a.GlobalID)))
-                    {
-                        var hunt = Kill(bot, corruption);
-                        return hunt == null ? null : $"opening the rift: {hunt}";
-                    }
             var target = FindActors(bot, a => a.SNO == sno && !usedTargets.Contains(a.GlobalID)).FirstOrDefault() ??
                 WorldsByDistance(bot).SelectMany(w => w.Actors.Values.Where(a => a.SNO == sno && !usedTargets.Contains(a.GlobalID) && !unreachable.Contains(a.GlobalID))).FirstOrDefault();
             if (target == null) return Missing(bot, sno, $"no {sno} in the loaded worlds");
             var travel = GoTo(bot, target.World, target.Position, 2f);
             if (travel != null && travel.Contains("no walkable route")) travel = GoTo(bot, target.World, target.Position, 15f);
+            // A step that ends in an area of its own needs no contact: the Master Soul Crucible stands 37 units from any floor.
+            if (travel != null && travel.Contains("no walkable route") &&
+                game.QuestProgress.QuestTriggers.TryGetValue((int)sno, out var trigger) && trigger.Reached != null)
+                travel = GoTo(bot, target.World, target.Position, 40f);
             if (travel != null) return Unreachable(target, travel);
             var before = (game.CurrentQuest, game.CurrentStep);
             if (s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))) return null;
@@ -515,6 +552,10 @@ internal static class Autopilot
             CampaignNavigation.Approach(s, bot, new Vector3D(p.X + 4f, p.Y, p.Z), 2f, out _);
             CampaignNavigation.Approach(s, bot, target.Position, 1.5f, out _);
             if (s.WaitUntil(() => (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))) return null;
+            // The end may wait for a fight there: a cultists' ritual, 80322/91.
+            if (game.QuestProgress.QuestTriggers.TryGetValue((int)sno, out var waiting) && waiting.Reached != null &&
+                FightNearby(bot, 60f, TimeSpan.FromSeconds(60)) &&
+                s.WaitUntil(() => waiting.QuestEvent.IsConsumed || (game.CurrentQuest, game.CurrentStep) != before, TimeSpan.FromSeconds(3))) return null;
             usedTargets.Add(target.GlobalID);
             return $"stood at {sno} ({target.Position}) without effect";
         }
@@ -527,8 +568,8 @@ internal static class Autopilot
                 Thread.Sleep(500);
                 return null;
             }
-            var npc = FindActors(bot, a => a is InteractiveNPC n && !a.Dead &&
-                    n.Conversations.Any(c => c.ConversationSNO == conversation))
+            var npc = FindActors(bot, a => !a.Dead && (a is InteractiveNPC n &&
+                    n.Conversations.Any(c => c.ConversationSNO == conversation) || a is Minion m && m.OffersTalk(conversation)))
                 .FirstOrDefault();
             if (npc == null)
             {
@@ -559,7 +600,9 @@ internal static class Autopilot
             var asked = DateTime.UtcNow;
             var use = UseActor(bot, npc, conversation);
             if (use != null) return use;
-            if (s.WaitUntil(() => conversations[bot].TryGetValue(conversation, out var at) && at >= asked, TimeSpan.FromSeconds(5))) return null;
+            // An optional talk (Hakan, 78266/31) can be repeated for ever: leave the step's other objectives their turn.
+            if (s.WaitUntil(() => conversations[bot].TryGetValue(conversation, out var at) && at >= asked, TimeSpan.FromSeconds(5)))
+                return heard >= stepStarted ? $"conversation {conversation} was heard without moving the step" : null;
             usedTargets.Add(npc.GlobalID);
             return $"{npc.SNO} did not start conversation {conversation}";
         }
@@ -933,12 +976,12 @@ internal static class Autopilot
         void FailExit(uint id) { if ((exitFailures[id] = exitFailures.GetValueOrDefault(id) + 1) >= 2) failedExits.Add(id); }
         readonly HashSet<uint> unreachable = new();
 
-        bool IsHere(Objective x, World world) => x.Type switch
+        bool IsHere(Objective x, World world) => (x.World == null || x.World == world.SNO) && x.Type switch
         {
             ObjectiveType.KillMonster or ObjectiveType.MonsterFromGroup or ObjectiveType.InteractWithActor or
                 ObjectiveType.EnterTrigger => world.Actors.Values.Any(a => (int)a.SNO == x.Key && !a.Dead && !unreachable.Contains(a.GlobalID)),
             ObjectiveType.HadConversation => world.Actors.Values.Any(a => !a.Dead && !unreachable.Contains(a.GlobalID) &&
-                (a is InteractiveNPC n && n.Conversations.Any(c => c.ConversationSNO == x.Key) || Speakers(x.Key).Contains((int)a.SNO))),
+                (a is InteractiveNPC n && n.Conversations.Any(c => c.ConversationSNO == x.Key) || a is Minion m && m.OffersTalk(x.Key) || Speakers(x.Key).Contains((int)a.SNO))),
             ObjectiveType.EnterLevelArea => world.Scenes.Values.Any(sc => sc.Specification?.SNOLevelAreas.Contains(x.Key) == true),
             _ => false,
         };

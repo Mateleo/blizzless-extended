@@ -62,7 +62,7 @@ internal static class ActOneCrown
         var seen = leader.Client.MarkInbox();
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
         leader.Use(-1, door);
-        var failure = ActOne.Fight(s, 51, () => AdvanceLines(leader, ref seen, 131339, 131774),
+        var failure = ActOne.Fight(s, 51, () => AdvanceLines(leader, ref seen, 131339, 131774, 131345, 193264),
             false, TimeSpan.FromSeconds(150), true, ActorSno._zombieskinny_a_leahinn);
         return failure ?? ExpectStep(s, marks, 51);
     }
@@ -70,12 +70,11 @@ internal static class ActOneCrown
     public static string DefeatMira(Session s)
     {
         var leader = s.Bot0;
-        var seen = leader.Client.MarkInbox();
-        var wife = leader.Player.World.GetActorBySNO(ActorSno._blacksmithwife);
-        if (wife == null) return "Mira is missing before her transformation";
+        var wife = leader.Player.World.GetActorBySNO(ActorSno._zombiefemale_a_blacksmitha);
+        if (wife == null) return "Mira is missing after her transformation";
         if (!CampaignNavigation.ApproachWithRecovery(s, leader, wife.Position, 5f, out var pathFailure))
             return $"Could not approach Mira: {pathFailure}";
-        return ActOne.Fight(s, 45, () => AdvanceLines(leader, ref seen, 131345, 193264),
+        return ActOne.Fight(s, 45, null,
             false, TimeSpan.FromSeconds(75), true, ActorSno._zombiefemale_a_blacksmitha);
     }
 
@@ -253,13 +252,13 @@ internal static class ActOneCrown
                 .Any(m => m.snoQuest == Quest && m.StepID == step && !m.Failed)), TimeSpan.FromSeconds(5))
             ? null : $"Not every bot decoded A Shattered Crown step {step} (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})";
 
-    static void AdvanceLines(Bot bot, ref GameMessage seen, int first, int second)
+    static void AdvanceLines(Bot bot, ref GameMessage seen, params int[] conversations)
     {
         foreach (var message in bot.Client.MessagesAfter(seen))
         {
             seen = message;
             if (message is not PlayConvLineMessage line ||
-                (line.PlayLineParams.SNOConversation != first && line.PlayLineParams.SNOConversation != second)) continue;
+                !conversations.Contains(line.PlayLineParams.SNOConversation)) continue;
             bot.Client.Send(new AdvanceConvMessage
             {
                 Id = (int)Opcodes.AdvanceConvMessage,
