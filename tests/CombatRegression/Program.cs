@@ -149,6 +149,7 @@ RiftAndGoblinChecks.Run(Check);
 PilotApiChecks.Run(Check);
 GameModsReloadChecks.Run(Check);
 ClockChecks.Run(Check);
+QuiverAndResourceChecks.Run(Check);
 MovementChecks.Run(Check);
 PlaythroughRuleChecks.Run(Check);
 EtchedSigilChecks.Run(Check);

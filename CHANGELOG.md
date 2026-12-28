@@ -35,6 +35,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 2.5.1
 
+### Items and heroes
+
+- **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
+- **Hatred, Discipline and the other resources keep their value when you change area.**
+- **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
+
 ### Rifts and Treasure Goblins
 
 - **Treasure Goblins run.** They no longer stand still, have the health the game gives them, and no longer show a boss health bar.
