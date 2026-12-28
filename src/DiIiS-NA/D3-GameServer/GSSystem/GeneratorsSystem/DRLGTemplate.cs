@@ -1340,6 +1340,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					},
 				}
 			},
+			// Two siege runes end the story here: every layout has the scenes of their guardians Korchoroth (346282) and Volux (300692).
 			{WorldSno.x1_pand_ext_2_battlefields,
 				new List<DRLGLayout>{
 					new DRLGLayout{
@@ -1355,8 +1356,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							new List<int>{0, 0,     0,  0,  0,  0,      7,      15,     15,     11,     0,      0, },
 							new List<int>{0, 0,     0,  0,  0,  348399, 6,      15,     15,     10,     268788, 0, },
 							new List<int>{0, 0,     0,  0,  0,  7,      15,     15,     15,     15,     11,     0, },
-							new List<int>{0, 6,     14, 14, 14, 6,      346282, 15,     15,     15,     11,     0, },
-							new List<int>{0, 295143,13, 13, 13, 5,      15,     15,     15,     15,     11,     0, },
+							new List<int>{0, 6,     14, 14, 14, 6,      346282, 15,     15,     15,     300692, -1, 0, },
+							new List<int>{0, 295143,13, 13, 13, 5,      15,     15,     15,     15,     -1,     -1, 0, },
 							new List<int>{0, 0,     0,  0,  0,  295143, 13,     13,     5,      15,     11,     0, },
 							new List<int>{0, 0,     0,  0,  0,  0,      0,      0,      7,      15,     11,     0, },
 							new List<int>{0, 0,     0,  0,  0,  0,      0,      0,      295143, 5,      11,     0, },
@@ -1378,8 +1379,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							new List<int>{0, 0,     0,  0,  0,  0,      7,  15,     15,     11,     0,      0, },
 							new List<int>{0, 0,     0,  0,  0,  348399, 6,  15,     15,     10,     268788, 0, },
 							new List<int>{0, 0,     0,  0,  0,  7,      15, 15,     15,     15,     11,     0, },
-							new List<int>{0, 6,     14, 14, 14, 6,      15, 15,     115,    -1,     11,     0, },
-							new List<int>{0, 295143,13, 13, 13, 5,      15, 15,     -1,     -1,     11,     0, },
+							new List<int>{0, 6,     14, 14, 14, 6,      346282, 15, 115,    -1,     300692, -1, 0, },
+							new List<int>{0, 295143,13, 13, 13, 5,      15, 15,     -1,     -1,     -1,     -1, 0, },
 							new List<int>{0, 0,     0,  0,  0,  295143, 13, 13,     5,      15,     11,     0, },
 							new List<int>{0, 0,     0,  0,  0,  0,      0,  0,      7,      15,     11,     0, },
 							new List<int>{0, 0,     0,  0,  0,  0,      0,  0,      295143, 5,      11,     0, },
@@ -1401,7 +1402,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							new List<int>{0, 0,     0,  0,  0,  0,      7,  15,     15,     11,     0,      0, },
 							new List<int>{0, 0,     0,  0,  0,  348399, 6,  15,     15,     10,     268788, 0, },
 							new List<int>{0, 0,     0,  0,  0,  7,      15, 15,     15,     15,     11,     0, },
-							new List<int>{0, 6,     14, 14, 14, 6,      15, 15,     15,     15,     300692, -1, 0},
+							new List<int>{0, 6,     14, 14, 14, 6,      346282, 15, 15,     15,     300692, -1, 0},
 							new List<int>{0, 295143,13, 13, 13, 5,      15, 15,     15,     15,     -1,     -1, 0},
 							new List<int>{0, 0,     0,  0,  0,  295143, 113,-1,     5,      15,     11,     0, },
 							new List<int>{0, 0,     0,  0,  0,  0,      -1, -1,     7,      15,     11,     0, },
@@ -1424,7 +1425,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							new List<int>{0, 0,     0,  0,  0,  0,      7,  15,     15,     11,     0,      0, },
 							new List<int>{0, 0,     0,  0,  0,  348399, 6,  15,     15,     10,     268788, 0, },
 							new List<int>{0, 0,     0,  0,  0,  7,      15, 15,     15,     15,     11,     0, },
-							new List<int>{0, 6,     14, 14, 14, 6,      15, 15,     15,     15,     11,     0,  0},
+							new List<int>{0, 6,     14, 14, 14, 6,      346282, 15, 15,     15,     11,     0,  0},
 							new List<int>{0, 295143,13, 13, 13, 5,      15, 15,     15,     15,     300692, -1, 0},
 							new List<int>{0, 0,     0,  0,  0,  295143, 13, 13,     5,      15,     -1,     -1, 0},
 							new List<int>{0, 0,     0,  0,  0,  0,      0,  0,      7,      15,     11,     0,  0},

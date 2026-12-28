@@ -75,6 +75,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - Tyrael breaks the demonic gate open, and Siegebreaker charges out of it.
 - **You meet Cydaea in the first tower.** She introduces herself, fights you, and leaves you to her Daughters at half health. She also taunts you through your second fight.
 - Azmodan speaks to you before the last fight of Act III. When he has fallen, click his soul to watch Adria and Leah bind it into the Black Soulstone.
+- **Act V's bosses make their entrance.** Urzael and Malthael speak before the fight begins, and Adria completes her ritual and becomes the demon before your eyes. Nobody can be hurt until then. In Adventure Mode they still fight at once.
+- **Malthael takes the power of the Black Soulstone** when he is down to a third of his health. No hit, however strong, skips that part of the fight.
+- **Siege runes have guardians.** On the Battlefields of Eternity each rune appears once the demon guarding it is dead, your quest marker leads you to him, and every map now has both guardians.
+- Tyrael fights beside you on the Battering Ram, and you have to destroy the four Siege Hooks as well as Mordrath before it moves on.
+- Westmarch's opening tells its story: Kasadya strikes down the townsfolk in the alley, and the general calls you to the Cathedral and leads you in. Drygha, Lamiel and Imperius have their lines too, and Imperius lands beside the first siege rune.
 
 # Patch 2.5.0
 

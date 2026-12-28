@@ -526,8 +526,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			switch (worldSNO)
 			{
 				case WorldSno.x1_pand_ext_2_battlefields:
-					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_pandext_siegerune);
-					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_pandext_siegerune);
+					QuestSystem.SiegeRunes.Guard(world);
 					break;
 				case WorldSno.x1_westm_zone_03:
 					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_deathmaiden_unique_fire_a);

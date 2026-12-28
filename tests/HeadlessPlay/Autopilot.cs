@@ -375,6 +375,16 @@ internal static class Autopilot
         {
             if (world is { } destination && bot.Player.World.SNO != destination)
                 return Travel(bot, destination);
+            // A boss's entrance starts when a hero comes, and nobody can fight it before the end.
+            var arena = bot.Player.World;
+            Actor Performer() => game.HasActiveScene(arena) ? arena.GetActorsBySNO(sno).FirstOrDefault(a => !a.Dead && (a.Hidden || a.Attributes[GameAttributes.Immunity])) : null;
+            bool Performing() => Performer() != null;
+            if (Performer() is { } performer)
+            {
+                GoTo(bot, arena, performer.Position, 30f);
+                s.WaitUntil(() => !Performing(), TimeSpan.FromSeconds(90));
+                return null;
+            }
             var targets = FindActors(bot, a => (world == null || a.World.SNO == world) && a.SNO == sno && Killable(a) && !a.Dead && !a.Attributes[GameAttributes.God]).ToList();
             var target = targets.FirstOrDefault(a => a.Attributes[GameAttributes.Quest_Monster]) ?? targets.FirstOrDefault();
             var stuck = bot.Player.World.Actors.Values.FirstOrDefault(a => a.SNO == sno && Killable(a) && !a.Dead &&
@@ -417,6 +427,9 @@ internal static class Autopilot
             }
             if (target == null)
             {
+                // The arrow leads to who guards it (the siege runes, 273790/43).
+                if (game.QuestProgress.Arrows.OfType<Monster>().FirstOrDefault(a => !a.Dead && a.World != null) is { } guardian)
+                    return GoTo(bot, guardian.World, guardian.Position, 15f) ?? Attack(bot, guardian, TimeSpan.FromSeconds(25));
                 return Missing(bot, sno, $"no visible {sno} in the loaded worlds");
             }
             string travel = null;
