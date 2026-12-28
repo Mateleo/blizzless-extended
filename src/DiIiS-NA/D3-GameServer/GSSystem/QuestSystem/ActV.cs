@@ -129,9 +129,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 						if (world.GetActorBySNO(ActorSno._x1_westm_door_giant_closed) != null)
 							world.Leave(world.GetActorBySNO(ActorSno._x1_westm_door_giant_closed));
-						foreach (var cadal in world.GetActorsBySNO(ActorSno._x1_westm_intro_deathangel))
-							world.Leave(cadal);
 					});
+					KasadyaInTheStreet();
                     var npc = world.GetActorBySNO(ActorSno._x1_npc_westmarch_introguy);
                     if (npc != null)
 					{
@@ -149,6 +148,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 14,
 				OnAdvance = new Action(() => {
+					KasadyaInTheStreet();
 					var npc = Game.GetWorld(WorldSno.x1_westm_intro).GetActorBySNO(ActorSno._x1_npc_westmarch_introguy);
 					if (npc != null)
 					{
@@ -184,8 +184,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						ActorSno._x1_westmhub_grieving_temp
 					))
 					{
+						if (general.SNO == ActorSno._x1_westmhub_general && IsOnlyInTheStory(general)) continue;
 						general.HideFromPlayers();
 					}
+					KasadyaInTheStreet();
+					GeneralDefendsTheChurch();
 					var Lorath = world.ShowOnlyNumNPC(ActorSno._x1_npc_lorathnahr, 0) as InteractiveNPC;
 
 				})
@@ -228,6 +231,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     if (door != null)
                         door.Destroy();
                     ListenTeleport(309413, new Advance());
+					GeneralLeadsToTheChurch();
 				})
 			});
 
@@ -237,6 +241,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 11,
 				OnAdvance = new Action(() => {
+					ShowdownInTheTower();
 					ListenKill(ActorSno._x1_deathmaiden_unique_b, 1, new AfterKillBoss(), WorldSno.x1_westmarch_cath_int);
 					Game.AddOnLoadWorldAction(WorldSno.x1_westmarch_cath_int, () => ActivateQuestMonsters(Game.GetWorld(WorldSno.x1_westmarch_cath_int), ActorSno._x1_deathmaiden_unique_b));
 				})
@@ -366,6 +371,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						SetActorOperable(Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt), ActorSno._x1_deathmaiden_unique_deathorb_b, true);
 					});
 					ListenKill(ActorSno._x1_deathmaiden_unique_deathorb_b, 1, new Advance(), WorldSno.x1_westm_deathorb_gideonscourt);
+					Say(() => Game.GetWorld(WorldSno.x1_westm_deathorb_gideonscourt).GetActorBySNO(ActorSno._x1_deathmaiden_unique_deathorb_b, true), 321891, () => At(SoulsOfTheDead, 60));
 				})
 			});
 
@@ -630,6 +636,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 14,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._x1_urzael_boss, 1, new Advance(), WorldSno.x1_urzael_arena);
+					UrzaelsEntrance();
 				})
 			});
 
@@ -829,6 +836,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 78,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._x1_adria_boss, 1, new Advance(), WorldSno.x1_adria_boss_arena_02);
+					AdriasEntrance();
 				})
 			});
 
@@ -903,6 +911,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 17,
 				OnAdvance = new Action(() => {
 					ListenTeleport(339468, new Advance());
+					LamielSpeaks();
 				})
 			});
 
@@ -913,6 +922,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 19,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._x1_deathmaiden_unique_heaven, 1, new Advance(), WorldSno.x1_heaven_pandemonium_portal);
+					LamielSpeaks();
 				})
 			});
 
@@ -928,6 +938,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					});
 					ListenInteract(ActorSno._x1_imperius_heaventopandgate, 1, new LaunchConversation(361192));
 					ListenConversation(361192, new Advance());
+					ImperiusSeesTheGateSafe();
 				})
 			});
 
@@ -999,6 +1010,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 51,
 				OnAdvance = new Action(() => {
 					ListenProximity(ActorSno._x1_pand_ext_imperiuscharge_towers_chain, new Advance());
+					ImperiusCharges();
 				})
 			});
 
@@ -1009,6 +1021,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 11,
 				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._x1_pandext_siegerune, 1, new Advance());
+					ImperiusLandsAtTheFirstRune();
 				})
 			});
 
@@ -1018,15 +1031,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 43,
 				OnAdvance = new Action(() => {
-                    ListenInteract(ActorSno._x1_imperius, 1, new LaunchConversation(361252));
                     ListenConversation(361252, new LaunchConversation(361275));
                     ListenConversation(361275, new Advance());
-					Game.AddOnLoadWorldAction(WorldSno.x1_pand_ext_gateoverlook, () =>
-					{
-                        var world = Game.GetWorld(WorldSno.x1_pand_ext_gateoverlook);
-                        if (world.GetActorBySNO(ActorSno._x1_imperius, true) != null)
-                            world.GetActorBySNO(ActorSno._x1_imperius, true).NotifyConversation(1);
-					});
+					TalkToImperiusAtTheOverlook();
 				})
 			});
 
@@ -1035,9 +1042,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 45,
-				OnAdvance = new Action(() => {
-					ListenInteract(ActorSno._x1_pandext_siegerune, 2, new Advance());
-				})
+				OnAdvance = new Action(CollectTheGuardedRunes)
 			});
 
 			Game.QuestManager.Quests[273790].Steps.Add(45, new QuestStep
@@ -1139,6 +1144,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 27,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._x1_westmarchranged_b, 2, new Advance(), WorldSno.x1_pand_batteringram);
+					TyraelJoins();
 					Game.AddOnLoadWorldAction(WorldSno.x1_pand_batteringram, () =>
 					{
 						var ram = Game.GetWorld(WorldSno.x1_pand_batteringram);
@@ -1156,8 +1162,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Completed = false,
 				Saveable = true,
 				NextStep = 29,
+				Objectives = MordrathAndHooks(),
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._x1_westmarchbrute_batteringramboss, 1, new Advance(), WorldSno.x1_pand_batteringram);
+					TyraelJoins();
+					KillMordrathAndBreakTheHooks();
 					Game.AddOnLoadWorldAction(WorldSno.x1_pand_batteringram, () =>
 					{
 						if (Game.CurrentQuest == 269552)
@@ -1172,7 +1180,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 22,
 				OnAdvance = new Action(() => {
-
+					TyraelJoins();
 					Game.AddOnLoadWorldAction(WorldSno.x1_pand_batteringram, () =>
 					{
 						if (Game.CurrentQuest == 269552)
@@ -1182,7 +1190,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						}
 					});
 					ListenKill(ActorSno._x1_leaperangel_a_fortressunique, 1, new SecondWaveRam(), WorldSno.x1_pand_batteringram);
-					ListenKill(ActorSno._x1_sniperangel_a_fortressunique, 1, new ThirdWaveRam(), WorldSno.x1_pand_batteringram);
+					ListenKill(ActorSno._x1_sniperangel_a_fortressunique, 1, new RunScript(() => OneMoreHit(Ram)), WorldSno.x1_pand_batteringram);
 					ListenKill(ActorSno._x1_westmarchbrute_c_fortressunique, 1, new BatteringRamImpact(), WorldSno.x1_pand_batteringram);
 				})
 			});
@@ -1197,6 +1205,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 					Game.CurrentEncounter.Activated = false;
 					ListenTeleport(271234, new Advance());
+					TyraelStaysOnTheRam();
 					Game.AddOnLoadWorldAction(WorldSno.x1_pand_batteringram, () =>
 					{
 						RamWorld.GetActorBySNO(ActorSno._g_portal_archtall_blue).SetVisible(true);
@@ -1326,6 +1335,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 21,
 				OnAdvance = new Action(() => {
 					ListenKill(ActorSno._x1_malthael_boss, 1, new Advance(), WorldSno.x1_malthael_boss_arena);
+					MalthaelsEntrance();
 					RevealClassSpirits();
 				})
 			});

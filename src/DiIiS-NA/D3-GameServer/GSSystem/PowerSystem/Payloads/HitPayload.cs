@@ -844,6 +844,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			if (newHp <= 0f && (Target.SNO == ActorSno._diablo && QuestSystem.ActIV.IsFirstDiabloPhase(Target) ||
 				Target.SNO == ActorSno._mistressofpain && QuestSystem.ActIII.IsFirstCydaeaFight(Target)))
 				newHp = 1f;
+			if (QuestSystem.ActV.SoulstoneFloor(Target) is { } floor) newHp = Math.Max(newHp, floor);
 			Target.Attributes[GameAttributes.Hitpoints_Cur] = newHp;
 			if (newHp < oldHp)
 				Target.World.BuffManager.GetFirstBuff<SquirtsBuff>(Target)?.OnHealthDamage();

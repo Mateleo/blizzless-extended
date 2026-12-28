@@ -269,10 +269,10 @@ internal static class Act5MechanicsChecks
         {
             var arena = Enter(s, WorldSno.x1_adria_boss_arena_02);
             Advance(s, Witch, 14);
-            s.WaitUntil(() => false, Moment);
+            s.WaitUntil(() => !s.Game.HasActiveScene(arena), TimeSpan.FromSeconds(75));
             var (human, boss, prop) = (Standing(arena, ActorSno._x1_catacombs_adria).Count, Standing(arena, ActorSno._x1_adria_boss).Count,
                 Standing(arena, ActorSno._x1_adria_boss_scriptedsequenceonly).Count);
-            ok &= Expect(human == 0 && boss == 1 && prop == 0, $"257120/14: Adria the demon fights alone (human {human}, demon {boss}, transformation prop {prop})");
+            ok &= Expect(human == 0 && boss == 1 && prop == 0, $"257120/14: once changed, Adria the demon fights alone (human {human}, demon {boss}, transformation prop {prop})");
             Advance(s, Witch, 115);
             prop = Standing(arena, ActorSno._x1_adria_boss_scriptedsequenceonly).Count;
             ok &= Expect(prop == 0, $"257120/115: nor is the prop left behind ({prop})");

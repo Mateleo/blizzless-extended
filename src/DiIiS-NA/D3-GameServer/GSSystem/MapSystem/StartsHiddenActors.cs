@@ -6,7 +6,7 @@ using DiIiS_NA.GameServer.Core.Types.TagMap;
 namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 {
     // Retail keeps every marker tagged StartsHidden out of sight until a script shows it. The scripts we lack would leave their
-    // actors hidden for good (Maghda, the siege runes, 3,485 markers in all), so only these obey the tag. Before adding one,
+    // actors hidden for good (Maghda, 3,485 markers in all), so only these obey the tag. Before adding one,
     // check that a quest step reveals it (QuestProgress.RevealStartsHidden) or that the story does without it.
     public static class StartsHiddenActors
     {
@@ -37,12 +37,19 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
             [WorldSno.a3_battlefields_02] = new[] { ActorSno._siegebreakerdemon },
             // The cast of the intro in front of the Cathedral. Town has its own Lorath, Tyrael and Myriam, by quest range.
             [WorldSno.x1_westmarch_hub] = new[] { ActorSno._pt_mystic_novendor_nonglobalfollower, ActorSno._x1_npc_lorathnahr, ActorSno._x1_tyrael_hurt },
-            // The human Adria turns into the boss in a scene we do not play yet, made with the third one. All three share a spot.
+            // Kasadya, revealed in the alley.
+            [WorldSno.x1_westm_intro] = new[] { ActorSno._x1_westm_intro_deathangel },
+            // The human Adria turns into the boss at 257120/14, by way of the third one. All three share a spot.
             [WorldSno.x1_adria_boss_arena_02] = new[] { ActorSno._x1_catacombs_adria, ActorSno._x1_adria_boss_scriptedsequenceonly },
             // Revealed at 273408/3, once the Soul Grinder is broken.
             [WorldSno.x1_fortress_level_02] = ClassSpirits,
-            // Revealed at 273408/21.
-            [WorldSno.x1_malthael_boss_arena] = new[] { ActorSno._tyrael },
+            // Revealed at 273790/51.
+            [WorldSno.x1_pand_ext_gateoverlook] = new[] { ActorSno._x1_pandext_siegerune },
+            // Each is revealed by the death of its guardian (SiegeRunes).
+            [WorldSno.x1_pand_ext_2_battlefields] = new[] { ActorSno._x1_pandext_siegerune },
+            // Tyrael is revealed at 273408/21, the others when Malthael takes the soulstone's power.
+            [WorldSno.x1_malthael_boss_arena] = new[] { ActorSno._tyrael, ActorSno._event_blacksoulstone, ActorSno._x1_death_orb_little_event_worldstone,
+                ActorSno._x1_malthael_boss_arena_glow_red, ActorSno._x1_malthael_boss_bg_stage_2 },
         }.ToFrozenDictionary();
 
         public static bool IsTagged(TagMap tags) =>
