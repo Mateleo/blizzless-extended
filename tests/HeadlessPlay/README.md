@@ -103,6 +103,7 @@ recordings.
 | `skeletonking` | 1 | Adventure Mode raises one Skeleton King |
 | `follower` | 1 | Hired followers and Leah attack beside an idle hero, never through walls |
 | `necro` | 1 | Command Golem's cooldown for each rune |
+| `charges` | 1 | Cooldown reduction shortens the recharge of a skill with charges, on the skill bar and for the charge itself |
 | `barbarian` | 1 | Attack speed buffs end cleanly; Revenge uses up its free cast |
 | `resistances` | 1 | The client is told the server's resistances |
 | `killscope` | 1 | Kills in another world don't count; story uniques stay out of the campaign's random pool |

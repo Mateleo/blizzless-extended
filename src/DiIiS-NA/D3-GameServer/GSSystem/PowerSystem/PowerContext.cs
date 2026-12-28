@@ -67,14 +67,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 		public void StartCooldown(float seconds)
 		{
-			seconds -= User.Attributes[GameAttributes.Power_Cooldown_Reduction, PowerSNO];
-			seconds *= (1f - User.Attributes[GameAttributes.Power_Cooldown_Reduction_Percent_All]);
-			StartCooldown(WaitSeconds(seconds));
+			StartCooldown(WaitSeconds(ReducedCooldown(seconds)));
 		}
 
-		public void StartCooldownCharges(float seconds)
+		private float ReducedCooldown(float seconds) =>
+			Math.Max(0f, seconds - User.Attributes[GameAttributes.Power_Cooldown_Reduction, PowerSNO]) *
+			(1f - User.Attributes[GameAttributes.Power_Cooldown_Reduction_Percent_All]);
+
+		// Returns the recharge time in milliseconds.
+		public int StartCooldownCharges(float seconds)
 		{
+			seconds = ReducedCooldown(seconds);
 			StartCooldownCharges(WaitSeconds(seconds));
+			return (int)(seconds * 1000f);
 		}
 
 		public void StartDefaultCooldown()
