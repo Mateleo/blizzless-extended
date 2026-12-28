@@ -49,6 +49,7 @@ internal static class EscortCatchUpChecks
                     continue;
                 }
                 foreach (var escort in escorts) ok &= KeepsUp(s, world, run.From, run.To, escort);
+                if (world.SNO == WorldSno.trout_town) ok &= ShortAndLongTeleport(s, world, run.From, run.To);
                 var findings = PlaythroughWatch.Findings(s.Game)
                     .Where(f => f.Rule is "npc-jump" or "npc-off-navmesh" or "npc-inside-hero").ToList();
                 ok &= Scenarios.Expect(findings.Count == 0, $"{world.SNO}: the detectors find no jump or wall-clipping ({string.Join("; ", findings)})");
@@ -117,6 +118,32 @@ internal static class EscortCatchUpChecks
         var far = Pace(5f, 40f);
         escort.Brain.Activate();
         return Scenarios.Expect(far > near * 1.5f, $"{escort.SNO} runs to a corner when the hero is far beyond it ({near:0.00} -> {far:0.00})");
+    }
+
+    // A short same-world hero teleport across open ground leaves the quest companion walking instead of snapping it.
+    static bool ShortAndLongTeleport(Session s, World world, Vector3D from, Vector3D to)
+    {
+        var player = s.Bot0.Player;
+        var near = MovementHelpers.OnGround(world, Vector(from, to, 15f / RunLength));
+        var far = MovementHelpers.OnGround(world, Vector(from, to, 80f / RunLength));
+        Minion escort;
+        Vector3D beforeShort, afterShort, afterLong;
+        lock (s.Game.UpdateLock)
+        {
+            player.ArriveAt(world, new Vector3D(from));
+            player.AddFollower(world.SpawnMonster(ActorSno._leah, from));
+            escort = world.GetActorsBySNO(ActorSno._leah).OfType<Minion>().Single();
+            beforeShort = new Vector3D(escort.Position);
+            player.Teleport(near);
+            afterShort = new Vector3D(escort.Position);
+            player.Teleport(far);
+            afterLong = new Vector3D(escort.Position);
+            player.DestroyFollower(ActorSno._leah);
+        }
+        return Scenarios.Expect(MovementHelpers.GetDistance(beforeShort, afterShort) < 1f,
+                   $"short teleport leaves {ActorSno._leah} walking instead of snapping ({MovementHelpers.GetDistance(beforeShort, afterShort):0.0}u)")
+               & Scenarios.Expect(MovementHelpers.GetDistance(afterLong, far) < 1f,
+                   $"long teleport moves {ActorSno._leah} with the hero ({MovementHelpers.GetDistance(afterLong, far):0.0}u away)");
     }
 
     static Vector3D Vector(Vector3D from, Vector3D to, float t) =>

@@ -1,4 +1,7 @@
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 
@@ -32,7 +35,38 @@ internal static class PlaythroughWatchChecks
             if (!s.WaitUntil(Found, TimeSpan.FromSeconds(10))) return Fail($"the unrevealed {npc.SNO} was not flagged");
             var events = PilotTrace.Query(0, "someone else", new HashSet<string> { "finding" }, null, 0).Events;
             if (!events.Any(e => (uint)e.Data["actor"] == npc.GlobalID)) return Fail("the finding is not in the event trace");
-            Log.Info($"the detectors flagged {npc.SNO} once it was unrevealed, and only then");
+
+            // Actors deliberately withheld by Reveal/OnReveal must not trigger never-revealed.
+            var withheld = new List<Actor>();
+            lock (s.Game.UpdateLock)
+            {
+                var at = player.Position;
+                var startClean = ActorFactory.Create(player.World, ActorSno._x1_global_chest_startsclean, new TagMap());
+                startClean.EnterWorld(at);
+                withheld.Add(startClean);
+                for (var i = 0; i < 50; i++)
+                {
+                    if (ActorFactory.Create(player.World, ActorSno._x1_global_chest_cursedchest_b, new TagMap()) is CursedChest chest)
+                    {
+                        if (!chest.IsCursed)
+                        {
+                            chest.EnterWorld(at);
+                            withheld.Add(chest);
+                            break;
+                        }
+                    }
+                }
+                var advOnly = ActorFactory.Create(player.World, ActorSno._p4_setdung_totem_cru_thorns, new TagMap());
+                advOnly.EnterWorld(at);
+                withheld.Add(advOnly);
+            }
+            if (withheld.Count < 3) return Fail("could not construct an unrolled cursed chest");
+            Thread.Sleep(5000);
+            var falsePositives = PlaythroughWatch.Findings(s.Game)
+                .Where(f => f.Rule == "never-revealed" && withheld.Any(w => w.GlobalID == f.Actor)).ToList();
+            if (falsePositives.Count > 0) return Fail($"deliberately unrevealed actor flagged: {string.Join("; ", falsePositives)}");
+
+            Log.Info($"the detectors flagged {npc.SNO} once it was unrevealed, and ignored deliberately withheld actors");
             return true;
         }
         finally { PilotTrace.Enabled = was; }

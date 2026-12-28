@@ -54,7 +54,7 @@ internal static class TownListChecks
         (100, 57331, 1, WorldSno.caout_town, new[] { CaldeumCollector, CaldeumMiner }),
         (200, 93595, -1, WorldSno.a3dun_hub_keep, new[] { KeepCollector, KeepFence, KeepMiner }),
         (300, 112498, 15, WorldSno.a4dun_heaven_hub_keep, new[] { HeavenCollector, HeavenFence, HeavenMiner }),
-        (400, 257120, -1, WorldSno.x1_westmarch_hub, new[] { WestmarchCollector, WestmarchFence, WestmarchMiner, WestmarchInnkeeper })
+        (400, 273408, 8, WorldSno.x1_westmarch_hub, new[] { WestmarchCollector, WestmarchFence, WestmarchMiner, WestmarchInnkeeper })
     };
 
     private static readonly (WorldSno World, Npc[] Npcs, int TurnIn)[] Hubs =
