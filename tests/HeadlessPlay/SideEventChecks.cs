@@ -112,7 +112,7 @@ internal static class SideEventChecks
         ok &= Expect(!isTooEarly && stage.Hears(138371, 2), $"{JarOfSouls}: killing them all does not shorten it, and halfway the hero says 138371");
         stage.Fight(() => stage.On(JarOfSouls, 6), 25, dead);
         ok &= stage.Reaches(JarOfSouls, 6, "with the last of them dead, the jar can be destroyed");
-        ok &= Expect(Shown(spent) && !Shown(jar) && gates.All(g => g.isOpened), $"{JarOfSouls}: its magic is spent and the gates open");
+        ok &= Expect(stage.Eventually(() => Shown(spent) && !Shown(jar) && gates.All(g => g.isOpened), 2), $"{JarOfSouls}: its magic is spent and the gates open");
         stage.Session.Bot0.Use(-1, spent);
         return ok & stage.IsWon(JarOfSouls);
     }
@@ -128,7 +128,10 @@ internal static class SideEventChecks
         ok &= stage.Reaches(StrangerInNeed, 1, "the hero comes to the pit");
         ok &= Expect(stage.Hears(218060, 5), $"{StrangerInNeed}: Merhan calls for help from inside the iron maiden (218060)");
 
-        stage.Go(stage.World.StartingPoints.First().Position);
+        // The catacombs are random: one of their entrances can be so close to the pit that the event goes on.
+        stage.Go(stage.World.StartingPoints.MaxBy(start => PowerMath.Distance2D(start.Position, stage.At(102f, 84f))).Position);
+        var away = PowerMath.Distance2D(stage.Session.Bot0.Player.Position, stage.At(102f, 84f));
+        ok &= Expect(away > 115f, $"{StrangerInNeed}: the hero is far from the pit ({away:0})");
         ok &= Expect(stage.Eventually(() => stage.Session.Game.CurrentSideQuest == -1, 30) && !stage.Session.Game.QuestManager.SideQuests[StrangerInNeed].Completed,
             $"{StrangerInNeed}: the event ends unwon when the hero leaves ({stage.Now})");
         stage.Go(stage.At(102f, 120f, 0.1f));

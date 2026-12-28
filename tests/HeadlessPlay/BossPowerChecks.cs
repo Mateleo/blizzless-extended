@@ -8,6 +8,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.MessageSystem;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
@@ -17,7 +18,7 @@ namespace HeadlessPlay;
 // Siegebreaker, Cydaea, Azmodan, Urzael, Adria and Malthael fight with their own powers, in the campaign and in Adventure Mode.
 internal static class BossPowerChecks
 {
-    const int Melee = 30592, WebPatch = 136722, Spiders = 136958, SpiderBlast = 137143;
+    const int Melee = 30592, WebPatch = 136722, Spiders = 136958, SpiderBlast = 137143, BurningDebris = 347842;
 
     static readonly ActorSno[] Bosses =
     {
@@ -58,6 +59,7 @@ internal static class BossPowerChecks
             var ok = AdventurePresets(s);
             var arena = Enter(s);
             ok &= NaturalFights(s, arena);
+            ok &= BurningBeams(s, arena);
             ok &= EveryPower(s, arena);
             return ok & Scenarios.Expect(thrown.IsEmpty, $"no power threw ({string.Join(" | ", thrown.Distinct().Take(5))})");
         }
@@ -165,7 +167,44 @@ internal static class BossPowerChecks
         return ok;
     }
 
-    // Every power of every boss reaches the hero, with all bosses casting at once.
+    // Urzael's burning beams are narrow: each cast must send its first one onto a hero who stands still.
+    // On its own, because the blows of the other bosses would throw the hero off the spot.
+    static bool BurningBeams(Session s, (World World, Vector3D At) arena)
+    {
+        const int casts = 24;
+        const float halfWidth = 3f, halfLength = 13.1f;
+        var player = s.Bot0.Player;
+        Heal(s);
+        var (_, since, _) = PilotTrace.Query(long.MaxValue, player.Toon.Name, null, null, 0);
+        var bosses = Enumerable.Range(0, casts).Select(i => Spawn(s, arena, ActorSno._x1_urzael_boss, i * MathF.Tau / casts)).ToList();
+        var beams = new Dictionary<Actor, float>();
+        lock (s.Game.UpdateLock)
+            foreach (var boss in bosses)
+            {
+                boss.Brain.DeActivate();
+                arena.World.PowerManager.RunPower(boss, PowerLoader.CreateImplementationForPowerSNO(BurningDebris), player, player.Position);
+            }
+        s.WaitUntil(() =>
+        {
+            lock (s.Game.UpdateLock)
+                foreach (var beam in arena.World.GetActorsBySNO(ActorSno._x1_urzael_ceilingdebris_beam_telegraph_shadow).OfType<EffectActor>().OrderBy(b => b.GlobalID))
+                {
+                    if (beams.ContainsKey(beam.Context.User)) continue;
+                    var along = new Vector3D(MathF.Cos(beam.FacingAngle) * halfLength, MathF.Sin(beam.FacingAngle) * halfLength, 0f);
+                    beams[beam.Context.User] = MonsterAffixHelpers.DistanceToSegment2D(player.Position, beam.Position - along, beam.Position + along);
+                }
+            return beams.Count == casts;
+        }, TimeSpan.FromSeconds(5));
+        var isHit = s.WaitUntil(() => PowersThatHit(s, since).Contains(BurningDebris), TimeSpan.FromSeconds(5));
+        lock (s.Game.UpdateLock)
+            foreach (var boss in bosses) boss.Destroy();
+        s.WaitUntil(() => bosses.All(boss => Leftovers(arena.World, boss).Count == 0), TimeSpan.FromSeconds(5));
+        var wide = beams.Values.Where(d => d > halfWidth + 0.01f).ToList();
+        return Scenarios.Expect(isHit && beams.Count == casts && wide.Count == 0,
+            $"{BurningDebris}: the first burning beam falls on the hero in {beams.Count - wide.Count} of {casts} casts and {(isHit ? "hurts" : "does not hurt")} them (missed by: {string.Join(", ", wide.Select(d => $"{d - halfWidth:0.0}"))})");
+    }
+
+    // Every other power of every boss reaches the hero, with all bosses casting at once.
     static bool EveryPower(Session s, (World World, Vector3D At) arena)
     {
         var player = s.Bot0.Player;
@@ -176,7 +215,7 @@ internal static class BossPowerChecks
         foreach (var (boss, left) in casters)
         {
             boss.Brain.DeActivate();
-            foreach (var power in Signature(boss)) left.Enqueue(power);
+            foreach (var power in Signature(boss).Where(p => p != BurningDebris)) left.Enqueue(power);
         }
         var running = new Dictionary<Monster, (int Power, long Since)>();
         var reached = new HashSet<(ActorSno, int)>();

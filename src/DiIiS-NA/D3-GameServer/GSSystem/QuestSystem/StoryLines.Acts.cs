@@ -228,7 +228,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			// "Belial has started his attack on the city! Let's go. Asheara is already at the sewers!"
 			Say(168566, 121792, At(34, 23), town, Near(ActorSno._leahrefugeecamp, 60f));
 			// "Hurry! We'll keep you safe!"
-			Say(162314, 121792, At(23, 21), town, Near(ActorSno._leah_in_caldeum_uprising, 35f));
+			Say(162314, 121792, At(23), town, Near(ActorSno._leah_in_caldeum_uprising, 35f));
 			// "Help me! I can't die like this!"
 			Say(161579, 121792, At(21), town, Near(ActorSno._evacuation_refugee_cart, 30f)).After(3f).Voice();
 			// "What is happening?"

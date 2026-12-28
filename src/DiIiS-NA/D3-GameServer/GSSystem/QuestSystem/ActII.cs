@@ -1212,6 +1212,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						var world = Game.GetWorld(WorldSno.caout_town);
 						world.ShowOnlyNumNPC(ActorSno._asheara, 1);
+						// A game that starts at a later step still has this to do when the hero arrives.
+						if (!IsAt(121792, 34)) return;
 						script = new Advance();
 						script.Execute(world);
 					});
@@ -1241,6 +1243,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					try { (world.FindActorAt(ActorSno._a2dun_cald_exit_gate, new Vector3D { X = 3135.3f, Y = 1546.1f, Z = 250.545f }, 15.0f) as Door).Open(); } catch { }
 					foreach (var Ashe in world.GetActorsBySNO(ActorSno._asheara))
 						RemoveConversations(Ashe);
+					LeaveScene(world, ActorSno._leah_in_caldeum_uprising);
 					EvacuateTheBazaar(world);
 				})
 			});

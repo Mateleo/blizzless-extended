@@ -101,6 +101,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		protected virtual int Tag => 90240;
 		protected virtual float Delay => 2.15f;
 		protected virtual int Pieces => 6 + Rand.Next(2);
+		// How far from the hero the first piece may fall and still reach them if they stand still.
+		protected virtual float FirstSpread => 5f;
 
 		public override float CooldownTime => 14f;
 		public override bool CanCast(Actor user, Actor target) => !Burning(user);
@@ -113,7 +115,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			for (var piece = 0; piece < pieces; piece++)
 			{
 				var first = piece == 0;
-				var at = MonsterAffixHelpers.WalkableNear(World, Aim, first ? 0f : 4f, first ? 5f : 60f);
+				var at = MonsterAffixHelpers.WalkableNear(World, Aim, first ? 0f : 4f, first ? FirstSpread : 60f);
 				Drop(at, (float)Rand.NextDouble() * MathF.Tau);
 				yield return WaitSeconds(0.35f + (float)Rand.NextDouble() * 0.35f);
 			}
@@ -133,6 +135,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 		protected override int Tag => 90256;
 		protected override float Delay => 2.39f;
+		protected override float FirstSpread => Width / 2f;
 
 		public override bool CanCast(Actor user, Actor target) => Burning(user);
 
