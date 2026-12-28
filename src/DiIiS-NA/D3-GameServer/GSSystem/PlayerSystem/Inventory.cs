@@ -785,6 +785,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 					if (Item.IsBowClass(itemMainHand.ItemType) && !Item.IsQuiver(itemOffHand.ItemType))
 						bugged = true;
+
+					if (!Item.IsBowClass(itemMainHand.ItemType) && Item.IsQuiver(itemOffHand.ItemType))
+						bugged = true;
 				}
 				else
 				{
@@ -990,7 +993,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				}
 				else if (Item.IsQuiver(type))
 				{
-					if (itemMainHand == null || Item.IsBowClass(itemMainHand.ItemType))
+					if (itemMainHand == null || !Item.Is2H(itemMainHand.ItemType) || Item.IsBowClass(itemMainHand.ItemType))
 						return true;
 					return StowEquipped(itemMainHand);
 				}

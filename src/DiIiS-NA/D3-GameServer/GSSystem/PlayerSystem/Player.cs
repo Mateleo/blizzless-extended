@@ -2328,6 +2328,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     }
                     foreach (var member in party) member.JoinGreaterRift(empowering.Contains(member));
                     newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0));
+                    var grEntranceSetted = false;
                     foreach (var actor in nephalemPWorld.Actors.Values)
                         if (actor is Portal portal1)
                         {
@@ -2335,11 +2336,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             {
                                 portal1.Destroy();
                             }
-                            else
+                            else if (!grEntranceSetted)
                             {
                                 portal1.Destination.DestLevelAreaSNO = 332339;
                                 portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
                                 portal1.Destination.StartingPointActorTag = 24;
+                                grEntranceSetted = true;
+                            }
+                            else
+                            {
+                                portal1.Destroy();
                             }
                         }
                         else if (actor is Waypoint)

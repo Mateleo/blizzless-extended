@@ -37,7 +37,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ### Items and heroes
 
-- **Quivers work with every bow and crossbow**, and putting one on swaps out a weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
+- **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
 - **Hatred, Discipline and the other resources keep their value when you change area.**
 - **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
 

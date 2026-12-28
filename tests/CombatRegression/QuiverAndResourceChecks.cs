@@ -71,7 +71,7 @@ static class QuiverAndResourceChecks
                 player.Attributes[GameAttributes.Resource_Cur, player.SecondaryResourceID] != 24f)
                 throw new Exception($"Mismatch: hp={player.Attributes[GameAttributes.Hitpoints_Cur]}, pri({player.PrimaryResourceID})={player.Attributes[GameAttributes.Resource_Cur, player.PrimaryResourceID]}, sec({player.SecondaryResourceID})={player.Attributes[GameAttributes.Resource_Cur, player.SecondaryResourceID]}");
 
-            // Also confirm single-resource hero (Mana = 0) snapshots PrimaryResourceID (0), not PrimaryResourceID + 1.
+            // Also confirm single-resource hero (Arcanum = 1) snapshots PrimaryResourceID (1), not PrimaryResourceID + 1.
             var wiz = Empty<Player>();
             Set(wiz, "<Attributes>k__BackingField", new GameAttributeMap(wiz));
             var wizToon = Empty<Toon>();
