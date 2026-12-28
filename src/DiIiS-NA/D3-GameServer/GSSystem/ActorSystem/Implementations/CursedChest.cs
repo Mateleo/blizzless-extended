@@ -27,7 +27,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		private const int Glacier = 368056;
 		private List<Scene> GlacierScenes => World.Scenes.Values.Where(scene => scene.SceneSNO.Id == Events.GlacierScene).OrderBy(scene => scene.Position.X).ToList();
 		private bool HoldsGlacier => GlacierScenes.Any(IsIn);
-		private bool IsCursed => HoldsGlacier ? IsIn(GlacierScenes[0]) && !World.Game.QuestManager.SideQuests[Glacier].Completed : Randomed;
+		internal bool IsCursed => HoldsGlacier ? IsIn(GlacierScenes[0]) && !World.Game.QuestManager.SideQuests[Glacier].Completed : Randomed;
 		private bool IsIn(Scene scene) => scene.Bounds.Contains(Position.X, Position.Y);
 
 		public override void OnPlayerApproaching(PlayerSystem.Player player)

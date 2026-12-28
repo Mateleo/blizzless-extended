@@ -182,8 +182,12 @@ public static class PlaythroughWatch
 
     static bool Shown(Actor a) => a.Visible && !a.Hidden && !a.Dead;
 
-    // These classes are server logic the client is never told about.
-    static bool Unseen(Actor a) => a is Spawner or StartingPoint or Savepoint or Checkpoint or ServerProp { ServerOnly: true } or ActorSystem.Environment { ClientBuilt: true };
+    // These actors are server logic or deliberately withheld from the client by Reveal/OnReveal.
+    static bool Unseen(Actor a) => a is Spawner or StartingPoint or Savepoint or Checkpoint
+        or ServerProp { ServerOnly: true } or ActorSystem.Environment { ClientBuilt: true }
+        or CursedChest { IsCursed: false } or LootContainer { rewardChestAvailable: false }
+        || (a.SNO.IsAdventureModeActor() && a.World?.Game.CurrentAct != 3000)
+        || (a.SNO.IsUberWorldActor() && a.World is { } w && !w.SNO.IsUberWorld());
 
     // Beyond the reveal radius the client is not expected to know an actor yet.
     static bool Known(Actor a, Player hero) => a.IsRevealedToPlayer(hero) ||

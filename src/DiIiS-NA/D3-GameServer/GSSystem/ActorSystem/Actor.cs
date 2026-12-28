@@ -352,6 +352,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public void Teleport(Vector3D position)
 		{
+			var from = Position;
 			Position = position;
 			if (this is Player player)
 			{
@@ -397,9 +398,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						minion.Brain.DeActivate();
 						if (minion.QuestFollower)
 						{
-							foreach (var other in World.Players.Values) minion.Unreveal(other);
-							minion.Position = position;
-							minion.RefreshRevealState();
+							if (from == null || PowerMath.Distance2D(from, position) > 25f ||
+								!Movement.MovementHelpers.IsWalkableLine(World, minion.Position, position))
+							{
+								foreach (var other in World.Players.Values) minion.Unreveal(other);
+								minion.Position = position;
+								minion.RefreshRevealState();
+							}
 						}
 						else
 							minion.Position = position;
