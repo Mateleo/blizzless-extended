@@ -14,7 +14,7 @@ using DiIiS_NA.Core.Extensions;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 {
-	public class Events : QuestRegistry
+	public partial class Events : QuestRegistry
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
@@ -24,6 +24,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		public override void SetQuests()
 		{
+			SetSideScenes();
 			// ActIII.Stonefort.cs plays these four.
 			#region Waiting for Reinforcements (lift ambush)
 			Game.QuestManager.SideQuests.Add(106221, new Quest { Completed = false, Saveable = false, NextQuest = -1, Steps = new Dictionary<int, QuestStep> { } });

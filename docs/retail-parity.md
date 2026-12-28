@@ -272,27 +272,68 @@ A companion is a copy of the NPC with the same SNO. Code that shows or hides an 
 
 Add a section per story segment as issues come in. Keep each row short: the clip and the ids carry the detail.
 
+## Story lines on the way (Acts I to III)
+
+Lines no quest step waits for and no trigger of the client data starts. `StoryLines.Acts.cs` lists them by act and quest with the step, world and condition of each. They are said in the campaign only, once a game, to every hero in the world, and only when the hero has nothing else to listen to. The condition comes from the speaker's marker, the quest range of its actor, the conversation's listeners, or the line it answers.
+
+A distance or a delay is an estimate, because the data gives none.
+
+Lines left out, and why:
+
+| Lines | Why |
+|---|---|
+| 106760, 139313, 147884, 91175 | The speaker has no marker, or is never visible at that step |
+| 163548, 83084, 194173, 194182 | The speaker is not placed by the server |
+| 136664 | Its ghost spawners stay empty |
+| 113912 | Its guards leave as the step begins |
+| 134154 | Leah is not in Adria's tower at 93595 step 8; her marker belongs to 101758 step 46 |
+| 175282, 181807, 181815 | Leah is elsewhere at that step |
+| 164505, 165023, 177432, 187864, 212084 | Kulle's spirit takes the place of their speaker (#421) |
+| 168855 | There is no ambush at the waterfall |
+| 195521 | No trigger in the data |
+| 146440, 165032, 193616, 198057 | Follower lines (#398) |
+
+## Side events of Acts I to III
+
+`Events.SideScenes.cs` plays each where its scene is, in Campaign and in Adventure Mode. An event the heroes leave for 20 seconds, or drop for another one, starts over; one that is won does not come back. An event with a quest pays the reward of its data.
+
+| Event | Quest | Scene | What happens | Not in the data |
+|---|---|---|---|---|
+| Jar of Souls | 84767 | 82768 | Opening the jar shuts the gates; the dead come for 55 seconds; then the jar can be looted | order and pace of the waves |
+| A Stranger in Need | 221565 | 80422 | The unburied in the pit and its dead; the iron maiden opens; Merhan's thanks | |
+| Rotting Coffin | none | 74383 | 134777 on approach, 138273 as the coffin opens, 140481 once its dead are beaten | |
+| Spider cave hermit | none | 123573 | 123577, then spiders burst out of him, then 137582 | |
+| Guardian Spirits | 87614 | 31623 | The dying necromancer asks; each soul prison frees its ghosts; Ghezrim rises | which spawn belongs to which prison (nearest) |
+| Lugo the Miner | none | 129967 | 161807, the fallen's attack, 161840 | |
+| Oasis swarm corpse | none | 74182 | 114739, then the swarm | number of swarms |
+| Blood Cellar | none | 51245 | 144295 at the hounds; the survivor thanks (220090) and leaves | |
+| Forged in Battle | 148860 | 79983 | Maldonado works at the anvil under attack; the unique; the thanks | the timer's length (60 s) |
+| Submissive Prisoner | none | 131458 | A dead succubus frees her thrall (191325); the first one leads to the stairs (191293, 191690, 191301) | |
+| Cursed Glacier | 368056 | 188826 | The cursed chest of the icy caves: five waves; beaten in time, bonus chests appear | the timer's length (90 s) |
+
+The server does not generate the event bounty 350560 (Guardian Spirits), so it is not offered. The event itself plays in Adventure Mode.
+
 ## `PlayerCallout` (type 5) classification (M2 / #238)
 
 All 61 `PlayerCallout` conversations scanned against 51,763 CASC files (`*.qst`, `*.mrk`, `*.scn`, `*.lvl`, `*.wrl`, `*.qsr`, `*.enc`, `*.act`, `*.cnd`, `*.acr`, `*.glo`, `*.gam`, `*.cnv`) for 4-byte aligned references outside `.cnv`/`.scn` and against `markers.tsv` tags `528128`/`528129`:
 
 - **5 data-triggered (`528128`):** play through M1 (`77312`, `101585`, `123267`, `123303`, `294218`).
-- **5 code-triggered (wired):** `100913` (#235), `132451` (#268), `130225`, `134565`, `205783`.
-- **51 unknown (pending):** no aligned CASC reference outside `.cnv`/`.scn`; do not guess hooks without retail footage or matching event code.
+- **19 code-triggered (wired):** `100913` (#235), `132451` (#268), `130225`, `134565`, `205783`, and the 14 of Acts I to III whose place or event the names, markers and scenes of the data settle: `96958`, `114739`, `123280`, `131925`, `131927`, `132531`, `134777`, `134987`, `137582`, `138273`, `138995`, `140481`, `195284`, `204930`.
+- **37 unknown (pending):** no aligned CASC reference outside `.cnv`/`.scn`; do not guess hooks without retail footage or matching event code.
 
 | ID | Name | Trigger / Source | Status |
 |---|---|---|---|
 | 77312 | `PlayerCathedralEntered` | data (M1 `528128`: trDun_Cath_S_02_Stranger:3461:BoxTrigger (One Shot)) | wired (M1) |
 | 86044 | `Event_House1000Undead_End` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 86917 | `Event_FamilyThatBurrows` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 96958 | `TristramSummonersKilled` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 96958 | `TristramSummonersKilled` | code (`StoryLines.Acts.cs`: the third Wretched Mother dies, 87700) | wired |
 | 100913 | `Player_EnteredGame_Float` | code (`Player.cs`, Act I Q87700 step -1, +60 ticks after first step on Overlook Road; #235) | wired |
 | 101585 | `TownAttackCultistKilled` | data (M1 `528128`: trOut_TownAttack_E10_S15:90008:TownAttackCultistMelee) | wired (M1) |
 | 111968 | `FesteringWoods_Ambush_PlayerEntersArea` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 114636 | `OasisSwarmWave_PlayerEnd` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 114739 | `OasisSwarmWave_PlayerIntro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 114739 | `OasisSwarmWave_PlayerIntro` | code (`Events.SideScenes.cs`: a hero nears the corpse of scene 74182) | wired |
 | 123267 | `DefiledCrypts_False1` | data (M1 `528128`: trdun_Crypt_E_DungeonStone_Exit_01:4893:ProximityTrigger, trdun_Crypt_N_DungeonStone_Exit_01:4893:ProximityTrigger (+2)) | wired (M1) |
-| 123280 | `DefiledCrypts_False2` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 123280 | `DefiledCrypts_False2` | code (`Actor.cs`: the entrance trigger of the second false crypt) | wired |
 | 123303 | `DefiledCrypts_TheRightOne` | data (M1 `528128`: trDun_Crypt_NW_Special_01:103772:ConductorProxyMaster) | wired (M1) |
 | 130225 | `PlayerSwordOfJusticeCaveCallout` | code (`ActI.cs`, Q117779 step 3) | wired |
 | 130329 | `Event_OldTristCellar_QuillDemonChase_PlayerCallout1` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
@@ -303,39 +344,39 @@ All 61 `PlayerCallout` conversations scanned against 51,763 CASC files (`*.qst`,
 | 131512 | `Player_TheOldMan_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 131513 | `Player_TheOldMan_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 131827 | `Player_VendorCurios_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 131925 | `Player_HellportalSummoningMachine_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 131927 | `Player_HellPortalSummoningMachine_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131925 | `Player_HellportalSummoningMachine_Intro` | code (`StoryLines.Acts.cs`: a hero nears the goatmen's summoning machine) | wired |
+| 131927 | `Player_HellPortalSummoningMachine_Outtro` | code (`StoryLines.Acts.cs`: the machine's third node is destroyed) | wired |
 | 132451 | `Player_CathedralFront` | code: the hero reaches the Cathedral door (72095 step 47, `ActI.cs`; #268) | wired |
-| 132531 | `Player_SwordOfJustice_Callout_CultistsDead` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 132531 | `Player_SwordOfJustice_Callout_CultistsDead` | code (`ActI.cs`: the cultists of Q117779 step 18 are dead, before conv 131144) | wired |
 | 134565 | `Player_MaghdaMansion_Mid` | code (`ActI.cs:1870`, chained after conv 134968) | wired |
 | 134578 | `Player_MaghdaMansion_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 134607 | `Player_SpiderCavesGoblinCocooned_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 134777 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 134987 | `Event_A1OldTristram_ZombieTree_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 134777 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout` | code (`Events.SideScenes.cs`: a hero nears the coffin of scene 74383) | wired |
+| 134987 | `Event_A1OldTristram_ZombieTree_PlayerCallout` | code (`StoryLines.Acts.cs`: a hero nears the hanging tree of scene 90295) | wired |
 | 135416 | `Player_QuillDemonFamily_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 137582 | `Player_SpiderCaveStomachAcheCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 137582 | `Player_SpiderCaveStomachAcheCallout` | code (`Events.SideScenes.cs`: the hermit of scene 123573 bursts) | wired |
 | 137626 | `Player_SpiderCaveHermitCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 138273 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 138273 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Mid` | code (`Events.SideScenes.cs`: the coffin of scene 74383 is opened) | wired |
 | 138837 | `Quest_trOut_Nephalem_Powers_FoundFirstKey` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 138850 | `Quest_trOut_Nephalem_Powers_FoundSecondtKey` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 138921 | `Player_FesteringWoodsAmbush_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 138995 | `Player_SkeletonMassGrave_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 138995 | `Player_SkeletonMassGrave_Callout` | code (`StoryLines.Acts.cs`: a hero nears the mass grave of scene 32958) | wired |
 | 139142 | `Player_SpiderCavesGoblinCocooned_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 139637 | `Player_GoatmanPyre_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 139658 | `Player_GoatmanPyre_CalloutOutro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 139993 | `Player_RabbitHole_Callout2` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 140361 | `Event_GameHunters_PlayerCalloutOutro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 140446 | `Player_QuillDemonFamily_Outro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 140481 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Outro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 140481 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Outro` | code (`Events.SideScenes.cs`: the dead of scene 74383 are beaten) | wired |
 | 140533 | `Player_Tinkerer_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 146440 | `Fol_TP_Borderlands3b` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 156702 | `Event_OldTristram_BlackMushroom` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 158354 | `Fol_TP_BorderlandsAlcarnus1a` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 184813 | `A2_CoiledSerpent_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 195284 | `Player_ThousandPounderFloat` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 195284 | `Player_ThousandPounderFloat` | code (`StoryLines.Acts.cs`: a hero nears the first Thousand Pounder, 93595) | wired |
 | 203241 | `Fol_Player_TP_Wrld_38` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 203560 | `A4_Corruption_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 204930 | `Player_ZKHeadDungeonTrigger` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 204930 | `Player_ZKHeadDungeonTrigger` | code (`StoryLines.Acts.cs`: a hero nears the portal to Kulle's head, 78266) | wired |
 | 205516 | `Player_AngelCorpse_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 205783 | `Player_DemonGateEnd` | code (`ActIV.cs:624`, phase 3 boss death) | wired |
 | 207515 | `Player_TorturedAngel_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |

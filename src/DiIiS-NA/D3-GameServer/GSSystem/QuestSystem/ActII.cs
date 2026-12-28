@@ -544,7 +544,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (Game.CurrentQuest == 57331 && Game.CurrentStep == 31)
 						{
 							var world = Game.GetWorld(WorldSno.a2dun_cald);
-							world.ShowOnlyNumNPC(ActorSno._asheara, -1);
+							// Asheara stays at the gate, to cover the escape.
 							world.ShowOnlyNumNPC(ActorSno._leah, -1);
 							world.ShowOnlyNumNPC(ActorSno._adria, -1);
 							AddUniqueFollower(Game.GetWorld(WorldSno.a2_belial_room_intro), ActorSno._leah);
@@ -1224,6 +1224,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 21,
 				OnAdvance = new Action(() => {
+					RevealStartsHidden(Game.GetWorld(WorldSno.caout_town), ActorSno._leah_in_caldeum_uprising);
 					foreach (var Ashe in Game.GetWorld(WorldSno.caout_town).GetActorsBySNO(ActorSno._asheara))
 						AddQuestConversation(Ashe, 121359);
 					ListenConversation(121359, new Advance());

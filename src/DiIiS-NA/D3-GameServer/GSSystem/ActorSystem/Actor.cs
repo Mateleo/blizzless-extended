@@ -150,6 +150,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public int? MarkerSetIndex { get; private set; }
 
+		private const int FalseCrypt = 123267, SecondFalseCrypt = 123280;
 		private int _snoTriggeredConversation = -1;
 		private int _snoTriggeredConversationList = -1;
 		private DiIiS_NA.Core.MPQ.FileFormats.QuestRange _questRange2;
@@ -1224,6 +1225,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 
 			var convSno = _snoTriggeredConversation > 0 ? _snoTriggeredConversation : PickBanter(player);
+			// The way out of the second crypt without the crown: the data names the line of the first one in both.
+			if (convSno == FalseCrypt && player.Conversations.Plays(FalseCrypt) > 0) convSno = SecondFalseCrypt;
 			if (convSno <= 0 || !player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
 
 			if (_isOneShotTrigger)

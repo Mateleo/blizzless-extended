@@ -284,6 +284,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public QuestRegistry SideQuestProgress;
 
+		public StoryLines StoryLines { get; }
+
 		public WorldGenerator WorldGenerator;
 
 		public GameDBSession GameDbSession;
@@ -382,6 +384,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			CurrentSideStep = -1;
 			QuestProgress = null;
 			SideQuestProgress = new Events(this);
+			StoryLines = new StoryLines(this);
 
 			var loopThread = new Thread(Update) { Name = "GameLoopThread", IsBackground = true };
 			;
@@ -507,6 +510,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						LockdownTimer?.Update(_tickCounter);
 						QuestTimer?.Update(_tickCounter);
 						UpdateScenes();
+						StoryLines.Update();
+						SideQuestProgress.Update();
 						SetDungeon.Update();
 						PlaythroughWatch.Tick(this);
 					}

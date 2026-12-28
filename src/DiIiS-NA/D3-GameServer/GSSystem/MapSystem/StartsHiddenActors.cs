@@ -19,6 +19,9 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
         private static readonly FrozenDictionary<WorldSno, ActorSno[]> ByWorld = new Dictionary<WorldSno, ActorSno[]>
         {
+            // Revealed by the events "Jar of Souls" and "A Stranger in Need".
+            [WorldSno.trdun_crypt_falsepassage_01] = new[] { ActorSno._a1dun_crypts_jar_of_souls_02 },
+            [WorldSno.trdun_leoric_level02] = new[] { ActorSno._omninpc_tristram_male_leoric_rescueevent },
             // AdriaDummy, on the spot of the Adria who talks.
             [WorldSno.a2dun_swr_adria_level01] = new[] { ActorSno._adria },
             // Revealed at 72738/99 and in 72738/103.

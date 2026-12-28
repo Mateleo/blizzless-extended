@@ -293,6 +293,20 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							new List<int>{0, 0, 0, 0, 0, },
 						}
 					},
+					// The Jar of Souls stands where the four ways meet.
+					new DRLGLayout{
+						enterPositionX = 1,
+						enterPositionY = 3,
+						exitPositionX = 2,
+						exitPositionY = 1,
+						map = new List<List<int>>{
+							new List<int>{0, 0, 0, 0, 0, },
+							new List<int>{0, 0, 2, 0, 0, },
+							new List<int>{0, 6, 82768, 8, 0, },
+							new List<int>{0, 1, 1, 0, 0, },
+							new List<int>{0, 0, 0, 0, 0, },
+						}
+					},
 				}
 			},
 			{WorldSno.trdun_crypt_falsepassage_02,

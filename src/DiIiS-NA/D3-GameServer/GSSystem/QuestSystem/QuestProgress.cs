@@ -91,6 +91,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		}
 
+		internal virtual void Update()
+		{
+		}
+
 		protected void SetRiftTimer(float duration, World world, QuestEvent qevent, int idSno = 0)
 		{
 			Game.QuestManager.LaunchRiftQuestTimer(duration, new Action<int>((q) => { qevent.Execute(world); }), idSno);
