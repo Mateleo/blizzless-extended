@@ -220,7 +220,7 @@ internal static class TrapChecks
         lock (s.Game.UpdateLock)
         {
             var at = new Vector3D(spot.X, spot.Y + 40f, spot.Z);
-            for (var i = 0; i < 16; i++)
+            for (var i = 0; i < 64; i++)
             {
                 var zombie = (Monster)Place(s, ActorSno._zombie_a, at);
                 zombie.Brain?.DeActivate();

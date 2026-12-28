@@ -102,7 +102,7 @@ public sealed class PlaythroughRules
     // Story versions of one person carry different actor SNOs.
     static readonly Dictionary<string, string> Persons = new()
     {
-        ["_leah_adriacellar"] = "_leah", ["_caindungeon"] = "_cain", ["_cain_intro"] = "_cain",
+        ["_leah_adriacellar"] = "_leah", ["_leah_in_wortham"] = "_leah", ["_caindungeon"] = "_cain", ["_cain_intro"] = "_cain",
     };
 
     bool Report(List<Finding> into, string key, Finding finding)

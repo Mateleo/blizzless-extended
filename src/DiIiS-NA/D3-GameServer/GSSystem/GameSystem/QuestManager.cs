@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using D3.Quests;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.Core.Extensions;
 using DiIiS_NA.Core.Helpers.Hash;
@@ -167,8 +169,12 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Quests[Game.CurrentQuest].Steps[Game.CurrentStep].Completed = true;
 			Game.CurrentStep = Quests[Game.CurrentQuest].Steps[Game.CurrentStep].NextStep;
 			Game.QuestProgress.QuestTriggers.Clear();
+			Game.QuestProgress.Talk = null;
+			Game.QuestProgress.Opening = 0;
 			Game.QuestProgress.Arrows.Clear();
 			Game.QuestProgress.ArrowSpots.Clear();
+			Game.QuestProgress.Approaches.Clear();
+			Game.QuestProgress.EndTimedEvent();
 			ClearQuestMarker();
 			try
 			{
@@ -248,8 +254,65 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 			OnQuestProgress();
 			AutoSetQuestMarker();
+			if (Game.QuestProgress.Opening > 0 && !Game.Empty)
+				foreach (var player in Game.Players.Values)
+					PlayOpening(player);
 			Logger.Trace(
 				$"$[white]$(Advance)$[/]$ Game {Game.GameId} Advanced to quest $[underline white]${Game.CurrentQuest}$[/]$, step $[underline white]${Game.CurrentStep}$[/]$");
+		}
+
+		// The step can start while the hero is still on the way into its world. An opening waits for them, and shows its
+		// speaker first: one not revealed yet would be voiced by an unseen stand-in (Leah in the sewers, 78264/9).
+		internal void PlayOpening(Player player, bool awaited = false)
+		{
+			var progress = Game.QuestProgress;
+			var opening = progress.Opening;
+			if (player.BetweenWorlds || player.Attributes[GameAttributes.Loading])
+			{
+				player.AddTimedAction(0.1f, _ =>
+				{
+					if (Game.QuestProgress == progress && progress.Opening == opening) PlayOpening(player, awaited);
+				});
+				return;
+			}
+			if (player.World != null && ConversationMetadata.Get(opening) is { } conversation)
+			{
+				var speakers = player.World.GetActorsBySNO((ActorSno)conversation.SNOPrimaryNpc).Where(speaker => speaker.Visible && !speaker.Hidden).ToList();
+				var around = speakers.Where(speaker => PowerMath.Distance2D(speaker.Position, player.Position) < 100f).ToList();
+				// A comment no step waits for keeps until the hero is in earshot of the one who makes it.
+				if (around.Count == 0 && (speakers.Count > 0 || awaited) && !progress.QuestTriggers.ContainsKey(opening))
+				{
+					player.AddTimedAction(0.5f, _ =>
+					{
+						if (Game.QuestProgress == progress && progress.Opening == opening) PlayOpening(player, awaited: true);
+					});
+					return;
+				}
+				foreach (var speaker in around.Where(speaker => !speaker.IsRevealedToPlayer(player))) speaker.Reveal(player);
+			}
+			player.Conversations.StartConversation(opening);
+		}
+
+		// The first step of an act starts before the heroes enter its world, as in a new game: an NPC offers what the step
+		// waits for from its creation on. Those created earlier have to be told.
+		public void BeginAct()
+		{
+			var existing = OnQuestProgress;
+			try
+			{
+				Quests[Game.CurrentQuest].Steps[Game.CurrentStep].OnAdvance.Invoke();
+			}
+			catch (Exception e)
+			{
+				Logger.WarnException(e, "BeginAct() exception caught:");
+			}
+			existing();
+		}
+
+		public void PublishStep()
+		{
+			RevealQuestProgress();
+			AutoSetQuestMarker();
 		}
 
 		public void SideAdvance()
@@ -304,6 +367,22 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 
 			OnQuestProgress();
 			Logger.Trace($"$[white]$(Side-Advance)$[/]$ Game {Game.GameId} Side-Advanced to side-quest {Game.CurrentSideQuest} completed: {Game.CurrentSideStep}");
+		}
+
+		// For an event with a script of its own, which goes on beside any other that is running. Gives the step it is at now,
+		// null once it is over.
+		public int? AdvanceBeside(int quest, int step)
+		{
+			if (SideQuests[quest].Completed) return null;
+			var (otherQuest, otherStep, timer) = (Game.CurrentSideQuest, Game.CurrentSideStep, Game.QuestTimer);
+			var triggers = Game.SideQuestProgress.QuestTriggers.ToArray();
+			(Game.CurrentSideQuest, Game.CurrentSideStep) = (quest, step);
+			SideAdvance();
+			int? now = Game.CurrentSideQuest == quest ? Game.CurrentSideStep : null;
+			if (otherQuest == -1 || otherQuest == quest) return now;
+			(Game.CurrentSideQuest, Game.CurrentSideStep, Game.QuestTimer) = (otherQuest, otherStep, timer);
+			foreach (var (sno, trigger) in triggers) Game.SideQuestProgress.QuestTriggers[sno] = trigger;
+			return now;
 		}
 
 		public void LaunchSideQuest(int questId, bool forceAbandon = false)
@@ -365,6 +444,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			// Step -1 is the start of the quest: its unassigned step, or its first objective when nothing assigns it.
 			while (!(Game.CurrentQuest == snoQuest && (stepId == -1 || Game.CurrentStep == stepId)) && Game.Working)
 			{
+				if (Game.CurrentQuest == snoQuest && quest.Steps[Game.CurrentStep] is { } fork && fork.Branches.Contains(stepId))
+					fork.NextStep = stepId;
 				Advance();
 				cycle++;
 				if (cycle > 200) break;
@@ -465,15 +546,18 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				});
 		}
 
-		public void NotifySideQuest(int value, bool complete)
+		public void NotifySideQuest(int value, bool complete, int taskIndex = 0) =>
+			NotifySideQuest(Game.CurrentSideQuest, Game.CurrentSideStep, taskIndex, value, complete);
+
+		public void NotifySideQuest(int quest, int step, int taskIndex, int value, bool complete)
 		{
 			foreach (var player in Game.Players.Values)
 				player.InGameClient.SendMessage(new QuestCounterMessage()
 				{
-					snoQuest = Game.CurrentSideQuest,
+					snoQuest = quest,
 					snoLevelArea = -1,
-					StepID = Game.CurrentSideStep,
-					TaskIndex = 0,
+					StepID = step,
+					TaskIndex = taskIndex,
 					Counter = value,
 					Checked = complete ? 1 : 0,
 				});
@@ -497,7 +581,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 		static readonly int[] QuestMarkerHashes = Enumerable.Range(0, MaxQuestMarkers)
 			.Select(i => StringHashHelper.HashItemName(i == 0 ? "QuestMarker" : $"QuestMarker{i}")).ToArray();
 
-		IEnumerable<Actor> QuestMarkerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world) =>
+		internal IEnumerable<Actor> QuestMarkerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world) =>
 			Game.QuestProgress.Arrows.Where(a => a.World == world).Concat(TriggerTargets(world)).Distinct();
 
 		IEnumerable<Actor> TriggerTargets(DiIiS_NA.GameServer.GSSystem.MapSystem.World world)
@@ -511,12 +595,16 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 							(trigger.World is not { } triggerWorld || triggerWorld == world.SNO) &&
 							(trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID))),
 					QuestStepObjectiveType.KillMonster when trigger.Marked => world.GetActorsBySNO((ActorSno)sno).Where(a => !a.Dead).Take(1),
+					QuestStepObjectiveType.HadConversation when !ConversationEligibility.IsOfferedIn(world.SNO, sno) => Enumerable.Empty<Actor>(),
+					QuestStepObjectiveType.HadConversation when Game.QuestProgress.Talk is { } talk && talk.Conversation == sno =>
+						world.GetActorsBySNO(talk.Speaker).Where(a => a.Visible && !a.Hidden && a is InteractiveNPC or Minion { QuestFollower: true }).Take(1),
 					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
 					// A step that ends by walking up to something; a proximity bark is not an objective.
 					QuestStepObjectiveType.EnterTrigger when trigger.QuestEvent is not (LaunchConversation or AskBossEncounter or LaunchConversationWithCutScene) =>
 						world.GetActorsBySNO((ActorSno)sno).Where(a => a.Visible && !a.Hidden),
 					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
+						(trigger.World is not { } entered || p.Destination.WorldSNO == (int)entered) &&
 						(p.Visible || world.Actors.Values.Any(a => a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door { isOpened: false } d && d.Hides(p)))),
 					_ => Enumerable.Empty<Actor>()
 				};
@@ -670,6 +758,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				DisplayButton = true,
 				Failed = false
 			});
+			Game.QuestProgress.ShowTimedEvent(joinedPlayer);
+			Game.SideQuestProgress.ShowTimedEvent(joinedPlayer);
 		}
 
 		public bool IsDone(int snoQuest) => Quests.ContainsKey(snoQuest) && Quests[snoQuest].Completed;
@@ -994,16 +1084,20 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 									scenes.Add(scene);
 						}
 
-						GameServer.Core.Types.Math.Vector3D scenePoint = scenes.PickRandom().Position;
+						// Some scenes have no walkable ground. If no spot is found, the next kill tries again.
 						GameServer.Core.Types.Math.Vector3D point = null;
-						while (true)
+						for (var attempt = 0; attempt < 200 && point == null && scenes.Count > 0; attempt++)
 						{
-							point = new GameServer.Core.Types.Math.Vector3D(scenePoint.X + RandomHelper.Next(0, 240), scenePoint.Y + RandomHelper.Next(0, 240), scenePoint.Z);
-							if (QuestManager.Game.GetWorld(world).CheckLocationForFlag(point, Scene.NavCellFlags.AllowWalk))
-								break;
+							var corner = scenes.PickRandom().Position;
+							var candidate = new GameServer.Core.Types.Math.Vector3D(corner.X + RandomHelper.Next(0, 240), corner.Y + RandomHelper.Next(0, 240), corner.Z);
+							if (QuestManager.Game.GetWorld(world).CheckLocationForFlag(candidate, Scene.NavCellFlags.AllowWalk))
+								point = candidate;
 						}
-						QuestManager.Game.GetWorld(world).SpawnMonster((ActorSno)Target, point);
-						TargetSpawned = true;
+						if (point != null)
+						{
+							QuestManager.Game.GetWorld(world).SpawnMonster((ActorSno)Target, point);
+							TargetSpawned = true;
+						}
 					}
 
 				if (AdditionalTargetNeed <= AdditionalTargetCounter && TargetKilled)

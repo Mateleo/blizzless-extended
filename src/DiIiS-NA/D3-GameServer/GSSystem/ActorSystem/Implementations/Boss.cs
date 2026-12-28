@@ -66,6 +66,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		private static readonly Logger Logger = LogManager.CreateLogger(nameof(Boss));
 
 		protected override float WeaponDamageMultiplier => GameModsConfig.Instance.Boss.DamageMultiplier;
+		protected override float HealthMultiplier => GameModsConfig.Instance.Boss.HealthMultiplier;
 
 		public Boss(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
@@ -83,8 +84,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.MinimapActive] = true;
 			Attributes[GameAttributes.using_Bossbar] = true;
 			Attributes[GameAttributes.InBossEncounter] = true;
-			Attributes[GameAttributes.Hitpoints_Max] *= GameModsConfig.Instance.Boss.HealthMultiplier;
-			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
 			Attributes[GameAttributes.TeamID] = 10;
 
 			WalkSpeed *= 0.5f;
@@ -95,8 +94,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					case ActorSno._diablo:
 						monsterBrain.AddPresetPower(136223);
 						monsterBrain.AddPresetPower(136226);
-						;
-
+						break;
+					case ActorSno._terrordiablo:
+						monsterBrain.AddPresetPower(136281);
+						monsterBrain.AddPresetPower(136223);
+						monsterBrain.AddPresetPower(136226);
 						break;
 					case ActorSno._skeletonking:
 						monsterBrain.RemovePresetPower(30592);
@@ -121,6 +123,54 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 					case ActorSno._gluttony:
 						monsterBrain.AddPresetPower(93676);
 						monsterBrain.AddPresetPower(211292);
+						break;
+					case ActorSno._siegebreakerdemon:
+						monsterBrain.AddPresetPower(30492);
+						monsterBrain.AddPresetPower(30490);
+						monsterBrain.AddPresetPower(30487);
+						monsterBrain.AddPresetPower(182586);
+						break;
+					case ActorSno._mistressofpain:
+						monsterBrain.AddPresetPower(136790);
+						monsterBrain.AddPresetPower(136722);
+						monsterBrain.AddPresetPower(136958);
+						break;
+					case ActorSno._x1_lr_boss_mistressofpain:
+						monsterBrain.AddPresetPower(369693);
+						monsterBrain.AddPresetPower(136722);
+						monsterBrain.AddPresetPower(136958);
+						break;
+					case ActorSno._azmodan:
+						monsterBrain.AddPresetPower(122699);
+						monsterBrain.AddPresetPower(122700);
+						monsterBrain.AddPresetPower(129243);
+						monsterBrain.AddPresetPower(123466);
+						monsterBrain.AddPresetPower(133744);
+						break;
+					case ActorSno._x1_urzael_boss:
+						monsterBrain.AddPresetPower(340870);
+						monsterBrain.AddPresetPower(347799);
+						monsterBrain.AddPresetPower(346045);
+						monsterBrain.AddPresetPower(346168);
+						monsterBrain.AddPresetPower(347842);
+						monsterBrain.AddPresetPower(292061);
+						break;
+					case ActorSno._x1_adria_boss:
+						monsterBrain.AddPresetPower(359746);
+						monsterBrain.AddPresetPower(354328);
+						monsterBrain.AddPresetPower(354340);
+						monsterBrain.AddPresetPower(293151);
+						monsterBrain.AddPresetPower(355825);
+						break;
+					case ActorSno._x1_malthael_boss:
+						monsterBrain.AddPresetPower(325184);
+						monsterBrain.AddPresetPower(327847);
+						monsterBrain.AddPresetPower(327766);
+						monsterBrain.AddPresetPower(325648);
+						monsterBrain.AddPresetPower(323604);
+						monsterBrain.AddPresetPower(324846);
+						monsterBrain.AddPresetPower(330366);
+						monsterBrain.AddPresetPower(334760);
 						break;
 					default:
 						Logger.Warn($"Unhandled boss type {sno}");

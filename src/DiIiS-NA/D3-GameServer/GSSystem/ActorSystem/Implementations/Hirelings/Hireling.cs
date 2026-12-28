@@ -34,6 +34,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 		public bool IsHireling { get { return SNO == hirelingSNO; } }
 		public bool HasHireling { get { return hirelingSNO != ActorSno.__NONE; } }
 		public bool HasProxy { get { return proxySNO != ActorSno.__NONE; } }
+		// The data names a follower by the one at the camp fire or by the one who walks with a hero.
+		public static bool IsFollower(ActorSno sno) => sno is ActorSno._templar or ActorSno._hireling_templar or ActorSno._scoundrel
+			or ActorSno._hireling_scoundrel or ActorSno._enchantress or ActorSno._hireling_enchantress;
+		public bool IsSameFollower(ActorSno sno) => IsFollower(sno) && (sno == mainSNO || sno == hirelingSNO);
 		public int PetType { get { return IsProxy ? 22 : 0; } }
 		private Dictionary<Player, Dictionary<int, Item>> _equipment = new Dictionary<Player, Dictionary<int, Item>>();
 

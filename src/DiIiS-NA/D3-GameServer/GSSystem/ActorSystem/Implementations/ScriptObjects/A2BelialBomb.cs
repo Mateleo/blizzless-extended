@@ -1,15 +1,21 @@
-﻿using DiIiS_NA.Core.Helpers.Math;
+﻿using System.Linq;
+using DiIiS_NA.Core.Helpers.Math;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
+using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
-using System.Threading.Tasks;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
+	// A place in Caldeum where Belial's fire falls every few seconds, whether or not a hero stands on it.
 	[HandledSNO(ActorSno._belialfirebomb)]
-	class A2BelialBomb : ProximityTriggeredGizmo
-    {
-		private bool _collapsed = false;
+	class A2BelialBomb : ProximityTriggeredGizmo, IUpdateable
+	{
+		const int FallingFire = 153000;
+		const float InSight = 60f;
+
+		private int _nextFall;
 
 		public A2BelialBomb(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
@@ -38,20 +44,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public override void OnPlayerApproaching(PlayerSystem.Player player)
 		{
-			try
-			{
-			 	if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale * Scale && !_collapsed)
-				{
+		}
 
-					_collapsed = true;
-
-					this.PlayActionAnimation(AnimationSno.trdun_cath_lever_type2_closing);
-					this.World.PowerManager.RunPower(this, 153000);
-
-					Task.Delay(RandomHelper.Next(5,10) * 1000).ContinueWith(delegate { _collapsed = false; });
-				}
-			}
-			catch { }
+		public void Update(int tickCounter)
+		{
+			if (tickCounter < _nextFall || World == null || !Visible || Hidden) return;
+			if (!World.Players.Values.Any(hero => PowerMath.Distance2D(hero.Position, Position) < InSight)) return;
+			// The first look only sets the time, or they would all fall at once.
+			var first = _nextFall == 0;
+			_nextFall = tickCounter + RandomHelper.Next(first ? 0 : 5 * 60, 10 * 60);
+			if (!first) World.PowerManager.RunPower(this, FallingFire);
 		}
 	}
 }
