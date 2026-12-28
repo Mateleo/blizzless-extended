@@ -29,12 +29,15 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		private Actor _target { get; set; }
 		private bool _warnedNoPowers;
 		private TickTimer _noWayRetry;
+		private TickTimer _leftBehind;
 
 		public struct Cooldown
 		{
 			public TickTimer CooldownTimer;
 			public float CooldownTime;
 		}
+
+		protected virtual bool Fights => true;
 
 		public MinionBrain(Actor body)
 			: base(body)
@@ -100,11 +103,22 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			else
 				Feared = false;
 
-			var leash = (Body as Minion).QuestFollower ? 50f : 80f;
+			var leash = (Body as Minion).QuestFollower ? Minion.EscortLeash : 80f;
 			if (Body is Minion { QuestFollower: true } escort && escort.Master.World == Body.World)
 			{
 				var goal = escort.Master.Position;
 				var distance = MovementHelpers.GetDistance(Body.Position, goal);
+				if (distance <= leash) _leftBehind = null;
+				// A hero who outruns the escort, or is behind a closed door. The second's grace lets it run a short gap down.
+				else if ((_leftBehind ??= new SecondsTickTimer(Body.World.Game, 1f)).TimedOut)
+				{
+					_leftBehind = null;
+					CurrentAction?.Cancel(tickCounter);
+					CurrentAction = null;
+					Body.Teleport(BesideMaster());
+					Body.RefreshRevealState();
+					return;
+				}
 				if (distance > leash && CurrentAction is PowerAction or MoveToTargetWithPathfindAction)
 				{
 					CurrentAction.Cancel(tickCounter);
@@ -118,9 +132,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				if (CurrentAction == null && distance > 20f && _noWayRetry is not { TimedOut: false })
 				{
 					if (WalkTo(new Vector3D(goal.X, goal.Y, goal.Z))) return;
-					// Behind a closed door: catch up in one step instead of walking through walls.
 					_noWayRetry = new SecondsTickTimer(Body.World.Game, 1f);
-					if (distance > leash) Body.Teleport(new Vector3D(goal.X, goal.Y, goal.Z));
 				}
 			}
 
@@ -142,6 +154,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					if (Body.World.IsPvP)
 						targets = (Body as Minion).Master.GetObjectsInRange<Player>(30f).Where(p => p.GlobalID != (Body as Minion).Master.GlobalID).Cast<Actor>().ToList();
 
+					if (!Fights) targets.Clear();
 					int powerToUse = targets.Count != 0 ? PickPowerToUse() : -1;
 					float attackRange = powerToUse > 0 ? AttackRange(powerToUse) : 0f;
 					targets.RemoveAll(t => !CanAttack(t, attackRange));
@@ -197,6 +210,21 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					}
 				}
 			}
+		}
+
+		// On the side the escort comes from if there is floor, never inside the hero.
+		private Vector3D BesideMaster()
+		{
+			const float apart = 6f;
+			var master = (Body as Minion).Master.Position;
+			var from = MovementHelpers.GetFacingAngle(master, Body.Position);
+			foreach (var turn in new[] { 0f, 0.25f, -0.25f, 0.5f, -0.5f, 0.75f, -0.75f, 1f })
+			{
+				var angle = from + turn * MathF.PI;
+				var spot = new Vector3D(master.X + MathF.Cos(angle) * apart, master.Y + MathF.Sin(angle) * apart, master.Z);
+				if (MovementHelpers.IsWalkableLine(Body.World, master, spot)) return MovementHelpers.OnGround(Body.World, spot);
+			}
+			return new Vector3D(master);
 		}
 
 		private bool WalkTo(Vector3D goal)

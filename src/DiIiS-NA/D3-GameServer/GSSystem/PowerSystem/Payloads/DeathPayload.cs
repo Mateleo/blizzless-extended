@@ -11,6 +11,7 @@ using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Combat;
@@ -36,6 +37,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 {
 	public class DeathPayload : Payload
 	{
+		public static long ScaleExperience(long grantedExp, double xpModifier) =>
+			(long)Math.Clamp((double)Math.Max(grantedExp, 1L) * xpModifier, 1d, 1_000_000_000_000d);
+
+		public static int LootQualityFor(Actor target) =>
+			target is Goblin ? (int)DiIiS_NA.Core.MPQ.FileFormats.SpawnType.Unique : (int)target.Quality;
+
 		internal static Core.Types.Math.Vector3D RiftExitSpot(MapSystem.World world, Core.Types.Math.Vector3D guardian)
 		{
 			foreach (var distance in new[] { 12f, 9f, 6f })
@@ -349,68 +356,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				}
 
 			if (Target.SNO is ActorSno._a4dun_garden_corruption_monster or ActorSno._a4dun_garden_corruption_hellrift_monster)
-			{
-				if (Target.World.SNO == WorldSno.a4dun_garden_of_hope_01)
-				{
-					var portalToHell =
-						Target.World.GetActorsBySNO(ActorSno
-							._a4_heaven_gardens_hellportal);
-					if (portalToHell.Count == 0)
-					{
-						var corruptions = Target.World.GetActorsBySNO(ActorSno._a4dun_garden_corruption_monster);
-						if (corruptions.Count > 1 && Target.SNO != ActorSno._a4dun_garden_corruption_hellrift_monster)
-						{
-							if (RandomHelper.Next(0, 30) > 26)
-							{
-								Portal hellPortal = new Portal(Target.World, ActorSno._a4_heaven_gardens_hellportal,
-									Target.World.StartingPoints[0].Tags);
-								hellPortal.EnterWorld(Target.Position);
-								Context.User.World.SpawnMonster(ActorSno._diablo_vo, Context.User.Position);
-								StartConversation(Target.World, 217226);
-							}
-						}
-						else
-						{
-							Portal hellPortal = new Portal(Target.World, ActorSno._a4_heaven_gardens_hellportal,
-								Target.World.StartingPoints[0].Tags);
-							hellPortal.EnterWorld(Target.Position);
-							Context.User.World.SpawnMonster(ActorSno._diablo_vo, Context.User.Position);
-							StartConversation(Target.World, 217226);
-						}
-					}
-				}
-				else if (Target.World.SNO == WorldSno.a4dun_garden_of_hope_random)
-				{
-					var portalToHell =
-						Target.World.GetActorsBySNO(ActorSno
-							._a4_heaven_gardens_hellportal);
-					if (portalToHell.Count == 0)
-					{
-						var corruptions = Target.World.GetActorsBySNO(ActorSno._a4dun_garden_corruption_monster);
-						if (corruptions.Count > 1 && Target.SNO != ActorSno._a4dun_garden_corruption_hellrift_monster)
-						{
-							if (RandomHelper.Next(0, 30) > 26)
-							{
-								Portal hellPortal = new Portal(Target.World, ActorSno._a4_heaven_gardens_hellportal,
-									Target.World.StartingPoints[0].Tags);
-								hellPortal.EnterWorld(Target.Position);
-								if (Context.User.World.GetActorsBySNO(ActorSno._diablo_vo).Count == 0)
-									Context.User.World.SpawnMonster(ActorSno._diablo_vo, Context.User.Position);
-								StartConversation(Target.World, 217228);
-							}
-						}
-						else
-						{
-							Portal hellPortal = new Portal(Target.World, ActorSno._a4_heaven_gardens_hellportal,
-								Target.World.StartingPoints[0].Tags);
-							hellPortal.EnterWorld(Target.Position);
-							if (Context.User.World.GetActorsBySNO(ActorSno._diablo_vo).Count == 0)
-								Context.User.World.SpawnMonster(ActorSno._diablo_vo, Context.User.Position);
-							StartConversation(Target.World, 217228);
-						}
-					}
-				}
-			}
+				ActIV.RevealHellRift(Target);
 
 			List<Player> players = Target.GetPlayersInRange(100f);
 			foreach (Player rangedPlayer in players)
@@ -431,9 +377,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 				if (LootAndExp && !rangedPlayer.World.Game.IsChallengeRift)
 				{
-					grantedExp = (int)(grantedExp * rangedPlayer.World.Game.XpModifier);
+					long scaledExp = ScaleExperience(grantedExp, rangedPlayer.World.Game.XpModifier);
 
-					rangedPlayer.UpdateExp(Math.Max(grantedExp, 1));
+					rangedPlayer.UpdateExp(scaledExp);
 					rangedPlayer.KilledMonstersTempCount++;
 				}
 
@@ -597,6 +543,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				Target.SNO, Target.Attributes[GameAttributes.Level]);
 
 			(Target as Living)?.OnKilled?.Invoke();
+			if (!illusion) Target.World?.Game.StoryLines.OnKill(Target);
 
 			if (illusion)
 			{
@@ -677,7 +624,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (GameSystem.Rifts.ProgressFull(game))
 					GameSystem.Rifts.SummonGuardian(Target.World, master?.World == Target.World ? master.Position : Target.Position);
 
-				if (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance))
+				if (Target is not Goblin &&
+				    (Target.Quality > 1 || FastRandom.Instance.Chance(GameModsConfig.Instance.NephalemRift.OrbsChance)))
 				{
 					var orbs = Target.Quality + 1;
 					if (Target.Quality > 1 && master != null && AltarOfRites.Has(master, AltarOfRites.MoreOrbs)) orbs++;
@@ -889,12 +837,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
 							if (FastRandom.Instance.NextDouble() < 0.15)
 								Target.World.SpawnRandomPotion(Target, lootSpawnPlayer);
-							if (FastRandom.Instance.NextDouble() < 0.04)
-								Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
+							// Preserve Unique-tier loot tables for Treasure Goblins even though Goblin.Quality is Normal for UI healthbars.
+							int lootMonsterQuality = LootQualityFor(Target);
 							var dropRates = Target.World.Game.IsSeasoned
-								? LootManager.GetSeasonalDropRates((int)Target.Quality,
+								? LootManager.GetSeasonalDropRates(lootMonsterQuality,
 									Target.Attributes[GameAttributes.Level])
-								: LootManager.GetDropRates((int)Target.Quality, Target.Attributes[GameAttributes.Level]);
+								: LootManager.GetDropRates(lootMonsterQuality, Target.Attributes[GameAttributes.Level]);
 
 							float seed = (float)FastRandom.Instance.NextDouble();
 							foreach (float rate in dropRates)
@@ -904,9 +852,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								                * GameModsConfig.Instance.Rate.Drop)
 								{
 									var lootQuality = Target.World.Game.IsHardcore
-										? LootManager.GetSeasonalLootQuality((int)Target.Quality,
+										? LootManager.GetSeasonalLootQuality(lootMonsterQuality,
 											Target.World.Game.Difficulty)
-										: LootManager.GetLootQuality((int)Target.Quality, Target.World.Game.Difficulty);
+										: LootManager.GetLootQuality(lootMonsterQuality, Target.World.Game.Difficulty);
 									Target.World.SpawnRandomEquip(Target, lootSpawnPlayer, lootQuality);
 									if (Target is Goblin)
 										Target.World.SpawnRandomGem(Target, lootSpawnPlayer);
@@ -915,13 +863,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 									break;
 							}
 
-							if ((int)Target.Quality >= 4 && lootSpawnPlayer.AdditionalLootItems > 0)
+							if (lootMonsterQuality >= 4 && lootSpawnPlayer.AdditionalLootItems > 0)
 								for (int d = 0; d < lootSpawnPlayer.AdditionalLootItems; d++)
 								{
 									var lootQuality = Target.World.Game.IsHardcore
-										? LootManager.GetSeasonalLootQuality((int)Target.Quality,
+										? LootManager.GetSeasonalLootQuality(lootMonsterQuality,
 											Target.World.Game.Difficulty)
-										: LootManager.GetLootQuality((int)Target.Quality, Target.World.Game.Difficulty);
+										: LootManager.GetLootQuality(lootMonsterQuality, Target.World.Game.Difficulty);
 									Target.World.SpawnRandomEquip(Target, lootSpawnPlayer, lootQuality);
 								}
 

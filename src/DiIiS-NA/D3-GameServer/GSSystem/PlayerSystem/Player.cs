@@ -253,6 +253,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private int _lastResourceUpdateTick;
     private float _CurrentHPValue = -1f;
     private float _CurrentResourceValue = -1f;
+    private float _CurrentSecondaryResourceValue = -1f;
     public int GoldCollectedTempCount = 0;
     public int BloodShardsCollectedTempCount = 0;
     float _armorFromItems;
@@ -2159,9 +2160,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0));
 
                     var exitSetted = false;
+                    var entranceSetted = false;
 
                     int PrepareSecondFloor(int wantedTag)
                     {
+                        var s2EntranceSetted = false;
                         foreach (var atr in nephalemPWorldS2.Actors.Values)
                             if (atr is Portal portal1)
                             {
@@ -2169,11 +2172,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                 {
                                     portal1.Destroy();
                                 }
-                                else
+                                else if (!s2EntranceSetted)
                                 {
                                     portal1.Destination.DestLevelAreaSNO = 332339;
                                     portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
                                     portal1.Destination.StartingPointActorTag = 172;
+                                    s2EntranceSetted = true;
+                                }
+                                else
+                                {
+                                    portal1.Destroy();
                                 }
                             }
                             else if (atr is Waypoint)
@@ -2204,11 +2212,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                     actor1.Destroy();
                                 }
                             }
-                            else
+                            else if (!entranceSetted)
                             {
                                 actor1.Destination.DestLevelAreaSNO = 332339;
                                 actor1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
                                 actor1.Destination.StartingPointActorTag = 24;
+                                entranceSetted = true;
+                            }
+                            else
+                            {
+                                actor1.Destroy();
                             }
                         }
                         else if (actor is Waypoint)
@@ -2333,6 +2346,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     }
                     foreach (var member in party) member.JoinGreaterRift(empowering.Contains(member));
                     newTagMap.Add(new TagKeySNO(526851), new TagMapEntry(526851, RiftEntryPoint(nephalemPWorld), 0));
+                    var grEntranceSetted = false;
                     foreach (var actor in nephalemPWorld.Actors.Values)
                         if (actor is Portal portal1)
                         {
@@ -2340,11 +2354,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             {
                                 portal1.Destroy();
                             }
-                            else
+                            else if (!grEntranceSetted)
                             {
                                 portal1.Destination.DestLevelAreaSNO = 332339;
                                 portal1.Destination.WorldSNO = (int)WorldSno.x1_tristram_adventure_mode_hub;
                                 portal1.Destination.StartingPointActorTag = 24;
+                                grEntranceSetted = true;
+                            }
+                            else
+                            {
+                                portal1.Destroy();
                             }
                         }
                         else if (actor is Waypoint)
@@ -3174,37 +3193,28 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private const float NpcPortraitRange = 60f;
 
-    private static int CampaignActOf(int sno)
+    // The conversations after which the client asks "Do you wish to travel to the next Act?" (its SNO table entry 0x663).
+    // Its Ok names the conversation, not an act. Act III ends at a portal instead, and Act V is the last.
+    private static (int Act, int Quest, int Step, int NextAct)? ActFarewell(int snoConversation) => snoConversation switch
     {
-        if (sno is 0 or 100 or 200 or 300 or 400) return sno;
-        if (sno is >= 1 and <= 5) return (sno - 1) * 100;
-        return (WorldSno)sno switch
-        {
-            WorldSno.trout_town => 0,
-            WorldSno.caout_refugeecamp => 100,
-            WorldSno.a3dun_hub_keep => 200,
-            WorldSno.a4dun_heaven_hub_keep => 300,
-            WorldSno.x1_westmarch_hub => 400,
-            _ => -1
-        };
-    }
+        177564 => (0, 136656, 8, 100),
+        177669 => (100, 57339, 14, 200),
+        199726 => (300, 114901, 5, 400),
+        _ => null
+    };
 
     private void OnActTransitionRequest(int sno)
     {
         var game = World?.Game;
-        var act = CampaignActOf(sno);
-        if (act < 0)
+        if (game == null || game.PvP || ActFarewell(sno) is not { } farewell || game.CurrentAct != farewell.Act ||
+            game.CurrentQuest != farewell.Quest || game.CurrentStep != farewell.Step ||
+            Conversations.Plays(sno) == 0 || Conversations.IsOpen(sno))
         {
-            // The 2.8.0 client sends the SNO of the conversation that ended (its table entry 0x663), not an act: the
-            // act cannot be read from it, so it stays at a log line for whoever captures it (#206).
-            Logger.Info("ActTransition: {0} asked to travel with SNO {1}, which names no act (now act {2}).", Toon?.Name, sno, game?.CurrentAct);
+            Logger.Info("ActTransition: {0} cannot travel with SNO {1} (act {2}, quest {3}/{4}).", Toon?.Name, sno,
+                game?.CurrentAct, game?.CurrentQuest, game?.CurrentStep);
             return;
         }
-        if (game == null || game.PvP || game.CurrentAct is 3000 or -1 || act == game.CurrentAct)
-        {
-            Logger.Debug("ActTransition: {0} cannot travel to {1} (act {2}, now {3}).", Toon?.Name, sno, act, game?.CurrentAct);
-            return;
-        }
+        var act = farewell.NextAct;
         if (game.Players.Count > 1 && game.Votes.Guide != this)
         {
             Logger.Debug("ActTransition: {0} is not the party guide.", Toon?.Name);
@@ -3214,7 +3224,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         game.ChangeAct(act);
     }
 
-    private void OnGameEndRequest() => InGameClient?.SendMessage(new QuitGameMessage { Reason = QuitGameMessage.LeftGame });
+    // The client asks once the hero confirms the end of the game, after Tyrael's last talk.
+    private void OnGameEndRequest() => InGameClient?.SendMessage(new QuitGameMessage
+    {
+        Reason = World?.Game is { CurrentQuest: 273408, CurrentStep: 7 } ? QuitGameMessage.CampaignEnded : QuitGameMessage.LeftGame
+    });
 
     private void OnSummonVanityPet(int sno)
     {
@@ -3644,6 +3658,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (World.Game.QuestProgress.QuestTriggers.Values.FirstOrDefault(t => t.Reached != null && t.Reached(this)) is { QuestEvent: { } reached })
             reached.Execute(World);
+        World.Game.QuestProgress.HeroMoves(this);
 
         foreach (var proximityGizmo in GetObjectsInRange<Actor>(20f, true).Where(proximityGizmo => proximityGizmo != null && proximityGizmo.SNO != ActorSno.__NONE))
         {
@@ -4273,8 +4288,32 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Position = Position
         });
 
+        SnapshotResourcesForWorldChange();
+    }
+
+    public void SnapshotResourcesForWorldChange()
+    {
         _CurrentHPValue = Attributes[GameAttributes.Hitpoints_Cur];
-        _CurrentResourceValue = Attributes[GameAttributes.Resource_Cur, (int)Toon.HeroTable.PrimaryResource + 1];
+        _CurrentResourceValue = Attributes[GameAttributes.Resource_Cur, PrimaryResourceID];
+        _CurrentSecondaryResourceValue = SecondaryResourceID >= 0
+            ? Attributes[GameAttributes.Resource_Cur, SecondaryResourceID]
+            : -1f;
+    }
+
+    public void RestoreResourcesAfterWorldChange()
+    {
+        if (Math.Abs(_CurrentHPValue - -1) > Globals.FLOAT_TOLERANCE)
+        {
+            Attributes[GameAttributes.Hitpoints_Cur] = _CurrentHPValue;
+            if (_CurrentResourceValue >= 0f)
+                Attributes[GameAttributes.Resource_Cur, PrimaryResourceID] = _CurrentResourceValue;
+            if (SecondaryResourceID >= 0 && _CurrentSecondaryResourceValue >= 0f)
+                Attributes[GameAttributes.Resource_Cur, SecondaryResourceID] = _CurrentSecondaryResourceValue;
+            Attributes.BroadcastChangedIfRevealed();
+            _CurrentHPValue = -1;
+            _CurrentResourceValue = -1f;
+            _CurrentSecondaryResourceValue = -1f;
+        }
     }
 
     public override void AfterChangeWorld()
@@ -4286,13 +4325,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         AllBuffs.Clear();
         BetweenWorlds = false;
 
-        if (Math.Abs(_CurrentHPValue - -1) > Globals.FLOAT_TOLERANCE)
-        {
-            Attributes[GameAttributes.Hitpoints_Cur] = _CurrentHPValue;
-            Attributes[GameAttributes.Resource_Cur, (int)Toon.HeroTable.PrimaryResource + 1] = _CurrentResourceValue;
-            Attributes.BroadcastChangedIfRevealed();
-            _CurrentHPValue = -1;
-        }
+        RestoreResourcesAfterWorldChange();
 
         World.Game.QuestManager.SetBountyMarker(this);
         World.Game.QuestManager.SetQuestMarkers(this);
@@ -6417,7 +6450,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         minion.Hidden = false;
         minion.SetVisible(true);
 
-        if (minion.SNO is ActorSno._leah or ActorSno._leah_adriacellar)
+        if (minion.SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leah_in_wortham)
         {
             (minion.Brain as MinionBrain).PresetPowers.Clear();
             (minion.Brain as MinionBrain).AddPresetPower(30599);

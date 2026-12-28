@@ -508,10 +508,10 @@ namespace DiIiS_NA.REST
 						missing.Add(slot.ToString());
 						continue;
 					}
-					if (!player.Inventory.PickUp(item))
+					if (!MakeRoom(player, item) || !player.Inventory.PickUp(item))
 					{
 						item.Destroy();
-						throw new Failure($"no room in the bag for {item.ItemDefinition.Name}", "empty the hero's bag first");
+						throw new Failure($"no room in the bag for {item.ItemDefinition.Name}", "only quest items are left in it");
 					}
 					var old = player.Inventory.GetEquippedItems().FirstOrDefault(i => i.EquipmentSlot == (int)slot);
 					var move = GameMessage.Allocate<InventoryRequestMoveMessage>(Opcodes.InventoryRequestMoveMessage);
@@ -533,6 +533,21 @@ namespace DiIiS_NA.REST
 				result["damage"] = new[] { R(player.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0]), R(player.Attributes[GameAttributes.Damage_Weapon_Max_Total, 0]) };
 				return result;
 			});
+		}
+
+		// Loot of a long run fills the bag. Gear goes first, the cheapest before the rest, and quest items never.
+		static bool MakeRoom(Player player, Item item)
+		{
+			var loot = new Queue<Item>(player.Inventory.GetBackPackItems()
+				.Where(i => !ItemGroup.IsSubType(i.ItemType, "Quest") && !ItemGroup.IsSubType(i.ItemType, "QuestUsable"))
+				.OrderBy(i => Item.IsWeapon(i.ItemType) || Item.IsArmor(i.ItemType) || Item.IsAccessory(i.ItemType) ? 0 : 1)
+				.ThenBy(i => i.Attributes[GameAttributes.Item_Quality_Level]).ThenBy(i => i.ItemDefinition.ItemLevel));
+			while (!player.Inventory.HasInventorySpace(item))
+			{
+				if (!loot.TryDequeue(out var spare)) return false;
+				player.Inventory.DestroyInventoryItem(spare);
+			}
+			return true;
 		}
 
 		static Item GearFor(Player player, EquipmentSlotId slot, int quality)

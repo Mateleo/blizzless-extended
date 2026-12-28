@@ -819,6 +819,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters
 	}
 	#endregion
 	#region AzmodanProxy
+	// The whole demon, at the end of levels he never visits. His visions show the burning head instead (VisionOfAzmodan).
 	[HandledSNO(ActorSno._azmodan_mouth, ActorSno._keep_spy)]
 	public class AzmodanProxy : Unique
 	{

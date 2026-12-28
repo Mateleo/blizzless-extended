@@ -53,7 +53,7 @@ Runs natively on Linux (Wine, Proton, Lutris, Steam) and Windows, or in one `doc
 <td valign="top">
 
 ### ⚔️ The whole campaign, Acts I–V
-Dozens of quest softlocks fixed, from the Tristram gate to Belial's palace, Wortham, the Crystal Colonnade and Westmarch. An autopilot bot plays through the full campaign to catch the next one before you do.
+Dozens of quest softlocks fixed, and story scenes, boss powers and side events matched to the live game. An autopilot bot plays through the full campaign to catch the next bug before you do.
 
 </td>
 <td valign="top">
@@ -307,7 +307,8 @@ The server uses ports 1119 (login), 1345 (game), 8083 and 9800.
 - [Contributing guide](CONTRIBUTING.md) covers local setup, code standards, and running the test suites.
 - [HeadlessPlay](tests/HeadlessPlay/README.md) runs the real server with bot players, including the autopilot that plays the campaign.
 - [CombatRegression](tests/CombatRegression/README.md) checks combat and item rules.
-- [2.8.0 compatibility notes](docs/2.8.0-compatibility.md) explain what changed in the client protocol.
+- [2.8.0 compatibility notes](docs/2.8.0-compatibility.md) explain what changed in the client and its data, and what is still open.
+- [Legendary powers and Kanai's Cube](docs/legendary-powers.md) lists which powers have an effect.
 
 Found a bug? Open an [issue](https://github.com/Mateleo/blizzless-extended/issues).
 

@@ -59,3 +59,10 @@ var withoutText = typeof(DiIiS_NA.GameServer.MessageSystem.GameMessage).Assembly
 if (withoutText != 0)
     throw new InvalidOperationException($"{withoutText} message classes still throw NotImplementedException from AsText()");
 Console.WriteLine("PASS game messages without a text form still give a packet dump line instead of throwing");
+
+// Game threads create loggers while the server is still starting.
+Parallel.For(0, 20000, i =>
+{
+    if (LogManager.CreateLogger($"race{i % 5000}") == null) throw new InvalidOperationException("No logger was returned.");
+});
+Console.WriteLine("PASS loggers can be created from many threads at once");

@@ -458,6 +458,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 			if (!(actor is Player)) return;
 
+			PowerSystem.Implementations.Diablo_ShadowClones.OnHeroLeft(this, (Player)actor);
+
 			var revealedObjects = (actor as Player).RevealedObjects.Keys.ToList();
 			foreach (var obj_id in revealedObjects)
 			{
@@ -477,7 +479,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public Actor ShowOnlyNumNPC(ActorSno SNO, int Num)
 		{
 			Actor Setted = null;
-			foreach (var actor in GetActorsBySNO(SNO))
+			// An escort is a copy of the NPC with the same SNO: it is nobody's variant and stays with its hero.
+			foreach (var actor in GetActorsBySNO(SNO).Where(actor => actor is not Minion))
 			{
 				var isVisible = actor.NumberInWorld == Num;
 				if (isVisible)
