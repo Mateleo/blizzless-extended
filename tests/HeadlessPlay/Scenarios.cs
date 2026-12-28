@@ -126,6 +126,7 @@ public static class Scenarios
         ["necro"] = NecromancerChecks.Run,
         ["questmarkers"] = QuestMarkerChecks.Run,
         ["questdots"] = QuestMarkerChecks.Dots,
+        ["channelteleport"] = ChannelTeleportChecks.Run,
         ["itherael"] = QuestScriptSpawnChecks.Itherael,
         ["diablophases"] = DiabloPhaseChecks.Run,
         ["act4rifts"] = ActFourRiftChecks.Run,
