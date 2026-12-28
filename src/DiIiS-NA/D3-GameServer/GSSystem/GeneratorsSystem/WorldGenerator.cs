@@ -1894,6 +1894,24 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 		}
 
+		// Set so that Act I's open areas have the monsters of a full retail video, four to nine on 10,000 square units. Small
+		// caves come out at about twelve, where the video has six to nine.
+		private const float GroundPerPack = 4000f;
+
+		// A scene gets no more packs than its ground holds: a map of many small scenes was several times too crowded (#222).
+		private int PacksOnTheGround(Scene scene, int packs, float crowding)
+		{
+			// Adventure Mode and rifts keep theirs: their progress counts on them.
+			if (Game.CurrentAct == 3000) return packs;
+			var cells = scene.NavMesh.Squares;
+			if (cells.Count == 0) return packs;
+			var ground = scene.Bounds.Width * scene.Bounds.Height / cells.Count * cells.Count(cell => (cell.Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) != 0);
+			var held = Math.Min(packs, ground / GroundPerPack * crowding);
+			var laid = (int)held + (FastRandom.Instance.NextDouble() < held - (int)held ? 1 : 0);
+			lock (_lazyLock)
+				return Math.Max(laid, _eliteScenes.TryGetValue(scene, out var due) ? due.Count : 0);
+		}
+
 		public void LoadMonstersLayout(World world, int la, Scene scene)
 		{
 			if (scene.Populated) return;
@@ -1903,7 +1921,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			List<Affix> packAffixes = new List<Affix>();
 			int packs_count = world.worldData.DynamicWorld ? 5 : 4;
-			packs_count += (Game.Difficulty / 3);
 
 			if (world.worldData.DRLGParams != null && world.worldData.DRLGParams.Count > 0)
 			{
@@ -1913,8 +1930,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 					packs_count += 2;
 			}
 
+			var normal = packs_count;
+			packs_count += Game.Difficulty / 3;
 			if (Game.Difficulty > 4)
 				packs_count += SpawnGenerator.Spawns[la].AdditionalDensity;
+			packs_count = PacksOnTheGround(scene, packs_count, packs_count / (float)normal);
 
 			var groupId = 0;
 			// A quest monster in a random pool: retail has one Wretched Mother with her pack, not several per pack (#222).

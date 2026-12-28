@@ -356,6 +356,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Position = position;
 			if (this is Player player)
 			{
+				// The client is about to create the hero again, and what was attached to the old one goes with it (#439).
+				World.PowerManager.InterruptChannels(player);
 				player.BetweenWorlds = true;
 				player.InGameClient.SendMessage(new ACDTranslateSyncMessage()
 				{
@@ -965,7 +967,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				// The client puts an actor on its minimap list only on this message (FUN_14035d3c0): without it a quest
 				// monster has no red dot, whatever its attributes (#223).
-				if (this is Player or NPC or Monster)
+				if (this is Player or NPC or Monster || Attributes[GameAttributes.Quest_Monster])
 					player.InGameClient.SendMessage(new ACDCreateActorMessage(objId));
 
 				TrickleMessage trickle = new TrickleMessage()
@@ -1247,7 +1249,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				? _snoTriggeredConversation : PickBanter(player);
 			// The way out of the second crypt without the crown: the data names the line of the first one in both.
 			if (convSno == FalseCrypt && player.Conversations.Plays(FalseCrypt) > 0) convSno = SecondFalseCrypt;
-			if (convSno <= 0 || !player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
+			if (convSno <= 0 || IsIdleTalk(convSno) && player.Conversations.MustWaitToBark(this)) return;
+			if (!player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
 
 			if (_isOneShotTrigger)
 				_triggeredHeroes.TryAdd(heroKey, true);
@@ -1257,6 +1260,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				_lastTriggerTickByHero[heroKey] = now;
 			}
 		}
+
+		// A bark no objective waits for.
+		private bool IsIdleTalk(int snoConversation) => !World.Game.QuestProgress.QuestTriggers.ContainsKey(snoConversation) &&
+			Interactions.ConversationMetadata.Get(snoConversation) is { } talk && PlayerSystem.Conversation.IsBarkType(talk.ConversationType);
 
 		private int PickBanter(Player player)
 		{
@@ -1429,6 +1436,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			int aniTag;
 			if (AnimationSet == null)
 				aniTag = -1;
+			else if (speed != null)
+				aniTag = Gait(speed.Value);
 			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk) && !(this is Minion) && !(this is Hireling))
 				aniTag = AnimationSet.GetAnimationTag(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk);
 			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run))
@@ -1447,21 +1456,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}, this);
 		}
 
+		private int Gait(float speed)
+		{
+			if (AnimationSet == null) return -1;
+			foreach (var gait in speed >= 0.2f
+				? new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk }
+				: new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run })
+				if (AnimationSet.TagExists(gait)) return AnimationSet.GetAnimationTag(gait);
+			return -1;
+		}
+
 		public int MoveScripted(Vector3D dest, float facingAngle, float speed, int animationTag = -1, int maxTicksToWalk = 0)
 		{
 			if (speed <= 0f) speed = WalkSpeed;
 			float distance = Movement.MovementHelpers.GetDistance(Position, dest);
 			if (World == null || distance < 0.1f || speed <= 0f) return 0;
 
-			if (animationTag == -1 && AnimationSet != null)
-				foreach (var gait in speed >= 0.2f
-					? new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk }
-					: new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run })
-					if (AnimationSet.TagExists(gait))
-					{
-						animationTag = AnimationSet.GetAnimationTag(gait);
-						break;
-					}
+			if (animationTag == -1) animationTag = Gait(speed);
 
 			SetFacingRotation(facingAngle);
 			World.BroadcastIfRevealed(plr => new ACDTranslateNormalMessage

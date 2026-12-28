@@ -67,7 +67,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			EnsureFollower(town, ActorSno._leah, LeahGoesToAdriasHut);
 
 			Minion leah = null;
-			// The hero is in the hut: she calls out at once, runs past them to the hole and climbs down.
+			// The hero is in the hut: she calls out at once, and when she has said it runs past them to the hole, stops there
+			// and climbs down (#442).
 			var scene = new SceneScript(town, () => IsRescuing(41))
 				.WaitUntil(() => (leah = Follower(ActorSno._leah))?.World == town &&
 					MovementHelpers.GetDistance(leah.Position, cellar.Position) < 60f && town.Players.Values.Any(leah.IsRevealedToPlayer))
@@ -75,12 +76,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				{
 					leah.Brain?.DeActivate();
 					Say(leah, 167051);
-				});
+				})
+				.WaitUntil(() => Said(167051), 5f);
 			scene.Then(() =>
 			{
 				var walk = new SceneScript(town, () => IsRescuing(41));
 				foreach (var point in MovementHelpers.WalkablePath(town, leah.Position, cellar.Position)) walk.Walk(leah, point, 0.35f);
-				Game.Play(walk.Then(() => FollowerLeaves(ActorSno._leah)));
+				Game.Play(walk.Wait(0.2f).Then(() => FollowerLeaves(ActorSno._leah)));
 			});
 			Game.Play(scene);
 		});
@@ -212,7 +214,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		#region Adria's cellar
 
-		static readonly Vector3D LeahByTheLadder = new(159.3f, 45f, 0f);
+		// With her back to the ladder, as the retail clips of #366 show her.
+		static readonly Vector3D LeahByTheLadder = new(158.2f, 44.6f, 0f);
 
 		Actor CellarLeah => Game.GetWorld(WorldSno.trout_adriascellar).GetActorsBySNO(ActorSno._leah_adriacellar)
 			.FirstOrDefault(actor => actor is not Minion);
