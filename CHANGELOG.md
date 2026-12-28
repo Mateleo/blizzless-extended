@@ -54,6 +54,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - The cultists' footprints on the Howling Plateau stay hidden until the Enchantress reveals them.
 - Adria's portal out of the sewers stays open and takes you to the Hidden Camp. Shen explains his craft once you hold the crucible, and Hakan's *Belial's Identity* in the Archives is a topic you can click instead of talking over his arrival.
 - In a party, Belial's last scene gives every player the camera back, and only one Belial rises.
+- **Zoltun Kulle's ghost comes along through Act II.** He travels with you from the hunt for his body to its last piece, comments on the way, and leaves when he has his body back. His return, his betrayal and the scene in which you take the Black Soulstone now play.
+- **You can save the people of Caldeum.** During the evacuation you have three minutes to open the refugee carts and lead the people under them to the sewers, while Belial's fire falls and his snakemen attack. The rescued are counted on the quest tracker, and the story goes on when time runs out or everyone is safe.
+- The way to Belial's palace stays barred until you kill Kamyr. The palace gate opens once Adria has spoken there, and she and Leah stay behind at it. Taking Belial's soul now has its scene.
+- Maghda greets you before you can fight her in Alcarnus, and has her last words when she dies.
+- The Enchantress walks with you into the cultists' ambush, and you have to kill all seven of them. At the end of her quest she tells you her true story.
 - **Azmodan taunts you through Act III.** His burning head appears in Bastion's Keep, on the Skycrown Battlements, in the Breach, on Rakkis Crossing and in both craters, and his voice follows the fall of the siege machines.
 - In Act III, returning to Bastion's Keep completes the quest step as soon as you arrive, Captain Lavail has his talk in town only, and the Bridge of Korsikk step ends once you are across.
 - There is only one Siegebreaker now, behind the demonic seal.

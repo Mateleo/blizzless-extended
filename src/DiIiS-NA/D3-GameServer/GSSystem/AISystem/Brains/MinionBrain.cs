@@ -36,6 +36,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			public float CooldownTime;
 		}
 
+		protected virtual bool Fights => true;
+
 		public MinionBrain(Actor body)
 			: base(body)
 		{
@@ -142,6 +144,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					if (Body.World.IsPvP)
 						targets = (Body as Minion).Master.GetObjectsInRange<Player>(30f).Where(p => p.GlobalID != (Body as Minion).Master.GlobalID).Cast<Actor>().ToList();
 
+					if (!Fights) targets.Clear();
 					int powerToUse = targets.Count != 0 ? PickPowerToUse() : -1;
 					float attackRange = powerToUse > 0 ? AttackRange(powerToUse) : 0f;
 					targets.RemoveAll(t => !CanAttack(t, attackRange));

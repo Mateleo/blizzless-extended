@@ -19,9 +19,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
         bool _jondarFell;
 
-        static Vector3D PlaceIn(World world, int scene, Vector3D marker) =>
-            world.Scenes.Values.First(s => s.SceneSNO.Id == scene).Position + marker;
-
         void CultistsHoldTheWarrior(World level, Actor warrior)
         {
             var captors = new ConcurrentDictionary<uint, byte>(Prisoners.Select(cultist => cultist.GlobalID).Distinct().ToDictionary(id => id, _ => (byte)0));

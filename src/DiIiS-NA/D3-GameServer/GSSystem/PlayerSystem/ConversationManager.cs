@@ -92,6 +92,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				case Speaker.Player:
 					return player;
 				case Speaker.PrimaryNPC:
+					// An escort who speaks lines the data gives to an invisible voice on the way (Kulle's spirit).
+					if (requirePresentSpeakers && speakerOverride is ActorSystem.Minion { QuestFollower: true } escort && escort.World == player.World)
+						return escort;
 					if (speakerOverride != null && speakerOverride.World == player.World &&
 						(speakerOverride.SNO == (ActorSno)asset.SNOPrimaryNpc ||
 						 speakerOverride is ActorSystem.InteractiveNPC npc && npc.OffersConversation(SNOId)))
@@ -123,6 +126,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			ActorSno._leah_party => SearchFunc(ActorSno._leah_event47),
 			ActorSno._leah => SearchFunc(ActorSno._leah_adriacellar) ?? SearchFunc(ActorSno._leah_event47),
 			ActorSno._caindungeon => SearchFunc(ActorSno._cain_intro),
+			ActorSno._leahrefugeecamp => SearchFunc(ActorSno._leah_in_caldeum_uprising) ?? SearchFunc(ActorSno._leah),
 			_ => null
 		};
 

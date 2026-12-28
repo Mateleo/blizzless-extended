@@ -7,7 +7,11 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
+using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -100,8 +104,56 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		protected void WhenHeroNears(World world, Vector3D place, float radius, Action reached) =>
 			Approaches.Add((world, place, radius, reached));
 
+		protected static Vector3D PlaceIn(World world, int scene, Vector3D marker) =>
+			world.Scenes.Values.First(s => s.SceneSNO.Id == scene).Position + marker;
+
+		// Who follows the party by themselves through the whole of the current step, wherever and whenever the hero joins it.
+		protected virtual ActorSno? Companion => null;
+		private ActorSno? _company;
+
+		private void KeepCompany(Player hero)
+		{
+			var wanted = Companion;
+			if (_company is { } former && former != wanted) FollowerLeaves(former);
+			_company = wanted;
+			if (wanted is not { } who || hero.World == null || hero.BetweenWorlds || HasFollower(who)) return;
+			Follow(hero, hero.World, who, PowerSystem.Implementations.MonsterAffixHelpers.WalkableNear(hero.World, hero.Position, 5f, 8f));
+		}
+
+		private static void Follow(Player leader, World world, ActorSno sno, Vector3D from)
+		{
+			var source = world.SpawnMonster(sno, from);
+			leader.AddFollower(source);
+			source?.Destroy();
+		}
+
+		// The step's countdown on the client's quest tracker; it goes with the step.
+		private ActiveEvent _timedEvent;
+
+		protected void StartTimedEvent(World world, int sno, int seconds, Action expired)
+		{
+			var started = _timedEvent = new ActiveEvent { snoTimedEvent = sno, StartTime = Game.TickCounter, ExpirationTime = Game.TickCounter + seconds * 60 };
+			foreach (var player in Game.Players.Values) ShowTimedEvent(player);
+			Game.Play(new SceneScript(world, () => _timedEvent == started)
+				.WaitUntil(() => Game.TickCounter >= started.ExpirationTime).Then(expired));
+		}
+
+		internal void ShowTimedEvent(Player player)
+		{
+			if (_timedEvent != null) player.InGameClient.SendMessage(new TimedEventStartedMessage { Event = _timedEvent });
+		}
+
+		internal void EndTimedEvent()
+		{
+			if (_timedEvent is not { } over) return;
+			_timedEvent = null;
+			foreach (var player in Game.Players.Values)
+				player.InGameClient.SendMessage(new SNODataMessage(Opcodes.TimedEventFinishedMessage) { Field0 = over.snoTimedEvent });
+		}
+
 		internal void HeroMoves(Player hero)
 		{
+			KeepCompany(hero);
 			if (Approaches.Count == 0) return;
 			foreach (var approach in Approaches.ToArray())
 				if (approach.World == hero.World && PowerSystem.PowerMath.Distance2D(hero.Position, approach.Place) <= approach.Radius &&
@@ -429,9 +481,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				leader.AddFollower(known);
 				return;
 			}
-			var source = world.SpawnMonster(to, place);
-			leader.AddFollower(source);
-			source?.Destroy();
+			Follow(leader, world, to, place);
 		}
 
 		// For a companion who stops following and stays behind: an NPC takes the escort's place, a step away from the hero
@@ -451,6 +501,57 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				actor.Hidden = false;
 				actor.UpdateQuestRangeVisibility();
 			}
+		}
+
+		protected static void LeaveScene(World world, params ActorSno[] cast)
+		{
+			foreach (var actor in world.GetActorsBySNO(cast).Where(actor => actor is not Minion && StartsHiddenActors.IsTagged(actor.Tags)))
+			{
+				if (actor.Hidden) continue;
+				actor.FadeAway();
+				actor.Hidden = true;
+				actor.UpdateQuestRangeVisibility();
+			}
+		}
+
+		// A talk of the story that ends in the middle of a step, or ends it. With no hero there to hear it, the story goes on.
+		protected void PlayScene(World world, int conversation, Action ended, Actor speaker = null)
+		{
+			var over = new RunScript(ended);
+			ListenConversation(conversation, over);
+			foreach (var hero in world.Players.Values)
+				hero.Conversations.StartConversation(conversation, speaker, requirePresentSpeakers: speaker != null);
+			if (world.Players.IsEmpty) over.Execute(world);
+		}
+
+		// The same in letterbox, with the camera on one of its cast.
+		protected void PlayCutScene(World world, int conversation, ActorSno focus, Action ended)
+		{
+			var over = new RunScript(() =>
+			{
+				new EndCutScene().Execute(world);
+				ended();
+			});
+			ListenConversation(conversation, over);
+			new LaunchConversationWithCutScene(conversation, focus).Execute(world);
+			if (world.Players.IsEmpty) over.Execute(world);
+		}
+
+		// An escort's line, once they are there and nobody else is talking to the hero.
+		protected void EscortSays(ActorSno who, int conversation, float delay = 1f)
+		{
+			var (quest, step) = (Game.CurrentQuest, Game.CurrentStep);
+			bool GoesOn() => Companion == who || Game.CurrentQuest == quest && Game.CurrentStep == step;
+			Game.Play(new SceneScript(null, GoesOn)
+				.Wait(delay)
+				.WaitUntil(() => Follower(who) is { World: { } world } escort && world.Players.Values.Any(escort.IsRevealedToPlayer) &&
+					!world.Players.Values.Any(hero => hero.Conversations.ConversationRunning()))
+				.Then(() =>
+				{
+					var escort = Follower(who);
+					foreach (var hero in escort.World.Players.Values)
+						hero.Conversations.StartConversation(conversation, escort, requirePresentSpeakers: true);
+				}));
 		}
 
 		protected void PlayCutscene(Int32 cutsceneId)

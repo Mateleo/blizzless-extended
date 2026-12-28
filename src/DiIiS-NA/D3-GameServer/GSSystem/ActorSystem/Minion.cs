@@ -119,7 +119,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				player.Conversations.StartConversation(talk.Conversation, this);
 		}
 
-		public void Update(int tickCounter)
+		public virtual void Update(int tickCounter)
 		{
 			if (Brain == null || World == null)
 				return;
@@ -236,7 +236,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (!base.OnUnreveal(player))
 				return false;
 
-			if (QuestFollower)
+			if (QuestFollower && ListedAsPet)
 			{
 				if(IsRevealedToPlayer(player))
 				player.InGameClient.SendMessage(new PetDetachMessage()

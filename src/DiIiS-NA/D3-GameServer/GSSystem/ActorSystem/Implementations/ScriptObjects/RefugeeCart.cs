@@ -2,6 +2,7 @@
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
@@ -15,32 +16,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		{
 		}
 
-		protected override bool OnReveal(Player player)
-		{
-			if (!base.OnReveal(player))
-				return false;
-
-			return true;
-		}
-
-		protected override bool OnUnreveal(Player player)
-		{
-			if (!base.OnUnreveal(player))
-				return false;
-
-			return true;
-		}
-
 		public override void OnTargeted(Player player, TargetMessage message)
 		{
-			if (World.Game.CurrentQuest == 121792 && World.Game.CurrentStep == 21)
-			{
-				base.OnTargeted(player, message);
-				player.AddFollower(World.GetActorBySNO(ActorSno._caldeumpoor_male_f_ambient));
-				Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
-				Attributes[GameAttributes.Disabled] = true;
-				Attributes.BroadcastChangedIfRevealed();
-			}
+			if (Attributes[GameAttributes.Gizmo_Has_Been_Operated] || World.Game.QuestProgress is not ActII story || !story.OpenCart(this, player)) return;
+			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = true;
+			base.OnTargeted(player, message);
+			Attributes[GameAttributes.Disabled] = true;
+			Attributes.BroadcastChangedIfRevealed();
 		}
 	}
 }
