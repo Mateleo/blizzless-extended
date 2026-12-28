@@ -14,8 +14,8 @@ Status values:
 Evidence keys:
 
 - `bgsheroes`, `bgssocial`, `bgsparty`, `bgsguilds`, `login`, `depot`, `presence`, `party`, `rejoin`, `full`,
-  `questresume`, `campaignreset`: HeadlessPlay scenarios (see `tests/HeadlessPlay/README.md`). The `bgs*`
-  scenarios call the production services directly, GameUtilities through the v2 `ProcessTask` entry point the
+  `questresume`, `campaignreset`, `hardcore`, `challengerift`: [HeadlessPlay](../tests/HeadlessPlay/README.md) scenarios.
+  The `bgs*` scenarios call the production services directly, GameUtilities through the v2 `ProcessTask` entry point the
   2.8.0 client uses.
 - `real N/26`: the call appears in N of the 26 real-client logins recorded in the live server's packet logs
   (2026-12-11 .. 2026-12-13, two clients, `RPC call ...` and `ProcessTask(N) result` lines).
@@ -26,13 +26,11 @@ Evidence keys:
   `Diablo III64.exe`, `strings | grep bnet.protocol`). Services the server registers but the client does not
   know (`whisper.v1.WhisperService`, `sns.SocialNetworkService`, `games.GameMaster`, `ChannelMembershipService`,
   `ChallengeService`, `game_utilities.v1`) can never be called by this client; they answer empty responses.
-- **D3 GameUtilities request ids**: recovered from the client with Ghidra (`tools/re`, read-only). Every request
+- **D3 GameUtilities request ids**: recovered from the client with Ghidra (`tools/re` of the d3offline workspace). Every request
   goes through `FUN_140651c70`, which writes `CustomMessageId`; its nine wrappers (and four more one level up)
   are called with the id in `r8d` as an immediate (112 call sites). Each call site constructs the request message, so the
   `D3::GameMessage::*` vtable it references names the message. The table below is that list: 80 distinct
   ids. Script: `tools/re/scripts/MsgIds.java` (Ghidra headless, one level of callee vtable scan).
-- **Real sessions**: no `Unimplemented service method`, `Service not found`, `unconnected service` or
-  `GameUtilities: no handler` warning appears in 182 server console logs (2026-11-22 .. 2026-12-12).
 
 ## D3 GameUtilities requests (`bnet.protocol.game_utilities.v2.client.GameUtilities.ProcessTask`)
 
@@ -43,7 +41,7 @@ The v2 service (`GameUtilitiesServiceV2`) converts each task to the v1 shape and
 |---|---|---|---|---|---|
 | 0 | HeroDigestListRequest | hero list refresh (hero select) | `OnHeroDigestListRequest` | works | real 4/26; bgsheroes |
 | 1 | OnlineService.HeroCreateParams | Create Hero: every class incl. Necromancer, male/female, hardcore, seasonal | `OnHeroCreateParams` | works | bgsheroes (7 classes, HC, seasonal; each hero gets its own starter items) |
-| 2 | DeleteHero | Delete Hero | `OnHeroDeleteParams` | works: the hero leaves the list (it used to come back), the selection moves to another hero | bgsheroes |
+| 2 | DeleteHero | Delete Hero | `OnHeroDeleteParams` | works: the hero leaves the list, the selection moves to another hero | bgsheroes |
 | 3 | SelectHero | pick a hero (login, hero select) | `SwitchCharRequest` | works; unknown, deleted, fallen or another account's hero is refused | real 26/26; bgsheroes |
 | 4 | Account.BannerConfiguration | Banner customizer, Save | `SaveBanner` | works | bgsheroes |
 | 5 | RenameHero | rename prompt (hero flagged NeedRename) | `OnRenameHero` | works | bgsheroes |
@@ -60,17 +58,17 @@ The v2 service (`GameUtilitiesServiceV2`) converts each task to the v1 shape and
 | 18 | TutorialFlags | tutorial pop-up dismissed | `OnSaveTutorialFlags` | works (persisted) | bgsheroes |
 | 19 | GetCosmeticItems | Collection / wardrobe | `GetCollectionAccout` | works | bgsheroes |
 | 22 | UndeleteHero | Restore deleted hero | `OnUndeleteHero`: answers the restored hero's digest, which the client adds to its list | works | real (qa10); bgsheroes |
-| 23 | GetFallenHeros | Hall of Fallen Heroes | `GetDeadedHeroProfs` | partial: lists archived dead hardcore heroes, but no hero ever becomes dead (see open items) | bgsheroes (hero marked dead by the test) |
-| 24 | ArchiveHardcore | dismiss a dead hardcore hero to the Hall | `OnArchiveHardcore` | partial, same reason | bgsheroes |
+| 23 | GetFallenHeros | Hall of Fallen Heroes | `GetDeadedHeroProfs` | works: a hardcore death in game marks the hero dead | hardcore; bgsheroes |
+| 24 | ArchiveHardcore | dismiss a dead hardcore hero to the Hall | `OnArchiveHardcore` | works | bgsheroes |
 | 25 | GetDeletedHero | restore offer on hero select | `OnGetDeletedHero` | works | bgsheroes |
-| 26 | DeleteFallenHero | remove a fallen hero from the Hall | `OnDeleteFallenHero` | partial, same reason | bgsheroes |
+| 26 | DeleteFallenHero | remove a fallen hero from the Hall | `OnDeleteFallenHero` | works | bgsheroes |
 | 27 | ResetHeroStoryProgress | Game Settings, reset campaign progress | `ResetStoryProgress` | works | real 6/26; campaignreset |
 | 28 | ForceAccountMigration | none offline | empty answer | ignored-by-design | bgsheroes |
 | 29 | EquipCosmeticItem | Collection, equip pet/wings/portrait | `SetCollection` | works | bgsheroes |
 | 30 | NumPlayersRequest | online player count | `OnGetNumPlayers` | works | bgsheroes |
 | 31 | GetHeroAttributesRequest | not identified | `OnGetHeroAttributes` (level only) | partial: only attribute 153 (level) is answered; never seen from a real client | bgsheroes |
-| 32 | ChallengeRiftFetchHeroData | Challenge Rift panel | `GetChallengeRift` | partial: a fixed challenge with a future end time; no Challenge Rift game | real 26/26; bgsheroes |
-| 33 | RebirthHeroRequest | Season Rebirth | `RebirthMethod` -> `Toon.RebirthToSeason` | partial: hero becomes a level-1 seasonal hero; its gear stays on it (live mails it to the non-seasonal hero) | bgsheroes |
+| 32 | ChallengeRiftFetchHeroData | Challenge Rift panel | `GetChallengeRift` | works: the week's hidden hero | real 26/26; challengerift; bgsheroes |
+| 33 | RebirthHeroRequest | Season Rebirth | `RebirthMethod` -> `Toon.RebirthToSeason` | partial: the hero becomes a level-1 seasonal hero with starter items; its gear is deleted (live mails it to the non-seasonal hero) | bgsheroes |
 | 41 | ClientAccountTransferRequest | region transfer | refused with a complete `TransferAccountResponse` (status 1) | ignored-by-design | bgsheroes |
 | 120 | GuildCreate | Clans: Create | `CreateGuild` | works | bgsguilds |
 | 121 | GuildInvite | Clans: Invite | `InviteToGuild` | works | bgsguilds |
@@ -148,14 +146,14 @@ Calls marked `real` were made by real clients; the rest are known to the client'
 | friends.FriendsService Subscribe | friends list | `FriendService` | works | real 26/26; bgssocial |
 | FriendsService SendInvitation / AcceptInvitation / DeclineInvitation / IgnoreInvitation / RevokeInvitation | Add Friend (BattleTag or e-mail), accept/decline | `FriendService` + `FriendManager` | works | bgssocial |
 | FriendsService RemoveFriend / ViewFriends / GetFriendList | Remove Friend, friend's friends | `FriendService` | works | bgssocial |
-| FriendsService UpdateFriendState / SetAttribute | friend note | `FriendManager.SetFriendAttributes` | partial: kept until the server restarts | bgssocial |
+| FriendsService UpdateFriendState / SetAttribute | friend note | `FriendManager.SetFriendAttributes` | works: saved in the database | bgssocial |
 | notification.NotificationService Subscribe / Unsubscribe | login | `NotificationService` | works | real 11/26 |
 | NotificationService SendNotification (whisper) | Whisper a friend | `NotificationService` | works: unknown target answers status 4, a logged-out one 316802 (the client prints its own "player offline" text for that code), a target who blocked you 403, a whisper to yourself runs chat commands | bgssocial |
-| user_manager.UserManagerService Subscribe / AddRecentPlayers | Recent Players | `UserManagerService` | partial: recent players are kept until the server restarts | real 32 AddRecentPlayers; bgssocial |
-| UserManagerService ClearRecentPlayers | Recent Players, clear | `UserManager.ClearRecentPlayers` | partial, same | bgssocial |
+| user_manager.UserManagerService Subscribe / AddRecentPlayers | Recent Players | `UserManagerService` | works: saved in the database | real 32 AddRecentPlayers; bgssocial |
+| UserManagerService ClearRecentPlayers | Recent Players, clear | `UserManager.ClearRecentPlayers` | works | bgssocial |
 | UserManagerService BlockPlayer / UnblockPlayer | Block / Unblock (block list persisted) | `UserManager` | works | bgssocial |
 | UserManagerService BlockPlayerForSession | "ignore for this session" | `UserManager.BlockAccountForSession` | works | bgssocial |
-| report.ReportService SendReport / SubmitReport | Report player | `ReportService` (new; stored in `reports`) | works | bgssocial |
+| report.ReportService SendReport / SubmitReport | Report player | `ReportService` (stored in `reports`) | works | bgssocial |
 | channel.ChannelOwner CreateChannel / JoinChannel / ListChannels / GetChannelInfo | party creation, join | `ChannelOwnerService` | works | real 27 CreateChannel; party; bgsparty |
 | ChannelOwner SubscribeChannel | chat channel | `ChannelOwnerService` | works | code |
 | channel.Channel UpdateChannelState | Game Settings in a party (mode, act, quest, difficulty, privacy) | `ChannelService` | works: Resume uses the hero's save; a chosen quest is kept; the leader's cleared `D3.Party.SearchForPublicGame.Params` reaches members empty, else their Join Game fails with 300005 (#205) | real 248 calls; bgsparty |
@@ -168,7 +166,7 @@ Calls marked `real` were made by real clients; the rest are known to the client'
 | ChannelInvitationService SuggestInvitation | "ask the leader to invite" | `ChannelInvitationService` | works: the leader (approval id) gets the suggestion | bgsparty |
 | ChannelInvitationService ListChannelCount | none seen | `ChannelInvitationService` | works | bgsparty |
 | matchmaking.GameRequest QueueMatchmaking | Start Game / public game / join a friend's game | `GameRequestService` + `GameFactoryManager` | works | real 13; full |
-| GameRequest JoinGame | Resume Game into the party's game, leader pull | `GameRequestService` | works; an unknown game now gets result 31001 instead of no answer | real 3; rejoin; bgsparty |
+| GameRequest JoinGame | Resume Game into the party's game, leader pull | `GameRequestService` | works; an unknown game gets result 31001 | real 3; rejoin; bgsparty |
 | GameRequest CancelMatchmaking | cancel search | empty | works (games start at once, nothing to cancel) | code |
 | diag.DiagService | client diagnostics | not registered | ignored-by-design (never called) | real logs |
 | session.v2.server.SessionService | server-side API | not registered | ignored-by-design | code |
@@ -183,7 +181,7 @@ Calls marked `real` were made by real clients; the rest are known to the client'
 | Adventure Mode | act 3000, game tag kept | bgsparty; real clients (rifts, 2026-12-11) |
 | Difficulty (Normal .. Torment XVI) | `HandicapLevel` -> game difficulty | bgsparty; difficulties (in game) |
 | Public / private | creation flags 256 / 262400 make a game public; QueueMatchmaking joins a public game with a free slot | full |
-| Challenge Rift / Portals (game type 9) | counted in matchmaking stats; no Challenge Rift game | bgsparty |
+| Challenge Rift (game type 9) | a game at act 3000 with the week's build | challengerift; bgsparty |
 | Join a friend / party leader | GameRequest JoinGame, party pull | rejoin; real clients (#119, #123) |
 
 ## REST (HTTP listener)
@@ -195,18 +193,9 @@ Calls marked `real` were made by real clients; the rest are known to the client'
 | `GET/HEAD /depot/<sha256>.<usage>` | achievements, rich presence, profanity files | `REST/Depot.cs` | works | depot; real (2026-12-02) |
 | `/client/alert` | client alert text | `HandleInfoRequest` | works | code |
 
-## Features that do not exist offline
-
-Real-money shop (store disabled through `OnlineService.Store.Status=1`, every store request answered), global
-leaderboards (local boards only), Facebook/Google links, region transfers, Warden, Blizzard news (the main-menu
-news is fetched by the client from Blizzard web hosts, not through this server). Each is answered cleanly or
-never asked.
-
 ## Open items
 
-- **Hardcore death is not persisted in-game**: a dead hardcore hero is revived like a softcore one, so
-  `Toon.Dead` is never set and the Hall of Fallen Heroes (ids 23, 24, 26) stays empty. The BGS side is ready;
-  the game server needs to mark the hero dead (and keep it out of games). Belongs to the in-game work.
-- Recent players and friend notes live in memory only (lost when the server restarts).
-- Season Rebirth leaves the hero's gear on it.
+- Season Rebirth deletes the hero's gear; live mails it to the non-seasonal hero.
+- Leaderboards are built from the heroes on this server.
 - Request 31 (GetHeroAttributesRequest): the client's use is not identified; only the level is answered.
+- The main menu's news comes from Blizzard's web hosts, not from this server.

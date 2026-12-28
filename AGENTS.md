@@ -52,7 +52,7 @@ Run from the repository root on Linux:
   self-tests, offline regressions (`LoggingRegression`, `CascStructOffsets`, `CombatRegression`,
   `CubeRegression`), and `FormalProofs`. No Docker or game data.
 - `tools/check.sh ci` — `fast` + disposable PostgreSQL 17 migration, Cube reload check, REST login.
-- `tools/check.sh play /abs/path/to/game [SCENARIO ...]` — `ci` + TCP bot scenarios (default suite of 18) in a
+- `tools/check.sh play /abs/path/to/game [SCENARIO ...]` — `ci` + TCP bot scenarios (default suite) in a
   disposable database; safe to run concurrently.
 - `tools/check.sh full /abs/path/to/game` — `ci` + every HeadlessPlay scenario across `CHECK_JOBS` (default 2,
   max 4) isolated containers. The pre-release gate.
@@ -61,6 +61,8 @@ Run from the repository root on Linux:
 - `tools/tla-check.sh` — `specs/tla/` matches `tests/FormalProofs/Models/`; with `TLA2TOOLS_JAR` set it also runs
   TLC. For model changes, review the generated diffs, state bounds and fairness, and pair model fixes with a
   production regression when possible.
+- `tests/HeadlessPlay/solo-act.sh ACT NEW_DIR --game DIR` — a bot plays a whole act (6 to 30 minutes). Run the acts a
+  shared change can reach (quests, conversations, visibility, portals, spawning).
 - `tools/review-pr.sh <PR#> [--tlc] [--mode fast|ci|play] [-- SCENARIOS...]` — test-merges a PR onto `dev` in a
   disposable worktree, runs the checks, prints a Markdown report (`--keep-worktree`, `--post-comment`).
 
@@ -68,8 +70,9 @@ Run from the repository root on Linux:
 
 For tester reports comparing this server with retail (barks, menu rows, NPCs at the wrong story step, scripted
 fights), read [docs/retail-parity.md](docs/retail-parity.md) first. The retail clip and the game data are the
-spec. Name the cause in the PR as *instance* or *mechanism*, fix the mechanism when you can, update the beat row,
-and write the regression check from that row. File anything else you notice as a new issue.
+spec. Name the cause in the PR as *instance* or *mechanism* and fix the mechanism when you can. Write the regression
+check from what retail does, not from the implementation, and update that page's rules, choices and open points. File
+anything else you notice as a new issue.
 
 ## Real-client checks
 
