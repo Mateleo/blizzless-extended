@@ -1551,7 +1551,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				brimstone = ItemGenerator.Cook(_owner, rewardName);
 				if (brimstone != null)
 				{
-					_owner.Toon.GameAccount.CraftItem5++;
+					var (souls, ashes) = LegendarySalvageYields(item.Attributes[GameAttributes.Ancient_Rank]);
+					_owner.Toon.GameAccount.CraftItem5 += souls;
+					if (ashes > 0)
+						_owner.Toon.GameAccount.PrimordialAshes += ashes;
 					haveBrimstone = true;
 				}
 			}
@@ -1711,6 +1714,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			bool haveBrimstone = false;
 			Item brimstone = null;
+			int souls = 0, ashes = 0;
 			if (item.Attributes[GameAttributes.Item_Quality_Level] > 8 || FastRandom.Instance.Next(1, 1000) == 1)
 			{
 				if (item.ItemLevel >= 60)
@@ -1720,18 +1724,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				brimstone = ItemGenerator.Cook(_owner, rewardName);
 				if (brimstone != null)
 				{
-					_owner.Toon.GameAccount.CraftItem5++;
+					(souls, ashes) = LegendarySalvageYields(item.Attributes[GameAttributes.Ancient_Rank]);
+					_owner.Toon.GameAccount.CraftItem5 += souls;
+					if (ashes > 0)
+						_owner.Toon.GameAccount.PrimordialAshes += ashes;
 					haveBrimstone = true;
 				}
 			}
 
+			var ashesGbid = ashes > 0 ? DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("Crafting_Legendary_Primal_01") : -1;
 			_owner.InGameClient.SendMessage(new SalvageResultsMessage()
 			{
 				gbidOriginalItem = item.GBHandle.GBID,
 				IQLOriginalItem = Math.Min(item.Attributes[GameAttributes.Item_Quality_Level], 9),
-				MaterialsResults = haveBrimstone ? 2 : 1,
-				gbidNewItems = new int[] { reward.GBHandle.GBID, haveBrimstone ? brimstone.GBHandle.GBID : -1, -1, -1 },
-				MaterialsCounts = new int[] { count_reward, haveBrimstone ? 1 : 0, 0, 0 }
+				MaterialsResults = haveBrimstone ? (ashes > 0 ? 3 : 2) : 1,
+				gbidNewItems = new int[] { reward.GBHandle.GBID, haveBrimstone ? brimstone.GBHandle.GBID : -1, ashesGbid, -1 },
+				MaterialsCounts = new int[] { count_reward, haveBrimstone ? souls : 0, ashes, 0 }
 
 			});
 
@@ -2362,6 +2370,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 		}
 
+		public static (int ForgottenSouls, int PrimordialAshes) LegendarySalvageYields(int ancientRank) =>
+			ancientRank >= 2 ? (15, 55) : ancientRank == 1 ? (3, 0) : (1, 0);
+
 		public void UpdateCurrencies()
 		{
 			var moneys = D3.Items.CurrencySavedData.CreateBuilder();
@@ -2378,6 +2389,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				D3.Items.CurrencyData.CreateBuilder().SetId(6).SetCount(hc ? db.HardCraftItem4 : db.CraftItem4).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(7).SetCount(hc ? db.HardCraftItem5 : db.CraftItem5).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(20).SetCount(hc ? db.HardBigPortalKey : db.BigPortalKey).Build(),
+				D3.Items.CurrencyData.CreateBuilder().SetId(21).SetCount(hc ? db.HardPrimordialAshes : db.PrimordialAshes).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(8).SetCount(hc ? db.HardHoradricA1 : db.HoradricA1).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(9).SetCount(hc ? db.HardHoradricA2 : db.HoradricA2).Build(),
 				D3.Items.CurrencyData.CreateBuilder().SetId(10).SetCount(hc ? db.HardHoradricA3 : db.HoradricA3).Build(),

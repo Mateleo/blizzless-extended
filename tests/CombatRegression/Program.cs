@@ -153,6 +153,7 @@ QuiverAndResourceChecks.Run(Check);
 MovementChecks.Run(Check);
 LootParityChecks.Run(Check);
 PlaythroughRuleChecks.Run(Check);
+PrimordialAshesChecks.Run(Check);
 EtchedSigilChecks.Run(Check);
 TwistedSwordChecks.Run(Check);
 TwisterCubeChecks.Run(Check);

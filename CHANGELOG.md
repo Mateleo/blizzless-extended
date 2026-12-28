@@ -36,6 +36,11 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 2.5.1
 
+### Altar of Rites
+
+- **Primordial Ashes work.** Salvage a Primal Ancient item for 55, and spend them on the Altar's powers. Ancient items give 3 Forgotten Souls and Primal Ancients 15.
+- **Props no longer stand inside the Altar in New Tristram** ([#257](https://github.com/Mateleo/blizzless-extended/pull/257)).
+
 ### Act I and the story
 
 A round of Act I fixes, each checked against footage of the live game, that reach the other acts too.
