@@ -33,6 +33,15 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+### Admin commands
+
+- **`!drop` can pick what falls**: `leg`, `ancient`, `primal`, `rare`, `magic`, `gold`, `shard`, `ember`, `ethereal`, `crucible` or `ramaladni`, each with an optional count up to 20 ([#259](https://github.com/Mateleo/blizzless-extended/pull/259)).
+- **All items are found on servers running a Turkish Windows.** 90 of them, the Angelic Crucible included, used to be missing.
+
+---
+
 # Patch 2.5.0
 
 *December 28, 2026*
