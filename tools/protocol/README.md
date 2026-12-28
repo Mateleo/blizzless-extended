@@ -42,7 +42,7 @@ python3 -I snapshot_linux.py <pid> "<Diablo III>/x64/Diablo III64.exe" <snapshot
 | `casc_read.py <CascLib.dll> <game dir> <out-dir> <file>...` | Reads files from the installed game's CASC storage. |
 | `compare_toc.py <CoreTOC.dat> <Dicts.cs> <SNOGroup.cs>` | Asset names and SNO ids in the game's table of contents against DiIiS's built-in lists. |
 | `casc_sample.py <CascLib.dll> <game dir> <out> <per-group> <Group>...` | Exports an even sample of each group's files from the installed game, and their names to `<out>\names.txt`. |
-| `mpq_sample.ps1 -Out <out>` | Exports the same files from DiIiS's bundled 2.7.4 MPQs (PowerShell, uses DiIiS's CrystalMpq). |
+| `mpq_sample.ps1 -Out <out> -DiIiS <dir>` | Exports the same files from the 2.7.4 MPQs of an upstream DiIiS checkout (`<dir>` is its `src/DiIiS-NA`; this repository no longer has them). PowerShell. |
 | `cmp_formats.py <out>` | Per group: files identical, same size, or resized between the versions. Consistent resizing means a layout change. |
 | `diff_offsets.py <out> <Group>` | For same-size files that differ, which offsets changed and how (layout change vs. edited values). |
 | `export_gam.py <CascLib.dll> <game dir> <out>` | Exports every GameBalance file from the installed game. |
@@ -52,7 +52,7 @@ A full data comparison, from the repository root (`<out>` is any empty folder):
 
 ```
 python -I tools\protocol\casc_sample.py external\CascLib\bin\CascLib_dll\x64\Release\CascLib.dll "<Diablo III>" <out> 150 Actor Monster Power Scene Worlds LevelArea Quest
-powershell -File tools\protocol\mpq_sample.ps1 -Out <out>
+powershell -File tools\protocol\mpq_sample.ps1 -Out <out> -DiIiS <upstream>\src\DiIiS-NA
 python -I tools\protocol\cmp_formats.py <out>
 ```
 
@@ -63,6 +63,7 @@ that indexes one (giving the case range); `align_opcodes.py` compares which opco
 DiIiS's message directions to look for numbering shifts. In 2.8.0.99920 the receive dispatcher's table is at
 RVA `0x5ba910`, covering opcodes 2..559, with the default case at `0x5ba5e1`.
 
-`unhandled_msgs.py <Diablo III64.exe> <DiIiS-NA dir>` lists the messages the client sends (the opcodes its
-dispatcher never receives) that DiIiS has no handler for. It uses the table address above, so update it for
-another client build.
+`client_requests.py <Diablo III64.exe> <DiIiS-NA dir>` lists every message the client sends (the opcodes its
+dispatcher never receives) with its class and where the server routes it; `unhandled_msgs.py`, with the same arguments,
+only those without a handler. Both use the table address above, so update it for another client build. The result is
+recorded in [client messages](../../docs/client-message-coverage.md).
