@@ -33,6 +33,13 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+- **Attack speed works again.** Attack speed on gloves, rings and other gear, in Paragon and from buffs did nothing for any class. Attack speed on a weapon now speeds up that weapon and multiplies with the rest.
+- An item that breaks, or is repaired, no longer takes your gem, set and Paragon bonuses away until you next change gear.
+
+---
+
 # Patch 2.5.0
 
 *December 28, 2026*
