@@ -43,10 +43,11 @@ internal static class EscortStoryChecks
         s.WaitUntil(() => false, TimeSpan.FromMilliseconds(500));
     }
 
-    internal static void Go(Session s, WorldSno sno)
+    // The points of a world come in no fixed order: its main entrance, unless another is asked for.
+    internal static void Go(Session s, WorldSno sno, int start = 172)
     {
         var world = s.Game.GetWorld(sno);
-        Go(s, world, world.StartingPoints.First().Position);
+        Go(s, world, world.StartingPoints.OrderBy(p => p.TargetId == start ? 0 : 1).ThenBy(p => p.TargetId).First().Position);
     }
 
     internal static List<Minion> Escorts(Session s, ActorSno who) =>
@@ -101,11 +102,14 @@ internal static class EscortStoryChecks
         ok &= Following(s, ActorSno._leah, 1) & Standing(s, s.Bot0.Player.World, 1, ActorSno._leah);
         Advance(s, 57331, 34);
         ok &= Following(s, ActorSno._leah, 1);
-        Go(s, WorldSno.a2c1dun_swr_caldeum_01);
+        const int farFromLeah = 148, besideLeah = 149;
+        Go(s, WorldSno.a2c1dun_swr_caldeum_01, farFromLeah);
         Advance(s, 78264, 9);
-        ok &= Following(s, ActorSno._leah, 0) & Standing(s, s.Bot0.Player.World, 1, ActorSno._leah, ActorSno._leahsewer) &
-            Scenarios.Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(57608) == 1, TimeSpan.FromSeconds(5)) && s.Game.CurrentStep == 9,
-                "78264/9: Leah tells of her mother with the objective already up") & Standing(s, s.Bot0.Player.World, 1, ActorSno._leahsewer);
+        ok &= Following(s, ActorSno._leah, 0) & Scenarios.Expect(!s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(57608) > 0, TimeSpan.FromSeconds(2)),
+            "78264/9: Leah's words wait for a hero who is far from her") & Standing(s, s.Bot0.Player.World, 1, ActorSno._leah, ActorSno._leahsewer);
+        Go(s, WorldSno.a2c1dun_swr_caldeum_01, besideLeah);
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(57608) == 1, TimeSpan.FromSeconds(5)) && s.Game.CurrentStep == 9,
+                "78264/9: Leah tells of her mother with the objective already up") & Standing(s, s.Bot0.Player.World, 1, ActorSno._leah, ActorSno._leahsewer);
         Go(s, WorldSno.caout_town);
         Advance(s, 57339, 10);
         s.WaitUntil(() => Escorts(s, ActorSno._leah).Count > 0, TimeSpan.FromSeconds(5));

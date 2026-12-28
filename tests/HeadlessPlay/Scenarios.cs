@@ -131,6 +131,7 @@ public static class Scenarios
         ["act5mechanics"] = Act5MechanicsChecks.Run,
         ["act2story"] = Act2StoryChecks.Run,
         ["act5story"] = Act5StoryChecks.Run,
+        ["act5events"] = Act5EventChecks.Run,
         ["legacyofcain"] = LegacyOfCainChecks.Run,
         ["waypointunlocks"] = WaypointUnlockChecks.Run,
         ["portaldest"] = PortalDestinationChecks.Run,

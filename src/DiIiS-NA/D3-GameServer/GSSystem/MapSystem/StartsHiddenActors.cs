@@ -40,6 +40,10 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
             [WorldSno.a3_battlefields_02] = new[] { ActorSno._siegebreakerdemon },
             // The cast of the intro in front of the Cathedral. Town has its own Lorath, Tyrael and Myriam, by quest range.
             [WorldSno.x1_westmarch_hub] = new[] { ActorSno._pt_mystic_novendor_nonglobalfollower, ActorSno._x1_npc_lorathnahr, ActorSno._x1_tyrael_hurt },
+            // Side events (ActV.Events.cs): the captain's ghosts, revealed there. A trap and a barrier retail did not show in use.
+            [WorldSno.x1_westm_int_gen_a_01_captainstokely] = new[] { ActorSno._x1_temp_westm_ghostsoldier_01 },
+            [WorldSno.x1_westm_int_rescue_guards_01] = new[] { ActorSno._x1_westm_hoist_trap, ActorSno._x1_westm_hoist_trigger },
+            [WorldSno.x1_westm_int_gen_a_04_kingevent03] = new[] { ActorSno._x1_warptoportal_red },
             // Kasadya, revealed in the alley.
             [WorldSno.x1_westm_intro] = new[] { ActorSno._x1_westm_intro_deathangel },
             // The human Adria turns into the boss at 257120/14, by way of the third one. All three share a spot.

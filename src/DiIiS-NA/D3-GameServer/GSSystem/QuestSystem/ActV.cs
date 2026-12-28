@@ -94,6 +94,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		public override void SetQuests()
 		{
+			PlaceSideEvents();
+
 			#region The Fall of Westmarch.
 			Game.QuestManager.Quests.Add(251355, new Quest { Completed = false, Saveable = true, NextQuest = 284683, Steps = new Dictionary<int, QuestStep> { } });
 
@@ -121,6 +123,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (Game.CurrentQuest == 251355 && Game.CurrentStep == 2)
 						{
                             StartConversation(Game.GetWorld(WorldSno.x1_westmarch_overlook_d), 317212);
+							HeroSeesTheBrokenGate();
 						}
 					});
 					Game.AddOnLoadWorldAction(WorldSno.x1_westm_intro, () =>
@@ -680,6 +683,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					ListenInteract(ActorSno._x1_tyrael_hurt, 1, new LaunchConversation(283403));
 					ListenConversation(283403, new AdvanceWithNotify());
+					SliverMutters();
 				})
 			});
 
@@ -725,6 +729,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					Game.AddOnLoadWorldAction(WorldSno.x1_bog_adriaritual, () =>
 					{
 						if (At(TheWitch, 67)) PlayCutscene(1);
+						LorathSpeaksOfTheRuins();
 						var world = Game.GetWorld(WorldSno.x1_bog_adriaritual);
                         SetActorOperable(world, ActorSno._x1_catacombs_door_b, false);
 					});
@@ -764,6 +769,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					});
 					ListenProximity(ActorSno._x1_bog_catacombsportal_beaconloc_first, new AdvanceWithNotify());
 					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
+					LorathSays(343883, 92);
+					Game.AddOnLoadWorldAction(WorldSno.x1_bog_01, () => LorathSays(256637, 92));
 				})
 			});
 
@@ -805,6 +812,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				OnAdvance = new Action(() => {
 					ListenTeleport(283567, new AdvanceWithNotify());
 					AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), ActorSno._x1_npc_lorathnahr);
+					LorathMuses(350621, 108);
 				})
 			});
 
@@ -1257,6 +1265,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						if (Game.CurrentQuest == 273408 && Game.CurrentStep == 30)
                         {
                             world.GetActorBySNO(ActorSno._tyrael).NotifyConversation(1);
+                            TyraelSeesTheFortress(world);
                         }
                     });
 				})

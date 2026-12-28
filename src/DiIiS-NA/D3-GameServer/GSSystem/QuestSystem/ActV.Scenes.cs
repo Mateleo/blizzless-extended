@@ -36,6 +36,39 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		void LorathSays(int conversation, int step) => Say(() => Follower(Lorath), conversation, () => At(TheWitch, step));
 
+		// One of several remarks, some way into the step.
+		void LorathMuses(int conversation, int step) =>
+			Game.Play(Say(new SceneScript(null, () => At(TheWitch, step)).Wait(60f * RoadTalkPace), () => Follower(Lorath), conversation));
+
+		// The hero stands where they arrived until the cinematic is over.
+		void LorathSpeaksOfTheRuins()
+		{
+			var ruins = Game.GetWorld(WorldSno.x1_bog_adriaritual);
+			var arrivals = ruins.Players.Values.ToDictionary(hero => hero, hero => hero.Position);
+			Game.Play(Say(new SceneScript(null, () => At(TheWitch, 67))
+				.WaitUntil(() => arrivals.Any(arrival => PowerSystem.PowerMath.Distance2D(arrival.Key.Position, arrival.Value) > 8f)), () => Follower(Lorath), 343564));
+		}
+
+		void HeroSeesTheBrokenGate()
+		{
+			var bridge = Game.GetWorld(WorldSno.x1_westmarch_overlook_d);
+			if (bridge.GetActorBySNO(ActorSno._g_portal_archtall_blue) is { } gate) WhenHeroNears(bridge, gate.Position, 60f, () => HeroesSay(bridge, 293446));
+		}
+
+		void SliverMutters() => Game.AddOnLoadWorldAction(WorldSno.x1_westmarch_hub, () =>
+		{
+			var town = Game.GetWorld(WorldSno.x1_westmarch_hub);
+			if (!At(TheHarbinger, 18)) return;
+			var sliver = town.GetActorsBySNO(ActorSno._x1_westmhub_bss, ActorSno._x1_westmhub_bss_postchange).OrderBy(stone => stone.Visible && !stone.Hidden ? 0 : 1).FirstOrDefault();
+			if (sliver != null) WhenHeroNears(town, sliver.Position, 40f, () => Say(() => sliver, 364134, () => At(TheHarbinger, 18)));
+		});
+
+		void TyraelSeesTheFortress(World fortress)
+		{
+			if (fortress.GetActorBySNO(ActorSno._tyrael) is { } tyrael)
+				WhenHeroNears(fortress, tyrael.Position, 60f, () => Say(() => tyrael, 302948, () => At(AngelOfDeath, 30)));
+		}
+
 		void MyriamJoins(World court)
 		{
 			if (!At(SoulsOfTheDead, 32)) return;

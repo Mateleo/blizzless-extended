@@ -82,6 +82,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			WatchDeadEnds();
 			AddUniqueFollower(Game.GetWorld(WorldSno.x1_westmarch_hub), Lorath);
 			LorathSays(347205, 73);
+			LorathMuses(350609, 73);
 		}
 
 		void ListenForStone() => ListenInteract(ActorSno._x1_bog_catacombsportal_beaconloc, 1, new Do(UseStone), WorldSno.x1_bog_01, taskIndex: 10);

@@ -41,7 +41,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		}
 
 		// One line of a scene that must end: each wait gives up in time, so nobody who leaves can hold the others.
-		static SceneScript Speak(SceneScript scene, World world, Func<Actor> speaker, int conversation) => scene
+		internal static SceneScript Speak(SceneScript scene, World world, Func<Actor> speaker, int conversation) => scene
 			.WaitUntil(() => world.Players.Values.All(hero => !hero.Conversations.IsAnythingSaid), 6f)
 			.Then(() =>
 			{
@@ -50,7 +50,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			})
 			.WaitUntil(() => Silent(world, conversation), 15f);
 
-		static SceneScript HeroesAnswer(SceneScript scene, World world, int conversation) => scene
+		internal static SceneScript HeroesAnswer(SceneScript scene, World world, int conversation) => scene
 			.Then(() => HeroesSay(world, conversation))
 			.WaitUntil(() => Silent(world, conversation), 10f);
 
@@ -135,7 +135,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		#endregion
 
 		#region The bosses' entrances
-		static void Hold(Actor boss, bool held)
+		internal static void Hold(Actor boss, bool held)
 		{
 			boss.Disable = held;
 			boss.Attributes[GameAttributes.Untargetable] = held;
