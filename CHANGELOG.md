@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.5.0](#patch-250)**: full-campaign retail parity across Acts I–V: six more bosses fight with their own powers and data health, Diablo's Shadow Clones and Bone Prisons work, Caldeum's evacuation, Kulle's ghost, Stonefort catapults, Azmodan's visions, the Paths of the Drowned puzzle, guarded siege runes, Act V's closing cinematic and credits, 23 side events, hired follower lines, town NPC conversation lists, companion catch-up, Evasive Fire attack-speed pacing, and the area-change inventory crash fix.
 - **[Patch 2.4.0](#patch-240)**: Act I fixes from playtests that reach every act: story characters gesture, pose and fade out as on live, Deckard Cain's rescue plays like the live game, waypoints open on the live game's schedule, traps hurt, campfire banter plays, quest, event, bounty and rift rewards follow the live game, and endgame and event objects stay out of the campaign.
 - **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
 - **[Patch 2.2.3](#patch-223)**: Leah carries her bow, quest rings on the minimap say what they mark, speech bubbles no longer pile up, your hero no longer freezes on entering the Cathedral, New Tristram's gate guards shoot with real bows, healers light you up when they heal you, the monsters you are hunting are red dots on the minimap, and Act I areas get their own number of elite packs.
@@ -29,6 +30,113 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.5.0
+
+*December 28, 2026*
+
+A full-campaign retail parity update across Acts I–V and Adventure Mode, built from a complete playthrough review beside the live game. Bosses fight with their own powers and health, major story scenes and puzzles play out in full, companions keep up and speak up, town vendors and Tyrael use their full conversation lists, and 23 side events are playable.
+
+### Campaign and story
+
+- **Story fights count in the right place.** Killing monsters elsewhere no longer skips campaign fights. Mira stays in the cellar and the Soul Grinder guardian stays at her post. Haedrig stops following when Mira dies even if you have already left the cellar. Adventure Mode bounties are unchanged.
+- **Companions keep up with you**, in all five acts. Lorath, Leah and every other story companion used to drop far behind, even out of sight, when you hurried ahead. They now run through winding corridors instead of strolling from corner to corner, and one you have left behind for a moment is back at your side ([#400](https://github.com/Mateleo/blizzless-extended/issues/400)).
+- Quest markers now lead you to story characters who wait for a click in Acts I, II, III and V. You can hear the missing quest introductions, Haedrig repairing the crown, the Stranger revealing his identity and Kulle awakening.
+- Story characters no longer stand around before their time: one Adria in her prison, no onlookers when you fight Zoltun Kulle, Belial or Malthael, no demons in Bastion's Keep before they attack, and no second Lorath or early Myriam in Westmarch.
+- Going from one act straight into the next now starts its first quest properly: Leah has her talk in the Hidden Camp, Tyrael his in Bastion's Keep, and the quest shows on your tracker.
+- Quests with two objectives, such as the ballistae and the trebuchet, now count each one on its own line.
+
+### Bosses
+
+- **Six more bosses fight with their own powers**, in the campaign and in Adventure Mode, instead of only swinging at you: Siegebreaker stomps, grabs and charges, Cydaea fires pain bolts, spins webs and calls spiderlings, Azmodan throws globes and corpses and burns the ground with his laser, Urzael fires his cannon, leaps and brings down the ceiling, Adria spits, sweeps and floods the room, and Malthael changes his powers as he weakens.
+- **Bosses have the health of the game's data.** They had twice as much, until something like a level-up reset it. An existing `config.mods.json` keeps its old value: set `HealthMultiplier` under `Boss` to 1 there.
+- **The Realm of Terror sends your own shadow after you**: the Shadow of Diablo summons a Shadow Clone of every hero there, of the same class, and also uses his ring of fire and bone prisons.
+- Diablo speaks before banishing you and again on your return to the Crystal Arch. Even a lethal opening hit now takes you through the Realm of Terror.
+- Diablo's bone prisons rise one after another around you, and you can step out before they close. Until now one always held you on the spot. Breaking out of one no longer frees you from another monster's root, such as a Jailer's.
+- **Act V's bosses make their entrance.** Urzael and Malthael speak before the fight begins, and Adria completes her ritual and becomes the demon before your eyes. Nobody can be hurt until then. In Adventure Mode they still fight at once.
+- **Malthael takes the power of the Black Soulstone** when he is down to a third of his health. No hit, however strong, skips that part of the fight.
+- Urzael's first burning beam always falls on you if you stand still. About one in five came down beside you.
+
+### Act I
+
+- Act I's story fights and companions play like the live game. The freed warrior talks before he leads you to his gear and puts on his armor there. Lyndon calls for help, the brigands attack before Nigel does, and Lyndon asks to join you at the waypoint instead of at the mill. Each beacon ticks its own objective. In the Drowned Temple you fight Ezek and his three brothers, and Maghda's cult ambushes you at the shard. Leah comes along to Wortham and leaves once the village is saved, and Maghda's image no longer lingers there.
+
+### Act II
+
+- *The Black Soulstone* now sends you back to the Hidden Camp to talk to Adria, instead of ending in Kulle's chamber.
+- Leah no longer turns invisible while she follows you through Caldeum, leaves when the sewers' own scene takes over, and no longer follows you twice or into Belial's room.
+- In the sewers of Caldeum, Leah waits to tell of her mother until you are near her, instead of a second Leah appearing beside you.
+- Once the evacuation of Caldeum begins, the Leah by the sewers leaves, so there are no longer two of her.
+- Act II's story steps wait for you: the waterfall needs both levers, the two rituals end when you have killed their cultists, Hakan finishes his warning in the sewers, and Gavin the Thief has to die before you take the crucible.
+- The cultists' footprints on the Howling Plateau stay hidden until the Enchantress reveals them.
+- Adria's portal out of the sewers stays open and takes you to the Hidden Camp. Shen explains his craft once you hold the crucible, and Hakan's *Belial's Identity* in the Archives is a topic you can click instead of talking over his arrival.
+- In a party, Belial's last scene gives every player the camera back, and only one Belial rises.
+- **Zoltun Kulle's ghost comes along through Act II.** He travels with you from the hunt for his body to its last piece, comments on the way, and leaves when he has his body back. His return, his betrayal and the scene in which you take the Black Soulstone now play.
+- **You can save the people of Caldeum.** During the evacuation you have three minutes to open the refugee carts and lead the people under them to the sewers, while Belial's fire falls and his snakemen attack. The rescued are counted on the quest tracker, and the story goes on when time runs out or everyone is safe.
+- The way to Belial's palace stays barred until you kill Kamyr. The palace gate opens once Adria has spoken there, and she and Leah stay behind at it. Taking Belial's soul now has its scene.
+- Maghda greets you before you can fight her in Alcarnus, and has her last words when she dies.
+- The Enchantress walks with you into the cultists' ambush, and you have to kill all seven of them. At the end of her quest she tells you her true story.
+- **The freed Iron Wolves are back in Khamsin Outpost** in *City of Blood*, each with a line to say (#399).
+
+### Act III
+
+- **Azmodan taunts you through Act III.** His burning head appears in Bastion's Keep, on the Skycrown Battlements, in the Breach, on Rakkis Crossing and in both craters, and his voice follows the fall of the siege machines.
+- In Act III, returning to Bastion's Keep completes the quest step as soon as you arrive, Captain Lavail has his talk in town only, and the Bridge of Korsikk step ends once you are across.
+- There is only one Siegebreaker now, behind the demonic seal.
+- A red dome protects the first Sin Heart until you kill its three Daughters of Pain.
+- Tyrael, Adria and Leah now speak their own lines when Adria betrays you.
+- **Raising the catapults in Stonefort is a fight again.** Each of the three has its event: free Burroughs' recruits, protect Lavail's soldiers from the siege beasts, or turn Clyfton's winch, and the catapult goes up once you have won. On the way, Captain Haile holds the lift against an ambush led by Dragus. All four pay their event rewards.
+- Tyrael fights beside you from Rakkis Crossing until Siegebreaker is dead.
+- Tyrael breaks the demonic gate open, and Siegebreaker charges out of it.
+- **You meet Cydaea in the first tower.** She introduces herself, fights you, and leaves you to her Daughters at half health. She also taunts you through your second fight.
+- Azmodan speaks to you before the last fight of Act III. When he has fallen, click his soul to watch Adria and Leah bind it into the Black Soulstone.
+- **One collector instead of two** stands in Bastion's Keep in Adventure Mode (#399).
+
+### Act IV
+
+- Act IV's Hell Rifts play like the live game: slaying the Corrupt Growth reveals the rift, Auriel appears to speak and open the way out once the Oculus falls, Diablo answers in the Gardens, and leaving for Bastion's Keep no longer leaves the quest stuck.
+- Diablo sends Iskatu before the fight in the Vestibule, Auriel and Tyrael talk after Imperius falls, and Izual and Diablo have their lines on the Great Span.
+- Accepting the prompt after Auriel's farewell now takes you from Act IV to Act V.
+
+### Act V
+
+- Lorath waits behind when you enter the Ruins of Corvus, with his parting words, instead of trailing you to the end of Act V and standing beside himself in Westmarch.
+- Myriam waits outside Nobles' Rest while you destroy the Master Soul Crucible, then has her talk ready for you to click.
+- **The Paths of the Drowned puzzle works.** Only one of the four passages leads to the Ruins of Corvus, and walking into a dead end no longer counts as finding them. Each of the three guidestones strikes out a wrong sigil, the last one names the right passage, and Lorath and your hero talk about it on the way.
+- Act V's cutscenes play when they should: the first on leaving Westmarch for the Blood Marsh, the second on entering the Path of War, the third after you have met the spirit from your past in the Pandemonium Fortress. Ending the game after Malthael's death asks your client for the closing cinematic and the credits.
+- The spirit from your past meets you again beside the Soul Grinder, and has more to tell you both times. Female Crusaders now meet theirs: until now they only heard a voice.
+- Myriam talks to you all the way through the cemetery, and no longer thanks you a second time for her rescue when you are back in Westmarch.
+- Malthael leaves Urzael's arena after his words, and Adria's human self no longer stands beside the demon she has become.
+- **Siege runes have guardians.** On the Battlefields of Eternity each rune appears once the demon guarding it is dead, your quest marker leads you to him, and every map now has both guardians.
+- Tyrael fights beside you on the Battering Ram, and you have to destroy the four Siege Hooks as well as Mordrath before it moves on.
+- Westmarch's opening tells its story: Kasadya strikes down the townsfolk in the alley, and the general calls you to the Cathedral and leads you in. Drygha, Lamiel and Imperius have their lines too, and Imperius lands beside the first siege rune.
+- Lorath, Tyrael and the Soulstone sliver say more of their lines on the way through Act V.
+
+### Followers and conversations
+
+- **Your follower speaks up.** The Templar, the Scoundrel and the Enchantress you hired join in your talks with others and comment on the places you enter, in all five acts and in Adventure Mode. Hundreds of their lines never played (#398).
+- **No lines from followers you didn't hire.** A follower who isn't with you no longer answers from out of sight (#398).
+- **Town vendors speak up.** In every act and in Adventure Mode they call out their new goods when you come near and greet you when you click them. Each callout is heard once. Some vendors used to say nothing, and the miners could repeat another miner's line (#399).
+- **Tyrael has more to say in Adventure Mode.** Click him in town for *Bounties*, *The Horadrim Reborn*, *A New Cause*, *Kadala* and *Keeping Watch*. In Act V he also talks about Pandemonium beside the battering ram (#399).
+- **Bounties of Acts II to V can be handed in to Tyrael.** Clicking him did nothing (#399).
+- Your hero, your companions and the people you meet say about 90 more of their lines on the way through Acts I to III, from the guards at the barricade to Covetous Shen in the tunnels. Each is said once a game and never over another line.
+
+### Side events
+
+- **Eleven side events of Acts I to III now play**, in the campaign and in Adventure Mode. Open the Jar of Souls and hold out for 55 seconds behind closed gates, free a stranger from Leoric's iron maiden, release the Guardian Spirits, save Lugo the Miner from the fallen, protect Maldonado while he forges, and lead a succubus's prisoner out of the crater. Leave an event halfway and it starts over when you return.
+- **The Cursed Glacier's chest works**: beat its five waves before time runs out and bonus chests appear.
+- **Twelve side events of Act V can be played.** Doors in the streets of Westmarch lead to *Last Stand*, *A Shameful Death*, *The Rebellious Rabble*, *The Lost Patrol*, *Noble Deaths*, *Magic Misfire* and *True Son of the Wolf*. *Walk in the Park*, *Research Problems*, *The Lost Treasure*, *The Hive* and *The War that Time Forgot* wait on the way, though not every map has all of them.
+
+### Combat
+
+- **Evasive Fire follows your attack speed.** Clicking faster no longer fires extra shots ([#229](https://github.com/Mateleo/blizzless-extended/pull/229)).
+
+### Stability
+
+- **No more inventory crash when entering another area.** Entering the Slaughtered Calf Inn or any other door, portal or waypoint no longer re-initializes your hero's inventory on the way out, which stopped assertion-enabled clients and leaked memory on every area change (#403).
+- Killing monsters for a bounty that hunts a unique can no longer freeze the server.
 
 ---
 

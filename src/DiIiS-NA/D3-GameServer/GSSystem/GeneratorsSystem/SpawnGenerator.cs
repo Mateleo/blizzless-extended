@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using System.Text;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.Helpers.Math;
@@ -38,6 +39,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		public static bool IsRange(int la, int monsterId) => Spawns[la].Range.Contains(monsterId);
 
 		public static bool IsDangerous(int la, int monsterId) => Spawns[la].Dangerous.Contains(monsterId);
+
+		public static List<int> UniquePool(int area, bool adventure)
+		{
+			if (!Spawns.TryGetValue(area, out var layout)) return [];
+			if (adventure) return layout.Dangerous;
+
+			// MainQuest KillMonster targets also present in the random unique tables.
+			return layout.Dangerous.FindAll(id => (ActorSno)id is not
+				(ActorSno._zombiefemale_a_blacksmitha or ActorSno._x1_deathmaiden_pand_a_fortressunique));
+		}
 
 		private static readonly Lazy<Dictionary<int, List<(int Weight, int Champions, int Rares)>>> ElitePopulations = new(LoadElitePopulations);
 
@@ -258,6 +269,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			{245964,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = true, Melee = new List<int>{ 239014, 237333, 239516, 361665 }, Range = new List<int>{ }, Dangerous = new List<int>{ 361755, 361771 }}},
 			{258142,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = true, Melee = new List<int>{ 239014, 237333, 363639, 289387, 254175, 246343, 005276, 239516, 237876 }, Range = new List<int>{ 289388 }, Dangerous = new List<int>{ 290453, 361991, 351179 }}},
 			{283553,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = true, Melee = new List<int>{ 276492, 343183, 347255, 345949, 283269, 351023 }, Range = new List<int>{ }, Dangerous = new List<int>{ 373881, 362303, 362299 }}},
+			{341036,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = true, Melee = new List<int>{ 276492, 343183, 347255, 345949, 283269, 351023 }, Range = new List<int>{ }, Dangerous = new List<int>{ 373881, 362303, 362299 }}},
+			{341039,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = true, Melee = new List<int>{ 276492, 343183, 347255, 345949, 283269, 351023 }, Range = new List<int>{ }, Dangerous = new List<int>{ 373881, 362303, 362299 }}},
+			{341041,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = true, Melee = new List<int>{ 276492, 343183, 347255, 345949, 283269, 351023 }, Range = new List<int>{ }, Dangerous = new List<int>{ 373881, 362303, 362299 }}},
 			{283567,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = true, Melee = new List<int>{ 276492, 343183, 347255, 345949, 283269, 351023 }, Range = new List<int>{ }, Dangerous = new List<int>{ 342355, 362309, 362305, 373842 }}},
 			{338602,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = true, Melee = new List<int>{ 296283, 271579, 271806 }, Range = new List<int>{ }, Dangerous = new List<int>{ 363108, 363060, 373883, 362895, 362891, 341760, 363051, 363073 }}},
 			{271234,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = true, Melee = new List<int>{ 241288, 305579 }, Range = new List<int>{ }, Dangerous = new List<int>{ 363374, 363378, 363228, 363232, 363367 }}},

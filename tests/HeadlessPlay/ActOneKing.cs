@@ -139,8 +139,13 @@ internal static class ActOneKing
         return ExpectStep(s, marks, step);
     }
 
-    public static string FreeTemplar(Session s) =>
-        ActOne.Fight(s, 40, null, false, TimeSpan.FromSeconds(75), true, ActorSno._triunecultist_a_templar);
+    public static string FreeTemplar(Session s)
+    {
+        var warrior = s.Bot0.Player.World.GetActorBySNO(ActorSno._templarnpc_imprisoned) as InteractiveNPC;
+        if (warrior == null) return "The imprisoned warrior is missing";
+        var failure = ActOne.Fight(s, 37, () => warrior.OffersConversation(104408), TimeSpan.FromSeconds(75), ActorSno._triunecultist_a_templar);
+        return failure ?? Interact(s, ActorSno._templarnpc_imprisoned, 40, TimeSpan.FromSeconds(20));
+    }
 
     public static string OpenStash(Session s) => Interact(s, ActorSno._templarintro_stash, 42);
 
@@ -158,7 +163,7 @@ internal static class ActOneKing
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
         var leader = s.Bot0;
         if (!s.WaitUntil(() => leader.Client.Inbox.OfType<PlayConvLineMessage>()
-                .Any(m => m.PlayLineParams.SNOConversation == TemplarDestroysWall), TimeSpan.FromSeconds(10)))
+                .Any(m => m.PlayLineParams.SNOConversation == TemplarDestroysWall), TimeSpan.FromSeconds(25)))
             return $"Conversation {TemplarDestroysWall} did not start during 72061/56";
         if (!AdvanceConversation(s, leader, TemplarDestroysWall, TimeSpan.FromSeconds(15)))
             return $"Conversation {TemplarDestroysWall} did not finish";
@@ -211,7 +216,7 @@ internal static class ActOneKing
         var got56 = s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<QuestUpdateMessage>()
             .Any(m => m.snoQuest == Quest && m.StepID == 56 && !m.Failed), TimeSpan.FromSeconds(5));
         var gotLine = s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>()
-            .Any(m => m.PlayLineParams.SNOConversation == TemplarDestroysWall), TimeSpan.FromSeconds(5));
+            .Any(m => m.PlayLineParams.SNOConversation == TemplarDestroysWall), TimeSpan.FromSeconds(25));
         ok &= Scenarios.Expect(got56, $"killing Jondar opened 72061/56 (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
         ok &= Scenarios.Expect(gotLine, $"conversation {TemplarDestroysWall} started during 72061/56");
         if (!got56 || !gotLine) return false;
@@ -226,7 +231,7 @@ internal static class ActOneKing
             $"72061/56 stays open while {TemplarDestroysWall} plays (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep}, idx44={idx44Early})");
         ok &= Scenarios.Expect(world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door).Any(w => w.Position.Z <= -23f),
             "the exit bone wall stands until conversation 104676 ends");
-        ok &= Scenarios.Expect(player.HaveFollower(ActorSno._templarnpc_imprisoned),
+        ok &= Scenarios.Expect(player.HaveFollower(ActorSno._templarnpc),
             "Kormac stays as quest follower while conversation 104676 plays");
 
         var ended = AdvanceConversation(s, bot, TemplarDestroysWall, TimeSpan.FromSeconds(15));
@@ -245,7 +250,7 @@ internal static class ActOneKing
             $"all four lines of {TemplarDestroysWall} played (got [{string.Join(",", spokenLines)}])");
         ok &= Scenarios.Expect(!world.GetActorsBySNO(ActorSno._trdun_cath_bonewall_a_door).Any(),
             "bone wall was destroyed when conversation 104676 ended");
-        ok &= Scenarios.Expect(!player.HaveFollower(ActorSno._templarnpc_imprisoned),
+        ok &= Scenarios.Expect(!player.HaveFollower(ActorSno._templarnpc) && !player.HaveFollower(ActorSno._templarnpc_imprisoned),
             "Kormac quest follower was removed when 72061/56 ended");
         ok &= Scenarios.Expect(s.Game.OpenedWaypoints.Contains(3),
             $"waypoint 3 unlocked (waypoints: {string.Join(",", s.Game.OpenedWaypoints)})");
@@ -349,7 +354,7 @@ internal static class ActOneKing
         return false;
     }
 
-    static string Interact(Session s, ActorSno sno, int nextStep)
+    static string Interact(Session s, ActorSno sno, int nextStep, TimeSpan? patience = null)
     {
         var leader = s.Bot0;
         var target = leader.Player.World.GetActorsBySNO(sno).FirstOrDefault(a => a.Visible && !a.Hidden);
@@ -361,6 +366,7 @@ internal static class ActOneKing
             return $"{sno} was not revealed to {leader.Name} at {target.Position}";
         var marks = s.Bots.ToDictionary(bot => bot, bot => bot.Client.MarkInbox());
         leader.Use(-1, target);
+        if (patience is { } wait) s.WaitUntil(() => s.Game.CurrentStep == nextStep, wait);
         return ExpectStep(s, marks, nextStep);
     }
 

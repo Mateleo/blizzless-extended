@@ -1178,7 +1178,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Destination = new ResolvedPortalDestination
 					{
 						WorldSNO = (int)World.PortalOverrides[scene.SceneSNO.Id],
-						DestLevelAreaSNO = 283553,
+						DestLevelAreaSNO = GeneratorsSystem.WorldGenerator.CatacombsDeadEnds.GetValueOrDefault(World.PortalOverrides[scene.SceneSNO.Id], 283553),
 						StartingPointActorTag = 172
 					};
 			}

@@ -150,6 +150,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public int? MarkerSetIndex { get; private set; }
 
+		private const int FalseCrypt = 123267, SecondFalseCrypt = 123280;
 		private int _snoTriggeredConversation = -1;
 		private int _snoTriggeredConversationList = -1;
 		private DiIiS_NA.Core.MPQ.FileFormats.QuestRange _questRange2;
@@ -351,6 +352,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public void Teleport(Vector3D position)
 		{
+			var from = Position;
 			Position = position;
 			if (this is Player player)
 			{
@@ -396,9 +398,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						minion.Brain.DeActivate();
 						if (minion.QuestFollower)
 						{
-							foreach (var other in World.Players.Values) minion.Unreveal(other);
-							minion.Position = position;
-							minion.RefreshRevealState();
+							if (from == null || PowerMath.Distance2D(from, position) > 25f ||
+								!Movement.MovementHelpers.IsWalkableLine(World, minion.Position, position))
+							{
+								foreach (var other in World.Players.Values) minion.Unreveal(other);
+								minion.Position = position;
+								minion.RefreshRevealState();
+							}
 						}
 						else
 							minion.Position = position;
@@ -789,13 +795,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			bool wasVisible = Visible;
 			bool hasQuestRange = _questRange != null;
 			bool inRange = hasQuestRange && World != null && World.Game.QuestManager.IsInQuestRange(_questRange);
-			bool advPersistent = hasQuestRange && World != null && World.Game.CurrentAct == 3000 && !(this is Monster) &&
-				World.Game.QuestManager.IsOpenInAdventureMode(_questRange);
+			bool advPersistent = hasQuestRange && World != null && StaysInAdventureMode;
 			Visible = GameServer.GSSystem.StateMachines.QuestVisibilityEvaluator.IsVisible(
 				World != null, Hidden, _scriptVisibility, hasQuestRange, inRange, advPersistent);
 
 			if (Visible != wasVisible || Hidden) RefreshRevealState();
 		}
+
+		private bool StaysInAdventureMode => World.Game.CurrentAct == 3000 && this is not Monster && World.Game.QuestManager.IsOpenInAdventureMode(_questRange);
 
 		public void RefreshRevealState()
 		{
@@ -882,7 +889,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				if (SNO.IsUberWorldActor() && !World.SNO.IsUberWorld()) return false;
 				if (SNO.IsAdventureModeActor() && World.Game.CurrentAct != 3000) return false;
-				if (SNO == ActorSno._x1_adria_boss_scriptedsequenceonly) return false;
 
 				if (player.RevealedObjects.ContainsKey(GlobalID)) return false;
 
@@ -1012,7 +1018,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		}
 
 		protected virtual bool CarriesBow => SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leahrefugeecamp
-			or ActorSno._leahsewer or ActorSno._leah_in_caldeum_uprising or ActorSno._leah_event47;
+			or ActorSno._leahsewer or ActorSno._leah_in_wortham or ActorSno._leah_in_caldeum_uprising or ActorSno._leah_event47;
 
 		private void SendBow(Player player, uint objId)
 		{
@@ -1045,11 +1051,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					gbidbank[i] = affix.AffixGbid;
 					i++;
                 }
-				if (this is Player)
-					player.InGameClient.SendMessage(new ANNDataMessage(Opcodes.InventoryCreateMessage)
-					{
-						ActorID = DynamicID(player),
-					});
+				// ACDEnterKnown already creates a player ACD's inventory (FUN_14073a1d0 -> FUN_140769930) and
+				// ACDDestroyActorMessage frees it (FUN_140736b30); InventoryCreateMessage here double-initialises it (#403).
 				if (this is Minion)
 				{
 					uint DynID = 0;
@@ -1198,7 +1201,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (player?.World == null || World == null || Position == null || player.Position == null || Hidden) return;
 			if (Tags != null && Tags.ContainsKey(MarkerKeys.StoryModeOnly) && Tags[MarkerKeys.StoryModeOnly] == 1 &&
 			    World.Game.CurrentAct == 3000 && !World.IsPvP) return;
-			if (_questRange != null && !World.Game.QuestManager.IsInQuestRange(_questRange)) return;
+			if (_questRange != null && !World.Game.QuestManager.IsInQuestRange(_questRange) && (_isTriggerGizmo || !StaysInAdventureMode)) return;
 			if (_questRange2 != null && !World.Game.QuestManager.IsInQuestRange(_questRange2)) return;
 			if (!_isTriggerGizmo && !IsRevealedToPlayer(player)) return;
 
@@ -1227,7 +1230,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				}
 			}
 
-			var convSno = _snoTriggeredConversation > 0 ? _snoTriggeredConversation : PickBanter(player);
+			var convSno = _snoTriggeredConversation > 0 && (_isTriggerGizmo || !IsOnceOnly(_snoTriggeredConversation) || player.Conversations.Plays(_snoTriggeredConversation) == 0)
+				? _snoTriggeredConversation : PickBanter(player);
+			// The way out of the second crypt without the crown: the data names the line of the first one in both.
+			if (convSno == FalseCrypt && player.Conversations.Plays(FalseCrypt) > 0) convSno = SecondFalseCrypt;
 			if (convSno <= 0 || !player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
 
 			if (_isOneShotTrigger)
@@ -1248,8 +1254,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				actor.IsRevealedToPlayer(player)).Select(actor => (int)actor.SNO).ToHashSet();
 			return Interactions.Banter.Pick(list.ConversationListEntries
 				.Where(entry => Interactions.ConversationEligibility.IsEligible(_snoTriggeredConversationList, entry, state)).Select(entry => entry.SNOConversation),
-				present, player.Conversations.Plays);
+				present, player.Conversations.Plays, _isTriggerGizmo ? -1 : (int)SNO);
 		}
+
+		private static bool IsOnceOnly(int snoConversation) => Interactions.ConversationMetadata.Get(snoConversation) is { } talk && Interactions.Banter.IsOnceOnly(talk);
 
 		protected virtual float UntaggedTriggerRadius => _isTriggerGizmo ? (Scale > 0f ? Scale : 10f) : 15f;
 
@@ -1371,10 +1379,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				var actorTags = ActorData.TagMap;
 				_isTriggerGizmo = actorTags.ContainsKey(ActorKeys.GizmoGroup) && actorTags[ActorKeys.GizmoGroup] == GizmoGroup.Trigger;
 				_isOneShotTrigger = new[] { actorTags, Tags }.Any(tags => tags.ContainsKey(ActorKeys.TriggerOneShot) && tags[ActorKeys.TriggerOneShot] == 1);
-				if (!_isOneShotTrigger && _snoTriggeredConversation > 0 &&
-				    MPQStorage.Data.Assets[SNOGroup.Conversation].TryGetValue(_snoTriggeredConversation, out var convAsset) &&
-				    convAsset.Data is DiIiS_NA.Core.MPQ.FileFormats.Conversation conv &&
-				    (conv.Flags & 0x4000) != 0)
+				if (_snoTriggeredConversation > 0 && _snoTriggeredConversationList <= 0 && IsOnceOnly(_snoTriggeredConversation))
 					_isOneShotTrigger = true;
 				int cooldownSec = actorTags.ContainsKey(ActorKeys.TriggerCooldown) && actorTags[ActorKeys.TriggerCooldown] > 0
 					? actorTags[ActorKeys.TriggerCooldown] : 15;

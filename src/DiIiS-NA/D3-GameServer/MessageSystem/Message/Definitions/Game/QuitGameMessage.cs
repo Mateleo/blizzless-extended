@@ -16,6 +16,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game
         public int Reason = LeftGame;
 
         public const int LeftGame = 0, RemovedFromGame = 1;
+        // Plays the final cinematic of the client's act, then the congratulations and the credits (0x1405b1b90, 0x14036b8b0).
+        public const int CampaignEnded = 10;
 
         public QuitGameMessage() : base(Opcodes.QuitGameMessage) { }
 

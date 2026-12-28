@@ -11,7 +11,7 @@ issue. When you fix one, update it.
 | Source | Has | Doesn't have |
 |---|---|---|
 | Client data (CASC) | Conversations (type, speakers, tree, lines, `MenuLabel`), quests and steps, `QuestRange`s, scene markers with their tags (`ConversationList` 526080, `QuestRange` 524544, `TriggeredConversation` 528128/528129, `TriggerDistance` 528384) | Anything retail's server decides in its own code |
-| `src/DiIiS-NA/DataBase/mpqdata.db` | `ConversationList` contents | Real per-marker lists. CASC has no ConversationList assets; 135 of the 136 non-empty lists here are synthesized from "every conversation whose primary NPC is this actor" (`AutofilledConvList`). |
+| `src/DiIiS-NA/DataBase/mpqdata.db` | `ConversationList` contents | Real per-marker lists. CASC has no ConversationList assets; 135 of the 136 non-empty lists here are synthesized from "every conversation whose primary NPC is this actor" (`AutofilledConvList`). A placed actor whose talks name a stand-in, a callout list (`528129`) and most Reaper of Souls lists therefore come out missing or empty; the server only loads lists its `TOC` table names. |
 | Conversation type | A `QuestStandard` talk the hero hasn't heard plays on the click (unless the NPC also has a shop or service). `TalkMenuGossip` and `QuestEvent` rows open the menu. | |
 | Tester clips and screenshots | What retail actually does, when, and for whom | Ids. Map the quoted lines to conversation ids with the data. |
 
@@ -28,7 +28,7 @@ fixing one issue in it does not. Each row has a `parity-mechanism` issue; M4–M
 
 | # | Gap | Evidence | Issues it explains |
 |---|---|---|---|
-| M1 (#237) | **Triggered conversations are never played.** 189 scene markers carry `TriggeredConversation` (528128/528129), often with `TriggerDistance`: trigger volumes (`SphereTrigger`, `BoxTrigger`, `ProximityTrigger`, `CampfireTrigger`) and NPCs (`TristramGuard_Bow02_West` → 79978). Examples: `PlayerCathedralEntered` (77312), follower level-area callouts (`Fol_*`), `Leah_CainsRoom`. | **Fixed in M1:** `Actor.cs` reads `528128`, `528129` (20 values, none in `SNOGroup.Conversation`), `528384` (`TriggerDistance`), box dims (`524292`/`524293`/`524294`), `QuestRange` (`524544`/`544768`), `StoryModeOnly` (`526341`), and actor tags `65840` (one-shot), `65868` (shape), `65822` (cooldown). `ConversationManager` resolves active followers, handles `ConvNodeType == 6` branches, and skips stand-in spawns for triggered floats. Verified by `HeadlessPlay triggeredcallouts`. | Likely part of #234; every missing "on entering X" line from the hero, followers or NPCs. |
+| M1 (#237) | **Triggered conversations are never played.** 189 scene markers carry `TriggeredConversation` (528128/528129), often with `TriggerDistance`: trigger volumes (`SphereTrigger`, `BoxTrigger`, `ProximityTrigger`, `CampfireTrigger`) and NPCs (`TristramGuard_Bow02_West` → 79978). Examples: `PlayerCathedralEntered` (77312), follower level-area callouts (`Fol_*`), `Leah_CainsRoom`. | **Fixed in M1:** `Actor.cs` reads `528128`, `528129` (20 values, none in `SNOGroup.Conversation`), `528384` (`TriggerDistance`), box dims (`524292`/`524293`/`524294`), `QuestRange` (`524544`/`544768`), `StoryModeOnly` (`526341`), and actor tags `65840` (one-shot), `65868` (shape), `65822` (cooldown). `ConversationManager` skips stand-in spawns (followers: M15) for triggered floats. Verified by `HeadlessPlay triggeredcallouts`. | Likely part of #234; every missing "on entering X" line from the hero, followers or NPCs. |
 | M2 (#238) | **Hero callouts are mostly missing.** The data has 61 `PlayerCallout` conversations; server code starts 3 of them. Some are not referenced by any data file and are fired by retail's server code, e.g. `Player_EnteredGame_Float` (100913). | **Audited below (all 61 classified).** 5 data-triggered (`528128`) now play through M1; 5 code-triggered wired (`100913`, `132451`, `130225`, `134565`, `205783`); remaining 51 have no aligned CASC ref outside `.cnv`/`.scn` and need retail footage or event hooks before wiring. | #235 |
 | M3 (#239) | **Conversation eligibility is approximate.** Lists are synthesized per actor type, not per marker; a list whose lines name a stand-in speaker (4800 `OmniNPC_Male`, #343) comes out empty, and the NPC can't be clicked: its lines are the ones that share the list's name; the quest-step gate can't use `I3` as an exact step (retail plays 136980, 108743, 136945, 108687 at step 42 while their rows say 46). `AmbientFloat` lines of later steps leaked in, and menu rows of other copies of the same actor showed up. **Rule (implemented in `ConversationEligibility`):** (1) per-marker list scoping (never merged per actor type; untagged roles declare their own list explicitly); (2) quest/step gating via `SpecialEventFlag`, `SNOQuestRange`, active `HadConversation` trigger, and retail-pinned `ConversationGate` overrides (never exact `I3` matching); (3) strict type partitioning (`AmbientFloat` = proximity bark only, never a menu row even with a stray `MenuLabel`; `AmbientGossip` = click float only; menu types require a non-empty `MenuLabel` to render as menu rows); (4) a previous quest's barks carry over until the list has a newer one; (5) at most one `AmbientFloat` bark per visit so walking away after a bark never fires a second line. | `ConversationEligibility.cs`, `InteractiveNPC.UpdateConversationList` / `OnPlayerApproaching`; `mpqdata.db` CL `18151` | #234 (fixed) |
 | M4 | **Hand-written quest steps contradict the data's `QuestRange`s.** Actor visibility is set in `ActI.cs`/`ActII.cs`… step callbacks instead of following each marker's `QuestRange`. | **New Tristram fixed (#215):** the mayor and both his carts follow 91615 `Tristram_WagonBlock` and 116077 `Tristram_WagonUnBlock`; ranges that start at the end of a quest (`#-3`, 43 of them, e.g. 116077) used to never start. Other step callbacks still hide actors by hand. | #215, part of #233 |
@@ -42,15 +42,175 @@ fixing one issue in it does not. Each row has a `parity-mechanism` issue; M4–M
 | M12 | **Scripted animations without an end, scripted idles the client cannot read.** `PlayAnimationMessage` with duration -2 means "until another animation" (client 0x140777ec0), so a one-shot animation stopped on its last frame. `SetIdleAnimationMessage` takes a tag of the actor's anim set (client 0x140776990), and the server sent an animation SNO. | **Rule (implemented in `Actor.PlayAnimation` and `Actor.SetIdleAnimation`):** a one-shot animation of a living actor is sent with its length from the data; one that must hold its last frame says `UntilReplaced`. An idle is sent as its tag. Deaths and gizmos keep the last frame. Checked by `HeadlessPlay animations`. | #368 |
 | M13 | **Characters who leave vanish at once.** The client fades out a removed actor only if `Deleted_On_Server` (662) is 1, over `Scripted_Fade_Time` (663) ticks, an int (client 0x1403ab440, 0x1403bbde0). The server sent a float and never set the first. | **Rule (implemented in `Actor.FadeAway` and `QuestProgress.FollowerLeaves`):** a character who walks out of the story in view of the party fades; one replaced by another copy at the same spot, or hidden by its quest range, does not. Checked by `HeadlessPlay act1cain`. | #368, streamable `72phos` t=16.3, 30.9 s |
 | M14 | **Event actors outside their event.** Live loads a labelled marker set, `<scene> (Label)`, only when a rule of the world picks it (`LabelRuleSet`: a chance, one of several, "nothing"). The client's data keeps 57 old Act I rules, so the server loaded every set in every world. **Rule:** `Scene.LabelWorlds` binds the labels of events with worlds of their own: `(Date...)` to `p2_datedungeon_*`, `(Scoundrel...)` to its three worlds, `(Tower of Power)`, `(TemplarIntro)` and `(NoCrown)` to the worlds their surviving rules name, `(PvP Starts)` to the arenas, `(LootRun)` to rifts and the Blood Marsh, whose exits to the Catacombs it holds. `(ShenAdventure)`, `(MysticEntrance)`, `(TimedDungeon)` and `(Disabled)` have no world, quest or bounty in the data and load nowhere. `Scene.Fallbacks`: `(NoCellar)` and its kin (the closed door on the spot of the `(Cellar)` set's open one) and `(NoEvent)` load only where their counterpart doesn't; a surviving rule says "If Cellar N not rolled close the cellar". **Left loading everywhere:** cursed chests (in retail's campaign tracker), `(EliteStrike)` (a bounty needs it), `(Cube Encounter)` (only on its own scene) and other open-world events, whose chances are unknown. **Still open:** alternatives of one spot that all load, such as `(No Event)` with `(Iron Maiden Event)`, `(NoArmorer)`, `(NoOrbTrap)`, `(NoTinker)`, `(NoSiege)` (it holds Siegebreaker's portal), `(No Uber Boss Event)` and the Gardens' `(No Event Room)`. The `eventmarkers` scenario checks every act and mode. | Cultists of the Date Dungeon in the Defiled Crypts, Dirgest and his cultists in the Dahlgur Oasis, extra Whimsyshire bears, an exit and townsfolk of "His Brother's Keeper" in Westmarch, closed doors on open cellars; 0 after | #391 (fixed) |
+| M15 | **Actors that wait for a script stand there from the start.** Markers with tag `526337` = 1 (3,485 of them, in every act and in Adventure Mode) are hidden on live until a script shows them, and nothing read the tag. That gave two Adrias in her prison, allies in the boss rooms and demons in Bastion's Keep, and "Talk to Adria in the Hidden Camp" ended in the Soulstone Chamber. | **Rule (implemented in `StartsHiddenActors` and `QuestProgress.RevealStartsHidden`):** only listed world and actor pairs obey the tag, because hiding all would lose actors no script of ours reveals: Maghda (74128/26), event chests, spawners and boss-room portals. To add one, reveal it in its step or show that the story does without it. The refugees of the Flooded Causeway need no entry: their range 214941 hides them until 121792/34. Checked by `HeadlessPlay hiddenmarkers`. | Pbs-B7Jci9g |
+| M16 | **A talk objective was scripted as a proximity bark, or an empty opening step skipped the dialogue.** | The active step offers its first conversation on the NPC or escort. Only the current conversation in a sequence can advance it. Karyna waits beside the hero with a quest icon and map marker, while Imperius speaks on approach. The unassigned step holds through the opening, including on resume, where the data waits for that talk; Leah in the sewers (78264) speaks at step 9 instead. Checked by `questresume`, `questopenings` and `hiddenmarkers`. | Campaign walkthrough, Acts I–III and V |
+| M17 | **The hired follower stays silent.** Two causes. A type 6 node of a conversation asks "is this speaker there?" and keeps its lines in `TrueNodes`/`FalseNodes`; the server looked in `ChildNodes`, which none of the 494 such nodes uses. And 167 `FollowerCallout`s name their follower as the primary or an alternate NPC (`Hireling_Templar` 52693, `Templar` 4538 ...) instead of `TemplarFollower`; the server refused them (6 more callouts are for Leah, Lorath and Kulle). | **Rule (implemented in `ConversationTree.Resolve` and `Conversation.FindSpeaker`):** type 6 is decided when the talk starts, by who is there: the hired follower, or an NPC the hero sees. Each follower has two actor ids, the one at the camp fire and the one who walks with a hero; once hired, both mean the hired one. Nobody stands in for a follower who isn't hired, and the followers' own talks stay silent without them. Checked by `HeadlessPlay followerlines` on every talk of the data. **Still open:** about 40 callouts have a marker (`528128`); no quest, marker, scene or level area names the others, so retail's server starts them from code, and we have no footage of when. A few follower lines sit behind a type 1 condition the data does not explain (`310955` Haedrig, `287440` Westmarch's guards) and never play. | #398 |
 
 The playthrough detectors ([HeadlessPlay README](../tests/HeadlessPlay/README.md#playthrough-detectors)) report
 symptoms of these gaps in any run, headless or real client: `needed-npc` and `npc-not-interactable` (M3, M4, M6),
 `step-without-condition` (M4, M5). They do not replace a pinned beat.
 
+## Campaign kill objectives
+
+Campaign kill listeners in Acts I–V match the monster’s world. The same actor can serve different fights, including the inn and cellar zombies and the two Sin Hearts. Siegebreaker counts in the scripted arena (`a3_battlefields_03`). His copy at the end of the battlefield (`a3_battlefields_02`) stays hidden (M15).
+
+The 2.8.0 main quest `KillMonster` objectives overlap the random unique tables in two actors. Campaign generation excludes Mira (85900, area 19954) and the Soul Grinder guardian (360241, areas 360494, 360797 and 331389). Adventure Mode keeps the full tables.
+
+| Quest/step | Expected behavior | Proof |
+|---|---|---|
+| 72221/43 → 51 | The cellar fight ends with Mira's cry and Haedrig's answer (131345, 193264), not with the 14th kill. | `act1mechanics` |
+| 72221/51 → 45 | Only Mira in the blacksmith’s cellar counts. Haedrig stops following even if the hero has returned to town. | Retail walkthrough 0:28:45, `killscope`, solo Act I |
+| 57335/54 | Only the three mummies in `a2dun_aqd_oasis_level00` count. | Step spawn script, `killscope`, solo Act II |
+
 ## Pinned beats
 
 The expected retail behavior, one row per beat. HeadlessPlay checks for parity issues should assert these rows,
 not the implementation. Clip times are seconds into the tester's retail clip.
+
+### Campaign conversations (M16)
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| Karyna | 72546/47 | Southern Highlands | Waits for a click with a quest icon and map marker | 191511 | Walkthrough 2:13:38 | `questresume` |
+| The Stranger | 72801/11 → 136656/-1 | Chamber of Suffering exit | Click, scream, revelation, warning | 119680 → 97231 → 120220 → 120253 | Walkthrough 3:01:52–3:02:30 | `questdialogue` |
+| Awakening | 78266/26 | Hidden Camp | Adria calls for the spell, then Kulle argues with Tyrael | 82727 → 185928 | Walkthrough 4:43:26 | `questdialogue` |
+| Unexpected Allies | 78264/9 | Sewers of Caldeum | The objective is already up when Leah tells of her mother | 57608 | Walkthrough 4:11:22 | `escortstory` |
+| The sliver | 285098/-1 | Westmarch | The sliver changes and Myriam names Urzael before the new objective | 285100 → 344228, which links to 285106 | Walkthrough 9:41:29 and CASC | `questopenings` |
+| Imperius | 273790/41 | Pandemonium | Speaks on approach with no quest icon or map marker | 361245 | Walkthrough 10:36:21 | `questdialogue` |
+
+### Act IV · Prime Evil
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| Diablo changes phases | 114901/1 → 6 → 12 | 109561 → 153670 → 196292 | Diablo finishes banishment before the party moves. Killing the Shadow returns the party to the Arch for the interruption before the final taunt. | Diablo 114917, Shadow 133562, 132632 → 220040 → 132638 → 132640 | Pbs-B7Jci9g 08:42:31, 08:44:55 and CASC | HeadlessPlay `diablophases` |
+| Iskatu's order | 112498/15 | 109143 | Diablo sends Iskatu, then the fight begins. | 217187 by 215103 | Pbs-B7Jci9g 07:47:31 | HeadlessPlay `act4rifts` |
+| Hell Rift revealed | 113910/42, 52 | Gardens of Hope, each step in its own | The Corrupt Growth dies and the rift opens in its place, which ends the search. | Growth 210268, area 109526, 217226 / 217228 | CASC and Pbs-B7Jci9g | HeadlessPlay `act4rifts` |
+| Hell Rift closed | 113910/44 → 62 → 50, 48 → 60 → 56 | Both rifts | Auriel appears when the Oculus dies and speaks; her portal opens after her. Diablo answers in the Gardens. Bastion's Keep (197101) is a way out too. | Oculus 208561, Auriel 114074, 219660 / 219663, then 217230 / 217232, portal 204901 | Pbs-B7Jci9g 08:01:25–08:02:05, 08:14:20–08:14:40 | HeadlessPlay `act4rifts` |
+| After Imperius | 114795/16 | Crystal Colonnade | Auriel, then Tyrael. Auriel and Itherael stay until 114901/3. | 196583, quest range 220922 | Pbs-B7Jci9g and CASC | HeadlessPlay `act4rifts` |
+| Izual | 114901/26 → 7 | Great Span | Izual greets Tyrael as the hero nears; Diablo speaks at his death. | 149890, 217239 | Pbs-B7Jci9g and CASC | HeadlessPlay `act4rifts` |
+| On to Act V | 114901/5 | Crystal Arch | The client asks to travel on when Auriel's farewell ends. | 199726 → act 400 | 2.8.0 client, table 0x663 | HeadlessPlay `act4rifts` |
+
+### Act II · Steps that wait
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| Two rituals | 80322/91 | `caout_interior_d` (Hidden Conclave, objective 0), `caout_interior_f` (Secret Altar, objective 1) | Each ends when the last cultist around the victim dies, with "The ritual is disrupted!" | Marker groups 464983918, -1039654281; 155765 | Pbs-B7Jci9g 03:24:30 and CASC | HeadlessPlay `act2mechanics` |
+| Adria's portal | 78264/21 | `a2dun_swr_adria_level01` | She leaves through it; it stays open and leads to the Hidden Camp | 203431 (its own tags name the destination) | Pbs-B7Jci9g 04:15:50 and CASC | HeadlessPlay `act2mechanics` |
+| Hakan in the sewers | 78266/34 → 31 | `a2_swr_fcauseway_01` | Speaks as the hero comes near; the step ends with his talk. Belial's Plan is a topic | 180063, 187093 | Pbs-B7Jci9g and CASC | HeadlessPlay `act2mechanics` |
+| Waterfall levers | 57335/40 | `a2dun_aqd_special_01` | Both levers, in any order | 76931, 83295 | Pbs-B7Jci9g 04:49:30 | HeadlessPlay `act2mechanics` |
+| Gavin and Shen | 57335/60 → 44 | `a2dun_aqd_oasis_level01` | Gavin dies, the hero takes the crucible, Shen explains his craft | 93546 | Pbs-B7Jci9g 05:01:10, 05:01:28 | HeadlessPlay `act2mechanics` |
+| Hakan in the Archives | 57337/35 | `a2dun_zolt_lobby` | The arrival scene, from the lobby's own trigger, then Belial's Identity as a topic. Leah is missing from ours | 61866, 187015 | Pbs-B7Jci9g 05:26:35, 05:27:04 | HeadlessPlay `act2mechanics` |
+| Belial's last scene in a party | 57339/29 | `a2_belial_room_01` | Every hero gets the camera back, one Belial rises | 62229 | `BelialStageOne`, audit | HeadlessPlay `act2mechanics`, 2 heroes |
+| The Enchantress's ambush | 80322/61 → 52 | `caout_town`, by the illusory wall | She walks with the hero, then the cultists come out, and all of them must die | 198467, 169360, 86460; markers of group -1206770000 (7) | Pbs-B7Jci9g 03:11:12–03:13:13 and CASC | HeadlessPlay `act2story` |
+| The Enchantress's true story | 80322/117 | `caout_town` | Her last talk, on a click | 198579, 145343 | Pbs-B7Jci9g 03:31:19 | HeadlessPlay `act2story` |
+| Maghda's greeting | 74128/26 → 9 | `caout_cellar_alcarnus_main` | She speaks before the fight and at her death. Campaign only | 201387, 81414 | Pbs-B7Jci9g 04:04:08, 04:04:55 | HeadlessPlay `act2story` |
+| Kulle's ghost | 57335/34 → 57337/3 | Dahlgur Oasis to the Archives | Follows the hero and comments, until Leah gives him his body | 187265; 204714, 148643, 155292, 187263, 148714, 187278, 147062, 177683, 148796, 62519, 149240, 187549, 149178 | Audit 2.6 and CASC | HeadlessPlay `act2story` |
+| Kulle's return and betrayal | 57337/3 → 26, 27 | `a2dun_zolt_lobby`, `a2dun_zolt_bossfight_level04` | He rises and speaks; in his sanctum he speaks three times before he fights | 62511; 179614 → 201414 → 202697 | Pbs-B7Jci9g 05:41:41–05:42:30 | HeadlessPlay `act2story` |
+| The Black Soulstone | 57337/31 → 33 | `a2dun_zolt_bossfight_level04` | Leah, Adria and Tyrael come for the scene and leave. 33 still waits for Adria in the Hidden Camp | 167635 | Pbs-B7Jci9g 05:43:14 | HeadlessPlay `act2story`, `hiddenmarkers` |
+| The evacuation | 121792/21 | `caout_town` | A timed event: carts to open, people to lead to the sewers, fire bombs and snakemen | Event 115494; 163800 (9 carts), 157519, 211835; 178852, 214226, 147089, 214053, 155908 | Pbs-B7Jci9g 05:50:16–05:50:58 and CASC | HeadlessPlay `act2story`. Three people per cart is our reading of the footage; the green sky is not played |
+| The siege of Caldeum | 57339/12 → 29 | `a2dun_cald_uprising` | The barrier falls with Kamyr. The palace gate opens after Adria's words; she and Leah stay there | 180254, 51298, 154322; 141550, 210605 | Pbs-B7Jci9g 05:51:28–05:53:05 | HeadlessPlay `act2story` |
+| Belial's soul | 57339/13 → 27 | `a2_belial_room_01` | Adria and Tyrael come for the scene once it is taken | 80312 | Pbs-B7Jci9g 05:54:40 | HeadlessPlay `act2story`, `belialsoul` |
+
+### Boss powers
+
+Damage, radius, speed and cooldown come from the client's power data (CASC, `Power` ScriptFormulas), and strike times from
+the bosses' animations. The data has no cooldown for some powers, no charge speed for Siegebreaker, and no health at which Malthael
+changes form (we use thirds) or Azmodan starts his lava pools (we use 35%): those are our estimates. So are the 50 seconds between two
+summonings of Shadow Clones (retail clip), and that Diablo's first bone prison goes for his target itself.
+
+| Boss | Where | Powers | Not done | Status |
+|---|---|---|---|---|
+| Siegebreaker 96192 | `a3_battlefields_03`, Adventure Mode | Stomp 30492, triple swipe 30490, grab 30487, charge 182586 | Bite | HeadlessPlay `bosspowers` |
+| Cydaea 95250, rift 358429 | Act III, rifts | Pain bolts 136790 (rift 369693), web 136722, spiderlings 136958/137143 | Climbing her web 212136/212237 | HeadlessPlay `bosspowers` |
+| Azmodan 89690 | `a3dun_azmodan_arena`, Adventure Mode | Globe 122699, corpses 122700, laser 129243, lava pools 123466 when low, melee 133744 | Demon portals | HeadlessPlay `bosspowers` |
+| Urzael 291368 | Act V | Cannon 340870, leap 346045, ceiling 346168, flame sweep 292061; below half health burning cannon 347799 and ceiling 347842 | Stomp 361300 | HeadlessPlay `bosspowers` |
+| Adria 279394 | Act V | Spit 359746, wing sweeps 354328/354340, teleport 293151, blood pools 355825 | Jump back 284247 | HeadlessPlay `bosspowers` |
+| Malthael 297730 | `x1_malthael_boss_arena` | Sickle 327847, drain 327766; death fog 325184 and sword shield 325648; then skulls 323604, hoarfrost 324846, poison 330366; then fire nova and lightning 334760 | Appendages 330063, rift 330084, orbs 347681, lightning 348226/358059 | HeadlessPlay `bosspowers` |
+| Diablo 114917 | Crystal Arch 109561 and 196292, Adventure Mode | Bone prisons 136226: 6 or 7, 0.65 s apart (7 or 8, 0.8 s apart in the last phase), each with 1.05 s to step out of its 5 yd, 12 s standing, 3.5 s root; ring of fire 136223 | Lightning breath, charge, stomp, teleport | HeadlessPlay `diablomechanics` |
+| Shadow of Diablo 133562 | Realm of Terror 153670 | One Shadow Clone per hero 136281, of the hero's class and gender (Necromancer 462773/462774); bone prisons and ring of fire as above. Clones go when the Shadow dies, their hero leaves or the party wipes | Vanish 136237 and its grab and charge; the clones' class attacks, which the data leaves to retail's own AI: ours fight hand to hand | Pbs-B7Jci9g 08:43:03, 08:44:09, 08:44:17; HeadlessPlay `diablomechanics` |
+
+### Actors that start hidden (M15)
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| Nobody waits in the Drowned Temple | 72738/38 → 103 | `trdun_cave_nephalem_03` | Alaric comes once Ezek and his brothers are dead, Maghda once the hero is near the shard | 108882, 129345 | Pbs-B7Jci9g 01:54:45, 01:55:50 | HeadlessPlay `act1mechanics` |
+| One Adria in her prison | 78264/2 | `a2dun_swr_adria_level01` | One Adria, chained, then freed | 3095; hidden: marker `AdriaDummy` | CASC, scene 58491 | HeadlessPlay `hiddenmarkers` |
+| Kulle fights alone | 57337/27 → 33 | `a2dun_zolt_bossfight_level04` | Only Kulle and the hero. Adria, Leah and Tyrael come only for the scene after his death (167635) | Hidden: 3095, 151989, 6353 | Pbs-B7Jci9g 05:42:24, 05:43:24 | HeadlessPlay `hiddenmarkers` |
+| Talk to Adria in the Hidden Camp | 57337/33 | `caout_refugeecamp` | The hero goes back to camp for the talk | 80513 | Pbs-B7Jci9g 05:44:10, 05:46:12 | HeadlessPlay `hiddenmarkers` |
+| The cultists' footprints | 80322/91 | `caout_town` | None until the Enchantress says "There is another illusion here", then a trail to each lair. We show every trail at once; live reveals them stretch by stretch (`TempScryingDetector`, 178375) | 170540–170542, 170545; 169938 | Pbs-B7Jci9g 03:14:28, 03:28:34 | HeadlessPlay `act2mechanics` |
+| No allies in Belial's room | 57339/29 | `a2_belial_room_01` | Only Belial, his guards and the hero | Hidden: 4580, 151989, 6353, 205450 | Pbs-B7Jci9g 05:53:16, 05:54:16 | HeadlessPlay `hiddenmarkers` |
+| Demons reach Bastion's Keep | 93697/20 | `a3dun_hub_keep` | Town is clear before. Three demons attack by the stairs after Krist's shout (202801, not played yet) | 77796 | Pbs-B7Jci9g 06:26:24 | HeadlessPlay `hiddenmarkers`. Ours leave when the hero reaches the depths (18) |
+| No Myriam in town before her rescue | up to 284683/42 | `x1_westmarch_hub` | None. One Lorath and one Tyrael | Hidden: 175310, 284530, 289293 | Pbs-B7Jci9g 09:01–09:39 | HeadlessPlay `hiddenmarkers` |
+| Tyrael comes after Malthael's death | 273408/21 | `x1_malthael_boss_arena` | Absent during the fight (8) | 6353, 351334 | Pbs-B7Jci9g 11:22:59, 11:24:53 | HeadlessPlay `hiddenmarkers` |
+| Side events of Westmarch | 321939, 322261, 356212 | Houses of Westmarch | Captain Stokely's ghosts come when their event calls them. The hoist trap and the red portal, which live never showed in use, stay hidden | 321931, tag `526337` | CASC; Pbs-B7Jci9g | HeadlessPlay `act5events` |
+
+### Act III quest mechanics
+
+A counter update names its objective's row (`taskIndex` of `ListenKill` and `ListenInteract`). In a step with several objectives, each listener after the first has to pass its own. Audit of all five acts: 101756/1 and 101758/25, and in Act II 57335/24, 57335/40 and 93396/30. Acts I, IV and V have none that count in the wrong row.
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| Azmodan's visions | 93595/8, 93595/26, 93697/-1, 93697/18, 203595/-1, 101750/-1, 101758/10, 101758/14 | Bastion's Keep, the Skycrown, the Breach, Rakkis Crossing, both craters | His burning head appears, taunts the hero and fades. His words in the Breach end 93697/18. After the siege machines fall only his voice is heard | Head 197138, tag `526337`. Lines 202714, 202570, 202785, 149010, 215318, 203707, 204070, 204074; voice 134723 | Pbs-B7Jci9g 06:33:50, CASC markers | HeadlessPlay `act3mechanics`. The Breach has no marker for the head: ours appears beside the hero. 134722 is his whole body and stays hidden |
+| Back to Bastion's Keep | 93684/20, 93697/16, 101758/5 | `a3dun_hub_keep` | Entering town ends the step | Level area 92945 | Quest data | HeadlessPlay `act3mechanics` |
+| Lavail's talk | 101758/39 | `a3dun_hub_keep` | A click on Lavail in town. The Lavail in Stonefort does not have it | 162406, 160644 | Pbs-B7Jci9g | HeadlessPlay `act3mechanics` |
+| One Siegebreaker | 101750/10 | `a3_battlefields_03` | One, behind the demonic seal | 96192, `QuestRange` 228271, tag `526337` | Pbs-B7Jci9g 07:08:30 | HeadlessPlay `act3mechanics` |
+| The lift ambush | 93684/18 | `a3dun_rmpt_level02`, scene 71078 | Event "Waiting for Reinforcements": Haile and his guards hold the lift, then Dragus comes up with it. Raises no catapult | 106221, talk 106161, lines 106180, 106184, 106186, 106193, 106195, 106238, Dragus 106223 | Pbs-B7Jci9g 06:12:40. The data's tile list for the level leaves the scene out | HeadlessPlay `act3story`. Wave sizes are ours |
+| The three catapults | 93684/18 | `a3dun_rmpt_level02`, scenes 72876, 71341 and 111118 | A click on the host starts his event, and winning it raises the catapult: Raising Recruits (break the barricade, hold), Protect and Serve (siege beasts on the wall), Manual Override (turn the winch) | 154195: 154150, 174234, 191877. 154436: 108631, 196396, 191890. 168859: 149812, 150608, 150606, 150850, 191896 | Pbs-B7Jci9g 06:17:15, 06:20:30, 06:22:40 | HeadlessPlay `act3story`. Wave sizes and the five turns of the winch are ours |
+| Tyrael comes along | 101750/1 → 17 | `a3_battlefields_02`, `a3_battlefields_03` | He follows until Siegebreaker is dead, and none stays at Rakkis Crossing meanwhile | 170038, `QuestRange` 209137 | Pbs-B7Jci9g 06:59:45–07:08:44 | HeadlessPlay `act3story` |
+| The demonic gate | 101750/10 | `a3_battlefields_03` | Tyrael speaks and breaks it, then Siegebreaker comes through | 157904, gate 155128 | Pbs-B7Jci9g 07:08:05–07:08:22 | HeadlessPlay `act3story` |
+| Cydaea's first fight | 101758/41 | `a3dun_crater_st_level04` | She introduces herself, fights to half health and leaves her Daughters, who greet the hero | 95250, 195471, 204172, 152541 | Pbs-B7Jci9g 07:19:50 | HeadlessPlay `act3story` |
+| Cydaea's second fight | 101758/23 → 27 | `a3dun_crater_st_level04b` | She taunts as she weakens. Her death takes the dome off the second Sin Heart | 195505, 203282, 203287, dome `QuestRange` 221232 | CASC | HeadlessPlay `act3story`. 207632 has no known trigger and is not played |
+| Azmodan's entrance | 101758/1 | `a3dun_azmodan_arena` | He speaks before he can be attacked. Adventure Mode has no scene | 89690, 123833, 123931, 123966 | Pbs-B7Jci9g 07:35:32 | HeadlessPlay `act3story` |
+| Azmodan's soul | 101758/32 | `a3dun_azmodan_arena` | A click on his remains. Adria brings the Black Soulstone and Leah binds him. The end of her line ends the step | 193537, 193542, remains 204992, soul 201827, stone 204993, Adria 205450 | Pbs-B7Jci9g 07:36:30 | HeadlessPlay `act3story` |
+| Siege machines | 101756/1 | `a3_battlefields_02` | Ballistae on the first row, the trebuchet on the second | 2 ballistae: the level is static and has two ballista chunks (cluster 45), with one ballista each (subscene 100217) | CASC, 13 generated games | HeadlessPlay `act3mechanics` |
+| The first Sin Heart's shield | 101758/25 | `a3dun_crater_st_level04` | A red dome protects it until the three Daughters of Pain are dead | 193077, dome 210419, 152535 | Pbs-B7Jci9g | HeadlessPlay `act3mechanics` |
+| The Bridge of Korsikk | 101756/9 | `a3_battlefields_02` | Crossing it ends the step. Nobody gossips | Level area 112565 | Quest data | HeadlessPlay `act3mechanics` |
+| The betrayal | 101758/34 | `a3dun_hub_adria_tower` | Tyrael, Adria and Leah speak where they stand | 195376–195378 play 144681 and 4580, 170038 and 3095 in 195719–195776 | Pbs-B7Jci9g | HeadlessPlay `act3mechanics` |
+
+### Act V quest mechanics
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| The guidestones | 257120/106 → 73 → 61, 98, 101 or 102 → 108 | `x1_bog_01` | Each stone strikes out a wrong sigil, and the last names the right passage | 346878, 341214; lines 346611, 347205, 351902, 351884, 351849, 351834, 351869 | Pbs-B7Jci9g 10:06:10, 10:14:34, 10:16:09 | HeadlessPlay `act5mechanics`. Where the other two stones stand, and which rune is which sigil, are not in the data: ours |
+| Dead ends | 257120/73 | `x1_catacombs_fakeentrance_02`–`04` | Three passages end nowhere, and the hero says so. Only `x1_catacombs_level01` goes on | Areas 341036, 341039, 341041; right one 283553; line 341467 | CASC; Pbs-B7Jci9g 10:16:42 | HeadlessPlay `act5mechanics` |
+| First cutscene | 257120/67 | `x1_bog_adriaritual` | On leaving town for the bog | Index 1 | Pbs-B7Jci9g 10:02:47 | HeadlessPlay `act5mechanics` |
+| Second cutscene | 263851/11 → 273790 | Path of War | On entering it | Index 2 | Pbs-B7Jci9g 10:35:24 | HeadlessPlay `act5mechanics` |
+| Third cutscene | 273408/36 | `x1_fortress_level_01` | After the spirit's talk | Index 3 | Pbs-B7Jci9g 11:08:24 | HeadlessPlay `act5mechanics` |
+| The ending | 273408/7 | `x1_malthael_boss_arena` | Closing cinematic, "Congratulations!" and the credits | Quit reason 10 in the 2.8.0 client | Pbs-B7Jci9g 11:25:43–11:26:39 | HeadlessPlay `act5mechanics` checks the message. Not seen on a real client yet |
+| The spirit of a hero's past | 273408/12, 36, 3 | `x1_fortress_level_01`, `x1_fortress_level_02` | One per class and gender, seen by that hero only. A first talk, a second beside the Soul Grinder, and topics after each | Necromancer 469534, 469542, 469645; topics 469593, 469602, 469651, 469661, 469669 | Pbs-B7Jci9g 11:08, 11:15:53 | HeadlessPlay `act5mechanics` |
+| Myriam on the road | 284683/57 → 49 | Gideon's Court → Nobles' Rest | She comments all the way | 313333, 325537, 305820, 351567, 307395, 273981, 275908, 308292, 327931, 249324 | Pbs-B7Jci9g 09:01–09:37:57 | HeadlessPlay `act5mechanics`. Four cemetery lines are timed as heard: the data ties them to no place |
+| Back in Westmarch | 257120/67 | `x1_westmarch_hub` | Lorath insists on coming. Myriam does not repeat her thanks (305750) | 346844 | Pbs-B7Jci9g 10:02 | HeadlessPlay `act5mechanics` |
+| Malthael leaves | 285098/16 | `x1_urzael_arena` | He vanishes after his line | 274423 | Pbs-B7Jci9g 10:00:39 | HeadlessPlay `act5mechanics` |
+| One Adria | 257120/14 | `x1_adria_boss_arena_02` | The demon alone | Hidden: 62644 and the transformation's prop | Pbs-B7Jci9g | HeadlessPlay `act5mechanics` |
+| Kasadya in the alley | 251355/59 (or 2, 14) | `x1_westm_intro`, scene 306708 | Ophelia runs, Kasadya appears and kills her and the townsfolk, the hero speaks | Kasadya `_x1_westm_intro_deathangel` stands hidden, tag `526337`; lines 308768, 308772, 323834 | Pbs-B7Jci9g 08:56:46 | HeadlessPlay `act5story` |
+| The general at the Cathedral | 251355/14, 57 | `x1_westm_intro`, scene 311298 | He calls for help before the doors, then leads the way in | 308834, 308964 | Pbs-B7Jci9g 08:58:11, 08:59:16 | HeadlessPlay `act5story` |
+| The tower | 251355/18 | `x1_westmarch_cath_int` | The general, Tyrael, then Kasadya | 309278, 275873, 309300 | Pbs-B7Jci9g 08:59:20–08:59:33 | HeadlessPlay `act5story` |
+| Drygha | 284683/60 | Gideon's Court | She speaks at the first crucible | 321891 | CASC | HeadlessPlay `act5story` |
+| Urzael's entrance | 285098/12 | `x1_urzael_arena` | He speaks before the fight, and the hero answers. The demonspawn line comes in the fight: ours when his burning powers start | 274357, 364382 → 287468, 345773 | Pbs-B7Jci9g 09:59:45–09:59:57 | HeadlessPlay `act5story`. Campaign only |
+| Adria's ritual | 257120/14 | `x1_adria_boss_arena_02` | Adria the witch, the hero's challenge, her transformation, then the fight | 62644 variants, prop `_x1_adria_boss_scriptedsequenceonly`; lines 351142, 377054, 260103, 353175, then 326076 | Pbs-B7Jci9g 10:30:45–10:31:52 | HeadlessPlay `act5story`. Campaign only |
+| Lamiel and Imperius | 263851/15 → 19 | `x1_heaven_pandemonium_portal` | Lamiel gives her orders, then sees the hero. Imperius speaks at the gate | 361123, 361166; 361184 | Pbs-B7Jci9g 10:34:10, 10:34:35 | HeadlessPlay `act5story` |
+| Imperius on the Path of War | 273790/1 → 51 → 11 | `x1_pand_ext_gateoverlook` | He leaps away, lands beside the first siege rune, and leaves when the hero takes it | 361265, 361280 | Pbs-B7Jci9g 10:36:50, 10:38:51 | HeadlessPlay `act5story` |
+| The guarded siege runes | 273790/43 | `x1_pand_ext_2_battlefields` | A rune appears when its guardian dies, and the arrow leads to him | Rune 361364, tag `526337`. Korchoroth in scene 346282, Volux in 300692; other tiles have Rekkar or Emikdeva | CASC; Pbs-B7Jci9g | HeadlessPlay `act5story`. Volux's event is under *Events of the maps* |
+| The Battering Ram | 269552/25 → 22 | `x1_pand_batteringram` | Tyrael follows the hero on the ram. Mordrath and the Siege Hooks both have to fall | Hooks at `locHook1`–`4` of scene 295373; lines 312669, 292240, 292310 | Quest data; Pbs-B7Jci9g 11:03:38–11:04:57 | HeadlessPlay `act5story` |
+| Malthael's fight | 273408/8 | `x1_malthael_boss_arena` | He speaks first. At a third of his health he takes the Black Soulstone's power, which no hit can skip, then has his last words | 328785, 364144, 364146, 351537, 328787; 328791, 364682; 358159 | Pbs-B7Jci9g 11:22:34–11:24:11 | HeadlessPlay `act5story`. Campaign only. The pauses are estimates, and the last phase's lights were not checked on a real client |
+| Another way into the city | 251355/2 | `x1_westmarch_overlook_d` | The hero says so at the broken gate | 293446 | Pbs-B7Jci9g 08:54:33 | HeadlessPlay `act5events` |
+| The Soulstone sliver | 285098/18 | `x1_westmarch_hub`, scene 311298 | It mutters as the hero comes to Tyrael | 364134 | Pbs-B7Jci9g 10:01:29 | HeadlessPlay `act5events` |
+| Lorath in the marsh | 257120/67, 92, 73, 108 | `x1_bog_adriaritual`, `x1_bog_01`, `x1_catacombs_level01` | He speaks of the ruins, the guidestones, Adria, Leah and the nephalem | 343564, 343883, 256637, 350609, 350621 | Pbs-B7Jci9g 10:03:24–10:18:47 | HeadlessPlay `act5events`. The last two are tied to no place in the data: a minute into their step |
+| The Pandemonium Fortress | 273408/30 | `x1_fortress_level_01` | Tyrael speaks as the hero comes to him | 302948 | Pbs-B7Jci9g 11:05:18 | HeadlessPlay `act5events` |
+| Houses of Westmarch | Events 322261, 321939, 336583, 357198, 361550, 356582, 356212 | `x1_westm_zone_01`, `x1_westm_zone_03` | Seven houses with an event each, behind doors in the streets | Rooms `x1_westm_int_*`; the doors stand on the streets' type K gizmo spots. Which spots live used is not in the data | Pbs-B7Jci9g | HeadlessPlay `act5events` |
+| Events of the maps | Events 348273, 343103, 338054, 353677, 301058 | Scenes 289135, 341531 or 306986, 256956, 352998, 300692 | Walk in the Park, Research Problems, The Lost Treasure, The Hive, The War that Time Forgot. Each plays once a game, where its scene is on the map | Steps and groups of the quests and markers | Pbs-B7Jci9g | HeadlessPlay `act5events`. 289135, 256956 and 352998 are on some maps only. No monsters are added where no source names them |
+| Events without a place | 365120, 368970 | | Not played: Firestorm's scene 293622 is in the abattoir worlds only, which no portal leads to, and no map holds scene 360583 of Treason's Final Reward | | CASC | pending |
+
+### Companions who stop following
+
+A companion is a copy of the NPC with the same SNO. Code that shows or hides an NPC's variants (`World.ShowOnlyNumNPC`) must leave the copies alone.
+
+| Beat | Quest/step | Where | Retail | Ids | Source | Status |
+|---|---|---|---|---|---|---|
+| Leah through Caldeum | 57331/21 → 7 | `a2_belial_room_intro` → `a2c1dun_swr_caldeum_01` | She follows, then the sewers have their own Leah (57608, not played yet) | 4580, sewers 87496 | Pbs-B7Jci9g 04:09:39–04:11:23 | HeadlessPlay `escortstory` |
+| Leah and Adria leave before Belial | 57339/10 → 29 | Caldeum → `a2_belial_room_01` | One of each until the palace gate, where both stay behind; nobody in the room | 4580, 3095 | Pbs-B7Jci9g 05:48:48–05:52:46 | HeadlessPlay `escortstory` |
+| Lorath stays behind | 257120/10 | the Ruins of Corvus | "Wait here, Lorath." He stops following and stays there | 284530, 348502 | Pbs-B7Jci9g 10:25:25 | HeadlessPlay `escortstory` |
+| Myriam waits | 284683/49 → 40 | `x1_westm_deathorb_kerwinsrow` | At the crossing before the crucible: "Don't mind me. I'll just be waiting over here." Afterwards a gold `!` and a click | 175310, 61524, 249324, 305871 | Pbs-B7Jci9g 09:37:57, 09:39:31 | HeadlessPlay `escortstory` |
 
 ### Act I opening: Overlook Road → New Tristram → Slaughtered Calf Inn (quest 87700 `ProtectorOfTristram`)
 
@@ -90,6 +250,7 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 | Friendly ranged attackers | any | everywhere (seen headless only) | Leah, followers, hirelings and armed NPCs shoot only at what they can reach: no arrow loosed again and again into a wall. | nav cell flags `AllowWalk`/`AllowProjectile` (`World.HasClearShot`, the projectile's own stop rule) | #307 | fixed (`Brain.CanAttack`, `HeadlessPlay follower`) |
 | Leah joins | 72095, first step | New Tristram | She starts to follow from where she stands, in front of the hero. | | #307 | fixed |
 | Companions and walls | every escort | Adria's hut | A companion walks around walls; one with no way to the hero (a closed door) waits, and jumps to them only beyond its leash. | navmesh `AllowWalk` | #307 | fixed |
+| Companions and a hero in a hurry | every escort (all come from `Player.AddFollower`) | every act; reported on the way to Malthael and in the Catacombs | A companion picks its pace by the whole way to the hero, not by the next corner, and one more than 50 units behind for a second is back beside the hero in one step, on walkable floor and never inside them. The 50 units and the second are our choices: no retail footage gives them. | `Minion.EscortLeash` | #400 | fixed (`MinionBrain`, `MoveToPointAction`, `HeadlessPlay escortcatchup`) |
 | Markers on the way to the ruins | 72095 steps 7 and 28 | New Tristram, The Old Ruins | The New Tristram waypoint pulses on the minimap; the closed Old Tristram Gate has a ring, and a yellow arrow while it is off the minimap. "Go to the Old Tristram Gate" completes when Leah has said 166678: she appears beside the hero, says it as she sets off for the gate, and the hero can still be on the waypoint. | | #307, streamable `q260fj` (retail), quest data 72095/28 | fixed (`act1cain`) |
 | Quest ring labels | 72095 step 28 and every quest that marks a door or a monster | minimap | Pointing at the ring shows the name of what it marks ("Old Tristram Gate"). | `MapMarkerInfoMessage` string list + label: `Gizmos` 52003 under the actor's name, `Monsters` 52021 under the monster's | #307 | fixed (`QuestManager.MarkerName`, `legacyofcain`) |
 | First waypoint | 87700 steps 42 → 55 | New Tristram, The Old Ruins | New Tristram's waypoint is dark until the Wretched Queen dies. Her death lights the Old Ruins one at once, with no hero on it and no chat line, and New Tristram can be travelled to. The Hidden Camp's is dark at the start of Act II in the same way. | quest ranges 78918, 96463, 81032 | #364, streamable `dk077h`; retail videos `tpWfK88Glng` 12:46-12:57, `NHu1osRWIEU` 4:44-4:50 | fixed (`waypointunlocks`) |
@@ -103,6 +264,9 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 | Traps (every act) | any | punji gates, log traps, oasis plants, cave larvae, demon mines, bog plants, Pandemonium rocks and ordnance mines, corpse and scavenger piles | A trap casts the power of its actor tag 66176 as it goes off and strikes with its animation. | radius, damage, delay, pools and counts: the powers' script formulas, where `mDamageMin#Type` and `mHealthMin` read the `MonsterLevel` row of the game; strike: the animation's contact frame, else its ragdoll or explosion event | #388, game data (`traps`); no footage | fixed. Inferred: a punji gate hits the half circle its spikes sweep (formula 180 degrees, bones of the animation); the larva's cloud hurts once a second for its 4 s; a molten pool's damage is per second. The rocklings are those of Pandemonium's two spawners (326505, 326517), the piles' monsters those named by the powers and their marker sets. Heroes take a tenth, as from every monster. Not done: 267289 (Catacomb floor runes) has no damage in its formulas and no marker places it |
 | Into the Cathedral | 72095 steps 47 → 11 | Cathedral door, level 1 | At the door the hero says "Tristram Cathedral. The fallen star lies within.". Level 1 opens with the hero dropping in and landing, then a line at the crater. A dying guard crawls and speaks as the hero comes near, collapses as his line ends (~4 s, `crawl_death_01`), lies dead, then drops gold. | conv 132451, 77312, 157896; start marker tag 527872 = animation 409600 (`jumpdown_land` of each class); marker set 157889 (no data places it, so `ActI.RescueCain.cs` does) | #268, #329, #363, streamable `fraslb` t=4.7, 11.3, 60-70 s; `0eb66q` | fixed (the guard's spot is our choice). The hero is unseen until the drop starts and walks as soon as it lands: the animation is sent with its length from the data (without one the client never gives its own hero back) |
 | Gestures while talking | any | everywhere | An NPC plays the animation its line names, or the first take of its talk animation as its turn to speak begins, and idles on the talk animation until that turn ends (the client picks the takes) (Leah's first take is the hand to her hair, the other two only stand). The hero gestures on their tagged lines too (460 lines, 12 animations, in the set of all 14 heroes but for the Crusader's `70064`); whether retail heroes also idle on their talk animation is not known, so they do not. | `ConversationTreeNode.AnimationTag` (1203 NPC lines; 1194 are in the speaker's AnimSet), talk tag 70064 (`0x111b0`); the client does nothing with `PlayLineParams.AnimationTag`. An NPC's gesture has reason 5; the hero's has 12, as the client takes no input from its own hero during a 5 (`0x1401de250`) and drops a 12 on the move (`0x140776d20`) | #366; Act I video 5:09-5:20 (151123), 14:42-14:54 (198588), 23:09-23:27 (198691); streamable `4glf3g` (167088) | fixed (`gestures`, client scenarios `hero-gestures`) |
+| Vendors' callouts and greetings | any | every town, Adventure Mode | A vendor calls out new goods as the hero comes near, each line once per hero and session, then stays silent; a click greets the hero and opens the shop. The Act I miner calls out only after the zombie attack (his marker's range 336565). **Fixed (#399):** nine callout lists were missing and nine greeting lists empty, and the miners' lines were hard-coded, one of them wrong. | Callout lists 378184, 378185, 378188, 378191, 378192, 378196, 336654, 336670, 336734 (each vendor's `*_InTown_NewStuff2`, `*_NewStuff`); greetings `*_InTown_Intro` and `X1_WestmHub_*1`. That "NewStuff2" comes first is seen for the Act I miner only (`t1bsmg`) and assumed for the others. 378193 (Act II miner) stays empty: the client has no such line for him | #399 | fixed (`HeadlessPlay townlists`) |
+| Freed Iron Wolves | 74128 | Khamsin outpost | Caliem, Aleser and Kadin stand by the gate in place of the demons that posed as them, and each says a line as the hero comes near. | 81364, 81367, 81370 → 81365, 81368, 81371 (rows of quest 74128). When retail puts them there is not known | #399 | fixed (`HeadlessPlay townlists`) |
+| Tyrael's topics | Adventure Mode; 273790 step 33 to 269552 step 32 | the hubs with a `TyraelBountyTurnin` marker; by the ram in Pandemonium | Hubs: the first click plays "Bounties", which opens "The Horadrim Reborn" (with Lorath) and "A New Cause", which opens "Kadala" and "Keeping Watch". A click that hands in bounties shows no menu. Pandemonium: "About Pandemonium", "Malthael's Disappearance", then "The Fortress". | 371237 → 371255, 367567 → 367991, 368021 (lists 356983, 357003, 357004, 357006); 279249, 280320 → 288314 (list 338806). The order is the data's `snoConvUnlocks`; no footage shows the menus | #399 | fixed (`HeadlessPlay tyraeltopics`) |
 | Camp fire and hub banter | any | every town, Adventure Mode | The followers at the fire, and Tyrael and Lorath in the hubs, talk when the hero comes within the marker's distance (`528384`, 14.7 to 19.5 yd), or else the type's (`65817`, 30 yd; five placements); again after 900 s (`65822`). **Fixed (#389):** the type's distance was ignored and the six lists (140617, 156404-156406, 360060, 375657) were empty. | CASC has no ConversationList group: the lists are rebuilt in `mpqdata.db` from the client's own `Fol_*_Camp_*` and `x1_AdventureMode_HoradrimBanter2` talks, `snoConvUnlocks` for the order. Which talk comes first, and the acts and quests of the solo lines (from their numbers and texts), are ours: no footage shows them |
 | Elite packs per level area | any campaign step | every campaign level area (Adventure Mode and rifts unchanged) | Act I areas with population data get the champion and rare packs of one of their populations, picked by weight. A full Act I on Hard shows no more elites than that in any area (nameplates, so a lower bound). Other areas: at most three, one per eight scenes. Normal pack count and size are not established. | `mpqdata.db` `LevelAreaSpawnPopulation` (I0 weight, I1_1 champion packs, I1_2 rare packs); the client's level areas are stubs. The data predates the 2.8.0 client. | #222, full Act I retail video | elite packs fixed; monster count open (`HeadlessPlay density`) |
 | "A foe worth killing!" | any | anywhere | The hero calls out a champion or rare pack on first sight. | conv 355439 `x1_Hero_EliteSighted`, no data reference; 40 yards, once per pack and at most once a minute are estimates | #268, streamable `fraslb` t=54 s | fixed |
@@ -111,35 +275,80 @@ not the implementation. Clip times are seconds into the tester's retail clip.
 | Leah's and Cain's menus | 87700 step 50, 72095 step 47, 72221 steps -1 and 41 | inn, Adria's cellar, New Tristram | Finished quest rows stay on top until the next quest begins; a quest's topics stay through the next quest; a topic another one leads to waits until that one is heard. Leah after the inn: only *The Fallen Star*. Cellar: *The Legacy of Cain*, *Tristram*, *Adria's Death*. In town, Leah: *The Legacy of Cain*, *Adria's Death*, *Life with Cain*, *Adria*; Cain: *A Shattered Crown*, *Who Are You?*, *Your Adopted Niece*, *Prophecy of the End Days*, *Mad King Leoric*. | `ConversationEligibility.cs` | #236, #248, #250 | fixed; when retail adds *The Worldstone*, *Leah and Cain's Travels* and *Leah's Childhood* is not known |
 | Quest hand-ins | each quest's completion → the next one's unassigned step | New Tristram | The *Quest Complete* window stays until dismissed, the finished objectives leave the tracker, and the next quest waits with a gold `!` over its giver. | Leah 198541 and 198713; Cain 198691, 80681 and 198706; the Stranger 120357 (menu labels "QUEST: …") | `quests.txt` unassigned steps (`HadConversation`); #251 screenshots | #251 fixed (`QuestManager.Advance`) |
 | Join the Templar | 72061 steps 42 → 56 → 44 | Cathedral level 3 (`a1trdun_level05_templar`) | Killing Jondar completes "Find and kill Jondar" and opens "Join the Templar" (56); Kormac's talk plays during step 56, then the bone wall breaks, the Templar unlocks, and "Search for the Royal Crypts" (44) opens. | conv 104676 `TemplarIntro_DestroysWall`, QuestRanges 105776 (`72061#-1..56`) and 80825 (`72061#44..`) | #286, walkthrough OCR 0:53:04–0:53:28 | fixed (`ActI.cs`, `HeadlessPlay jointemplar`) |
+| The imprisoned warrior | 72061 steps 37 → 56 | Cathedral level 3 (`a1trdun_level05_templar`) | The cultists chant as the hero comes near. After the seventh one's death the warrior is free and waits with a gold `!`; step 37 ends with his talk. He leads the way to his stash, comments on the pit and points to his weapons. With the stash open he follows in his armor, breaks the first bone wall, and answers Jondar's last words before he offers to stay. | conv 104695, 104782, 103964, 104033, 104408, 144816, 104474, 104627, 168278, 104877, 105561, 168282, 104670, 104676; actors `104813` → `87037`; markers `TemplarIntro_*` of scenes 91612 and 32993 | retail Act I 0:58:14–1:02:08 | fixed (`ActI.Templar.cs`, `HeadlessPlay act1mechanics`, `jointemplar`) |
+| The scoundrel at the Old Mill | 72738 steps 86 → 8 | Fields of Misery, scene 78212 | He calls out from afar, tells his story, and stays at the mill. The brigands speak when the hero walks up to them, then attack; Nigel comes with a second group once they are dead, and the step ends with his last threat. Lyndon follows only from the talk about the relic to the waypoint by the Drowned Temple, where he says his name and then asks to be hired. | conv 141772, 111893, 167656, 167677, 174043, 141765, 111899, 223934; markers `Merc01`–`03`, `Wave01Spawner`, `Wave02SpawnerA`/`B`, `NigelSpawner`. The brigands' variants (`graveRobber_B`/`C`) and speeds are estimates. | retail Act I 1:42:50–1:45:16 | fixed (`ActI.BrokenBlade.cs`, `HeadlessPlay act1mechanics`) |
+| Beacons and the Drowned Temple | 72738 steps 12, 38 → 56 | Festering Woods, `trdun_cave_nephalem_03` | Each beacon ticks its own line. After the skeletons Ezek appears, and he and his three brothers must all die. Alaric then waits inside the temple with a gold `!`. Near the shard Maghda taunts the hero and her cult attacks; the won ambush pays the step's reward, and only then can the shard be taken. | quest 72738 objectives 15 and 16; conv 133216, 133356, 108256, 133372, 198925, 133487, 120086; `NephalemTestTrigger`. No data names the ambushers: Dark Cultists and Dark Summoners are read off the footage, their number is an estimate. | retail Act I 1:54:24–1:57:02 | fixed (`ActI.BrokenBlade.cs`, `HeadlessPlay act1mechanics`) |
+| Leah and Maghda in Wortham | 73236 steps 34 → 69 | New Tristram, Wortham, chapel cellar | Leah follows from New Tristram until the priest has spoken, says that she goes back to Tristram, and leaves. Maghda's image leaves with her last threat. In the cellar the hero says "I should have known." once Maghda has the sword piece. | `178755:Leah_In_Wortham` (`QuestRange` 214699 `73236#34..#63`), conv 194942, 129613, 143182 | retail Act I 1:58:20–2:02:37 | fixed (`ActI.Wortham.cs`, `HeadlessPlay act1mechanics`) |
 | Doom in Wortham: berserkers and priest | 73236 steps 11 → 16 → 63 → 65 | Wortham (`trout_townattack`) | After Urzel Mordreg dies, "Kill the Dark Berserkers: 0/3" counts 0/3 → 3/3 only for the step's 3 berserkers (not earlier town-fight berserkers), completes at 3/3, and opens "Talk to the Priest"; the priest offers his line when spoken to, and its end opens "Enter the Wortham Chapel Cellar" (65). | `TaskIndex = 1` (`EventReceived cnt3`), `140867:Priest` (`QuestRange` 119171 `73236#63..#-3`), conv 120372 `TownAttack_Priest` (0 CASC refs, offered in code) | #292, retail Act I playthrough | fixed (`ActI.cs`, `Priest.cs`, `HeadlessPlay wortham`) |
 | Imprisoned Angel: prisoners' remains | 72801 steps 34 → 17 → 19 | The Cursed Hold (`trdun_jail_level01`) | After Queen Asylla's talk, 6 distinct prisoners' remains spawn across the jail; freeing each increments "Prisoners' Remains freed: n/6" once (1/6 → 6/6) and clears its minimap marker, re-clicking a freed one does not count, and the 6th opens "Kill the Warden" (19). | conv 103388 `Quest_Jail_Queen_01`, `102927:Ghost_Jail_Prisoner` (`InteractWithActor cnt6`, `TaskIndex = 0`) | #294, retail Act I playthrough 2:37–2:38 | fixed (`ActI.cs`, `SpawnSouls.cs`, `QuestProgress.cs`, `QuestManager.cs`, `LootContainer.cs`, `HeadlessPlay angel`) |
 | Chamber of Queen Araneae | 72546 steps 8 → 17 → 31 → 19 → 21 | Caverns & Chamber of Queen Araneae (`a1dun_spidercave_01`, `a1dun_spidercave_02`) | Entering the Caverns checks off "Enter the Caverns of Araneae above Wortham" (8); entering the Chamber opens "Talk to the woman trapped in the web" (31) with no boss bar yet; approaching the cocoon plays Karyna's `WebGuyIntro`, and its end wakes a single Queen Araneae and opens "Kill Queen Araneae" (19). | conv 191494 `WebGuyIntro` (primary `104545:a2dun_Spider_Queen_Web_Door`), QuestRange 228844 `SpiderQueen_Asset` (`72546#17..19`) | #293 | fixed (`ActI.cs`, `Boss.cs`, `HeadlessPlay spiderqueen`) |
 
 Add a section per story segment as issues come in. Keep each row short: the clip and the ids carry the detail.
 
+## Story lines on the way (Acts I to III)
+
+Lines no quest step waits for and no trigger of the client data starts. `StoryLines.Acts.cs` lists them by act and quest with the step, world and condition of each. They are said in the campaign only, once a game, to every hero in the world, and only when the hero has nothing else to listen to. The condition comes from the speaker's marker, the quest range of its actor, the conversation's listeners, or the line it answers.
+
+A distance or a delay is an estimate, because the data gives none.
+
+Lines left out, and why:
+
+| Lines | Why |
+|---|---|
+| 106760, 139313, 147884, 91175 | The speaker has no marker, or is never visible at that step |
+| 163548, 83084, 194173, 194182 | The speaker is not placed by the server |
+| 136664 | Its ghost spawners stay empty |
+| 113912 | Its guards leave as the step begins |
+| 134154 | Leah is not in Adria's tower at 93595 step 8; her marker belongs to 101758 step 46 |
+| 175282, 181807, 181815 | Leah is elsewhere at that step |
+| 164505, 165023, 177432, 187864, 212084 | Kulle's spirit takes the place of their speaker (#421) |
+| 168855 | There is no ambush at the waterfall |
+| 195521 | No trigger in the data |
+| 146440, 165032, 193616, 198057 | Follower lines (#398) |
+
+## Side events of Acts I to III
+
+`Events.SideScenes.cs` plays each where its scene is, in Campaign and in Adventure Mode. An event the heroes leave for 20 seconds, or drop for another one, starts over; one that is won does not come back. An event with a quest pays the reward of its data.
+
+| Event | Quest | Scene | What happens | Not in the data |
+|---|---|---|---|---|
+| Jar of Souls | 84767 | 82768 | Opening the jar shuts the gates; the dead come for 55 seconds; then the jar can be looted | order and pace of the waves |
+| A Stranger in Need | 221565 | 80422 | The unburied in the pit and its dead; the iron maiden opens; Merhan's thanks | |
+| Rotting Coffin | none | 74383 | 134777 on approach, 138273 as the coffin opens, 140481 once its dead are beaten | |
+| Spider cave hermit | none | 123573 | 123577, then spiders burst out of him, then 137582 | |
+| Guardian Spirits | 87614 | 31623 | The dying necromancer asks; each soul prison frees its ghosts; Ghezrim rises | which spawn belongs to which prison (nearest) |
+| Lugo the Miner | none | 129967 | 161807, the fallen's attack, 161840 | |
+| Oasis swarm corpse | none | 74182 | 114739, then the swarm | number of swarms |
+| Blood Cellar | none | 51245 | 144295 at the hounds; the survivor thanks (220090) and leaves | |
+| Forged in Battle | 148860 | 79983 | Maldonado works at the anvil under attack; the unique; the thanks | the timer's length (60 s) |
+| Submissive Prisoner | none | 131458 | A dead succubus frees her thrall (191325); the first one leads to the stairs (191293, 191690, 191301) | |
+| Cursed Glacier | 368056 | 188826 | The cursed chest of the icy caves: five waves; beaten in time, bonus chests appear | the timer's length (90 s) |
+
+The server does not generate the event bounty 350560 (Guardian Spirits), so it is not offered. The event itself plays in Adventure Mode.
+
 ## `PlayerCallout` (type 5) classification (M2 / #238)
 
 All 61 `PlayerCallout` conversations scanned against 51,763 CASC files (`*.qst`, `*.mrk`, `*.scn`, `*.lvl`, `*.wrl`, `*.qsr`, `*.enc`, `*.act`, `*.cnd`, `*.acr`, `*.glo`, `*.gam`, `*.cnv`) for 4-byte aligned references outside `.cnv`/`.scn` and against `markers.tsv` tags `528128`/`528129`:
 
 - **5 data-triggered (`528128`):** play through M1 (`77312`, `101585`, `123267`, `123303`, `294218`).
-- **5 code-triggered (wired):** `100913` (#235), `132451` (#268), `130225`, `134565`, `205783`.
-- **51 unknown (pending):** no aligned CASC reference outside `.cnv`/`.scn`; do not guess hooks without retail footage or matching event code.
+- **21 code-triggered (wired):** `100913` (#235), `132451` (#268), `130225`, `134565`, `205783`, the 14 of Acts I to III whose place or event the names, markers and scenes of the data settle: `96958`, `114739`, `123280`, `131925`, `131927`, `132531`, `134777`, `134987`, `137582`, `138273`, `138995`, `140481`, `195284`, `204930`, and two of Act V: `344958`, `344976`.
+- **35 unknown (pending):** no aligned CASC reference outside `.cnv`/`.scn`; do not guess hooks without retail footage or matching event code.
 
 | ID | Name | Trigger / Source | Status |
 |---|---|---|---|
 | 77312 | `PlayerCathedralEntered` | data (M1 `528128`: trDun_Cath_S_02_Stranger:3461:BoxTrigger (One Shot)) | wired (M1) |
 | 86044 | `Event_House1000Undead_End` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 86917 | `Event_FamilyThatBurrows` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 96958 | `TristramSummonersKilled` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 96958 | `TristramSummonersKilled` | code (`StoryLines.Acts.cs`: the third Wretched Mother dies, 87700) | wired |
 | 100913 | `Player_EnteredGame_Float` | code (`Player.cs`, Act I Q87700 step -1, +60 ticks after first step on Overlook Road; #235) | wired |
 | 101585 | `TownAttackCultistKilled` | data (M1 `528128`: trOut_TownAttack_E10_S15:90008:TownAttackCultistMelee) | wired (M1) |
 | 111968 | `FesteringWoods_Ambush_PlayerEntersArea` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 114636 | `OasisSwarmWave_PlayerEnd` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 114739 | `OasisSwarmWave_PlayerIntro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 114739 | `OasisSwarmWave_PlayerIntro` | code (`Events.SideScenes.cs`: a hero nears the corpse of scene 74182) | wired |
 | 123267 | `DefiledCrypts_False1` | data (M1 `528128`: trdun_Crypt_E_DungeonStone_Exit_01:4893:ProximityTrigger, trdun_Crypt_N_DungeonStone_Exit_01:4893:ProximityTrigger (+2)) | wired (M1) |
-| 123280 | `DefiledCrypts_False2` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 123280 | `DefiledCrypts_False2` | code (`Actor.cs`: the entrance trigger of the second false crypt) | wired |
 | 123303 | `DefiledCrypts_TheRightOne` | data (M1 `528128`: trDun_Crypt_NW_Special_01:103772:ConductorProxyMaster) | wired (M1) |
-| 130225 | `PlayerSwordOfJusticeCaveCallout` | code (`ActI.cs:1094,1637`, Q117779 step 3 / Q73236 step 69) | wired |
+| 130225 | `PlayerSwordOfJusticeCaveCallout` | code (`ActI.cs`, Q117779 step 3) | wired |
 | 130329 | `Event_OldTristCellar_QuillDemonChase_PlayerCallout1` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 131124 | `Player_SwordOfJustice_Callout_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 131508 | `Player_FarmAmbushFlyer_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
@@ -148,47 +357,47 @@ All 61 `PlayerCallout` conversations scanned against 51,763 CASC files (`*.qst`,
 | 131512 | `Player_TheOldMan_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 131513 | `Player_TheOldMan_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 131827 | `Player_VendorCurios_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 131925 | `Player_HellportalSummoningMachine_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 131927 | `Player_HellPortalSummoningMachine_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 131925 | `Player_HellportalSummoningMachine_Intro` | code (`StoryLines.Acts.cs`: a hero nears the goatmen's summoning machine) | wired |
+| 131927 | `Player_HellPortalSummoningMachine_Outtro` | code (`StoryLines.Acts.cs`: the machine's third node is destroyed) | wired |
 | 132451 | `Player_CathedralFront` | code: the hero reaches the Cathedral door (72095 step 47, `ActI.cs`; #268) | wired |
-| 132531 | `Player_SwordOfJustice_Callout_CultistsDead` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 132531 | `Player_SwordOfJustice_Callout_CultistsDead` | code (`ActI.cs`: the cultists of Q117779 step 18 are dead, before conv 131144) | wired |
 | 134565 | `Player_MaghdaMansion_Mid` | code (`ActI.cs:1870`, chained after conv 134968) | wired |
 | 134578 | `Player_MaghdaMansion_Outtro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 134607 | `Player_SpiderCavesGoblinCocooned_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 134777 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 134987 | `Event_A1OldTristram_ZombieTree_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 134777 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout` | code (`Events.SideScenes.cs`: a hero nears the coffin of scene 74383) | wired |
+| 134987 | `Event_A1OldTristram_ZombieTree_PlayerCallout` | code (`StoryLines.Acts.cs`: a hero nears the hanging tree of scene 90295) | wired |
 | 135416 | `Player_QuillDemonFamily_Intro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 137582 | `Player_SpiderCaveStomachAcheCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 137582 | `Player_SpiderCaveStomachAcheCallout` | code (`Events.SideScenes.cs`: the hermit of scene 123573 bursts) | wired |
 | 137626 | `Player_SpiderCaveHermitCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 138273 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 138273 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Mid` | code (`Events.SideScenes.cs`: the coffin of scene 74383 is opened) | wired |
 | 138837 | `Quest_trOut_Nephalem_Powers_FoundFirstKey` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 138850 | `Quest_trOut_Nephalem_Powers_FoundSecondtKey` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 138921 | `Player_FesteringWoodsAmbush_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 138995 | `Player_SkeletonMassGrave_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 138995 | `Player_SkeletonMassGrave_Callout` | code (`StoryLines.Acts.cs`: a hero nears the mass grave of scene 32958) | wired |
 | 139142 | `Player_SpiderCavesGoblinCocooned_Mid` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 139637 | `Player_GoatmanPyre_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 139658 | `Player_GoatmanPyre_CalloutOutro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 139993 | `Player_RabbitHole_Callout2` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 140361 | `Event_GameHunters_PlayerCalloutOutro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 140446 | `Player_QuillDemonFamily_Outro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 140481 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Outro` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 140481 | `Event_A1_Wilderness_MultiCoffin_PlayerCallout_Outro` | code (`Events.SideScenes.cs`: the dead of scene 74383 are beaten) | wired |
 | 140533 | `Player_Tinkerer_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 146440 | `Fol_TP_Borderlands3b` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 156702 | `Event_OldTristram_BlackMushroom` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 158354 | `Fol_TP_BorderlandsAlcarnus1a` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 184813 | `A2_CoiledSerpent_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 195284 | `Player_ThousandPounderFloat` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 195284 | `Player_ThousandPounderFloat` | code (`StoryLines.Acts.cs`: a hero nears the first Thousand Pounder, 93595) | wired |
 | 203241 | `Fol_Player_TP_Wrld_38` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 203560 | `A4_Corruption_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 204930 | `Player_ZKHeadDungeonTrigger` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 204930 | `Player_ZKHeadDungeonTrigger` | code (`StoryLines.Acts.cs`: a hero nears the portal to Kulle's head, 78266) | wired |
 | 205516 | `Player_AngelCorpse_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 205783 | `Player_DemonGateEnd` | code (`ActIV.cs:624`, phase 3 boss death) | wired |
 | 207515 | `Player_TorturedAngel_Callout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
 | 294218 | `X1_Abattoir_EntranceBanter` | data (M1 `528128`: x1_abattoir_E_Entrance_01:3462:BoxTrigger, x1_abattoir_N_Entrance_01:3462:BoxTrigger (+2)) | wired (M1) |
-| 344958 | `X1_Westm_KingEvent02_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 344976 | `X1_Westm_KingEvent02_PlayerCallout02` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
-| 377054 | `x1_Catacombs_AdriaBossIntro_PlayerCallout` | unknown (no aligned CASC ref outside `.cnv`/`.scn`; likely retail event/quest code) | pending |
+| 344958 | `X1_Westm_KingEvent02_PlayerCallout` | code (`ActV.Events.cs`, event 361550: at the bodies in the first room; Pbs-B7Jci9g) | wired |
+| 344976 | `X1_Westm_KingEvent02_PlayerCallout02` | code (`ActV.Events.cs`, event 361550: at the bodies in the next room; Pbs-B7Jci9g) | wired |
+| 377054 | `x1_Catacombs_AdriaBossIntro_PlayerCallout` | code (`ActV.Story.cs`, `AdriasEntrance`) | wired |
 
 ### Note on tag `528129` (`TriggeredConversation1`)
 
-The 20 unique values of tag `528129` across the 189 triggered markers are not Conversation SNOs. Two of them (`140617` `Fol_Hero_Camp_Act1`, `104412` `TemplarIntro_Exposition`) are listed in `mpqdata.db`'s `TOC` table as `ConversationList`; the other 18 are in neither the TOC nor the conversation data. CASC carries no `ConversationList` assets, so `Actor.cs` resolves `528129` only when a matching asset exists in `SNOGroup.ConversationList` (or `SNOGroup.Conversation`) instead of failing on missing conversation ids.
+The 20 unique values of tag `528129` across the 189 triggered markers are not Conversation SNOs but ConversationList ones, which CASC does not carry: `Actor.cs` takes them from `mpqdata.db`. Six are the camp fire and hub banter (#389), twelve the vendors and Iron Wolves (#399). Two have no lines we can name: `378193` (the Act II miner) and `104412` (`TemplarIntro_Exposition`, the caged Templar).

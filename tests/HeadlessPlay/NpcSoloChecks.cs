@@ -26,6 +26,8 @@ internal static class NpcSoloChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
 
+    const int ActOneFarewell = 177564;
+
     public static bool Run(Options o) => Adventure(o) & ActTravel(o) & Party(o);
 
     static bool Adventure(Options o)
@@ -109,7 +111,7 @@ internal static class NpcSoloChecks
         ok &= Scenarios.Expect(s.WaitUntil(() => player.ActiveHireling == null, Wait), "dismissing the helper sends the hireling away");
 
         var actNow = game.CurrentAct;
-        bot.Client.Send(new SNODataMessage(Opcodes.ActTransitionRequestMessagge) { Field0 = 100 });
+        bot.Client.Send(new SNODataMessage(Opcodes.ActTransitionRequestMessagge) { Field0 = ActOneFarewell });
         Thread.Sleep(500);
         ok &= Scenarios.Expect(game.CurrentAct == actNow, $"act travel is ignored in Adventure Mode (act {game.CurrentAct})");
 
@@ -121,24 +123,30 @@ internal static class NpcSoloChecks
 
     static bool ActTravel(Options o)
     {
-        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"npa{Guid.NewGuid():N}"), act: 0);
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"npa{Guid.NewGuid():N}"), act: 0, quest: 136656, step: 8);
         s.JoinAll(TimeSpan.FromSeconds(90));
         var bot = s.Bot0;
         var game = s.Game;
         var ok = true;
-        bot.Client.Send(new SNODataMessage(Opcodes.ActTransitionRequestMessagge) { Field0 = 77 });
+        foreach (var sno in new[] { 77, 100, ActOneFarewell }) bot.Client.Send(new SNODataMessage(Opcodes.ActTransitionRequestMessagge) { Field0 = sno });
         Thread.Sleep(500);
-        ok &= Scenarios.Expect(game.CurrentAct == 0, $"travel to something that is no act is ignored (act {game.CurrentAct})");
+        ok &= Scenarios.Expect(game.CurrentAct == 0, $"no travel without the act's farewell (act {game.CurrentAct})");
+        lock (game.UpdateLock)
+        {
+            bot.Player.Conversations.StartConversation(ActOneFarewell);
+            bot.Player.Conversations.Stop(ActOneFarewell);
+        }
+        s.WaitUntil(() => !bot.Player.Conversations.IsOpen(ActOneFarewell), Wait);
         var mark = bot.Client.MarkInbox();
-        bot.Client.Send(new SNODataMessage(Opcodes.ActTransitionRequestMessagge) { Field0 = 100 });
+        bot.Client.Send(new SNODataMessage(Opcodes.ActTransitionRequestMessagge) { Field0 = ActOneFarewell });
         ok &= Scenarios.Expect(s.WaitUntil(() => game.CurrentAct == 100 && bot.Client.MessagesAfter(mark).Any(m => m is ActTransitionMessage { Act: 100 }), Wait),
             $"the NPC menu travels to Act II (act {game.CurrentAct})");
         ok &= Scenarios.Expect(s.WaitUntil(() => bot.Player?.World?.SNO == game.StartingWorldSno && game.CurrentQuest == game.QuestsOrder[0], Wait),
             $"the hero lands in Act II's hub at its first quest (world {bot.Player?.World?.SNO}, quest {game.CurrentQuest})");
         mark = bot.Client.MarkInbox();
-        bot.Client.Send(new SNODataMessage(Opcodes.ActTransitionRequestMessagge) { Field0 = 100 });
+        bot.Client.Send(new SNODataMessage(Opcodes.ActTransitionRequestMessagge) { Field0 = ActOneFarewell });
         Thread.Sleep(500);
-        return ok & Scenarios.Expect(!bot.Client.MessagesAfter(mark).Any(m => m is ActTransitionMessage), "travelling to the act the game is in does nothing");
+        return ok & Scenarios.Expect(!bot.Client.MessagesAfter(mark).Any(m => m is ActTransitionMessage), "asking again does nothing");
     }
 
     static bool Party(Options o)
