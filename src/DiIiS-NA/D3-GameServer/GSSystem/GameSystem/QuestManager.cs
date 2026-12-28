@@ -520,7 +520,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				});
 		}
 
-		public void NotifySideQuest(int value, bool complete)
+		public void NotifySideQuest(int value, bool complete, int taskIndex = 0)
 		{
 			foreach (var player in Game.Players.Values)
 				player.InGameClient.SendMessage(new QuestCounterMessage()
@@ -528,7 +528,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					snoQuest = Game.CurrentSideQuest,
 					snoLevelArea = -1,
 					StepID = Game.CurrentSideStep,
-					TaskIndex = 0,
+					TaskIndex = taskIndex,
 					Counter = value,
 					Checked = complete ? 1 : 0,
 				});
@@ -730,6 +730,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 				Failed = false
 			});
 			Game.QuestProgress.ShowTimedEvent(joinedPlayer);
+			Game.SideQuestProgress.ShowTimedEvent(joinedPlayer);
 		}
 
 		public bool IsDone(int snoQuest) => Quests.ContainsKey(snoQuest) && Quests[snoQuest].Completed;

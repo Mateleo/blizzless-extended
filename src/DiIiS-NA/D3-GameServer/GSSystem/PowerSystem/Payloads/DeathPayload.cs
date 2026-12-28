@@ -537,6 +537,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				Target.SNO, Target.Attributes[GameAttributes.Level]);
 
 			(Target as Living)?.OnKilled?.Invoke();
+			if (!illusion) Target.World?.Game.StoryLines.OnKill(Target);
 
 			if (illusion)
 			{

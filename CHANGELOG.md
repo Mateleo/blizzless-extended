@@ -89,6 +89,9 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### Stability
 
 - **No more inventory crash when entering another area.** Entering the Slaughtered Calf Inn or any other door, portal or waypoint no longer re-initializes your hero's inventory on the way out, which stopped assertion-enabled clients and leaked memory on every area change (#403).
+- **Eleven side events of Acts I to III now play**, in the campaign and in Adventure Mode. Open the Jar of Souls and hold out for 55 seconds behind closed gates, free a stranger from Leoric's iron maiden, release the Guardian Spirits, save Lugo the Miner from the fallen, protect Maldonado while he forges, and lead a succubus's prisoner out of the crater. Leave an event halfway and it starts over when you return.
+- **The Cursed Glacier's chest works**: beat its five waves before time runs out and bonus chests appear.
+- Your hero, your companions and the people you meet say about 90 more of their lines on the way through Acts I to III, from the guards at the barricade to Covetous Shen in the tunnels. Each is said once a game and never over another line.
 
 ---
 

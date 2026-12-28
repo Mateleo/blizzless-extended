@@ -1082,7 +1082,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 13,
                 OnAdvance = () =>
                 {
-                    ListenKill(ActorSno._triunecultist_e, 6, new LaunchConversation(131144), WorldSno.fields_cave_swordofjustice_level01);
+                    // "This shard glows with the Stranger's light."
+                    ListenKill(ActorSno._triunecultist_e, 6, new LaunchConversation(132531), WorldSno.fields_cave_swordofjustice_level01);
+                    ListenConversation(132531, new LaunchConversation(131144));
                     ListenConversation(131144, new LaunchConversation(194412));
                     ListenConversation(194412, new LaunchConversation(141778));
                     ListenConversation(141778, new Advance());
