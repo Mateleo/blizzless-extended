@@ -45,7 +45,7 @@ dotnet publish src/DiIiS-NA/Blizzless.csproj -c Release -o publish
 | `tests/` | Regression suites (`LoggingRegression`, `CascStructOffsets`, `CombatRegression`, `CubeRegression`), formal proofs (`TlaCs`, `FormalProofs`), and `HeadlessPlay` |
 | `specs/tla/` | Generated TLA+ specifications and configs cross-checked with TLC in CI |
 | `tools/` | Native CascLib build scripts, client launcher scripts, protocol inspection scripts, and the `campaign-audit` trace checker |
-| `docs/` | Protocol, coverage, combat, and campaign audit notes |
+| `docs/` | [2.8.0 compatibility](docs/2.8.0-compatibility.md), [client messages](docs/client-message-coverage.md), [battle.net coverage](docs/bgs-coverage.md), [retail parity](docs/retail-parity.md), [legendary powers and Kanai's Cube](docs/legendary-powers.md), [campaign checks](docs/campaign-audit.md), [combat meter](docs/combat-meter.md) |
 | `db/` | PostgreSQL initialization schema (`db/initdb/dump.sql`) |
 
 ## Code quality standards
@@ -76,21 +76,18 @@ Follow [`.editorconfig`](.editorconfig):
 
 ## Testing
 
-Run these commands from the server checkout on Linux with Bash, Python 3, ShellCheck, the .NET 10 SDK and the build prerequisites above.
+Run these from the server checkout on Linux with Bash, Python 3, ShellCheck, the .NET 10 SDK and the build prerequisites above.
 
 | Command | What it verifies |
 | --- | --- |
-| `tools/check.sh` | ShellCheck, Python syntax and campaign audit tests, Release builds with warnings treated as errors, `TlaCs` self-tests, logging, native CascLib layout, combat, Cube regressions, and `FormalProofs` (7 TLA+ models, spec drift check, trace replay, and `CsCheck` property tests) |
-| `tools/check.sh ci` | Everything above plus the database initialization script, Cube migration and reload, and REST login over loopback. GitHub Actions runs this (plus TLC cross-checking via `tools/tla-check.sh`) on pull requests and pushes to `dev` and `main`. |
-| `tools/check.sh play /path/to/DiabloIII` | All CI checks plus bot journeys over TCP using local game data. Supports `CHECK_TRACES=1` (live server trace replay against formal models) and `CHECK_TIMINGS=1` (slow update-lock reporting). The game path defaults to `D3_GAME_DIR` or `../game`. |
+| `tools/check.sh fast` (default) | Lint, campaign audit tests, Release build with warnings as errors, the offline regression suites, `TlaCs` and `FormalProofs`. No game files, Docker or database |
+| `tools/check.sh ci` | `fast`, plus the database script, migration, Cube reload and REST login on a private PostgreSQL 17 container. GitHub runs this on every pull request, plus TLC through `tools/tla-check.sh` |
+| `tools/check.sh play /path/to/DiabloIII [SCENARIO ...]` | `ci`, plus bots that play over TCP with your game data: the default suite, or the scenarios you name |
+| `tools/check.sh full /path/to/DiabloIII` | `ci`, plus every scenario. Run before a release |
 
-The first command needs no game files, Docker or database. The other two start and remove a private PostgreSQL 17 container with Docker. The test server uses temporary configuration and a fresh account database. Login runs on its own without loading game data. The gameplay scenarios use a stub battle backend.
-
-The gameplay run covers entering a world, party scaling, repeated rejoins, a full party, logout, combat, inventory across a round trip, crafting, vendors, hardcore death, quest resume, rifts, the Act I conversations and handoff, waypoint travel, the north-gate ladder, portal destinations, and quest gates that must start shut in Campaign. Run the relevant scenario directly when debugging. For example, with a configured local publish directory and PostgreSQL running, use `dotnet run --project tests/HeadlessPlay -c Release -- --publish publish --game /path/to/DiabloIII inventory`.
+The game path defaults to `D3_GAME_DIR` or `../game`. `CHECK_TRACES=1` replays live traces against the formal models, and `CHECK_TIMINGS=1` reports slow update locks. [HeadlessPlay](tests/HeadlessPlay/README.md) lists the scenarios and how to add one; [campaign checks](docs/campaign-audit.md) has the act-long runs for quest changes.
 
 For bug fixes, reproduce the failure first. Keep the expected outcome independent of the implementation. A passing run after a failure needs an explanation. Include the failing case, seed when applicable, and final commands in the PR.
-
-For campaign changes, run the campaign regression checks documented in [docs/campaign-audit.md](docs/campaign-audit.md) (`tests/HeadlessPlay/campaign-gate.sh` and `tests/HeadlessPlay/solo-act1.sh`). See [tests/HeadlessPlay/README.md](tests/HeadlessPlay/README.md) for the full list of scenarios and how to add a new one.
 
 ## Pull requests
 

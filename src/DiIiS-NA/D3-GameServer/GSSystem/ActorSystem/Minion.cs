@@ -30,6 +30,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public float CooldownReduction = 1f;
 
+		// Farther than this from the hero, a quest follower stops fighting and catches up.
+		public const float EscortLeash = 50f;
+
 		public bool QuestFollower = false;
 		public int? LastAttackTick { get; internal set; }
 		private int _lastResourceUpdateTick;
@@ -93,15 +96,38 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		public override void OnTargeted(Player player, TargetMessage message)
+		private bool _offersTalk;
+
+		internal bool OffersTalk(int conversation) => QuestFollower && World?.Game.QuestProgress?.Talk is { } talk &&
+			talk.Speaker == SNO && talk.Conversation == conversation;
+
+		private void RefreshTalk()
 		{
+			var offered = World.Game.QuestProgress?.Talk is { } talk && talk.Speaker == SNO;
+			if (offered == _offersTalk) return;
+			_offersTalk = offered;
+			Attributes[GameAttributes.Untargetable] = !offered;
+			Attributes[GameAttributes.NPC_Is_Operatable] = offered;
+			for (var slot = 0; slot < 8; slot++)
+			{
+				Attributes[GameAttributes.NPC_Has_Interact_Options, slot] = offered;
+				Attributes[GameAttributes.Conversation_Icon, slot] = offered ? 2 : 0;
+			}
+			Attributes.BroadcastChangedIfRevealed();
 		}
 
-		public void Update(int tickCounter)
+		public override void OnTargeted(Player player, TargetMessage message)
+		{
+			if (World.Game.QuestProgress?.Talk is { } talk && OffersTalk(talk.Conversation))
+				player.Conversations.StartConversation(talk.Conversation, this);
+		}
+
+		public virtual void Update(int tickCounter)
 		{
 			if (Brain == null || World == null)
 				return;
 
+			if (QuestFollower) RefreshTalk();
 			Brain.Update(tickCounter);
 
 			if (World.Game.TickCounter % 30 == 0 && !Dead)
@@ -213,7 +239,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			if (!base.OnUnreveal(player))
 				return false;
 
-			if (QuestFollower)
+			if (QuestFollower && ListedAsPet)
 			{
 				if(IsRevealedToPlayer(player))
 				player.InGameClient.SendMessage(new PetDetachMessage()

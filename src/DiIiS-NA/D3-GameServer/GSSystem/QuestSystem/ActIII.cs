@@ -15,12 +15,26 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 {
-	public class ActIII : QuestRegistry
+	public partial class ActIII : QuestRegistry
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
 		public ActIII(Game game) : base(game)
 		{
+		}
+
+		private const int BastionsKeep = 92945;
+
+		// Azmodan taunts the heroes who bring the quest this far. One resumed here has heard him.
+		private void PlaySceneAfterVision(WorldSno where, int vision, int scene)
+		{
+			if (Game.Empty)
+			{
+				PlayQuestScene(scene);
+				return;
+			}
+			VisionOfAzmodan.Appear(Game.GetWorld(where), vision);
+			PlayQuestScene(vision, scene);
 		}
 
 		public override void SetQuests()
@@ -59,7 +73,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 3,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._bastionskeepguard_melee_b_02_sgt_dalen, new LaunchConversation(196152));
+					ListenProximity(ActorSno._bastionskeepguard_melee_b_02_sgt_dalen, hero => !hero.Conversations.IsOpen(202570) &&
+						hero.World.GetActorsBySNO(ActorSno._bastionskeepguard_melee_b_02_sgt_dalen).Any(dalen => dalen.Visible &&
+							PowerSystem.PowerMath.Distance2D(dalen.Position, hero.Position) < 20f), new LaunchConversation(196152));
 					ListenConversation(196152, new Advance());
 					if (Game.Empty) UnlockTeleport(1);
 				})
@@ -94,19 +110,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 20,
 				Objectives = new List<Objective> { new Objective { Limit = 3, Counter = 0 } },
 				OnAdvance = new Action(() => {
-					Game.AddOnLoadWorldAction(WorldSno.a3dun_rmpt_level02, () =>
-					{
-						var world = Game.GetWorld(WorldSno.a3dun_rmpt_level02);
-						if (Game.CurrentQuest == 93684 && Game.CurrentStep == 18)
-						{
-						}
-						world.GetActorBySNO(ActorSno._bastionskeepguard_melee_a_02_event_injured_catapult_follower).NotifyConversation(2);
-						world.GetActorBySNO(ActorSno._a3_rampart_guard_captain_alt).NotifyConversation(2);
-						world.GetActorBySNO(ActorSno._act3_melee_soldier_manual_captain).NotifyConversation(2);
-					});
-					ListenInteract(ActorSno._bastionskeepguard_melee_a_02_event_injured_catapult_follower, 1, new FirstCatapult());
-					ListenInteract(ActorSno._a3_rampart_guard_captain_alt, 1, new SecondCatapult());
-					ListenInteract(ActorSno._act3_melee_soldier_manual_captain, 1, new LastCatapult());
+					RaiseTheCatapults();
 				})
 			});
 
@@ -116,7 +120,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 2,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._tyrael_act3, new Advance());
+					ListenTeleport(BastionsKeep, new Advance());
 				})
 			});
 
@@ -139,6 +143,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 20,
 				OnAdvance = new Action(() => {
+					PlaySceneAfterVision(WorldSno.a3dun_hub_keep, 202785, 134311);
 				})
 			});
 
@@ -148,6 +153,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 18,
 				OnAdvance = new Action(() => {
+					Game.AddOnLoadWorldAction(WorldSno.a3dun_hub_keep, () =>
+					{
+						if (Game.CurrentQuest == 93697 && Game.CurrentStep == 20)
+							RevealStartsHidden(Game.GetWorld(WorldSno.a3dun_hub_keep), ActorSno._demontrooper_a);
+					});
 					ListenTeleport(93103, new Advance());
 				})
 			});
@@ -158,14 +168,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 22,
 				OnAdvance = new Action(() => {
-					if (Game.Empty)
-                    {
-						var world = Game.GetWorld(WorldSno.a3dun_hub_keep);
-						while (world.GetActorBySNO(ActorSno._demontrooper_a, true) != null)
-							world.GetActorBySNO(ActorSno._demontrooper_a, true).Destroy();
-                    }
+					Game.AddOnLoadWorldAction(WorldSno.a3dun_hub_keep, () =>
+					{
+						foreach (var demon in Game.GetWorld(WorldSno.a3dun_hub_keep).GetActorsBySNO(ActorSno._demontrooper_a))
+							demon.Destroy();
+					});
 
-					ListenTeleport(136448, new Advance());
+					ListenTeleport(136448, new AzmodanInTheBreach());
+					ListenConversation(149010, new Advance());
 				})
 			});
 
@@ -199,7 +209,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						}
 					});
 					ListenConversation(137018, new EndCutScene());
-					ListenKill(ActorSno._gluttony, 1, new Advance());
+					ListenKill(ActorSno._gluttony, 1, new Advance(), WorldSno.gluttony_boss);
 				})
 			});
 
@@ -209,7 +219,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 3,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._tyrael_act3, new Advance());
+					ListenTeleport(BastionsKeep, new Advance());
 				})
 			});
 
@@ -289,7 +299,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 						}
 					});
 					ListenConversation(134282, new SpawnShadows());
-					ListenKill(ActorSno._shadowvermin_soulstoneevent, 8, new Advance());
+					ListenKill(ActorSno._shadowvermin_soulstoneevent, 8, new Advance(), WorldSno.a3dun_keep_hub_inn);
 				})
 			});
 
@@ -336,6 +346,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 4,
 				OnAdvance = new Action(() => {
+					PlayQuestScene(134423);
 				})
 			});
 
@@ -367,14 +378,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = false,
 				NextStep = 1,
 				OnAdvance = new Action(() => {
-					Game.AddOnLoadWorldAction(WorldSno.a3_battlefields_02, () =>
-					{
-						if (Game.CurrentQuest == 101756 && Game.CurrentStep == 9)
-						{
-							StartConversation(Game.GetWorld(WorldSno.a3_battlefields_02), 187146);
-						}
-					});
-					ListenProximity(ActorSno._waypoint, new Advance());
+					ListenTeleport(112565, new Advance());
 				})
 			});
 
@@ -389,8 +393,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					{
 						Open(Game.GetWorld(WorldSno.a3_battlefields_02), ActorSno._a3_battlefield_guardcatapult_door);
 					});
-					ListenKill(ActorSno._a3_battlefield_demonic_ballista, 2, new CompleteObjective(0));
-					ListenKill(ActorSno._a3battlefield_demon_trebuchetdevice, 1, new CompleteObjective(1));
+					ListenKill(ActorSno._a3_battlefield_demonic_ballista, 2, new CompleteObjective(0), WorldSno.a3_battlefields_02);
+					ListenKill(ActorSno._a3battlefield_demon_trebuchetdevice, 1, new CompleteObjective(1), WorldSno.a3_battlefields_02, taskIndex: 1);
 				})
 			});
 
@@ -400,6 +404,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 21,
 				OnAdvance = new Action(() => {
+					StartConversation(Game.GetWorld(WorldSno.a3_battlefields_02), 134723);
 					ListenProximity(ActorSno._tyrael_act3, new Advance());
 				})
 			});
@@ -441,6 +446,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 1,
 				OnAdvance = new Action(() => {
+					PlaySceneAfterVision(WorldSno.a3_battlefields_02, 203707, 203711);
 				})
 			});
 
@@ -451,6 +457,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 10,
 				OnAdvance = new Action(() => {
 					if (Game.Empty) UnlockTeleport(5);
+					TyraelFollows();
 					ListenProximity(ActorSno._a3dun_crater_st_demon_chainpylon_fire_azmodan, new Advance());
 					ListenTeleport(112580, new Advance());
 				})
@@ -462,13 +469,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 17,
 				OnAdvance = new Action(() => {
-					Game.AddOnLoadWorldAction(WorldSno.a3_battlefields_03, () =>
-					{
-						var world = Game.GetWorld(WorldSno.a3_battlefields_03);
-						try { world.GetActorBySNO(ActorSno._siegebreakerdemon).Destroy(); } catch { }
-						SpawnAt(world, ActorSno._siegebreakerdemon, ActorSno._adria);
-					});
-					ListenKill(ActorSno._siegebreakerdemon, 1, new Advance());
+					TyraelFollows();
+					SiegebreakerWaits();
+					ListenKill(ActorSno._siegebreakerdemon, 1, new Advance(), WorldSno.a3_battlefields_03);
 				})
 			});
 
@@ -479,8 +482,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 3,
 				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
-					ListenProximity(ActorSno._adria, new LaunchConversation(196366));
-					ListenConversation(196366, new Advance());
+					TyraelStaysBehind();
+					OfferQuestTalk(ActorSno._adria, new Advance(), 196366);
 					if (Game.Empty) UnlockTeleport(6);
 				})
 			});
@@ -533,7 +536,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 25,
 				OnAdvance = new Action(() => {
 					if (Game.Empty) UnlockTeleport(7);
-					ListenTeleport(85202, new Advance());
+					ListenTeleport(85202, new RunScript(() => { }), WorldSno.a3dun_crater_st_level04);
+					MeetCydaea();
 				})
 			});
 
@@ -544,8 +548,19 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 14,
 				Objectives = new List<Objective> { Objective.Default(), Objective.Default() },
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._succubus_daughterofpain, 3, new CompleteObjective(0));
-					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new CompleteObjective(1));
+					ListenKill(ActorSno._succubus_daughterofpain, 3, new RunScript(() =>
+					{
+						var tower = Game.GetWorld(WorldSno.a3dun_crater_st_level04);
+						SetActorOperable(tower, ActorSno._a3dun_crater_st_giantdemonheart_mob, true);
+						tower.GetActorBySNO(ActorSno._a3dun_crater_st_giantdemonheart_shield)?.FadeAway();
+						Game.QuestManager.CompleteObjective(0);
+					}), WorldSno.a3dun_crater_st_level04);
+					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new CompleteObjective(1), WorldSno.a3dun_crater_st_level04, taskIndex: 1);
+					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04, () =>
+					{
+						if (Game.CurrentQuest == 101758 && Game.CurrentStep == 25 && Game.QuestProgress.QuestTriggers[(int)ActorSno._succubus_daughterofpain].Counter < 3)
+							SetActorOperable(Game.GetWorld(WorldSno.a3dun_crater_st_level04), ActorSno._a3dun_crater_st_giantdemonheart_mob, false);
+					});
 				})
 			});
 
@@ -555,6 +570,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 29,
 				OnAdvance = new Action(() => {
+					if (!Game.Empty) StartConversation(Game.GetWorld(WorldSno.a3dun_crater_st_level04), 195530);
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04, () =>
 					{
 						Open(Game.GetWorld(WorldSno.a3dun_crater_st_level04), ActorSno._a3dun_battlefield_demon_chainpylon_locked);
@@ -579,17 +595,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 27,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._mistressofpain, 1, new Advance());
+					ListenKill(ActorSno._mistressofpain, 1, new Advance(), WorldSno.a3dun_crater_st_level04b);
+					CydaeaTaunts();
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04b, () =>
 					{
-						try
-						{
-							var world = Game.GetWorld(WorldSno.a3dun_crater_st_level04b);
-							(world.FindActorAt(ActorSno._a3dun_crater_st_demon_chainpylon_fire_mistressofpain, new Vector3D { X = 457.04f, Y = 359.03f, Z = 0.39f }, 20f) as Door).Open();
-							(world.FindActorAt(ActorSno._a3dun_crater_st_demon_chainpylon_fire_mistressofpain, new Vector3D { X = 356.04f, Y = 267.03f, Z = 0.28f }, 20f) as Door).Open();
-							SetActorOperable(world, ActorSno._a3dun_crater_st_giantdemonheart_mob, false);
-						}
-						catch { }
+						if (!AtStep(101758, 23)) return;
+						var tower = Game.GetWorld(WorldSno.a3dun_crater_st_level04b);
+						SetActorOperable(tower, ActorSno._a3dun_crater_st_giantdemonheart_mob, false);
+						foreach (var door in tower.GetAllDoors(ActorSno._a3dun_crater_st_demon_chainpylon_fire_mistressofpain).Where(d => d.Visible && !d.isOpened)) door.Open();
 					});
 				})
 			});
@@ -601,7 +614,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 1,
 				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
-					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new Advance());
+					ListenKill(ActorSno._a3dun_crater_st_giantdemonheart_mob, 1, new Advance(), WorldSno.a3dun_crater_st_level04b);
 					Game.AddOnLoadWorldAction(WorldSno.a3dun_crater_st_level04b, () =>
 					{
 						try
@@ -619,14 +632,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 32,
 				OnAdvance = new Action(() => {
-					ListenKill(ActorSno._azmodan, 1, new Advance());
-					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
-					{
-						var world = Game.GetWorld(WorldSno.a3dun_azmodan_arena);
-						Open(world, ActorSno._a3dun_crater_st_demon_chainpylon_fire_azmodan);
-						try { world.GetActorBySNO(ActorSno._azmodan).Destroy(); } catch { };
-						world.SpawnMonster(ActorSno._azmodan, new Vector3D { X = 395.553f, Y = 394.966f, Z = 0.1f });
-					});
+					ListenKill(ActorSno._azmodan, 1, new Advance(), WorldSno.a3dun_azmodan_arena);
+					AzmodanWaits();
 				})
 			});
 
@@ -637,11 +644,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 5,
 				OnAdvance = new Action(() => {
 					Game.CurrentEncounter.Activated = false;
-					ListenProximity(ActorSno._azmodan_bss_soulremnants, new Advance());
-					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
-					{
-						Game.GetWorld(WorldSno.a3dun_azmodan_arena).SpawnMonster(ActorSno._azmodan_bss_soulremnants, new Vector3D { X = 395.553f, Y = 394.966f, Z = 0.1f });
-					});
+					AzmodansSoul();
 				})
 			});
 
@@ -651,11 +654,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 39,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._tyrael_act3, new Advance());
-					Game.AddOnLoadWorldAction(WorldSno.a3dun_azmodan_arena, () =>
-					{
-						Game.GetWorld(WorldSno.a3dun_azmodan_arena).GetActorBySNO(ActorSno._azmodan_bss_soulremnants).Destroy();
-					});
+					ListenTeleport(BastionsKeep, new Advance());
 				})
 			});
 
@@ -665,8 +664,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Saveable = true,
 				NextStep = 46,
 				OnAdvance = new Action(() => {
-					ListenProximity(ActorSno._a3_rampart_guard_captain_alt, new LaunchConversation(160644));
-					ListenConversation(160644, new Advance());
+					OfferQuestTalk(ActorSno._a3_rampart_guard_captain_alt, new Advance(), 160644);
 				})
 			});
 

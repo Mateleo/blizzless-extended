@@ -62,6 +62,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public float DmgMultiplier => Monster.IsValid ? (1f + ((MonsterFF)Monster.Target).AttributeModifiers[55]) : 1f;
 		protected virtual float WeaponDamageMultiplier => 1f;
+		protected virtual float HealthMultiplier => 1f;
 		public Vector3D BasePoint { get; set; }
 
 		public ActorSno[] SnoSummons => (Monster.Target as MonsterFF)?.SNOSummonActor?.Select(x => (ActorSno)x).ToArray() ?? Array.Empty<ActorSno>();
@@ -175,16 +176,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return;
 			Brain.Update(tickCounter);
 
-			if (World.SNO == WorldSno.a4dun_diablo_arena)
-				if (SNO == ActorSno._diablo)
-					if (Attributes[GameAttributes.Hitpoints_Cur] < (Attributes[GameAttributes.Hitpoints_Max_Total] / 2))
-					{
-						Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-						World.Game.QuestManager.Advance();
-						var nextWorld = World.Game.GetWorld(WorldSno.a4dun_diablo_shadowrealm_01);
-						foreach (var plr in World.Players.Values)
-							plr.ChangeWorld(nextWorld, nextWorld.GetStartingPointById(172).Position);
-					}
+			if (SNO == ActorSno._diablo && World.Game.QuestProgress is QuestSystem.ActIV act)
+				act.CheckBanishment(this);
 
 			if (this is Boss)
 			{
@@ -222,7 +215,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		private float SoloHitpointsMax(GameBalance monsterLevels, int level)
 		{
 			var row = monsterLevels.MonsterLevel[level];
-			return (row.HPMin + _hitpointsRoll * row.HPDelta) * HpMultiplier * World.Game.MonsterHealthModifier(World);
+			return (row.HPMin + _hitpointsRoll * row.HPDelta) * HpMultiplier * HealthMultiplier * World.Game.MonsterHealthModifier(World);
 		}
 
 		internal void UpdatePartyScaling(int count)
