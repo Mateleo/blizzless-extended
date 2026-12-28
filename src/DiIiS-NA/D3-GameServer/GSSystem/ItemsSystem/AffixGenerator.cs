@@ -348,7 +348,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 							float result;
 							float minValue;
 							float maxValue;
-							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue, maximize: isPrimal ? true : null))
+							if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue,
+								maximize: LootRules.PrimalMaximize(item.Attributes[GameAttributes.Ancient_Rank], effect.AttributeId == GameAttributes.Item_Power_Passive.Id, item.ItemDefinition.Flags)))
 							{
 								if (effect.AttributeId == 369) continue;
 								if (effect.AttributeId == 380)
@@ -459,6 +460,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			item.AffixFamilies.Add(definition.AffixFamily0);
 			var before = Affix.Snapshot(item, definition);
 			List<float> Scores = new List<float>();
+			bool isPrimal = item.Attributes[GameAttributes.Ancient_Rank] >= 2;
 			foreach (var effect in definition.AttributeSpecifier)
 			{
 				if (effect.AttributeId <= 0)
@@ -467,7 +469,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 				float result;
 				float minValue;
 				float maxValue;
-				if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue))
+				if (FormulaScript.Evaluate(effect.Formula.ToArray(), item.RandomGenerator, out result, out minValue, out maxValue,
+					maximize: LootRules.PrimalMaximize(item.Attributes[GameAttributes.Ancient_Rank], effect.AttributeId == GameAttributes.Item_Power_Passive.Id, item.ItemDefinition.Flags)))
 				{
 					var attribute = GameAttributes.Attributes[effect.AttributeId];
 
@@ -475,8 +478,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 					if (effect.AttributeId == 380)
 					{
 						result = Math.Max(result, 1f);
-						if (definition.Name.Contains("Bracer") && item.GBHandle.GBID == 219884787)
-							result = 2;
+						if (isPrimal && definition.Name.Contains("Chest"))
+							result = 3f;
+						if (definition.Name.Contains("Bracer") && (isPrimal || item.GBHandle.GBID == 219884787))
+							result = 2f;
 					}
 					float score = (minValue == maxValue ? 0.5f : ((result - minValue) / (maxValue - minValue)));
 					Scores.Add(score);

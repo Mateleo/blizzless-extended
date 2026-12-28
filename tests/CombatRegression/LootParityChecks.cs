@@ -40,5 +40,17 @@ static class LootParityChecks
                     throw new Exception($"total {total}: expected ({p},{s},{r}), got {actual}");
             }
         });
+
+        check("LootRules.PrimalMaximize maximizes primals and honors LowerPowerRollIsBetter", () =>
+        {
+            if (LootRules.PrimalMaximize(0, false, 0) != null) throw new Exception("normal should roll randomly");
+            if (LootRules.PrimalMaximize(1, false, 0) != null) throw new Exception("ancient should roll randomly");
+            if (LootRules.PrimalMaximize(2, false, 0) != true) throw new Exception("primal affix should maximize");
+            if (LootRules.PrimalMaximize(2, true, 0) != true) throw new Exception("primal power should maximize");
+            if (LootRules.PrimalMaximize(2, true, LootRules.LowerPowerRollIsBetter) != false)
+                throw new Exception("primal lower-is-better power should minimize");
+            if (LootRules.PrimalMaximize(2, false, LootRules.LowerPowerRollIsBetter) != true)
+                throw new Exception("non-power affix on lower-is-better item should still maximize");
+        });
     }
 }

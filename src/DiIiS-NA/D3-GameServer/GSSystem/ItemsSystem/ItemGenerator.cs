@@ -661,6 +661,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 			var minLevel = level >= 70 ? 70 : Math.Max(Math.Min(level - 3, 60), 1);
 			var maxLevel = level >= 70 ? 73 : Math.Clamp(level, 1, 70);
 			var pool = EquipPool(minLevel, maxLevel, type, quality, ownerClass);
+			while (pool.Count == 0 && level < 70 && minLevel > 1)
+			{
+				minLevel = Math.Max(minLevel - 5, 1);
+				pool = EquipPool(minLevel, maxLevel, type, quality, ownerClass);
+			}
 			while (pool.Count == 0 && maxLevel < 73)
 			{
 				maxLevel = Math.Min(maxLevel + 3, 73);
