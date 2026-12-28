@@ -75,7 +75,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeyInt DeathLava = new TagKeyInt(74032);
 		public static TagKeyInt DeathHoly = new TagKeyInt(74048);
 		public static TagKeyInt DeathSpirit = new TagKeyInt(74064);
-		public static TagKeyInt DeathFlyingOrDefault = new TagKeyInt(71424);
+		public static TagKeyInt DeathInTwo = new TagKeyInt(71424);
 		public static TagKeyInt Spawn2 = new TagKeyInt(291072);
 		public static TagKeyInt Despawn = new TagKeyInt(410369);
 		public static TagKeyInt Stunned = new TagKeyInt(69680);
