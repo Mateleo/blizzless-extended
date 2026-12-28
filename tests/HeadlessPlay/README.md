@@ -114,6 +114,7 @@ recordings.
 | `inventory` | 1 | A backpack survives a trip to another world |
 | `itemcmd` | 2 | `!item`, artisan training, crafting levels, material tab, drop quality |
 | `affixes` | 1 | Legendaries with a fixed damage affix roll no second one |
+| `skillbonuses` | 1 | Item bonuses to a skill reach the hero for every active skill of every class and leave with the item |
 | `vendor` | 1 | Sell, buyback and repair prices |
 | `crafting` | 1 | Salvage, sockets, enchants and Kadala |
 | `kadala70` | 1 | Kadala at level 70 |

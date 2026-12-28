@@ -854,151 +854,34 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Crit_Percent_Bonus_Uncapped] =
             Inventory.GetItemBonus(GameAttributes.Crit_Percent_Bonus_Uncapped);
 
-        switch (Toon.Class)
+        if (Toon.Class == ToonClass.DemonHunter)
         {
-            case ToonClass.Barbarian:
-                Attributes[GameAttributes.Power_Resource_Reduction, 80028] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 80028);
-                Attributes[GameAttributes.Power_Resource_Reduction, 70472] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 70472);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 79242] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 79242);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 80263] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 80263);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 78548] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 78548);
-                Attributes[GameAttributes.Power_Resource_Reduction, 93885] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 93885);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 86989] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 86989);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 96296] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 96296);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 109342] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 109342);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 159169] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 159169);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 93885] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 93885);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 69979] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 69979);
-                break;
-            case ToonClass.DemonHunter:
-                Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.SecondaryResource] =
-                    Inventory.GetItemBonus(GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.SecondaryResource);
-                Attributes[GameAttributes.Bow] = Inventory.GetItemBonus(GameAttributes.Bow);
-                Attributes[GameAttributes.Crossbow] = Inventory.GetItemBonus(GameAttributes.Crossbow);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 129215] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 129215);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 134209] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 134209);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 77552] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 77552);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 75873] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 75873);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 86610] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 86610);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 131192] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 131192);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 131325] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 131325);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 77649] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 77649);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 134030] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 134030);
-                Attributes[GameAttributes.Power_Resource_Reduction, 129214] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 129214);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 75301] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 75301);
-                Attributes[GameAttributes.Power_Resource_Reduction, 131366] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 131366);
-                Attributes[GameAttributes.Power_Resource_Reduction, 129213] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 129213);
-                break;
-            case ToonClass.Monk:
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 95940] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 95940);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 96019] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 96019);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 96311] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 96311);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 97328] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 97328);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 96090] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 96090);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 97110] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 97110);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 121442] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 121442);
-                Attributes[GameAttributes.Power_Resource_Reduction, 111676] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 111676);
-                Attributes[GameAttributes.Power_Resource_Reduction, 223473] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 223473);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 96033] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 96033);
-                break;
-            case ToonClass.WitchDoctor:
-                Attributes[GameAttributes.Power_Resource_Reduction, 105963] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 105963);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 103181] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 103181);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 106465] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 106465);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 83602] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 83602);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 108506] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 108506);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 69866] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 69866);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 69867] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 69867);
-                Attributes[GameAttributes.Power_Resource_Reduction, 74003] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 74003);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 70455] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 103181);
-                Attributes[GameAttributes.Power_Resource_Reduction, 67567] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 67567);
-                Attributes[GameAttributes.Power_Cooldown_Reduction, 134837] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Cooldown_Reduction, 134837);
-                Attributes[GameAttributes.Power_Cooldown_Reduction, 67600] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Cooldown_Reduction, 67600);
-                Attributes[GameAttributes.Power_Cooldown_Reduction, 102573] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Cooldown_Reduction, 102573);
-                Attributes[GameAttributes.Power_Cooldown_Reduction, 30624] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Cooldown_Reduction, 30624);
-                break;
-            case ToonClass.Wizard:
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 30744] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 30744);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 30783] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 30783);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 71548] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 71548);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 1765] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 1765);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 30668] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 30668);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 77113] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 77113);
-                Attributes[GameAttributes.Power_Resource_Reduction, 91549] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 91549);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 87525] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 87525);
-                Attributes[GameAttributes.Power_Crit_Percent_Bonus, 93395] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Crit_Percent_Bonus, 93395);
-                Attributes[GameAttributes.Power_Resource_Reduction, 134456] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 134456);
-                Attributes[GameAttributes.Power_Resource_Reduction, 30725] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 30725);
-                Attributes[GameAttributes.Power_Duration_Increase, 30680] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Duration_Increase, 30680);
-                Attributes[GameAttributes.Power_Resource_Reduction, 69190] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Resource_Reduction, 69190);
-                Attributes[GameAttributes.Power_Cooldown_Reduction, 168344] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Cooldown_Reduction, 168344);
-                Attributes[GameAttributes.Power_Damage_Percent_Bonus, 71548] =
-                    Inventory.GetItemBonus(GameAttributes.Power_Damage_Percent_Bonus, 71548);
-                break;
+            Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.SecondaryResource] =
+                Inventory.GetItemBonus(GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.SecondaryResource);
+            Attributes[GameAttributes.Bow] = Inventory.GetItemBonus(GameAttributes.Bow);
+            Attributes[GameAttributes.Crossbow] = Inventory.GetItemBonus(GameAttributes.Crossbow);
         }
+
+        SetSkillAttributesByItems();
+    }
+
+    private static readonly GameAttributeF[] SkillItemAttributes =
+    {
+        GameAttributes.Power_Damage_Percent_Bonus, GameAttributes.Power_Crit_Percent_Bonus,
+        GameAttributes.Power_Resource_Reduction, GameAttributes.Power_Cooldown_Reduction,
+        GameAttributes.Power_Duration_Increase
+    };
+
+    // Every class skill is written, even at 0: gems and sets add on top, so a skipped one would grow on each refresh.
+    private void SetSkillAttributesByItems()
+    {
+        var kit = (DiIiS_NA.Core.MPQ.FileFormats.SkillKit)MPQStorage.Data.Assets[SNOGroup.SkillKit][Toon.HeroTable.SNOSKillKit0].Data;
+        foreach (var skill in kit.ActiveSkillEntries.Select(entry => entry.SNOPower))
+            foreach (var attribute in SkillItemAttributes)
+            {
+                var bonus = Inventory.GetItemBonus(attribute, skill);
+                if (Attributes[attribute, skill] != bonus) Attributes[attribute, skill] = bonus;
+            }
     }
 
     public void UpdatePercentageHP(float percent)

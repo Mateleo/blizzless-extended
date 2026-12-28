@@ -33,6 +33,12 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
+# Unreleased
+
+- **Item bonuses to a skill count for every skill.** Items with more damage or critical chance, a shorter cooldown or a lower cost for one skill had no effect on most skills, including all of the Crusader's and Necromancer's. They now work for every active skill of all seven classes.
+
+---
+
 # Patch 2.5.0
 
 *December 28, 2026*
