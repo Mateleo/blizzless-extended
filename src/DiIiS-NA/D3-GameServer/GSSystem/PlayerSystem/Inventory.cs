@@ -2679,6 +2679,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return Loaded ? GetEquippedItems().Where(Counts).Sum(item => item.Attributes[attributeI, attributeKey]) : _owner.Attributes[attributeI];
 		}
 
+		public IEnumerable<int> GetItemPowers() => GetEquippedItems()
+			.SelectMany(item => item.Attributes.AttributeKeys(GameAttributes.Item_Power_Passive))
+			.Where(key => key > 0).Select(key => key.Value).Distinct();
+
 		public void SetGemBonuses()
 		{
 			uint countofGems = 0;

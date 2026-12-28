@@ -162,6 +162,7 @@ public static class Scenarios
         ["npcsolo"] = NpcSoloChecks.Run,
         ["armory"] = UiActionChecks.Armory,
         ["altar"] = AltarChecks.Run,
+        ["itemspeed"] = ItemSkillSpeedChecks.Run,
         ["resistances"] = ResistanceChecks.Run,
         ["openworld"] = OpenWorldModeChecks.Run,
         ["bgsheroes"] = BgsChecks.Heroes,
