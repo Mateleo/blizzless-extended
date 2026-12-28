@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 
 namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 {
@@ -16,6 +17,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 		{
 			ConversationId = convSNOid;
 		}
+
+		// Retail plays a talk without a quest icon on approach, and marks its speaker nowhere (Imperius, 273790/41).
+		internal bool HasNoIcon => ConversationMetadata.Get(ConversationId) is { ConversationIcon: 0 };
 
 		public override void Execute(MapSystem.World world)
 		{

@@ -8,7 +8,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 {
-	[HandledSNO(ActorSno._x1_bog_catacombsportal_beaconloc_first)]
+	[HandledSNO(ActorSno._x1_bog_catacombsportal_beaconloc_first, ActorSno._x1_bog_catacombsportal_beaconloc)]
 	class A5BogBeacon : Gizmo
 	{
 		public bool isOpened = false;

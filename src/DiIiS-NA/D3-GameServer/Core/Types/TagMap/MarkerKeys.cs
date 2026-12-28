@@ -29,6 +29,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeyInt AdventureModeOnly = new TagKeyInt(2054);
 		public static TagKeyInt StoryModeOnly = new TagKeyInt(526341);
 		public static TagKeyInt RiftOnly = new TagKeyInt(2055);
+		public static TagKeyInt StartsHidden = new TagKeyInt(526337);
 		public static TagKeySNO ConversationList = new TagKeySNO(526080);
 		public static TagKeyFloat Scale = new TagKeyFloat(524288);
 		public static TagKeySNO OnActorSpawnedScript = new TagKeySNO(524808);

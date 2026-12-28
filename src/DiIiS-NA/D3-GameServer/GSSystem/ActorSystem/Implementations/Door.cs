@@ -19,6 +19,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	public class Door : Gizmo
 	{
 		public bool isOpened = false;
+		private int _solid = 1;
 		public Portal NearestPortal = null;
 		public List<Portal> HiddenPortals = new();
 		public bool Hides(Portal portal) => HiddenPortals.Contains(portal);
@@ -104,8 +105,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		public void Open()
 		{
-			if (StartsOpen()) return;
+			if (isOpened && StartsOpen()) return;
 
+			if (CollFlags != 0) _solid = CollFlags;
 			Logger.MethodTrace($"Opening door $[underline green]${SNO}$[/]$ in world $[underline green]${World.SNO}$[/]$");
 			World.BroadcastIfRevealed(plr => new PlayAnimationMessage
 			{
@@ -165,6 +167,22 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				});
 			}
 
+			Attributes.BroadcastChangedIfRevealed();
+		}
+
+		// For a gate that shuts the heroes in: it opens again only by Open().
+		public void Close()
+		{
+			if (!isOpened) return;
+			isOpened = false;
+			CollFlags = _solid;
+			if (AnimationSet?.Animations.TryGetValue(AnimationSetKeys.Closing.ID, out var closing) == true)
+				PlayAnimation(5, closing);
+			World.BroadcastIfRevealed(plr => new ACDCollFlagsMessage { ActorID = DynamicID(plr), CollFlags = CollFlags }, this);
+			World.BroadcastIfRevealed(plr => new SetIdleAnimationMessage { ActorID = DynamicID(plr), AnimationSNO = AnimationSetKeys.IdleDefault.ID }, this);
+			Attributes[GameAttributes.Gizmo_Has_Been_Operated] = false;
+			Attributes[GameAttributes.Gizmo_State] = 0;
+			Attributes[GameAttributes.Disabled] = true;
 			Attributes.BroadcastChangedIfRevealed();
 		}
 

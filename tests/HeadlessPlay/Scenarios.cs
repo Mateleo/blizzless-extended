@@ -33,7 +33,11 @@ public static class Scenarios
     {
         ["smoke"] = Smoke,
         ["escorts"] = EscortChecks.Run,
+        ["escortcatchup"] = EscortCatchUpChecks.Run,
         ["adria"] = EscortChecks.Adria,
+        ["escortstory"] = EscortStoryChecks.Run,
+        ["act1mechanics"] = ActOneMechanicsChecks.Run,
+        ["actchange"] = EscortStoryChecks.ActChange,
         ["detectors"] = PlaythroughWatchChecks.Run,
         ["waypoints"] = Waypoints,
         ["party"] = Party,
@@ -49,6 +53,8 @@ public static class Scenarios
         ["revealstress"] = RevealStress,
         ["movestress"] = MoveStressChecks.Run,
         ["questresume"] = QuestResume,
+        ["questopenings"] = QuestOpenings,
+        ["questdialogue"] = HiddenMarkerChecks.Dialogue,
         ["campaignreset"] = CampaignResetChecks.Run,
         ["lastmode"] = LastPlayedModeChecks.Run,
         ["hardcore"] = HardcoreChecks.Run,
@@ -70,6 +76,9 @@ public static class Scenarios
         ["ambientdeaths"] = AmbientDeathChecks.Run,
         ["traps"] = TrapChecks.Run,
         ["banter"] = BanterChecks.Run,
+        ["followerlines"] = FollowerLineChecks.Run,
+        ["townlists"] = TownListChecks.Run,
+        ["tyraeltopics"] = TownListChecks.Tyrael,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,
@@ -88,6 +97,15 @@ public static class Scenarios
         ["gateguards"] = GateGuardChecks.Run,
         ["density"] = DensityChecks.Run,
         ["northgate"] = NorthGateChecks.Run,
+        ["killscope"] = KillScopeChecks.Run,
+        ["act3mechanics"] = ActThreeMechanicsChecks.Run,
+        ["act3story"] = ActThreeStoryChecks.Run,
+        ["retailcallouts"] = StoryLineChecks.Callouts,
+        ["act1lines"] = StoryLineChecks.ActOne,
+        ["act2lines"] = StoryLineChecks.ActTwo,
+        ["act3lines"] = StoryLineChecks.ActThree,
+        ["sideevents"] = SideEventChecks.ActsOneAndTwo,
+        ["sideevents3"] = SideEventChecks.ActThree,
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,
         ["challengerift"] = ChallengeRiftChecks.Run,
@@ -109,6 +127,15 @@ public static class Scenarios
         ["questmarkers"] = QuestMarkerChecks.Run,
         ["questdots"] = QuestMarkerChecks.Dots,
         ["itherael"] = QuestScriptSpawnChecks.Itherael,
+        ["diablophases"] = DiabloPhaseChecks.Run,
+        ["act4rifts"] = ActFourRiftChecks.Run,
+        ["diablomechanics"] = DiabloMechanicsChecks.Run,
+        ["hiddenmarkers"] = HiddenMarkerChecks.Run,
+        ["act2mechanics"] = Act2MechanicsChecks.Run,
+        ["act5mechanics"] = Act5MechanicsChecks.Run,
+        ["act2story"] = Act2StoryChecks.Run,
+        ["act5story"] = Act5StoryChecks.Run,
+        ["act5events"] = Act5EventChecks.Run,
         ["legacyofcain"] = LegacyOfCainChecks.Run,
         ["waypointunlocks"] = WaypointUnlockChecks.Run,
         ["portaldest"] = PortalDestinationChecks.Run,
@@ -119,6 +146,7 @@ public static class Scenarios
         ["commandlist"] = CommandListChecks.Run,
         ["animations"] = AnimationChecks.Run,
         ["skeletonking"] = SkeletonKingChecks.Run,
+        ["bosspowers"] = BossPowerChecks.Run,
         ["belialportal"] = BossPortalChecks.Belial,
         ["belialsoul"] = BossPortalChecks.BelialSoul,
         ["vendor"] = VendorChecks.Run,
@@ -145,6 +173,38 @@ public static class Scenarios
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);
     static readonly GameAttributeF HpCur = GameAttributes.Hitpoints_Cur, HpMax = GameAttributes.Hitpoints_Max_Total;
 
+    static bool QuestOpenings(Options o)
+    {
+        var ok = true;
+        foreach (var (act, quest, conversation) in new[]
+        {
+            (0, 72546, 138268), (0, 72801, 141902), (0, 136656, 120253),
+            (100, 57331, 213860), (100, 78266, 123146), (100, 57335, 145891), (100, 121792, 59896),
+            (200, 93697, 134311), (200, 101756, 134423), (200, 101750, 203711),
+            (400, 284683, 284649), (400, 285098, 285100), (400, 257120, 346431)
+        })
+        {
+            using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"opening{Guid.NewGuid():N}"),
+                act: act, quest: quest, step: -1, level: 60);
+            s.JoinAll(JoinTimeout);
+            ok &= Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.IsOpen(conversation), TimeSpan.FromSeconds(5)) &&
+                s.Game.CurrentQuest == quest && s.Game.CurrentStep == -1 && s.Game.QuestProgress.QuestTriggers.ContainsKey(conversation),
+                $"{quest}/-1 waits for {conversation} on resume (actual {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+            if (quest == 285098)
+            {
+                lock (s.Game.UpdateLock)
+                {
+                    var talks = s.Bot0.Player.Conversations;
+                    talks.Stop(285100);
+                    ok &= Expect(s.Game.CurrentStep == -1 && talks.IsOpen(344228), "Urzael is named before the objective changes");
+                    talks.Stop(344228);
+                    ok &= Expect(s.Game.CurrentStep == 1 && talks.Plays(285106) == 1, "Myriam offers enchanting once");
+                }
+            }
+        }
+        return ok;
+    }
+
     static bool QuestResume(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1), act: 0, quest: 87700, step: 26, level: 1);
@@ -166,10 +226,22 @@ public static class Scenarios
             $"72546/26 resumes with the Southern Highlands waypoint open ({string.Join(",", s.Game.OpenedWaypoints)})");
         var id = s.Bot0.Player.Toon.PersistentID;
         s.Bot0.Client.Send(new DWordDataMessage { Id = (int)Opcodes.TeleportToWaypoint, Field0 = 11 });
-        return ok & Expect(s.WaitUntil(() => DBSessions.SessionGet<DBToon>(id)?.CurrentQuestStepId == 47 &&
+        ok = ok & Expect(s.WaitUntil(() => DBSessions.SessionGet<DBToon>(id)?.CurrentQuestStepId == 47 &&
                     DBSessions.SessionQueryWhere<DBQuestHistory>(h => h.DBToon.Id == id && h.QuestId == 72546).Any(h => h.QuestStep == 47),
                 TimeSpan.FromSeconds(10)),
             $"the Highlands waypoint advances 72546 to step 47 and saves it (game {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        var karyna = s.Bot0.Player.World.GetActorsBySNO(ActorSno._mystic_b).OfType<InteractiveNPC>()
+            .FirstOrDefault(n => n.Visible && !n.Hidden && n.Conversations.Any(c => c.ConversationSNO == 191511));
+        if (!Expect(karyna != null && !s.Game.QuestProgress.QuestTriggers.ContainsKey((int)ActorSno._mystic_b),
+            "Karyna offers 191511 without an approach trigger")) return false;
+        lock (s.Game.UpdateLock) s.Bot0.Player.Teleport(karyna.Position);
+        ok &= Expect(s.WaitUntil(() => karyna.IsRevealedToPlayer(s.Bot0.Player) && QuestMarkerChecks.Marked(s.Bot0, karyna),
+            TimeSpan.FromSeconds(5)) && karyna.Attributes[GameAttributes.Conversation_Icon, 0] == 2 &&
+            !s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(191511) != 0, TimeSpan.FromSeconds(1)),
+            "Karyna has a quest icon and map marker and stays silent beside the hero");
+        s.Bot0.Use(-1, karyna);
+        return ok & Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.Plays(191511) == 1, TimeSpan.FromSeconds(5)),
+            "clicking Karyna starts the quest talk");
     }
 
     static bool ResumeActV(Options o)

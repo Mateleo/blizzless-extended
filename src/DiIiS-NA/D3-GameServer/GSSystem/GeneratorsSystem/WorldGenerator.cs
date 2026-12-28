@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.Extensions;
@@ -188,6 +189,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			SyntheticTilesets.Layout synthetic = null;
 			if (SyntheticTilesets.IsTileset(worldSNO))
 				world.worldData.DynamicWorld = true;
+			if (WestmarchHouses.Of(worldSNO) != null)
+				world.worldData.DynamicWorld = false;
 			// Adventure Mode's Gardens of Hope tiers (#161) and the Set Dungeons (#185) have no layout data: built from
 			// their scenes' grid.
 			var fixedPlan = GardensOfHopeTiers.Scenes(worldSNO) ?? SetDungeonLayouts.Scenes(worldSNO);
@@ -356,7 +359,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			float minY = 0.0f;
 
 			if (world.worldData.SceneParams?.SceneChunks is not { Count: > 0 } && SyntheticTilesets.Covers(worldSNO) &&
-			    SyntheticTilesets.NamedScene(worldAsset.Name) is { } named)
+			    SyntheticTilesets.NamedScene(worldSNO, worldAsset.Name) is { } named)
 			{
 				var area = SyntheticTilesets.LevelAreaFor(Game, worldSNO, worldAsset.Name);
 				world.worldData.CreateNewSceneParams();
@@ -525,8 +528,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			switch (worldSNO)
 			{
 				case WorldSno.x1_pand_ext_2_battlefields:
-					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_pandext_siegerune);
-					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_pandext_siegerune);
+					QuestSystem.SiegeRunes.Guard(world);
 					break;
 				case WorldSno.x1_westm_zone_03:
 					RandomSpawnInWorldWithLevelArea(world, ActorSno._x1_deathmaiden_unique_fire_a);
@@ -1258,7 +1260,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				{
 					if (drlgParam.LevelArea != -1)
 					{
-						chunk.SceneSpecification.SNOLevelAreas[0] = drlgParam.LevelArea;
+						chunk.SceneSpecification.SNOLevelAreas[0] = CatacombsDeadEnds.GetValueOrDefault(worldSNO, drlgParam.LevelArea);
 						chunk.SceneSpecification.SNOWeather = drlgParam.Weather;
 					}
 					if (worldSNO == WorldSno.x1_bog_01)
@@ -1270,6 +1272,14 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			}
 			return true;
 		}
+
+		// The bog's three false passages. Their DRLG parameters name the Ruins' own area (283553), their scenes the ones here.
+		internal static readonly FrozenDictionary<WorldSno, int> CatacombsDeadEnds = new Dictionary<WorldSno, int>
+		{
+			[WorldSno.x1_catacombs_fakeentrance_02] = 341036,
+			[WorldSno.x1_catacombs_fakeentrance_03] = 341039,
+			[WorldSno.x1_catacombs_fakeentrance_04] = 341041,
+		}.ToFrozenDictionary();
 
 		private void AddFillers(Dictionary<Vector3D, TileInfo> worldTiles, Dictionary<int, TileInfo> tiles, int chunkSize)
 		{
@@ -1359,15 +1369,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			{
 				newTile = GetTile(tiles, 91612);
 			}
-			if (tiles.ContainsKey(72876) && incCounter)
-			{
-				if (!ContainsTileType(worldTiles, TileTypes.EventTile1))
-					newTile = GetTile(tiles, 72876);
-				if (counter == 1)
-					newTile = GetTile(tiles, 111118);
-				if (counter == 2)
-					newTile = GetTile(tiles, 71341);
-			}
+			// Stonefort: the lift ambush (a3dun_rmpt_EW_01) is missing from the world's tile list, then come the catapults.
+			if (tiles.TryGetValue(72876, out var firstCatapult) && incCounter)
+				newTile = counter switch
+				{
+					0 => firstCatapult.WithScene(71078),
+					1 => firstCatapult,
+					2 => GetTile(tiles, 111118),
+					3 => GetTile(tiles, 71341),
+					_ => newTile
+				};
 
 			if (tiles.ContainsKey(69230) && counter == 1 && incCounter)
 			{
@@ -1730,9 +1741,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							LoadMonstersLayout(world, wid, scene);
 					}
 					#region unique spawn
-					if (SpawnGenerator.Spawns.ContainsKey(wid) && SpawnGenerator.Spawns[wid].Dangerous.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
+					var uniques = SpawnGenerator.UniquePool(wid, Game.CurrentActEnum == ActEnum.OpenWorld);
+					if (uniques.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
 					{
-						var randomUnique = new SNOHandle(SpawnGenerator.Spawns[wid].Dangerous.PickRandom());
+						var randomUnique = new SNOHandle(uniques.PickRandom());
 						var scene = levelAreas.First().Value.PickRandom();
 						int x = FastRandom.Instance.Next(scene.NavMesh.SquaresCountX);
 						int y = FastRandom.Instance.Next(scene.NavMesh.SquaresCountY);
@@ -1811,9 +1823,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 							LoadMonstersLayout(world, la, scene);
 					}
 					#region unique spawn
-					if (SpawnGenerator.Spawns.ContainsKey(la) && SpawnGenerator.Spawns[la].Dangerous.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
+					var uniques = SpawnGenerator.UniquePool(la, Game.CurrentActEnum == ActEnum.OpenWorld);
+					if (uniques.Count > 0 && FastRandom.Instance.NextDouble() < 0.5)
 					{
-						var randomUnique = new SNOHandle(SpawnGenerator.Spawns[la].Dangerous.PickRandom());
+						var randomUnique = new SNOHandle(uniques.PickRandom());
 						var scene = levelAreas[la].PickRandom();
 						int x = FastRandom.Instance.Next(scene.NavMesh.SquaresCountX);
 						int y = FastRandom.Instance.Next(scene.NavMesh.SquaresCountY);

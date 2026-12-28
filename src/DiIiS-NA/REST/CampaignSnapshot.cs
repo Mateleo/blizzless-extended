@@ -3,6 +3,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using System.Collections.Generic;
 using System.Text.Json;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 
 namespace DiIiS_NA.REST;
@@ -26,7 +27,8 @@ public static class CampaignSnapshot
             var a = pair.Value;
             if (a.SNO == ActorSno._trout_oldtristram_exit_gate && a.Position != null &&
                 MovementHelpers.GetDistance(origin, a.Position) <= 45) atGate = true;
-            var escort = a is Minion { QuestFollower: true };
+            // The people from the carts of Caldeum share their looks: two alike are no duplicate companion.
+            var escort = a is Minion { QuestFollower: true } and not Refugee;
             if (!escort && a is not NPC && a is not Monster) continue;
             var pos = a.Position;
             if (pos == null || a.World != world) continue;

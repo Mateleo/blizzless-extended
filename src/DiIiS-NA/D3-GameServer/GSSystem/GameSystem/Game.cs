@@ -305,6 +305,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public QuestRegistry SideQuestProgress;
 
+		public StoryLines StoryLines { get; }
+
 		public WorldGenerator WorldGenerator;
 
 		public GameDBSession GameDbSession;
@@ -403,6 +405,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			CurrentSideStep = -1;
 			QuestProgress = null;
 			SideQuestProgress = new Events(this);
+			StoryLines = new StoryLines(this);
 
 			var loopThread = new Thread(Update) { Name = "GameLoopThread", IsBackground = true };
 			;
@@ -529,6 +532,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						LockdownTimer?.Update(_tickCounter);
 						QuestTimer?.Update(_tickCounter);
 						UpdateScenes();
+						StoryLines.Update();
+						SideQuestProgress.Update();
 						SetDungeon.Update();
 						PlaythroughWatch.Tick(this);
 					}
@@ -859,6 +864,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 							.Position);
 					}
 
+					// Enter runs off the game thread. A tick during StartConversation can finish a line before it starts.
+					if (Empty && QuestProgress is { Opening: > 0 } progress)
+					{
+						var opening = progress.Opening;
+						EnqueueTickAction(() =>
+						{
+							if (QuestProgress == progress && progress.Opening == opening && Players.ContainsKey(joinedPlayer.InGameClient))
+								QuestManager.PlayOpening(joinedPlayer);
+						});
+					}
 					Empty = false;
 					joinedPlayer.SendLastWaypointLevelArea();
 					joinedPlayer.Armory.SendAll();
@@ -1212,6 +1227,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (act < 3000) QuestManager.SaveQuestProgress(false);
 			OpenedWaypoints = new List<int>() { };
 			OpenReachedWaypoints();
+			QuestManager.BeginAct();
 			foreach (var plr in Players)
 			{
 				plr.Key.SendMessage(new ActTransitionMessage
@@ -1334,14 +1350,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				plr.Value.PlayCutscene(0);
 			}
 
-			try
-			{
-				QuestManager.Quests[QuestsOrder[0]].Steps[-1].OnAdvance.Invoke();
-			}
-			catch (Exception e)
-			{
-				Logger.WarnException(e, "onAdvance():");
-			}
+			QuestManager.PublishStep();
 		}
 
 		private void ApplyReloadedMods()

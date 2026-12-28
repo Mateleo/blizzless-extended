@@ -61,7 +61,7 @@
     "LookupRange": 100.0
   },
   "Boss": {
-    "HealthMultiplier": 2.0,
+    "HealthMultiplier": 1.0,
     "DamageMultiplier": 1.0
   },
   "Quest": {

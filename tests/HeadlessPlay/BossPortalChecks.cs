@@ -54,6 +54,9 @@ internal static class BossPortalChecks
             TriggerType = DiIiS_NA.Core.MPQ.FileFormats.QuestStepObjectiveType.InteractWithActor, Count = 1, QuestEvent = heard
         };
         bot.Use(-1, soul);
+        // Adria speaks over it first.
+        s.WaitUntil(() => player.Conversations.IsOpen(80312), TimeSpan.FromSeconds(10));
+        lock (s.Game.UpdateLock) player.Conversations.Stop(80312);
         var ok = Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 27 && soul.World == null, TimeSpan.FromSeconds(10)),
             $"taking it completes the step and removes it (step {s.Game.CurrentStep})");
         return ok & Scenarios.Expect(s.WaitUntil(() => heard.World == room, TimeSpan.FromSeconds(5)),

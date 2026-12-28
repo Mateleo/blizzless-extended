@@ -9,6 +9,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 	class BelialStageThree : QuestEvent
 	{
 
+		private bool _played;
+
 		public BelialStageThree()
 			: base(0)
 		{
@@ -16,11 +18,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 
 		public override void Execute(MapSystem.World world)
 		{
+			// The scene ends for each hero of the party in turn.
+			if (_played) return;
+			_played = true;
 			foreach (var plr in world.Players.Values)
 			{
 				plr.InGameClient.SendMessage(new BoolDataMessage(Opcodes.CameraTriggerFadeToBlackMessage) { Field0 = true });
 				plr.InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage) { });
-				break;
 			}
 			foreach (var m in world.GetActorsBySNO(ActorSno._belial_trueform))
 				m.Destroy();

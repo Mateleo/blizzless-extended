@@ -43,7 +43,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		protected InventoryGrid _vendorGrid;
 
 		protected int level = 1;
-		private bool _collapsed = false;
 		protected override bool? AlwaysInteractive => true;
 
 		public Vendor(World world, ActorSno sno, TagMap tags)
@@ -314,48 +313,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public void DeleteItem(Item item)
 		{
 			_vendorGrid.DeleteItem(item);
-		}
-
-		public override void OnPlayerApproaching(Player player)
-		{
-			base.OnPlayerApproaching(player);
-			try
-			{
-				if (Visible)
-					if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale * Scale && !_collapsed)
-					{
-						_collapsed = true;
-
-						int convId = -1;
-
-						switch (SNO)
-						{
-							case ActorSno._a1_uniquevendor_miner_intown:
-							case ActorSno._a1_uniquevendor_miner_intown_01:
-								convId = 210879; break;
-
-							case ActorSno._a2_uniquevendor_miner_intown:
-							case ActorSno._a2_uniquevendor_miner_intown_01:
-								convId = 211399; break;
-
-							case ActorSno._a3_uniquevendor_miner_intown_01:
-								convId = 211267; break;
-
-							case ActorSno._a4_uniquevendor_miner_intown_01:
-								convId = 211447; break;
-
-							case ActorSno._x1_a5_uniquevendor_miner:
-							case ActorSno._x1_a5_uniquevendor_warehouseminer:
-								convId = 309840; break;
-
-						}
-						if (convId != -1)
-                        {
-							player.Conversations.StartConversation(convId);
-                        }
-					}
-			}
-			catch { }
 		}
 	}
 }

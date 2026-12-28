@@ -10,9 +10,11 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
@@ -180,8 +182,12 @@ public static class PlaythroughWatch
 
     static bool Shown(Actor a) => a.Visible && !a.Hidden && !a.Dead;
 
-    // These classes are server logic the client is never told about.
-    static bool Unseen(Actor a) => a is Spawner or StartingPoint or Savepoint or Checkpoint or ServerProp { ServerOnly: true } or ActorSystem.Environment { ClientBuilt: true };
+    // These actors are server logic or deliberately withheld from the client by Reveal/OnReveal.
+    static bool Unseen(Actor a) => a is Spawner or StartingPoint or Savepoint or Checkpoint
+        or ServerProp { ServerOnly: true } or ActorSystem.Environment { ClientBuilt: true }
+        or CursedChest { IsCursed: false } or LootContainer { rewardChestAvailable: false }
+        || (a.SNO.IsAdventureModeActor() && a.World?.Game.CurrentAct != 3000)
+        || (a.SNO.IsUberWorldActor() && a.World is { } w && !w.SNO.IsUberWorld());
 
     // Beyond the reveal radius the client is not expected to know an actor yet.
     static bool Known(Actor a, Player hero) => a.IsRevealedToPlayer(hero) ||
@@ -200,8 +206,9 @@ public static class PlaythroughWatch
         {
             var world = inWorld.Key;
             var name = world.SNO.ToString();
-            var here = world.Actors.Values.ToArray();
-            (Player Hero, float Distance) Nearest(Actor a) => inWorld.Select(h => (h, PowerMath.Distance2D(h.Position, a.Position)))
+            // Each hero sees the spirit of their own class only.
+            var here = world.Actors.Values.Where(a => a is not A5ClassGhost ghost || inWorld.Any(ghost.IsMeantFor)).ToArray();
+            (Player Hero, float Distance) Nearest(Actor a) => inWorld.Where(h => a is not A5ClassGhost ghost || ghost.IsMeantFor(h)).Select(h => (h, PowerMath.Distance2D(h.Position, a.Position)))
                 .MinBy(x => x.Item2);
             foreach (var a in here)
             {
@@ -243,7 +250,7 @@ public static class PlaythroughWatch
                     ObjectiveType.InteractWithActor => (int)a.SNO == key && !a.Attributes[GameAttributes.Disabled] &&
                         !a.Attributes[GameAttributes.Gizmo_Has_Been_Operated] &&
                         (trigger.TargetIds == null || trigger.TargetIds.ContainsKey(a.GlobalID)),
-                    ObjectiveType.EnterTrigger => (int)a.SNO == key,
+                    ObjectiveType.EnterTrigger => (int)a.SNO == key && trigger.QuestEvent is not LaunchConversation { HasNoIcon: true },
                     ObjectiveType.KillMonster => trigger.Marked && (int)a.SNO == key,
                     ObjectiveType.HadConversation => a is InteractiveNPC n && n.OffersConversation(key),
                     ObjectiveType.EnterLevelArea => a is Portal { Destination: { } to } && to.DestLevelAreaSNO == key,
@@ -261,7 +268,8 @@ public static class PlaythroughWatch
                     continue;
                 // Its speaker may stand in another world than the hero's (Leah in the inn).
                 var portraying = game.Worlds.ToArray().SelectMany(w => w.Actors.Values.ToArray())
-                    .Where(a => (int)a.SNO == conversation.SNOPrimaryNpc && a.Position != null).ToList();
+                    .Where(a => (int)a.SNO == conversation.SNOPrimaryNpc && a.Position != null &&
+                        (a is not A5ClassGhost ghost || inWorld.Any(ghost.IsMeantFor))).ToList();
                 // A follower's lines, and those of a speaker without a conversation list, are started by a script.
                 if (!portraying.Any(a => a is InteractiveNPC { HasConversationList: true }) || portraying.Any(a => a is Minion)) continue;
                 speakers.Add(new(key, portraying[0].SNO.ToString(), name, portraying.Select(a =>
