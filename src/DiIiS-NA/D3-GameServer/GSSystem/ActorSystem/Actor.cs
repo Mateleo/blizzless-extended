@@ -967,7 +967,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				// The client puts an actor on its minimap list only on this message (FUN_14035d3c0): without it a quest
 				// monster has no red dot, whatever its attributes (#223).
-				if (this is Player or NPC or Monster)
+				if (this is Player or NPC or Monster || Attributes[GameAttributes.Quest_Monster])
 					player.InGameClient.SendMessage(new ACDCreateActorMessage(objId));
 
 				TrickleMessage trickle = new TrickleMessage()

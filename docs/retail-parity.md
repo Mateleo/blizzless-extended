@@ -72,6 +72,8 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   (`channelteleport`).
 - **Barks** wait for each other: nobody starts one while the hero is spoken to, and who had to wait speaks once it is quiet
   (`barkoverlap`).
+- **The gold dot** in a quest ring is `Quest_Monster` on a gizmo listed after `ACDCreateActorMessage`: what the objective wants
+  used or reached, but not a way out or an NPC (`questdots`).
 - **Weapons in hand:** the client draws them only for an actor sent with bit 0 of `ACDEnterKnown.Flags` (`follower`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and friends shoot only where `World.HasClearShot`.
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type
