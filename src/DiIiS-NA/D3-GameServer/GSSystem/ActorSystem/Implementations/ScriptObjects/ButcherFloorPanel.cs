@@ -27,8 +27,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 			CollFlags = 0;
 			WalkSpeed = 0;
 			Attributes[GameAttributes.Invulnerable] = true;
-			(Brain as MonsterBrain).RemovePresetPower(30592);
-			(Brain as MonsterBrain).AddPresetPower(96925);
+			Attributes[GameAttributes.Untargetable] = true;
+			if (Brain is MonsterBrain monsterBrain)
+			{
+				monsterBrain.RemovePresetPower(30592);
+				monsterBrain.DeActivate();
+			}
 		}
 
 	}

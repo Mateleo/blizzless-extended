@@ -15,12 +15,21 @@ using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
 using static DiIiS_NA.Core.MPQ.FileFormats.GameBalance;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
+using MonsterFF = DiIiS_NA.Core.MPQ.FileFormats.Monster;
 
 namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 {
 	internal static class MonsterAffixRules
 	{
 		public static int AffixCountForLevel(int level) => level < 30 ? 1 : level < 50 ? 2 : level < 60 ? 3 : 4;
+
+		// MonsterAffixes.gam stores a 70-entry per-level mask in BS[0..69] (levels 1..70); BS[70..98] are zero.
+		public static bool IsAllowedAtLevel(byte[] levelMask, int level)
+		{
+			if (levelMask == null || levelMask.Length == 0) return true;
+			int idx = Math.Clamp(level - 1, 0, Math.Min(69, levelMask.Length - 1));
+			return levelMask[idx] != 0;
+		}
 
 		public static List<T> Select<T>(
 			IEnumerable<T> pool,
@@ -126,6 +135,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 		public static bool IsCrowdControl(MonsterAffixesTable def) => def.I8 == 1;
 
+		public static bool IsAllowedAtLevel(MonsterAffixesTable def, int level) =>
+			def != null && MonsterAffixRules.IsAllowedAtLevel(def.BS, level);
+
 		public static bool MinionsInherit(MonsterAffixesTable def) => def.SNOOnSpawnPowerMinion > 0;
 
 		public static MonsterAffixesTable FindAffix(string name) =>
@@ -165,16 +177,50 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			_ => null
 		};
 
+		private static MonsterFF GetMonsterData(Actor monster) =>
+			monster is Living living && living.Monster.IsValid ? living.Monster.Target as MonsterFF : null;
+
+		private static bool IsDisallowedForMonster(MonsterAffixesTable def, MonsterFF monsterData)
+		{
+			var disallowed = monsterData?.GBIdDisallowedAffixes;
+			if (disallowed == null) return false;
+			for (int i = 0; i < disallowed.Length; i++)
+				if (disallowed[i] != -1 && disallowed[i] != 0 && disallowed[i] == def.Hash)
+					return true;
+			return false;
+		}
+
+		public static List<MonsterAffixesTable> FixedAffixes(Actor monster)
+		{
+			var fixedDefs = new List<MonsterAffixesTable>();
+			var monsterData = GetMonsterData(monster);
+			if (monsterData?.GBIdAffixes == null) return fixedDefs;
+
+			var seen = new HashSet<int>();
+			foreach (int hash in monsterData.GBIdAffixes)
+			{
+				if (hash == -1 || hash == 0) continue;
+				if (IsMarkerAffix(hash) || !seen.Add(hash)) continue;
+				if (DefsByHash.TryGetValue(hash, out var def))
+					fixedDefs.Add(def);
+			}
+			return fixedDefs;
+		}
+
 		public static List<Affix> Generate(Actor monster, int affixesCount, string requiredAffixName = null)
 		{
 			if (monster == null) return new List<Affix>();
+
+			var monsterData = GetMonsterData(monster);
+			int level = monster.Attributes[GameAttributes.Level];
+			if (level <= 0) level = 1;
 
 			var seed = new List<MonsterAffixesTable>();
 			if (!string.IsNullOrEmpty(requiredAffixName) && DefsByName.TryGetValue(requiredAffixName, out var required))
 				seed.Add(required);
 
 			var selectedGroups = MonsterAffixRules.Select(
-				AffixList.Where(a => IsEligibleForActor(a, monster)),
+				AffixList.Where(a => IsEligibleForActor(a, monster) && IsAllowedAtLevel(a, level) && !IsDisallowedForMonster(a, monsterData)),
 				affixesCount,
 				a => a.I2,
 				IsDefensive,
@@ -188,6 +234,43 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				selectedGroups.Add(markerDef);
 
 			ApplyAffixList(monster, selectedGroups, isMinion: monster is RareMinion, isIllusion: false);
+			return monster.AffixList;
+		}
+
+		// Uniques take their authored Monster.GBIdAffixes plus Monster.RandomAffixes random rolls (usually 0).
+		public static List<Affix> GenerateForUnique(Actor monster)
+		{
+			if (monster == null) return new List<Affix>();
+
+			var monsterData = GetMonsterData(monster);
+			var fixedDefs = FixedAffixes(monster);
+			int randomCount = Math.Max(0, monsterData?.RandomAffixes ?? 0);
+
+			List<MonsterAffixesTable> selectedGroups;
+			if (randomCount > 0)
+			{
+				int level = monster.Attributes[GameAttributes.Level];
+				if (level <= 0) level = 1;
+				selectedGroups = MonsterAffixRules.Select(
+					AffixList.Where(a => IsEligibleForActor(a, monster) && IsAllowedAtLevel(a, level) && !IsDisallowedForMonster(a, monsterData)),
+					fixedDefs.Count + randomCount,
+					a => a.I2,
+					IsDefensive,
+					IsCrowdControl,
+					a => a.Hash,
+					total => FastRandom.Instance.Next(total),
+					fixedDefs);
+			}
+			else
+			{
+				selectedGroups = fixedDefs;
+			}
+
+			var markerName = MarkerNameForActor(monster);
+			if (markerName != null && DefsByName.TryGetValue(markerName, out var markerDef))
+				selectedGroups.Add(markerDef);
+
+			ApplyAffixList(monster, selectedGroups, isMinion: false, isIllusion: false);
 			return monster.AffixList;
 		}
 

@@ -46,6 +46,7 @@ The numbers are used in the code and in issues.
 | M15 | Markers with tag 526337 = 1 wait for a script. Only the world and actor pairs listed obey it, because hiding all 3,485 would lose actors that no script of ours reveals. To add one, reveal it in its step, or show that the story does without it. | `StartsHiddenActors`, `QuestProgress.RevealStartsHidden`; `hiddenmarkers` |
 | M16 | A talk objective offers its first conversation on the NPC and waits for a click, unless retail starts it on approach. Only the current conversation of a sequence advances it. The unassigned first step holds until its opening talk is over, also on resume. | `questresume`, `questopenings`, `questdialogue` |
 | M17 | A type 6 node of a conversation asks "is this speaker there?" and is decided when the talk starts. Both actor ids of a hired follower mean the hired one, and nobody stands in for a follower who isn't hired. **Open:** the callouts no data places, and lines behind a type 1 condition (310955, 287440). | `ConversationTree.Resolve`, `Conversation.FindSpeaker`; `followerlines` |
+| M18 | A `Unique` takes its fixed `Monster.GBIdAffixes` plus `Monster.RandomAffixes` additional rolls (0 for most scripted and world uniques). Random affix rolls for Champions, Rares and random-rolling Uniques follow `MonsterAffixes.gam` per-level masks (`BS[0..69]` for levels 1..70) and skip `Monster.GBIdDisallowedAffixes`. | `Unique.cs`, `MonsterAffixGenerator.cs`; `storyuniqueaffixes`, `eliteaffixes` |
 
 The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detectors) report symptoms of these in any run.
 
@@ -99,8 +100,9 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 Retail data and footage don't give these. Correct them if a clip does.
 
 - **Bosses:** Malthael changes form at thirds of his health; Azmodan starts his lava pools at 35%; Queen Araneae retreats
-  at 75%/50%/25% health (3 Brood Daughters per wave, 2.5–10 s hide window); Siegebreaker's charge speed; cooldowns the data
-  leaves out; 50 s between Shadow Clones, which fight hand to hand.
+  at 75%/50%/25% health (3 Brood Daughters per wave, 2.5–10 s hide window); the Butcher burns at most 2/3/5 floor grates
+  at >65%/35–65%/<35% health, one more every 2.5/2.0/1.4 s; Siegebreaker's charge speed; cooldowns the data leaves out;
+  50 s between Shadow Clones, which fight hand to hand.
 - **Companions:** one more than 50 units behind for a second is brought back (`Minion.EscortLeash`).
 - **Elites:** areas without population data get at most three packs, one per eight scenes. "A foe worth killing!" comes
   within 40 yards, once per pack and at most once a minute.
