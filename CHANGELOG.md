@@ -67,6 +67,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **Campaign areas are no longer overrun.** Every piece of the map used to get the same four or five packs, however small, so small caves were packed. The number now follows the ground there is to stand on, which gives Act I's open country about as many monsters as the live game. Small caves are half as full as before and still a bit fuller than live. Adventure Mode and rifts are unchanged ([#222](https://github.com/Mateleo/blizzless-extended/issues/222)).
 - **Queen Araneae fights with her full kit in Campaign and Adventure Mode.** She drops from the ceiling on her web, lays green venom pools, spits slowing white webs, rushes across the arena, vomits spiderlings, and retreats into the cavern to send Brood Daughters before dropping back down. All pools, webs and adds clear when she dies.
 - **The Scoundrel leads you into the Old Mill (`The Broken Blade`).** He now walks to the closed entrance gate while telling you about Sasha, runs up the hill ahead of you once the gate opens, stands facing the brigands during their exchange, and waits beside Sasha after the fight (including when resuming mid-quest).
+- **Maghda's Drowned Temple ambush (`The Broken Blade`) begins during her threat.** Dark Zealots now emerge from ground-spawn runes across the bridge as soon as her final line starts while her projection stays visible, fading out when the line ends (or flushing immediately if you skip the dialogue).
 
 ### Loot
 

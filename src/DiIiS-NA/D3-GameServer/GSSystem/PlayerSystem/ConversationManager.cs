@@ -66,6 +66,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private ActorSystem.Actor lineSpeaker;
 		private bool ended;
 
+		internal bool Ended => ended;
+
 		// A bark is a bubble over its speaker; the other types are dialogs, which only end by themselves.
 		private bool IsBark => IsBarkType(ConversationType);
 
@@ -702,7 +704,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			foreach (var actor in waiting) actor.OnPlayerApproaching(player);
 		}
 
-		public bool IsOpen(int snoConversation) => openConversations.ContainsKey(snoConversation);
+		public bool IsOpen(int snoConversation) =>
+			openConversations.TryGetValue(snoConversation, out var conversation) && !conversation.Ended;
 
 		public bool IsInDialog(ActorSystem.Actor speaker) => openConversations.Values.Any(c => c.IsDialogOf(speaker));
 

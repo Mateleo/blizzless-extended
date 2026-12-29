@@ -1358,7 +1358,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cave_nephalem_03, () =>
                         Open(Game.GetWorld(WorldSno.trdun_cave_nephalem_03), ActorSno._a1dun_caves_drownedtemple_walldoor));
-                    ListenProximity(ActorSno._trdun_cave_swordofjustice_shard, new RunScript(MaghdaClaimsTheShard));
+                    PrepareTempleShard();
                 }
             });
 
