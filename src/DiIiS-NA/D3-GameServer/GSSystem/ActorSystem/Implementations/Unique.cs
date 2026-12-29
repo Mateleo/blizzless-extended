@@ -45,8 +45,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public Unique(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-
-			MonsterAffixGenerator.Generate(this, MonsterAffixGenerator.AffixCount(this));
+			MonsterAffixGenerator.GenerateForUnique(this);
 		}
 
 		internal override RareMonsterNamesMessage CreateRareNamesMessage(Player player)

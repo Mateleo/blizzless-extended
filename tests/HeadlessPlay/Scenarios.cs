@@ -87,6 +87,7 @@ public static class Scenarios
         ["inventory"] = InventoryTravel.Run,
         ["affixes"] = AffixChecks.Run,
         ["eliteaffixes"] = EliteAffixChecks.Run,
+        ["storyuniqueaffixes"] = StoryUniqueAffixChecks.Run,
         ["affixload"] = AffixLoadChecks.Run,
         ["minimap"] = MinimapChecks.Run,
         ["scenelight"] = SceneLightChecks.Run,

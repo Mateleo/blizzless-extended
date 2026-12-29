@@ -179,10 +179,13 @@ internal static class EliteAffixChecks
                         made.Add(minion);
                         MonsterAffixGenerator.CopyAffixes(minion, rare.AffixList);
 
-                        ok &= Scenarios.Expect(NonMarker(champ) == expected && Has(champ, "ChampionBase"),
-                            $"difficulty {diff}, level {level}: a Champion has {NonMarker(champ)}/{expected} affixes + ChampionBase");
-                        ok &= Scenarios.Expect(NonMarker(rare) == expected && Has(rare, "Rare"),
-                            $"difficulty {diff}, level {level}: a Rare has {NonMarker(rare)}/{expected} affixes + Rare");
+                        bool AllowedAtLevel(Actor a) => a.AffixList
+                            .Where(x => !MonsterAffixGenerator.IsMarkerAffix(x.AffixGbid))
+                            .All(x => MonsterAffixGenerator.IsAllowedAtLevel(MonsterAffixGenerator.FindAffix(x.AffixGbid), level));
+                        ok &= Scenarios.Expect(NonMarker(champ) == expected && Has(champ, "ChampionBase") && AllowedAtLevel(champ),
+                            $"difficulty {diff}, level {level}: a Champion has {NonMarker(champ)}/{expected} level-allowed affixes + ChampionBase");
+                        ok &= Scenarios.Expect(NonMarker(rare) == expected && Has(rare, "Rare") && AllowedAtLevel(rare),
+                            $"difficulty {diff}, level {level}: a Rare has {NonMarker(rare)}/{expected} level-allowed affixes + Rare");
                         ok &= Scenarios.Expect(Has(minion, "Minion") && !Has(minion, "Rare") &&
                                                minion.AffixList.All(x => MonsterAffixGenerator.IsMarkerAffix(x.AffixGbid) ||
                                                                          rare.AffixList.Any(r => r.AffixGbid == x.AffixGbid) &&
@@ -201,14 +204,22 @@ internal static class EliteAffixChecks
                 }
             }
 
-            Monster unique = null!;
-            lock (s.Game.UpdateLock)
-                unique = new Unique(world, templateSno, new TagMap());
-            var uniqueExpected = MonsterAffixGenerator.AffixCountForLevel(s.Game.MonsterLevel);
-            ok &= Scenarios.Expect(NonMarker(unique) == uniqueExpected && Has(unique, "Unique"),
-                $"a level {unique.Attributes[GameAttributes.Level]} Unique has {NonMarker(unique)}/{uniqueExpected} affixes + Unique");
-            lock (s.Game.UpdateLock)
-                unique.Destroy();
+            foreach (var (uSno, uExpected, uLabel) in new[]
+            {
+                (ActorSno._skeleton_a_cain_unique, 1, "Headcleaver (1 fixed)"),
+                (ActorSno._gravedigger_warden, 3, "The Warden (3 fixed)"),
+                (ActorSno._unburied_a_unique_leoricboss, 1, "Tormented Behemoth (1 random)"),
+                (ActorSno._zombiefemale_unique_wretchedqueen, 0, "Wretched Queen (0 fixed, 0 random)"),
+            })
+            {
+                Monster unique = null!;
+                lock (s.Game.UpdateLock)
+                    unique = new Unique(world, uSno, new TagMap());
+                ok &= Scenarios.Expect(NonMarker(unique) == uExpected && Has(unique, "Unique"),
+                    $"Unique {uLabel} has {NonMarker(unique)}/{uExpected} affixes + Unique");
+                lock (s.Game.UpdateLock)
+                    unique.Destroy();
+            }
         }
         finally
         {
