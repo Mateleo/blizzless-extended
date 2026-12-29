@@ -153,6 +153,7 @@ recordings.
 | Name | Bots | Checks |
 | --- | --- | --- |
 | `act1conv` | 2 | New Tristram's barks, menus and icons per hero |
+| `speakers` | 1 | Story speaker aliases, inert voiceover stand-ins, chained cleanup, and `QuestRange`-gated line suppression |
 | `townlists` | 1 | Vendors' callouts and greetings in every town; the freed Iron Wolves |
 | `tyraeltopics` | 1 | Tyrael's topics in Pandemonium and the hubs |
 | `banter` | 1 | Camp fire and hub talks |
