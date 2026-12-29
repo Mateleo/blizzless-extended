@@ -15,7 +15,7 @@ namespace HeadlessPlay;
 
 internal static class AffixLoadChecks
 {
-    const int FarElites = 60, PackElites = 12;
+    const int FarElites = 60, PackElites = 12, TestGroup = 204000;
 
     static readonly TimeSpan Expiry = TimeSpan.FromSeconds(7);
 
@@ -161,7 +161,7 @@ internal static class AffixLoadChecks
             foreach (var pos in positions)
             {
                 var m = new Champion(world, ActorSno._zombie_a, new TagMap());
-                m.GroupId = 204000;
+                m.GroupId = TestGroup;
                 m.EnterWorld(pos);
                 MonsterAffixGenerator.Generate(m, 1, Affixes[elites.Count % Affixes.Length]);
                 elites.Add(m);
@@ -184,8 +184,12 @@ internal static class AffixLoadChecks
         return peak;
     }
 
+    // What the test's elites and the hero made. The scenes around the hero bring monsters of their own, which shoot at the hero.
     static List<Actor> Effects(World world) =>
-        world.Actors.Values.Where(a => a is EffectActor { Timeout: not null } or Projectile).ToList();
+        world.Actors.Values.Where(a => a is EffectActor { Timeout: not null } or Projectile &&
+            MadeBy(a) is not Monster { GroupId: not TestGroup }).ToList();
+
+    static Actor MadeBy(Actor effect) => effect is Projectile bolt ? bolt.Context?.User : (effect as EffectActor)?.Context?.User;
 
     static string Describe(List<Actor> effects) => effects.Count == 0 ? "none" :
         $"{effects.Count}: " + string.Join(", ", effects.GroupBy(a => a.SNO).OrderByDescending(g => g.Count()).Take(4).Select(g => $"{g.Count()} {g.Key}"));
