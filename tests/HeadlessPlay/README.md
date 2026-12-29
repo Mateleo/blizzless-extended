@@ -96,6 +96,7 @@ recordings.
 | `combat` | 1 | A monster hurts the hero and the hero hurts it |
 | `walkpull` | 1 | A bot pulled by Vortex on its way still arrives |
 | `eliteaffixes` | 1 | Elite affix rules, and the effect of each affix. An encounter of 100-199 ms is replayed once for timing |
+| `storyuniqueaffixes` | 1 | Story and world uniques use Monster fixed/random affix data; elites respect per-level and disallowed affix tables |
 | `affixload` | 1 | Effects of 60 elites stay bounded, end, and keep updates under 100 ms |
 | `bosspowers` | 1 | Siegebreaker, Cydaea, Azmodan, Urzael, Adria and Malthael land each of their powers and leave nothing behind |
 | `butcher` | 1 | The Butcher's chain hook, fan of spears, fiery charge with telegraph, staggered untargetable floor grates, and death cleanup (campaign, Adventure Mode and Rift Guardian) |
