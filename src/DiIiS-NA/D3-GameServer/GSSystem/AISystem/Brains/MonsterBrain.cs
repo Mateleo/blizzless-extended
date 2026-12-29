@@ -249,11 +249,21 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                 }
                 else
                 {
-                    powerToUse = Body.SNO switch
+                    var selectedPower = Body.SNO switch
                     {
                         ActorSno._a1dun_leor_firewall2 => 223284,
                         _ => powerToUse
                     };
+                    if (selectedPower != powerToUse)
+                    {
+                        powerToUse = selectedPower;
+                        power = PowerLoader.CreateImplementationForPowerSNO(powerToUse);
+                        power.User = Body;
+                    }
+                    // Stationary monsters cannot close the gap; skip out-of-range casts instead of burning cooldowns.
+                    if (targetDistance >= AttackRange(powerToUse) + Target.ActorData.Cylinder.Ax2)
+                        return;
+
                     CurrentAction = new PowerAction(Body, powerToUse, Target);
 
                     PresetPowers[powerToUse] = power switch
@@ -439,7 +449,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             if (Body.WalkSpeed != 0)
                 Body.TranslateFacing(target.Position, false);
             _logger.Trace(
-                $"{GetType().Name} {nameof(FastAttack)} {nameof(PowerAction)} to target [{Target.ActorType}] {Target.SNO.ToString()}");
+                $"{GetType().Name} {nameof(FastAttack)} {nameof(PowerAction)} to target [{target.ActorType}] {target.SNO.ToString()}");
             CurrentAction = new PowerAction(Body, skillSno, target);
 
             PresetPowers[skillSno] = power switch

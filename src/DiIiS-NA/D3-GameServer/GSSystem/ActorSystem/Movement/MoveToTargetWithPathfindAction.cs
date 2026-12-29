@@ -1,4 +1,5 @@
-﻿using DiIiS_NA.GameServer.Core.Types.Math;
+﻿using DiIiS_NA.D3_GameServer;
+using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -38,8 +39,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 
 		public override void Start(int tickCounter)
 		{
-
-			if (Owner.WalkSpeed == 0)
+			if (Owner == null || Owner.World == null || Owner.Dead || Owner.WalkSpeed == 0 ||
+				Target == null || Target.Dead || Target.World != Owner.World)
 			{
 				Done = true;
 				return;
@@ -99,29 +100,31 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 					if (Canceled) return;
 					_step?.Finish();
 
-					if (Owner == null ||
-						Owner.Attributes[GameAttributes.Hitpoints_Cur] == 0 ||
-						Owner.GetObjectsInRange<Player>(60f).Count == 0 ||
-						MovementHelpers.GetDistance(Owner.Position, Target.Position) < AttackRadius ||
-						(Owner is Monster && (Owner as Monster).Brain.CurrentAction == null)
-					)
+					if (Owner == null || Owner.World == null || Owner.Dead ||
+						Owner.Attributes[GameAttributes.Hitpoints_Cur] <= 0 ||
+						Target == null || Target.Dead || Target.World != Owner.World)
+					{
 						Done = true;
+						return;
+					}
+
+					var inRange = MovementHelpers.GetDistance(Owner.Position, Target.Position) < AttackRadius;
+					var chaseRange = Math.Max(60f, GameModsConfig.Instance.Monster.LookupRange);
+
+					if (inRange ||
+						Owner.GetObjectsInRange<Player>(chaseRange).Count == 0 ||
+						(Owner is Monster monster && monster.Brain.CurrentAction != this))
+					{
+						Done = true;
+					}
 
 					if (!Done)
 					{
 						Move();
 					}
-					else
+					else if (inRange && Owner is Monster { Brain: MonsterBrain brain } && brain.CurrentAction == this && PrioritySkillSNO > 0)
 					{
-						if (Owner is Monster && Target != null)
-						{
-							var brain = (Owner as Monster).Brain as MonsterBrain;
-
-							if (PrioritySkillSNO > 0)
-							{
-								brain.FastAttack(Target, PrioritySkillSNO);
-							}
-						}
+						brain.FastAttack(Target, PrioritySkillSNO);
 					}
 				}
 			);
