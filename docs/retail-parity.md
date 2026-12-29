@@ -87,14 +87,19 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type
   without a `DeadDefault` animation leaves nothing behind (`ambientdeaths`).
 - **Traps** cast the power of actor tag 66176 and strike with their animation (`traps`).
+- **Bosses with fixed affixes or unused declared powers:** `SpiderQueen` (monster 26298) declares `Summon_Zombie_Crawler`
+  (30550) with no summon actor and carries the fixed `Plagued` affix (`-1333953694` -> 231115); `Boss` removes 30550,
+  registers her data powers (151218, 151219, 151516, 231115), and clears her venom pools, webs, spiderlings and Brood
+  Daughters on death (`spiderqueen`, `bosspowers`).
 - **Scripted cinematics** (`SceneScript.IsCinematic`) suppress player targeting/power casts and pause minion/hireling brains while active; scripted kills (`Living.Kill`) zero hit points and set `Dead = true` before applying `DeathPayload` (`cainshouse`).
 
 ## Our choices
 
 Retail data and footage don't give these. Correct them if a clip does.
 
-- **Bosses:** Malthael changes form at thirds of his health; Azmodan starts his lava pools at 35%; Siegebreaker's charge
-  speed; cooldowns the data leaves out; 50 s between Shadow Clones, which fight hand to hand.
+- **Bosses:** Malthael changes form at thirds of his health; Azmodan starts his lava pools at 35%; Queen Araneae retreats
+  at 75%/50%/25% health (3 Brood Daughters per wave, 2.5–10 s hide window); Siegebreaker's charge speed; cooldowns the data
+  leaves out; 50 s between Shadow Clones, which fight hand to hand.
 - **Companions:** one more than 50 units behind for a second is brought back (`Minion.EscortLeash`).
 - **Elites:** areas without population data get at most three packs, one per eight scenes. "A foe worth killing!" comes
   within 40 yards, once per pack and at most once a minute.

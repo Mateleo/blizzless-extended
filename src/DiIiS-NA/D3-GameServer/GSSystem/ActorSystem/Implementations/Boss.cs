@@ -1,6 +1,7 @@
 ﻿using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.MPQ.FileFormats;
@@ -107,6 +108,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						monsterBrain.AddPresetPower(73824);
 						monsterBrain.AddPresetPower(79334);
 						break;
+					case ActorSno._spiderqueen:
+						// Monster 26298 declares 30550 (Summon_Zombie_Crawler) with no summon actor and fixed Plagued affix (-1333953694 -> 231115).
+						monsterBrain.RemovePresetPower(30550);
+						monsterBrain.AddPresetPower(151218);
+						monsterBrain.AddPresetPower(151219);
+						monsterBrain.AddPresetPower(151516);
+						monsterBrain.AddPresetPower(231115);
+						break;
 					case ActorSno._butcher:
 						monsterBrain.AddPresetPower(83008);
 						break;
@@ -189,6 +198,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		{
 			get => (int) SpawnType.Boss;
 			set => Logger.Warn("Boss MonsterQuality setter not implemented.");
+		}
+
+		public override void OnEnter(MapSystem.World world)
+		{
+			base.OnEnter(world);
+			if (SNO == ActorSno._spiderqueen && world.SNO == WorldSno.a1dun_spidercave_02 &&
+			    world.BuffManager.GetFirstBuff<SpiderQueenPhaseBuff>(this) == null)
+				world.BuffManager.AddBuff(this, this, new SpiderQueenPhaseBuff());
 		}
 
 		protected override bool OnReveal(PlayerSystem.Player player)

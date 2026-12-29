@@ -3,8 +3,12 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.AISystem;
+using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
+using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
@@ -19,7 +23,7 @@ internal static class ActOneCoven
     static readonly Vector3D ArenaSpot = new(149.439f, 121.452f, 13.794f);
 
     public static bool SpiderQueenScenario(Options o) =>
-        SpiderQueenLive(o) & SpiderQueenResume31(o) & SpiderQueenResume19(o);
+        SpiderQueenLive(o) & SpiderQueenResume31(o) & SpiderQueenResume19(o) & SpiderQueenCombat(o);
 
     static bool SpiderQueenLive(Options o)
     {
@@ -122,6 +126,170 @@ internal static class ActOneCoven
 
         ok &= KillSingleAwakeQueen(s, bot, chamber, "resumed 72546/19");
         return ok;
+    }
+
+    static bool SpiderQueenCombat(Options o)
+    {
+        const int WebSpit = 151218, VomitCharge = 151219, Vomit = 151516, Plagued = 231115, BrokenCrawler = 30550;
+        var traced = PilotTrace.Enabled;
+        PilotTrace.Enabled = true;
+        try
+        {
+            var toons = HostSetup.EnsureToons(o, 1, $"sqc{Guid.NewGuid():N}");
+            using var s = new Session(o, toons, act: 0, quest: Quest, step: 19, level: 22);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            var bot = s.Bot0;
+            var player = bot.Player;
+            var chamber = s.Game.GetWorld(WorldSno.a1dun_spidercave_02);
+            var start = chamber.GetStartingPointById(30)?.Position ?? new Vector3D(196.86f, 126.8f, 12.61f);
+            lock (s.Game.UpdateLock)
+            {
+                player.Attributes[GameAttributes.Hitpoints_Max] = 1e12f;
+                player.Attributes[GameAttributes.Hitpoints_Cur] = player.Attributes[GameAttributes.Hitpoints_Max_Total];
+            }
+            if (!EnterWorldAt(s, bot, chamber, start)) return false;
+
+            var ok = Scenarios.Expect(s.WaitUntil(() =>
+                chamber.GetActorsBySNO(ActorSno._spiderqueen).OfType<Monster>().Any(m => !m.Dead && m.Visible && !m.Hidden),
+                TimeSpan.FromSeconds(5)), "Queen Araneae woke up for controlled combat");
+            var queen = chamber.GetActorsBySNO(ActorSno._spiderqueen).OfType<Monster>().FirstOrDefault(m => !m.Dead);
+            if (queen == null) return false;
+
+            var brain = (MonsterBrain)queen.Brain;
+            var loaded = brain.PresetPowers.Keys.OrderBy(k => k).ToArray();
+            ok &= Scenarios.Expect(!brain.PresetPowers.ContainsKey(BrokenCrawler),
+                $"Queen Araneae does not load Summon_Zombie_Crawler {BrokenCrawler} (loaded: {string.Join(", ", loaded)})");
+            foreach (var p in new[] { WebSpit, VomitCharge, Vomit, Plagued })
+                ok &= Scenarios.Expect(brain.PresetPowers.ContainsKey(p) && PowerLoader.HasImplementationForPowerSNO(p),
+                    $"Queen Araneae loads implemented power {p} (loaded: {string.Join(", ", loaded)})");
+
+            var (_, since, _) = PilotTrace.Query(long.MaxValue, player.Toon.Name, null, null, 0);
+            lock (s.Game.UpdateLock)
+            {
+                var stand = new Vector3D(queen.Position.X - 14f, queen.Position.Y, queen.Position.Z);
+                if (!MovementHelpers.IsWalkable(chamber, stand))
+                    stand = new Vector3D(queen.Position.X + 14f, queen.Position.Y, queen.Position.Z);
+                player.Teleport(MovementHelpers.OnGround(chamber, stand));
+            }
+            bot.MoveTo(new Vector3D(player.Position.X + 0.5f, player.Position.Y, player.Position.Z));
+
+            bool sawVenomPool = false, sawWebPatch = false, sawSlow = false, sawSpiderling = false;
+            var usedPowers = new HashSet<int>();
+            var startPos = new Vector3D(queen.Position);
+            float maxMove = 0f;
+            s.WaitUntil(() =>
+            {
+                lock (s.Game.UpdateLock)
+                {
+                    if (chamber.GetActorsBySNO(ActorSno._monsteraffix_plagued_endcloud).Any()) sawVenomPool = true;
+                    if (chamber.GetActorsBySNO(ActorSno._spider_web).Any()) sawWebPatch = true;
+                    if (player.Attributes[GameAttributes.Slow]) sawSlow = true;
+                    if (chamber.GetActorsBySNO(ActorSno._spiderling_a).OfType<Monster>().Any(m => !m.Dead)) sawSpiderling = true;
+                    foreach (var p in new[] { WebSpit, VomitCharge, Vomit, Plagued })
+                        if (brain.PresetPowers.TryGetValue(p, out var cd) && cd.CooldownTimer != null)
+                            usedPowers.Add(p);
+                    maxMove = MathF.Max(maxMove, PowerMath.Distance2D(startPos, queen.Position));
+                }
+                return sawVenomPool && sawWebPatch && sawSlow && sawSpiderling && usedPowers.Count == 4 && maxMove >= 4f;
+            }, TimeSpan.FromSeconds(35));
+
+            var hitPowers = PilotTrace.Query(since, player.Toon.Name, new HashSet<string> { "hit" }, null, 0, 100000)
+                .Events.Where(e => (string)e.Data["dir"] == "in").Select(e => (int)e.Data["power"]).ToHashSet();
+
+            ok &= Scenarios.Expect(sawVenomPool, $"Queen Araneae spawned green venom pool (used: {string.Join(", ", usedPowers)}, hits: {string.Join(", ", hitPowers)})");
+            ok &= Scenarios.Expect(sawWebPatch && sawSlow, $"Queen Araneae spit white web patch and slowed hero (web={sawWebPatch}, slow={sawSlow})");
+            ok &= Scenarios.Expect(usedPowers.Count == 4, $"Queen Araneae rotated all 4 signature powers in controlled fight (used: {string.Join(", ", usedPowers)})");
+            ok &= Scenarios.Expect(hitPowers.Contains(Plagued) || hitPowers.Contains(Vomit) || hitPowers.Contains(VomitCharge),
+                $"Queen Araneae signature powers damaged hero (hits: {string.Join(", ", hitPowers)})");
+            ok &= Scenarios.Expect(sawSpiderling, $"Queen Araneae vomit spawned Spiderling_A adds (used: {string.Join(", ", usedPowers)})");
+            ok &= Scenarios.Expect(maxMove >= 4f, $"Queen Araneae moved during combat (maxMove={maxMove:0.0})");
+
+            // Drop her below 75% HP and verify retreat, Brood Daughter wave, and ceiling return.
+            lock (s.Game.UpdateLock)
+            {
+                var hp = queen.Attributes[GameAttributes.Hitpoints_Max_Total];
+                var dmg = new AttackPayload(new PowerContext { World = chamber, User = player, PowerSNO = 30592 })
+                {
+                    Targets = new TargetList { Actors = { queen } }
+                };
+                dmg.AddDamage(hp * 0.30f, 0f, DamageType.Physical);
+                new HitPayload(dmg, false, queen).Apply();
+            }
+
+            bool retreated = false, bossBarHidden = false, sawBroodDaughters = false, broodWalkable = false;
+            s.WaitUntil(() =>
+            {
+                lock (s.Game.UpdateLock)
+                {
+                    if (queen.Hidden || !queen.Visible) retreated = true;
+                    if (!queen.Attributes[GameAttributes.using_Bossbar]) bossBarHidden = true;
+                    var brood = chamber.GetActorsBySNO(ActorSno._spider_a_spiderqueen_minion).OfType<Monster>().Where(m => !m.Dead).ToList();
+                    if (brood.Count > 0)
+                    {
+                        sawBroodDaughters = true;
+                        broodWalkable = brood.All(b => MovementHelpers.IsWalkable(chamber, b.Position));
+                    }
+                }
+                return retreated && sawBroodDaughters;
+            }, TimeSpan.FromSeconds(15));
+
+            ok &= Scenarios.Expect(retreated && bossBarHidden,
+                $"Queen Araneae retreated and hid boss bar below 75% HP (retreated={retreated}, bossBarHidden={bossBarHidden})");
+            ok &= Scenarios.Expect(sawBroodDaughters && broodWalkable,
+                $"Queen Araneae retreat spawned Brood Daughters on walkable floor (spawned={sawBroodDaughters}, walkable={broodWalkable})");
+
+            // Clear Brood Daughters and wait for ceiling re-drop.
+            if (sawBroodDaughters)
+            {
+                lock (s.Game.UpdateLock)
+                {
+                    foreach (var brood in chamber.GetActorsBySNO(ActorSno._spider_a_spiderqueen_minion).OfType<Monster>().Where(m => !m.Dead).ToList())
+                    {
+                        var kill = new AttackPayload(new PowerContext { World = chamber, User = player, PowerSNO = 30592 })
+                        {
+                            Targets = new TargetList { Actors = { brood } }
+                        };
+                        kill.AddDamage(1e12f, 0f, DamageType.Physical);
+                        new HitPayload(kill, false, brood).Apply();
+                    }
+                }
+            }
+
+            var returned = s.WaitUntil(() =>
+                !queen.Dead && queen.Visible && !queen.Hidden &&
+                queen.Attributes[GameAttributes.using_Bossbar] &&
+                !queen.Attributes[GameAttributes.Invulnerable] &&
+                MovementHelpers.GetDistance(queen.Position, ArenaSpot) < 55f,
+                TimeSpan.FromSeconds(16));
+            ok &= Scenarios.Expect(returned,
+                $"Queen Araneae returned to the arena from the ceiling (vis={queen.Visible}, hidden={queen.Hidden}, bar={queen.Attributes[GameAttributes.using_Bossbar]}, invuln={queen.Attributes[GameAttributes.Invulnerable]}, pos={queen.Position})");
+
+            // Kill Queen Araneae and verify all hazards/adds clean up.
+            lock (s.Game.UpdateLock)
+            {
+                var kill = new AttackPayload(new PowerContext { World = chamber, User = player, PowerSNO = 30592 })
+                {
+                    Targets = new TargetList { Actors = { queen } }
+                };
+                kill.AddDamage(1e15f, 0f, DamageType.Physical);
+                new HitPayload(kill, false, queen).Apply();
+            }
+            ok &= Scenarios.Expect(s.WaitUntil(() => queen.Dead, TimeSpan.FromSeconds(5)), "Queen Araneae died after returning");
+            var clean = s.WaitUntil(() =>
+                !chamber.GetActorsBySNO(ActorSno._monsteraffix_plagued_endcloud).Any() &&
+                !chamber.GetActorsBySNO(ActorSno._spider_web).Any() &&
+                !chamber.GetActorsBySNO(ActorSno._spiderling_a).OfType<Monster>().Any(m => !m.Dead) &&
+                !chamber.GetActorsBySNO(ActorSno._spider_a_spiderqueen_minion).OfType<Monster>().Any(m => !m.Dead),
+                TimeSpan.FromSeconds(6));
+            ok &= Scenarios.Expect(clean, "all venom pools, webs, spiderlings, and Brood Daughters cleaned up on Queen Araneae death");
+            ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentQuest == Quest && s.Game.CurrentStep == 21, TimeSpan.FromSeconds(5)),
+                $"killing Queen Araneae advanced 72546/19 -> 21 (server {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+            return ok;
+        }
+        finally
+        {
+            PilotTrace.Enabled = traced;
+        }
     }
 
     static bool PlayWebWomanAndKillQueen(Session s, Bot bot, World chamber)
