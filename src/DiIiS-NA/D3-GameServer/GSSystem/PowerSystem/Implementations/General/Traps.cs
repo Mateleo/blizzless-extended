@@ -500,64 +500,51 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     {
         public override IEnumerable<TickTimer> Run()
         {
-            yield return WaitSeconds(8f);
-            bool inCombat = false;
-            if(World.GetActorBySNO(ActorSno._butcher) != null)
-                inCombat = true;
-
-            if (inCombat == false)
-            {
-                (User as ActorSystem.Monster).Brain.DeActivate();
+            if (!World.GetActorsBySNO(ActorSno._butcher).Any(b => !b.Dead))
                 yield break;
-            }
-            AddBuff(User, new Burn());
-            var PowerData = (DiIiS_NA.Core.MPQ.FileFormats.Power)MPQStorage.Data.Assets[SNOGroup.Power][PowerSNO].Data;
 
+            AddBuff(User, new Burn());
         }
+
         [ImplementsPowerBuff(0)]
         public class Burn : PowerBuff
         {
-            const float _damageRate = 1f;
-            List<ActorSystem.Actor> Targets = null;
-            EffectActor proxy = null;
+            // EffectGroups 201011..201471 delay the roaring flame particles by 120 ticks (2.0 s) after the honeycomb telegraph.
+            private const float TelegraphSeconds = 2f;
+            private const float DamageInterval = 0.5f;
+            private const float PanelDamageRadius = 20f;
+            private const float DamagePerTick = 0.75f;
+
+            private EffectActor _proxy;
+            private TickTimer _telegraphDone;
+            private TickTimer _nextDamageTick;
+            private Vector3D _damageCenter;
 
             public override void Init()
             {
-                Timeout = WaitSeconds(5f);
+                // SF2 Duration = RandomFloat(6, 8)
+                var totalSeconds = 6f + (float)Rand.NextDouble() * 2f;
+                Timeout = WaitSeconds(totalSeconds);
+                _telegraphDone = WaitSeconds(TelegraphSeconds);
 
-                proxy = SpawnProxy(User.Position, WaitSeconds(8.5f));
-                #region Animation selection
-                int EffectOfActivate = 0;
-                switch (User.SNO)
+                var cyl = User.ActorData.Cylinder.Position;
+                _damageCenter = new Vector3D(User.Position.X + cyl.X, User.Position.Y + cyl.Y, User.Position.Z);
+
+                var (activeActor, activateEffect) = User.SNO switch
                 {
-                    case ActorSno._butcherlair_floorpanel_upperleft_base: EffectOfActivate = 201257; break;
-                    case ActorSno._butcherlair_floorpanel_uppermid_base: EffectOfActivate = 201444; break;
-                    case ActorSno._butcherlair_floorpanel_upperright_base: EffectOfActivate = 201459; break;
+                    ActorSno._butcherlair_floorpanel_upperleft_base => (ActorSno._butcherlair_floorpanel_upperleft_active, 201257),
+                    ActorSno._butcherlair_floorpanel_uppermid_base => (ActorSno._butcherlair_floorpanel_uppermid_active, 201444),
+                    ActorSno._butcherlair_floorpanel_upperright_base => (ActorSno._butcherlair_floorpanel_upperright_active, 201459),
+                    ActorSno._butcherlair_floorpanel_midmiddle_base => (ActorSno._butcherlair_floorpanel_midmiddle_active, 201432),
+                    ActorSno._butcherlair_floorpanel_lowerleft_base => (ActorSno._butcherlair_floorpanel_lowerleft_active, 201247),
+                    ActorSno._butcherlair_floorpanel_lowermid_base => (ActorSno._butcherlair_floorpanel_lowermid_active, 201011),
+                    ActorSno._butcherlair_floorpanel_lowerright_base => (ActorSno._butcherlair_floorpanel_lowerright_active, 201471),
+                    _ => (ActorSno._generic_proxy_normal, 0),
+                };
 
-                    case ActorSno._butcherlair_floorpanel_midmiddle_base: EffectOfActivate = 201432; break;
-
-                    case ActorSno._butcherlair_floorpanel_lowerleft_base: EffectOfActivate = 201247; break;
-                    case ActorSno._butcherlair_floorpanel_lowermid_base: EffectOfActivate = 201011; break;
-                    case ActorSno._butcherlair_floorpanel_lowerright_base: EffectOfActivate = 201471; break;
-                }
-                #endregion
-                proxy.PlayEffectGroup(EffectOfActivate);
-            }
-
-            public override bool Apply()
-            {
-                if (!base.Apply())
-                    return false;
-
-                return true;
-            }
-
-            public override void OnPayload(Payload payload)
-            {
-                if (payload.Target == Target && payload is HitPayload)
-                {
-
-                }
+                _proxy = SpawnEffect(activeActor, User.Position, 0f, WaitSeconds(totalSeconds + 0.5f));
+                if (activateEffect > 0)
+                    _proxy.PlayEffectGroup(activateEffect);
             }
 
             public override bool Update()
@@ -565,18 +552,31 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 if (base.Update())
                     return true;
 
-                Targets = proxy.GetActorsInRange(18f);
-                foreach (var target in Targets)
-                    if (target is PlayerSystem.Player)
-                        WeaponDamage(target, 1.5f, DamageType.Fire);
+                if (World == null || !World.GetActorsBySNO(ActorSno._butcher).Any(b => !b.Dead))
+                    return true;
+
+                if (!_telegraphDone.TimedOut)
+                    return false;
+
+                if (_nextDamageTick != null && !_nextDamageTick.TimedOut)
+                    return false;
+
+                _nextDamageTick = WaitSeconds(DamageInterval);
+                foreach (var player in World.Players.Values)
+                {
+                    if (player.World == World && !player.Dead &&
+                        PowerMath.Distance2D(player.Position, _damageCenter) <= PanelDamageRadius + player.HitRadius)
+                        WeaponDamage(player, DamagePerTick, DamageType.Fire);
+                }
                 return false;
             }
 
             public override void Remove()
             {
+                if (_proxy != null && _proxy.World != null)
+                    _proxy.Destroy();
+                _proxy = null;
                 base.Remove();
-                if (proxy != null)
-                    proxy.Destroy();
             }
         }
 

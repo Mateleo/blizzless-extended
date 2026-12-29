@@ -58,6 +58,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - At Adria's hut, Leah speaks, runs to the cellar's stairs, stops and only then fades. Below, she waits right in front of the ladder ([#442](https://github.com/Mateleo/blizzless-extended/issues/442)).
 - Deckard Cain's meeting with the Skeleton King plays like the live game: he looks down over the broken ledge, backs away from it as the king rises, and faces him ([#444](https://github.com/Mateleo/blizzless-extended/issues/444)).
 - **A zombie that crawls on is really cut in two.** Its legs stay behind and the upper half crawls away from there. Before, the whole body stayed and a second torso appeared ([#443](https://github.com/Mateleo/blizzless-extended/issues/443)).
+- **The Butcher fights with his full kit and arena fire.** He now casts his blue chain hook with pull and stun, his ten-spear Fan of Chains, and his telegraphed Fiery Charge; multiple floor grates warn and burn on a staggered schedule, heroes' pets no longer target the grates, and every burning panel extinguishes as soon as he dies.
 - **Campaign areas are no longer overrun.** Every piece of the map used to get the same four or five packs, however small, so small caves were packed. The number now follows the ground there is to stand on, which gives Act I's open country about as many monsters as the live game. Small caves are half as full as before and still a bit fuller than live. Adventure Mode and rifts are unchanged ([#222](https://github.com/Mateleo/blizzless-extended/issues/222)).
 
 ### Loot

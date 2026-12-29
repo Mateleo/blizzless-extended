@@ -88,7 +88,8 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 Retail data and footage don't give these. Correct them if a clip does.
 
 - **Bosses:** Malthael changes form at thirds of his health; Azmodan starts his lava pools at 35%; Siegebreaker's charge
-  speed; cooldowns the data leaves out; 50 s between Shadow Clones, which fight hand to hand.
+  speed; the Butcher's staggered floor-panel cap (2/3/5 panels at >65%/35–65%/<35% health) and wave cadence (2.5/2.0/1.4 s);
+  cooldowns the data leaves out; 50 s between Shadow Clones, which fight hand to hand.
 - **Companions:** one more than 50 units behind for a second is brought back (`Minion.EscortLeash`).
 - **Elites:** areas without population data get at most three packs, one per eight scenes. "A foe worth killing!" comes
   within 40 yards, once per pack and at most once a minute.
