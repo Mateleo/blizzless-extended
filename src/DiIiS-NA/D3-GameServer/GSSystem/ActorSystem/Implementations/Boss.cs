@@ -117,7 +117,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						monsterBrain.AddPresetPower(231115);
 						break;
 					case ActorSno._butcher:
+						monsterBrain.AddPresetPower(198671);
 						monsterBrain.AddPresetPower(83008);
+						monsterBrain.AddPresetPower(85001);
+						break;
+					case ActorSno._x1_lr_boss_butcher:
+						monsterBrain.AddPresetPower(416435);
+						monsterBrain.AddPresetPower(83008);
+						monsterBrain.AddPresetPower(364220);
 						break;
 					case ActorSno._belial_trueform:
 						HasLoot = false;
@@ -203,6 +210,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		public override void OnEnter(MapSystem.World world)
 		{
 			base.OnEnter(world);
+			if (SNO == ActorSno._butcher && world.SNO == WorldSno.trdun_butcherslair_02 &&
+			    world.BuffManager.GetFirstBuff<ButcherArenaBuff>(this) == null)
+				world.BuffManager.AddBuff(this, this, new ButcherArenaBuff());
 			if (SNO == ActorSno._spiderqueen && world.SNO == WorldSno.a1dun_spidercave_02 &&
 			    world.BuffManager.GetFirstBuff<SpiderQueenPhaseBuff>(this) == null)
 				world.BuffManager.AddBuff(this, this, new SpiderQueenPhaseBuff());

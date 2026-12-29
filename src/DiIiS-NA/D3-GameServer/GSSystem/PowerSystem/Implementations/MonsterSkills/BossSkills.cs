@@ -135,52 +135,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		}
 	}
     #endregion
-    #region Butcher
-    [ImplementsPowerSNO(83008)]
-	public class ButcherHook : SummoningSkill
-	{
-		public override IEnumerable<TickTimer> Main()
-		{
-			var projectile = new Projectile(this, ActorSno._butcher_hook, User.Position);
-			projectile.Scale = 3f;
-			projectile.Timeout = WaitSeconds(0.5f);
-			projectile.OnCollision = (hit) =>
-			{
-				_setupReturnProjectile(hit.Position);
-
-				AttackPayload attack = new AttackPayload(this);
-				attack.SetSingleTarget(hit);
-				attack.AddWeaponDamage(0.5f, DamageType.Physical);
-				attack.OnHit = (hitPayload) =>
-				{
-					Knockback(hitPayload.Target, -25f, ScriptFormula(3), ScriptFormula(4));
-				};
-				attack.Apply();
-
-				projectile.Destroy();
-			};
-			projectile.OnTimeout = () =>
-			{
-				_setupReturnProjectile(projectile.Position);
-			};
-
-			projectile.Launch(TargetPosition, ScriptFormula(8));
-			User.AddRopeEffect(79402, projectile);
-			yield break;
-		}
-
-		private void _setupReturnProjectile(Vector3D spawnPosition)
-		{
-			Vector3D inFrontOfUser = PowerMath.TranslateDirection2D(User.Position, spawnPosition, User.Position, 5f);
-
-			var return_proj = new Projectile(this, ActorSno._butcher_hook, new Vector3D(spawnPosition.X, spawnPosition.Y, User.Position.Z));
-			return_proj.Scale = 3f;
-			return_proj.DestroyOnArrival = true;
-			return_proj.LaunchArc(inFrontOfUser, 1f, -0.03f);
-			User.AddRopeEffect(79402, return_proj);
-		}
-	}
-    #endregion
     #region Maghda
     [ImplementsPowerSNO(131749)]
 	public class MaghdaTeleport : Skill
