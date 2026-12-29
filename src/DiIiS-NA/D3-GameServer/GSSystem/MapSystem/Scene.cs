@@ -334,7 +334,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 						actor.RotationAxis = marker.PRTransform.Quaternion.Vector3D;
 						actor.AdjustPosition = false;
 						if (actor is ActorSystem.Environment scenery) scenery.ClientBuilt = i < ownMarkers;
-						if (StartsHiddenActors.Hides(World.SNO, actor.SNO, marker.TagMap)) actor.HideFromPlayers();
+						var openWorld = World.Game.CurrentAct == 3000 || World.Game.IsCurrentOpenWorld;
+						if (StartsHiddenActors.Hides(World.SNO, actor.SNO, marker.TagMap, openWorld)) actor.HideFromPlayers();
 						actor.EnterWorld(position);
 						break;
 

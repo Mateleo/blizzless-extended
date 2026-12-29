@@ -73,6 +73,7 @@ public static class Scenarios
         ["rumford"] = ActOneRuins.RumfordInTown,
         ["wortham"] = ActOneWortham.Run,
         ["angel"] = ActOneAngel.Run,
+        ["strangerritual"] = StrangerRitualChecks.Run,
         ["butcher"] = ButcherChecks.Run,
         ["spiderqueen"] = ActOneCoven.SpiderQueenScenario,
         ["triggeredcallouts"] = TriggeredCalloutChecks.Run,
