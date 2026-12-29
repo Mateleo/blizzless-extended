@@ -2693,6 +2693,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void OnObjectTargeted(GameClient client, TargetMessage message)
     {
+        if (World?.Game?.HasActiveCinematic(World) == true) return;
+
         LastActionTick = World.Game.TickCounter;
         if (message.TargetID != 0xffffffff)
             message.TargetID = World.GetGlobalId(this, message.TargetID);
@@ -2954,6 +2956,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void OnSecondaryPowerMessage(GameClient client, SecondaryAnimationPowerMessage message)
     {
+        if (World?.Game?.HasActiveCinematic(World) == true) return;
+
         var targetId = message.annTarget == -1
             ? uint.MaxValue
             : World.GetGlobalId(this, (uint)message.annTarget);
@@ -2962,11 +2966,15 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     private void OnMiscPowerMessage(GameClient client, MiscPowerMessage message)
     {
+        if (World?.Game?.HasActiveCinematic(World) == true) return;
+
         World.PowerManager.RunPower(this, message.PowerSNO);
     }
 
     private void OnLoopingAnimationPowerMessage(GameClient client, LoopingAnimationPowerMessage message)
     {
+        if (World?.Game?.HasActiveCinematic(World) == true) return;
+
         StartCasting(150, new Action(() =>
         {
             try

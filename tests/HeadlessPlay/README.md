@@ -193,6 +193,7 @@ recordings.
 | `act1handoff` | 2 | Both heroes get the next quest once |
 | `jointemplar` | 1 and 2 | Reign of the Black King: Join the Templar |
 | `wortham` | 1 | The Doom in Wortham: berserkers and priest |
+| `cainshouse` | 1 and 2 | Cain's House ritual: red arcs, combat suppression, blast kills, floor portal, skip cleanup |
 | `spiderqueen` | 1 | Trailing the Coven: the web woman and Queen Araneae |
 | `angel` | 1 | The Imprisoned Angel: the six prisoners |
 | `act1mechanics` | 1 | Act I: beacons, Old Mill, Wortham, Templar, Mira |

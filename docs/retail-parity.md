@@ -82,6 +82,7 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type
   without a `DeadDefault` animation leaves nothing behind (`ambientdeaths`).
 - **Traps** cast the power of actor tag 66176 and strike with their animation (`traps`).
+- **Scripted cinematics** (`SceneScript.IsCinematic`) suppress player targeting/power casts and pause minion/hireling brains while active; scripted kills (`Living.Kill`) zero hit points and set `Dead = true` before applying `DeathPayload` (`cainshouse`).
 
 ## Our choices
 
