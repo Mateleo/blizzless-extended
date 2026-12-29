@@ -453,9 +453,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		private Actor FollowerSource(World world, ActorSno sno)
 		{
-			if (_followerSources.TryGetValue((world.SNO, sno), out var known) && known.World == world) return known;
-			var source = world.GetActorsBySNO(sno).Where(actor => actor is not Minion)
-				.OrderBy(actor => actor.Visible && !actor.Hidden ? 0 : actor.Hidden ? 1 : 2).FirstOrDefault();
+			// The one on stage joins, else the one who joined before: a quest can place the same person as several actors.
+			var cast = world.GetActorsBySNO(sno).Where(actor => actor is not Minion).ToList();
+			var source = cast.FirstOrDefault(actor => actor.Visible && !actor.Hidden);
+			if (source == null && _followerSources.TryGetValue((world.SNO, sno), out var known) && known.World == world) return known;
+			source ??= cast.OrderBy(actor => actor.Hidden ? 0 : 1).FirstOrDefault();
 			if (source != null) _followerSources[(world.SNO, sno)] = source;
 			return source;
 		}
