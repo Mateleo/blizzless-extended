@@ -93,6 +93,7 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   registers her data powers (151218, 151219, 151516, 231115), and clears her venom pools, webs, spiderlings and Brood
   Daughters on death (`spiderqueen`, `bosspowers`).
 - **Scripted cinematics** (`SceneScript.IsCinematic`) suppress player targeting/power casts and pause minion/hireling brains while active; scripted kills (`Living.Kill`) zero hit points and set `Dead = true` before applying `DeathPayload` (`cainshouse`).
+- **Looping ritual ropes** (`RopeEffectMessageACDToACD`): the 2.8.0 client only ends a looping rope when an endpoint actor is removed (`FUN_1404da850`), while monster corpses stay alive during their death fade. Attach each beam to a dedicated `_generic_proxy` `EffectActor` destroyed on its channeler's death, and sync active proxies on `Actor.Revealed` so late-joining and returning heroes see only surviving beams (`templarritual`, `cainshouse`).
 
 ## Our choices
 
