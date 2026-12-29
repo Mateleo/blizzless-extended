@@ -22,19 +22,21 @@ internal static class CainsHouseRitualChecks
     const int EncounterSno = 159591;
     const int CommandSkeleton = 453801;
     const int LeahExplosionEffect = 130848;
+    const int TargetBindEffect = 184602;
     const int FloorPortalEffect = 184365;
+    const int SwordAssembleEffect = 182191;
     const int NegativeFlowRope = 184322;
     const int PositiveFlowRope = 184910;
 
     static readonly int[] SceneConversations =
     {
-        165125, 190199, 190201, 165428, 129640, 178394, 165161, 165170, 120382, 121703
+        143386, 165125, 190199, 190201, 165428, 129640, 178394, 165161, 165170, 120382, 121703, 187161
     };
 
     static readonly TimeSpan Soon = TimeSpan.FromSeconds(15);
 
     public static bool Run(Options o) =>
-        RitualSceneAndCombatSuppression(o) & SkipAndPartyCleanup(o);
+        RitualSceneAndCombatSuppression(o) & SkipAndPartyCleanup(o) & DepartedPlayerNoBlackScreen(o);
 
     static bool RitualSceneAndCombatSuppression(Options o)
     {
@@ -83,7 +85,7 @@ internal static class CainsHouseRitualChecks
             ok &= Expect(cultists.All(c => c.Attributes[GameAttributes.Untargetable] && c.Attributes[GameAttributes.Invulnerable]),
                 "73236/69: cultists are untargetable and invulnerable during the scene");
 
-            // Red ritual arcs: 3 converging onto Leah plus Cain's and Stranger's cultists.
+            // Red ritual arcs (3 converging onto Leah plus Cain's and Stranger's cultists) and bind effects on Cain and Stranger.
             var gotArcs = s.WaitUntil(() =>
             {
                 var ropes = bot.Client.MessagesAfter(mark).OfType<RopeEffectMessageACDToACD>()
@@ -95,6 +97,10 @@ internal static class CainsHouseRitualChecks
                 .Where(r => r.RopeSNO is NegativeFlowRope or PositiveFlowRope).ToList();
             ok &= Expect(gotArcs,
                 $"73236/69: red ritual arcs sent (total={allRopes.Count}, toLeah={allRopes.Count(r => (uint)r.DestinationActorId == leah.DynamicID(player))})");
+
+            var bindEffects = bot.Client.MessagesAfter(mark).OfType<PlayEffectMessage>()
+                .Count(m => m.Effect == Effect.PlayEffectGroup && m.OptionalParameter == TargetBindEffect);
+            ok &= Expect(bindEffects >= 2, $"73236/69: bind effects played on Cain and Stranger (count={bindEffects})");
 
             // Attempt player attack on a cultist and direct click on Cain while skeletons stand in the room.
             var hpBefore = cultists.ToDictionary(c => c.GlobalID, c => c.Attributes[GameAttributes.Hitpoints_Cur]);
@@ -122,7 +128,8 @@ internal static class CainsHouseRitualChecks
                 .Any(m => m.PlayLineParams.SNOConversation is 120382 or 121703);
             ok &= Expect(!prematureConv, "73236/69: clicking Cain during cutscene does not trigger out-of-order dialogue");
 
-            // Walk through conversations until Leah's blast (165428).
+            // Walk through retail dialogue order until Leah's blast (165428).
+            if (!AdvanceConv(s, 143386)) return false;
             if (!AdvanceConv(s, 165125, advanceTwoLines: true)) return false;
             if (!AdvanceConv(s, 190199)) return false;
             if (!AdvanceConv(s, 190201)) return false;
@@ -140,7 +147,7 @@ internal static class CainsHouseRitualChecks
             ok &= Expect(gotBoom, "73236/69: Leah explosion effect group 130848 played");
 
             var lingeringBeams = house.Actors.Values.OfType<EffectActor>().Count();
-            ok &= Expect(lingeringBeams == 0, $"73236/69: ritual beam proxies cleared on blast (remaining={lingeringBeams})");
+            ok &= Expect(lingeringBeams == 0, $"73236/69: ritual beam and bind proxies cleared on blast (remaining={lingeringBeams})");
 
             var tableAlive = house.GetActorsBySNO(ActorSno._cainshouse_tablegroup_d).Any();
             ok &= Expect(!tableAlive, "73236/69: table beside Leah was destroyed by the blast");
@@ -178,8 +185,23 @@ internal static class CainsHouseRitualChecks
 
             StopConv(s, 165161);
             if (!AdvanceConv(s, 165170)) return false;
+
+            var swordMark = bot.Client.MarkInbox();
             if (!AdvanceConv(s, 120382)) return false;
+
+            // Sword fusion flash, broken shards hidden, complete Event_SwordOfJustice spawned before 121703.
             if (!AdvanceConv(s, 121703)) return false;
+
+            var gotSwordFx = bot.Client.MessagesAfter(swordMark).OfType<PlayEffectMessage>()
+                .Any(m => m.Effect == Effect.PlayEffectGroup && m.OptionalParameter == SwordAssembleEffect);
+            var shardsVisible = house.GetActorsBySNO(ActorSno._event_swordblade, ActorSno._event_swordhilt, ActorSno._event_swordshard)
+                .Count(a => a.Visible);
+            var assembledSword = house.GetActorBySNO(ActorSno._event_swordofjustice);
+            ok &= Expect(gotSwordFx && shardsVisible == 0 && assembledSword != null,
+                $"73236/69: sword fused cleanly (fx={gotSwordFx}, visibleShards={shardsVisible}, sword={assembledSword != null})");
+
+            // Leah's final cry "Uncle Deckard!!!" (187161) as Cain dies.
+            if (!AdvanceConv(s, 187161)) return false;
 
             ok &= Expect(s.WaitUntil(() => s.Game.CurrentQuest == NextQuest && s.Game.CurrentStep == -1, Soon),
                 $"73236/69: scene completed and advanced to 72546/-1 (at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
@@ -189,6 +211,9 @@ internal static class CainsHouseRitualChecks
             var faded = bot.Client.Since(since).Any(e => e.Message.Id == (int)Opcodes.CameraTriggerFadeToBlackMessage);
             ok &= Expect(stops == 1 && faded, $"73236/69: scene faded and stopped camera once (stops={stops}, faded={faded})");
             ok &= Expect(!s.Game.CurrentEncounter.Activated, "73236/69: CurrentEncounter cleared at scene end");
+            ok &= Expect(!cain.Attributes[GameAttributes.Untargetable] && !cain.Attributes[GameAttributes.Invulnerable],
+                "73236/69: surviving stage actor flags restored at scene end");
+            ok &= Expect(!house.Actors.Values.OfType<EffectActor>().Any(), "73236/69: no EffectActor proxies left after scene end");
 
             Thread.Sleep(1500);
             var leaked = bot.Client.Since(stoppedAt).Any(e => e.Message is PlayConvLineMessage line &&
@@ -218,8 +243,8 @@ internal static class CainsHouseRitualChecks
             "skip: both heroes started the Cain's House cinematic");
         if (!ok) return false;
 
-        ok &= Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.IsOpen(165125), Soon),
-            "skip: 165125 opened before skip");
+        ok &= Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.IsOpen(143386), Soon),
+            "skip: intro conversation 143386 opened before skip");
 
         s.Bots[1].Client.Send(new DeActivateCameraCutsceneMode { Id = (int)Opcodes.DeactivateCameraCutsceneMessage });
 
@@ -233,11 +258,13 @@ internal static class CainsHouseRitualChecks
         var maghda = house.GetActorBySNO(ActorSno._maghda_nolaugh);
         var stranger = house.GetActorBySNO(ActorSno._stranger_event_readscroll);
         var proxies = house.Actors.Values.OfType<EffectActor>().Count();
+        var assembledSword = house.GetActorBySNO(ActorSno._event_swordofjustice);
 
         ok &= Expect(survivingCultists == 0, $"skip: all cultists cleared (surviving={survivingCultists})");
         ok &= Expect(proxies == 0, $"skip: all ritual proxies destroyed (remaining={proxies})");
         ok &= Expect(maghda == null || !maghda.Visible, "skip: Maghda_NoLaugh hidden on skip");
         ok &= Expect(stranger == null || !stranger.Visible, "skip: Stranger hidden on skip");
+        ok &= Expect(assembledSword != null, "skip: Event_SwordOfJustice assembled on skip");
         ok &= Expect(!s.Game.CurrentEncounter.Activated, "skip: CurrentEncounter cleared on skip");
 
         foreach (var bot in s.Bots)
@@ -249,6 +276,60 @@ internal static class CainsHouseRitualChecks
             ok &= Expect(stops == 1 && openSceneConvs.Count == 0 && !leaked,
                 $"skip ({bot.Name}): single camera stop and no leaked scene dialogue (stops={stops}, open={string.Join(",", openSceneConvs)}, leaked={leaked})");
         }
+        return ok;
+    }
+
+    static bool DepartedPlayerNoBlackScreen(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"cdep{Guid.NewGuid():N}"),
+            act: 0, quest: Quest, step: RitualStep, level: 25, difficulty: 1);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+
+        var house = s.Game.GetWorld(WorldSno.trout_tristram_cainshouse_event);
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var since = BotClient.Now;
+        lock (s.Game.UpdateLock) s.Game.TeleportToBossEncounter(EncounterSno);
+
+        var ok = Expect(s.WaitUntil(() => s.Bots.All(b => b.InWorld && b.Player.World == house &&
+            b.Client.Since(since).Any(e => e.Message is CameraCriptedSequenceStartMessage { Activate: true })), Soon),
+            "depart: both heroes started the Cain's House cinematic");
+        if (!ok) return false;
+
+        ok &= Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.IsOpen(143386), Soon),
+            "depart: intro conversation 143386 opened");
+
+        // Second hero leaves Cain's House mid-scene while first hero remains.
+        lock (s.Game.UpdateLock)
+            s.Bots[1].Player.ChangeWorld(town, town.StartingPoints.First());
+
+        ok &= Expect(s.WaitUntil(() => s.Bots[1].Player.World == town &&
+            s.Bots[1].Client.Since(since).Count(e => e.Message.Id == (int)Opcodes.CameraSriptedSequenceStopMessage) == 1,
+            TimeSpan.FromSeconds(5)), "depart: leaving hero got CameraSriptedSequenceStopMessage immediately");
+        var bot1Fades = s.Bots[1].Client.Since(since).Count(e => e.Message.Id == (int)Opcodes.CameraTriggerFadeToBlackMessage);
+        ok &= Expect(bot1Fades == 0 && !s.Bots[1].Player.Conversations.IsOpen(143386),
+            $"depart: leaving hero received no FadeToBlack and stopped scene dialogue (fades={bot1Fades})");
+        ok &= Expect(s.Game.HasActiveCinematic(house) && s.Game.CurrentStep == RitualStep,
+            "depart: scene continues while first hero remains in Cain's House");
+
+        // First hero also leaves Cain's House; neither hero may receive FadeToBlack and stage cleans up.
+        lock (s.Game.UpdateLock)
+            s.Bot0.Player.ChangeWorld(town, town.StartingPoints.First());
+
+        ok &= Expect(s.WaitUntil(() => s.Game.CurrentQuest == NextQuest && s.Game.CurrentStep == -1, TimeSpan.FromSeconds(5)),
+            $"depart: empty house ended scene and advanced to 72546/-1 (at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
+        Thread.Sleep(500);
+
+        foreach (var bot in s.Bots)
+        {
+            var stops = bot.Client.Since(since).Count(e => e.Message.Id == (int)Opcodes.CameraSriptedSequenceStopMessage);
+            var fades = bot.Client.Since(since).Count(e => e.Message.Id == (int)Opcodes.CameraTriggerFadeToBlackMessage);
+            ok &= Expect(stops == 1 && fades == 0,
+                $"depart ({bot.Name}): single camera stop and zero FadeToBlack after departure (stops={stops}, fades={fades})");
+        }
+        ok &= Expect(!s.Game.HasActiveCinematic(house) && !s.Game.CurrentEncounter.Activated &&
+            !house.Actors.Values.OfType<EffectActor>().Any() &&
+            house.GetActorsBySNO(ActorSno._triunesummoner_a_cainevent).OfType<Monster>().All(m => m.Dead),
+            "depart: house stage fully cleaned up when party leaves");
         return ok;
     }
 

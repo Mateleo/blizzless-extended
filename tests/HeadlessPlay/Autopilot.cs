@@ -190,7 +190,7 @@ internal static class Autopilot
                     Thread.Sleep(100);
                     continue;
                 }
-                if (cutscenes.TryGetValue(leader, out var since) && DateTime.UtcNow - since < TimeSpan.FromSeconds(90))
+                if (cutscenes.TryGetValue(leader, out var since) && DateTime.UtcNow - since < TimeSpan.FromSeconds(120))
                 {
                     lastAction = "watch cutscene";
                     Thread.Sleep(500);

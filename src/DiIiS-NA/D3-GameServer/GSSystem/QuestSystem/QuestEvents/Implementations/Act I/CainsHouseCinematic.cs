@@ -3,7 +3,6 @@ using System.Linq;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
-using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -19,6 +18,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		const int Quest = 73236, RitualStep = 69;
 		const string LockName = "CainsHouseRitual";
 
+		const int ConvMaghdaIntro = 143386;
 		const int ConvPre = 165125;
 		const int ConvCainArgh = 190199;
 		const int ConvLeahUncle = 190201;
@@ -29,29 +29,40 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		const int ConvLeahPost2 = 165170;
 		const int ConvCainSword = 120382;
 		const int ConvCainFinal = 121703;
+		const int ConvLeahFinal = 187161;
 
 		static readonly int[] AllConversations =
 		{
-			ConvPre, ConvCainArgh, ConvLeahUncle, ConvLeahBlast,
+			ConvMaghdaIntro, ConvPre, ConvCainArgh, ConvLeahUncle, ConvLeahBlast,
 			ConvMaghda1, ConvMaghda2, ConvLeahPost1, ConvLeahPost2,
-			ConvCainSword, ConvCainFinal
+			ConvCainSword, ConvCainFinal, ConvLeahFinal
 		};
 
 		const int LeahBoomPower = 190230;
 		const int NegativeFlowBeam = 184322;
 		const int PositiveFlowBeam = 184910;
+		const int TargetBindEffect = 184602;
 		const int LeahBuildUpEffect = 184931;
 		const int LeahExplosionEffect = 130848;
 		const int BoomShakeEffect = 184937;
 		const int MaghdaProjectileEffect = 184339;
 		const int MaghdaImpactEffect = 184336;
 		const int FloorPortalEffect = 184365;
-		const int MaghdaTeleportOutEffect = 170231;
+		const int MaghdaPhaseOutEffect = 168249;
+		const int SwordAssembleEffect = 182191;
+		const int SwordGroundEffect = 182209;
 		const int LeahCryingRunTag = 71120;
 
 		static readonly Vector3D CainPos = new(123.43f, 111.83f, 0.10f);
 		static readonly Vector3D CultPortalPos = new(102.59f, 123.10f, 0.10f);
 		static readonly Vector3D LeahToCainPos = new(131.63f, 114.08f, 0.65f);
+		static readonly Vector3D SwordSpawnPos = new(119.53f, 119.20f, 0.08f);
+		static readonly ActorSno[] SwordPieceSnos =
+		{
+			ActorSno._event_swordblade,
+			ActorSno._event_swordhilt,
+			ActorSno._event_swordshard
+		};
 
 		readonly World _world;
 		readonly Actor _cain, _leah, _maghda, _stranger, _cameraEmitter;
@@ -59,8 +70,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		readonly List<Player> _watching = new();
 		readonly List<EffectActor> _beamProxies = new();
 		readonly List<EffectActor> _portalProxies = new();
+		Actor _assembledSword;
 		bool _faded;
 		bool _blasted;
+		bool _swordAssembled;
 
 		CainsHouseCinematic(World world)
 		{
@@ -88,11 +101,17 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 
 		bool IsInRitual => _world.Game.CurrentQuest == Quest && _world.Game.CurrentStep == RitualStep;
 
+		bool Continues()
+		{
+			ReleaseDepartedWatchers();
+			return _world.HasPlayersIn && IsInRitual;
+		}
+
 		void Play()
 		{
 			PrepareStage();
 
-			var scene = new SceneScript(_world, () => _world.HasPlayersIn && IsInRitual, Finish) { IsCinematic = true };
+			var scene = new SceneScript(_world, Continues, Finish) { IsCinematic = true };
 			scene
 				.Wait(0.5f)
 				.Then(() =>
@@ -100,8 +119,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 					SyncWatchers();
 					FocusCamera(_cameraEmitter ?? _cain, 1f);
 					StartRitualArcs();
-					Say(ConvPre);
+					Say(ConvMaghdaIntro);
 				})
+				.WaitUntil(() => Silent(ConvMaghdaIntro), 13f)
+				.Then(() => Say(ConvPre))
 				.WaitUntil(() => Silent(ConvPre), 18f)
 				.Then(MaghdaStrikesCain)
 				.Then(() => Say(ConvCainArgh))
@@ -155,14 +176,21 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 					Say(ConvCainSword);
 				})
 				.WaitUntil(() => Silent(ConvCainSword), 15f)
+				.Then(BeginSwordFusion)
+				.Wait(0.6f)
 				.Then(() =>
 				{
-					_cain?.SetIdleAnimation(AnimationSno.cain_read_kneel_repair_sword);
+					CompleteSwordFusion();
 					Say(ConvCainFinal);
 				})
 				.WaitUntil(() => Silent(ConvCainFinal), 24f)
-				.Then(() => _cain?.PlayActionAnimation(AnimationSno.cain_read_kneel_laydown_out, ticksToPlay: Actor.UntilReplaced))
-				.Wait(1.5f)
+				.Then(() =>
+				{
+					_cain?.PlayActionAnimation(AnimationSno.cain_read_kneel_laydown_out, ticksToPlay: Actor.UntilReplaced);
+					Say(ConvLeahFinal);
+				})
+				.WaitUntil(() => Silent(ConvLeahFinal), 4f)
+				.Wait(0.6f)
 				.Then(FadeOut)
 				.Wait(0.6f);
 
@@ -172,12 +200,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		void PrepareStage()
 		{
 			_world.LockAllNpcs(LockName);
-
-			if (_maghda != null)
-			{
-				_maghda.Attributes[GameAttributes.Hitpoints_Max] = 9000000f;
-				_maghda.Attributes[GameAttributes.Hitpoints_Cur] = _maghda.Attributes[GameAttributes.Hitpoints_Max_Total];
-			}
 
 			foreach (var actor in CastActors())
 			{
@@ -202,8 +224,23 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			foreach (var cultist in _cultists) yield return cultist;
 		}
 
+		void ReleaseDepartedWatchers()
+		{
+			for (var i = _watching.Count - 1; i >= 0; i--)
+			{
+				var player = _watching[i];
+				if (player.World == _world) continue;
+				_watching.RemoveAt(i);
+				if (player.World == null) continue;
+				foreach (var conv in AllConversations)
+					player.Conversations.Stop(conv);
+				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage));
+			}
+		}
+
 		void SyncWatchers()
 		{
+			ReleaseDepartedWatchers();
 			foreach (var player in _world.Players.Values)
 			{
 				foreach (var actor in CastActors().Append(_cameraEmitter))
@@ -262,6 +299,19 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 				proxy.AddRopeEffect(NegativeFlowBeam, target);
 				_beamProxies.Add(proxy);
 			}
+
+			AddBindEffect(ctx, _cain);
+			AddBindEffect(ctx, _stranger);
+		}
+
+		void AddBindEffect(PowerContext ctx, Actor target)
+		{
+			if (target?.World == null) return;
+			var rings = new EffectActor(ctx, ActorSno._event19_hurt_targetrings, new Vector3D(target.Position));
+			rings.Spawn();
+			RevealToWatchers(rings);
+			rings.PlayEffectGroup(TargetBindEffect);
+			_beamProxies.Add(rings);
 		}
 
 		void MaghdaStrikesCain()
@@ -356,7 +406,43 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		{
 			if (_maghda?.World == null) return;
 			_maghda.PlayActionAnimation(AnimationSno.maghda_teleport);
-			_maghda.PlayEffectGroup(MaghdaTeleportOutEffect);
+			_maghda.PlayEffectGroup(MaghdaPhaseOutEffect);
+		}
+
+		void BeginSwordFusion()
+		{
+			_cain?.SetIdleAnimation(AnimationSno.cain_read_kneel_repair_sword);
+			var ctx = new PowerContext { World = _world, User = _cain ?? _leah };
+			var flash = new EffectActor(ctx, ActorSno._generic_proxy, SwordSpawnPos);
+			flash.Timeout = new TickerSystem.SecondsTickTimer(_world.Game, 3f);
+			flash.Spawn();
+			RevealToWatchers(flash);
+			flash.PlayEffectGroup(SwordAssembleEffect);
+			_portalProxies.Add(flash);
+		}
+
+		void CompleteSwordFusion()
+		{
+			if (_swordAssembled) return;
+			_swordAssembled = true;
+
+			foreach (var piece in _world.GetActorsBySNO(SwordPieceSnos))
+				if (piece.World != null && piece.Visible)
+					piece.HideFromPlayers();
+
+			_assembledSword = _world.GetActorBySNO(ActorSno._event_swordofjustice);
+			if (_assembledSword == null)
+			{
+				_assembledSword = _world.SpawnMonster(ActorSno._event_swordofjustice, SwordSpawnPos);
+				if (_assembledSword != null)
+				{
+					_assembledSword.SetFacingRotation(0.98f);
+					_assembledSword.Attributes[GameAttributes.Untargetable] = true;
+					_assembledSword.Attributes.BroadcastChangedIfRevealed();
+					RevealToWatchers(_assembledSword);
+					_assembledSword.PlayEffectGroup(SwordGroundEffect);
+				}
+			}
 		}
 
 		void RevealToWatchers(Actor actor)
@@ -389,17 +475,21 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 
 		void FadeOut()
 		{
+			ReleaseDepartedWatchers();
+			var present = _watching.Where(p => p.World == _world).ToList();
+			if (present.Count == 0) return;
 			_faded = true;
-			foreach (var player in _watching.Where(p => p.World != null))
+			foreach (var player in present)
 				player.InGameClient.SendMessage(new BoolDataMessage(Opcodes.CameraTriggerFadeToBlackMessage) { Field0 = true });
 		}
 
 		void Finish()
 		{
 			SyncWatchers();
-			if (!_faded) FadeOut();
+			var present = _watching.Where(p => p.World == _world).ToList();
+			if (!_faded && present.Count > 0) FadeOut();
 
-			foreach (var player in _watching.Where(p => p.World != null))
+			foreach (var player in present)
 				foreach (var conv in AllConversations)
 					player.Conversations.Stop(conv);
 
@@ -413,12 +503,22 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			// FadeAway hides the cast cleanly on clients while preserving the marker actor for QuestRange evaluation.
 			HideActor(_maghda);
 			HideActor(_stranger);
+			CompleteSwordFusion();
+
+			foreach (var actor in new[] { _cain, _leah })
+			{
+				if (actor?.World == null) continue;
+				actor.Attributes[GameAttributes.Untargetable] = false;
+				actor.Attributes[GameAttributes.Invulnerable] = false;
+				actor.Attributes.BroadcastChangedIfRevealed();
+			}
 
 			_world.UnlockNpcs(LockName);
 			_world.Game.CurrentEncounter.Activated = false;
 
-			foreach (var player in _watching.Where(p => p.World != null))
+			foreach (var player in present)
 				player.InGameClient.SendMessage(new SimpleMessage(Opcodes.CameraSriptedSequenceStopMessage));
+			_watching.Clear();
 
 			if (IsInRitual)
 				_world.Game.QuestManager.Advance();
