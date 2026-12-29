@@ -114,7 +114,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             {
                 if (_scoundrelWalk == wait) _scoundrelGoal = null;
             });
-            wait.WaitUntil(() => town.Players.Values.Any(scoundrel.IsRevealedToPlayer))
+            // His position is the end of the stretch he is on. A new one may only start from there once he has arrived.
+            wait.WaitUntil(() => !scoundrel.IsWalkingScripted && town.Players.Values.Any(scoundrel.IsRevealedToPlayer))
                 .Then(() =>
                 {
                     var path = MovementHelpers.WalkablePath(town, scoundrel.Position, target);
