@@ -142,8 +142,8 @@ internal static class EscortCatchUpChecks
         }
         return Scenarios.Expect(MovementHelpers.GetDistance(beforeShort, afterShort) < 1f,
                    $"short teleport leaves {ActorSno._leah} walking instead of snapping ({MovementHelpers.GetDistance(beforeShort, afterShort):0.0}u)")
-               & Scenarios.Expect(MovementHelpers.GetDistance(afterLong, far) < 1f,
-                   $"long teleport moves {ActorSno._leah} with the hero ({MovementHelpers.GetDistance(afterLong, far):0.0}u away)");
+               & Scenarios.Expect(MovementHelpers.GetDistance(afterLong, far) is > 1.5f and < 10f,
+                   $"long teleport moves {ActorSno._leah} beside the hero ({MovementHelpers.GetDistance(afterLong, far):0.0}u away)");
     }
 
     static Vector3D Vector(Vector3D from, Vector3D to, float t) =>

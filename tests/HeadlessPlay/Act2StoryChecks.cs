@@ -76,7 +76,17 @@ internal static class Act2StoryChecks
         foreach (var cultist in ambushers.Skip(1)) Kill(s, cultist);
         ok &= Expect(!s.WaitUntil(() => !At(s, 80322, 61), Moment), $"80322/61: one living cultist keeps the step open ({Step(s)})");
         Kill(s, ambushers[0]);
-        return ok & Expect(s.WaitUntil(() => At(s, 80322, 52), Soon), $"80322/61: the last one's death ends it ({Step(s)})");
+        ok &= Expect(s.WaitUntil(() => At(s, 80322, 52), Soon), $"80322/61: the last one's death ends it ({Step(s)})");
+
+        // She talks at her camp as another actor than the one she set out as, and it is that one who joins.
+        Vector3D camp = null;
+        ok &= Expect(s.WaitUntil(() => (camp = world.GetActorsBySNO(ActorSno._enchantressnpc).FirstOrDefault(a => a is not Minion && Shown(a))?.Position) != null, Soon),
+            "80322/52: the Enchantress stands at her camp");
+        Advance(s, 80322, 102);
+        ok &= Expect(s.WaitUntil(() => Escorts(s, ActorSno._enchantressnpc).Count == 1, Soon), "80322/102: she comes along");
+        s.WaitUntil(() => false, Moment);
+        var left = world.GetActorsBySNO(ActorSno._enchantressnpc).Where(a => a is not Minion && Shown(a)).ToList();
+        return ok & Expect(left.Count == 0, $"80322/102: and nobody is left standing at the camp ({left.Count} at {camp})");
     }
 
     static bool EirenasStory(Options o)

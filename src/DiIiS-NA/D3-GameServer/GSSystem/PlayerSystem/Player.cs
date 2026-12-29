@@ -1847,7 +1847,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         hireling.Attributes[GameAttributes.Untargetable] = false;
         hireling.Attributes[GameAttributes.NPC_Is_Escorting] = true;
 
-        hireling.EnterWorld(RandomDirection(Position, 3, 10));
+        hireling.EnterWorld(MovementHelpers.Beside(World, Position));
         hireling.Brain = new HirelingBrain(hireling, this);
         ActiveHireling = hireling;
         SelectedNPC = null;
@@ -6429,7 +6429,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         minion.SetBrain(new MinionBrain(minion));
         minion.Brain.DeActivate();
         minion.WalkSpeed *= 4;
-        // An NPC in sight sets off from where it stands; one brought from elsewhere arrives with the hero.
+        // An NPC in sight sets off from where it stands; one brought from elsewhere arrives beside the hero.
         if (source.World == World && source.Visible && !source.Hidden &&
             MovementHelpers.GetDistance(source.Position, Position) < FollowerJoinRange)
         {
@@ -6438,7 +6438,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             minion.RotationAxis = source.RotationAxis;
         }
         else
-            minion.Position = Position;
+            minion.Position = MovementHelpers.Beside(World, Position, angleOffset: Followers.Count * 2.1f);
         minion.Attributes[GameAttributes.TeamID] = Attributes[GameAttributes.TeamID];
         minion.Attributes[GameAttributes.Untargetable] = true;
         minion.Attributes[GameAttributes.No_Damage] = true;

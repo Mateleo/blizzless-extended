@@ -634,8 +634,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 						world.GetActorsBySNO(talk.Speaker).Where(a => a.Visible && !a.Hidden && a is InteractiveNPC or Minion { QuestFollower: true }).Take(1),
 					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
-					// A step that ends by walking up to something; a proximity bark is not an objective.
-					QuestStepObjectiveType.EnterTrigger when trigger.QuestEvent is not (LaunchConversation or AskBossEncounter or LaunchConversationWithCutScene) =>
+					// A step that ends by walking up to something; a proximity bark without a quest icon is not marked.
+					QuestStepObjectiveType.EnterTrigger when trigger.QuestEvent is not (LaunchConversation { HasNoIcon: true } or AskBossEncounter or LaunchConversationWithCutScene) =>
 						world.GetActorsBySNO((ActorSno)sno).Where(a => a.Visible && !a.Hidden),
 					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
 						(trigger.World is not { } entered || p.Destination.WorldSNO == (int)entered) &&

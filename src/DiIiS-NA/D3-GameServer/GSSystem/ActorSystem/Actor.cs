@@ -298,11 +298,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			if (this is Player plr)
 			{
+				var companionSlot = 0;
+				Vector3D CompanionSpot() => Movement.MovementHelpers.Beside(world, position, angleOffset: companionSlot++ * 2.1f);
+
 				Hireling hireling = plr.ActiveHireling;
 				if (hireling != null)
 				{
 					hireling.Brain.DeActivate();
-					hireling.ChangeWorld(world, position);
+					hireling.ChangeWorld(world, CompanionSpot());
 					hireling.Brain.Activate();
 					plr.ActiveHireling = hireling;
 				}
@@ -310,7 +313,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				if (questHireling != null)
 				{
 					questHireling.Brain.DeActivate();
-					questHireling.ChangeWorld(world, position);
+					questHireling.ChangeWorld(world, CompanionSpot());
 					questHireling.Brain.Activate();
 					plr.QuestHireling = questHireling;
 				}
@@ -321,7 +324,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					{
 						m.Brain.DeActivate();
 						plr.Followers.Remove(fol);
-						minion.ChangeWorld(world, position);
+						minion.ChangeWorld(world, m.QuestFollower ? CompanionSpot() : position);
 						plr.Followers.Add(minion.GlobalID, minion.SNO);
 						m.Brain.Activate();
 					}
@@ -354,6 +357,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			var from = Position;
 			Position = position;
+			CurrentDestination = position;
 			if (this is Player player)
 			{
 				// The client is about to create the hero again, and what was attached to the old one goes with it (#439).
@@ -379,18 +383,33 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			World.BroadcastIfRevealed(ACDWorldPositionMessage, this);
 			if (this is Player plr)
 			{
+				var companionSlot = 0;
+				void MoveCompanionOnTeleport(Actor companion)
+				{
+					var slot = companionSlot++;
+					if (from == null || PowerMath.Distance2D(from, position) > 25f ||
+						!Movement.MovementHelpers.IsWalkableLine(World, companion.Position, position))
+					{
+						var spot = Movement.MovementHelpers.Beside(World, position, angleOffset: slot * 2.1f);
+						foreach (var other in World.Players.Values) companion.Unreveal(other);
+						companion.Position = spot;
+						companion.CurrentDestination = spot;
+						companion.RefreshRevealState();
+					}
+				}
+
 				var hireling = plr.ActiveHireling;
 				if (hireling != null)
 				{
-					(hireling as Hireling).Brain.DeActivate();
-					hireling.Position = position;
-					(hireling as Hireling).Brain.Activate();
+					hireling.Brain.DeActivate();
+					MoveCompanionOnTeleport(hireling);
+					hireling.Brain.Activate();
 				}
 				var questHireling = plr.QuestHireling;
 				if (questHireling != null)
 				{
 					questHireling.Brain.DeActivate();
-					questHireling.Position = position;
+					MoveCompanionOnTeleport(questHireling);
 					questHireling.Brain.Activate();
 				}
 				foreach (var fol in plr.Followers)
@@ -399,17 +418,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					{
 						minion.Brain.DeActivate();
 						if (minion.QuestFollower)
-						{
-							if (from == null || PowerMath.Distance2D(from, position) > 25f ||
-								!Movement.MovementHelpers.IsWalkableLine(World, minion.Position, position))
-							{
-								foreach (var other in World.Players.Values) minion.Unreveal(other);
-								minion.Position = position;
-								minion.RefreshRevealState();
-							}
-						}
+							MoveCompanionOnTeleport(minion);
 						else
+						{
 							minion.Position = position;
+							minion.CurrentDestination = position;
+						}
 						minion.Brain.Activate();
 					}
 				}

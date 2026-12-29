@@ -69,6 +69,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **The Scoundrel leads you into the Old Mill (`The Broken Blade`).** He now walks to the closed entrance gate while telling you about Sasha, runs up the hill ahead of you once the gate opens, stands facing the brigands during their exchange, and waits beside Sasha after the fight (including when resuming mid-quest).
 - **Maghda's Drowned Temple ambush (`The Broken Blade`) begins during her threat.** Dark Zealots now emerge from ground-spawn runes across the bridge as soon as her final line starts while her projection stays visible, fading out when the line ends (or flushing immediately if you skip the dialogue).
 - **A Stranger in Need (`Halls of Agony Level 2`)**: Merhan now calls for help from the closed iron maiden instead of spawning a floating copy overhead, the Tormented Behemoth rises in place of its spawner marker, and leaving mid-event cleanly closes the iron maiden and hides Merhan again.
+- **Companions and town NPCs walk cleanly and stay beside you.** Story escorts and hired followers start beside you instead of standing inside your hero (including after waypoints, portals and resuming quests), hired followers pathfind on walkable ground and catch up cleanly around corners, NPCs returning to their posts (such as Captain Rumford at the New Tristram gate) walk at true speed without overshooting, and proximity quest conversations with a quest icon (such as finding the Scoundrel at the Old Mill) show on the minimap.
 
 ### Loot
 
