@@ -1988,7 +1988,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 11,
                 OnAdvance = () =>
                 {
-                    ListenKill(ActorSno._triunevessel_event31, 6, new Advance(), WorldSno.a1dun_labyrinth_01);
+                    CultistsHoldTheStranger(Game.GetWorld(WorldSno.a1dun_labyrinth_01));
                 }
             });
 
@@ -1999,6 +1999,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 13,
                 OnAdvance = () =>
                 {
+                    EndStrangerRitual(setProneIdle: true);
                     OfferQuestTalk(ActorSno._stranger_ritual, new Advance(), 119680, 97231, 120220);
                 }
             });
@@ -2034,7 +2035,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 8,
                 OnAdvance = () =>
                 {
-
+                    RevealStrangerReturnPortal();
                     OfferQuestTalk(ActorSno._tyrael, new Advance(), 72897);
                 }
             });

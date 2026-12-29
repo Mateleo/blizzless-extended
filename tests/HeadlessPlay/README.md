@@ -200,6 +200,7 @@ recordings.
 | `cainshouse` | 1 and 2 | Cain's House ritual: red arcs, combat suppression, blast kills, floor portal, skip cleanup |
 | `spiderqueen` | 1 | Trailing the Coven: the web woman and Queen Araneae |
 | `angel` | 1 | The Imprisoned Angel: the six prisoners |
+| `strangerritual` | 1 and 2 | Cells of the Condemned: 6 ritual beams (102191), per-cultist cleanup, Stranger poses, hidden return portal until 120253 ends, party/resume/Adventure Mode |
 | `act1mechanics` | 1 | Act I: beacons, Old Mill, Wortham, Templar, Mira |
 | `act2mechanics` | 1, then 2 | Act II: levers, rituals, Hakan, Shen, Adria's portal, Belial's last scene |
 | `act2story` | 1 | Act II: Enchantress, Maghda, Kulle, evacuation, siege |

@@ -59,11 +59,19 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
                 ActorSno._x1_malthael_boss_arena_glow_red, ActorSno._x1_malthael_boss_bg_stage_2 },
         }.ToFrozenDictionary();
 
+        private static readonly FrozenDictionary<WorldSno, ActorSno[]> CampaignOnlyByWorld = new Dictionary<WorldSno, ActorSno[]>
+        {
+            // ExitToTristram: hidden until 136656/-1 conversation 120253 ends, but stays visible in Adventure Mode.
+            [WorldSno.a1dun_labyrinth_01] = new[] { ActorSno._g_portal_townportal },
+        }.ToFrozenDictionary();
+
         public static bool IsTagged(TagMap tags) =>
             tags != null && tags.ContainsKey(MarkerKeys.StartsHidden) && tags[MarkerKeys.StartsHidden] == 1;
 
         // The human Adria is the only one listed without the tag.
-        public static bool Hides(WorldSno world, ActorSno actor, TagMap tags) =>
-            (IsTagged(tags) || actor == ActorSno._x1_catacombs_adria) && ByWorld.TryGetValue(world, out var actors) && System.Array.IndexOf(actors, actor) >= 0;
+        public static bool Hides(WorldSno world, ActorSno actor, TagMap tags, bool openWorld = false) =>
+            (IsTagged(tags) || actor == ActorSno._x1_catacombs_adria) &&
+            ((ByWorld.TryGetValue(world, out var actors) && System.Array.IndexOf(actors, actor) >= 0) ||
+             (!openWorld && CampaignOnlyByWorld.TryGetValue(world, out var campaignActors) && System.Array.IndexOf(campaignActors, actor) >= 0));
     }
 }
