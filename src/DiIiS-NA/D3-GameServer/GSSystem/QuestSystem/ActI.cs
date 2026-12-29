@@ -1141,9 +1141,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
-                    var scoundrel = world.GetActorBySNO(ActorSno._scoundrelnpc);
+                    CaptorsFight(world, false);
+                    var scoundrel = world.GetActorBySNO(ActorSno._scoundrelnpc, true);
                     ActiveArrow(scoundrel);
-                    WhenHeroNears(world, scoundrel.Position, 25f, () => StartConversation(world, 167656));
+                    WhenHeroNears(world, scoundrel.Position, 25f, () =>
+                    {
+                        StartConversation(world, 167656);
+                        ScoundrelWalksToGate(world);
+                    });
                     ListenConversation(167656, new Advance());
                 }
             });
@@ -1157,7 +1162,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
-                    try { (world.FindActorAt(ActorSno._trout_tristramfield_field_gate, new Vector3D { X = 1523.13f, Y = 857.71f, Z = 39.26f }, 5.0f) as Door).Open(); } catch { }
+                    CaptorsFight(world, false);
+                    OpenMillEntrance(world);
+                    ScoundrelLeadsToCamp(world);
                     ListenProximity(ActorSno._graverobber_d_npc, new RunScript(() => StartConversation(world, 167677)));
                     ListenConversation(167677, new Advance());
                 }
@@ -1172,6 +1179,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
+                    OpenMillEntrance(world);
+                    ScoundrelLeadsToCamp(world);
                     InStep(WorldSno.trout_town, BrokenBlade, 92, BrigandsAttack);
                 }
             });
@@ -1183,7 +1192,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 112,
                 OnAdvance = () =>
                 {
-                    AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
+                    var world = Game.GetWorld(WorldSno.trout_town);
+                    AddUniqueFollower(world, ActorSno._leah);
+                    OpenMillEntrance(world);
+                    ScoundrelWaitsInCamp(world);
                     OfferQuestTalk(ActorSno._scoundrelnpc, new Advance(), 111899);
                 }
             });
