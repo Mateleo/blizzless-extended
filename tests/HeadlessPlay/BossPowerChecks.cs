@@ -18,11 +18,11 @@ namespace HeadlessPlay;
 // Siegebreaker, Cydaea, Azmodan, Urzael, Adria and Malthael fight with their own powers, in the campaign and in Adventure Mode.
 internal static class BossPowerChecks
 {
-    const int Melee = 30592, WebPatch = 136722, Spiders = 136958, SpiderBlast = 137143, BurningDebris = 347842;
+    const int Melee = 30592, WebPatch = 136722, SpiderWebSpit = 151218, Spiders = 136958, SpiderBlast = 137143, BurningDebris = 347842;
 
     static readonly ActorSno[] Bosses =
     {
-        ActorSno._siegebreakerdemon, ActorSno._mistressofpain, ActorSno._azmodan, ActorSno._x1_urzael_boss, ActorSno._x1_adria_boss,
+        ActorSno._spiderqueen, ActorSno._siegebreakerdemon, ActorSno._mistressofpain, ActorSno._azmodan, ActorSno._x1_urzael_boss, ActorSno._x1_adria_boss,
         ActorSno._x1_malthael_boss, ActorSno._x1_lr_boss_mistressofpain,
     };
 
@@ -37,7 +37,7 @@ internal static class BossPowerChecks
     // Projectiles, pools and summons a boss has out.
     static List<Actor> Leftovers(World world, Monster boss) => world.Actors.Values.Where(a =>
         a is Projectile p && p.Context.User == boss || a is EffectActor e && e.Context.User == boss ||
-        a.SNO == ActorSno._mistressofpain_spiderling && !a.Dead).ToList();
+        a.SNO is ActorSno._mistressofpain_spiderling or ActorSno._spiderling_a or ActorSno._spider_a_spiderqueen_minion && !a.Dead).ToList();
 
     public static bool Run(Options o)
     {
@@ -73,7 +73,7 @@ internal static class BossPowerChecks
     static bool AdventurePresets(Session s)
     {
         var ok = true;
-        foreach (var (where, sno) in new[] { (WorldSno.a3_battlefields_03, ActorSno._siegebreakerdemon), (WorldSno.a3dun_azmodan_arena, ActorSno._azmodan) })
+        foreach (var (where, sno) in new[] { (WorldSno.a1dun_spidercave_02, ActorSno._spiderqueen), (WorldSno.a3_battlefields_03, ActorSno._siegebreakerdemon), (WorldSno.a3dun_azmodan_arena, ActorSno._azmodan) })
         {
             var bosses = s.Game.GetWorld(where).GetActorsBySNO(sno).OfType<Boss>().ToArray();
             ok &= Scenarios.Expect(bosses.Length > 0 && bosses.All(b => Signature(b).Length >= 2), $"Adventure Mode's {sno} has its own powers ({string.Join(", ", bosses.SelectMany(Signature).Distinct())})");
@@ -142,8 +142,9 @@ internal static class BossPowerChecks
         return Scenarios.Expect(died && clean, $"{boss.SNO} dies and leaves nothing behind ({(died ? "dead" : "alive")}, left {string.Join(", ", Leftovers(world, boss).Select(a => a.SNO))})");
     }
 
-    static bool Webbed(World world, Actor hero, Monster boss) => hero.Attributes[GameAttributes.Slow] && world.GetActorsBySNO(ActorSno._mistressofpain_webpatch)
-        .Any(web => web is EffectActor e && e.Context.User == boss && PowerMath.Distance2D(web.Position, hero.Position) <= 4f + hero.HitRadius);
+    static bool Webbed(World world, Actor hero, Monster boss, int power) => hero.Attributes[GameAttributes.Slow] &&
+        world.GetActorsBySNO(power == SpiderWebSpit ? ActorSno._spider_web : ActorSno._mistressofpain_webpatch)
+            .Any(web => web is EffectActor e && e.Context.User == boss && PowerMath.Distance2D(web.Position, hero.Position) <= (power == SpiderWebSpit ? 6f : 4f) + hero.HitRadius);
 
     // The boss's own brain picks: it must use a signature power on the hero, and keep fighting after it.
     static bool NaturalFights(Session s, (World World, Vector3D At) arena)
@@ -228,7 +229,7 @@ internal static class BossPowerChecks
             {
                 if (running.TryGetValue(boss, out var now))
                 {
-                    var done = now.Power == WebPatch ? Webbed(arena.World, player, boss) : hits.Contains(now.Power == Spiders ? SpiderBlast : now.Power);
+                    var done = now.Power is WebPatch or SpiderWebSpit ? Webbed(arena.World, player, boss, now.Power) : hits.Contains(now.Power == Spiders ? SpiderBlast : now.Power);
                     if (!done && clock.ElapsedMilliseconds - now.Since < 14000) continue;
                     if (done) reached.Add((boss.SNO, now.Power)); else missed.Add($"{boss.SNO} {now.Power} from {PowerMath.Distance2D(boss.Position, player.Position):0} away");
                     running.Remove(boss);

@@ -37,7 +37,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					script.Execute(Game.GetWorld(WorldSno.trout_town));
 					Game.AddOnLoadWorldAction(WorldSno.a1dun_spidercave_02, () =>
 					{
-						Game.GetWorld(WorldSno.a1dun_spidercave_02).SpawnMonster(ActorSno._spiderqueen, new Vector3D { X = 149.439f, Y = 121.452f, Z = 13.794f });
+						var world = Game.GetWorld(WorldSno.a1dun_spidercave_02);
+						foreach (var existing in world.GetActorsBySNO(ActorSno._spiderqueen).ToList())
+							existing.Destroy();
+						world.SpawnMonster(ActorSno._spiderqueen, new Vector3D { X = 149.439f, Y = 121.452f, Z = 13.794f });
 					});
 					Game.AddOnLoadWorldAction(WorldSno.trdun_butcherslair_02, () =>
 					{

@@ -59,6 +59,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - Deckard Cain's meeting with the Skeleton King plays like the live game: he looks down over the broken ledge, backs away from it as the king rises, and faces him ([#444](https://github.com/Mateleo/blizzless-extended/issues/444)).
 - **A zombie that crawls on is really cut in two.** Its legs stay behind and the upper half crawls away from there. Before, the whole body stayed and a second torso appeared ([#443](https://github.com/Mateleo/blizzless-extended/issues/443)).
 - **Campaign areas are no longer overrun.** Every piece of the map used to get the same four or five packs, however small, so small caves were packed. The number now follows the ground there is to stand on, which gives Act I's open country about as many monsters as the live game. Small caves are half as full as before and still a bit fuller than live. Adventure Mode and rifts are unchanged ([#222](https://github.com/Mateleo/blizzless-extended/issues/222)).
+- **Queen Araneae fights with her full kit in Campaign and Adventure Mode.** She drops from the ceiling on her web, lays green venom pools, spits slowing white webs, rushes across the arena, vomits spiderlings, and retreats into the cavern to send Brood Daughters before dropping back down. All pools, webs and adds clear when she dies.
 
 ### Loot
 
