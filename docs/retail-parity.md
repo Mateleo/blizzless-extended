@@ -72,6 +72,11 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   (`channelteleport`).
 - **Barks** wait for each other: nobody starts one while the hero is spoken to, and who had to wait speaks once it is quiet
   (`barkoverlap`).
+- **Dialogue speakers:** story variants alias to the cast member on stage (`_maghda` to `_maghda_nolaugh` /
+  `_maghda_a_tempprojection`, `_stranger` to `_stranger_crater` / `_stranger_ritual`, `_x1_heaven_imperiusvo` to
+  `_x1_imperius`, alongside the betrayal and town copies). A speaker gated out of the current world by an inactive
+  `QuestRange` gets no stand-in, and any fallback voiceover uses an inert `ConversationStandIn` (`NPC`, no brain, no
+  boss bar, excluded from `World.GetActorBySNO`), cleaned up before end-triggers chain the next talk (`speakers`).
 - **The gold dot** in a quest ring is `Quest_Monster` on a gizmo listed after `ACDCreateActorMessage`: what the objective wants
   used or reached, but not a way out or an NPC (`questdots`).
 - **Checkpoints and savepoints** go off at their marker's or actor's trigger size, once per hero (`legacyofcain`).
