@@ -92,6 +92,36 @@ Check("cube power replaces equipped roll and clears back to equipment", () =>
     items.Clear(); Near(player.GetLegendaryPowerValue(484709), 1.5f);
     values.Clear(); Near(player.GetLegendaryPowerValue(484709), 0f);
     Assert(new DBActiveSkills().LegendaryPower0 == -1, "New hero had an assigned power");
+    Assert(new DBActiveSkills().LegendaryPower3 == -1, "New hero had an assigned 4th cube power");
+});
+Check("wildcard 4th Kanai's Cube slot accepts any category for eligible classes and is gated by FourthKanaisCubeSlotunlocked", () =>
+{
+    var powerType = cube.GetNestedType("LegendaryPower", BindingFlags.Public | BindingFlags.NonPublic)!;
+    var ctor = powerType.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).First();
+    var itemDef = new ItemTable();
+    var wizWeapon = ctor.Invoke(new object[] { itemDef, 484709, 1.5f, 0, ItemFlags.Wizard, -1 });
+    Assert((bool)Call("CanAssign", wizWeapon, ToonClass.Wizard, 3), "Wildcard slot 3 rejected valid weapon power");
+    Assert(!(bool)Call("CanAssign", wizWeapon, ToonClass.Barbarian, 3), "Wildcard slot 3 bypassed class flag restriction");
+    Assert(!(bool)Call("CanAssign", wizWeapon, ToonClass.Wizard, 1), "Armor slot 1 accepted weapon power");
+
+    var player = Empty<Player>();
+    Set(player, "<Attributes>k__BackingField", new GameAttributeMap(player));
+    Assert((int)Call("SlotCount", player) == 3, "4th slot was open without the unlock");
+    player.Attributes[GameAttributes.FourthKanaisCubeSlotunlocked] = true;
+    Assert((int)Call("SlotCount", player) == 4, "4th slot stayed shut after the unlock");
+
+    var skills = new DBActiveSkills { LegendaryPower3 = 12345 };
+    Assert(skills.LegendaryPower3 == 12345, "LegendaryPower3 did not round-trip");
+
+    Func<int, int?> powerSno = gbid => gbid switch { 10 => 484709, 11 => 484709, 20 => 478491, _ => null };
+    var slots = new[] { 10, 20, -1, -1 };
+    var fromRegularToWildcard = (int[])Call("DuplicateSlots", slots, 3, 484709, powerSno);
+    Assert(fromRegularToWildcard.SequenceEqual(new[] { 0 }), "Assigning an already-slotted power to slot 3 did not clear its regular slot");
+    slots = new[] { -1, 20, -1, 11 };
+    var fromWildcardToRegular = (int[])Call("DuplicateSlots", slots, 0, 484709, powerSno);
+    Assert(fromWildcardToRegular.SequenceEqual(new[] { 3 }), "Assigning a wildcard power to its regular slot did not clear slot 3");
+    var unrelated = (int[])Call("DuplicateSlots", slots, 0, 999999, powerSno);
+    Assert(unrelated.Length == 0, "Assigning a distinct power cleared an unrelated slot");
 });
 
 var databaseConfig = args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..];

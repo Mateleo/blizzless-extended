@@ -27,5 +27,6 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int LegendaryPower0 { get; set; } = -1;
 		public virtual int LegendaryPower1 { get; set; } = -1;
 		public virtual int LegendaryPower2 { get; set; } = -1;
+		public virtual int LegendaryPower3 { get; set; } = -1;
 	}
 }

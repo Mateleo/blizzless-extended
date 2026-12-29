@@ -41,6 +41,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Primordial Ashes work.** Salvage a Primal Ancient item for 55, and spend them on the Altar's powers. Ancient items give 3 Forgotten Souls and Primal Ancients 15.
 - **Props no longer stand inside the Altar in New Tristram** ([#257](https://github.com/Mateleo/blizzless-extended/pull/257)).
 
+### Kanai's Cube
+
+- **A fourth Cube slot that takes any power.** Turn on `FourthKanaiCubeSlot` under `Items` in `config.mods.json`. The choice is saved, and armory sets remember it ([#258](https://github.com/Mateleo/blizzless-extended/pull/258)).
+
 ### Act I and the story
 
 A round of Act I fixes, each checked against footage of the live game, that reach the other acts too.
