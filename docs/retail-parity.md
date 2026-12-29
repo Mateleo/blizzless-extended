@@ -72,6 +72,11 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   (`channelteleport`).
 - **Barks** wait for each other: nobody starts one while the hero is spoken to, and who had to wait speaks once it is quiet
   (`barkoverlap`).
+- **Dialogue speakers:** story variants alias to the cast member on stage (`_maghda` to `_maghda_nolaugh` /
+  `_maghda_a_tempprojection`, `_stranger` to `_stranger_crater` / `_stranger_ritual`, `_x1_heaven_imperiusvo` to
+  `_x1_imperius`, alongside the betrayal and town copies). A speaker gated out of the current world by an inactive
+  `QuestRange` gets no stand-in, and any fallback voiceover uses an inert `ConversationStandIn` (`NPC`, no brain, no
+  boss bar, excluded from `World.GetActorBySNO`), cleaned up before end-triggers chain the next talk (`speakers`).
 - **The gold dot** in a quest ring is `Quest_Monster` on a gizmo listed after `ACDCreateActorMessage`: what the objective wants
   used or reached, but not a way out or an NPC (`questdots`).
 - **Checkpoints and savepoints** go off at their marker's or actor's trigger size, once per hero (`legacyofcain`).
@@ -82,14 +87,20 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type
   without a `DeadDefault` animation leaves nothing behind (`ambientdeaths`).
 - **Traps** cast the power of actor tag 66176 and strike with their animation (`traps`).
+- **Bosses with fixed affixes or unused declared powers:** `SpiderQueen` (monster 26298) declares `Summon_Zombie_Crawler`
+  (30550) with no summon actor and carries the fixed `Plagued` affix (`-1333953694` -> 231115); `Boss` removes 30550,
+  registers her data powers (151218, 151219, 151516, 231115), and clears her venom pools, webs, spiderlings and Brood
+  Daughters on death (`spiderqueen`, `bosspowers`).
+- **Scripted cinematics** (`SceneScript.IsCinematic`) suppress player targeting/power casts and pause minion/hireling brains while active; scripted kills (`Living.Kill`) zero hit points and set `Dead = true` before applying `DeathPayload` (`cainshouse`).
 
 ## Our choices
 
 Retail data and footage don't give these. Correct them if a clip does.
 
-- **Bosses:** Malthael changes form at thirds of his health; Azmodan starts his lava pools at 35%; Siegebreaker's charge
-  speed; the Butcher's staggered floor-panel cap (2/3/5 panels at >65%/35–65%/<35% health) and wave cadence (2.5/2.0/1.4 s);
-  cooldowns the data leaves out; 50 s between Shadow Clones, which fight hand to hand.
+- **Bosses:** Malthael changes form at thirds of his health; Azmodan starts his lava pools at 35%; Queen Araneae retreats
+  at 75%/50%/25% health (3 Brood Daughters per wave, 2.5–10 s hide window); the Butcher burns at most 2/3/5 floor grates
+  at >65%/35–65%/<35% health, one more every 2.5/2.0/1.4 s; Siegebreaker's charge speed; cooldowns the data leaves out;
+  50 s between Shadow Clones, which fight hand to hand.
 - **Companions:** one more than 50 units behind for a second is brought back (`Minion.EscortLeash`).
 - **Elites:** areas without population data get at most three packs, one per eight scenes. "A foe worth killing!" comes
   within 40 yards, once per pack and at most once a minute.

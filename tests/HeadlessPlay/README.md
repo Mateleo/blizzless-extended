@@ -154,6 +154,7 @@ recordings.
 | Name | Bots | Checks |
 | --- | --- | --- |
 | `act1conv` | 2 | New Tristram's barks, menus and icons per hero |
+| `speakers` | 1 | Story speaker aliases, inert voiceover stand-ins, chained cleanup, and `QuestRange`-gated line suppression |
 | `townlists` | 1 | Vendors' callouts and greetings in every town; the freed Iron Wolves |
 | `tyraeltopics` | 1 | Tyrael's topics in Pandemonium and the hubs |
 | `banter` | 1 | Camp fire and hub talks |
@@ -194,6 +195,7 @@ recordings.
 | `act1handoff` | 2 | Both heroes get the next quest once |
 | `jointemplar` | 1 and 2 | Reign of the Black King: Join the Templar |
 | `wortham` | 1 | The Doom in Wortham: berserkers and priest |
+| `cainshouse` | 1 and 2 | Cain's House ritual: red arcs, combat suppression, blast kills, floor portal, skip cleanup |
 | `spiderqueen` | 1 | Trailing the Coven: the web woman and Queen Araneae |
 | `angel` | 1 | The Imprisoned Angel: the six prisoners |
 | `act1mechanics` | 1 | Act I: beacons, Old Mill, Wortham, Templar, Mira |

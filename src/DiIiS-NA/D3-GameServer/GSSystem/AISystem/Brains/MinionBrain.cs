@@ -63,6 +63,17 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 			if (Body.World.Game.Paused) return;
 
+			if (Body.World.Game.HasActiveCinematic(Body.World))
+			{
+				if (CurrentAction != null)
+				{
+					CurrentAction.Cancel(tickCounter);
+					CurrentAction = null;
+				}
+				_powerDelay = null;
+				return;
+			}
+
 			if (!Body.Visible || Body.Hidden) return;
 
 			if (Body.Attributes[GameAttributes.Frozen] ||

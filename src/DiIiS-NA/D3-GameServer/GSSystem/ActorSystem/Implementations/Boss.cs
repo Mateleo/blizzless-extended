@@ -108,6 +108,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 						monsterBrain.AddPresetPower(73824);
 						monsterBrain.AddPresetPower(79334);
 						break;
+					case ActorSno._spiderqueen:
+						// Monster 26298 declares 30550 (Summon_Zombie_Crawler) with no summon actor and fixed Plagued affix (-1333953694 -> 231115).
+						monsterBrain.RemovePresetPower(30550);
+						monsterBrain.AddPresetPower(151218);
+						monsterBrain.AddPresetPower(151219);
+						monsterBrain.AddPresetPower(151516);
+						monsterBrain.AddPresetPower(231115);
+						break;
 					case ActorSno._butcher:
 						monsterBrain.AddPresetPower(198671);
 						monsterBrain.AddPresetPower(83008);
@@ -205,6 +213,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			if (SNO == ActorSno._butcher && world.SNO == WorldSno.trdun_butcherslair_02 &&
 			    world.BuffManager.GetFirstBuff<ButcherArenaBuff>(this) == null)
 				world.BuffManager.AddBuff(this, this, new ButcherArenaBuff());
+			if (SNO == ActorSno._spiderqueen && world.SNO == WorldSno.a1dun_spidercave_02 &&
+			    world.BuffManager.GetFirstBuff<SpiderQueenPhaseBuff>(this) == null)
+				world.BuffManager.AddBuff(this, this, new SpiderQueenPhaseBuff());
 		}
 
 		protected override bool OnReveal(PlayerSystem.Player player)

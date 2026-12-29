@@ -839,7 +839,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		}
 		public Actor GetActorBySNO(ActorSno sno, bool onlyVisible = false)
 		{
-			return Actors.LiveValues().FirstOrDefault(x => x.SNO == sno && (!onlyVisible || (onlyVisible && x.Visible && !x.Hidden)));
+			return Actors.LiveValues().FirstOrDefault(x => x.SNO == sno && x is not ConversationStandIn && (!onlyVisible || (onlyVisible && x.Visible && !x.Hidden)));
 		}
 		public List<Portal> GetPortalsByLevelArea(int la)
 		{
@@ -861,7 +861,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		}
 		public List<Actor> GetActorsBySNO(params ActorSno[] sno)
         {
-			return Actors.LiveValues().Where(x => sno.Contains(x.SNO)).ToList();
+			return Actors.LiveValues().Where(x => x is not ConversationStandIn && sno.Contains(x.SNO)).ToList();
         }
 		public bool HasActorsInGroup(string group)
 		{

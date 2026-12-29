@@ -1600,17 +1600,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     // "I should have known. I must get back to Cain's house."
                     StartConversation(Game.GetWorld(WorldSno.trout_townattack_chapelcellar_a), 143182);
                     ListenTeleport(130163, new StartSceneinHome());
-                    ListenConversation(165125, new LaunchConversation(190199));
-                    ListenConversation(190199, new LaunchConversation(190201));
-                    ListenConversation(190201, new AttackTownBoominHome());
-                    ListenConversation(165428, new LaunchConversation(129640));
-                    ListenConversation(129640, new LaunchConversation(178394));
-                    ListenConversation(178394, new LaunchConversation(165161));
-                    ListenConversation(165161, new LaunchConversation(165170));
-                    ListenConversation(165170, new LaunchConversation(120382));
-                    ListenConversation(120382, new LaunchConversation(121703));
-
-                    ListenConversation(121703, new EndSceneinHome());
                 }
             });
 
@@ -2118,7 +2107,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 .OfType<ActorSystem.Monster>().Where(m => !m.Dead).ToList();
             if (queens.Count == 0)
             {
-                world.SpawnMonster(ActorSno._spiderqueen, SpiderQueenArenaSpot);
+                if (world.SpawnMonster(ActorSno._spiderqueen, SpiderQueenArenaSpot) is ActorSystem.Monster spawned)
+                    spawned.PlayAnimation(5, AnimationSno.spiderqueen_web_drop_down_fast, 1f, 88);
                 return;
             }
             var queen = queens[0];
@@ -2128,13 +2118,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             queen.Hidden = false;
             queen.SetScriptVisibility(true);
             queen.Brain?.Activate();
-            if (queen.AnimationSet != null)
-            {
-                var spawnAnim = new[] { AnimationSetKeys.Spawn, AnimationSetKeys.Spawn2 }
-                    .FirstOrDefault(k => queen.AnimationSet.TagMapAnimDefault.ContainsKey(k));
-                if (spawnAnim != null)
-                    queen.PlayAnimation(5, (AnimationSno)queen.AnimationSet.TagMapAnimDefault[spawnAnim], 1f, 150);
-            }
+            queen.PlayAnimation(5, AnimationSno.spiderqueen_web_drop_down_fast, 1f, 88);
         }
 
         public static bool Break(MapSystem.World world, ActorSno sno)
