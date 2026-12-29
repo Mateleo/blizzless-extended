@@ -29,6 +29,7 @@ internal static class OldMillScoundrelChecks
     public static bool Run(Options o) =>
         WalkingHeroLeadsToGateAndCamp(o) &
         HeroJumpsAheadAndSecondPlayer(o) &
+        SkippedLineLetsHimFinishHisStretch(o) &
         ResumeAtSteps88To94(o);
 
     static Vector3D MillOrigin(World town) => town.Scenes.Values.First(s => s.SceneSNO.Id == OldMillScene).Position;
@@ -261,6 +262,53 @@ internal static class OldMillScoundrelChecks
             return ok;
         }
         finally { PilotTrace.Enabled = was; }
+    }
+
+    // The server is a whole stretch ahead of what the player sees. If the gate opens early because the line was skipped, the next
+    // stretch has to wait for this one: the client warps an actor sent 15 or more units at once into something solid.
+    static bool SkippedLineLetsHimFinishHisStretch(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"skp{Guid.NewGuid():N}"[..20]),
+            act: 0, quest: BrokenBlade, step: 88, level: 18);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var player = s.Bot0.Player;
+        var scoundrel = Scoundrel(town);
+        var camp = MovementHelpers.OnGround(town, MillOrigin(town) + ScoundrelInCamp);
+        var from = new Vector3D(scoundrel.Position);
+        lock (s.Game.UpdateLock)
+        {
+            player.Attributes[GameAttributes.Invulnerable] = true;
+            player.Teleport(MovementHelpers.OnGround(town, new Vector3D(from.X + 6f, from.Y + 5f, from.Z)));
+        }
+
+        var stretches = new List<(int Tick, float Length)>();
+        var skipped = false;
+        var arrived = s.WaitUntil(() =>
+        {
+            lock (s.Game.UpdateLock)
+            {
+                var length = MovementHelpers.GetDistance(from, scoundrel.Position);
+                if (length > 0.1f)
+                {
+                    stretches.Add((s.Game.TickCounter, length));
+                    from = new Vector3D(scoundrel.Position);
+                }
+                if (!skipped && stretches.Count == 1)
+                {
+                    skipped = true;
+                    s.Game.QuestManager.Advance();
+                }
+                return MovementHelpers.GetDistance(scoundrel.Position, camp) < 2f;
+            }
+        }, Soon);
+        var ok = Expect(arrived && skipped, $"skipped line: he still gets to camp ({stretches.Count} stretches)");
+        if (stretches.Count < 2) return false;
+        // His fastest is 0.35 units a tick. Updates are 3 ticks apart.
+        var ticks = stretches[1].Tick - stretches[0].Tick;
+        ok &= Expect(ticks >= stretches[0].Length / 0.35f - 6f,
+            $"skipped line: he finishes the {stretches[0].Length:0.0} units he is on before the next stretch ({ticks} ticks later)");
+        return ok;
     }
 
     static bool ResumeAtSteps88To94(Options o)
