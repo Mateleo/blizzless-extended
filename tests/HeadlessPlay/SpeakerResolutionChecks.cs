@@ -50,7 +50,7 @@ internal static class SpeakerResolutionChecks
 
         var sequence = new[]
         {
-            165125, 190199, 190201, 165428, 129640, 178394, 165161, 165170, 120382, 121703
+            143386, 165125, 190199, 190201, 165428, 129640, 178394, 165161, 165170, 120382, 121703, 187161
         };
 
         foreach (var conv in sequence)
@@ -68,7 +68,7 @@ internal static class SpeakerResolutionChecks
                 ok &= Expect(line1, "73236/69: 165125 plays line 1 on _maghda_nolaugh");
             }
 
-            if (conv is 129640 or 178394)
+            if (conv is 143386 or 129640 or 178394)
             {
                 var line = LastLine(s, conv);
                 var bosses = house.Actors.Values.Where(a => a.SNO == ActorSno._maghda || a is Boss && !a.Dead).ToList();
