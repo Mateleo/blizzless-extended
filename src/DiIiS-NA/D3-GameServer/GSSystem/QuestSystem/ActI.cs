@@ -2107,7 +2107,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 .OfType<ActorSystem.Monster>().Where(m => !m.Dead).ToList();
             if (queens.Count == 0)
             {
-                world.SpawnMonster(ActorSno._spiderqueen, SpiderQueenArenaSpot);
+                if (world.SpawnMonster(ActorSno._spiderqueen, SpiderQueenArenaSpot) is ActorSystem.Monster spawned)
+                    spawned.PlayAnimation(5, AnimationSno.spiderqueen_web_drop_down_fast, 1f, 88);
                 return;
             }
             var queen = queens[0];
@@ -2117,13 +2118,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             queen.Hidden = false;
             queen.SetScriptVisibility(true);
             queen.Brain?.Activate();
-            if (queen.AnimationSet != null)
-            {
-                var spawnAnim = new[] { AnimationSetKeys.Spawn, AnimationSetKeys.Spawn2 }
-                    .FirstOrDefault(k => queen.AnimationSet.TagMapAnimDefault.ContainsKey(k));
-                if (spawnAnim != null)
-                    queen.PlayAnimation(5, (AnimationSno)queen.AnimationSet.TagMapAnimDefault[spawnAnim], 1f, 150);
-            }
+            queen.PlayAnimation(5, AnimationSno.spiderqueen_web_drop_down_fast, 1f, 88);
         }
 
         public static bool Break(MapSystem.World world, ActorSno sno)

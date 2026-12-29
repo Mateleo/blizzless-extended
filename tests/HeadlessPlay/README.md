@@ -99,6 +99,7 @@ recordings.
 | `storyuniqueaffixes` | 1 | Story and world uniques use Monster fixed/random affix data; elites respect per-level and disallowed affix tables |
 | `affixload` | 1 | Effects of 60 elites stay bounded, end, and keep updates under 100 ms |
 | `bosspowers` | 1 | Siegebreaker, Cydaea, Azmodan, Urzael, Adria and Malthael land each of their powers and leave nothing behind |
+| `butcher` | 1 | The Butcher's chain hook, fan of spears, fiery charge with telegraph, staggered untargetable floor grates, and death cleanup (campaign, Adventure Mode and Rift Guardian) |
 | `diablophases` | 2 | Diablo's phases and lines in the campaign, also after a lethal hit; bounties are untouched |
 | `diablomechanics` | 2 | Shadow Clones and bone prisons |
 | `skeletonking` | 1 | Adventure Mode raises one Skeleton King |
