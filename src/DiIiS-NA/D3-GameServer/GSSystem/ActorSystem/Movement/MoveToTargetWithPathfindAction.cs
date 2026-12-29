@@ -1,6 +1,7 @@
 ﻿using DiIiS_NA.D3_GameServer;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
@@ -19,6 +20,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		public float AttackRadius { get; private set; }
 
 		private const float NeighbourRange = 15f;
+		private const float ChaseRange = 60f;
 
 		private int _lastDelay = 0;
 		private int PrioritySkillSNO = -1;
@@ -35,6 +37,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			Heading = target.Position;
 			AttackRadius = attackRadius;
 			PrioritySkillSNO = prioritySkillSNO;
+		}
+
+		// An ordinary monster walks after a hero within ChaseRange, or packs would stream in from off the screen. A boss, a
+		// wave of the quest and a monster that was hit come from as far as they look.
+		public static bool CanChase(Actor owner)
+		{
+			var far = owner is Boss || owner.Attributes[GameAttributes.Quest_Monster] ||
+				owner is Monster { Brain: MonsterBrain { AttackedBy: not null } };
+			var range = far ? Math.Max(ChaseRange, GameModsConfig.Instance.Monster.LookupRange) : ChaseRange;
+			return owner.GetObjectsInRange<Player>(range).Count != 0;
 		}
 
 		public override void Start(int tickCounter)
@@ -109,10 +121,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 					}
 
 					var inRange = MovementHelpers.GetDistance(Owner.Position, Target.Position) < AttackRadius;
-					var chaseRange = Math.Max(60f, GameModsConfig.Instance.Monster.LookupRange);
 
 					if (inRange ||
-						Owner.GetObjectsInRange<Player>(chaseRange).Count == 0 ||
+						!CanChase(Owner) ||
 						(Owner is Monster monster && monster.Brain.CurrentAction != this))
 					{
 						Done = true;

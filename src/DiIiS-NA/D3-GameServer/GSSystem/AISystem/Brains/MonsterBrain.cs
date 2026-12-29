@@ -235,7 +235,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                             Body, Target.Position
                         );
                     }
-                    else
+                    else if (MoveToTargetWithPathfindAction.CanChase(Body))
                     {
                         _logger.Trace(
                             $"{GetType().Name} {nameof(MoveToTargetWithPathfindAction)} to target [{Target.ActorType}] {Target.SNO.ToString()}");

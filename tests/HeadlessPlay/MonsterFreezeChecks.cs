@@ -177,6 +177,32 @@ internal static class MonsterFreezeChecks
                 player.Teleport(new Vector3D(center));
             }
 
+            // An ordinary monster 80 u away waits where it stands, without an action, and comes once the hero is within 60 u;
+            // one that was hit comes from there at once.
+            Monster idle, provoked;
+            Vector3D idleFrom, provokedFrom;
+            lock (s.Game.UpdateLock)
+            {
+                idle = (Monster)arena.SpawnMonster(ActorSno._graverobber_b, new Vector3D(center.X + 80f, center.Y, center.Z));
+                provoked = (Monster)arena.SpawnMonster(ActorSno._graverobber_b, new Vector3D(center.X, center.Y + 80f, center.Z));
+                ((MonsterBrain)provoked.Brain).AttackedBy = player;
+                idleFrom = new Vector3D(idle.Position);
+                provokedFrom = new Vector3D(provoked.Position);
+            }
+            ok &= Expect(s.WaitUntil(() => PowerMath.Distance2D(provoked.Position, provokedFrom) > 15f, TimeSpan.FromSeconds(8)),
+                $"a monster that was hit comes from 80 u (moved {PowerMath.Distance2D(provoked.Position, provokedFrom):0.0}u)");
+            ok &= Expect(idle.Brain.CurrentAction == null && PowerMath.Distance2D(idle.Position, idleFrom) < 1f,
+                $"an ordinary monster 80 u away waits where it stands (action={idle.Brain.CurrentAction?.GetType().Name ?? "null"}, moved {PowerMath.Distance2D(idle.Position, idleFrom):0.0}u)");
+            lock (s.Game.UpdateLock) player.Teleport(new Vector3D(center.X + 30f, center.Y, center.Z));
+            ok &= Expect(s.WaitUntil(() => PowerMath.Distance2D(idle.Position, idleFrom) > 15f, TimeSpan.FromSeconds(8)),
+                $"it comes once the hero is 50 u away (moved {PowerMath.Distance2D(idle.Position, idleFrom):0.0}u)");
+            lock (s.Game.UpdateLock)
+            {
+                idle.Destroy();
+                provoked.Destroy();
+                player.Teleport(new Vector3D(center));
+            }
+
             // 4. Stationary monster (WalkSpeed == 0, power 117580 AttackRadius=60) with hero at 80 u does not freeze in
             // PowerAction or burn its cooldown, and casts once the hero walks within range (50 u).
             Monster nest;
