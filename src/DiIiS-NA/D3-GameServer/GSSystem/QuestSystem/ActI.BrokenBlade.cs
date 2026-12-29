@@ -243,13 +243,40 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
         #region The Drowned Temple
 
-        // Scene markers of trDun_Cave_Middle_RiverA: where Ezek waits, and the ground around the shard.
+        const int MaghdaTauntConv = 198925;
+        const int MaghdaAmbushConv = 133487;
+        const int MaghdaPhaseOutEffect = 168249;
+
+        // Scene markers of trDun_Cave_Middle_RiverA (Pat) (119900): where Ezek waits, and the nine
+        // ambush MarkerLocations (007..015, all facing the shard with w=0.82 and no QuestRange;
+        // 001 and 002 belong to QuestRange 139807 at step 56).
+        // Spawn offsets relative to 133487 onset are taken from retail footage (Pbs-B7Jci9g,
+        // 01:55:47.375..01:55:57.500): the first Dark Zealot emerges as 133487 begins and the rest
+        // stagger across the line's 9.42s (565 ticks), flushing immediately if the line is skipped.
         static readonly Vector3D EzeksPlace = new(289.43f, 277.37f, -76.47f);
-        static readonly Vector3D[] AmbushPlaces =
+        static readonly (Vector3D Position, float DelaySeconds)[] AmbushSpawns =
         {
-            new(209.85f, 249.09f, -73.78f), new(207.17f, 241.34f, -73.87f), new(202.38f, 238.83f, -73.8f), new(205.27f, 250.34f, -73.8f),
-            new(204.66f, 257.01f, -73.8f), new(198.84f, 251f, -73.8f), new(213.44f, 255.83f, -73.8f), new(210.83f, 237.47f, -73.8f),
+            (new(198.84f, 251.00f, -73.82f), 0.0f), // MarkerLocation 011
+            (new(200.41f, 257.05f, -73.78f), 1.4f), // MarkerLocation 012
+            (new(204.66f, 257.01f, -73.88f), 3.0f), // MarkerLocation 010
+            (new(207.17f, 241.34f, -73.87f), 3.5f), // MarkerLocation 008
+            (new(209.85f, 249.09f, -73.78f), 4.0f), // MarkerLocation 007
+            (new(210.83f, 237.47f, -73.87f), 4.9f), // MarkerLocation 009
+            (new(213.44f, 255.83f, -73.88f), 6.8f), // MarkerLocation 013
+            (new(215.18f, 243.55f, -73.88f), 8.0f), // MarkerLocation 015
+            (new(216.30f, 250.24f, -73.87f), 8.5f), // MarkerLocation 014
         };
+
+        SceneScript _templeAmbush;
+        bool _templeClaimed;
+
+        void PrepareTempleShard()
+        {
+            _templeAmbush?.Finish();
+            _templeAmbush = null;
+            _templeClaimed = false;
+            ListenProximity(ActorSno._trdun_cave_swordofjustice_shard, new RunScript(MaghdaClaimsTheShard));
+        }
 
         static void EzekAppears(World temple)
         {
@@ -279,27 +306,115 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
         void MaghdaClaimsTheShard()
         {
+            if (_templeClaimed || !IsBrokenBlade(103)) return;
+            _templeClaimed = true;
             var temple = Game.GetWorld(WorldSno.trdun_cave_nephalem_03);
             QuestTriggers.Remove((int)ActorSno._trdun_cave_swordofjustice_shard);
             RevealStartsHidden(temple, ActorSno._maghda_a_tempprojection);
-            ListenConversation(198925, new LaunchConversation(133487));
-            // "Fill this temple with their blood!"
-            ListenConversation(133487, new RunScript(() => CultAttacks(temple)));
-            StartConversation(temple, 198925);
+            foreach (var image in temple.GetActorsBySNO(ActorSno._maghda_a_tempprojection).Where(a => a.Visible && !a.Hidden))
+                image.PlayAnimation(5, AnimationSno.maghdaprojection_transition_in_01);
+
+            var ambushStarted = false;
+            void StartAmbush()
+            {
+                if (ambushStarted || !IsBrokenBlade(103)) return;
+                ambushStarted = true;
+                QuestTriggers.Remove(MaghdaTauntConv);
+                // Keep co-op listeners in lockstep when one hero skips 198925.
+                foreach (var player in Game.Players.Values)
+                    if (player.Conversations.IsOpen(MaghdaTauntConv))
+                        player.Conversations.Stop(MaghdaTauntConv);
+                CultAttacks(temple);
+            }
+
+            ListenConversation(MaghdaTauntConv, new RunScript(StartAmbush));
+            StartConversation(temple, MaghdaTauntConv);
+            if (temple.Players.IsEmpty) StartAmbush();
         }
 
         void CultAttacks(World temple)
         {
-            QuestTriggers.Clear();
-            MaghdaVanishes(temple);
-            WhenAllDie(AmbushPlaces.Select((place, i) => temple.SpawnMonster(i % 3 == 2 ? ActorSno._triunesummoner_a : ActorSno._triunecultist_a, place)).ToList(),
-                Game.QuestManager.Advance);
+            var nextSpawn = 0;
+            var remaining = AmbushSpawns.Length;
+            var tauntEnded = false;
+            var advanced = false;
+
+            bool Taunt2Open() => Game.Players.Values.Any(p => p.Conversations.IsOpen(MaghdaAmbushConv));
+
+            void TryAdvance()
+            {
+                if (advanced || !tauntEnded || remaining > 0 || !IsBrokenBlade(103)) return;
+                advanced = true;
+                Game.QuestManager.Advance();
+            }
+
+            void SpawnOne(int index)
+            {
+                var cultist = temple.SpawnMonster(ActorSno._triunecultist_a, AmbushSpawns[index].Position);
+                if (cultist is Living fighter)
+                {
+                    fighter.Attributes[GameAttributes.Quest_Monster] = true;
+                    fighter.Attributes.BroadcastChangedIfRevealed();
+                    fighter.OnKilled += () =>
+                    {
+                        if (--remaining == 0) TryAdvance();
+                    };
+                }
+                else if (--remaining == 0)
+                {
+                    TryAdvance();
+                }
+            }
+
+            void FlushRemaining()
+            {
+                while (nextSpawn < AmbushSpawns.Length)
+                    SpawnOne(nextSpawn++);
+            }
+
+            void FinishTaunt2()
+            {
+                if (tauntEnded || !IsBrokenBlade(103) || Taunt2Open()) return;
+                tauntEnded = true;
+                QuestTriggers.Remove(MaghdaAmbushConv);
+                _templeAmbush?.Finish();
+                FlushRemaining();
+                MaghdaVanishes(temple);
+                TryAdvance();
+            }
+
+            ListenConversation(MaghdaAmbushConv, new RunScript(FinishTaunt2));
+            StartConversation(temple, MaghdaAmbushConv);
+            // First Dark Zealot emerges as 133487 starts (retail 01:55:47.375).
+            SpawnOne(nextSpawn++);
+
+            if (!Taunt2Open())
+            {
+                FinishTaunt2();
+                return;
+            }
+
+            var lineStartTick = Game.TickCounter;
+            var script = new SceneScript(temple, () => IsBrokenBlade(103) && !tauntEnded);
+            for (var i = 1; i < AmbushSpawns.Length; i++)
+            {
+                var spawnTick = lineStartTick + (int)MathF.Round(AmbushSpawns[i].DelaySeconds * 60f);
+                script.WaitUntil(() => !Taunt2Open() || Game.TickCounter >= spawnTick)
+                    .Then(() =>
+                    {
+                        if (!Taunt2Open()) FinishTaunt2();
+                        else if (nextSpawn < AmbushSpawns.Length) SpawnOne(nextSpawn++);
+                    });
+            }
+            script.WaitUntil(() => !Taunt2Open()).Then(FinishTaunt2);
+            _templeAmbush = Game.Play(script);
         }
 
         static void MaghdaVanishes(World world)
         {
             foreach (var image in world.GetActorsBySNO(ActorSno._maghda_a_tempprojection).Where(image => image.Visible && !image.Hidden))
             {
+                image.PlayEffectGroup(MaghdaPhaseOutEffect);
                 image.FadeAway();
                 image.Destroy();
             }

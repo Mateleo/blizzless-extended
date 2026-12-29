@@ -38,6 +38,7 @@ public static class Scenarios
         ["escortstory"] = EscortStoryChecks.Run,
         ["act1mechanics"] = ActOneMechanicsChecks.Run,
         ["oldmillscoundrel"] = OldMillScoundrelChecks.Run,
+        ["drownedtempleambush"] = DrownedTempleAmbushChecks.Run,
         ["actchange"] = EscortStoryChecks.ActChange,
         ["detectors"] = PlaythroughWatchChecks.Run,
         ["waypoints"] = Waypoints,
