@@ -37,6 +37,7 @@ public static class Scenarios
         ["adria"] = EscortChecks.Adria,
         ["escortstory"] = EscortStoryChecks.Run,
         ["act1mechanics"] = ActOneMechanicsChecks.Run,
+        ["oldmillscoundrel"] = OldMillScoundrelChecks.Run,
         ["actchange"] = EscortStoryChecks.ActChange,
         ["detectors"] = PlaythroughWatchChecks.Run,
         ["waypoints"] = Waypoints,

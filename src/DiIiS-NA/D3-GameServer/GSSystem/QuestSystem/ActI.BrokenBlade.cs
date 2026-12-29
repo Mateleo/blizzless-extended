@@ -44,12 +44,33 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
         #region The Old Mill
 
         const int OldMillScene = 78212;
+        const float ScoundrelGateWalkSpeed = 0.30f;
+        const float ScoundrelHillRunSpeed = 0.35f;
 
-        // Scene markers: Scoundrel_AmbPoint, Wave01Spawner, Wave02SpawnerA, Wave02SpawnerB and NigelSpawner.
-        static readonly Vector3D ScoundrelInCamp = new(54.83f, 115.95f, 40.1f), FirstWave = new(21.84f, 108.76f, 40f), NigelsPlace = new(36.36f, 24.04f, 40f);
+        // Scene markers: Scoundrel_GateLoc, Scoundrel_AmbPoint, Farm_Entrance_Gate, Wave01Spawner, Wave02SpawnerA, Wave02SpawnerB and NigelSpawner.
+        static readonly Vector3D ScoundrelAtGate = new(90.55f, 132.27f, 39.03f), ScoundrelInCamp = new(54.83f, 115.95f, 40.1f),
+            EntranceGate = new(86.53f, 137.37f, 40f), FirstWave = new(21.84f, 108.76f, 40f), NigelsPlace = new(36.36f, 24.04f, 40f);
         static readonly Vector3D[] NigelsGang = { new(83.12f, 17.41f, 40f), new(37.97f, 21.09f, 40f) };
 
+        SceneScript _scoundrelWalk;
+        Vector3D _scoundrelGoal;
+
+        bool IsBrokenBlade(params int[] steps) => Game.CurrentQuest == BrokenBlade && steps.Contains(Game.CurrentStep);
+
         static Scene OldMill(World town) => town.Scenes.Values.First(scene => scene.SceneSNO.Id == OldMillScene);
+
+        static Door MillEntranceGate(World town)
+        {
+            var at = OldMill(town).Position + EntranceGate;
+            return town.GetAllDoors(ActorSno._trout_tristramfield_field_gate)
+                .FirstOrDefault(door => door.Visible && MovementHelpers.GetDistance(door.Position, at) < 8f);
+        }
+
+        static void OpenMillEntrance(World town)
+        {
+            var gate = MillEntranceGate(town);
+            if (gate != null && !gate.isOpened) gate.Open();
+        }
 
         static IEnumerable<Monster> Captors(World town) =>
             town.GetActorsBySNO(ActorSno._graverobber_b, ActorSno._graverobber_c, ActorSno._graverobber_d_npc)
@@ -68,16 +89,108 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             }
         }
 
+        void WalkScoundrelTo(World town, Vector3D destination, float speed, Func<bool> goesOn, Func<Vector3D> faceAtEnd, Action onArrived = null)
+        {
+            if (town.GetActorBySNO(ActorSno._scoundrelnpc, true) is not { } scoundrel) return;
+            var target = MovementHelpers.OnGround(town, destination);
+
+            if (_scoundrelWalk is { Finished: false } && _scoundrelGoal != null &&
+                MovementHelpers.GetDistance(_scoundrelGoal, target) < 1f)
+                return;
+
+            _scoundrelWalk?.Finish();
+            _scoundrelGoal = target;
+
+            if (MovementHelpers.GetDistance(scoundrel.Position, target) < 1.5f)
+            {
+                _scoundrelGoal = null;
+                if (faceAtEnd?.Invoke() is { } look) scoundrel.TranslateFacing(look);
+                onArrived?.Invoke();
+                return;
+            }
+
+            SceneScript wait = null;
+            wait = new SceneScript(town, () => goesOn() && scoundrel.World == town, () =>
+            {
+                if (_scoundrelWalk == wait) _scoundrelGoal = null;
+            });
+            wait.WaitUntil(() => town.Players.Values.Any(scoundrel.IsRevealedToPlayer))
+                .Then(() =>
+                {
+                    var path = MovementHelpers.WalkablePath(town, scoundrel.Position, target);
+                    SceneScript legs = null;
+                    legs = new SceneScript(town, () => goesOn() && scoundrel.World == town, () =>
+                    {
+                        if (_scoundrelWalk == legs) _scoundrelGoal = null;
+                    });
+                    foreach (var point in path) legs.Walk(scoundrel, point, speed);
+                    legs.Then(() =>
+                    {
+                        if (faceAtEnd?.Invoke() is { } look) scoundrel.TranslateFacing(look);
+                        onArrived?.Invoke();
+                    });
+                    _scoundrelWalk = Game.Play(legs);
+                });
+            _scoundrelWalk = Game.Play(wait);
+        }
+
+        void ScoundrelWalksToGate(World town)
+        {
+            var mill = OldMill(town).Position;
+            WalkScoundrelTo(town, mill + ScoundrelAtGate, ScoundrelGateWalkSpeed,
+                () => IsBrokenBlade(88),
+                () => mill + EntranceGate,
+                () => Game.QuestManager.AutoSetQuestMarker());
+        }
+
+        void ScoundrelLeadsToCamp(World town)
+        {
+            var mill = OldMill(town).Position;
+            WalkScoundrelTo(town, mill + ScoundrelInCamp, ScoundrelHillRunSpeed,
+                () => IsBrokenBlade(90, 92, 94),
+                () => CampFocus(town));
+        }
+
+        Vector3D CampFocus(World town)
+        {
+            if (Game.CurrentStep == 94)
+                return town.GetActorBySNO(ActorSno._scoundrel_farmers_daughter, true)?.Position;
+            return town.GetActorBySNO(ActorSno._graverobber_d_npc, true)?.Position
+                ?? town.GetActorBySNO(ActorSno._scoundrel_farmers_daughter, true)?.Position;
+        }
+
+        void ScoundrelWaitsInCamp(World town)
+        {
+            if (town.GetActorBySNO(ActorSno._scoundrelnpc, true) is not { } scoundrel) return;
+            var camp = MovementHelpers.OnGround(town, OldMill(town).Position + ScoundrelInCamp);
+            var sasha = town.GetActorBySNO(ActorSno._scoundrel_farmers_daughter, true);
+
+            if (MovementHelpers.GetDistance(scoundrel.Position, camp) < 1.5f)
+            {
+                _scoundrelWalk?.Finish();
+                if (sasha != null) scoundrel.TranslateFacing(sasha.Position);
+                return;
+            }
+
+            if (!town.Players.Values.Any(scoundrel.IsRevealedToPlayer))
+            {
+                _scoundrelWalk?.Finish();
+                scoundrel.Position = camp;
+                scoundrel.CurrentDestination = camp;
+                if (sasha != null) scoundrel.SetFacingRotation(MovementHelpers.GetFacingAngle(camp, sasha.Position));
+                return;
+            }
+
+            ScoundrelLeadsToCamp(town);
+        }
+
         void BrigandsAttack(World town)
         {
             var mill = OldMill(town).Position;
+            OpenMillEntrance(town);
             CaptorsFight(town, true);
             WhenAllDie(Captors(town).Concat(Brigands(town, mill + FirstWave, 5)).ToList(), () => NigelAttacks(town));
-
-            if (town.GetActorBySNO(ActorSno._scoundrelnpc, true) is not { } scoundrel) return;
-            var walk = new SceneScript(town, () => Game.CurrentQuest == BrokenBlade && Game.CurrentStep is 92 or 94);
-            foreach (var point in MovementHelpers.WalkablePath(town, scoundrel.Position, mill + ScoundrelInCamp)) walk.Walk(scoundrel, point, 0.4f);
-            Game.Play(walk);
+            ScoundrelLeadsToCamp(town);
         }
 
         void NigelAttacks(World town)
