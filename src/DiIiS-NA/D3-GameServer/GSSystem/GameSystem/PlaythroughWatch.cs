@@ -10,6 +10,7 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -222,7 +223,7 @@ public static class PlaythroughWatch
                 }
                 var (hero, distance) = Nearest(a);
                 var npc = a is InteractiveNPC;
-                var escort = a is Minion { QuestFollower: true };
+                var escort = a is Minion { QuestFollower: true } || a is Hireling { IsHireling: true };
                 if (!npc && !escort && distance > 150f) continue;
                 var walked = false;
                 if (npc || escort)
@@ -235,6 +236,7 @@ public static class PlaythroughWatch
                 {
                     Id = a.GlobalID, Sno = a.SNO.ToString(), World = name, At = Spot(a.Position), HeroDistance = distance,
                     Shown = Shown(a) && !Unseen(a), Revealed = a.IsRevealedToPlayer(hero), Npc = npc, Escort = escort, Walked = walked,
+                    QuestRange = a._questRange?.Header.SNOId,
                     OnNavmesh = !(npc || escort) || (world.CheckLocationForFlag(a.Position, NavFlags.AllowWalk) &&
                         !world.CheckLocationForFlag(a.Position, NavFlags.NoNavMeshIntersected)),
                     Talks = !npc || Talks(a, hero),

@@ -2,6 +2,7 @@
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 {
@@ -24,16 +25,25 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		public override void Start(int tickCounter)
 		{
 			var distance = MovementHelpers.GetDistance(Owner.Position, Heading);
-			var facingAngle = MovementHelpers.GetFacingAngle(Owner, Heading);
-			if (Owner is Minion { QuestFollower: true } && Owner.WalkSpeed > 0)
+			if (Owner.WalkSpeed <= 0f || distance < 0.01f)
 			{
-				var from = Owner.Position;
+				Owner.Position = Heading;
+				Done = true;
+				Started = true;
+				return;
+			}
+
+			var from = Owner.Position;
+			var facingAngle = MovementHelpers.GetFacingAngle(Owner, Heading);
+			Vector3D At(float t) => new(from.X + (Heading.X - from.X) * t,
+				from.Y + (Heading.Y - from.Y) * t, from.Z + (Heading.Z - from.Z) * t);
+
+			if (Owner is Minion { QuestFollower: true } or Hireling { IsHireling: true })
+			{
 				// The whole way counts, not the next corner: else an escort strolls through every winding corridor.
 				var remaining = MovementHelpers.GetDistance(Owner.Position, Goal);
 				var speed = Owner.WalkSpeed * (remaining > Minion.EscortLeash ? 3f : remaining > 20f ? 2f : 1f);
 				// Replan after one client-safe leg, keeping Heading for the brain's stale-goal check.
-				Vector3D At(float t) => new(from.X + (Heading.X - from.X) * t,
-					from.Y + (Heading.Y - from.Y) * t, from.Z + (Heading.Z - from.Z) * t);
 				var leg = System.Math.Min(distance, SceneScript.MaxClientStep);
 				var end = distance > leg ? leg / distance : 1f;
 				var duration = System.Math.Max(1, (int)System.Math.Ceiling(leg / speed));
@@ -46,14 +56,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 				Started = true;
 				return;
 			}
-			Owner.Move(Heading, facingAngle);
 
-			Timer = new SteppedRelativeTickTimer(Owner.World.Game, 6, (int)(distance / Owner.WalkSpeed),
-			(tick) =>
+			var walkDuration = System.Math.Max(1, (int)System.Math.Ceiling(distance / Owner.WalkSpeed));
+			Owner.Move(Heading, facingAngle);
+			Timer = new SteppedRelativeTickTimer(Owner.World.Game, 6, walkDuration, tick =>
 			{
-				Owner.Position = MovementHelpers.GetMovementPosition(Owner.Position, Owner.WalkSpeed, facingAngle, 12);
-			},
-			(tick) =>
+				var fraction = System.Math.Clamp((tick - tickCounter) / (float)walkDuration, 0f, 1f);
+				Owner.Position = At(fraction);
+			}, _ =>
 			{
 				Owner.Position = Heading;
 				Done = true;
@@ -64,7 +74,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 
 		public override void Update(int tickCounter)
 		{
-			Timer.Update(tickCounter);
+			Timer?.Update(tickCounter);
 		}
 
 		public override void Cancel(int tickCounter)

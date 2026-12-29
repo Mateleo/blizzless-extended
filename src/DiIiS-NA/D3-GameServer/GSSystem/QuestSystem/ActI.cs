@@ -505,11 +505,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     Game.AddOnLoadWorldAction(WorldSno.trout_oldtristram_cellar_f, () =>
                     {
                         var questWorld = Game.GetWorld(WorldSno.trout_oldtristram_cellar_f);
-                        var questActor = questWorld.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor);
-                        questActor.Hidden = true;
-                        questActor.SetVisible(false);
-                        foreach (var plr in questWorld.Players.Values)
-                            questActor.Unreveal(plr);
                         AddFollower(questWorld, ActorSno._pt_blacksmith_nonvendor);
                         foreach (var Smith in questWorld.GetActorsBySNO(ActorSno._pt_blacksmith_nonvendor))
                         {
@@ -1123,8 +1118,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var world = Game.GetWorld(WorldSno.trout_town);
                     var leah = world.GetActorBySNO(ActorSno._leah, true);
                     LeahTempId = leah.GlobalID;
-                    leah.Hidden = true;
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
+                    InStep(WorldSno.trout_town, BrokenBlade, 86, town => AddUniqueFollower(town, ActorSno._leah));
                     CaptorsFight(world, false);
                     WhenHeroNears(world, world.GetActorBySNO(ActorSno._scoundrelnpc).Position, 45f, () => StartConversation(world, 141772));
                     ListenProximity(ActorSno._scoundrelnpc, new LaunchConversation(111893));

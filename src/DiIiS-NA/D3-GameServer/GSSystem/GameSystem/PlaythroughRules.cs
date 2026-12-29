@@ -35,6 +35,7 @@ public sealed class PlaythroughRules
         public bool Escort { get; init; }
         public bool OnNavmesh { get; init; } = true;
         public bool Walked { get; init; }
+        public int? QuestRange { get; init; }
         public bool Talks { get; init; } = true;
         // Placed with an active quest range and a conversation list that has menu rows: retail lets the hero talk to it.
         public bool ListedForTalk { get; init; }
@@ -86,7 +87,7 @@ public sealed class PlaythroughRules
     {
         public const long Npc = 5000, IdleNpc = 8000, Marker = 4000, Waypoint = 3000, Unrevealed = 3000, Stand = 1500, OffMesh = 1500;
         public const long ShotLifetime = 12000;
-        public const float MarkerRadius = 8f, Jump = 20f, Inside = 1f, HeroRelocated = 25f, CatchUp = 40f, RevealRadius = 40f;
+        public const float MarkerRadius = 8f, Jump = 20f, Inside = 1f, HeroRelocated = 25f, CatchUp = 40f, RevealRadius = 40f, ScreenRadius = 60f;
         public const float EnemyRadius = 90f;
         public const int IdleShots = 3;
     }
@@ -161,7 +162,11 @@ public sealed class PlaythroughRules
                 var moved = was.Actor.At.Distance(a.At);
                 var limit = Math.Max(Limits.Jump, 40f * gap / 1000f);
                 // A follower left far behind catches up in one step, as in retail.
-                if (moved > limit && !(a.Escort && was.Actor.HeroDistance > Limits.CatchUp))
+                // Two distinct QuestRange markers swapping off-screen (e.g. Mayor Holus's cart after 72095) are not a visible jump.
+                var offscreenRangeSwap = was.Actor.Id != a.Id &&
+                    was.Actor.QuestRange != null && a.QuestRange != null && was.Actor.QuestRange != a.QuestRange &&
+                    was.Actor.HeroDistance > Limits.ScreenRadius && a.HeroDistance > Limits.ScreenRadius;
+                if (moved > limit && !(a.Escort && was.Actor.HeroDistance > Limits.CatchUp) && !offscreenRangeSwap)
                     Report(found, $"jump|{key}|{f.Quest}|{f.Step}", new("npc-jump", f.Quest, f.Step, a.Sno, a.Id, a.World, a.At,
                         FormattableString.Invariant($"moved {moved:0.#} units at once, from ({was.Actor.At.X:0.#}, {was.Actor.At.Y:0.#})")));
             }

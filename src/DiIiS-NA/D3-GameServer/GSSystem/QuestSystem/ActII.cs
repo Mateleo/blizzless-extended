@@ -125,7 +125,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 106,
 				OnAdvance = new Action(() => {
 					var world = Game.GetWorld(WorldSno.caout_town);
-					world.GetActorBySNO(ActorSno._enchantressnpc).Hidden = true;
 					AddFollower(world, ActorSno._enchantressnpc);
 					Open(world, ActorSno._caoutstingingwinds_illusion_rocks);
 					ListenKill(ActorSno._lacunifemale_a, 5, new Advance(), WorldSno.caout_town);
