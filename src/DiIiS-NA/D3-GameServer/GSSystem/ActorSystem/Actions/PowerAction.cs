@@ -13,7 +13,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 	public class PowerAction : ActorAction
 	{
 		const float MaxTargetRange = 30f;
-		const float PathUpdateDelay = 1f;
 
 		private Actor _target;
 		private PowerScript _power;
@@ -42,6 +41,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 
 		public override void Update(int tickCounter)
 		{
+			if (Owner == null || Owner.World == null || Owner.Dead)
+			{
+				Done = true;
+				return;
+			}
+
 			if (_powerRan)
 			{
 				if (_powerFinishTimer.TimedOut && !(_power is BossSkill { Casting: true } && Owner.World.PowerManager.IsRunning(_power)))
@@ -50,8 +55,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 				return;
 			}
 
-			if (Owner is Minion { QuestFollower: true } or NPC && _target != null &&
-				(_target.Dead || _target.World != Owner.World))
+			if (_target != null && (_target.Dead || _target.World != Owner.World))
 			{
 				Done = true;
 				return;
@@ -61,10 +65,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 			{
 				if (Owner is Minion || Owner is Hireling)
 				{
-					if ((Owner.World.Game.PvP || Owner.World.IsPvP) && (Owner as Minion).Master != null)
+					if ((Owner.World.Game.PvP || Owner.World.IsPvP) && Owner is Minion { Master: not null } minion)
 						_target = Owner.GetPlayersInRange(MaxTargetRange)
 						   .Where(
-						   p => p.GlobalID != (Owner as Minion).Master.GlobalID)
+						   p => p.GlobalID != minion.Master.GlobalID)
 						   .OrderBy(
 						   (player) => PowerMath.Distance2D(player.Position, Owner.Position))
 						   .FirstOrDefault();
@@ -84,20 +88,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 			if (_target != null)
 			{
 				float targetDistance = PowerMath.Distance2D(_target.Position, Owner.Position);
+				float attackRange = _baseAttackRadius + _target.ActorData.Cylinder.Ax2;
 
-				// The brain picked this target within the power's own range: dropping it at 30 left an ally or a boss standing there without one.
-				float maxRange = Owner is Minion or NPC or Boss ? Math.Max(MaxTargetRange, _baseAttackRadius + _target.ActorData.Cylinder.Ax2) : MaxTargetRange;
-
-				if (targetDistance > maxRange)
-				{
-					_target = null;
-				}
-				else if (targetDistance < _baseAttackRadius + _target.ActorData.Cylinder.Ax2)
+				// Every brain chooses targets within the power's reach; dropping non-boss monsters at 30 u froze ranged and out-of-range attackers.
+				if (targetDistance < attackRange)
 				{
 					_ownerMover.Move(Owner.Position, Owner.WalkSpeed);
-					if (Owner is Monster)
-					{
-					}
 					var accepted = Owner.World.PowerManager.RunPower(Owner, _power, _target, _target.Position);
 					_powerFinishTimer = new SecondsTickTimer(Owner.World.Game,
 						_power.EvalTag(PowerKeys.AttackSpeed));
@@ -109,9 +105,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 					Done = true;
 				}
 			}
-
-			if (_target == null && Owner is Minion or NPC or Boss)
+			else
+			{
 				Done = true;
+			}
 		}
 
 		public override void Cancel(int tickCounter)
