@@ -458,6 +458,23 @@ internal static class CompanionMotionChecks
                 ok &= Expect(endDist > 1.5f && endDist < 12f && MovementHelpers.IsWalkable(world, hireling.Position),
                     $"Part E ({label}): hireling stops beside walking hero on walkable floor (d_hero={endDist:0.0}u, walkable={MovementHelpers.IsWalkable(world, hireling.Position)})");
 
+                // Held in place (a hit's recovery sets the speed to 0): stays where the client shows him, then comes along.
+                Vector3D held;
+                float walkSpeed;
+                lock (s.Game.UpdateLock)
+                {
+                    (held, walkSpeed) = (new Vector3D(hireling.Position), hireling.WalkSpeed);
+                    hireling.Brain.CurrentAction?.Cancel(s.Game.TickCounter);
+                    hireling.WalkSpeed = 0f;
+                }
+                WalkHero(s, world, new Vector3D((start.X + walkTarget.X) / 2, (start.Y + walkTarget.Y) / 2, start.Z)); // within the leash
+                var strayed = s.WaitUntil(() => MovementHelpers.GetDistance(hireling.Position, held) > 0.5f, TimeSpan.FromSeconds(0.8));
+                ok &= Expect(!strayed && MovementHelpers.GetDistance(player.Position, held) > 12f,
+                    $"Part E ({label}): a held hireling stays in place (moved {MovementHelpers.GetDistance(hireling.Position, held):0.0}u, hero {MovementHelpers.GetDistance(player.Position, held):0.0}u away)");
+                lock (s.Game.UpdateLock) hireling.WalkSpeed = walkSpeed;
+                ok &= Expect(s.WaitUntil(() => MovementHelpers.GetDistance(hireling.Position, player.Position) < 12f, Soon),
+                    $"Part E ({label}): and catches up once he can walk");
+
                 // Long teleport: hireling follows beside hero, never lost and never at d=0.
                 if (worldSno == WorldSno.trout_town)
                 {

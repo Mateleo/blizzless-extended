@@ -25,9 +25,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		public override void Start(int tickCounter)
 		{
 			var distance = MovementHelpers.GetDistance(Owner.Position, Heading);
+			// Held in place (a hit's recovery sets the speed to 0): stay where the client shows it, and plan again later.
 			if (Owner.WalkSpeed <= 0f || distance < 0.01f)
 			{
-				Owner.Position = Heading;
 				Done = true;
 				Started = true;
 				return;
