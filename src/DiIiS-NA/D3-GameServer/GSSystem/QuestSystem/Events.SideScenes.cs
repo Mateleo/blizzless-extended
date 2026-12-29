@@ -174,7 +174,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			if (gizmo == null) return;
 			gizmo.Attributes[GameAttributes.Disabled] = locked;
 			gizmo.Attributes[GameAttributes.Gizmo_Has_Been_Operated] = false;
-			gizmo.Attributes[GameAttributes.Chest_Open, 0xFFFFFF] = false;
+			if (gizmo is not Door) gizmo.Attributes[GameAttributes.Chest_Open, 0xFFFFFF] = false;
 			gizmo.Attributes.BroadcastChangedIfRevealed();
 		}
 
@@ -225,7 +225,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		private static void Say(Stage stage, int conversation, Actor speaker = null)
 		{
 			foreach (var hero in stage.Heroes.ToList())
-				hero.Conversations.StartConversation(conversation, speaker, requirePresentSpeakers: speaker != null);
+				hero.Conversations.StartConversation(conversation, speaker, requirePresentSpeakers: speaker is not null and not Gizmo);
 		}
 
 		private static Func<bool> Offer(Stage stage, Actor host, int talk)
@@ -314,21 +314,36 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			const float PitFloor = -14f;
 			var maiden = stage.Cast(ActorSno._a1dun_leoric_ironmaiden_event).FirstOrDefault() as Door;
 			var merhan = stage.Cast(ActorSno._omninpc_tristram_male_leoric_rescueevent).FirstOrDefault();
+			var unburiedSpawner = stage.Cast(ActorSno._a1dun_leoric_unburied_a_unique).FirstOrDefault();
+			var zombieSpawners = stage.Cast(ActorSno._spawner_inferno_zombie_shortclimb);
 			var pit = stage.At(0f, 0f, PitFloor).Z;
 			Func<bool> hasThanked = null;
 			Lock(maiden, true);
-			stage.Undo = () => Lock(maiden, true);
+			stage.Undo = () =>
+			{
+				maiden?.Close();
+				Lock(maiden, true);
+				Show(merhan, false);
+				(merhan as InteractiveNPC)?.WithdrawConversations();
+				Show(unburiedSpawner);
+				foreach (var spawner in zombieSpawners) Show(spawner);
+			};
 			return scene
 				.Then(() =>
 				{
 					Launch(stage);
-					Say(stage, 218060);
+					Say(stage, 218060, maiden);
 				})
 				.WaitUntil(() => stage.Heroes.Any(hero => hero.Position.Z < pit))
 				.Then(() =>
 				{
 					Game.QuestManager.SideAdvance();
-					Foe(stage, ActorSno._unburied_a_unique_leoricboss, 98.59f, 93.58f, -24.73f);
+					Show(unburiedSpawner, false);
+					foreach (var spawner in zombieSpawners) Show(spawner, false);
+					var spot = unburiedSpawner?.Position ?? stage.At(98.59f, 93.58f, -24.73f);
+					var behemoth = Foe(stage, ActorSno._unburied_a_unique_leoricboss,
+						spot.X - stage.At(0f, 0f).X, spot.Y - stage.At(0f, 0f).Y, spot.Z - stage.At(0f, 0f).Z);
+					behemoth?.PlayAnimationAsSpawn(AnimationSno.unburied_spawn_fast);
 					foreach (var (x, y) in new[] { (153.82f, 111.98f), (159.56f, 100.09f), (144.4f, 86.07f), (128.51f, 112.64f) })
 						Foe(stage, ActorSno._zombie_inferno_c, x, y, -24.8f);
 				})

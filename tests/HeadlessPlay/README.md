@@ -218,6 +218,7 @@ recordings.
 | `act3lines` | 1 | The same, Act III |
 | `sideevents` | 1 | Side events of Acts I and II |
 | `sideevents3` | 1 | Side events of Act III |
+| `strangerinneed` | 1 and 2 | A Stranger in Need: hidden Merhan speaks from closed iron maiden (218060, no stand-in), spawner hidden for Tormented Behemoth (M18 affixes), reset after opening, party death, Adventure Mode |
 
 ### Tools
 
