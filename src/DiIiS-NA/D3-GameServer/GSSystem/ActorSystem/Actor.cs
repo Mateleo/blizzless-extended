@@ -877,7 +877,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			return player.RevealedObjects.ContainsKey(GlobalID);
 		}
 
-		public ACDEnterKnownMessage ACDEnterKnown(Player plr)
+		public virtual ACDEnterKnownMessage ACDEnterKnown(Player plr)
 		{
 			return new ACDEnterKnownMessage
 			{

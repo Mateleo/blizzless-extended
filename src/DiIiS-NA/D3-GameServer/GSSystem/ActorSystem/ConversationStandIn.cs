@@ -4,7 +4,9 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 {
@@ -23,6 +25,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Attributes[GameAttributes.Invulnerable] = true;
 			Attributes[GameAttributes.Untargetable] = true;
 			Attributes[GameAttributes.God] = true;
+		}
+
+		public override ACDEnterKnownMessage ACDEnterKnown(Player plr)
+		{
+			var msg = base.ACDEnterKnown(plr);
+			// Use the invisible proxy model on the client while keeping NameSNO (snoHandle) for the speaker's chat name.
+			msg.ActorSNOId = (int)ActorSno._generic_proxy;
+			return msg;
 		}
 
 		public static ConversationStandIn Spawn(World world, ActorSno sno, Vector3D position)

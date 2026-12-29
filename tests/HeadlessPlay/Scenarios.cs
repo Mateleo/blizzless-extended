@@ -113,6 +113,7 @@ public static class Scenarios
         ["act3lines"] = StoryLineChecks.ActThree,
         ["sideevents"] = SideEventChecks.ActsOneAndTwo,
         ["sideevents3"] = SideEventChecks.ActThree,
+        ["strangerinneed"] = StrangerInNeedChecks.Run,
         ["rifts"] = RiftChecks.Run,
         ["riftparty"] = RiftPartyChecks.Run,
         ["challengerift"] = ChallengeRiftChecks.Run,

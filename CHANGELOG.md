@@ -68,6 +68,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **Queen Araneae fights with her full kit in Campaign and Adventure Mode.** She drops from the ceiling on her web, lays green venom pools, spits slowing white webs, rushes across the arena, vomits spiderlings, and retreats into the cavern to send Brood Daughters before dropping back down. All pools, webs and adds clear when she dies.
 - **The Scoundrel leads you into the Old Mill (`The Broken Blade`).** He now walks to the closed entrance gate while telling you about Sasha, runs up the hill ahead of you once the gate opens, stands facing the brigands during their exchange, and waits beside Sasha after the fight (including when resuming mid-quest).
 - **Maghda's Drowned Temple ambush (`The Broken Blade`) begins during her threat.** Dark Zealots now emerge from ground-spawn runes across the bridge as soon as her final line starts while her projection stays visible, fading out when the line ends (or flushing immediately if you skip the dialogue).
+- **A Stranger in Need (`Halls of Agony Level 2`)**: Merhan now calls for help from the closed iron maiden instead of spawning a floating copy overhead, the Tormented Behemoth rises in place of its spawner marker, and leaving mid-event cleanly closes the iron maiden and hides Merhan again.
 
 ### Loot
 

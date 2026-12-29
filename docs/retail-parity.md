@@ -76,8 +76,11 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 - **Dialogue speakers:** story variants alias to the cast member on stage (`_maghda` to `_maghda_nolaugh` /
   `_maghda_a_tempprojection`, `_stranger` to `_stranger_crater` / `_stranger_ritual`, `_x1_heaven_imperiusvo` to
   `_x1_imperius`, alongside the betrayal and town copies). A speaker gated out of the current world by an inactive
-  `QuestRange` gets no stand-in, and any fallback voiceover uses an inert `ConversationStandIn` (`NPC`, no brain, no
-  boss bar, excluded from `World.GetActorBySNO`), cleaned up before end-triggers chain the next talk (`speakers`).
+  `QuestRange` gets no stand-in, and any fallback voiceover or hidden speaker (such as Merhan inside the closed iron
+  maiden) uses an inert `ConversationStandIn` (`NPC`, no brain, no boss bar, excluded from `World.GetActorBySNO`)
+  revealed to the client as an invisible `_generic_proxy` with the speaker's `NameSNO` (`snoHandle`), positioned at the
+  script-supplied container gizmo when given, and cleaned up before end-triggers chain the next talk (`speakers`,
+  `strangerinneed`).
 - **The gold dot** in a quest ring is `Quest_Monster` on a gizmo listed after `ACDCreateActorMessage`: what the objective wants
   used or reached, but not a way out or an NPC (`questdots`).
 - **Checkpoints and savepoints** go off at their marker's or actor's trigger size, once per hero (`legacyofcain`).

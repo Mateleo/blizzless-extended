@@ -147,8 +147,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			foreach (var existing in standIns)
 				if (existing.SNO == sno && existing.World == player.World)
 					return existing;
-			var standIn = ActorSystem.ConversationStandIn.Spawn(player.World, sno,
-				new Vector3D(player.Position.X, player.Position.Y, player.Position.Z + 150));
+			var position = speakerOverride is ActorSystem.Gizmo carrier && carrier.World == player.World && source != "trigger"
+				? carrier.Position
+				: new Vector3D(player.Position.X, player.Position.Y, player.Position.Z + 150);
+			var standIn = ActorSystem.ConversationStandIn.Spawn(player.World, sno, position);
 			if (standIn != null) standIns.Add(standIn);
 			return standIn;
 		}
