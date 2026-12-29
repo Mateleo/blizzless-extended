@@ -603,6 +603,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			lock (UpdateLock) return _scenes.Exists(scene => !scene.Finished && scene.World == world);
 		}
 
+		public bool HasActiveCinematic(World world)
+		{
+			if (world == null || UpdateLock == null || _scenes == null) return false;
+			lock (UpdateLock) return _scenes.Exists(scene => scene.IsCinematic && !scene.Finished && scene.World == world);
+		}
+
 		public int? LastCinematicSkipTick { get; private set; }
 
 		public bool SkipCinematic(World world)

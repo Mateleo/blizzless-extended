@@ -1600,17 +1600,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     // "I should have known. I must get back to Cain's house."
                     StartConversation(Game.GetWorld(WorldSno.trout_townattack_chapelcellar_a), 143182);
                     ListenTeleport(130163, new StartSceneinHome());
-                    ListenConversation(165125, new LaunchConversation(190199));
-                    ListenConversation(190199, new LaunchConversation(190201));
-                    ListenConversation(190201, new AttackTownBoominHome());
-                    ListenConversation(165428, new LaunchConversation(129640));
-                    ListenConversation(129640, new LaunchConversation(178394));
-                    ListenConversation(178394, new LaunchConversation(165161));
-                    ListenConversation(165161, new LaunchConversation(165170));
-                    ListenConversation(165170, new LaunchConversation(120382));
-                    ListenConversation(120382, new LaunchConversation(121703));
-
-                    ListenConversation(121703, new EndSceneinHome());
                 }
             });
 
