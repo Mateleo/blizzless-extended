@@ -106,14 +106,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	[ImplementsPowerSNO(231115)]
 	public class MonsterAffixPlagued : MonsterAffixSkill
 	{
-		private const float PoolRadius = 7f, BossPoolSeconds = 15f, ElitePoolSeconds = 12f, TickInterval = 0.5f;
+		private const float PoolRadius = 7f, BossPoolSeconds = 15f, TickInterval = 0.5f;
 
-		public override float CooldownTime => 6f;
+		public override float CooldownTime => 5f;
 
 		public override IEnumerable<TickTimer> Main()
 		{
-			var isBoss = User is Boss;
-			if (isBoss && User.AnimationSet != null &&
+			if (User.SNO != ActorSno._spiderqueen)
+			{
+				MonsterAffixHelpers.SpawnGroundDot(this, ActorSno._monsteraffix_plagued_endcloud, User.Position, 12f, 1f, 4f, 0.25f, DamageType.Poison);
+				yield break;
+			}
+
+			if (User.AnimationSet != null &&
 			    User.AnimationSet.Animations.TryGetValue(AnimationSetKeys.GenericCast.ID, out var castAnim) &&
 			    castAnim != AnimationSno._NONE)
 			{
@@ -126,25 +131,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			var pos = User.Position;
 			if (Target != null && Target.World == World && !Target.Dead &&
 			    PowerMath.Distance2D(User.Position, Target.Position) <= 100f &&
-			    (isBoss || PowerMath.Distance2D(User.Position, Target.Position) > PoolRadius || Rand.NextDouble() < 0.5))
+			    Rand.NextDouble() < 0.5)
 			{
 				pos = new Vector3D(Target.Position);
 				pos.Z = World.GetZForLocation(pos, Target.Position.Z);
 			}
 
 			var center = new Vector3D(pos);
-			var duration = isBoss ? BossPoolSeconds : ElitePoolSeconds;
-			var effect = SpawnEffect(ActorSno._monsteraffix_plagued_endcloud, pos, 0, WaitSeconds(duration));
+			var effect = SpawnEffect(ActorSno._monsteraffix_plagued_endcloud, pos, 0, WaitSeconds(BossPoolSeconds));
 			effect.UpdateDelay = TickInterval;
 			effect.OnUpdate = () =>
 			{
-				if (isBoss && (User.Dead || User.World != World))
+				if (User.Dead || User.World != World)
 				{
 					effect.Destroy();
 					return;
 				}
-				var dmgMult = isBoss ? BossSkill.LevelDamage(User, 0.45f) : 0.25f;
-				WeaponDamage(GetEnemiesInRadius(center, PoolRadius), dmgMult, DamageType.Poison);
+				WeaponDamage(GetEnemiesInRadius(center, PoolRadius), BossSkill.LevelDamage(User, 0.45f), DamageType.Poison);
 			};
 			yield break;
 		}
