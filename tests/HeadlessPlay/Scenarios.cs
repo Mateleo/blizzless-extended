@@ -68,6 +68,7 @@ public static class Scenarios
         ["barkoverlap"] = BarkOverlapChecks.Run,
         ["barklength"] = BarkLengthChecks.Run,
         ["jointemplar"] = ActOneKing.JoinTemplarScenario,
+        ["templarritual"] = TemplarRitualChecks.Run,
         ["oldruins"] = ActOneRuins.Run,
         ["rumford"] = ActOneRuins.RumfordInTown,
         ["wortham"] = ActOneWortham.Run,

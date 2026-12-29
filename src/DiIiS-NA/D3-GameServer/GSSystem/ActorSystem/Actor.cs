@@ -550,6 +550,22 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}, this);
 		}
 
+		public void SendRopeEffect(Player player, int ropeSNO, Actor target, int sourceHardpoint = 4, int targetHardpoint = 5)
+		{
+			if (player == null || target?.World == null || World == null) return;
+			if (!IsRevealedToPlayer(player) || !target.IsRevealedToPlayer(player)) return;
+
+			player.InGameClient.SendMessage(new RopeEffectMessageACDToACD
+			{
+				RopeSNO = ropeSNO,
+				StartSourceActorId = (int)DynamicID(player),
+				Field2 = sourceHardpoint,
+				DestinationActorId = (int)target.DynamicID(player),
+				Field4 = targetHardpoint,
+				Field5 = true
+			});
+		}
+
 		public void AddRopeEffect(int ropeSNO, Vector3D target)
 		{
 			World?.BroadcastIfRevealed(plr => new RopeEffectMessageACDToPlace
@@ -1028,9 +1044,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				if (HasScriptedIdle) player.InGameClient.SendMessage(IdleMessage(player, _idleTag, _idlePose));
 
+				Revealed?.Invoke(player);
+
 				return true;
 			}
 		}
+
+		internal event Action<Player> Revealed;
 
 		protected virtual bool CarriesBow => SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leahrefugeecamp
 			or ActorSno._leahsewer or ActorSno._leah_in_wortham or ActorSno._leah_in_caldeum_uprising or ActorSno._leah_event47;

@@ -725,31 +725,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 40,
                 OnAdvance = () =>
                 {
-                    var Kormak_Imprisoned = Game.GetWorld(WorldSno.a1trdun_level05_templar).GetActorBySNO(ActorSno._templarnpc_imprisoned);
-                    foreach (var act in Kormak_Imprisoned.GetActorsInRange(80))
-                        if (act.SNO == ActorSno._triunecultist_a_templar)
-                        {
-                            Prisoners.Add(act as ActorSystem.Monster);
-                            (act as ActorSystem.Monster).Brain.DeActivate();
-                            act.SetFacingRotation(ActorSystem.Movement.MovementHelpers.GetFacingAngle(act, Kormak_Imprisoned));
-                        }
-
-                    Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
-                    {
-                        try
-                        {
-                            foreach (var act in Prisoners)
-                            {
-                                Kormak_Imprisoned.AddRopeEffect(182614, act);
-                                act.SetFacingRotation(ActorSystem.Movement.MovementHelpers.GetFacingAngle(act, Kormak_Imprisoned));
-                                act.PlayActionAnimation(AnimationSno.triunecultist_emote_outraisedhands);
-                                act.SetIdleAnimation(AnimationSno.triunecultist_emote_outraisedhands);
-                            }
-                        }
-                        catch { }
-                    });
                     if (Game.Empty) UnlockTeleport(3);
-                    CultistsHoldTheWarrior(Game.GetWorld(WorldSno.a1trdun_level05_templar), Kormak_Imprisoned);
+                    CultistsHoldTheWarrior(Game.GetWorld(WorldSno.a1trdun_level05_templar));
                 }
             });
 
@@ -760,13 +737,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 42,
                 OnAdvance = () =>
                 {
+                    EndTemplarRitual();
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
                     {
                         if (Game.CurrentQuest == 72061 && Game.CurrentStep == 40)
                         {
                             var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
-                            foreach (var act in Prisoners)
-                                act.Brain.Activate();
                             if (ProxyObject != null)
                                 ProxyObject.Destroy();
                             WarriorLeadsToHisGear(world);
