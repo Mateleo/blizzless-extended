@@ -168,7 +168,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						if((Target as Player).SkillSet.HasSkill(462239))
 							foreach (var skill in (Target as Player).SkillSet.ActiveSkills)
 								if (skill.snoSkill == 462239 && skill.snoRune == 2)
-										TotalDamage *= 1f - (Target as Player).Revived.Count * 0.03f;
+										ElementDamages[entry.DamageType] *= 1f - (Target as Player).Revived.Count * 0.01f;
 						break;
 					case Hireling:
 						ElementDamages[entry.DamageType] *= ReductionFromResistance(Target.Attributes[GameAttributes.Resistance_Total, (int)entry.DamageType.HitEffect], Context.User.Attributes[GameAttributes.Level]);

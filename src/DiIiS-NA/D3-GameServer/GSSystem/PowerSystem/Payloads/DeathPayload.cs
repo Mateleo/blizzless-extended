@@ -140,11 +140,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 
 			if (Target is NecromancerSkeleton_A { Master: Player masterPlr } skeletonA)
 			{
-				masterPlr.InGameClient.SendMessage(new MessageSystem.Message.Definitions.Pet.PetDetachMessage()
-				{
-					PetId = skeletonA.DynamicID(skeletonA.Master as Player)
-				});
-				masterPlr.NecromancerSkeletons.Remove(skeletonA);
+				masterPlr.LoseSkeleton(skeletonA);
 			}
 
 			if (Target is Minion { Master: Player masterPlr2 }

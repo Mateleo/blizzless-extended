@@ -183,6 +183,7 @@ public static class Scenarios
         ["bgsguilds"] = BgsChecks.Guilds,
         ["monsterdamage"] = MonsterDamageChecks.Run,
         ["fixedlayouts"] = FixedLayoutChecks.Run,
+        ["necromancerskills"] = NecromancerSkillChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);

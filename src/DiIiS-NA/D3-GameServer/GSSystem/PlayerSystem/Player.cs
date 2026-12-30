@@ -96,6 +96,21 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public List<Actor> NecromancerSkeletons = new() { };
     public bool ActiveSkeletons = false;
+    private TickTimer _nextSkeleton;
+
+    private TickTimer SkeletonRises() =>
+        TickTimer.WaitSeconds(World.Game, new PowerContext { User = this, World = World, PowerSNO = 453801 }.ScriptFormula(12));
+
+    public void LoseSkeleton(Actor skeleton)
+    {
+        if (!NecromancerSkeletons.Remove(skeleton)) return;
+        _nextSkeleton ??= SkeletonRises();
+        InGameClient.SendMessage(new PetDetachMessage { PetId = skeleton.DynamicID(this) });
+        Followers.Remove(skeleton.GlobalID);
+        FreeFollowerIndex(skeleton.SNO);
+        if (skeleton.World != null && !skeleton.Dead) skeleton.Destroy();
+    }
+
 
     public Actor ActiveGolem = null;
     public bool EnableGolem = false;
@@ -438,20 +453,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Resource_Factor_Level, Attributes[GameAttributes.Resource_Type_Primary] - 1] =
             Toon.HeroTable.PrimaryResourceFactorLevel;
         Attributes[GameAttributes.Resource_Percent, Attributes[GameAttributes.Resource_Type_Primary] - 1] = 0;
-        Attributes[GameAttributes.Resource_Cur, (int)Attributes[GameAttributes.Resource_Type_Primary]] =
-            GetMaxResource((int)Attributes[GameAttributes.Resource_Type_Primary] - 1);
-
-        var max = Attributes[GameAttributes.Resource_Max, (int)Attributes[GameAttributes.Resource_Type_Primary] - 1];
-        var cur = Attributes[GameAttributes.Resource_Cur, (int)Attributes[GameAttributes.Resource_Type_Primary] - 1];
-
         Attributes[GameAttributes.Resource_Regen_Per_Second, (int)Attributes[GameAttributes.Resource_Type_Primary] - 1] =
             Toon.HeroTable.PrimaryResourceRegen;
         Attributes[GameAttributes.Resource_Regen_Stop_Regen] = false;
-        if (Toon.Class == ToonClass.Barbarian)
-            Attributes[GameAttributes.Resource_Cur, (int)Toon.HeroTable.PrimaryResource + 1] = 0;
-        else
-            Attributes[GameAttributes.Resource_Cur, (int)Toon.HeroTable.PrimaryResource + 1] =
-                (int)GetMaxResource((int)Toon.HeroTable.PrimaryResource + 1) * 100;
+        // The other classes gather theirs from nothing.
+        if (Toon.Class is ToonClass.Necromancer or ToonClass.Wizard or ToonClass.WitchDoctor or ToonClass.DemonHunter)
+            Attributes[GameAttributes.Resource_Cur, PrimaryResourceID] = GetMaxResource(PrimaryResourceID);
 
         if (Toon.HeroTable.SecondaryResource != GameBalance.HeroTable.Resource.None)
         {
@@ -3644,6 +3651,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         else if (!SkillSet.HasSkill(464896))
             Attributes[GameAttributes.Skill_Charges, 464896] = 0;
 
+        if (World != null && SkillSet.HasSkillWithRune(454090, 2))
+        {
+            if (!World.BuffManager.HasBuff<BloodRush.RushCharges>(this)) World.BuffManager.AddBuff(this, this, new BloodRush.RushCharges());
+        }
+        else
+            Attributes[GameAttributes.Skill_Charges, 454090] = 0;
+
         if (World != null && SkillSet.HasSkill(97435) && InGameClient.Game.TickCounter - LastMovementTick > 90)
             World.BuffManager.AddBuff(this, this, new FuriousCharge.FuriousChargeCountBuff());
         else if (!SkillSet.HasSkill(97435))
@@ -3797,9 +3811,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 }
 
                 NecromancerSkeletons.Clear();
+                _nextSkeleton = null;
             }
             while (NecromancerSkeletons.Count < 7)
             {
+                // Those that fell rise again one by one.
+                if (_nextSkeleton != null)
+                {
+                    if (!_nextSkeleton.TimedOut) break;
+                    _nextSkeleton = NecromancerSkeletons.Count < 6 ? SkeletonRises() : null;
+                }
                 var necromancerSkeleton = new NecromancerSkeleton_A(World, ActorSno._p6_necro_commandskeletons_a, this);
                 necromancerSkeleton.Brain.DeActivate();
                 necromancerSkeleton.Scale = 1.2f;
