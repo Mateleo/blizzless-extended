@@ -45,20 +45,26 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public static void RemovePlayerFromGame(GameClient gameClient)
 		{
+			if (gameClient == null)
+			{
+				Logger.Error("RemovePlayerFromGame() gameClient is null!");
+				return;
+			}
+
+			if (gameClient.Game == null || gameClient.Player == null)
+			{
+				Logger.Trace("RemovePlayerFromGame() connection never joined a game; dropping it quietly.");
+				return;
+			}
+
+			// A join holds this lock until its hero is in the world. Removed halfway, the hero would still be put there.
+			lock (gameClient.Game.Players) RemovePlayer(gameClient);
+		}
+
+		private static void RemovePlayer(GameClient gameClient)
+		{
             try
             {
-                if (gameClient == null)
-                {
-                    Logger.Error("RemovePlayerFromGame() gameClient is null!");
-                    return;
-                }
-
-                if (gameClient.Game == null || gameClient.Player == null)
-                {
-                    Logger.Trace("RemovePlayerFromGame() connection never joined a game; dropping it quietly.");
-                    return;
-                }
-
                 var game = gameClient.Game;
                 var playerIndex = gameClient.Player.PlayerIndex;
                 gameClient.Player.Trade?.Cancel(gameClient.Player);
