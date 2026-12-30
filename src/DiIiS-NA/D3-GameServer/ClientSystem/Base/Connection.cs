@@ -12,7 +12,7 @@ using DiIiS_NA.LoginServer.Battle;
 
 namespace DiIiS_NA.GameServer.ClientSystem.Base
 {
-	public class Connection : IConnection, IThreadPoolWorkItem
+	public class Connection : IConnection
 	{
 		protected static readonly Logger Logger = LogManager.CreateLogger("CN");
 
@@ -122,7 +122,7 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			}
 		}
 
-		// Send() runs under Game.UpdateLock, so it only queues; one sender at a time writes what is there.
+		// Send() runs under Game.UpdateLock, so it only queues. The sender writes whatever is there at once.
 		private const int ChunkSize = 64 * 1024;
 		// A client that reads too slowly may fall this far behind (1500 fighting monsters send about 109 KB/s) before it is dropped.
 		internal const int MaxQueuedBytes = 8 * 1024 * 1024;
@@ -155,7 +155,7 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 					Enqueue(buffer);
 					if (_sending) return buffer.Length;
 					_sending = true;
-					ThreadPool.UnsafeQueueUserWorkItem(this, false);
+					Sender.Start(this);
 					return buffer.Length;
 				}
 			}
@@ -184,7 +184,38 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			_tailCount = 0;
 		}
 
-		async void IThreadPoolWorkItem.Execute()
+		// One thread writes for all connections. The thread pool costs a crowded fight about half as much CPU again, and
+		// workers waiting for a game's lock could hold up its messages. A full socket goes on asynchronously instead of blocking it.
+		private static class Sender
+		{
+			private static readonly Queue<Connection> Ready = new();
+
+			static Sender() => new Thread(Run) { Name = "GameSender", IsBackground = true }.Start();
+
+			public static void Start(Connection connection)
+			{
+				lock (Ready)
+				{
+					Ready.Enqueue(connection);
+					if (Ready.Count == 1) Monitor.Pulse(Ready);
+				}
+			}
+
+			private static void Run()
+			{
+				while (true)
+				{
+					Connection connection;
+					lock (Ready)
+					{
+						while (!Ready.TryDequeue(out connection)) Monitor.Wait(Ready);
+					}
+					connection.SendQueued();
+				}
+			}
+		}
+
+		private async void SendQueued()
 		{
 			try
 			{
