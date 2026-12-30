@@ -52,6 +52,8 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 
 ### Smaller rules
 
+- **Town Portal:** locked until the hero takes the crown at 72221/54, which live shows as "Event Complete: Town Portal". The hero
+  keeps it (`Toon.StoneOfPortal`). That Adventure Mode and later acts give it at once is ours (`townportallock`).
 - **Massacres:** 15 kills or more multiply what the monsters earned the hero: 1.5 at 15, 1.75 at 30, 2 at 40, 2.25 at 50, 2.5 at
   75, 2.75 at 100, 3 at 150, 3.25 at 200, 3.5 at 300 and 4 at 400. Retail footage shows 1.5 at 24 and 29 kills and 2.5 at 95, and
   its experience bar jumps by about that extra share. The other steps, and that rifts have none, are what players report. The

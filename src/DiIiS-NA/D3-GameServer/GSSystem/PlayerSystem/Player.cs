@@ -356,9 +356,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (!World.Game.NephalemGreater) Attributes[GameAttributes.Banner_Usable] = true;
         SetAllStatsInCorrectOrder();
-        if (!World.Game.PvP & Toon.StoneOfPortal)
-            EnableStoneOfRecall();
-        else if (InGameClient.Game.CurrentAct == 3000)
+        if (!World.Game.PvP && Toon.StoneOfPortal)
             EnableStoneOfRecall();
 
         var lores = UnserializeBytes(Toon.DbToon.Lore);
@@ -4190,7 +4188,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (World.IsPvP)
             DisableStoneOfRecall();
         else
-            EnableStoneOfRecall();
+            CheckTownPortal();
         if (world.Game.IsChallengeRift) ChallengeRifts.OnEnterWorld(this, world);
 
         // Stays unseen until it has loaded and the arrival animation starts, or it stands there before jumping down.
@@ -6414,6 +6412,33 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     #endregion
 
     #region StoneOfRecall
+
+    // Live gives the hero the Town Portal with the Skeleton King's crown (72221/54), to go back to Haedrig with, and keeps the
+    // button locked until then (Pbs-B7Jci9g, 2953 s). Who has it keeps it, whatever they play next. A hero who is past the crown,
+    // or somewhere the crown never comes, needs no lesson.
+    private void CheckTownPortal()
+    {
+        if (!Toon.StoneOfPortal && !IsBeforeTheCrown()) Toon.StoneOfPortal = true;
+        if (Toon.StoneOfPortal) EnableStoneOfRecall();
+        else DisableStoneOfRecall();
+    }
+
+    private bool IsBeforeTheCrown()
+    {
+        const int shatteredCrown = 72221;
+        var game = InGameClient.Game;
+        if (game.CurrentAct != 0 || _questHistory.TryGetValue(shatteredCrown, out var history) && history.Completed) return false;
+        return game.CurrentQuest is -1 or 87700 or 72095 || game.CurrentQuest == shatteredCrown && game.CurrentStep is not (54 or 17);
+    }
+
+    public void LearnTownPortal()
+    {
+        if (Toon.StoneOfPortal) return;
+        Toon.StoneOfPortal = true;
+        if (World == null || World.IsPvP) return;
+        EnableStoneOfRecall();
+        QuestRewards.ShowTownPortal(this);
+    }
 
     public void EnableStoneOfRecall()
     {

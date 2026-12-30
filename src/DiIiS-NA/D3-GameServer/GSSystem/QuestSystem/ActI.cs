@@ -638,6 +638,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 17,
                 OnAdvance = () =>
                 {
+                    foreach (var player in Game.Players.Values) player.LearnTownPortal();
                     OfferQuestTalk(ActorSno._pt_blacksmith, new Advance(), 196041, 195714, 195804, 196043);
                 }
             });

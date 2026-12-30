@@ -72,6 +72,7 @@ recordings.
 | `advwaypoints` | 1 | The same for every Adventure Mode waypoint of the five acts |
 | `waypointunlocks` | 1 | Campaign waypoints open at retail's quest step, in all five acts |
 | `townportal` | 1 | Town Portal cast twice still leads back to where it was cast |
+| `townportallock` | 1-2 | The Town Portal is locked until the Skeleton King's crown (72221/54), which gives it to the whole party; who has it keeps it |
 | `northgate` | 1 | The north-gate ladder into the Weeping Hollow and back |
 | `portaldest` | 1 | The Old Ruins portal and the Blood Marsh catacomb entrances lead to the right place |
 | `sidedungeons` | 1 | Side dungeons without layout data generate and can be left |
