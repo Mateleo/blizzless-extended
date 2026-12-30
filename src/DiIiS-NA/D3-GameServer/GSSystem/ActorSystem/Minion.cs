@@ -28,6 +28,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public float DamageCoefficient = 1f;
 
+		// Whom the hero sent it at: struck before any other, as long as it is in reach.
+		public Actor PriorityTarget;
+
 		public float CooldownReduction = 1f;
 
 		// Farther than this from the hero, a quest follower stops fighting and catches up.
@@ -49,7 +52,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}
 		}
 
-		public float PrimaryAttribute = 0;
+		// The master's own, now: a pet that lives for hours grows with its master.
+		public float PrimaryAttribute => (Master as Player)?.PrimaryAttribute ?? 0f;
 
 		public Minion(MapSystem.World world, ActorSno sno, Actor master, TagMap tags, bool QuestFollow = false, bool Revived = false)
 			: base(world, sno, tags)
@@ -69,16 +73,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = 1;
 				Attributes[GameAttributes.Hitpoints_Regen_Per_Second] = 1f;
 			}
-			Attributes[GameAttributes.Weapon_Crit_Chance] = master.Attributes[GameAttributes.Weapon_Crit_Chance];
-			Attributes[GameAttributes.Crit_Damage_Percent] = master.Attributes[GameAttributes.Crit_Damage_Percent];
-			Attributes[GameAttributes.Crit_Percent_Bonus_Capped] = master.Attributes[GameAttributes.Crit_Percent_Bonus_Capped];
+			TakeCritFromMaster();
 			Attributes[GameAttributes.Damage_Weapon_Min, 0] = master.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
 			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = master.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0];
-
-			if (Master is Player)
-			{
-				PrimaryAttribute = (Master as Player).PrimaryAttribute;
-			}
 
 			_lastResourceUpdateTick = 0;
 
@@ -93,6 +90,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					(master as Player).SetFollowerIndex(sno);
 					(master as Player).Followers.Add(GlobalID, sno);
 				}
+			}
+		}
+
+		private static readonly GameAttributeF[] Crit = { GameAttributes.Weapon_Crit_Chance, GameAttributes.Crit_Damage_Percent, GameAttributes.Crit_Percent_Bonus_Capped };
+		private readonly float[] _masterCrit = new float[Crit.Length];
+
+		// Adds what changed, so that the pet's own buffs stay.
+		private void TakeCritFromMaster()
+		{
+			for (var i = 0; i < Crit.Length; i++)
+			{
+				var now = Master.Attributes[Crit[i]];
+				if (now == _masterCrit[i]) continue;
+				Attributes[Crit[i]] += now - _masterCrit[i];
+				_masterCrit[i] = now;
 			}
 		}
 
@@ -132,6 +144,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			if (World.Game.TickCounter % 30 == 0 && !Dead)
 			{
+				if (Master != null) TakeCritFromMaster();
 				float tickSeconds = 1f / 60f * (World.Game.TickCounter - _lastResourceUpdateTick);
 				_lastResourceUpdateTick = World.Game.TickCounter;
 				if (!QuestFollower)

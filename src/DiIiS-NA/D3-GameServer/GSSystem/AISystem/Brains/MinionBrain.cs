@@ -172,7 +172,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) < leash)
 					{
 						var elite = targets.FirstOrDefault(target => target is Champion or Rare or RareMinion);
-						_target = elite ?? targets.First();
+						var sentAt = (Body as Minion).PriorityTarget;
+						_target = targets.Contains(sentAt) ? sentAt : elite ?? targets.First();
 
 						if (powerToUse > 0)
 						{

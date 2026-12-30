@@ -1,4 +1,5 @@
-﻿using DiIiS_NA.Core.Helpers.Math;
+﻿using DiIiS_NA.Core.Extensions;
+using DiIiS_NA.Core.Helpers.Math;
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
@@ -21,6 +22,35 @@ using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 {
+    // A buff whose every stack adds the same again, up to its most, and which takes back what it gave.
+    public abstract class NecromancerStacks : PowerBuff
+    {
+        protected abstract void Change(int stacks);
+
+        public override bool Apply()
+        {
+            if (!base.Apply()) return false;
+            Change(1);
+            Target.Attributes.BroadcastChangedIfRevealed();
+            return true;
+        }
+
+        public override bool Stack(Buff buff)
+        {
+            var room = StackCount < MaxStackCount;
+            base.Stack(buff);
+            if (room) Change(1);
+            Target.Attributes.BroadcastChangedIfRevealed();
+            return true;
+        }
+
+        public override void Remove()
+        {
+            Change(-StackCount);
+            base.Remove();
+        }
+    }
+
     #region BoneSpikes
 
     [ImplementsPowerSNO(SkillsSystem.Skills.Necromancer.MainSkills.BoneSpikes)]
@@ -38,8 +68,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public override void OnChannelOpen()
         {
             WaitForSpawn = true;
-            WaitSeconds = 0.75f / User.Attributes[GameAttributes.Attacks_Per_Second_Total];
-            EffectsPerSecond = 0.75f / User.Attributes[GameAttributes.Attacks_Per_Second_Total];
+            WaitSeconds = ScriptFormula(26) / User.Attributes[GameAttributes.Attacks_Per_Second_Total];
+            EffectsPerSecond = WaitSeconds;
         }
 
         public override void OnChannelClose()
@@ -67,50 +97,39 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     var targets = GetEnemiesInRadius(TargetPosition, 5f);
 
                     if (targets.Actors.Count > 0)
-                        GeneratePrimaryResource(24f);
+                        GeneratePrimaryResource(ScriptFormula(2));
 
                     if (Rune_A > 0)
                         foreach (var target in targets.Actors)
-                            if (FastRandom.Instance.Chance(50))
-                                AddBuff(target, new DebuffStunned(WaitSeconds(1f)));
+                            AddBuff(target, new DebuffStunned(WaitSeconds(ScriptFormula(7))));
                     if (Rune_D == 1)
                     {
-                        WeaponDamage(targets, 1.50f, DamageType.Cold);
+                        WeaponDamage(targets, ScriptFormula(1), DamageType.Cold);
                         EffectActor Explosion1 = SpawnEffect(defaultEff, TargetPosition, 0, WaitSeconds(2f));
                         Explosion1.PlayEffect(Effect.PlayEffectGroup, 471410);
                         foreach (var target in targets.Actors)
-                            AddBuff(target, new DebuffChilled(0.4f, WaitSeconds(0.5f)));
+                            AddBuff(target, new DebuffChilled(ScriptFormula(18), WaitSeconds(ScriptFormula(16))));
                     }
                     else if (Rune_C == 1)
                     {
-                        var target = GetEnemiesInRadius(TargetPosition, 5f);
-                        if (target.Actors.Count > 0)
-                            WeaponDamage(target.Actors[0], 1.50f, DamageType.Physical);
-                        if (target.Actors.Count > 1)
+                        // The enemy under the cursor and up to two near it, a pillar each.
+                        var pillars = GetEnemiesInRadius(TargetPosition, ScriptFormula(15)).Actors
+                            .OrderBy(enemy => PowerMath.Distance2D(enemy.Position, TargetPosition)).Take((int)ScriptFormula(13)).ToList();
+                        if (targets.Actors.Count == 0) pillars.Clear();
+                        foreach (var enemy in pillars)
                         {
-                            for (int i = 0; i < 2; i++)
-                                if (target.Actors.Count >= i)
-                                {
-                                    EffectActor ExplosionAdd = SpawnEffect(defaultEff, target.Actors[i].Position, 0, WaitSeconds(0.4f));
-                                    ExplosionAdd.PlayEffect(Effect.PlayEffectGroup, RuneSelect(462185, 470458, 471513, 472538, 472598, 472762));
-                                    WeaponDamage(target.Actors[i], 1.50f, DamageType.Physical);
-                                }
-                        }
-                        else
-                        {
-                            {
-                                SpawnEffect(defaultEff, RandomDirection(TargetPosition, 3f, 6f), 0, WaitSeconds(0.4f)).PlayEffect(Effect.PlayEffectGroup, RuneSelect(462185, 470458, 471513, 472538, 472598, 472762));
-                            }
+                            SpawnEffect(defaultEff, enemy.Position, 0, WaitSeconds(0.4f)).PlayEffect(Effect.PlayEffectGroup, 472538);
+                            WeaponDamage(enemy, ScriptFormula(30), DamageType.Poison);
                         }
                     }
                     else if (Rune_E == 1)
                     {
-                        WeaponDamage(targets, 1.00f, DamageType.Physical);
+                        WeaponDamage(targets, ScriptFormula(1), DamageType.Physical);
                         foreach (var target in targets.Actors)
-                            ((Player)User).AddPercentageHP(0.5f);
+                            AddBuff(target, new Bleeding());
                     }
                     else
-                        WeaponDamage(targets, 1.50f, DamageType.Physical);
+                        WeaponDamage(targets, ScriptFormula(1), DamageType.Physical);
                 }
             }
             else
@@ -118,6 +137,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 Vector3D range = TargetPosition - User.Position;
 
                 bool regen = false;
+                var struck = new HashSet<Actor>();
+                float length = PowerMath.Distance2D(User.Position, TargetPosition);
 
                 foreach (var divider in rangeDividers)
                 {
@@ -126,11 +147,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     var targets = GetEnemiesInRadius(explosion.Position, 5f);
                     if (targets.Actors.Count > 0)
                         regen = true;
-                    WeaponDamage(targets, 1.00f, DamageType.Physical);
+                    // The spikes of one line overlap, and each enemy is hurt by it once: more the further away it stands.
+                    foreach (var enemy in targets.Actors.Where(struck.Add))
+                        WeaponDamage(enemy, ScriptFormula(23) * (1f + ScriptFormula(24) *
+                            Math.Min(PowerMath.Distance2D(User.Position, enemy.Position) / Math.Max(length, 1f), 1f)), DamageType.Physical);
                 }
 
                 if (regen)
-                    GeneratePrimaryResource(30f);
+                    GeneratePrimaryResource(ScriptFormula(28));
             }
 
         }
@@ -139,6 +163,30 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         {
 
             yield break;
+        }
+
+        [ImplementsPowerBuff(1)]
+        class Bleeding : PowerBuff
+        {
+            private TickTimer _next;
+
+            public override void Init()
+            {
+                Timeout = WaitSeconds(ScriptFormula(9) + 0.1f);
+                _next = WaitSeconds(ScriptFormula(11));
+            }
+
+            public override bool Update()
+            {
+                if (_next.TimedOut)
+                {
+                    _next = WaitSeconds(ScriptFormula(11));
+                    var share = ScriptFormula(11) / ScriptFormula(9);
+                    WeaponDamage(Target, ScriptFormula(10) * share, DamageType.Physical);
+                    ((Player) User).AddPercentageHP(ScriptFormula(12) * share * 100f);
+                }
+                return base.Update();
+            }
         }
     }
 
@@ -162,25 +210,25 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
                 Targets = GetEnemiesInRadius(TargetPosition, 7f)
             };
-            attack.AddWeaponDamage(1.50f, damageType);
+            attack.AddWeaponDamage(ScriptFormula(2), damageType);
             attack.OnHit = hit =>
             {
-                GeneratePrimaryResource(12f);
+                GeneratePrimaryResource(ScriptFormula(3));
                 if (Rune_B > 0)
                 {
-                    if (hit.Target.Attributes[GameAttributes.Hitpoints_Cur] < (hit.Target.Attributes[GameAttributes.Hitpoints_Max_Total] / 5))
-                        if (FastRandom.Instance.Chance(95))
+                    if (hit.Target.Attributes[GameAttributes.Hitpoints_Cur] < (hit.Target.Attributes[GameAttributes.Hitpoints_Max_Total] * ScriptFormula(7)))
+                        if (Rand.NextDouble() < ScriptFormula(8))
                             WeaponDamage(hit.Target, 99999f, DamageType.Physical);
                 }
                 else if (Rune_D > 0)
                 {
-                    WeaponDamage(hit.Target, 1.50f, DamageType.Physical);
+                    WeaponDamage(hit.Target, ScriptFormula(14), DamageType.Physical);
                 }
                 else if (Rune_E > 0)
                 {
                     if (RandomHelper.Next(1, 100) >= 85)
                     {
-                        AddBuff(Target, new DebuffChilled(0.75f, WaitSeconds(30f)));
+                        AddBuff(hit.Target, new DebuffChilled(0.75f, WaitSeconds(ScriptFormula(22))));
                     }
                 }
                 else if (Rune_C > 0)
@@ -246,14 +294,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         {
             public override void Init()
             {
-                Timeout = WaitSeconds(3);
-                MaxStackCount = 10;
+                Timeout = WaitSeconds(ScriptFormula(11));
+                MaxStackCount = (int)ScriptFormula(10);
             }
             public override bool Apply()
             {
                 if (!base.Apply())
                     return false;
-                User.Attributes[GameAttributes.Attacks_Per_Second_Percent] += 0.03f;
+                User.Attributes[GameAttributes.Attacks_Per_Second_Percent] += ScriptFormula(9);
                 User.Attributes.BroadcastChangedIfRevealed();
 
                 return true;
@@ -265,14 +313,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 if (stacked)
                 {
                     base.Stack(buff);
-                    User.Attributes[GameAttributes.Attacks_Per_Second_Percent] += 0.03f;
+                    User.Attributes[GameAttributes.Attacks_Per_Second_Percent] += ScriptFormula(9);
                     User.Attributes.BroadcastChangedIfRevealed();
                 }
                 return true;
             }
             public override void Remove()
             {
-                User.Attributes[GameAttributes.Attacks_Per_Second_Percent] -= StackCount * 0.03f;
+                User.Attributes[GameAttributes.Attacks_Per_Second_Percent] -= StackCount * ScriptFormula(9);
                 User.Attributes.BroadcastChangedIfRevealed();
                 base.Remove();
             }
@@ -506,10 +554,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
             if (Rune_E > 0)
             {
-                TargetPosition = PowerMath.TranslateDirection2D(User.Position, TargetPosition, User.Position, 7f);
                 AttackPayload attack = new AttackPayload(this);
-                attack.Targets = GetEnemiesInRadius(TargetPosition, 7f);
-                attack.AddWeaponDamage(3.00f, DamageType.Physical);
+                attack.Targets = GetEnemiesInArcDirection(User.Position, TargetPosition, ScriptFormula(18), ScriptFormula(14));
+                attack.AddWeaponDamage(ScriptFormula(15), DamageType.Physical);
                 attack.OnHit = hit =>
                 {};
                 attack.Apply();
@@ -524,20 +571,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 if (Rune_D > 0)
                 {
                     actor = ActorSno._p6_necro_bonespear01_blood;
-                    ((Player) User).AddPercentageHP(-10);
+                    ((Player) User).AddPercentageHP(-ScriptFormula(9) * 100f);
                 }
                 var projectile = new Projectile(this, actor, User.Position);
                 projectile.Position.Z += 5f;
-                float percentExtraDamage = 0;
+                int pierced = 0;
                 DamageType damageType = DamageType.Physical;
 
                 projectile.OnCollision = (hit) =>
                 {
                     if (Rune_B > 0)
                     {
-                        foreach (var target in GetEnemiesInRadius(hit.Position, 15f).Actors)
+                        foreach (var target in GetEnemiesInRadius(hit.Position, ScriptFormula(7)).Actors)
                         {
-                            WeaponDamage(target, 5.0f, DamageType.Physical);
+                            WeaponDamage(target, ScriptFormula(0), DamageType.Physical);
                         }
 
                         hit.PlayEffect(Effect.PlayEffectGroup, 465209);
@@ -547,7 +594,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     {
                         if (Rune_C > 0)
                         {
-                            percentExtraDamage += 0.15f;
                             damageType = DamageType.Poison;
                         }
                         if (Rune_A > 0)
@@ -558,12 +604,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                         }
 
                         hit.PlayEffect(Effect.PlayEffectGroup, 456994);
-                        WeaponDamage(hit, Rune_D > 0 ? 6.5f : 5f + percentExtraDamage, damageType);
+                        var damage = ScriptFormula(Rune_D > 0 ? 10 : 0);
+                        if (Rune_C > 0) damage *= 1f + ScriptFormula(8) * pierced++;
+                        WeaponDamage(hit, damage, damageType);
                     }
 
                 };
 
-                projectile.Launch(TargetPosition, 1.8f);
+                projectile.Launch(TargetPosition, ScriptFormula(17));
 
                 projectile.OnUpdate = () =>
                 {
@@ -690,7 +738,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             else if (Rune_C > 0)
             {
-                ((Player)User).AddPercentageHP(-10f);
+                ((Player)User).AddPercentageHP(-ScriptFormula(13) * 100f);
                 UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
             }
             else
@@ -723,7 +771,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             mage.PlayEffectGroup(RuneSelect(472276, 472596, 472614, 472718, 472781, 472803));
             ((MinionBrain)mage.Brain).PresetPowers.Clear();
             if (Rune_D > 0)
-                AddBuff(mage, new BustBuff7());
+                AddBuff(mage, new Decay());
             else if (Rune_E > 0)
                 ((MinionBrain)mage.Brain).AddPresetPower(30499);
             else
@@ -733,6 +781,38 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             mage.Attributes.BroadcastChangedIfRevealed();
             yield break;
         }
+        // Contamination: the mage does not attack, it rots what stands around it.
+        [ImplementsPowerBuff(7)]
+        class Decay : PowerBuff
+        {
+            private TickTimer _next;
+
+            public override void Init() => _next = WaitSeconds(1f);
+
+            public override bool Update()
+            {
+                if (_next.TimedOut)
+                {
+                    _next = WaitSeconds(1f);
+                    WeaponDamage(GetEnemiesInRadius(Target.Position, ScriptFormula(16)), ScriptFormula(15), DamageType.Poison);
+                }
+                return base.Update();
+            }
+        }
+
+        // Skeleton Archer: each hit quickens the hero.
+        [ImplementsPowerBuff(6, true)]
+        public class ArcherHaste : NecromancerStacks
+        {
+            public override void Init()
+            {
+                Timeout = WaitSeconds(ScriptFormula(20));
+                MaxStackCount = (int)ScriptFormula(19);
+            }
+
+            protected override void Change(int stacks) => Target.Attributes[GameAttributes.Attacks_Per_Second_Percent] += stacks * ScriptFormula(18);
+        }
+
         [ImplementsPowerBuff(1)]
         public class BustBuff1 : PowerBuff
         {
@@ -930,8 +1010,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         {
 
             UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
-            float Radius = 25f;
-            float Dmg = 3.5f;
+            float Radius = ScriptFormula(1);
+            float Dmg = ScriptFormula(0);
             DamageType DType = DamageType.Poison;
             User.PlayEffectGroup(RuneSelect(474458, 474459, 474460, 474461, 474462, 474463));
             int boomEffect = 474290;
@@ -956,20 +1036,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             else ((Player) User).SpecialComboIndex = 0;
             if (Rune_A > 0)
             {
-                Dmg = 2.25f;
+                Dmg = ScriptFormula(4);
                 boomEffect = 466321;
                 DType = DamageType.Physical;
             }
             else if (Rune_B > 0)
             {
-                Dmg = 4.75f;
+                Dmg = ScriptFormula(5);
+                Radius = ScriptFormula(6);
                 boomEffect = 466324;
                 DType = DamageType.Physical;
             }
             else if (Rune_C > 0)
             {
-                ((Player) User).AddPercentageHP(-10);
-                Dmg = 4.5f;
+                ((Player) User).AddPercentageHP(-EvalTag(PowerKeys.HealthCost) * 100f);
+                Dmg = ScriptFormula(7);
                 boomEffect = 462662;
                 DType = DamageType.Physical;
             }
@@ -979,9 +1060,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 DType = DamageType.Poison;
                 var Proxy = SpawnProxy(User.Position, new TickTimer(User.World.Game, 300));
                 Proxy.PlayEffectGroup(471115);
-                foreach (var act in GetEnemiesInRadius(TargetPosition, 25f).Actors)
+                foreach (var act in GetEnemiesInRadius(User.Position, ScriptFormula(12)).Actors)
                 {
-                    AddBuff(act, new DebuffChilled(0.60f, WaitSeconds(1f)));
+                    AddBuff(act, new DebuffChilled(ScriptFormula(10), WaitSeconds(ScriptFormula(11))));
                 }
             }
             User.PlayEffectGroup(boomEffect);
@@ -993,7 +1074,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             attack.OnHit = hit =>
             {
                 if (Rune_A > 0)
-                    ((Player) User).AddPercentageHP(1);
+                    ((Player) User).AddPercentageHP(ScriptFormula(3) * 100f);
             };
 
             attack.Apply();
@@ -1008,8 +1089,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     {
         public override IEnumerable<TickTimer> Main()
         {
-            float radius = 20f;
-            float damage = 10.5f;
+            float radius = ScriptFormula(0);
+            float damage = ScriptFormula(1);
             DamageType damageType = DamageType.Physical;
 
             var powerData = (DiIiS_NA.Core.MPQ.FileFormats.Power)MPQStorage.Data.Assets[SNOGroup.Power][PowerSNO].Data;
@@ -1019,16 +1100,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
             var actors = User.Attributes[GameAttributes.Necromancer_Corpse_Free_Casting]
                 ? new List<uint> { User.World.SpawnMonster(ActorSno._p6_necro_corpse_flesh, TargetPosition).GlobalID }
-                : User.GetActorsInRange(TargetPosition, 11).Where(x => x.SNO == ActorSno._p6_necro_corpse_flesh)
-                    .Select(x => x.GlobalID).Take(5).ToList();
+                // Close Quarters takes the corpses around the hero.
+                : User.GetActorsInRange(Rune_C > 0 ? User.Position : TargetPosition, ScriptFormula(Rune_C > 0 ? 2 : 18))
+                    .Where(x => x.SNO == ActorSno._p6_necro_corpse_flesh).Select(x => x.GlobalID).Take((int)ScriptFormula(3)).ToList();
 
             if (Rune_D > 0)
             {
-                radius = 25f;
+                radius = ScriptFormula(9);
             }
             else if (Rune_C > 0)
             {
-                damage = 15.75f;
+                damage = ScriptFormula(11);
                 damageType = DamageType.Poison;
             }
             else if (Rune_A > 0)
@@ -1041,9 +1123,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 if (Rune_B > 0)
                 {
                     var bomb = World.GetActorByGlobalId(actor);
-                    var nearestEnemy = bomb.GetActorsInRange(20f).First();
+                    var nearestEnemy = GetEnemiesInRadius(bomb.Position, ScriptFormula(15)).Actors
+                        .MinBy(enemy => PowerMath.Distance2D(enemy.Position, bomb.Position));
                     if (nearestEnemy != null)
                         bomb.Teleport(nearestEnemy.Position);
+                    ((Player) User).AddPercentageHP(-ScriptFormula(10) * 100f);
                 }
 
                 var explosionEffect = SpawnEffect(
@@ -1058,9 +1142,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
                 explosionEffect.OnUpdate = () =>
                 {
+                    explosionEffect.OnUpdate = null;
                     AttackPayload attack = new(this)
                     {
-                        Targets = GetEnemiesInRadius(User.Position, radius)
+                        // Shrapnel flies away from the hero.
+                        Targets = Rune_A > 0
+                            ? GetEnemiesInArcDirection(explosionEffect.Position, PowerMath.TranslateDirection2D(User.Position, explosionEffect.Position,
+                                explosionEffect.Position, 10f), ScriptFormula(6), ScriptFormula(5))
+                            : GetEnemiesInRadius(explosionEffect.Position, radius)
                     };
 
                     if (Rune_E > 0)
@@ -1070,7 +1159,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     attack.OnHit = hitPayload =>
                     {
                         if (Rune_E > 0)
-                            AddBuff(hitPayload.Target, new DebuffFrozen(WaitSeconds(2f)));
+                            AddBuff(hitPayload.Target, new DebuffFrozen(WaitSeconds(ScriptFormula(7))));
                     };
                     attack.Apply();
                 };
@@ -1125,7 +1214,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 Flesh = User;
             }
             else
-                Flesh = User.GetActorsInRange<ActorSystem.Implementations.NecromancerFlesh>(60f).First();
+                Flesh = User.GetActorsInRange<ActorSystem.Implementations.NecromancerFlesh>(ScriptFormula(1)).FirstOrDefault();
+            if (Flesh == null || Target == null) return;
             var PowerData = (DiIiS_NA.Core.MPQ.FileFormats.Power)MPQStorage.Data.Assets[SNOGroup.Power][PowerSNO].Data;
             DamageType DType = DamageType.Physical;
             var Explosion = SpawnEffect(ActorSno._p6_necro_corpseexplosion_projectile, Flesh.Position, 0, WaitSeconds(0.2f));
@@ -1156,6 +1246,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
             if (Rune_C > 0)
             {
+                ((Player) User).AddPercentageHP(-ScriptFormula(8) * 100f);
                 var newProxy = SpawnProxy(User.Position, new TickTimer(User.World.Game, 300));
 
                 foreach (var plr in User.World.Players.Values)
@@ -1179,7 +1270,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 boom.ContinueWith(delegate
                 {
                     Target.PlayEffect(Effect.PlayEffectGroup, 456994);
-                    WeaponDamage(Target, 5.25f, DType);
+                    WeaponDamage(Target, ScriptFormula(17), DType);
                 });
 
             }
@@ -1189,15 +1280,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             Boom.ContinueWith(delegate
             {
                 Target.PlayEffect(Effect.PlayEffectGroup, 456994);
-                WeaponDamage(Target, 17.5f, DType);
+                WeaponDamage(Target, ScriptFormula(0), DType);
 
-                if (Rune_A > 0)
+                if (Rune_A > 0 && Rand.NextDouble() < ScriptFormula(9))
                 {
                     var NewProxy = SpawnProxy(Target.Position, new TickTimer(User.World.Game, 300));
                     Actor NewTarget = null;
-                    var NearTargets = GetEnemiesInRadius(Target.Position, 24f).Actors;
+                    var NearTargets = GetEnemiesInRadius(Target.Position, ScriptFormula(10)).Actors;
 
-                    foreach (var en in NearTargets) if (en is Monster) { NewTarget = en; break; }
+                    foreach (var en in NearTargets) if (en is Monster && en != Target) { NewTarget = en; break; }
 
                     if (NewTarget != null)
                     {
@@ -1222,13 +1313,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                         Boom.ContinueWith(delegate
                         {
                             NewTarget.PlayEffect(Effect.PlayEffectGroup, 456994);
-                            WeaponDamage(NewTarget, 17.5f, DType);
+                            WeaponDamage(NewTarget, ScriptFormula(0), DType);
                         });
                     }
                 }
                 else if (Rune_D > 0)
                 {
-                    AddBuff(Target, new DebuffStunned(WaitSeconds(3f)));
+                    AddBuff(Target, new DebuffStunned(WaitSeconds(ScriptFormula(12))));
                 }
                 else if (Rune_B > 0)
                 {
@@ -1247,72 +1338,33 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             yield break;
         }
 
-        [ImplementsPowerBuff(2)]
-        public class BustBuff2 : PowerBuff
+        // Brittle Touch: each lance makes the enemy easier to crit.
+        [ImplementsPowerBuff(2, true)]
+        public class BustBuff2 : NecromancerStacks
         {
             public override void Init()
             {
-                Timeout = WaitSeconds(5);
+                Timeout = WaitSeconds(ScriptFormula(6));
+                MaxStackCount = (int)ScriptFormula(7);
             }
-            public override bool Apply()
-            {
-                if (!base.Apply())
-                    return false;
-                User.Attributes[GameAttributes.Bonus_Chance_To_Be_Crit_Hit] += 0.05f;
-                User.Attributes.BroadcastChangedIfRevealed();
 
-                return true;
-            }
-            public override void Remove()
-            {
-                User.Attributes[GameAttributes.Bonus_Chance_To_Be_Crit_Hit] -= 0.05f;
-                User.Attributes.BroadcastChangedIfRevealed();
-                base.Remove();
-            }
-            private void _AddAmp()
-            {
-            }
+            protected override void Change(int stacks) => Target.Attributes[GameAttributes.Bonus_Chance_To_Be_Crit_Hit] += stacks * ScriptFormula(5);
         }
+
+        // Shredding Splinters: each lance slows the enemy and weakens its blows.
         [ImplementsPowerBuff(3, true)]
-        public class BustBuff3 : PowerBuff
+        public class BustBuff3 : NecromancerStacks
         {
             public override void Init()
             {
-                Timeout = WaitSeconds(5);
-                MaxStackCount = 10;
+                Timeout = WaitSeconds(ScriptFormula(13));
+                MaxStackCount = (int)ScriptFormula(16);
             }
-            public override bool Apply()
-            {
-                if (!base.Apply())
-                    return false;
-                User.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= 0.10f;
-                User.Attributes[GameAttributes.Damage_Weapon_Percent_Total] -= 0.06f;
-                User.Attributes.BroadcastChangedIfRevealed();
 
-                return true;
-            }
-            public override bool Stack(Buff buff)
+            protected override void Change(int stacks)
             {
-                bool stacked = StackCount < MaxStackCount;
-
-                if (stacked)
-                {
-                    base.Stack(buff);
-                    User.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= 0.10f;
-                    User.Attributes[GameAttributes.Damage_Weapon_Percent_Total] -= 0.06f;
-                    User.Attributes.BroadcastChangedIfRevealed();
-                }
-                return true;
-            }
-            public override void Remove()
-            {
-                User.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] += StackCount * 0.10f;
-                User.Attributes[GameAttributes.Damage_Weapon_Percent_Total] += StackCount * 0.06f;
-                User.Attributes.BroadcastChangedIfRevealed();
-                base.Remove();
-            }
-            private void _AddAmp()
-            {
+                Target.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] += stacks * ScriptFormula(15);
+                Target.Attributes[GameAttributes.Damage_Done_Reduction_Percent] += stacks * ScriptFormula(14);
             }
         }
     }
@@ -1342,10 +1394,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 }
                 act.PlayEffectGroup(RuneSelect(467200, 462756, 467230, 470482, 470549, 470574));
                 act.Destroy();
-                User.Attributes[GameAttributes.Resource_Cur, (int)((Player) User).Toon.HeroTable.PrimaryResource] += 10f;
+                GeneratePrimaryResource(ScriptFormula(2));
 
                 if (Rune_A > 0)
-                    ((Player) User).AddPercentageHP(3);
+                    ((Player) User).AddPercentageHP(ScriptFormula(1) * 100f);
                 else if (Rune_E > 0)
                     AddBuff(User, new SBuff());
                 else if (Rune_C > 0)
@@ -1358,7 +1410,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                         else
                         {
                             minion.Destroy();
-                            User.Attributes[GameAttributes.Resource_Cur, (int)((Player) User).Toon.HeroTable.PrimaryResource] += 10f;
+                            GeneratePrimaryResource(ScriptFormula(2));
                         }
                     }
                 User.Attributes.BroadcastChangedIfRevealed();
@@ -1412,14 +1464,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         {
             public override void Init()
             {
-                Timeout = WaitSeconds(2);
-                MaxStackCount = 20;
+                Timeout = WaitSeconds(ScriptFormula(6));
+                MaxStackCount = (int)ScriptFormula(10);
             }
             public override bool Apply()
             {
                 if (!base.Apply())
                     return false;
-                User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] += 0.03f;
+                User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] += ScriptFormula(5);
                 User.Attributes.BroadcastChangedIfRevealed();
 
                 return true;
@@ -1431,7 +1483,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 if (stacked)
                 {
                     base.Stack(buff);
-                    User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] += 0.03f;
+                    User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] += ScriptFormula(5);
                     User.Attributes.BroadcastChangedIfRevealed();
                 }
 
@@ -1439,7 +1491,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             public override void Remove()
             {
-                User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] -= StackCount * 0.03f;
+                User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] -= StackCount * ScriptFormula(5);
                 User.Attributes.BroadcastChangedIfRevealed();
                 base.Remove();
             }
@@ -1452,14 +1504,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         {
             public override void Init()
             {
-                Timeout = WaitSeconds(5);
-                MaxStackCount = 20;
+                Timeout = WaitSeconds(ScriptFormula(8));
+                MaxStackCount = (int)ScriptFormula(9);
             }
             public override bool Apply()
             {
                 if (!base.Apply())
                     return false;
-                ((Player) User).DecreaseUseResourcePercent += 0.02f;
+                ((Player) User).DecreaseUseResourcePercent += ScriptFormula(7);
 
                 return true;
             }
@@ -1471,14 +1523,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 {
                     base.Stack(buff);
                     User.Attributes.BroadcastChangedIfRevealed();
-                    ((Player) User).DecreaseUseResourcePercent += 0.02f;
+                    ((Player) User).DecreaseUseResourcePercent += ScriptFormula(7);
                 }
                 return true;
             }
             public override void Remove()
             {
                 User.Attributes.BroadcastChangedIfRevealed();
-                ((Player) User).DecreaseUseResourcePercent -= StackCount * 0.02f;
+                ((Player) User).DecreaseUseResourcePercent -= StackCount * ScriptFormula(7);
                 base.Remove();
             }
             private void _AddAmp()
@@ -1501,9 +1553,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             var Flesh = Proxy.GetActorsInRange<ActorSystem.Implementations.NecromancerFlesh>(20f);
             bool Resurrected = false;
 
-            if (Rune_B > 0)
-                ((Player) User).AddPercentageHP(-3);
-
             Proxy.PlayEffectGroup(RuneSelect(465009, 465021, 465016, 465027, 465011, 465026));
             foreach (var act in Flesh)
             {
@@ -1519,13 +1568,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     if (Rune_D > 0)
                     {
                         RevivedTemp.LifeTime = TickTimer.WaitSeconds(User.World.Game, 10f);
-                        RevivedTemp.Attributes[GameAttributes.Damage_Weapon_Min, 0] *= 1.25f;
-                        RevivedTemp.Attributes.BroadcastChangedIfRevealed();
+                        RevivedTemp.DamageCoefficient *= 1f + ScriptFormula(10);
                     }
                     if (Rune_B > 0)
                     {
-                        RevivedTemp.Attributes[GameAttributes.Damage_Weapon_Min, 0] *= 1.2f;
-                        RevivedTemp.Attributes.BroadcastChangedIfRevealed();
+                        ((Player) User).AddPercentageHP(-ScriptFormula(6) * 100f);
+                        RevivedTemp.DamageCoefficient *= 1f + ScriptFormula(7);
                     }
                     RevivedTemp.SetBrain(new AISystem.Brains.MinionBrain(RevivedTemp));
                     RevivedTemp.Brain.Activate();
@@ -1562,95 +1610,70 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public override IEnumerable<TickTimer> Main()
         {
             User.PlayEffect(Effect.PlayEffectGroup, 466026);
-            if (Target != null)
+            if (Target == null) yield break;
+
+            UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
+            var hero = (Player)User;
+            // Freezing Grasp
+            if (Rune_C > 0)
             {
-                DamageType damageType = DamageType.Physical;
-                bool greaterDamage = false;
-
-                bool enforcer = Rune_A > 0,
-                     frenzy = Rune_B > 0,
-                     darkMending = Rune_C > 0,
-                     freezingGrasp = Rune_D > 0,
-                     killCommand = Rune_E > 0;
-
-                if (enforcer)
-                {
-                    UsePrimaryResource(25);
-                }
-                else
-                {
-                    UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
-                    if (darkMending)
-                    {
-                        ((Player)User).AddPercentageHP(25f);
-                    }
-                    else if (freezingGrasp)
-                    {
-                        damageType = DamageType.Cold;
-                    }
-                    else if (killCommand)
-                    {
-                        damageType = DamageType.Poison;
-                        greaterDamage = true;
-                    }
-                }
-
-                foreach (var skeleton in ((Player)User).NecromancerSkeletons)
-                {
-                    ActorMover mover = new ActorMover(skeleton);
-                    mover.MoveArc(Target.Position, 6, -0.1f, new ACDTranslateArcMessage
-                    {
-                        FlyingAnimationTagID = AnimationSetKeys.Attack.ID,
-                        LandingAnimationTagID = -1,
-                        Gravity = 0.6f,
-                        PowerSNO = PowerSNO
-                    });
-                    skeleton.Position = Target.Position;
-                    skeleton.SetVisible(true);
-                    skeleton.Hidden = false;
-                    skeleton.PlayEffectGroup(474172);
-
-                    if (frenzy)
-                    {
-                        if (!skeleton.Attributes.FixedMap.Contains(FixedAttribute.AttackSpeed))
-                        {
-                            var originalAttackSpeed = skeleton.Attributes[GameAttributes.Attacks_Per_Second];
-                            skeleton.Attributes.FixedMap.Add(FixedAttribute.AttackSpeed,
-                                attr => attr[GameAttributes.Attacks_Per_Second] = originalAttackSpeed * 1.25f,
-                                () => skeleton.Attributes[GameAttributes.Attacks_Per_Second] = originalAttackSpeed);
-                            skeleton.Attributes.BroadcastChangedIfRevealed();
-                        }
-                    }
-                    else
-                    {
-                        if (skeleton.Attributes.FixedMap.Contains(FixedAttribute.AttackSpeed))
-                        {
-                            skeleton.Attributes.FixedMap.Remove(FixedAttribute.AttackSpeed);
-                            skeleton.Attributes.BroadcastChangedIfRevealed();
-                        }
-                    }
-                    AttackPayload attack = new AttackPayload(this)
-                    {
-                        Target = Target
-                    };
-
-                    attack.AddWeaponDamage(greaterDamage ? 2.15f : 1.0f, damageType);
-                    attack.OnHit = hit =>
-                    {
-                        if (freezingGrasp)
-                        {
-                            if (!HasBuff<DebuffFrozen>(hit.Target))
-                            {
-                                hit.Target.PlayEffect(Effect.IcyEffect);
-                                AddBuff(hit.Target, new DebuffFrozen(WaitSeconds(3.0f)));
-                            }
-                        }
-                    };
-                    attack.Apply();
-
-                }
+                Target.PlayEffect(Effect.IcyEffect);
+                AddBuff(Target, new DebuffFrozen(WaitSeconds(ScriptFormula(21))));
             }
-            yield break;
+            if (Rune_D < 1) AddBuff(Target, new Commanded());
+
+            foreach (var skeleton in hero.NecromancerSkeletons.ToList())
+            {
+                ActorMover mover = new ActorMover(skeleton);
+                mover.MoveArc(Target.Position, 6, -0.1f, new ACDTranslateArcMessage
+                {
+                    FlyingAnimationTagID = AnimationSetKeys.Attack.ID,
+                    LandingAnimationTagID = -1,
+                    Gravity = 0.6f,
+                    PowerSNO = PowerSNO
+                });
+                skeleton.Position = Target.Position;
+                skeleton.SetVisible(true);
+                skeleton.Hidden = false;
+                skeleton.PlayEffectGroup(474172);
+
+                // Kill Command
+                if (Rune_D > 0)
+                {
+                    WeaponDamage(GetEnemiesInRadius(Target.Position, ScriptFormula(23)), ScriptFormula(22), DamageType.Poison);
+                    hero.LoseSkeleton(skeleton);
+                    continue;
+                }
+
+                ((Minion)skeleton).PriorityTarget = Target;
+                skeleton.Attributes.FixedMap.Remove(FixedAttribute.AttackSpeed);
+                // Frenzy
+                if (Rune_E > 0)
+                {
+                    var speed = skeleton.Attributes[GameAttributes.Attacks_Per_Second];
+                    var faster = speed * (1f + ScriptFormula(24));
+                    skeleton.Attributes.FixedMap.Add(FixedAttribute.AttackSpeed,
+                        attr => attr[GameAttributes.Attacks_Per_Second] = faster,
+                        () => skeleton.Attributes[GameAttributes.Attacks_Per_Second] = speed);
+                }
+                skeleton.Attributes.BroadcastChangedIfRevealed();
+            }
+        }
+
+        // The skeletons hurt whom they were sent at more, until it is dead or they are sent elsewhere.
+        [ImplementsPowerBuff(1)]
+        public class Commanded : PowerBuff
+        {
+            public override bool Update() => base.Update() ||
+                ((Player)User).NecromancerSkeletons.OfType<Minion>().All(skeleton => skeleton.PriorityTarget != Target);
+
+            public override void OnPayload(Payload payload)
+            {
+                if (payload is not HitPayload hit || hit.Target != Target || hit.Context.User is not NecromancerSkeleton_A skeleton || skeleton.Master != User) return;
+                hit.TotalDamage *= 1f + ScriptFormula(10);
+                // Dark Mending
+                if (Rune_B > 0) ((Player)User).AddPercentageHP(ScriptFormula(19) * 100f);
+            }
         }
     }
     #endregion
@@ -1681,9 +1704,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             var Golem = ((Player) User).ActiveGolem;
             if (Golem == null) yield break;
             StartDefaultCooldown();
-            int countofFlesh = 5;
-            if (Rune_D > 0)
-                countofFlesh = 8;
+            int countofFlesh = (int)ScriptFormula(Rune_D > 0 ? 32 : 25);
 
             float targetDistance = PowerMath.Distance2D(TargetPosition, Golem.Position);
             if (Rune_E > 0)
@@ -1694,11 +1715,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 proxy.PlayEffectGroup(474839);
 
                 AttackPayload attack = new AttackPayload(this);
-                attack.Targets = GetEnemiesInRadius(User.Position, 25f);
+                attack.Targets = GetEnemiesInRadius(TargetPosition, ScriptFormula(36));
 
                 attack.OnHit = hitPayload =>
                 {
-                    AddBuff(hitPayload.Target, new DebuffFrozen(WaitSeconds(3f)));
+                    AddBuff(hitPayload.Target, new DebuffFrozen(WaitSeconds(ScriptFormula(33))));
+                    AddBuff(hitPayload.Target, new Brittle());
                 };
                 attack.Apply();
                 yield return WaitSeconds(1f);
@@ -1724,12 +1746,12 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                 proxy1.PlayEffectGroup(466557);
                 Golem.WalkSpeed /= 2;
                 AttackPayload attack = new AttackPayload(this);
-                attack.Targets = GetEnemiesInRadius(TargetPosition, 15f);
+                attack.Targets = GetEnemiesInRadius(TargetPosition, ScriptFormula(22));
 
                 attack.OnHit = hitPayload =>
                 {
-                    AddBuff(hitPayload.Target, new DebuffStunned(WaitSeconds(2f)));
-                    WeaponDamage(hitPayload.Target, 20.0f, DamageType.Physical);
+                    AddBuff(hitPayload.Target, new DebuffStunned(WaitSeconds(ScriptFormula(21))));
+                    WeaponDamage(hitPayload.Target, ScriptFormula(37), DamageType.Physical);
                 };
                 attack.Apply();
                 yield return WaitSeconds(2f);
@@ -1746,7 +1768,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             else if (Rune_B > 0)
             {
-                ((Player) User).AddPercentageHP(25f);
+                ((Player) User).AddPercentageHP(ScriptFormula(4) * 100f);
 
                 if (User.World.CheckLocationForFlag(TargetPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
                 {
@@ -1756,19 +1778,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     Golem.Teleport(TargetPosition);
                     var proxy = SpawnProxy(TargetPosition, WaitSeconds(1f));
                     proxy.PlayEffectGroup(463891);
-                    proxy.UpdateDelay = 0.2f;
-                    proxy.OnUpdate = () =>
-                    {
-                        AttackPayload attack = new AttackPayload(this);
-                        attack.Targets = GetEnemiesInRadius(User.Position, 13f);
-
-                        attack.AddWeaponDamage(0.9f, DamageType.Physical);
-                        attack.OnHit = hitPayload =>
-                        {
-                        };
-                        attack.Apply();
-                    };
-                    yield return WaitSeconds(2.6f);
+                    // The veins dig in, and are torn out again.
+                    WeaponDamage(GetEnemiesInRadius(TargetPosition, ScriptFormula(12)), ScriptFormula(1), DamageType.Physical);
+                    yield return WaitSeconds(ScriptFormula(5));
+                    WeaponDamage(GetEnemiesInRadius(TargetPosition, ScriptFormula(12)), ScriptFormula(8), DamageType.Physical);
+                    yield return WaitSeconds(1.1f);
 
                     (Golem as Minion).Brain.Activate();
                 }
@@ -1776,14 +1790,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             else if (Rune_C > 0)
             {
-                var Actors = User.GetActorsInRange(TargetPosition, 11).Where(x => x.SNO == ActorSno._p6_necro_corpse_flesh).Take(5).ToList();
-
-                AddBuff(Golem, new SBuff());
-
-                foreach (var actor in Actors)
+                foreach (var corpse in User.GetActorsInRange(TargetPosition, ScriptFormula(31))
+                             .Where(x => x.SNO == ActorSno._p6_necro_corpse_flesh).Take((int)ScriptFormula(27)).ToList())
                 {
-                    AddBuff(Golem, new SBuff());
-                    actor.Destroy();
+                    AddBuff(Golem, new Gorged());
+                    corpse.Destroy();
                 }
             }
             else
@@ -1810,6 +1821,32 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             yield break;
         }
+        // Decay Golem: each corpse it eats makes it hit harder.
+        [ImplementsPowerBuff(2, true)]
+        public class Gorged : NecromancerStacks
+        {
+            public override void Init()
+            {
+                Timeout = WaitSeconds(ScriptFormula(30));
+                MaxStackCount = (int)ScriptFormula(27);
+            }
+
+            protected override void Change(int stacks) => ((Minion)Target).DamageCoefficient += stacks * ScriptFormula(28) * ScriptFormula(11);
+        }
+
+        // Ice Golem: the frozen are easier to crit.
+        [ImplementsPowerBuff(5)]
+        public class Brittle : NecromancerStacks
+        {
+            public override void Init()
+            {
+                Timeout = WaitSeconds(ScriptFormula(35));
+                MaxStackCount = 1;
+            }
+
+            protected override void Change(int stacks) => Target.Attributes[GameAttributes.Bonus_Chance_To_Be_Crit_Hit] += stacks * ScriptFormula(34);
+        }
+
         class PlayerHasGolemBuff : PowerBuff
         {
             public List<Actor> golem;
@@ -2100,91 +2137,57 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public override IEnumerable<TickTimer> Main()
         {
             StartCooldown(EvalTag(PowerKeys.CooldownTime));
-            var skillData = MPQStorage.Data.Assets[SNOGroup.Power][460358].Data;
 
-            var effectSno = ActorSno._necro_aotd_a_emitter;
-            float range = 15f;
-            float damage = 120.0f;
-            var damageType = DamageType.Physical;
-            float time = 1.0f;
+            // The data gives the damage of the whole army; its blows share it.
+            IEnumerable<TickTimer> Pummel(Func<Vector3D> where, float radius, float total, int hits, float seconds, DamageType type)
+            {
+                for (var i = 0; i < hits; i++)
+                {
+                    WeaponDamage(GetEnemiesInRadius(where(), radius), total / hits, type);
+                    yield return WaitSeconds(seconds / hits);
+                }
+            }
+
+            IEnumerable<TickTimer> blows;
             if (Rune_B > 0)
             {
-                damageType = DamageType.Cold;
-                damage = 5.2f;
-                var Angle = ActorSystem.Movement.MovementHelpers.GetFacingAngle(User, TargetPosition);
-                var E = SpawnEffect(ActorSno._necro_aotd_b_north_emitter, TargetPosition, Angle);
-
-                E.UpdateDelay = 0.2f;
-                E.OnUpdate = () =>
+                SpawnEffect(ActorSno._necro_aotd_b_north_emitter, TargetPosition, ActorSystem.Movement.MovementHelpers.GetFacingAngle(User, TargetPosition), WaitSeconds(ScriptFormula(8)));
+                blows = Pummel(() => TargetPosition, ScriptFormula(4), ScriptFormula(5), (int)ScriptFormula(9), ScriptFormula(8), DamageType.Cold);
+            }
+            else if (Rune_C > 0)
+            {
+                SpawnEffect(ActorSno._necro_aotd_c_emitter, TargetPosition, 0, WaitSeconds(ScriptFormula(14)));
+                yield return WaitSeconds(ScriptFormula(27));
+                int[] effects = { 47400, 474402, 474435, 474437, 474453, 474455, 474464, 474466 };
+                for (var i = 0; i < (int)ScriptFormula(13); i++)
                 {
-                    AttackPayload attack = new AttackPayload(this);
-                    attack.Targets = GetEnemiesInRadius(E.Position, range);
-
-                    attack.AddWeaponDamage(damage, damageType);
-                    attack.OnHit = hitPayload =>
+                    if (GetEnemiesInRadius(User.Position, ScriptFormula(16)).Actors.TryPickRandom(out var victim))
                     {
-
-                    };
-                    attack.Apply();
-                };
+                        victim.PlayEffectGroup(effects[RandomHelper.Next(0, effects.Length)]);
+                        WeaponDamage(victim, ScriptFormula(15) / ScriptFormula(13), DamageType.Physical);
+                    }
+                    yield return WaitSeconds(ScriptFormula(14) / ScriptFormula(13));
+                }
+                yield break;
+            }
+            else if (Rune_E > 0)
+            {
+                ((Player) User).AddPercentageHP(-ScriptFormula(28) * 100f);
+                SpawnEffect(ActorSno._necro_aotd_f_emitter, User.Position, 0, WaitSeconds(ScriptFormula(25) + ScriptFormula(22)));
+                yield return WaitSeconds(ScriptFormula(25));
+                blows = Pummel(() => User.Position, ScriptFormula(26), ScriptFormula(24), (int)ScriptFormula(23), ScriptFormula(22), DamageType.Physical);
             }
             else
             {
-
-                if (Rune_C > 0)
-                {
-                    effectSno = ActorSno._necro_aotd_c_emitter;
-                    range = 20f;
-                    damage = 500.0f;
-                }
-                else if (Rune_E > 0)
-                {
-                    ((Player) User).AddPercentageHP(-20f);
-                    effectSno = ActorSno._necro_aotd_f_emitter;
-                    time = 5.0f;
-                    damage = 6.2f;
-                }
-                var Point = SpawnEffect(effectSno, TargetPosition, 0, WaitSeconds(time));
+                SpawnEffect(ActorSno._necro_aotd_a_emitter, TargetPosition, 0, WaitSeconds(Rune_A > 0 ? ScriptFormula(11) : 1f));
                 yield return WaitSeconds(0.7f);
-
-                if (Rune_A > 0) { damage = 140.0f; damageType = DamageType.Poison; }
-                foreach (var Tar in Point.GetMonstersInRange(range))
-                {
-                    if (Rune_C > 0)
-                    {
-                        int[] Effects = new[] { 47400, 474402, 474435, 474437, 474453, 474455, 474464, 474466 };
-                        Tar.PlayEffectGroup(Effects[RandomHelper.Next(0, 7)]);
-                        yield return WaitSeconds(0.5f);
-                        WeaponDamage(Tar, damage, damageType);
-
-                    }
-                    else if (Rune_E > 0)
-                    {
-                        Point.UpdateDelay = 0.2f;
-                        Point.OnUpdate = () =>
-                        {
-                            AttackPayload attack = new AttackPayload(this)
-                            {
-                                Targets = GetEnemiesInRadius(Point.Position, range)
-                            };
-
-                            attack.AddWeaponDamage(damage, damageType);
-                            attack.OnHit = hitPayload =>
-                            {
-                            };
-                            attack.Apply();
-                        };
-                    }
-                    else
-                    {
-                        if (Rune_D > 0)
-                            Knockback(Tar, 5f);
-                        WeaponDamage(Tar, damage, damageType);
-                    }
-                }
+                if (Rune_D > 0)
+                    foreach (var enemy in GetEnemiesInRadius(TargetPosition, ScriptFormula(4)).Actors) Knockback(enemy, 5f);
+                blows = Rune_A > 0
+                    ? Pummel(() => TargetPosition, ScriptFormula(12), ScriptFormula(30), (int)ScriptFormula(29), ScriptFormula(11), DamageType.Poison)
+                    : Pummel(() => TargetPosition, ScriptFormula(4), ScriptFormula(1), (int)ScriptFormula(2), ScriptFormula(2) * ScriptFormula(3), DamageType.Physical);
             }
-
-            yield break;
+            foreach (var timer in blows) yield return timer;
         }
     }
     #endregion
@@ -2387,8 +2390,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
                 if (Ticker.TimedOut)
                 {
-                    foreach (var enemy in User.GetMonstersInRange(120f))
-                        WeaponDamage(enemy, 1.0f, DamageType.Poison);
+                    foreach (var enemy in GetEnemiesInRadius(User.Position, ScriptFormula(9), (int)ScriptFormula(10)).Actors)
+                        WeaponDamage(enemy, ScriptFormula(11), DamageType.Poison);
                     Ticker = new SecondsTickTimer(User.World.Game, 1.0f);
                 }
 
@@ -2621,7 +2624,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public class DecrippySpeedBuff : PowerBuff
         {
             const float _damageRate = 1f;
-            float PercentageSlow = 0.03f;
+            float Gain => ScriptFormula(7) * Count;
             int Count = 0;
 
             public DecrippySpeedBuff(int C)
@@ -2641,8 +2644,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             {
                 if (!base.Apply())
                     return false;
-                Target.WalkSpeed /= (1f + PercentageSlow);
-                Target.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= PercentageSlow;
+                Target.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= Gain;
                 Target.Attributes.BroadcastChangedIfRevealed();
                 return true;
             }
@@ -2665,8 +2667,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
             public override void Remove()
             {
-                Target.WalkSpeed /= (1f + PercentageSlow);
-                Target.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] += PercentageSlow;
+                Target.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] += Gain;
                 Target.Attributes.BroadcastChangedIfRevealed();
                 base.Remove();
             }
@@ -2997,9 +2998,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public override IEnumerable<TickTimer> Main()
         {
             if (Rune_A > 0)
-                User.AddPercentHP(-10);
-            else
-                UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
+                ((Player) User).AddPercentageHP(-ScriptFormula(4) * 100f);
+            UsePrimaryResource(EvalTag(PowerKeys.ResourceCost));
 
             var proxy = SpawnProxy(TargetPosition, WaitSeconds(0.2f));
             proxy.PlayEffect(Effect.PlayEffectGroup, RuneSelect(471244, 461651, 470786, 470824, 470838, 470892));
@@ -3168,8 +3168,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                         Target.Attributes[GameAttributes.Hitpoints_Cur] = 0;
                         Target.Attributes.BroadcastChangedIfRevealed();
                         Target.PlayEffectGroup(471144);
-                        foreach (var monster in Target.GetMonstersInRange(10f))
-                            WeaponDamage(monster, 1.0f, DamageType.Physical);
+                        foreach (var monster in Target.GetMonstersInRange(ScriptFormula(12)))
+                            WeaponDamage(monster, ScriptFormula(6), DamageType.Physical);
                         Remove();
                     }
                 }
@@ -3484,26 +3484,19 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
         public override IEnumerable<TickTimer> Main()
         {
             if (Rune_B > 0)
-                StartCooldown(45f);
+                StartCooldown(ScriptFormula(7));
             else
                 StartCooldown(EvalTag(PowerKeys.CooldownTime));
             if (Rune_D > 0)
-                ((Player) User).AddPercentageHP(-20f);
+                ((Player) User).AddPercentageHP(-ScriptFormula(12) * 100f);
 
             int Count = 0;
 
-            foreach (var Target in User.GetMonstersInRange(20f))
+            foreach (var Target in GetEnemiesInRadius(User.Position, ScriptFormula(1), (int)ScriptFormula(4)).Actors)
             {
-                if (Count >= 10) break;
-
                 if (Rune_C > 0)
-                    AddBuff(Target, new DebuffStunned(WaitSeconds(2f)));
-                else if (Rune_E > 0)
-                    WeaponDamage(Target, 1.25f, DamageType.Cold);
-                else if (Rune_A > 0)
-                    WeaponDamage(Target, 1.45f, DamageType.Physical);
-                else
-                    WeaponDamage(Target, 1.25f, DamageType.Physical);
+                    AddBuff(Target, new DebuffStunned(WaitSeconds(ScriptFormula(10))));
+                WeaponDamage(Target, ScriptFormula(Rune_A > 0 ? 5 : 3), Rune_C > 0 ? DamageType.Poison : Rune_E > 0 ? DamageType.Cold : DamageType.Physical);
                 Count++;
             }
             if (Rune_B > 0)
@@ -3517,162 +3510,90 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     else if (Rune_E > 0)
                         AddBuff(User, new Rune_E_Buff());
                 }
-            AddBuff(User, new Rune_E_Buff());
             yield break;
         }
 
-        [ImplementsPowerBuff(0,true)]
-        public class BoneArmorNBuff : PowerBuff
+        [ImplementsPowerBuff(0, true)]
+        public class BoneArmorNBuff : NecromancerStacks
         {
-            const float _damageRate = 1f;
-
             public override void Init()
             {
-                Timeout = WaitSeconds(10f);
+                Timeout = WaitSeconds(ScriptFormula(0));
+                MaxStackCount = (int)ScriptFormula(4);
             }
 
-            public override bool Apply()
+            protected override void Change(int stacks)
             {
-                if (!base.Apply())
-                    return false;
-
-                User.Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee] += 0.03f;
-                User.Attributes[GameAttributes.Damage_Percent_Reduction_From_Ranged] += 0.03f;
-                User.Attributes.BroadcastChangedIfRevealed();
-
-                return true;
-            }
-
-            public override bool Stack(Buff buff)
-            {
-                bool stacked = StackCount < MaxStackCount;
-
-                if (stacked)
-                {
-                    base.Stack(buff);
-                    User.Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee] += 0.03f;
-                    User.Attributes[GameAttributes.Damage_Percent_Reduction_From_Ranged] += 0.03f;
-                    User.Attributes.BroadcastChangedIfRevealed();
-                }
-                return true;
-            }
-            public override void Remove()
-            {
-                User.Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee] -= StackCount * 0.03f;
-                User.Attributes[GameAttributes.Damage_Percent_Reduction_From_Ranged] -= StackCount * 0.03f;
-                User.Attributes.BroadcastChangedIfRevealed();
-                base.Remove();
+                User.Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee] += stacks * ScriptFormula(2);
+                User.Attributes[GameAttributes.Damage_Percent_Reduction_From_Ranged] += stacks * ScriptFormula(2);
             }
         }
+        // Limited Immunity: no harm and no control for its few seconds.
         [ImplementsPowerBuff(0)]
         public class Rune_B_Buff : PowerBuff
         {
-            const float _damageRate = 1f;
-
-            public override void Init()
+            private static readonly GameAttributeB[] Immunities =
             {
-                Timeout = WaitSeconds(5f);
-            }
+                GameAttributes.Gethit_Immune, GameAttributes.Immunity, GameAttributes.Stun_Immune, GameAttributes.Freeze_Immune,
+                GameAttributes.Fear_Immune, GameAttributes.Root_Immune
+            };
+
+            private GameAttributeB[] _given;
+
+            public override void Init() => Timeout = WaitSeconds(ScriptFormula(6));
 
             public override bool Apply()
             {
-                if (!base.Apply())
-                    return false;
-
-                User.Attributes[GameAttributes.God] = true;
-                User.Attributes.BroadcastChangedIfRevealed();
-
+                if (!base.Apply()) return false;
+                // The Altar of Rites gives some of them for good.
+                _given = Immunities.Where(immunity => !User.Attributes[immunity]).ToArray();
+                Set(true);
                 return true;
             }
 
             public override void Remove()
             {
-                User.Attributes[GameAttributes.God] = false;
-                User.Attributes.BroadcastChangedIfRevealed();
+                Set(false);
                 base.Remove();
+            }
+
+            private void Set(bool immune)
+            {
+                foreach (var immunity in _given) User.Attributes[immunity] = immune;
+                User.Attributes.BroadcastChangedIfRevealed();
             }
         }
         [ImplementsPowerBuff(7, true)]
-        public class Rune_D_Buff : PowerBuff
+        public class Rune_D_Buff : NecromancerStacks
         {
-            const float _damageRate = 1f;
+            private float _regen;
 
             public override void Init()
             {
-                Timeout = WaitSeconds(10f);
+                _regen = User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Total];
+                Timeout = WaitSeconds(ScriptFormula(0));
+                MaxStackCount = (int)ScriptFormula(4);
             }
 
-            public override bool Apply()
+            protected override void Change(int stacks)
             {
-                if (!base.Apply())
-                    return false;
-
-                User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += 0.1f;
-                User.Attributes.BroadcastChangedIfRevealed();
-
-                return true;
-            }
-
-            public override bool Stack(Buff buff)
-            {
-                bool stacked = StackCount < MaxStackCount;
-
-                if (stacked)
-                {
-                    base.Stack(buff);
-                    User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += 0.1f;
-                    User.Attributes.BroadcastChangedIfRevealed();
-                }
-                return true;
-            }
-            public override void Remove()
-            {
-                User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] -= StackCount * 0.1f;
-                User.Attributes.BroadcastChangedIfRevealed();
-                base.Remove();
+                User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += stacks * ScriptFormula(13) * _regen;
             }
         }
-        [ImplementsPowerBuff(0, true)]
-        public class Rune_E_Buff : PowerBuff
+        [ImplementsPowerBuff(1, true)]
+        public class Rune_E_Buff : NecromancerStacks
         {
-            const float _damageRate = 1f;
-
             public override void Init()
             {
-                Timeout = WaitSeconds(10f);
+                Timeout = WaitSeconds(ScriptFormula(0));
+                MaxStackCount = (int)ScriptFormula(4);
             }
 
-            public override bool Apply()
+            protected override void Change(int stacks)
             {
-                if (!base.Apply())
-                    return false;
-
-                User.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= 0.01f;
-                User.Attributes.BroadcastChangedIfRevealed();
-
-                return true;
-            }
-
-            public override bool Stack(Buff buff)
-            {
-                bool stacked = StackCount < MaxStackCount;
-
-                if (stacked)
-                {
-                    base.Stack(buff);
-                    User.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= 0.01f;
-                    User.Attributes.BroadcastChangedIfRevealed();
-                }
-                return true;
-            }
-            public override void Remove()
-            {
-                User.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] += StackCount * 0.01f;
-                User.Attributes.BroadcastChangedIfRevealed();
-                base.Remove();
+                User.Attributes[GameAttributes.Movement_Scalar_Reduction_Percent] -= stacks * ScriptFormula(14);
             }
         }
-
         [ImplementsPowerBuff(5)]
         public class BoneArmor5Buff : PowerBuff
         {
@@ -3789,35 +3710,35 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             int countdamagebonus = 0;
             bool Founded = false;
 
+            Actor prey = null;
             projectile.OnCollision = (hit) =>
             {
-
-                countdamagebonus++;
-
-                if (Rune_E > 0)
-                    WeaponDamage(hit, 40f * (countdamagebonus * (1.0f + (0.15f * countdamagebonus))), DamageType.Cold);
-                else if (Rune_B > 0)
+                // Astral Projection flies through the others, and gains by each.
+                if (Rune_E > 0 && prey is { Dead: false } && hit != prey)
                 {
-                    WeaponDamage(hit, 40f, DamageType.Poison);
-                    projectile.PlayEffectGroup(473093);
-                    foreach (var mnstr in projectile.GetMonstersInRange(12f))
-                        AddBuff(mnstr, new DebuffFeared(WaitSeconds(2f)));
+                    countdamagebonus++;
+                    return;
+                }
+                if (Rune_A > 0)
+                {
                     projectile.Destroy();
+                    return;
+                }
+                if (Rune_E > 0 || Rune_D > 0) NowDamage = DamageType.Cold;
+                else if (Rune_B > 0) NowDamage = DamageType.Poison;
+                WeaponDamage(hit, ScriptFormula(2) * (Rune_E > 0 ? 1f + ScriptFormula(16) * countdamagebonus : 1f), NowDamage);
+                if (Rune_B > 0)
+                {
+                    projectile.PlayEffectGroup(473093);
+                    foreach (var enemy in GetEnemiesInRadius(projectile.Position, ScriptFormula(12)).Actors)
+                        AddBuff(enemy, new DebuffFeared(WaitSeconds(ScriptFormula(11))));
                 }
                 else if (Rune_D > 0)
                 {
                     projectile.PlayEffectGroup(473768);
-                    foreach (var mnstr in projectile.GetMonstersInRange(10f))
-                        WeaponDamage(hit, 12.5f, DamageType.Cold);
-                    projectile.Destroy();
+                    WeaponDamage(GetEnemiesInRadius(projectile.Position, ScriptFormula(14)), ScriptFormula(15), DamageType.Cold);
                 }
-                else if (Rune_A > 0)
-                {
-                    projectile.Destroy();
-                }
-                else
-                    WeaponDamage(hit, 40f, NowDamage);
-
+                projectile.Destroy();
             };
 
             projectile.Launch(TargetPosition, 1f);
@@ -3828,8 +3749,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
                     if (projectile.GetMonstersInRange(15f).Count > 0)
                     {
                         Founded = true;
-                        var Target = projectile.GetMonstersInRange(25f).OrderBy(x => Guid.NewGuid()).Take(1).Single();
-                        projectile.Launch(Target.Position, 1f);
+                        prey = projectile.GetMonstersInRange(25f).OrderBy(x => Guid.NewGuid()).First();
+                        projectile.Launch(prey.Position, 1f);
                     }
             };
             yield break;
@@ -3890,6 +3811,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             }
             else
             {
+                if (Rune_C > 0)
+                    User.Attributes[GameAttributes.Skill_Charges, PowerSNO] = Math.Max(User.Attributes[GameAttributes.Skill_Charges, PowerSNO] - 1, 0);
+                else
+                    StartCooldown(ScriptFormula(8));
+                var hero = (Player) User;
+                // The formula's own figure holds only with the Trag'Oul set on.
+                hero.AddPercentageHP(-(Rune_B > 0 ? ScriptFormula(10) : Rune_C > 0 ? 0.1f : 0.05f) * 100f);
+                if (Rune_A > 0)
+                    hero.AddPercentageHP(ScriptFormula(4) * 100f * GetEnemiesInBeamDirection(User.Position, TargetPosition,
+                        PowerMath.Distance2D(User.Position, TargetPosition), ScriptFormula(5)).Actors.Count);
+                else if (Rune_D > 0)
+                    AddBuff(User, new Potency());
+                else if (Rune_E > 0)
+                    User.World.SpawnMonster(ActorSno._p6_necro_corpse_flesh, User.Position);
+
                 var StartTP = SpawnProxy(User.Position, new TickTimer(User.World.Game, 500));
                 var PointTP = SpawnProxy(TargetPosition, new TickTimer(User.World.Game, 500));
 
@@ -3970,33 +3906,41 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
             User.PlayEffect(Effect.PlayEffectGroup, 472922);
             yield break;
         }
-        [ImplementsPowerBuff(5)]
-        class TeleRevertBuff : PowerBuff
+        [ImplementsPowerBuff(1)]
+        class Potency : NecromancerStacks
         {
-            public Vector3D OrigSpot;
-            public Actor OrigTele;
-
-            public TeleRevertBuff(Vector3D OrigSpot, Actor OrigTele)
-            {
-                this.OrigSpot = OrigSpot;
-                this.OrigTele = OrigTele;
-            }
-
             public override void Init()
             {
-                Timeout = WaitSeconds(ScriptFormula(1));
+                Timeout = WaitSeconds(ScriptFormula(11));
+                MaxStackCount = 1;
             }
-            public override bool Apply()
+
+            protected override void Change(int stacks) => User.Attributes[GameAttributes.Armor_Bonus_Percent] += stacks * ScriptFormula(13);
+        }
+
+        // Metabolism's two charges.
+        [ImplementsPowerBuff(2)]
+        public class RushCharges : PowerBuff
+        {
+            private TickTimer _next;
+
+            public override bool Update()
             {
-                if (!base.Apply())
-                    return false;
-                return true;
-            }
-            public override void Remove()
-            {
-                Timeout.Stop();
-                base.Remove();
-                StartCooldown(WaitSeconds(ScriptFormula(20)));
+                if (base.Update()) return true;
+                var charges = User.Attributes[GameAttributes.Skill_Charges, PowerSNO];
+                if (Rune_C < 1 || charges >= (int)ScriptFormula(6)) return false;
+                if (_next == null)
+                {
+                    _next = WaitSeconds(ScriptFormula(8));
+                    StartCooldownCharges(ScriptFormula(8));
+                }
+                else if (_next.TimedOut)
+                {
+                    _next = null;
+                    User.Attributes[GameAttributes.Skill_Charges, PowerSNO] = charges + 1;
+                    User.Attributes.BroadcastChangedIfRevealed();
+                }
+                return false;
             }
         }
     }

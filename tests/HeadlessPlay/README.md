@@ -95,6 +95,7 @@ recordings.
 | --- | --- | --- |
 | `combat` | 1 | A monster hurts the hero and the hero hurts it |
 | `monsterdamage` | 2 | Monster blows, elite powers and life per vitality follow the game data; Dexterity gives no dodge, and heroes still hit each other for a tenth |
+| `necromancerskills` | 1 | Every Necromancer attack, with each rune, hurts and costs what the client's tooltip says; Essence starts full and survives a change of world |
 | `monsterfreeze` | 1 | Non-boss monsters end `PowerAction` when out of reach, ranged monsters fire at 30–40 u, stopped walks do not start `FastAttack`, stationary monsters wait cleanly, and Nigel's gang reaches the Old Mill yard (`72738/92`) |
 | `walkpull` | 1 | A bot pulled by Vortex on its way still arrives |
 | `eliteaffixes` | 1 | Elite affix rules, and the effect of each affix. An encounter of 100-199 ms is replayed once for timing |
