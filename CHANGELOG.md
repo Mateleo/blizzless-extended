@@ -53,6 +53,8 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **A massacre pays what it says.** Killing 15 monsters or more in one go multiplies what they earned you, from 1.5X at 15 to 4X at 400. It used to add a few points, and to count from 11. As on live, there are no massacres in rifts.
 - **Haedrig runs ahead to the cellar of the damned**, opens it and climbs down, instead of staying where he was.
 - The *Jar of Souls* has to be survived for 60 seconds, not 55.
+- **You walk straight into a boss's room when you play alone.** The *Accept* window with its countdown is there for parties, which still vote.
+- **Wortham's Dark Berserkers come once, as three champions.** They rise side by side a few seconds after Urzel Mordreg dies. Ordinary ones used to roam the streets before that, and could wait for you on the dock.
 - **The Town Portal comes with the Skeleton King's crown**, as on live: a new hero's button is locked until then. A hero who has it keeps it, and so does everyone who is past the crown, in a later act or in Adventure Mode.
 - A channeled skill such as Ray of Frost stops cleanly when you are teleported or thrown to another place, instead of firing on and shaking across the screen ([#439](https://github.com/Mateleo/blizzless-extended/issues/439)).
 - **People you pass speak one after the other.** Several used to start at once, and all but the first were silent or cut off. Whoever has to wait now speaks once it is quiet ([#435](https://github.com/Mateleo/blizzless-extended/issues/435)).
@@ -83,6 +85,8 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **Elite powers use the damage of the game's data**, such as Molten explosions, Desecrator pools, Arcane beams and Mortar shells. Armor used to stop the Molten explosion altogether. Overlapping pools of one power now burn you one at a time, and an Illusionist's copies deal a quarter of the damage.
 - **Common monsters' own attacks follow the data too**: the Skeleton King, quill fiends, winged demons, succubi, skeleton mages, goatman shamans and Fallen Lunatics. The Skeleton King's cleave hit twice with each swing, and his whirlwind six times too hard.
 - **Goatman spearmen throw spears** instead of a fallen shaman's fireballs, and the goatman shaman's ice ball flies. It used to hang in front of him.
+- **Followers grow with you.** The Templar, the Scoundrel and the Enchantress stayed at the level you hired them at, with made-up attributes and almost no life of their own, and without a weapon their damage read 0. They now level up with you and have the live game's attributes, life, damage and toughness, armor protects them, and their main attribute adds to their hits.
+- **Followers bring their own weapon**: the Templar a spear and shield, the Scoundrel a crossbow, the Enchantress a magic staff. Followers you hired before get theirs too, if their hands are empty.
 - **Vitality is worth what it should.** Every point gave 10 life once you rejoined a game, at any level. It now gives 10 up to level 35, 35 at level 60 and 100 at level 70, for you and for hired followers.
 - **Monsters no longer gain hidden health and damage from your level and Paragon**, up to 30% more of both at high Paragon.
 - **Higher difficulties give the experience and gold they promise.** The two bonuses were swapped: Torment XVI gives 17,000% more experience and 7,000% more gold.

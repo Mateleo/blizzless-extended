@@ -2556,7 +2556,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		}
 
-		public void SaveItemToDB(DBGameAccount dbGameAccount, DBToon dbToon, EquipmentSlotId slotId, Item item)
+		public void SaveItemToDB(DBGameAccount dbGameAccount, DBToon dbToon, EquipmentSlotId slotId, Item item, int hirelingId = 0)
 		{
 			if (item == null)
 				return;
@@ -2567,6 +2567,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			item.DBInventory.LocationX = item.InventoryLocation.X;
 			item.DBInventory.LocationY = item.InventoryLocation.Y;
 			item.DBInventory.EquipmentSlot = (int)slotId;
+			item.DBInventory.HirelingId = hirelingId;
 			item.DBInventory.isHardcore = item.Owner.World.Game.IsHardcore;
 			item.DBInventory.FirstGem = -1;
 			item.DBInventory.SecondGem = -1;

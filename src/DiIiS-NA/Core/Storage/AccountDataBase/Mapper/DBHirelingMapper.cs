@@ -15,6 +15,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.Skill2SNOId).Not.Nullable().Default("-1");
 			Map(e => e.Skill3SNOId).Not.Nullable().Default("-1");
 			Map(e => e.Skill4SNOId).Not.Nullable().Default("-1");
+			Map(e => e.StarterGear).Not.Nullable().Default("false");
 		}
 	}
 }

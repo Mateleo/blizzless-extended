@@ -27,7 +27,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public override ActorType ActorType { get { return ActorType.Gizmo; } }
 
-		private const int CainIntro = 168925;
 
 		private int Encounter;
 		private int DestArea;
@@ -104,7 +103,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			switch (SNO)
 			{
 				case ActorSno._boss_portal_cainintro:
-					Encounter = CainIntro;
+					Encounter = 168925;
 					break;
 				case ActorSno._boss_portal_skeletonking:
 					Encounter = 159592;
@@ -221,9 +220,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			Logger.Trace("(OnTargeted) BossPortal has been activated, Id: {0}", SNO);
 			if (Encounter == 0) return;
 
-			// Leoric's Passage is a scene of the story, not a boss: a hero on their own walks straight in. A party still votes,
-			// because the scene takes everyone along.
-			if (Encounter == CainIntro && World.Game.Players.Count == 1)
+			// A hero on their own walks straight in: the client's question is there for a party, which the encounter takes along.
+			if (World.Game.Players.Count == 1)
 				World.Game.TeleportToBossEncounter(Encounter);
 			else
 				World.Game.OfferBossEncounter(Encounter, player);

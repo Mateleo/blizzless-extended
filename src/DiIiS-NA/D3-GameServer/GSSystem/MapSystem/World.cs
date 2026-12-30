@@ -504,7 +504,11 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
         {
             if (monsterSno == ActorSno.__NONE)  return null;
             Logger.MethodTrace($"Spawning monster {monsterSno} at {position}");
-            var monster = ActorFactory.Create(this, monsterSno, new TagMap());
+            return SpawnMonster(ActorFactory.Create(this, monsterSno, new TagMap()), position);
+        }
+
+        public Actor SpawnMonster(Actor monster, Vector3D position)
+        {
             if (monster == null) return null;
 
             monster.EnterWorld(position);

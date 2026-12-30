@@ -8,6 +8,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
@@ -65,6 +66,81 @@ internal static class FollowerChecks
         ok = FollowerShootsAtOnce(s) && ok;
         ok = ShotsLeaveAtWeaponHeight(s) && ok;
         return NoShotsThroughWalls(s) && ok;
+    }
+
+    static Hireling Hire(Session s, Func<World, Hireling> create)
+    {
+        var player = s.Bot0.Player;
+        Hireling hired;
+        lock (s.Game.UpdateLock)
+        {
+            hired = create(player.World);
+            hired.SetUpAttributes(player);
+            hired.Attributes[GameAttributes.Pet_Owner] = player.PlayerIndex + 1;
+            hired.EnterWorld(player.Position);
+            hired.Brain = new HirelingBrain(hired, player);
+            player.ActiveHireling = hired;
+        }
+        s.WaitUntil(() => player.RevealedObjects.ContainsKey(hired.GlobalID), TimeSpan.FromSeconds(5));
+        return hired;
+    }
+
+    // The follower panels of a full retail playthrough: attributes, damage and toughness at each level it was opened, with what
+    // the follower came with. Toughness holds the item's armor, which rolls within a point or two.
+    public static bool Sheet(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"fsh{Guid.NewGuid():N}"), act: 0, quest: 72061, step: 0, level: 13);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var player = s.Bot0.Player;
+        player.HirelingTemplarUnlocked = player.HirelingScoundrelUnlocked = player.HirelingEnchantressUnlocked = true;
+        var ok = true;
+
+        void Panel(Hireling follower, int level, int strength, int dexterity, int intelligence, int vitality, float damage, float toughness)
+        {
+            var a = follower.Attributes;
+            while (player.Level < level) lock (s.Game.UpdateLock) player.UpdateExp(player.ExperienceNext);
+            var item = follower.GetEquippedItems(player).Sum(i => i.Attributes[GameAttributes.Intelligence_Item]);
+            var stats = (a[GameAttributes.Level], a[GameAttributes.Strength_Total], a[GameAttributes.Dexterity_Total],
+                a[GameAttributes.Intelligence_Total] - item, a[GameAttributes.Vitality_Total]);
+            var dealt = CharacterSheet.Damage(a[GameAttributes.Damage_Weapon_Min_Total_All] + a[GameAttributes.Damage_Weapon_Delta_Total_All] / 2f,
+                a[GameAttributes.Attacks_Per_Second_Total], 0, 0, follower.PrimaryAttribute, 0, 0, a[GameAttributes.Crit_Percent_Bonus_Capped], 0.5f, 0);
+            var tough = CharacterSheet.Toughness(a[GameAttributes.Hitpoints_Max_Total], a[GameAttributes.Armor_Total], level,
+                a[GameAttributes.Resistance_Total, 0], 0, 0, 0, 0, 0);
+            ok &= Scenarios.Expect(stats == (level, strength, dexterity, intelligence, vitality),
+                $"{follower.GetType().Name} at {level}: {strength}/{dexterity}/{intelligence}/{vitality} (level and attributes {stats})");
+            ok &= Scenarios.Expect(Math.Abs(tough / toughness - 1f) < 0.015f, $"  toughness {toughness} ({tough:0})");
+            ok &= Scenarios.Expect(Math.Abs(dealt / damage - 1f) < 0.02f, $"  damage {damage} ({dealt:0.00})");
+        }
+
+        string Gear(Hireling follower) => string.Join("+", follower.GetEquippedItems(player).Select(i => i.ItemDefinition.Name));
+        Hireling Templar() => Hire(s, w => new Templar(w, ActorSno._hireling_templar, new TagMap()));
+
+        var templar = Templar();
+        ok &= Scenarios.Expect(Gear(templar) == "Spear_001+Shield_001", $"the Templar joins with a spear and a shield ({Gear(templar)})");
+        Panel(templar, 13, 46, 21, 23, 35, 10.51f, 656);
+        Panel(templar, 15, 52, 23, 25, 39, 10.94f, 786);
+        Panel(templar, 20, 67, 28, 30, 49, 12.02f, 1197);
+        Panel(templar, 27, 88, 35, 37, 63, 13.54f, 1928);
+
+        // The hero takes the spear. The follower who comes back has the shield only, and no second spear.
+        lock (s.Game.UpdateLock) templar.UnequipItemFromSlot(player, 21);
+        ok &= Scenarios.Expect(player.Inventory.GetBackPackItems().Any(i => i.ItemDefinition.Name == "Spear_001"), "the hero can take the spear");
+        s.WaitUntil(() => false, TimeSpan.FromSeconds(1)); // the database writes run in the background
+        templar = Templar();
+        ok &= Scenarios.Expect(Gear(templar) == "Shield_001", $"a follower gets their gear once ({Gear(templar)})");
+
+        var scoundrel = Hire(s, w => new Scoundrel(w, ActorSno._hireling_scoundrel, new TagMap()));
+        ok &= Scenarios.Expect(Gear(scoundrel) == "Crossbow_001", $"the Scoundrel joins with a crossbow ({Gear(scoundrel)})");
+
+        var enchantress = Hire(s, w => new Enchantress(w, ActorSno._hireling_enchantress, new TagMap()));
+        var staff = enchantress.GetEquippedItems(player).FirstOrDefault();
+        ok &= Scenarios.Expect(staff?.ItemDefinition.Name == "Staff_002" && staff.Attributes[GameAttributes.Item_Quality_Level] == 3
+            && staff.AffixList.Count == 1 && staff.Attributes[GameAttributes.Intelligence_Item] is >= 1 and <= 26,
+            $"the Enchantress joins with a magic staff that gives Intelligence ({Gear(enchantress)}, {staff?.Attributes[GameAttributes.Intelligence_Item]})");
+        staff.Attributes[GameAttributes.Intelligence_Item] = 20; // as in the footage
+        lock (s.Game.UpdateLock) enchantress.UpdateAttributes();
+        Panel(enchantress, 28, 37, 37, 89, 63, 78.48f, 1761);
+        return ok;
     }
 
     // #307: the client draws only the weapon the server names, and Leah drew an invisible bow in the open and in the cellar.

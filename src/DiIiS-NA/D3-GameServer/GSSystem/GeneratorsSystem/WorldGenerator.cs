@@ -2138,15 +2138,22 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			return null;
 		}
 
+		// Nobody waits for a hero who steps off a waypoint or the ferry. Retail's dock in Wortham is empty; the fight starts past
+		// the first house.
+		private static bool HeroesArriveAt(World world, Vector3D spot)
+		{
+			var around = new Core.Types.Misc.Circle(spot.X, spot.Y, 60f);
+			return world.QuadTree.Query<Waypoint>(around).Count > 0 ||
+				world.SNO == WorldSno.trout_townattack && world.QuadTree.Query<InteractiveNPC>(around).Any(npc => npc.SNO == ActorSno._ferryman);
+		}
+
 		public uint LoadActor(SNOHandle actorHandle, PRTransform location, World world, TagMap tagMap, MonsterType monsterType = MonsterType.Default, int groupId = 0)
 		{
 			try
 			{
 				var actorSno = (ActorSno)actorHandle.Id;
 				if (location.Vector3D == null) return 0;
-				if (world.QuadTree
-					    .Query<Waypoint>(new Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 60f))
-					    .Count > 0 ||
+				if (HeroesArriveAt(world, location.Vector3D) ||
 				    world.QuadTree
 					    .Query<Portal>(new Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 5f)).Count >
 				    0)
@@ -2196,7 +2203,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 		{
 			var actorSno = (ActorSno)actorHandle.Id;
 			if (location.Vector3D == null) return;
-			if (world.QuadTree.Query<Waypoint>(new DiIiS_NA.GameServer.Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 60f)).Count > 0 ||
+			if (HeroesArriveAt(world, location.Vector3D) ||
 				world.QuadTree.Query<Portal>(new DiIiS_NA.GameServer.Core.Types.Misc.Circle(location.Vector3D.X, location.Vector3D.Y, 40f)).Count > 0)
 			{
 				Logger.Debug("Load actor {0} ignored - waypoint nearby.", actorSno);

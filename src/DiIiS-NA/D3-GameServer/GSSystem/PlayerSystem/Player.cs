@@ -5766,6 +5766,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Attributes[GameAttributes.Hitpoints_Factor_Vitality] = LifePerVitality(Level);
 
                 Attributes.BroadcastChangedIfRevealed();
+                ActiveHireling?.LevelUp(Level);
 
                 PlayEffect(Effect.LevelUp, null, false);
                 World.PowerManager.RunPower(this, 85954);

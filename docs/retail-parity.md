@@ -93,6 +93,11 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 - **Torn zombies** die with animation tag 71424 if their set has it, and the crawler rises where the upper half lies
   (`tornzombie`).
 - **Weapons in hand:** the client draws them only for an actor sent with bit 0 of `ACDEnterKnown.Flags` (`follower`).
+- **Followers' sheet** (`followersheet`): attributes are the row of `Hirelings` (game balance 19744) at level 1, plus 3 a level in the
+  main one, 2 in Vitality and 1 in the others. Life is 10 a point of Vitality (`LifePerVitality`) plus 12% (Templar) or 10%
+  (Enchantress) of the `Healing` table. Measured on five retail panels, levels 13 to 28; above that it is extrapolated, and the
+  Scoundrel's 10% and crossbow are ours.
+- **Boss doors:** `BossEncounterMessage` is for a party. A hero alone goes straight in (`belialportal`, `bossdoorparty`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and friends shoot only where `World.HasClearShot`.
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type
   without a `DeadDefault` animation leaves nothing behind (`ambientdeaths`).
@@ -152,6 +157,7 @@ Retail data and footage don't give these. Correct them if a clip does.
 - **Kill streaks:** ours last 4 s after a kill. In footage they end about 2.6 s after the last one, but blows seem to keep them
   going too. Destroying objects and killing with traps pay experience, where live gives speed and resource.
 - **Followers' skills:** a hired follower only strikes or shoots; none of the skills picked for them is used.
+- **Followers in trouble:** a follower whose life runs out is back at full life at once. Their life regeneration is a guess.
 - **Not placed:** Leah in the Archives lobby (57337/35).
 - **Not known:** when the topics *The Worldstone*, *Leah and Cain's Travels* and *Leah's Childhood* appear, when the freed
   Iron Wolves take their place, and what a bounty's treasure class 377381 holds.

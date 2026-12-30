@@ -1,8 +1,10 @@
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
@@ -28,7 +30,7 @@ internal static class ActOneWortham
         var world = s.Game.GetWorld(WorldSno.trout_townattack);
         if (!EnterWortham(s, bot, world, ChapelSquare)) return false;
 
-        var ok = true;
+        var ok = StreetsAreRetail(s, world);
         var urzel = s.WaitUntil(() => world.GetActorsBySNO(ActorSno._townattack_summoner_unique)
             .OfType<Monster>().Any(m => !m.Dead), TimeSpan.FromSeconds(5))
             ? world.GetActorsBySNO(ActorSno._townattack_summoner_unique).OfType<Monster>().FirstOrDefault(m => !m.Dead)
@@ -56,6 +58,10 @@ internal static class ActOneWortham
                 .Any(m => m.snoQuest == Quest && m.StepID == 16 && !m.Failed), TimeSpan.FromSeconds(5)),
             $"killing Urzel Mordreg opened 73236/16 (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
         if (!ok) return false;
+        var urzelDied = DateTime.UtcNow;
+        s.WaitUntil(() => StepBerserkers(world).Count == 3, TimeSpan.FromSeconds(8));
+        var wait = (DateTime.UtcNow - urzelDied).TotalSeconds;
+        ok &= Scenarios.Expect(wait is > 3.5 and < 6, $"they come 4.5 s after his death ({wait:0.0} s)");
 
         var stepBerserkers = world.GetActorsBySNO(ActorSno._townattack_berserker)
             .OfType<Monster>()
@@ -64,6 +70,10 @@ internal static class ActOneWortham
         ok &= Scenarios.Expect(stepBerserkers.Count == 3,
             $"step 16 spawned 3 quest-marked Dark Berserkers (got {stepBerserkers.Count})");
         if (stepBerserkers.Count != 3) return false;
+        ok &= Scenarios.Expect(stepBerserkers.All(b => b is Champion && b.AffixList.Count > 0)
+            && stepBerserkers.Select(b => string.Join(",", b.AffixList.Select(a => a.AffixGbid))).Distinct().Count() == 1
+            && stepBerserkers.All(b => PowerMath.Distance2D(b.Position, stepBerserkers[0].Position) < 15f),
+            $"they are one pack of champions with the same power ({string.Join(", ", stepBerserkers.Select(b => $"{b.GetType().Name} {b.AffixList.Count}"))})");
 
         // Killing an ambient berserker left over from the town fight must not increment the counter.
         var beforeAmbient = bot.Client.MarkInbox();
@@ -137,6 +147,21 @@ internal static class ActOneWortham
         return ok;
     }
 
+    static List<Monster> StepBerserkers(World world) => world.GetActorsBySNO(ActorSno._townattack_berserker)
+        .OfType<Monster>().Where(m => !m.Dead && m.Attributes[GameAttributes.Quest_Monster]).ToList();
+
+    // Nobody waits at the dock, and the berserkers only come after Urzel.
+    static bool StreetsAreRetail(Session s, World world)
+    {
+        List<Monster> monsters;
+        lock (s.Game.UpdateLock) monsters = world.Actors.Values.OfType<Monster>().Where(m => !m.Dead && m.Visible).ToList();
+        var ferryman = world.GetActorBySNO(ActorSno._ferryman);
+        var atDock = monsters.Where(m => PowerMath.Distance2D(m.Position, ferryman.Position) < 45f).ToList();
+        var early = monsters.Where(m => m.SNO is ActorSno._townattack_berserker or ActorSno._triune_berserker_a && !m.Attributes[GameAttributes.Quest_Monster]).ToList();
+        return Scenarios.Expect(monsters.Count > 10 && atDock.Count == 0, $"no monster waits at the dock ({atDock.Count} of {monsters.Count}: {string.Join(", ", atDock.Select(m => m.SNO))})")
+            & Scenarios.Expect(early.Count == 0, $"no Dark Berserker walks the streets before the last fight ({early.Count})");
+    }
+
     static bool WorthamStep16Resume(Options o)
     {
         var toons = HostSetup.EnsureToons(o, 1, $"wr16{Guid.NewGuid():N}");
@@ -149,9 +174,8 @@ internal static class ActOneWortham
         var world = s.Game.GetWorld(WorldSno.trout_townattack);
         if (!EnterWortham(s, bot, world, ChapelSquare)) return false;
 
-        var spawned = s.WaitUntil(() => world.GetActorsBySNO(ActorSno._townattack_berserker)
-            .OfType<Monster>().Count(m => !m.Dead && m.Attributes[GameAttributes.Quest_Monster]) == 3,
-            TimeSpan.FromSeconds(5));
+        ok &= StreetsAreRetail(s, world);
+        var spawned = s.WaitUntil(() => StepBerserkers(world).Count == 3, TimeSpan.FromSeconds(8));
         ok &= Scenarios.Expect(spawned, "resumed 73236/16 spawned 3 quest-marked Dark Berserkers on arrival");
         return ok;
     }
