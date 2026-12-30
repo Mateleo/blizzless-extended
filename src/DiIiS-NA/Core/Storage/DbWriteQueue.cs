@@ -20,6 +20,7 @@ namespace DiIiS_NA.Core.Storage;
 //   behind leaves one entry per changed row, not one per change.
 // - What waits is written in one transaction, together with the number of the batch. After a lost connection that number
 //   tells whether the transaction was committed: it is repeated only when it was not, so nothing is applied twice.
+// - A connection that hangs counts as lost after CommandTimeout (WriterTimeouts). No batch is dropped while the database is away.
 // - Reads through DBSessions and GameDBSession wait for the queued writes of their table.
 // - The writer takes no lock but Gate, so a caller may wait for it while holding any other lock.
 public static class DbWriteQueue
@@ -48,7 +49,10 @@ public static class DbWriteQueue
 
     private static readonly TimeSpan ReadPatience = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan AwayAfter = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan StuckAfter = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan WarnEvery = TimeSpan.FromSeconds(30);
     internal static TimeSpan GiveUpAfter = TimeSpan.FromMinutes(10);
+    internal static int CommandTimeout = 15, ConnectTimeout = 5;
 
     private static readonly Logger Logger = LogManager.CreateLogger("DB");
     private static readonly object Gate = new();
@@ -57,11 +61,19 @@ public static class DbWriteQueue
     private static readonly Dictionary<Type, long> LastOfType = new();
     private static readonly string RunId = Guid.NewGuid().ToString("N");
     private static long _last, _lastOfAnyType, _done, _batch;
-    private static long _failingSince;
+    // Timestamps, 0 when it does not apply: since when saving fails, the last sign of life of the batch being written, when that
+    // batch was taken, and the last warning about it.
+    private static long _failingSince, _progress, _batchSince, _warned;
+    private static int _writing;
     private static bool _marked;
     private static Thread _writer;
+    private static Timer _watch;
 
-    public static int Depth { get { lock (Gate) return Pending.Count; } }
+    internal static string ConnectionName => "diiis-saves-" + RunId;
+    internal static bool OnWriter => Thread.CurrentThread == _writer;
+
+    // Everything not saved yet, with the batch being written.
+    public static int Depth { get { lock (Gate) return _writing + Pending.Count; } }
 
     #region Queue
 
@@ -128,6 +140,7 @@ public static class DbWriteQueue
         {
             _writer = new Thread(Run) { Name = "DbWriteQueue", IsBackground = true };
             _writer.Start();
+            _watch = new Timer(_ => WarnWhenStuck(), null, 5000, 5000);
         }
         Monitor.PulseAll(Gate);
         return write;
@@ -178,7 +191,7 @@ public static class DbWriteQueue
 
     private static void WaitFor(Func<long> target, TimeSpan patience, bool whileAway)
     {
-        if (Thread.CurrentThread == _writer) return;
+        if (OnWriter) return;
         lock (Gate)
         {
             var until = target();
@@ -186,11 +199,29 @@ public static class DbWriteQueue
             while (_done < until)
             {
                 var left = patience - Stopwatch.GetElapsedTime(started);
-                if (left <= TimeSpan.Zero || !whileAway && _failingSince != 0 && Stopwatch.GetElapsedTime(_failingSince) > AwayAfter)
+                if (left <= TimeSpan.Zero || !whileAway && Away)
                     throw new TimeoutException("The database has not taken the queued writes yet; they stay queued.");
                 Monitor.Wait(Gate, left < TimeSpan.FromSeconds(1) ? left : TimeSpan.FromSeconds(1));
             }
         }
+    }
+
+    private static bool Away =>
+        _failingSince != 0 && Stopwatch.GetElapsedTime(_failingSince) > AwayAfter ||
+        _progress != 0 && Stopwatch.GetElapsedTime(_progress) > AwayAfter;
+
+    private static void WarnWhenStuck()
+    {
+        TimeSpan age;
+        int depth;
+        lock (Gate)
+        {
+            if (_batchSince == 0 || (age = Stopwatch.GetElapsedTime(_batchSince)) < StuckAfter) return;
+            if (_warned != 0 && Stopwatch.GetElapsedTime(_warned) < WarnEvery) return;
+            _warned = Stopwatch.GetTimestamp();
+            depth = _writing + Pending.Count;
+        }
+        Logger.Warn($"The database takes no saves: {depth} waiting, the oldest for {age.TotalSeconds:0} s. The game goes on; a server that is killed now loses them.");
     }
 
     #endregion
@@ -210,6 +241,8 @@ public static class DbWriteQueue
                 Pending.Clear();
                 PendingRows.Clear();
                 upTo = _last;
+                _writing = batch.Count;
+                _batchSince = _progress = Stopwatch.GetTimestamp();
             }
 
             try { Save(batch); }
@@ -221,6 +254,8 @@ public static class DbWriteQueue
 
             lock (Gate)
             {
+                _batchSince = _progress = _warned = 0;
+                _writing = 0;
                 _done = upTo;
                 Monitor.PulseAll(Gate);
             }
@@ -251,23 +286,29 @@ public static class DbWriteQueue
     private static Exception SaveTogether(List<Write> batch, out bool refused)
     {
         refused = false;
-        var started = Stopwatch.GetTimestamp();
         var number = ++_batch;
+        // Since when a database that answers has failed to take the batch. While it is away there is nothing to give up on.
+        long failingReachable = 0;
         for (var attempt = 1; ; attempt++)
         {
-            var committing = false;
-            var serverProcess = 0;
+            bool committing = false, reached = false;
             Exception error = null;
             IStatelessSession session = null;
             ITransaction transaction = null;
             try
             {
+                Progress();
                 session = SessionProvider.SessionFactory.OpenStatelessSession();
-                serverProcess = (session.Connection as NpgsqlConnection)?.ProcessID ?? 0;
+                if (attempt > 1) EndAbandoned(session);
                 EnsureMark(session);
+                reached = true;
                 transaction = session.BeginTransaction();
                 if (Mark(session, number))
-                    foreach (var write in batch) Apply(session, write);
+                    foreach (var write in batch)
+                    {
+                        Apply(session, write);
+                        Progress();
+                    }
                 committing = true;
                 transaction.Commit();
             }
@@ -278,32 +319,49 @@ public static class DbWriteQueue
 
             if (error == null)
             {
-                lock (Gate) _failingSince = 0;
+                TimeSpan age;
+                bool warned;
+                lock (Gate)
+                {
+                    _failingSince = 0;
+                    warned = _warned != 0;
+                    age = Stopwatch.GetElapsedTime(_batchSince);
+                }
                 foreach (var write in batch.Where(w => w.Kind is Kind.Insert)) write.Persister.SetIdentifier(write.Row, write.NewId);
-                if (attempt > 1) Logger.Info($"{batch.Count} queued row(s) saved after {attempt} attempts.");
+                if (attempt > 1 || warned)
+                    Logger.Info($"The database takes saves again after {age.TotalSeconds:0.0} s and {attempt} attempt(s).");
                 return null;
             }
-            // An error while committing leaves open whether it happened: only the next attempt's Mark can tell.
-            if (!committing && !IsConnectionTrouble(error))
+            // Without the server's own refusal, an error while committing leaves open whether it happened: only the next
+            // attempt's Mark can tell.
+            if (!IsConnectionTrouble(error) && (!committing || Refusal(error) != null))
             {
                 refused = true;
                 return error;
             }
             lock (Gate) if (_failingSince == 0) _failingSince = Stopwatch.GetTimestamp();
-            Logger.Warn($"Saving {batch.Count} row(s) failed, attempt {attempt}: {error.GetBaseException().Message}");
-            if (Stopwatch.GetElapsedTime(started) > GiveUpAfter) return error;
+            // Later attempts are covered by WarnWhenStuck.
+            var message = $"Saving {batch.Count} row(s) failed, attempt {attempt}: {error.GetBaseException().Message}";
+            if (attempt == 1) Logger.Warn(message); else Logger.Debug(message);
+            if (!reached) failingReachable = 0;
+            else if (failingReachable == 0) failingReachable = Stopwatch.GetTimestamp();
+            else if (Stopwatch.GetElapsedTime(failingReachable) > GiveUpAfter) return error;
             // The pool still holds connections to the server that went away.
             NpgsqlConnection.ClearAllPools();
             Thread.Sleep(Math.Min(5000, 50 << Math.Min(attempt, 7)));
-            if (serverProcess != 0) EndAbandoned(serverProcess);
         }
+    }
+
+    private static void Progress()
+    {
+        lock (Gate) _progress = Stopwatch.GetTimestamp();
     }
 
     // False when this batch is in the database already. Takes the row's lock first, so an earlier attempt whose commit is
     // still on its way is over, one way or the other, before the answer.
     private static bool Mark(IStatelessSession session, long number)
     {
-        var moved = session.CreateQuery("update DBWriteQueueMark set Batch = :number where Id = :run and Batch <> :number")
+        var moved = session.CreateQuery("update DBWriteQueueMark set Batch = :number where Id = :run and Batch < :number")
             .SetInt64("number", number).SetString("run", RunId).ExecuteUpdate();
         if (moved == 1) return true;
         if (session.Get<DBWriteQueueMark>(RunId) != null) return false;
@@ -320,17 +378,10 @@ public static class DbWriteQueue
         _marked = true;
     }
 
-    // The server may not have noticed that the connection is gone, and its transaction would keep the rows locked.
-    private static void EndAbandoned(int serverProcess)
-    {
-        try
-        {
-            using var session = SessionProvider.SessionFactory.OpenStatelessSession();
-            session.CreateSQLQuery("select count(pg_terminate_backend(pid)) from pg_stat_activity where pid = :pid and state like 'idle in transaction%'")
-                .SetInt32("pid", serverProcess).UniqueResult();
-        }
-        catch (Exception e) { Logger.Debug("Ending an abandoned transaction: {0}", e.Message); }
-    }
+    // The server may not have noticed that an earlier connection is gone, and its transaction would keep the rows locked.
+    private static void EndAbandoned(IStatelessSession session) =>
+        session.CreateSQLQuery("select count(pg_terminate_backend(pid)) from pg_stat_activity where application_name = :name and pid <> pg_backend_pid()")
+            .SetString("name", ConnectionName).UniqueResult();
 
     private static void Apply(IStatelessSession session, Write write)
     {
@@ -358,15 +409,23 @@ public static class DbWriteQueue
 
     private static bool IsConnectionTrouble(Exception error)
     {
+        // A cancelled statement (57014: an administrator, statement_timeout) says nothing against the row.
+        if (Refusal(error) is { } refusal)
+            return refusal.IsTransient || refusal.SqlState.StartsWith("08") || refusal.SqlState.StartsWith("57P") || refusal.SqlState == PostgresErrorCodes.QueryCanceled;
         for (var e = error; e != null; e = e.InnerException)
             switch (e)
             {
-                case PostgresException refused:
-                    return refused.IsTransient || refused.SqlState.StartsWith("08") || refused.SqlState.StartsWith("57P");
                 case NpgsqlException or IOException or SocketException or TimeoutException or ObjectDisposedException:
                     return true;
             }
         return false;
+    }
+
+    private static PostgresException Refusal(Exception error)
+    {
+        for (var e = error; e != null; e = e.InnerException)
+            if (e is PostgresException refusal) return refusal;
+        return null;
     }
 
     #endregion

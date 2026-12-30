@@ -30,6 +30,7 @@ static class WriteQueueChecks
             using var relay = new Relay(direct.Port);
             var relayed = new NpgsqlConnectionStringBuilder(direct.ConnectionString) { Host = "127.0.0.1", Port = relay.Port, SslMode = SslMode.Disable, GssEncryptionMode = GssEncryptionMode.Disable };
             config.SetProperty("connection.connection_string", relayed.ConnectionString);
+            WriterTimeouts.AddTo(config);
             config.AddMappingsFromAssembly(typeof(DBActiveSkills).Assembly);
             new SchemaExport(config).Create(false, true);
             using var factory = config.BuildSessionFactory();
@@ -52,7 +53,7 @@ static class WriteQueueChecks
                 account.Gold = (ulong)i;
                 DbWriteQueue.Update(account);
             }
-            Require(DbWriteQueue.Depth <= 1, $"1000 changes of one row left {DbWriteQueue.Depth} entries");
+            Require(DbWriteQueue.Depth <= 2, $"1000 changes of one row left {DbWriteQueue.Depth} entries");
             Require(!DbWriteQueue.TryFlush(TimeSpan.FromMilliseconds(200)), "A blocked write counted as saved");
             var reader = Task.Run(() => DBSessions.SessionGet<DBGameAccount>(account.Id).Gold);
             Require(!reader.Wait(200), "A read did not wait for the queued write");
@@ -101,6 +102,13 @@ static class WriteQueueChecks
             DbWriteQueue.Flush();
             Require(Items(4) == 1 && Items(5) == 1 && Items(666) == 0 && Gold() == 5, "A refused row took others with it");
 
+            // Refused only when it commits: the same, and at once rather than after the time for a lost connection.
+            Execute("CREATE CONSTRAINT TRIGGER refuse_late AFTER INSERT ON items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.gbid = 667) EXECUTE FUNCTION refuse()");
+            DbWriteQueue.Insert(Item(667));
+            DbWriteQueue.Insert(Item(6));
+            Require(DbWriteQueue.TryFlush(TimeSpan.FromSeconds(5)), "A refused commit holds up the queue");
+            Require(Items(667) == 0 && Items(6) == 1, "A refused commit took others with it");
+
             // The connection breaks on the way to the commit, and on the way back after it: applied once in both cases.
             var expected = Gold();
             foreach (var reached in new[] { false, true, true, false, true })
@@ -117,6 +125,27 @@ static class WriteQueueChecks
                 Require(SpinWait.SpinUntil(() => Volatile.Read(ref saved) == 1, 5000), $"A saved write was reported {saved} times");
             }
             Require(Items(7) == 5, $"{Items(7)} items instead of 5 after broken commits");
+
+            // The link swallows everything and closes nothing. Later connections get through, the old one stays dead, and its
+            // transaction stays open in the database.
+            SetTimeout("CommandTimeout", 1);
+            SetTimeout("ConnectTimeout", 1);
+            // Shorter than the hang: time without a database does not count.
+            SetTimeout("GiveUpAfter", TimeSpan.FromSeconds(1));
+            foreach (var hang in new[] { Hang.Statement, Hang.Commit, Hang.CommitReply })
+            {
+                relay.HangAt(hang);
+                DbWriteQueue.Enqueue(session => session.CreateSQLQuery($"UPDATE game_accounts SET gold = gold + 10 WHERE id = {account.Id}").ExecuteUpdate(),
+                    null, typeof(DBGameAccount));
+                DbWriteQueue.Insert(Item(8));
+                Require(SpinWait.SpinUntil(() => relay.Hanging, 5000), "The link did not hang");
+                Thread.Sleep(4000);
+                relay.Resume();
+                expected += 10;
+                Require(DbWriteQueue.TryFlush(TimeSpan.FromSeconds(20)), $"Nothing is saved any more after the link hung at a {hang}");
+                Require(Gold() == expected, $"{Gold()} gold instead of {expected} after the link hung at a {hang}");
+            }
+            Require(Items(8) == 3, $"{Items(8)} items instead of 3 after the link hung");
         }
         finally
         {
@@ -124,6 +153,11 @@ static class WriteQueueChecks
             new NpgsqlCommand($"DROP DATABASE {database} WITH (FORCE)", admin).ExecuteNonQuery();
         }
     }
+
+    static void SetTimeout(string name, object value) =>
+        typeof(DbWriteQueue).GetField(name, BindingFlags.NonPublic | BindingFlags.Static)?.SetValue(null, value);
+
+    enum Hang { None, Statement, Commit, CommitReply }
 
     static void Require(bool condition, string message) { if (!condition) throw new Exception(message); }
 
@@ -134,6 +168,8 @@ static class WriteQueueChecks
         readonly int target;
         int mode;
         volatile bool broken;
+        volatile Hang hangAt;
+        volatile bool hanging;
 
         public Relay(int target)
         {
@@ -151,6 +187,10 @@ static class WriteQueueChecks
             Volatile.Write(ref mode, reached ? 2 : 1);
         }
 
+        public bool Hanging => hanging;
+        public void HangAt(Hang at) => hangAt = at;
+        public void Resume() => hanging = false;
+
         async Task Accept()
         {
             try { while (true) _ = Serve(await listener.AcceptTcpClientAsync()); }
@@ -166,11 +206,23 @@ static class WriteQueueChecks
                     await server.ConnectAsync(IPAddress.Loopback, target);
                     client.NoDelay = server.NoDelay = true;
                     var swallow = false;
+                    var dead = hanging;
                     async Task Up()
                     {
                         var buffer = new byte[65536];
                         for (int read; (read = await client.GetStream().ReadAsync(buffer)) > 0;)
                         {
+                            var text = hangAt == Hang.None ? "" : Encoding.ASCII.GetString(buffer, 0, read);
+                            var reached = false;
+                            if (hangAt == Hang.Statement ? text.Contains("gold + 10") : text.Contains("COMMIT\0"))
+                            {
+                                reached = hangAt == Hang.CommitReply;
+                                hangAt = Hang.None;
+                                hanging = true;
+                                Volatile.Write(ref dead, true);
+                            }
+                            if (hanging) Volatile.Write(ref dead, true);
+                            if (Volatile.Read(ref dead) && !reached) continue;
                             // With its end: a transaction begins with "READ COMMITTED".
                             if (Volatile.Read(ref mode) != 0 && Encoding.ASCII.GetString(buffer, 0, read).Contains("COMMIT\0"))
                             {
@@ -187,6 +239,7 @@ static class WriteQueueChecks
                         for (int read; (read = await server.GetStream().ReadAsync(buffer)) > 0;)
                         {
                             if (Volatile.Read(ref swallow)) return;
+                            if (Volatile.Read(ref dead)) continue;
                             await client.GetStream().WriteAsync(buffer.AsMemory(0, read));
                         }
                     }
