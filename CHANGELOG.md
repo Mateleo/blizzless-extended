@@ -132,6 +132,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 ### Server settings
 
 - **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
+- **One player's hung game or lost connection no longer freezes the game for everyone in it.** The others play on. If that client takes in nothing for 30 seconds while a backlog waits, or falls 8 MB behind, it is disconnected and its hero can join again.
 - **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
 
 ---
