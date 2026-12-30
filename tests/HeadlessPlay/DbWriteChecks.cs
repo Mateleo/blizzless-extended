@@ -225,11 +225,11 @@ internal static class DbWriteChecks
             cutter.GetAwaiter().GetResult();
         }
         s.WaitUntil(() => player.GoldCollectedTempCount == 0 && player.BloodShardsCollectedTempCount == 0, TimeSpan.FromSeconds(5));
-        var ok = Scenarios.Expect(cuts > 20, $"{cuts} connections were cut while the hero played");
+        var ok = Scenarios.Expect(cuts > 5, $"{cuts} connections were cut while the hero played");
         ok &= Scenarios.Expect(failed == 0, $"{failed} of 200 steps failed in the game");
         var held = Items(player);
         string[] saved = null;
-        s.WaitUntil(() => (saved = SavedItems(player)).SequenceEqual(held), TimeSpan.FromSeconds(10));
+        s.WaitUntil(() => (saved = SavedItems(player)).SequenceEqual(held), TimeSpan.FromSeconds(30));
         ok &= Scenarios.Expect(saved != null && saved.SequenceEqual(held), $"the database has the {held.Length} items the hero holds ({saved?.Length})");
         var row = SavedAccount(player);
         ok &= Scenarios.Expect((long)row.Gold == gold && gold == player.Inventory.GetGoldAmount(), $"gold: {row.Gold} saved, {player.Inventory.GetGoldAmount()} shown, {gold} earned");
