@@ -111,7 +111,7 @@ internal static class AffixLoadChecks
             $"a pack next to the hero fires bolts, leaves molten trails and raises bubbles (saw {string.Join(", ", seen)})");
         lock (s.Game.UpdateLock) ((DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player)hero).Teleport(away);
         ok &= Scenarios.Expect(s.WaitUntil(() => Dist(hero.Position, away) < 10f && Effects(world).Count == 0, Expiry),
-            $"the pack's effects end after the hero leaves (left {Describe(Effects(world))})");
+            $"the pack's effects end after the hero leaves (left {Describe(Effects(world))}, hero {Dist(hero.Position, away):0} from the spot)");
         Thread.Sleep(3000);
         ok &= Scenarios.Expect(Effects(world).Count == 0, $"the pack makes no new ones while no hero is near (got {Describe(Effects(world))})");
         lock (s.Game.UpdateLock)
