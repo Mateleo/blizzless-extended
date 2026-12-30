@@ -36,7 +36,7 @@ internal static class LegacyOfCainChecks
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"cain{Guid.NewGuid():N}"), act: 0, quest: Quest, step: step, level: 7);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        lock (s.Game.UpdateLock) s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+        s.Bot0.Protect();
         return s;
     }
 
@@ -209,7 +209,7 @@ internal static class LegacyOfCainChecks
         var ok = true;
         foreach (var bot in s.Bots)
         {
-            bot.Player.Attributes[GameAttributes.Invulnerable] = true;
+            bot.Protect();
             var mark = bot.Client.MarkInbox();
             bool Told() => bot.Client.MessagesAfter(mark).OfType<PlayEffectMessage>().Any(m => m.Effect == Effect.Checkpoint);
             void Stand(float away)

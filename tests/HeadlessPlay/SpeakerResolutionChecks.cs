@@ -283,7 +283,7 @@ internal static class SpeakerResolutionChecks
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"spk{Guid.NewGuid():N}"), act: act, quest: quest, step: step, level: level);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+        s.Bot0.Protect();
         return s;
     }
 

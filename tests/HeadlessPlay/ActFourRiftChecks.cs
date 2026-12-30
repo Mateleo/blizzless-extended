@@ -207,7 +207,7 @@ internal static class ActFourRiftChecks
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"adv{Guid.NewGuid():N}"), act: 3000, mode: Game.Mode.Bounties, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+        s.Bot0.Protect();
         var player = s.Bot0.Player;
         var before = (s.Game.CurrentQuest, s.Game.CurrentStep);
         var ok = true;
@@ -231,7 +231,7 @@ internal static class ActFourRiftChecks
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"af{Guid.NewGuid():N}"), act: 300, quest: quest, step: step, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+        s.Bot0.Protect();
         return s;
     }
 

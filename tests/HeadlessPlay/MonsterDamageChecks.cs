@@ -163,7 +163,8 @@ internal static class MonsterDamageChecks
             foreach (var (power, caster) in casters) world.PowerManager.RunPower(caster, power, player.GlobalID);
             world.PowerManager.RunPower(casters[Plagued], Illusionist, player.GlobalID);
         }
-        for (var i = 0; i < 60; i++)
+        // The Arcane beam passes once in the ten seconds of its turn.
+        for (var i = 0; i < 125; i++)
         {
             lock (s.Game.UpdateLock)
             {

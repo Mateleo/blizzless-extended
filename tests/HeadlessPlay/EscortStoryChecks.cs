@@ -18,7 +18,7 @@ internal static class EscortStoryChecks
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"esc{Guid.NewGuid():N}"), act: act, quest: quest, step: step, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+        s.Bot0.Protect();
         return s;
     }
 
