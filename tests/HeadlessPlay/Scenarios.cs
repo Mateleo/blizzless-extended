@@ -46,6 +46,7 @@ public static class Scenarios
         ["waypoints"] = Waypoints,
         ["party"] = Party,
         ["rejoin"] = Rejoin,
+        ["herotwice"] = HeroJoinsTwiceChecks.Run,
         ["logout"] = Logout,
         ["combat"] = Combat,
         ["probe"] = Probe,

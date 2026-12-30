@@ -121,6 +121,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
 - **Hatred, Discipline and the other resources keep their value when you change area.**
 - **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
+- **Coming back after a lost connection keeps your experience.** The hero you left behind could stay in its game for minutes: what it had earned was missing when you returned, and could be lost for good. It now leaves and is saved before you join.
 
 ### Rifts and Treasure Goblins
 

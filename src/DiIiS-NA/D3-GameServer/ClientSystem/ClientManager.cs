@@ -64,6 +64,8 @@ namespace DiIiS_NA.GameServer.ClientSystem
 				}
 			}
 
+			GameManager.DropOtherConnections(toon, client);
+
 			lock (game)
 			{
 
