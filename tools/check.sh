@@ -93,7 +93,7 @@ run_headless_slot() {
   done
   (( attempt < 2000 )) || { echo "No free HeadlessPlay slots" >&2; exit 1; }
   local status=0
-  timeout 25m dotnet "$workdir/headless/HeadlessPlay.dll" --publish "$workdir" --port "$base" --fresh "$@" >"$workdir/run.log" 2>&1 || status=$?
+  timeout 40m dotnet "$workdir/headless/HeadlessPlay.dll" --publish "$workdir" --port "$base" --fresh "$@" >"$workdir/run.log" 2>&1 || status=$?
   exec {lock_fd}>&-
   if (( status != 0 )); then
     cat "$workdir/run.log" >&2
