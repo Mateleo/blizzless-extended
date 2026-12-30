@@ -183,6 +183,8 @@ public static class Scenarios
         ["bgsguilds"] = BgsChecks.Guilds,
         ["monsterdamage"] = MonsterDamageChecks.Run,
         ["fixedlayouts"] = FixedLayoutChecks.Run,
+        ["massacres"] = VideoRecheckChecks.Massacres,
+        ["haedrigleads"] = VideoRecheckChecks.HaedrigLeads,
         ["necromancerskills"] = NecromancerSkillChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;

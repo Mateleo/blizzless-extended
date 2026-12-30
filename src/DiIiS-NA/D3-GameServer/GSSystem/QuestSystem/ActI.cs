@@ -502,6 +502,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var tristramWorld = Game.GetWorld(WorldSno.trout_town);
                     DisableArrow(tristramWorld, tristramWorld.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor));
+                    HaedrigRunsToTheCellar();
                     Game.AddOnLoadWorldAction(WorldSno.trout_oldtristram_cellar_f, () =>
                     {
                         var questWorld = Game.GetWorld(WorldSno.trout_oldtristram_cellar_f);

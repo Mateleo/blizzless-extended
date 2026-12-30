@@ -23,7 +23,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		private const int JarOfSouls = 84767, StrangerInNeed = 221565, GuardianSpirits = 87614, ForgedInBattle = 148860, CursedGlacier = 368056;
 		private const int JarOfSoulsTimer = 85007, ForgeTimer = 148869;
 		// The data gives the forge's and the glacier's timers no length; the jar's is the retail one.
-		private const int JarSeconds = 55, ForgeSeconds = 60, GlacierSeconds = 90;
+		private const int JarSeconds = 60, ForgeSeconds = 60, GlacierSeconds = 90;
 		private const int GlacierWaves = 5, WavesObjective = 1;
 		internal const int GlacierScene = 188826;
 		private const int LookEvery = 15, DesertedTicks = 1200;

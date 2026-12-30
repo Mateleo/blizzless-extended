@@ -106,7 +106,7 @@ internal static class SideEventChecks
         stage.Session.Bot0.Use(-1, jar);
         if (!stage.Reaches(JarOfSouls, 1, "the jar starts the event")) return false;
         ok &= Expect(stage.Hears(138358, 5) && gates.All(g => !g.isOpened), $"{JarOfSouls}: \"It's a trap!\" (138358), and the gates shut");
-        ok &= Expect(stage.Clock(85007) is { } clock && clock.Event.ExpirationTime - clock.Event.StartTime == 55 * 60, $"{JarOfSouls}: the clock 85007 runs for 55 seconds");
+        ok &= Expect(stage.Clock(85007) is { } clock && clock.Event.ExpirationTime - clock.Event.StartTime == 60 * 60, $"{JarOfSouls}: the clock 85007 runs for 60 seconds");
         ActorSno[] dead = { ActorSno._skeleton_a, ActorSno._skeleton_twohander_b, ActorSno._p2_ghost_a_jarofsouls };
         var isTooEarly = stage.Fight(() => stage.On(JarOfSouls, 8), 45, dead);
         ok &= Expect(!isTooEarly && stage.Hears(138371, 2), $"{JarOfSouls}: killing them all does not shorten it, and halfway the hero says 138371");
