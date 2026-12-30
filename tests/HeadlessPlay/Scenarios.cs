@@ -153,6 +153,7 @@ public static class Scenarios
         ["waypointunlocks"] = WaypointUnlockChecks.Run,
         ["portaldest"] = PortalDestinationChecks.Run,
         ["townportal"] = TownPortalChecks.Run,
+        ["townportallock"] = TownPortalChecks.LockedUntilTheCrown,
         ["advwaypoints"] = AdventureWaypointChecks.Run,
         ["bountyach"] = BountyAchievementChecks.Run,
         ["achievementcmd"] = AchievementCommandChecks.Run,

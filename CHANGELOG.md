@@ -53,6 +53,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **A massacre pays what it says.** Killing 15 monsters or more in one go multiplies what they earned you, from 1.5X at 15 to 4X at 400. It used to add a few points, and to count from 11. As on live, there are no massacres in rifts.
 - **Haedrig runs ahead to the cellar of the damned**, opens it and climbs down, instead of staying where he was.
 - The *Jar of Souls* has to be survived for 60 seconds, not 55.
+- **The Town Portal comes with the Skeleton King's crown**, as on live: a new hero's button is locked until then. A hero who has it keeps it, and so does everyone who is past the crown, in a later act or in Adventure Mode.
 - A channeled skill such as Ray of Frost stops cleanly when you are teleported or thrown to another place, instead of firing on and shaking across the screen ([#439](https://github.com/Mateleo/blizzless-extended/issues/439)).
 - **People you pass speak one after the other.** Several used to start at once, and all but the first were silent or cut off. Whoever has to wait now speaks once it is quiet ([#435](https://github.com/Mateleo/blizzless-extended/issues/435)).
 - Leah keeps moving when the sick turn in the Slaughtered Calf Inn: she runs clear instead of walking a few steps and standing still among the Risen. Everyone who fights beside you in the story does the same ([#437](https://github.com/Mateleo/blizzless-extended/issues/437)).

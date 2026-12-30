@@ -104,6 +104,19 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			player.UpdateExp(xp);
 		}
 
+		/// <summary>"Event Complete: Town Portal", when the hero takes the Skeleton King's crown.</summary>
+		public static void ShowTownPortal(Player player) => player.InGameClient.SendMessage(new QuestStepCompleteMessage
+		{
+			QuestStepComplete = QuestStepComplete.CreateBuilder()
+				.SetReward(QuestReward.CreateBuilder().SetItemGranted(Generator.CreateBuilder()
+					.SetGbHandle(D3.GameBalance.Handle.CreateBuilder().SetGbid(DiIiS_NA.Core.Helpers.Hash.StringHashHelper.HashItemName("StoneOfRecall")).SetGameBalanceType(2))
+					.SetStackSize(1)
+					.SetFlags(2147483647)
+					.SetSeed(0)
+					.SetDurability(0)))
+				.SetIsQuestComplete(false).Build()
+		});
+
 		private static void Float(Player player, int amount, FloatingAmountMessage.FloatType type) =>
 			player.InGameClient.SendMessage(new FloatingAmountMessage
 			{

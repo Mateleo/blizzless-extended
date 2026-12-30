@@ -3,6 +3,8 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
+using DiIiS_NA.Core.Helpers.Hash;
 
 namespace HeadlessPlay;
 
@@ -50,4 +52,44 @@ internal static class TownPortalChecks
         return ok & Scenarios.Expect(player.World == zone && MovementHelpers.GetDistance(player.Position, spot) < 5f,
             $"{mode}: the hero is back at the spot and stays there (at {player.Position} in {player.World?.SNO})");
     }
+
+    // The button stays locked until the hero takes the Skeleton King's crown (retail Pbs-B7Jci9g, 2953 s); who has it keeps it.
+    public static bool LockedUntilTheCrown(Options o)
+    {
+        var name = $"tl{Guid.NewGuid():N}"[..20];
+        var ok = true;
+        using (var s = new Session(o, HostSetup.EnsureToons(o, 2, name), act: 0, quest: 87700, step: 66, level: 1))
+        {
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            ok &= Scenarios.Expect(s.Bots.All(b => !HasIt(b)), "new heroes find the button locked");
+            lock (s.Game.UpdateLock) s.Game.QuestManager.AdvanceTo(72095, 32);
+            ok &= Scenarios.Expect(s.Bots.All(b => !HasIt(b)), "bringing Cain back does not open it");
+            lock (s.Game.UpdateLock) s.Game.QuestManager.AdvanceTo(72221, 61);
+            var cellar = s.Game.GetWorld(WorldSno.trout_oldtristram_cellar_f);
+            lock (s.Game.UpdateLock) s.Bot0.Player.ChangeWorld(cellar, cellar.StartingPoints.First().Position);
+            s.WaitUntil(() => s.Bot0.Player.World == cellar && !s.Bot0.Player.BetweenWorlds, TimeSpan.FromSeconds(15));
+            ok &= Scenarios.Expect(s.Bots.All(b => !HasIt(b)), "nor does another world, with the crown still on the altar");
+            var mark = BotClient.Now;
+            lock (s.Game.UpdateLock) s.Game.QuestManager.Advance();
+            ok &= Scenarios.Expect(s.Game.CurrentStep == 54 && s.Bots.All(HasIt), "the crown gives it to every hero of the party");
+            ok &= Scenarios.Expect(s.WaitUntil(() => s.Bots.All(b => b.Client.Since(mark).Any(e => e.Message is QuestStepCompleteMessage m &&
+                m.QuestStepComplete.Reward.ItemGranted.GbHandle.Gbid == StringHashHelper.HashItemName("StoneOfRecall"))), TimeSpan.FromSeconds(5)),
+                "and shows it in a box");
+        }
+        using (var s = new Session(o, HostSetup.EnsureToons(o, 2, name), act: 0, quest: 87700, step: 66, level: 1))
+        {
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            ok &= Scenarios.Expect(s.Bots.All(HasIt), "a hero who has it keeps it in a new campaign");
+        }
+        foreach (var (act, quest, step, where) in new[] { (0, 72061, 30, "past the crown"), (100, 80322, 91, "in Act II"), (3000, -1, -1, "in Adventure Mode") })
+        {
+            var toons = HostSetup.EnsureToons(o, 1, $"tl{Guid.NewGuid():N}"[..20]);
+            using var s = quest == -1 ? new Session(o, toons, act: act, level: 20) : new Session(o, toons, act: act, quest: quest, step: step, level: 20);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            ok &= Scenarios.Expect(HasIt(s.Bot0), $"a hero who starts {where} has it");
+        }
+        return ok;
+    }
+
+    static bool HasIt(Bot bot) => bot.Player.Attributes[GameAttributes.Skill, TownTeleport] == 1;
 }
