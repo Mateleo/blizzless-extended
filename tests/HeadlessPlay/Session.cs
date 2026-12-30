@@ -31,10 +31,10 @@ public sealed class Bot
     public bool InWorld => Player is { World: not null, BetweenWorlds: false, InGameClient.TickingEnabled: true } p &&
                            (p.Position.X != 0 || p.Position.Y != 0);
 
-    public void Join(int port)
+    public void Join(int port, int receiveBuffer = 0)
     {
         Bnet = OfflineBattleClient.LogIn(Toon);
-        Client = new BotClient(port);
+        Client = new BotClient(port, receiveBuffer);
         Client.Join(Toon.D3EntityId.IdLow, Game.GameId);
     }
 
@@ -147,9 +147,9 @@ public sealed class Session : IDisposable
         foreach (var bot in Bots.Where(b => b.Client == null || !b.Client.Connected)) Join(bot, perBot);
     }
 
-    public void Join(Bot bot, TimeSpan timeout)
+    public void Join(Bot bot, TimeSpan timeout, int receiveBuffer = 0)
     {
-        bot.Join(Options.Port);
+        bot.Join(Options.Port, receiveBuffer);
         if (!WaitUntil(() => bot.InWorld, timeout))
             throw new TimeoutException($"{bot.Name} never entered a world (bot: {bot.Client.CloseReason ?? "connected"}, packets {bot.Client.Packets})");
         if (!Monitor.TryEnter(Game.Players, timeout))

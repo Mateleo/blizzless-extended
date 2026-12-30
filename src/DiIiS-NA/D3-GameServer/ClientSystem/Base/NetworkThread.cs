@@ -1,7 +1,6 @@
 ﻿using DiIiS_NA.Core.Logging;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 
 namespace DiIiS_NA.GameServer.ClientSystem.Base
@@ -47,28 +46,16 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
         public virtual void AddSocket(Connection sock)
         {
             Interlocked.Increment(ref _connections);
-            _newSockets.Add(sock);
+            lock (_newSockets) _newSockets.Add(sock);
         }
 
         void AddNewSockets()
         {
             try
             {
-                if (!_newSockets.Any())
-                    return;
-
                 lock (_newSockets)
                 {
-                    foreach (var socket in _newSockets)
-                    {
-                        if (!socket.IsOpen())
-                        {
-                            Interlocked.Decrement(ref _connections);
-                        }
-                        else
-                            _Sockets.Add(socket);
-                    }
-
+                    _Sockets.AddRange(_newSockets);
                     _newSockets.Clear();
                 }
             }
@@ -92,13 +79,14 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
                     for (var i = _Sockets.Count; i > 0; i--)
                     {
                         Connection socket = _Sockets[i - 1];
+                        if (socket.IsStalled) socket.Drop("stopped reading");
                         if (!socket.IsOpen())
                         {
                             try
                             {
                                 socket.Close();
 
-                                _connections--;
+                                Interlocked.Decrement(ref _connections);
                                 _Sockets.Remove(socket);
                             }
                             catch { }
