@@ -52,6 +52,10 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 
 ### Smaller rules
 
+- **Massacres:** 15 kills or more multiply what the monsters earned the hero: 1.5 at 15, 1.75 at 30, 2 at 40, 2.25 at 50, 2.5 at
+  75, 2.75 at 100, 3 at 150, 3.25 at 200, 3.5 at 300 and 4 at 400. Retail footage shows 1.5 at 24 and 29 kills and 2.5 at 95, and
+  its experience bar jumps by about that extra share. The other steps, and that rifts have none, are what players report. The
+  server names no step: the client does, from the count (`massacres`).
 - **Kills** count only in the fight's own world. Mira (85900) and the Soul Grinder guardian (360241) are left out of the
   campaign's random uniques (`killscope`).
 - **Objective rows:** in a step with several objectives, every listener after the first passes its own `taskIndex`
@@ -143,6 +147,9 @@ Retail data and footage don't give these. Correct them if a clip does.
   data says 150% and its pace isn't known. Not done: Blight's damage reduction, Decrepify's Borrowed Time, Land of the Dead's Shallow
   Graves (Frozen Lands and Land of Plenty are approximate). Cursed Scythe slows instead of cursing.
 - **Not played:** the green sky of Caldeum's evacuation, Cydaea's 207632, and Act V's events 365120 (Firestorm) and 368970 (Treason's Final Reward), whose scenes no map holds.
+- **Kill streaks:** ours last 4 s after a kill. In footage they end about 2.6 s after the last one, but blows seem to keep them
+  going too. Destroying objects and killing with traps pay experience, where live gives speed and resource.
+- **Followers' skills:** a hired follower only strikes or shoots; none of the skills picked for them is used.
 - **Not placed:** Leah in the Archives lobby (57337/35).
 - **Not known:** when the topics *The Worldstone*, *Leah and Cain's Travels* and *Leah's Childhood* appear, when the freed
   Iron Wolves take their place, and what a bounty's treasure class 377381 holds.

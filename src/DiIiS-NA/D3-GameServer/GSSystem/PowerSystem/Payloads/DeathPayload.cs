@@ -378,6 +378,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					long scaledExp = ScaleExperience(grantedExp, rangedPlayer.World.Game.XpModifier);
 
 					rangedPlayer.UpdateExp(scaledExp);
+					rangedPlayer.ExpBonusData.Earned(scaledExp);
 					rangedPlayer.KilledMonstersTempCount++;
 				}
 

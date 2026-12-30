@@ -807,31 +807,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				{
 					#region Events after Dialogs
 
-					#region A1-Q3
-
-					case 198292:
-						var blacksmithQuest = player.InGameClient.Game.GetWorld(WorldSno.trout_town)
-							.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor, true);
-						blacksmithQuest.WalkSpeed = 0.33f;
-						Vector3D firstPoint = new Vector3D(2905.856f, 2584.807f, 0.5997877f);
-						Vector3D secondPoint = new Vector3D(2790.396f, 2611.313f, 0.5997864f);
-
-						var firstfacingAngle =
-							ActorSystem.Movement.MovementHelpers.GetFacingAngle(blacksmithQuest, firstPoint);
-
-						var secondfacingAngle =
-							ActorSystem.Movement.MovementHelpers.GetFacingAngle(blacksmithQuest, secondPoint);
-
-						blacksmithQuest.Move(firstPoint, firstfacingAngle);
-
-						var listenerKingSkeletons = Task.Delay(3000).ContinueWith(delegate
-						{
-							blacksmithQuest.Move(secondPoint, secondfacingAngle);
-						});
-						break;
-
-					#endregion
-
 					#region A1-Q4
 
 					case 168282:

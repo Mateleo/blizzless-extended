@@ -296,9 +296,9 @@ internal static class DrownedTempleAmbushChecks
         var p0 = s.Bot0.Player;
         var p1 = s.Bots[1].Player;
 
-        // Place both heroes in the temple; P0 approaches shard to trigger 198925.
+        // Place both heroes in the temple, P1 outside the 20 units at which any hero starts 198925: P0 has to be there to hear it.
         var markMp = BotClient.Now;
-        EnterTempleAt(s, s.Bots[1], temple, new Vector3D(shard.Position.X + 16f, shard.Position.Y + 4f, shard.Position.Z));
+        EnterTempleAt(s, s.Bots[1], temple, new Vector3D(shard.Position.X + 26f, shard.Position.Y + 6f, shard.Position.Z));
         TriggerShard(s, s.Bot0, temple);
         var ok = Expect(s.WaitUntil(() => p1.Conversations.Plays(ConvTaunt) > 0, Soon),
             "co-op: second player also receives 198925");

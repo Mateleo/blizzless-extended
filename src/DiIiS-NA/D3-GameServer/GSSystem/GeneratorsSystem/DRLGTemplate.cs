@@ -158,16 +158,17 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			},
 			{WorldSno.a1_cave_fields_minecavea_level02,
 				new List<DRLGLayout>{
+					// The set has entrances that lead down or left only.
 					new DRLGLayout{
 						enterPositionX = 4,
 						enterPositionY = 2,
 						exitPositionX = 2,
-						exitPositionY = 3,
+						exitPositionY = 1,
 						map = new List<List<int>>{
 							new List<int>{0, 0, 0, 0, 0, 0, },
-							new List<int>{0, 4, 14, 14, 10, 0, },
-							new List<int>{0, 0, 3, 3, 1, 0, },
-							new List<int>{0, 0, 1, 1, 0, 0, },
+							new List<int>{0, 0, 2, 2, 0, 0, },
+							new List<int>{0, 0, 3, 3, 2, 0, },
+							new List<int>{0, 4, 13, 13, 9, 0, },
 							new List<int>{0, 0, 0, 0, 0, 0, },
 						}
 					},
@@ -175,19 +176,18 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			},
 			{WorldSno.trdun_crypt_fields_flooded_memories_level01,
 				new List<DRLGLayout>{
+					// The set has only entrances that lead down.
 					new DRLGLayout{
-						enterPositionX = 2,
-						enterPositionY = 5,
-						exitPositionX = 3,
+						enterPositionX = 5,
+						enterPositionY = 2,
+						exitPositionX = 1,
 						exitPositionY = 1,
 						map = new List<List<int>>{
-							new List<int>{0, 0, 0, 0, 0, },
-							new List<int>{0, 6, 14, 8, 0, },
-							new List<int>{0, 5, 9, 0, 0, },
-							new List<int>{0, 3, 0, 0, 0, },
-							new List<int>{0, 3, 0, 0, 0, },
-							new List<int>{0, 5, 8, 0, 0, },
-							new List<int>{0, 0, 0, 0, 0, },
+							new List<int>{0, 0, 0, 0, 0, 0, 0, },
+							new List<int>{0, 2, 0, 0, 0, 0, 0, },
+							new List<int>{0, 7, 10, 0, 0, 2, 0, },
+							new List<int>{0, 5, 9, 12, 12, 9, 0, },
+							new List<int>{0, 0, 0, 0, 0, 0, 0, },
 						}
 					},
 				}
@@ -282,7 +282,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				new List<DRLGLayout>{
 					new DRLGLayout{
 						enterPositionX = 1,
-						enterPositionY = 4,
+						enterPositionY = 2,
 						exitPositionX = 2,
 						exitPositionY = 1,
 						map = new List<List<int>>{
@@ -662,7 +662,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 				new List<DRLGLayout>{
 					new DRLGLayout{
 						enterPositionX = 1,
-						enterPositionY = 4,
+						enterPositionY = 3,
 						exitPositionX = 4,
 						exitPositionY = 2,
 						map = new List<List<int>>{
@@ -699,10 +699,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 			{WorldSno.a2c2dun_cave_random01,
 				new List<DRLGLayout>{
 					new DRLGLayout{
-						enterPositionX = 4,
-						enterPositionY = 4,
+						enterPositionX = 2,
+						enterPositionY = 3,
 						exitPositionX = 2,
-						exitPositionY = 2,
+						exitPositionY = 1,
 						map = new List<List<int>>{
 							new List<int>{0, 0, 0, 0, 0, 0, 0, },
 							new List<int>{0, 6, 8, 0, 0, 0, 0, },
