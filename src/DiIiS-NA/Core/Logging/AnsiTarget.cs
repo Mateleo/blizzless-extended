@@ -12,6 +12,7 @@ public class AnsiTarget : LogTarget
     private readonly Table _table;
     private static CancellationTokenSource CancellationTokenSource { get; } = new CancellationTokenSource();
     private static Task _display = Task.CompletedTask;
+    private readonly bool _interactive;
     private bool _dirty;
 
     public AnsiTarget(Logger.Level minLevel, Logger.Level maxLevel, bool includeTimeStamps, string timeStampFormat)
@@ -32,20 +33,23 @@ public class AnsiTarget : LogTarget
             .AddColumn(new TableColumn("Error").RightAligned());
 
         var display = AnsiConsole.Live(_table);
-        // Redirected output appends a whole table for each refresh. Coalesce bursts.
-        int refreshInterval = Console.IsOutputRedirected ? 250 : 100;
-        // TERM=dumb can report -1. Spectre cannot crop to a negative height.
-        if (AnsiConsole.Profile.Height <= 0)
+        // A redirected shell may report -1 for height (TERM=dumb) or both dimensions (TERM=linux).
+        var profile = AnsiConsole.Profile;
+        _interactive = profile.Out.IsTerminal && profile.Width > 0 && profile.Height > 0 &&
+            !string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase);
+        if (profile.Width <= 0)
+            profile.Width = 80;
+        if (profile.Height <= 0)
             display.Overflow(VerticalOverflow.Visible);
 
         _display = display.StartAsync(async ctx =>
         {
-            var size = (0, 0);
+            var size = (profile.Width, profile.Height);
             while (!CancellationTokenSource.IsCancellationRequested)
             {
                 try
                 {
-                    var current = (AnsiConsole.Profile.Width, AnsiConsole.Profile.Height);
+                    var current = (profile.Width, profile.Height);
                     // Spectre enumerates the rows during refresh. Exclude concurrent AddRow calls (#89).
                     lock (_table)
                     {
@@ -61,7 +65,7 @@ public class AnsiTarget : LogTarget
                 {
                     // Retry on the next row or resize, never spin on a broken output.
                 }
-                await Task.Delay(refreshInterval);
+                await Task.Delay(_interactive ? 500 : 1000);
             }
         });
     }
@@ -138,11 +142,13 @@ public class AnsiTarget : LogTarget
 
         lock (_table)
         {
+            // Captured output appends every frame. Keep the original startup window there,
+            // then let Spectre flush the latest rows at shutdown.
+            _dirty |= _interactive || _table.Rows.Count < MaxRows;
             if (IncludeTimeStamps) _table.AddRow(colTimestamp, colLevel, colMessage, colLogger, colError);
             else _table.AddRow(colLevel, colMessage, colLogger, colError);
             while (_table.Rows.Count > MaxRows)
                 _table.Rows.RemoveAt(0);
-            _dirty = true;
         }
     }
 

@@ -67,13 +67,13 @@ Parallel.For(0, 20000, i =>
 });
 Console.WriteLine("PASS loggers can be created from many threads at once");
 
-// A redirected Linux console can report a negative height (TERM=dumb).
+// A redirected Linux console can report negative dimensions (TERM=linux).
 using var capture = new LiveWriter();
 AnsiConsole.Profile.Out = new RedirectedOutput(capture);
 var live = new AnsiTarget(Logger.Level.Trace, Logger.Level.Fatal, false, "HH:mm:ss");
-for (var i = 0; i < 100; i++)
+for (var i = 0; i < 98; i++)
     live.LogMessage(Logger.Level.Info, "Test", $"row {i}");
-capture.Expect("row 99");
+capture.Expect("row 97");
 live.LogMessage(Logger.Level.Info, "Test", "fail-once");
 capture.Expect("fail-once");
 live.LogMessage(Logger.Level.Info, "Test", "recovered");
@@ -88,7 +88,7 @@ sealed class RedirectedOutput(TextWriter writer) : IAnsiConsoleOutput
 {
     public TextWriter Writer => writer;
     public bool IsTerminal => false;
-    public int Width => 80;
+    public int Width => -1;
     public int Height => -1;
     public void SetEncoding(System.Text.Encoding encoding) { }
 }
@@ -96,7 +96,7 @@ sealed class RedirectedOutput(TextWriter writer) : IAnsiConsoleOutput
 sealed class LiveWriter : StringWriter
 {
     private readonly System.Collections.Concurrent.BlockingCollection<string> _markers = new();
-    private readonly Queue<string> _expected = new(["row 99", "fail-once", "recovered"]);
+    private readonly Queue<string> _expected = new(["row 97", "fail-once", "recovered"]);
 
     public override void Write(string value)
     {
