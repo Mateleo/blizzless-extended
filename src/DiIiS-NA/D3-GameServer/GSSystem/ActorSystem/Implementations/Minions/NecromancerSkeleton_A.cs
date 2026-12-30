@@ -21,7 +21,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 			};
 
 			WalkSpeed *= 3;
-			DamageCoefficient = context.ScriptFormula(14) * 2f;
+			DamageCoefficient = context.ScriptFormula(11);
 			SetBrain(new MinionBrain(this));
 
 			Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Item] = 1;
@@ -37,9 +37,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 			Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
 			Attributes[GameAttributes.Summoned_By_SNO] = 453801;
 			Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
-
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] = 0.5f * context!.User!.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 0.5f * context!.User!.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0];
 
 			Attributes[GameAttributes.Pet_Type] = 0x8;
 

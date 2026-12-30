@@ -127,6 +127,9 @@ Retail data and footage don't give these. Correct them if a clip does.
   monster's blow.
 - **The Skeleton King's whirlwind:** hits four times a second; the data gives each hit's share (0.3) and not how often. The
   speeds of the goatman's spear and ice ball. Gluttony's gas cloud keeps its own figures.
+- **Necromancer:** Contamination's 100% falls once a second; Bone Spikes strikes within 5 units, though the data's radius is 10; Death
+  Valley's strip lies across the point aimed at. All skills of all classes reach about 10 units further than their radius
+  (`_GetTargetsInRadiusHelper`).
 - **Pets:** monsters take a tenth of their damage from a hero's pets; no footage shows what live takes.
 - **Story lines on the way:** every distance and delay.
 
@@ -136,6 +139,9 @@ Retail data and footage don't give these. Correct them if a clip does.
 - **Boss powers not done:** Siegebreaker's bite; Cydaea climbing her web (212136, 212237); Azmodan's demon portals; Urzael's
   stomp (361300); Adria's jump back (284247); Malthael's appendages (330063), rift (330084), orbs (347681) and lightning
   (348226, 358059); Diablo's lightning breath, charge, stomp and teleport; his Shadow's vanish (136237).
+- **Necromancer:** Simulacrum does nothing. Bone Spirit's Possession doesn't charm. Siphon Blood deals 300% each half second, where the
+  data says 150% and its pace isn't known. Not done: Blight's damage reduction, Decrepify's Borrowed Time, Land of the Dead's Shallow
+  Graves (Frozen Lands and Land of Plenty are approximate). Cursed Scythe slows instead of cursing.
 - **Not played:** the green sky of Caldeum's evacuation, Cydaea's 207632, and Act V's events 365120 (Firestorm) and 368970 (Treason's Final Reward), whose scenes no map holds.
 - **Not placed:** Leah in the Archives lobby (57337/35).
 - **Not known:** when the topics *The Worldstone*, *Leah and Cain's Travels* and *Leah's Childhood* appear, when the freed

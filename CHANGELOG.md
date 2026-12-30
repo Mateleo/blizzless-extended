@@ -83,6 +83,18 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **Higher difficulties give the experience and gold they promise.** The two bonuses were swapped: Torment XVI gives 17,000% more experience and 7,000% more gold.
 - **Dexterity no longer makes you dodge.** It gives armor, as in the live game since patch 2.1. Items and skills that raise your dodge chance still do.
 
+- **The Necromancer's skills do what their tooltips say.** Damage, reach, cost and cooldown now come from the game's data, with every rune. The largest changes:
+  - Skeletal Mages dealt eight times their damage. Army of the Dead's *Unconventional Warfare* dealt all its 50,000% to every monster in reach; it now strikes 40 times and shares it.
+  - Golems hit for 450% instead of 100%, and their runes work: the Bone Golem's whirlwind, the Blood Golem's veins, the Decay Golem's meals and the Ice Golem's blast.
+  - Command Skeletons' runes were mixed up. Skeletons attack whom you send them at, *Kill Command* makes them explode, and the fallen rise again one by one.
+  - Corpse Explosion goes off at the corpse, once. Corpse Lance no longer weakens you instead of the enemy.
+  - Grim Scythe's *Execution* killed 95% of weakened enemies instead of 5%.
+  - Bone Armor's *Limited Immunity* protects you. It used to protect nobody and take away your damage.
+  - Blood Rush costs health and has its 5 second cooldown. Bone Armor, Devour, Revive, Bone Spirit, Frailty and Decrepify are corrected as well.
+- **Your Necromancer starts with full Essence**, not an empty globe.
+- **Pets grow with you.** They kept the main stat and critical hits you had when they appeared, so a Necromancer's skeletons could still fight like level 1 at level 70. This goes for every class.
+- **Cone attacks no longer miss an enemy exactly straight ahead**, nor one you stand on.
+
 ### Loot
 
 - **Primal Ancient items drop.** Finish a solo Greater Rift 70 to unlock them; the first one is guaranteed, and every property rolls at its best.

@@ -86,7 +86,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._p6_necro_skeletonmage_f_archer_projectile, User.Position, 1f, (hit) =>
 			{
-				WeaponDamage(hit, 4.00f, DamageType.Physical);
+				WeaponDamage(hit, ScriptFormula(0), DamageType.Physical);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -313,15 +313,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		public override IEnumerable<TickTimer> Main()
 		{
 			var proj = ActorSno._skeletonmage_fire_projectile;
-			float dmg = 1.1f;
-			if (User.SNO == ActorSno._p6_necro_skeletonmage_f_archer)
+			// The Necromancer's Skeleton Archer borrows this power.
+			if (User is Minion { SNO: ActorSno._p6_necro_skeletonmage_f_archer, Master: { } hero })
 			{
-				proj = ActorSno._p6_necro_skeletonmage_f_archer_projectile;
-				dmg = 4f;
+				SetProjectile(this, ActorSno._p6_necro_skeletonmage_f_archer_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
+				{
+					WeaponDamage(hit, 1f, DamageType.Cold);
+					World.BuffManager.AddBuff(hero, hero, new SummonSkeletalMage.ArcherHaste());
+					projectile.Destroy();
+				});
+				return Launch();
 			}
 			SetProjectile(this, proj, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				ContactDamage(hit, DamageType.Fire, dmg);
+				ContactDamage(hit, DamageType.Fire, 1.1f);
 				projectile.Destroy();
 			});
 			return Launch();

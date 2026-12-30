@@ -15,7 +15,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 		{
 			Scale = 1.2f;
 			WalkSpeed *= 5;
-			float UsedEssense = 0f;
 			if (context.Rune_A > 0)
 				Rune_Flesh = true;
 
@@ -23,14 +22,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 			Attributes[GameAttributes.Summoned_By_SNO] = context.PowerSNO;
 			Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
 
-			DamageCoefficient = context.ScriptFormula(14) * 2f;
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] = (context.ScriptFormula(14) * context.User.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0]);
+			// Its share of the hero's weapon per bolt; the archer's own is higher, and Singularity adds to it for the Essence it took.
+			DamageCoefficient = context.ScriptFormula(context.Rune_E > 0 ? 17 : 1);
 			if (context.Rune_B > 0)
-			{
-				UsedEssense = (context as PowerSystem.Implementations.SummonSkeletalMage).Count;
-				Attributes[GameAttributes.Damage_Weapon_Min, 0] += (Attributes[GameAttributes.Damage_Weapon_Min, 0] / 100 * 3) * UsedEssense;
-			}
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = context.ScriptFormula(14) * context.User.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0];
+				DamageCoefficient *= 1f + context.ScriptFormula(10) * ((PowerSystem.Implementations.SummonSkeletalMage)context).Count;
 
 			Attributes[GameAttributes.Pet_Type] = 0x8;
 			if (context.Rune_C > 0)

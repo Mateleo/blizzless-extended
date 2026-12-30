@@ -2,6 +2,7 @@
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
@@ -18,9 +19,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
             Attributes[GameAttributes.Hitpoints_Cur] = 3000f * (master as Player).Attributes[GameAttributes.Hitpoints_Max];
             Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
 
-            Attributes[GameAttributes.Damage_Weapon_Min, 0] = 5f * (master as Player).Attributes[GameAttributes.Damage_Weapon_Min, 0];
-            Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 3 * master.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0] * (master as Player).Toon.Level;
-
+            DamageCoefficient = new PowerContext { User = master, World = world, PowerSNO = 451537 }.ScriptFormula(11);
         }
     }
     public class ConsumeFleshGolem : Minion
@@ -35,9 +34,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
             Attributes[GameAttributes.Hitpoints_Cur] = 3000f * (master as Player).Attributes[GameAttributes.Hitpoints_Max];
             Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
 
-            Attributes[GameAttributes.Damage_Weapon_Min, 0] = 5f * (master as Player).Toon.Level;
-            Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 3 * master.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0] * (master as Player).Toon.Level;
-
+            DamageCoefficient = new PowerContext { User = master, World = world, PowerSNO = 451537 }.ScriptFormula(11);
         }
     }
     public class IceGolem : Minion
@@ -52,9 +49,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
             Attributes[GameAttributes.Hitpoints_Cur] = 3000f * (master as Player).Attributes[GameAttributes.Hitpoints_Max];
             Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
 
-            Attributes[GameAttributes.Damage_Weapon_Min, 0] = 5f * (master as Player).Toon.Level;
-            Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 3 * master.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0] * (master as Player).Toon.Level;
-
+            DamageCoefficient = new PowerContext { User = master, World = world, PowerSNO = 451537 }.ScriptFormula(11);
         }
     }
     public class BoneGolem : Minion
@@ -69,9 +64,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
             Attributes[GameAttributes.Hitpoints_Cur] = 3000f * (master as Player).Attributes[GameAttributes.Hitpoints_Max];
             Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
 
-            Attributes[GameAttributes.Damage_Weapon_Min, 0] = 5f * (master as Player).Toon.Level;
-            Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 3 * master.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0] * (master as Player).Toon.Level;
-
+            DamageCoefficient = new PowerContext { User = master, World = world, PowerSNO = 451537 }.ScriptFormula(11);
         }
     }
     public class DecayGolem : Minion
@@ -86,9 +79,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
             Attributes[GameAttributes.Hitpoints_Cur] = 3000f * (master as Player).Attributes[GameAttributes.Hitpoints_Max];
             Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
 
-            Attributes[GameAttributes.Damage_Weapon_Min, 0] = 5f * (master as Player).Toon.Level;
-            Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 3 * master.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0] * (master as Player).Toon.Level;
-
+            DamageCoefficient = new PowerContext { User = master, World = world, PowerSNO = 451537 }.ScriptFormula(11);
         }
     }
     public class BloodGolem : Minion
@@ -103,9 +94,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
             Attributes[GameAttributes.Hitpoints_Cur] = 3000f * (master as Player).Attributes[GameAttributes.Hitpoints_Max];
             Attributes[GameAttributes.Attacks_Per_Second] = 1.0f;
 
-            Attributes[GameAttributes.Damage_Weapon_Min, 0] = 5f * (master as Player).Toon.Level;
-            Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 3 * master.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0] * (master as Player).Toon.Level;
-
+            DamageCoefficient = new PowerContext { User = master, World = world, PowerSNO = 451537 }.ScriptFormula(11);
         }
     }
 }
