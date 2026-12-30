@@ -211,7 +211,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		{
 			Vector2F arcDelta = arcDirection - arcCenter;
 			Vector2F circleDelta = circle.Center - arcCenter;
-			if (arcDelta == circleDelta)
+			if (arcDelta == circleDelta || circleDelta.Length() <= circle.Radius)
 				return true;
 
 			if (arcDelta.Angle(circleDelta) < arcLength / 2f)

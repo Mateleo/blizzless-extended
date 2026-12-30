@@ -137,7 +137,8 @@ namespace DiIiS_NA.GameServer.Core.Types.Math
 
 		public float Angle(Vector2F other)
 		{
-			return (float)System.Math.Acos(Dot(this, other) / Length() / other.Length());
+			// Rounding takes the cosine of two equal directions past 1, and the angle to NaN.
+			return (float)System.Math.Acos(System.Math.Clamp(Dot(this, other) / Length() / other.Length(), -1f, 1f));
 		}
 
 		public float Rotation()
