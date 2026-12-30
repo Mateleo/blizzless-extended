@@ -38,6 +38,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		// A lost connection can stay open for minutes. The hero leaves it before joining again, so
 		// what it earned there is saved first and nothing of it is written over the new game later.
+		// The socket goes first: a send to a dead link blocks for seconds.
 		public static void DropOtherConnections(Toon toon, GameClient joining)
 		{
 			foreach (var game in Games.Values)
@@ -45,9 +46,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				if (client == joining || (player.Toon.PersistentID != toon.PersistentID && player.ChallengeEnteredAs != toon.PersistentID)) continue;
 				Logger.Info("{0} joins again; closing the earlier connection to game {1}.", toon.Name, game.GameId);
-				RemovePlayerFromGame(client);
-				if (client.Connection is ClientSystem.Base.Connection connection) connection.Close();
+				client.Replaced = true;
+				if (client.Connection is ClientSystem.Base.Connection connection) connection.Abort();
 				else client.Connection.Disconnect();
+				RemovePlayerFromGame(client);
+				game.ResumeIfDeserted();
 			}
 		}
 
@@ -129,7 +132,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                         if (p != null)
                             game.ReleaseActivePlayerIndex(p.PlayerIndex);
 
-                        gameClient.BnetClient?.Account?.GameAccount?.LeaveGameSession((ulong)gameId);
+                        if (!gameClient.Replaced) gameClient.BnetClient?.Account?.GameAccount?.LeaveGameSession((ulong)gameId);
 
                         if (p != null)
                         {
@@ -148,7 +151,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                                 p.World?.Leave(p);
                             }
 
-                            if (gameClient.BnetClient != null)
+                            if (gameClient.Replaced)
+                                Logger.Trace("{0} stays in a game for battle.net.", toon.Name);
+                            else if (gameClient.BnetClient != null)
                             {
                                 gameClient.BnetClient.Account.GameAccount.ScreenStatus = D3.PartyMessage.ScreenStatus
                                     .CreateBuilder().SetScreen(1).SetStatus(0).Build();

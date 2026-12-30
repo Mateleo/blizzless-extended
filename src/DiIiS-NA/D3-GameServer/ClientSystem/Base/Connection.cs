@@ -252,6 +252,14 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 			_closed = true;
 		}
 
+		// Also ends a send that is blocked on a dead link. The network thread then reports the disconnect.
+		public void Abort()
+		{
+			_closed = true;
+			try { Socket?.Close(); }
+			catch (Exception) { }
+		}
+
 		public bool IsOpen() { return !_closed && Socket != null; }
 		public uint LastKeepAliveTick { get; set; }
 

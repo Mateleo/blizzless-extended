@@ -64,8 +64,25 @@ namespace DiIiS_NA.GameServer.ClientSystem
 				}
 			}
 
-			GameManager.DropOtherConnections(toon, client);
+			if (!game.BeginJoin())
+			{
+				Logger.Warn("Game {0} is closing, dropping client...", game.GameId);
+				client.Connection.Disconnect();
+				return;
+			}
+			try
+			{
+				GameManager.DropOtherConnections(toon, client);
+				JoinGame(client, message, game, toon);
+			}
+			finally
+			{
+				game.EndJoin();
+			}
+		}
 
+		private static void JoinGame(GameClient client, JoinBNetGameMessage message, Game game, Toon toon)
+		{
 			lock (game)
 			{
 

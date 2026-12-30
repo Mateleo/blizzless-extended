@@ -44,6 +44,9 @@ namespace DiIiS_NA.GameServer.ClientSystem
 
 		public bool IsLoggingOut { get; set; }
 
+		// The hero is joining on another connection, for which battle.net already shows it in a game.
+		public bool Replaced { get; set; }
+
 		public GameClient(IConnection connection)
 		{
 			TickingEnabled = false;

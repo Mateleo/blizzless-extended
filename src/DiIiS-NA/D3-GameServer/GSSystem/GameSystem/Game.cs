@@ -208,6 +208,42 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				PlayerSlotState.Leave(index);
 		}
 
+		private readonly object _joinLock = new object();
+		private int _joining;
+		private bool _closing, _lockdownOver;
+
+		// The game stays open, even without players, until EndJoin. False when it is already closing.
+		internal bool BeginJoin()
+		{
+			lock (_joinLock)
+			{
+				if (_closing || !Working) return false;
+				_joining++;
+				return true;
+			}
+		}
+
+		internal void EndJoin()
+		{
+			lock (_joinLock) _joining--;
+		}
+
+		private bool TryStartClosing()
+		{
+			lock (_joinLock)
+			{
+				if (_joining > 0 || !Players.IsEmpty || (Empty && !_lockdownOver)) return false;
+				return _closing = true;
+			}
+		}
+
+		// The player who paused is gone, and the one who joins does not know of the pause.
+		internal void ResumeIfDeserted()
+		{
+			lock (UpdateLock)
+				if (Players.IsEmpty) Paused = _softPaused = false;
+		}
+
 		public int PlayerGroupIndexCounter = 0;
 
 		public int CurrentQuest = -1;
@@ -423,7 +459,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			GameDbSession = new GameDBSession();
 			LockdownTimer = TickTimer.WaitSeconds(this, 60f, new Action<int>((q) =>
 			{
-				if (Empty || Players.IsEmpty)
+				_lockdownOver = true;
+				if (TryStartClosing())
 				{
 					Logger.Warn("All players disconnected, closing game session.");
 					Dispose();
@@ -497,9 +534,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				lock (_updateLock)
 				{
 					lockAcquiredMs = tickWatch.ElapsedMilliseconds;
-					if (Players.Count == 0 && !Empty)
+					if (TryStartClosing())
 					{
 						shouldClose = true;
+					}
+					else if (Players.IsEmpty && !Empty)
+					{
+						// Someone is still joining: nothing moves until they are in.
 					}
 					else if (!Paused && !SoftPaused)
 					{
@@ -791,6 +832,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				return;
 			}
 
+			var held = BeginJoin();
 			Task.Run(() =>
 			{
 				var joinedToon = joinedPlayer.Toon;
@@ -960,7 +1002,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				// The adventure client sets its rich presence from this trickle, after it knows the mode. Movement sends
 				// it too, but a player who joins and stands still would stay "In Menus" for their friends (#169).
 				joinedPlayer.SendOwnTrickle();
-			}).ContinueWith(join => OnEnterFailed(joinedPlayer, join), TaskContinuationOptions.OnlyOnFaulted);
+			}).ContinueWith(join =>
+			{
+				try { if (join.IsFaulted) OnEnterFailed(joinedPlayer, join); }
+				finally { if (held) EndJoin(); }
+			});
 		}
 
 		public void ShowOpenWorld(Player player)
