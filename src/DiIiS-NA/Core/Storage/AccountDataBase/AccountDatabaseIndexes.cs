@@ -110,6 +110,14 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
                     WarnPermissionDeniedOnce(targetKey, ex.MessageText);
                     return new IndexEnsureResult(created, skipped + (Definitions.Count - created - skipped), true);
                 }
+                catch (PostgresException ex)
+                {
+                    // Full disk, another server creating it at the same time, a customised table...
+                    // The server works without the index, only slower, and the next startup tries again.
+                    Logger.Warn("Cannot create account database index {0} ({1}). Server will continue without it.",
+                        def.Name, ex.MessageText);
+                    skipped++;
+                }
             }
 
             foreach (var table in analyzedTables)

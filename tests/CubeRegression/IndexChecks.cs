@@ -22,6 +22,7 @@ static class IndexChecks
         TestDumpSqlUpgradeAndPartialRecovery(configPath, admin, adminConnStr);
         TestExistingIndexesUnderOtherNames(configPath, admin, adminConnStr);
         TestUnprivilegedDatabaseUser(configPath, admin, adminConnStr);
+        TestOneFailingIndexDoesNotStopTheRest(configPath, admin, adminConnStr);
     }
 
     static Configuration BuildConfig(string configPath, NpgsqlConnectionStringBuilder conn)
@@ -187,6 +188,32 @@ static class IndexChecks
             Exec(admin, $"DROP DATABASE IF EXISTS {db} WITH (FORCE)");
             Exec(admin, $"DROP ROLE IF EXISTS {role}");
         }
+    }
+
+    // An index is only an optimisation: one that cannot be built (full disk, two servers starting
+    // at once, ...) must neither stop the server from starting nor keep the others from being built.
+    static void TestOneFailingIndexDoesNotStopTheRest(string configPath, NpgsqlConnection admin, NpgsqlConnectionStringBuilder baseConn)
+    {
+        var db = "idx_fail_" + Guid.NewGuid().ToString("N");
+        Exec(admin, $"CREATE DATABASE {db}");
+        try
+        {
+            var conn = new NpgsqlConnectionStringBuilder(baseConn.ConnectionString) { Database = db };
+            var cfg = BuildConfig(configPath, conn);
+            new SchemaUpdate(cfg).Execute(false, true);
+
+            using var sql = new NpgsqlConnection(conn.ConnectionString);
+            sql.Open();
+            Exec(sql, "ALTER TABLE quests RENAME COLUMN questid TO questid_unavailable");
+
+            var broken = AccountDatabaseIndexes.Ensure(cfg);
+            Require(!broken.PermissionDenied && broken.Created == AccountDatabaseIndexes.Definitions.Count - 1,
+                $"One failing index should leave the other {AccountDatabaseIndexes.Definitions.Count - 1} built, got {broken}");
+
+            Exec(sql, "ALTER TABLE quests RENAME COLUMN questid_unavailable TO questid");
+            Require(AccountDatabaseIndexes.Ensure(cfg).Created == 1, "The next startup should build the index that failed");
+        }
+        finally { Exec(admin, $"DROP DATABASE IF EXISTS {db} WITH (FORCE)"); }
     }
 
     static HashSet<string> ListIndexes(NpgsqlConnection sql)
