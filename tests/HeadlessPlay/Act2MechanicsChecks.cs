@@ -25,7 +25,7 @@ internal static class Act2MechanicsChecks
     {
         var s = new Session(o, HostSetup.EnsureToons(o, heroes, $"am{Guid.NewGuid():N}"), act: 100, quest: quest, step: step, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        foreach (var bot in s.Bots) bot.Player.Attributes[GameAttributes.Invulnerable] = true;
+        foreach (var bot in s.Bots) bot.Protect();
         return s;
     }
 

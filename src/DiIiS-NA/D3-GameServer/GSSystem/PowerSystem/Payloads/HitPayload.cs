@@ -625,7 +625,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					}
 
 					ScaleDamage(playerTarget.LegacyOfDreamsDamageTaken, "Legacy of Dreams reduction", source: CombatMeter.LegacyOfDreamsSource(playerTarget), kind: "Mitigation");
-					TotalDamage *= 0.1f;
+					// Heroes against heroes only: a monster's hit is worth all the game data gives it.
+					if (Context.User is Player or Minion { Master: Player })
+						TotalDamage *= 0.1f;
 					break;
 				}
 				case Minion { Master: Player playerOwner }:

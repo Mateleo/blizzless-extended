@@ -72,6 +72,17 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **Companions and town NPCs walk cleanly and stay beside you.** Story escorts and hired followers start beside you instead of standing inside your hero (including after waypoints, portals and resuming quests), hired followers pathfind on walkable ground and catch up cleanly around corners, NPCs returning to their posts (such as Captain Rumford at the New Tristram gate) walk at true speed without overshooting, and proximity quest conversations with a quest icon (such as finding the Scoundrel at the Old Mill) show on the minimap.
 - **Monsters no longer freeze in place when a hero is more than 30 units away.** Non-boss monsters, champions, rares and uniques now finish an attack action when their target is out of reach, ranged monsters fire up to their power's range instead of dropping targets past 30 units, walks that end out of range no longer launch an attack, and stationary monsters wait without burning cooldowns — so encounters like Nigel Cutthroat's wave at the Old Mill charge straight into the fight. Ordinary packs still notice you from no farther than before.
 
+### Combat
+
+- **Monsters hit as hard as in the live game.** Every blow a monster or trap landed on you was cut to a tenth, so you could stand among demons unharmed. Now you lose what the game's data says, which matches the life lost in a full retail playthrough. Expect to need potions, armor and Vitality: the Butcher takes about a tenth of a level 26 hero's life with each plain blow on Hard. Blows between heroes, and on your pets, are as before.
+- **Elite powers use the damage of the game's data**, such as Molten explosions, Desecrator pools, Arcane beams and Mortar shells. Armor used to stop the Molten explosion altogether. Overlapping pools of one power now burn you one at a time, and an Illusionist's copies deal a quarter of the damage.
+- **Common monsters' own attacks follow the data too**: the Skeleton King, quill fiends, winged demons, succubi, skeleton mages, goatman shamans and Fallen Lunatics. The Skeleton King's cleave hit twice with each swing, and his whirlwind six times too hard.
+- **Goatman spearmen throw spears** instead of a fallen shaman's fireballs, and the goatman shaman's ice ball flies. It used to hang in front of him.
+- **Vitality is worth what it should.** Every point gave 10 life once you rejoined a game, at any level. It now gives 10 up to level 35, 35 at level 60 and 100 at level 70, for you and for hired followers.
+- **Monsters no longer gain hidden health and damage from your level and Paragon**, up to 30% more of both at high Paragon.
+- **Higher difficulties give the experience and gold they promise.** The two bonuses were swapped: Torment XVI gives 17,000% more experience and 7,000% more gold.
+- **Dexterity no longer makes you dodge.** It gives armor, as in the live game since patch 2.1. Items and skills that raise your dodge chance still do.
+
 ### Loot
 
 - **Primal Ancient items drop.** Finish a solo Greater Rift 70 to unlock them; the first one is guaranteed, and every property rolls at its best.

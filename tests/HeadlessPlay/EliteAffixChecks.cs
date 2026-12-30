@@ -510,7 +510,7 @@ internal static class EliteAffixChecks
                     leader.Attributes[HpCur] = leader.Attributes[HpMaxTotal];
                     world.BuffManager.RemoveBuffs(leader, 285770);
                     world.BuffManager.AddBuff(leader, leader, new MonsterAffixReflectsDamage.ReflectDamageBuff());
-                    reflectCap = 0.6f * leader.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
+                    reflectCap = 0.6f * ((GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.GameBalance][19760].Data).MonsterLevel[s.Game.MonsterLevel].Dmg * s.Game.MonsterDamageModifier(world);
                 }
                 s.WaitUntil(() => false, TimeSpan.FromSeconds(1.3));
                 lock (s.Game.UpdateLock)
@@ -527,7 +527,7 @@ internal static class EliteAffixChecks
                 heroAfter = player.Attributes[HpCur];
                 var lost = heroBefore - heroAfter;
                 ok &= Scenarios.Expect(shieldUp && lost > 0.5f && lost <= reflectCap + 0.5f,
-                    $"ReflectsDamage: a 40000 hit reflects at most 0.6 x the monster's min damage (lost {lost:0.0}, cap {reflectCap:0.0}, shield={shieldUp})");
+                    $"ReflectsDamage: a 40000 hit reflects at most 0.6 x its level's damage (lost {lost:0.0}, cap {reflectCap:0.0}, shield={shieldUp})");
                 return ok;
             }
             case "Missile Dampening":

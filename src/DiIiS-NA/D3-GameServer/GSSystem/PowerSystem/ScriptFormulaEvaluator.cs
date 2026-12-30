@@ -292,7 +292,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			result = 0;
 			if (attributes.Owner?.World is not { Game: { } game } world) return false;
 
-			var (healthLevel, _, levels) = ActorSystem.Monster.ScalingFor(game);
+			var (healthLevel, levels) = ActorSystem.Monster.ScalingFor(game);
 			if (identifier == 101)
 			{
 				result = levels.MonsterLevel[healthLevel].HPMin * game.MonsterHealthModifier(world);

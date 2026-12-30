@@ -44,7 +44,7 @@ internal static class ActThreeMechanicsChecks
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"am{Guid.NewGuid():N}"), act: act, quest: act == 3000 ? null : quest, step: act == 3000 ? null : step, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+        s.Bot0.Protect();
         return s;
     }
 

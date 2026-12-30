@@ -30,7 +30,7 @@ internal static class HiddenMarkerChecks
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"hid{Guid.NewGuid():N}"), act: act, quest: quest, step: step, level: 60);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        s.Bot0.Player.Attributes[DiIiS_NA.GameServer.MessageSystem.GameAttributes.Invulnerable] = true;
+        s.Bot0.Protect();
         return s;
     }
 

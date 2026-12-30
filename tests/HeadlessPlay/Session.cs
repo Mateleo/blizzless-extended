@@ -1,3 +1,4 @@
+using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using DiIiS_NA.D3_GameServer;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
@@ -40,6 +41,17 @@ public sealed class Bot
     public void Leave() => Client?.Close();
 
     public void CompleteLoad() => Client.Send(new LoadCompleteMessage { Id = (int)Opcodes.LoadCompleteMessage });
+
+    // For the whole session: each new place takes the plain attribute away as it finishes loading.
+    public void Protect()
+    {
+        var fixedMap = Player.Attributes.FixedMap;
+        lock (Player.World.Game.UpdateLock)
+        {
+            if (!fixedMap.Contains(FixedAttribute.Invulnerable)) fixedMap.Add(FixedAttribute.Invulnerable, a => a[GameAttributes.Invulnerable] = true);
+            Player.Attributes.BroadcastChangedIfRevealed();
+        }
+    }
 
     public void DrinkPotionIfLow()
     {

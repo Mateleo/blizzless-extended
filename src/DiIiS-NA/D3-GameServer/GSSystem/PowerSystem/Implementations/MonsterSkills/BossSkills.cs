@@ -41,9 +41,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			WeaponDamage(GetBestMeleeEnemy(11f), 1.0f, DamageType.Physical);
 			AttackPayload attack = new AttackPayload(this);
-			attack.Targets = GetEnemiesInArcDirection(User.Position, TargetPosition, 10f, 120f);
+			attack.Targets = GetEnemiesInArcDirection(User.Position, TargetPosition, 11f, 120f);
 			attack.AddWeaponDamage(1.0f, DamageType.Physical);
 			attack.Apply();
 			yield break;
@@ -63,6 +62,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(0)]
 		public class WhirlwindEffect : PowerBuff
 		{
+			// The third contact of the power's data, BaseDamageScalar.
+			private const float TickShare = 0.3f;
 			private TickTimer _damageTimer;
 			private TickTimer _AnimTimer;
 
@@ -104,11 +105,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					_damageTimer = WaitSeconds(0.25f);
 					AttackPayload attack = new AttackPayload(this);
 					attack.Targets = GetEnemiesInRadius(User.Position, 10f);
-					attack.AddWeaponDamage(1.75f, DamageType.Physical);
-					attack.OnHit = (hitPayload) =>
-					{
-
-					};
+					attack.AddWeaponDamage(TickShare, DamageType.Physical);
 					attack.Apply();
 				}
 
@@ -261,7 +258,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			yield return WaitSeconds(0.5f);
 			AttackPayload attack = new AttackPayload(this);
 			attack.Targets = GetEnemiesInRadius(User.Position, 25f);
-			attack.AddWeaponDamage(3.5f, DamageType.Fire);
+			attack.AddDamage(ScriptFormula(13), ScriptFormula(14), DamageType.Fire);
 			attack.OnHit = hit =>
 			{
 				hit.Target.PlayEffectGroup(184544);
