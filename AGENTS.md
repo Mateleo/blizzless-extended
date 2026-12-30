@@ -54,8 +54,8 @@ Run from the repository root on Linux:
 - `tools/check.sh ci` — `fast` + disposable PostgreSQL 17 migration, Cube reload check, REST login.
 - `tools/check.sh play /abs/path/to/game [SCENARIO ...]` — `ci` + TCP bot scenarios (default suite) in a
   disposable database; safe to run concurrently.
-- `tools/check.sh full /abs/path/to/game` — `ci` + every HeadlessPlay scenario across `CHECK_JOBS` (default 2,
-  max 4) isolated containers. The pre-release gate.
+- `tools/check.sh full /abs/path/to/game` — `ci` + every HeadlessPlay scenario across `CHECK_JOBS` (automatic up to 4,
+  max 6) isolated containers. The pre-release gate.
 - `CHECK_TRACES=1` replays live `ServerTrace` transitions against the formal models (only the models a scenario
   exercises); `CHECK_TIMINGS=1` prints update-lock stalls and tick phases.
 - `tools/tla-check.sh` — `specs/tla/` matches `tests/FormalProofs/Models/`; with `TLA2TOOLS_JAR` set it also runs

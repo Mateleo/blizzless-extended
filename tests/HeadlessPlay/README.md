@@ -42,6 +42,12 @@ recordings.
 
 `tools/check.sh full` runs all of them but `assets` and `autoplay`. What each one asserts in detail is in its code.
 
+The full run needs Bash 5.1 or later for `wait -n -p`. It chooses up to four workers from the available CPUs and memory.
+Use `CHECK_JOBS=1` through `6` to override it. Each worker uses a separate PostgreSQL container and claims the next
+scenario from a shared list. `durations.txt` holds approximate seconds for ordering only. New scenarios default to 45 seconds.
+Timing checks run together in a final worker after the parallel workers exit. The suite checks starts and results against
+the registry, including when a worker times out. Run `tests/HeadlessPlay/test-coverage.sh` to test that accounting offline.
+
 ### Protocol and session
 
 | Name | Bots | Checks |

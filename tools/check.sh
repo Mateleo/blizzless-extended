@@ -41,7 +41,7 @@ containers_file="$tmp/containers.list"
 cleanup() {
   if [[ -f "$containers_file" ]]; then
     while IFS= read -r cid; do
-      [[ -n "$cid" ]] && docker rm -f "$cid" >/dev/null 2>&1 || true
+      if [[ -n "$cid" ]]; then docker rm -f "$cid" >/dev/null 2>&1 || true; fi
     done < "$containers_file"
   fi
   rm -rf "$tmp"
@@ -92,6 +92,11 @@ run_headless_slot() {
     exec {lock_fd}>&-
   done
   (( attempt < 2000 )) || { echo "No free HeadlessPlay slots" >&2; exit 1; }
+  if [[ ${1:-} == --worker ]]; then
+    shift
+    # Keep the port lock across exec. The parent can now stop timeout and its process group.
+    exec timeout -k 5s 40m dotnet "$workdir/headless/HeadlessPlay.dll" --publish "$workdir" --port "$base" --fresh "$@"
+  fi
   local status=0
   timeout 40m dotnet "$workdir/headless/HeadlessPlay.dll" --publish "$workdir" --port "$base" --fresh "$@" >"$workdir/run.log" 2>&1 || status=$?
   exec {lock_fd}>&-
@@ -118,65 +123,101 @@ if [[ "$mode" == play ]]; then
     dotnet run --project tests/FormalProofs -c Release --no-build -- --replay-live "$tmp/main/traces"
   fi
 elif [[ "$mode" == full ]]; then
-  jobs=${CHECK_JOBS:-2}
+  tests/HeadlessPlay/test-coverage.sh
+  jobs=${CHECK_JOBS:-}
+  if [[ -z $jobs ]]; then
+    jobs=$(nproc)
+    available=$(awk '/^MemAvailable:/ {print int($2 / 3145728)}' /proc/meminfo)
+    if (( jobs > available )); then jobs=$available; fi
+    if (( jobs < 1 )); then jobs=1; fi
+    if (( jobs > 4 )); then jobs=4; fi
+  fi
   [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo "CHECK_JOBS must be a positive integer, got $jobs" >&2; exit 2; }
-  if (( jobs > 4 )); then jobs=4; fi
+  if (( jobs > 6 )); then jobs=6; fi
 
-  mapfile -t all_scenarios < <(grep -oE '^\s*\["[a-z0-9]+"\] =' tests/HeadlessPlay/Scenarios.cs | grep -oE '[a-z0-9]+')
-  multi_ref=(smoke party rejoin itemcmd)
-  multi=()
-  single=()
+  dotnet "tests/HeadlessPlay/bin/Release/net10.0/linux-x64/HeadlessPlay.dll" --list > "$tmp/registry"
+  mapfile -t all_scenarios < "$tmp/registry"
+  quiet=()
+  queue=()
   for s in "${all_scenarios[@]}"; do
-    case "$s" in assets|autoplay|login) continue ;; esac
-    if printf '%s\n' "${multi_ref[@]}" | grep -qx "$s"; then
-      multi+=("$s")
-    else
-      single+=("$s")
-    fi
+    case "$s" in
+      assets|autoplay|login) continue ;;
+      genstall|affixload|eliteaffixes|revealstress|pilotreach) quiet+=("$s") ;;
+      *) queue+=("$s") ;;
+    esac
   done
-
-  echo "Running full HeadlessPlay suite (${#multi[@]} multi-bot + ${#single[@]} single-bot scenarios) across $jobs parallel worker(s)"
-  pids=()
-  worker_dirs=()
-  for ((w=0; w<jobs; w++)); do
-    wdir="$tmp/w$w"
-    worker_dirs+=("$wdir")
-    if (( w > 0 )); then
-      start_isolated_env "$wdir"
-    else
-      wdir="$tmp/main"
-      worker_dirs[0]="$wdir"
-    fi
-    slice=()
-    for ((i=w; i<${#single[@]}; i+=jobs)); do
-      slice+=("${single[$i]}")
-    done
-    (
-      set -Eeuo pipefail
-      if [[ ${CHECK_TRACES:-0} == 1 ]]; then export DIIIS_TLA_TRACE="$wdir/traces"; fi
-      if (( w == 0 && ${#multi[@]} > 0 )); then
-        run_headless_slot "$wdir" $(($$ + w * 97)) --game "$game" --bots 2 "${multi[@]}"
-      fi
-      if (( ${#slice[@]} > 0 )); then
-        run_headless_slot "$wdir" $(($$ + w * 97 + 13)) --game "$game" "${slice[@]}"
-      fi
-      if [[ ${CHECK_TRACES:-0} == 1 && -d "$wdir/traces" ]]; then
-        dotnet run --project tests/FormalProofs -c Release --no-build -- --replay-live "$wdir/traces"
-      fi
-    ) >"$wdir/worker.out" 2>&1 &
-    pids+=($!)
+  (( ${#queue[@]} > 0 ))
+  printf '%s\n' "${queue[@]}" "${quiet[@]}" > "$tmp/requested"
+  # Approximate seconds only affect priority. New scenarios go ahead of short checks.
+  awk 'NR==FNR {weight[$1]=$2; next} {print ($1 in weight ? weight[$1] : 45), $1}' \
+    tests/HeadlessPlay/durations.txt <(printf '%s\n' "${queue[@]}") | sort -k1,1nr -s | cut -d' ' -f2 > "$tmp/order"
+  mapfile -t queue < "$tmp/order"
+  mkdir "$tmp/claims"
+  echo "Running full HeadlessPlay suite (${#queue[@]} parallel + ${#quiet[@]} isolated scenarios) across $jobs parallel worker(s)"
+  dirs=("$tmp/main")
+  for ((w=1; w<jobs; w++)); do
+    dirs+=("$tmp/w$w")
+    start_isolated_env "$tmp/w$w"
   done
 
   failed=0
-  for ((w=0; w<jobs; w++)); do
-    if ! wait "${pids[$w]}"; then
-      failed=1
-      echo "=== Worker $w FAILED ===" >&2
-      cat "${worker_dirs[$w]}/worker.out" >&2
-    else
-      echo "=== Worker $w PASSED ==="
-      cat "${worker_dirs[$w]}/worker.out"
-    fi
-  done
+  db_failed=0
+  run_group() {
+    local group=$1 count=$2 w dir pid status log
+    shift 2
+    local -A workers=() monitors=()
+    for ((w=0; w<count; w++)); do
+      dir=${dirs[w]}
+      docker wait "$(<"$dir/container.id")" >/dev/null &
+      monitors[$!]=$w
+      (
+        if [[ ${CHECK_TRACES:-0} == 1 ]]; then export DIIIS_TLA_TRACE="$dir/traces"; fi
+        run_headless_slot "$dir" $(($$ + w * 97)) --worker --game "$game" --bots 2 "$@"
+      ) >"$dir/$group.log" 2>&1 &
+      workers[$!]=$w
+    done
+    while (( ${#workers[@]} )); do
+      status=0
+      wait -n -p pid "${!workers[@]}" "${!monitors[@]}" || status=$?
+      if [[ -v monitors[$pid] ]]; then
+        echo "Worker ${monitors[$pid]} lost its PostgreSQL container (docker wait ended). Stopping suite." >&2
+        failed=1
+        db_failed=1
+        kill "${!workers[@]}" 2>/dev/null || true
+        wait "${!workers[@]}" 2>/dev/null || true
+        break
+      fi
+      w=${workers[$pid]}
+      unset 'workers[$pid]'
+      dir=${dirs[w]}
+      log="$dir/$group.log"
+      if (( status )); then
+        failed=1
+        echo "=== Worker $w FAILED (exit $status) ===" >&2
+        cat "$log" >&2
+      else
+        echo "=== Worker $w PASSED ==="
+        grep -E 'scenario .* passed in |ALL PASSED' "$log" || cat "$log"
+      fi
+      if [[ ${CHECK_TIMINGS:-0} == 1 ]]; then
+        grep -E "held the update lock|more than Game.UpdateFrequency" "$dir/logs/headless.log" || true
+      fi
+    done
+    kill "${!monitors[@]}" 2>/dev/null || true
+    wait "${!monitors[@]}" 2>/dev/null || true
+  }
+
+  # All workers support the two-bot scenarios (smoke, party, rejoin and itemcmd).
+  run_group parallel "$jobs" --claim-dir "$tmp/claims" "${queue[@]}"
+  if (( ! db_failed && ${#quiet[@]} )); then run_group quiet 1 "${quiet[@]}"; fi
+  shopt -s nullglob
+  awk -f tests/HeadlessPlay/coverage.awk "$tmp/requested" "$tmp"/*/{parallel,quiet}.log || failed=1
+  if [[ ${CHECK_TRACES:-0} == 1 ]]; then
+    for dir in "${dirs[@]}"; do
+      if [[ -d "$dir/traces" ]]; then
+        dotnet run --project tests/FormalProofs -c Release --no-build -- --replay-live "$dir/traces" || failed=1
+      fi
+    done
+  fi
   (( failed == 0 )) || exit 1
 fi

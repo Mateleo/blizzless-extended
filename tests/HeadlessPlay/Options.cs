@@ -15,6 +15,7 @@ public sealed class Options
     public int Act;
     public int Difficulty;
     public List<string> Scenarios = new();
+    public string ClaimDirectory;
     public string LogFile = "";
     public string CampaignTrace;
     public bool Verbose;
@@ -57,6 +58,7 @@ public sealed class Options
                 case "--log": o.LogFile = Next(); break;
                 case "--campaign-trace": o.CampaignTrace = Path.GetFullPath(Next()); break;
                 case "--bots": o.Bots = int.Parse(Next()); break;
+                case "--claim-dir": o.ClaimDirectory = Path.GetFullPath(Next()); break;
                 case "--act1-report": o.ActOneReport = Path.GetFullPath(Next()); break;
                 case "--act1-quest": o.ActOneQuest = int.Parse(Next()); break;
                 case "--act1-step": o.ActOneStep = int.Parse(Next()); break;
