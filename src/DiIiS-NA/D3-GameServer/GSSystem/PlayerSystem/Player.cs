@@ -1442,11 +1442,10 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         Attributes[GameAttributes.Core_Attributes_From_Item_Bonus_Multiplier] = 1;
 
         Attributes[GameAttributes.Hitpoints_Factor_Level] = Toon.HeroTable.HitpointsFactorLevel;
-        Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Level - 35, 0);
 
         Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = (int)1;
         Attributes[GameAttributes.Hitpoints_Factor_Level] = (int)Toon.HeroTable.HitpointsFactorLevel;
-        Attributes[GameAttributes.Hitpoints_Factor_Vitality] = PlaysChallengeHero ? ChallengeRifts.HeroLifePerVitality : 10f;
+        Attributes[GameAttributes.Hitpoints_Factor_Vitality] = LifePerVitality(Level);
         Attributes[GameAttributes.Hitpoints_Max] = (int)Toon.HeroTable.HitpointsMax;
 
         Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
@@ -4532,21 +4531,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         }
     }
 
-    public float DodgeChance
+    // Dexterity gives armor, and no dodge since patch 2.1.
+    public float DodgeChance => Math.Min(Attributes[GameAttributes.Dodge_Chance_Bonus], 0.75f);
+
+    internal static float LifePerVitality(int level)
     {
-        get
-        {
-            var dex = TotalDexterity;
-            var dodgeChance = dex / (250f * Attributes[GameAttributes.Level] + dex);
-
-            if (dex > 7500f) dodgeChance += 0.04f;
-            else if (dex > 6500f) dodgeChance += 0.02f;
-            else if (dex > 5500f) dodgeChance += 0.01f;
-
-            dodgeChance = 1f - (1f - dodgeChance) * (1f - Attributes[GameAttributes.Dodge_Chance_Bonus]);
-
-            return Math.Min(dodgeChance, 0.75f);
-        }
+        var rows = ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19741].Data).Experience;
+        return rows[Math.Clamp(level, 1, rows.Count) - 1].LifePerVitality;
     }
 
     #endregion
@@ -5753,7 +5744,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 Attributes[GameAttributes.Resource_Cur, Attributes[GameAttributes.Resource_Type_Secondary] - 1] =
                     Attributes[GameAttributes.Resource_Max_Total, Attributes[GameAttributes.Resource_Type_Secondary] - 1];
 
-                Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Level - 35, 0);
+                Attributes[GameAttributes.Hitpoints_Factor_Vitality] = LifePerVitality(Level);
 
                 Attributes.BroadcastChangedIfRevealed();
 

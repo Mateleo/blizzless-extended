@@ -101,7 +101,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			Attributes[GameAttributes.Damage_Weapon_Min, 0] = 6f;
 			Attributes[GameAttributes.General_Cooldown] = 0;
 			Attributes[GameAttributes.Hit_Chance] = 1;
-			Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Attributes[GameAttributes.Level] - 35, 0);
+			Attributes[GameAttributes.Hitpoints_Factor_Vitality] = Player.LifePerVitality(Attributes[GameAttributes.Level]);
 			Attributes[GameAttributes.Hitpoints_Max] = 276f;
 			Attributes[GameAttributes.Hitpoints_Cur] = 1f;
 			Attributes[GameAttributes.Level_Cap] = 70;
@@ -185,7 +185,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 				Attributes[GameAttributes.Block_Chance] = GetItemBonus(GameAttributes.Block_Chance_Item_Total);
 				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Item] = GetItemBonus(GameAttributes.Hitpoints_Max_Percent_Bonus_Item);
 				Attributes[GameAttributes.Hitpoints_Max_Bonus] = GetItemBonus(GameAttributes.Hitpoints_Max_Bonus);
-				Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Attributes[GameAttributes.Level] - 35, 0);
+				Attributes[GameAttributes.Hitpoints_Factor_Vitality] = Player.LifePerVitality(Attributes[GameAttributes.Level]);
 				Attributes[GameAttributes.Hitpoints_Regen_Per_Second] = GetItemBonus(GameAttributes.Hitpoints_Regen_Per_Second) + 10f + (10f * Attributes[GameAttributes.Level]);
 
 				Attributes[GameAttributes.Core_Attributes_From_Item_Bonus_Multiplier] = 1;

@@ -1820,8 +1820,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             public float HPMod { get; private set; }
             public float DmgMod { get; private set; }
             public float F2 { get; private set; }
-            public float XPMod { get; private set; }
             public float GoldMod { get; private set; }
+            public float XPMod { get; private set; }
 
             public float F5 { get; private set; }
             public int I0 { get; private set; }
@@ -1831,8 +1831,8 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
                 HPMod = stream.ReadValueF32();
                 DmgMod = stream.ReadValueF32();
                 F2 = stream.ReadValueF32();
-                XPMod = stream.ReadValueF32();
                 GoldMod = stream.ReadValueF32();
+                XPMod = stream.ReadValueF32();
                 F5 = stream.ReadValueF32();
                 I0 = stream.ReadValueS32();
                 I1 = stream.ReadValueS32();

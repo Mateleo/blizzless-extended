@@ -241,8 +241,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public const int HeroParagon = 2800;
 
-		public const float HeroLifePerVitality = 100;
-
 		private static readonly ushort[] HeroParagonPoints = { 1400, 700, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50 };
 
 		public static void Outfit(Player player, ChallengeRiftWeek week)

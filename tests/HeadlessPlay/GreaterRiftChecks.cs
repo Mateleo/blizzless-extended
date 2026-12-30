@@ -133,7 +133,7 @@ internal static class GreaterRiftChecks
         var roll = sample.Attributes[GameAttributes.Hitpoints_Max] / (row.HPMod * sample.HpMultiplier);
         var adjustment = sample.Attributes[GameAttributes.Damage_Weapon_Min, 0] / (row.DmgMod * sample.DmgMultiplier * stats.Dmg);
         ok &= Scenarios.Expect(rift.Monsters.Any(m => m.Visible && m.Attributes[GameAttributes.Level] == 70) &&
-            roll >= stats.HPMin * .9999f && roll <= (stats.HPMin + stats.HPDelta) * 1.0001f && Math.Abs(adjustment - (1 + .1 * Math.Log10(71))) < .001,
+            roll >= stats.HPMin * .9999f && roll <= (stats.HPMin + stats.HPDelta) * 1.0001f && Math.Abs(adjustment - 1) < .001,
             $"{label} populated at 70, HP x{row.HPMod} roll {roll}, damage x{row.DmgMod} adjustment {adjustment}");
 
         if (expired) ok &= ReviveAtCorpseRepeatedly(s, leader, gate, label);

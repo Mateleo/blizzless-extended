@@ -122,6 +122,10 @@ Retail data and footage don't give these. Correct them if a clip does.
   Myriam's cemetery lines and Lorath's last two in the marsh.
 - **Towns:** which vendor callout and which camp fire talk comes first.
 - **Traps:** the punji gate's half circle, and the larva cloud's and molten pool's damage per second.
+- **Elite powers:** that the Arcane beam's damage falls at each 0.2 s refresh, that pools of one power do not add up, the
+  Mortar shell's inner radius of 3, and that champions, rares and their minions swing for 2.5, 3.5 and 1.5 times a plain
+  monster's blow.
+- **Pets:** monsters take a tenth of their damage from a hero's pets; no footage shows what live takes.
 - **Story lines on the way:** every distance and delay.
 
 ## Still open

@@ -83,6 +83,7 @@ public static class Scenarios
         ["triggeredcallouts"] = TriggeredCalloutChecks.Run,
         ["ambientdeaths"] = AmbientDeathChecks.Run,
         ["traps"] = TrapChecks.Run,
+        ["monsterdamage"] = MonsterDamageChecks.Run,
         ["banter"] = BanterChecks.Run,
         ["followerlines"] = FollowerLineChecks.Run,
         ["townlists"] = TownListChecks.Run,

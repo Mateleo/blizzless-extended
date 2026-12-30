@@ -61,13 +61,15 @@ internal static class DifficultyChecks
         var ok = Scenarios.Expect(p.Level == 70 && game.Difficulty == d && mods.HealthByDifficulty[d] == 1 && mods.GetDamageByDifficulty(d) == 1
             && game.HpModifier == hp && game.DmgModifier == damage && game.XpModifier == 1 + row.XPMod && game.GoldModifier == 1 + row.GoldMod,
             $"difficulty {d}: HP x{game.HpModifier}, damage x{game.DmgModifier}, XP x{game.XpModifier}, gold x{game.GoldModifier}");
+        // Torment XVI as players know it: 7,000% more gold and 17,000% more experience.
+        if (d == 19) ok &= Scenarios.Expect(row.GoldMod == 70 && row.XPMod == 170, $"Torment XVI: gold +{row.GoldMod:P0}, XP +{row.XPMod:P0}");
         var mob = new Monster(p.World, ActorSno._zombie_a, new TagMap());
         mob.EnterWorld(p.Position);
         var level = Table(19760).MonsterLevel[70];
         var roll = mob.Attributes[GameAttributes.Hitpoints_Max] / (hp * mob.HpMultiplier);
         var ratio = mob.Attributes[GameAttributes.Damage_Weapon_Min, 0] / (level.Dmg * mob.DmgMultiplier * damage);
         ok &= Scenarios.Expect(mob.Attributes[GameAttributes.Level] == 70 && roll >= level.HPMin * .9999f &&
-            roll <= (level.HPMin + level.HPDelta) * 1.0001f && Math.Abs(ratio - (1 + .1 * Math.Log10(71))) < .001,
+            roll <= (level.HPMin + level.HPDelta) * 1.0001f && Math.Abs(ratio - 1) < .001,
             $"new zombie HP roll {roll}, damage level adjustment {ratio}");
         mob.Destroy();
         var pool = ItemGenerator.LegendaryPool(70, null, p.Toon.Class, torment: d >= 4);
