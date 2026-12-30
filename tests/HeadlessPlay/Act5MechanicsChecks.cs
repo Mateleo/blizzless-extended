@@ -169,9 +169,12 @@ internal static class Act5MechanicsChecks
         ok &= Expect(pointed.Count == 1 && IsRight(pointed[0]), $"257120: the arrow leads to it ({pointed.Count})");
         ok &= Expect(Take(s, passages.Single(IsRight)) && s.WaitUntil(() => At(s, Witch, 108), Soon), $"257120/108: entering it starts the search for the ruins ({Step(s)})");
         ok &= Expect(Heard(s, 351869) == 1, $"257120: the hero has found the passage (351869: {Heard(s, 351869)})");
-        var ruins = Enter(s, WorldSno.x1_catacombs_level02);
+        var ruins = s.Game.GetWorld(WorldSno.x1_catacombs_level02);
+        // The ruins can also be entered from the Great Hall, right at its door, which ends the next step too.
+        var hall = ruins.Actors.Values.OfType<BossPortal>().First().Position;
+        Go(s, ruins, ruins.StartingPoints.MaxBy(start => PowerMath.Distance2D(start.Position, hall)).Position);
         ok &= Expect(s.WaitUntil(() => At(s, Witch, 10), Soon), $"257120/10: the Ruins of Corvus end it ({Step(s)})");
-        Go(s, ruins, ruins.Actors.Values.OfType<BossPortal>().First().Position);
+        Go(s, ruins, hall);
         return ok & Expect(s.WaitUntil(() => At(s, Witch, 110), Soon), $"257120/110: at the door of the Great Hall ({Step(s)})");
     }
 
