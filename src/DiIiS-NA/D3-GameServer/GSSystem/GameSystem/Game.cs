@@ -896,6 +896,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						{ Data = LoginServer.ServicesSystem.Services.GameUtilitiesService.CosmeticCollection().ToByteArray() });
 					EnqueueTickAction(joinedPlayer.ApplyCosmetics);
 					EnqueueTickAction(joinedPlayer.DeliverMailedItems);
+					EnqueueTickAction(joinedPlayer.BringFollowerBack);
 
 					if (!ActiveNephalemPortal)
 					{

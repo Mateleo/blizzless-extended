@@ -207,10 +207,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 								plr.InGameClient.SendMessage(new HirelingNewUnlocked() { NewClass = 3 });
 								plr.GrantAchievement(74987243307145);
 							}
-							if (Game.Players.Count > 1)
-								plr.InGameClient.SendMessage(new HirelingNoSwapMessage() { NewClass = 3 });
-							else
-								plr.InGameClient.SendMessage(new HirelingSwapMessage() { NewClass = 3 });
+							plr.OfferFollower(3);
 						}
 				})
 			});

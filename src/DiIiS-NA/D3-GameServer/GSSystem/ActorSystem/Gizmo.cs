@@ -14,6 +14,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public override ActorType ActorType { get { return ActorType.Gizmo; } }
 		protected Logger Logger = new Logger("Gizmo");
 
+		// One pass of its opening animation: under a second for a lid, a minute for the Jar of Souls, whose souls rise out of it.
+		protected int OpeningTicks => AnimationTicks((AnimationSno)AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening]);
+
 		public Gizmo(World world, ActorSno sno, TagMap tags, bool is_marker = false)
 			: base(world, sno, tags, is_marker)
 		{

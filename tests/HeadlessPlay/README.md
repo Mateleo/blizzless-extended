@@ -111,6 +111,8 @@ recordings.
 | `diablomechanics` | 2 | Shadow Clones and bone prisons |
 | `skeletonking` | 1 | Adventure Mode raises one Skeleton King |
 | `follower` | 1 | Hired followers and Leah attack beside an idle hero, never through walls |
+| `followersheet` | 1 | A follower's level, attributes, damage, toughness and first gear, against retail's panels |
+| `followerreturn` | 1 | A follower joins when their offer is accepted and is back in the hero's next game |
 | `necro` | 1 | Command Golem's cooldown for each rune |
 | `barbarian` | 1 | Attack speed buffs end cleanly; Revenge uses up its free cast |
 | `resistances` | 1 | The client is told the server's resistances |
@@ -212,6 +214,7 @@ recordings.
 | `act2mechanics` | 1, then 2 | Act II: levers, rituals, Hakan, Shen, Adria's portal, Belial's last scene |
 | `act2story` | 1 | Act II: Enchantress, Maghda, Kulle, evacuation, siege |
 | `belialportal` | 1 | The portal to Belial |
+| `bossdoorparty` | 2 | A boss's door asks a party, and takes it in once both agree |
 | `belialsoul` | 1 | Taking Belial's soul |
 | `act3mechanics` | 1 | Act III: visions, objective rows, Sin Heart, betrayal |
 | `act3story` | 1 | Act III: lift, catapults, Tyrael, Cydaea, Azmodan |

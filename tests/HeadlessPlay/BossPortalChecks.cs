@@ -27,11 +27,33 @@ internal static class BossPortalChecks
                 "it is revealed to the hero next to it")) return false;
         var mark = bot.Client.MarkInbox();
         bot.Use(-1, portal);
-        if (!Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).Any(m => m is BossEncounterMessage { Id: (int)Opcodes.BossStartEncounterMessage }), TimeSpan.FromSeconds(10)),
-                "clicking it offers the encounter")) return false;
-        bot.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossStartAcceptMessage });
         return Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 29, TimeSpan.FromSeconds(30)),
-            $"accepting it takes the hero into the room and completes the step (in {player.World?.SNO}, step {s.Game.CurrentStep})");
+                $"clicking it takes the hero into the room and completes the step (in {player.World?.SNO}, step {s.Game.CurrentStep})")
+            & Scenarios.Expect(!bot.Client.MessagesAfter(mark).Any(m => m is BossEncounterMessage),
+                "a hero on their own is not asked to accept the encounter first");
+    }
+
+    // The Skeleton King's door as a party finds it: the hero who clicks starts the vote, the other joins it, and nobody goes
+    // in before both have said yes.
+    public static bool Party(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"bpp{Guid.NewGuid():N}"), act: 0, quest: 72061, step: 0, level: 15);
+        s.JoinAll(TimeSpan.FromSeconds(120));
+        var crypt = s.Game.GetWorld(WorldSno.a1trdun_level07);
+        var portal = crypt.Actors.Values.OfType<BossPortal>().FirstOrDefault(p => p.SNO == ActorSno._boss_portal_skeletonking);
+        if (!Scenarios.Expect(portal != null, "the Skeleton King's door stands in the crypt")) return false;
+        foreach (var bot in s.Bots) bot.Player.ChangeWorld(crypt, new Vector3D(portal.Position.X, portal.Position.Y, portal.Position.Z));
+        s.WaitUntil(() => s.Bots.All(b => !b.Player.BetweenWorlds && portal.TryGetDynamicID(b.Player, out _)), TimeSpan.FromSeconds(15));
+        var marks = s.Bots.ToDictionary(b => b, b => b.Client.MarkInbox());
+        s.Bot0.Use(-1, portal);
+        bool Asked(Bot bot, Opcodes how) => bot.Client.MessagesAfter(marks[bot]).Any(m => m is BossEncounterMessage boss && boss.Id == (int)how);
+        var ok = Scenarios.Expect(s.WaitUntil(() => Asked(s.Bot0, Opcodes.BossStartEncounterMessage) && Asked(s.Bots[1], Opcodes.BossJoinEncounterMessage),
+            TimeSpan.FromSeconds(10)), "in a party, the click asks both heroes");
+        s.Bot0.Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossStartAcceptMessage });
+        ok &= Scenarios.Expect(!s.WaitUntil(() => s.Bots.Any(b => b.Player.World != crypt), TimeSpan.FromSeconds(3)), "one yes moves nobody");
+        s.Bots[1].Client.Send(new BossEncounterAcceptMessage { Id = (int)Opcodes.BossJoinAcceptMessage });
+        return Scenarios.Expect(s.WaitUntil(() => s.Bots.All(b => b.Player.World != null && b.Player.World != crypt), TimeSpan.FromSeconds(30)),
+            $"the second yes takes both in ({string.Join(", ", s.Bots.Select(b => b.Player.World?.SNO))})") && ok;
     }
 
     // Taking Belial's soul advances the quest, and that step removes the soul: the rest of the click must still run.

@@ -1503,23 +1503,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         taskIndex: 1, targetIds: berserkers);
                     Game.AddOnLoadWorldAction(WorldSno.trout_townattack, () =>
                     {
-                        if (Game.CurrentQuest == 73236 && Game.CurrentStep == 16)
-                        {
-                            var world = Game.GetWorld(WorldSno.trout_townattack);
-                            foreach (var pos in new Vector3D[]
-                            {
-                                new() { X = 577.724f, Y = 562.869f, Z = 70.1f },
-                                new() { X = 565.886f, Y = 577.66f, Z = 70.1f },
-                                new() { X = 581.308f, Y = 581.079f, Z = 70.1f },
-                            })
-                            {
-                                var berserker = world.SpawnMonster(ActorSno._townattack_berserker, pos);
-                                if (berserker == null) continue;
-                                berserker.Attributes[GameAttributes.Quest_Monster] = true;
-                                berserker.Attributes.BroadcastChangedIfRevealed();
-                                berserkers.TryAdd(berserker.GlobalID, 0);
-                            }
-                        }
+                        if (IsBerserkerFight()) BerserkersArrive(Game.GetWorld(WorldSno.trout_townattack), berserkers);
                     });
                 }
             });

@@ -43,7 +43,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.ScriptObjects
 		private void ShowLevel()
 		{
 			foreach (var hero in World.Game.Players.Values)
-				hero.InGameClient.SendMessage(new QuestMeterMessage { snoQuest = ManualOverride, annMeter = 0, flMeter = (float)Turns / TurnsToRaise });
+				hero.InGameClient.SendMessage(new QuestMeterMessage { snoQuest = ManualOverride, flMeter = (float)Turns / TurnsToRaise });
 		}
 	}
 }
