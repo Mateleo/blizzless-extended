@@ -575,8 +575,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			lineSpeaker = speaker;
 
 			currentUniqueLineID = manager.GetNextUniqueLineID();
-			if (!speaker.IsRevealedToPlayer(player))
-				speaker.Reveal(player);
+			uint speakerId;
+			lock (player.RevealSync)
+			{
+				if (!speaker.IsRevealedToPlayer(player))
+					speaker.Reveal(player);
+				speakerId = speaker.DynamicID(player);
+			}
 
 			var duration = GetDuration();
 			startTick = player.World.Game.TickCounter;
@@ -586,7 +591,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			player.InGameClient.SendMessage(new PlayConvLineMessage()
 			{
-				ActorID = speaker.DynamicID(player),
+				ActorID = speakerId,
 				Field1 = new[] // by Speaker
 				{
 					player.DynamicID(player),
