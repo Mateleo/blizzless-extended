@@ -58,6 +58,9 @@ recordings.
 | `lastmode` | 1 | The last played mode is saved; an Adventure game keeps the campaign quest |
 | `presence` | 1 | A hero's level area reaches rich presence without moving |
 | `hardcore` | 1 | A hardcore death is saved and listed among the fallen; a softcore one changes nothing |
+| `dbwrites` | 1 | No SQL under the update lock for gold, shards, items, levels, paragon, statistics and a rift's end |
+| `dbcut` | 1 | Database connections cut again and again while the hero earns and spends: no gold, shard or item lost or doubled |
+| `dbrejoin` | 1 | Leaving with unsaved gold, shards and items and joining at once finds them all |
 | `campaignreset` | 1 | A campaign reset restarts only the caller's hero |
 | `bgsheroes` | 0 | Hero, profile, settings, collection and store requests ([coverage](../../docs/bgs-coverage.md)) |
 | `bgssocial` | 0 | Account, session, presence, friends, whispers, blocks, reports |

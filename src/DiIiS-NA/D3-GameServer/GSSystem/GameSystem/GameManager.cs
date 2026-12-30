@@ -43,6 +43,18 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			return -1;
 		}
 
+		// The process is ending: every game stops where it is, so nothing is earned after the last save.
+		public static void StopForGood()
+		{
+			foreach (var game in Games.Values)
+			{
+				if (!System.Threading.Monitor.TryEnter(game.UpdateLock, TimeSpan.FromSeconds(1))) continue;
+				foreach (var player in game.Players.Values)
+					try { player.SaveCollectedCurrencies(); }
+					catch (Exception e) { Logger.WarnException(e, "Last save of a player:"); }
+			}
+		}
+
 		public static void RemovePlayerFromGame(GameClient gameClient)
 		{
             try
@@ -119,6 +131,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                         {
 
                             var toon = p.Toon;
+                            p.SaveCollectedCurrencies();
                             toon.TimePlayed += (int)(DateTime.UtcNow.ToUnixTime() - toon.LoginTime);
                             toon.ExperienceNext = p.ExperienceNext;
 
@@ -164,6 +177,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
             catch (Exception ex)
             {
                 Logger.ErrorException(ex, nameof(RemovePlayerFromGame));
+            }
+            finally
+            {
+                gameClient?.Player?.Toon?.GameAccount?.ReleaseRow(gameClient);
             }
 		}
 	}

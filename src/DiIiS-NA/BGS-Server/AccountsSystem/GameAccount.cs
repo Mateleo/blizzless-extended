@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using bgs.protocol.presence.v1;
 using D3.Account;
 using D3.Achievements;
@@ -31,11 +32,92 @@ public class GameAccount : PersistentRPCObject
 {
     internal readonly object DbLock = new();
 
-    TSource GetField<TSource>(Func<DBGameAccount, TSource> execute) => DBSessions.GetField(PersistentID, execute);
+    private readonly HashSet<object> _rowHolders = new(ReferenceEqualityComparer.Instance);
+    private DBGameAccount _row;
+
+    // From joining a game until leaving it, the account's row is kept here: the game thread reads it without a query and its
+    // changes are queued. Outside a game every read fetches the row, as other programs may change it then.
+    public void HoldRow(object holder)
+    {
+        lock (DbLock)
+        {
+            _row ??= DBSessions.SessionGet<DBGameAccount>(PersistentID);
+            _rowHolders.Add(holder);
+        }
+    }
+
+    public void ReleaseRow(object holder)
+    {
+        lock (DbLock)
+            if (_rowHolders.Remove(holder) && _rowHolders.Count == 0)
+                _row = null;
+    }
+
+    public bool IsRowHeld => Volatile.Read(ref _row) != null;
+
+    // The only way to change the row: a copy written past it would undo, or be undone by, what is queued. Waits for the
+    // database only outside a game. A change that cannot be stored throws and leaves the row as it was.
+    public void Change(Action<DBGameAccount> edit)
+    {
+        DbWriteQueue.Write write;
+        bool held;
+        lock (DbLock)
+        {
+            held = _row != null;
+            var row = DBGameAccount;
+            var before = DbWriteQueue.Copy(row);
+            try
+            {
+                edit(row);
+                write = DbWriteQueue.Update(row);
+            }
+            catch
+            {
+                DbWriteQueue.Restore(row, before);
+                throw;
+            }
+        }
+        if (!held) write.Wait();
+    }
+
+    // Gold and blood shards picked up since the last save. The balance follows the account's selected hero, the total the hero played.
+    public void BankCollected(int gold, int bloodShards, bool hardcoreHero)
+    {
+        var hardcore = CurrentToon.IsHardcore;
+        Change(row =>
+        {
+            if (hardcore)
+            {
+                row.HardcoreGold += (ulong)gold;
+                row.HardcoreBloodShards += bloodShards;
+                row.HardTotalBloodShards += bloodShards;
+            }
+            else
+            {
+                row.Gold += (ulong)gold;
+                row.BloodShards += bloodShards;
+                row.TotalBloodShards += bloodShards;
+            }
+            if (hardcoreHero) row.HardTotalGold += (ulong)gold;
+            else row.TotalGold += (ulong)gold;
+        });
+    }
+
+    public void AddGold(int amount)
+    {
+        var hardcore = CurrentToon.IsHardcore;
+        Change(row =>
+        {
+            if (hardcore) row.HardcoreGold += (ulong)amount;
+            else row.Gold += (ulong)amount;
+        });
+    }
+
+    TSource GetField<TSource>(Func<DBGameAccount, TSource> execute) => execute(DBGameAccount);
 
     void SetField(Action<DBGameAccount> execute, [CallerMemberName] string methodName = "")
     {
-        DBSessions.SetField(PersistentID, execute);
+        Change(execute);
         #if DEBUG
         if (methodName.StartsWith("set_"))
             methodName = methodName.Substring(4);
@@ -50,18 +132,14 @@ public class GameAccount : PersistentRPCObject
         get => _owner ??= AccountManager.GetAccountByPersistentID(AccountId);
         set
         {
-            lock (DbLock)
-            {
-                var dbGAcc = DBGameAccount;
-                dbGAcc.DBAccount = value.DBAccount;
-                DBSessions.SessionUpdate(dbGAcc);
-            }
+            Change(row => row.DBAccount = value.DBAccount);
         }
     }
 
     public ulong AccountId = 0;
 
-    public DBGameAccount DBGameAccount => DBSessions.SessionGet<DBGameAccount>(PersistentID);
+    // To read, or to refer to from another row. It is changed only by Change.
+    public DBGameAccount DBGameAccount => Volatile.Read(ref _row) ?? DBSessions.SessionGet<DBGameAccount>(PersistentID);
 
     public EntityId D3GameAccountId =>
         EntityId.CreateBuilder().SetIdHigh(BnetEntityId.High).SetIdLow(PersistentID).Build();

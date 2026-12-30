@@ -231,7 +231,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 {
                     var dbToon = Toon.DbToon;
                     dbToon.ActiveHireling = null;
-                    DBSessions.SessionUpdate(dbToon);
+                    DbWriteQueue.Update(dbToon);
                 }
             }
             else if (value != _activeHireling)
@@ -241,7 +241,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 {
                     var dbToon = Toon.DbToon;
                     dbToon.ActiveHireling = value.Attributes[GameAttributes.Hireling_Class];
-                    DBSessions.SessionUpdate(dbToon);
+                    DbWriteQueue.Update(dbToon);
                 }
             }
 
@@ -1902,7 +1902,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             }
             hero.HighestUnlockedRift = Math.Max(Attributes[GameAttributes.Highest_Unlocked_Rift_Level], unlocked);
             Attributes[GameAttributes.Highest_Unlocked_Rift_Level] = hero.HighestUnlockedRift;
-            DBSessions.SessionUpdate(hero);
+            DbWriteQueue.Update(hero);
         }
         if (best && prevSoloBest < 70 && tier >= 70 && !Attributes[GameAttributes.ReceivedPrimalWhenUnlocking])
         {
@@ -2386,17 +2386,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         var index = ItemGenerator.Tutorials.IndexOf(message.SNOTutorial);
         if (index == -1) return;
-        var savedTutorials = Toon.GameAccount.DBGameAccount.SeenTutorials ?? Array.Empty<byte>();
-        var seenTutorials = new byte[Math.Max(savedTutorials.Length, Math.Max(34, ItemGenerator.Tutorials.Count / 8 + 1))];
-        savedTutorials.CopyTo(seenTutorials, 0);
-        seenTutorials[index / 8] |= (byte)(1 << (index % 8));
-
-        lock (Toon.GameAccount.DbLock)
+        Toon.GameAccount.Change(row =>
         {
-            var gameAccount = Toon.GameAccount.DBGameAccount;
-            gameAccount.SeenTutorials = seenTutorials;
-            DBSessions.SessionUpdate(gameAccount);
-        }
+            var savedTutorials = row.SeenTutorials ?? Array.Empty<byte>();
+            var seenTutorials = new byte[Math.Max(savedTutorials.Length, Math.Max(34, ItemGenerator.Tutorials.Count / 8 + 1))];
+            savedTutorials.CopyTo(seenTutorials, 0);
+            seenTutorials[index / 8] |= (byte)(1 << (index % 8));
+            row.SeenTutorials = seenTutorials;
+        });
     }
 
     private void OnConfirm(GameClient client, AcceptConfirmMessage message)
@@ -2497,12 +2494,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private void OnStashIconsAssign(GameClient client, StashIconStateAssignMessage message)
     {
         if (message.StashIcons.Length != 4) return;
-        lock (Toon.GameAccount.DbLock)
-        {
-            var dbGAcc = Toon.GameAccount.DBGameAccount;
-            dbGAcc.StashIcons = message.StashIcons;
-            DBSessions.SessionUpdate(dbGAcc);
-        }
+        Toon.GameAccount.Change(row => row.StashIcons = message.StashIcons);
     }
 
     public void PlayCutscene(int cutsceneId)
@@ -3356,8 +3348,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             var row = session.Query<DBActiveSkills>().Single(s => s.DBToon.Id == id);
             change(row);
             session.Update(row);
-            if (then != null) game.EnqueueTickAction(then);
-        });
+        }, then == null ? null : () => game.EnqueueTickAction(then), typeof(DBActiveSkills));
     }
 
     public void SetPotionButton(Item potion)
@@ -3575,12 +3566,19 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         return true;
     }
 
-    public void SaveCollectedBloodShards()
+    // Picked up gold and shards count in the pack at once, but reach the account only here: every 2 seconds, before any is
+    // spent, and on leaving.
+    public void SaveCollectedCurrencies()
     {
-        if (BloodShardsCollectedTempCount <= 0) return;
-        Toon.GameAccount.BloodShards += BloodShardsCollectedTempCount;
-        Toon.GameAccount.TotalBloodShards += BloodShardsCollectedTempCount;
+        int gold = GoldCollectedTempCount, bloodShards = BloodShardsCollectedTempCount;
+        if (gold <= 0 && bloodShards <= 0) return;
+        Toon.GameAccount.BankCollected(gold, bloodShards, Toon.IsHardcore);
+        GoldCollectedTempCount = 0;
         BloodShardsCollectedTempCount = 0;
+        if (gold <= 0) return;
+        if (InGameClient.Game.IsHardcore)
+            Toon.CollectedGoldSeasonal += gold;
+        UpdateAchievementCounter(10, (uint)gold);
     }
 
     public void Update(int tickCounter)
@@ -3590,21 +3588,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         EquippedLegendaryPowers.Update(this);
 
-        if (InGameClient.Game.TickCounter % 120 == 0 && World != null && GoldCollectedTempCount > 0)
-        {
-            Toon.GameAccount.Gold += (ulong)GoldCollectedTempCount;
-            Toon.CollectedGold += (ulong)GoldCollectedTempCount;
-
-            if (World.Game.IsHardcore)
-                Toon.CollectedGoldSeasonal += GoldCollectedTempCount;
-
-            UpdateAchievementCounter(10, (uint)GoldCollectedTempCount);
-
-            GoldCollectedTempCount = 0;
-        }
-
         if (InGameClient.Game.TickCounter % 120 == 0 && World != null)
-            SaveCollectedBloodShards();
+            SaveCollectedCurrencies();
 
         // Bank the play time every 5 minutes: it was only added on leaving, so a server restart or crash lost the
         // whole session and the hero menu kept showing 0 seconds (#127).
@@ -4698,16 +4683,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     {
         if (!QuestRewards.PaysLessAgain(quest) || !_questHistory.TryAdd(quest, (true, -1))) return;
         var dbToon = Toon.DbToon;
-        int campaignResetCount;
-        lock (dbToon) campaignResetCount = dbToon.CampaignResetCount;
-        InGameClient.Game.GameDbSession.Enqueue(session =>
-        {
-            lock (dbToon)
-            {
-                if (dbToon.CampaignResetCount == campaignResetCount)
-                    session.Insert(new DBQuestHistory { DBToon = dbToon, QuestId = quest, QuestStep = -1, isCompleted = true });
-            }
-        });
+        // Queued under the lock: ResetCampaignProgress holds it while it writes out the queue and deletes the history.
+        lock (dbToon)
+            InGameClient.Game.GameDbSession.SessionSave(new DBQuestHistory { DBToon = dbToon, QuestId = quest, QuestStep = -1, isCompleted = true });
     }
 
     public List<PlayerQuestRewardHistoryEntry> QuestRewardHistory
@@ -5324,14 +5302,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     public void SetProgress(int act, int difficulty)
     {
         if (act > 400) return;
-        var dbGAcc = World.Game.GameDbSession.SessionGet<DBGameAccount>(Toon.GameAccount.PersistentID);
-        var progress = dbGAcc.BossProgress;
+        var progress = (byte[])Toon.GameAccount.DBGameAccount.BossProgress.Clone();
         if (progress[act / 100] == 0xff || progress[act / 100] < (byte)difficulty)
         {
             progress[act / 100] = (byte)difficulty;
-
-            dbGAcc.BossProgress = progress;
-            World.Game.GameDbSession.SessionUpdate(dbGAcc);
+            Toon.GameAccount.Change(row => row.BossProgress = progress);
         }
     }
 

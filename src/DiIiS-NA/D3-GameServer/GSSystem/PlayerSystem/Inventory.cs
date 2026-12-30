@@ -2054,9 +2054,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				_owner.Attributes[GameAttributes.Shared_Stash_Slots] += 70;
 				_owner.Attributes.BroadcastChangedIfRevealed();
 				_stashGrid.ResizeGrid(_owner.Attributes[GameAttributes.Shared_Stash_Slots] / 7, 7);
-				var dbGAcc = _owner.Toon.GameAccount.DBGameAccount;
-				dbGAcc.StashSize = _owner.Attributes[GameAttributes.Shared_Stash_Slots];
-				_owner.World.Game.GameDbSession.SessionUpdate(dbGAcc);
+				_owner.Toon.GameAccount.Change(row => row.StashSize = _owner.Attributes[GameAttributes.Shared_Stash_Slots]);
 			}
 
 			if (_owner.Attributes[GameAttributes.Shared_Stash_Slots] >= 280)
@@ -2323,7 +2321,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			SetGold(GetGoldAmount() + amount);
 			if (immediately)
 			{
-				_owner.Toon.GameAccount.Gold += (ulong)amount;
+				_owner.Toon.GameAccount.AddGold(amount);
 			}
 			else
 				_owner.GoldCollectedTempCount += amount;
@@ -2332,8 +2330,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void RemoveGoldAmount(int amount)
 		{
+			_owner.SaveCollectedCurrencies();
 			SetGold(GetGoldAmount() - amount);
-			_owner.Toon.GameAccount.Gold -= (ulong)amount;
+			_owner.Toon.GameAccount.AddGold(-amount);
 			UpdateCurrencies();
 		}
 
@@ -2417,7 +2416,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public void RemoveBloodShardsAmount(int amount)
 		{
-			_owner.SaveCollectedBloodShards();
+			_owner.SaveCollectedCurrencies();
 			_owner.Toon.GameAccount.BloodShards -= amount;
 			UpdateCurrencies();
 		}
@@ -2431,9 +2430,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		{
 
 			Item item = null;
-			long goldAmount = (long)_owner.World.Game.GameDbSession.SessionGet<DBGameAccount>(_owner.Toon.GameAccount.PersistentID).Gold;
+			var account = _owner.Toon.GameAccount.DBGameAccount;
+			long goldAmount = (long)account.Gold;
 			_inventoryGrid.Clear();
-			var slots = _owner.World.Game.GameDbSession.SessionGet<DBGameAccount>(_owner.Toon.GameAccount.PersistentID).StashSize;
+			var slots = account.StashSize;
 			if (slots > 0)
 			{
 				_owner.Attributes[GameAttributes.Shared_Stash_Slots] = slots;

@@ -17,7 +17,7 @@ public class BloodShardsCommand : CommandGroup
             if (!int.TryParse(@params[0], out amount))
                 amount = 100;
 
-        player.SaveCollectedBloodShards();
+        player.SaveCollectedCurrencies();
         player.Toon.GameAccount.BloodShards += amount;
         player.Inventory.UpdateCurrencies();
 

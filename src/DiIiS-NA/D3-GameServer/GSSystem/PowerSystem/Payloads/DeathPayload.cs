@@ -1132,7 +1132,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						if (!toon.Dead) toon.TimeDeadHarcode = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 						toon.Dead = true;
 					}
-					DBSessions.SessionUpdate(toon);
+					DbWriteQueue.Update(toon);
+					// The one save the game waits for: a crash must not bring the hero back.
+					if (!DbWriteQueue.TryFlush(TimeSpan.FromSeconds(5)))
+						Logger.Error("The death of hardcore hero {0} is not saved yet: the database does not answer.", toon.Name);
 				}
 			}
 		}

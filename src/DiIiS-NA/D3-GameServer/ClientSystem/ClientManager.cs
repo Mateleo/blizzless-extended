@@ -95,12 +95,20 @@ namespace DiIiS_NA.GameServer.ClientSystem
 					return;
 				}
 
+				toon.GameAccount.HoldRow(client);
 				var enteredAs = toon;
-				if (game.IsChallengeRift)
-					toon = GSSystem.GameSystem.ChallengeRifts.PrepareHero(toon, game.Challenge);
-
-				lock (game.StartingWorld)
-					client.Player = new Player(game.StartingWorld, client, toon);
+				try
+				{
+					if (game.IsChallengeRift)
+						toon = GSSystem.GameSystem.ChallengeRifts.PrepareHero(toon, game.Challenge);
+					lock (game.StartingWorld)
+						client.Player = new Player(game.StartingWorld, client, toon);
+				}
+				catch
+				{
+					enteredAs.GameAccount.ReleaseRow(client);
+					throw;
+				}
 
 				if (game.IsChallengeRift)
 				{
