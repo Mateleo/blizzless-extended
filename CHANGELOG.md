@@ -49,6 +49,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 A round of Act I fixes, each checked against footage of the live game, that reach the other acts too.
 
+- **A Defiled Crypt no longer leaves you on a loading screen for good.** Half of all games drew the crypt of the *Jar of Souls* event without an entrance. The second floors of a cave in the Fields of Misery and of an Act III keep dungeon, and an Act II cave, had none in any game. One floor of the Flooded Memories crypt had a hole in the place of its entrance.
 - A channeled skill such as Ray of Frost stops cleanly when you are teleported or thrown to another place, instead of firing on and shaking across the screen ([#439](https://github.com/Mateleo/blizzless-extended/issues/439)).
 - **People you pass speak one after the other.** Several used to start at once, and all but the first were silent or cut off. Whoever has to wait now speaks once it is quiet ([#435](https://github.com/Mateleo/blizzless-extended/issues/435)).
 - Leah keeps moving when the sick turn in the Slaughtered Calf Inn: she runs clear instead of walking a few steps and standing still among the Risen. Everyone who fights beside you in the story does the same ([#437](https://github.com/Mateleo/blizzless-extended/issues/437)).
