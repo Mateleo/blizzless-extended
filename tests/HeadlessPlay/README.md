@@ -53,12 +53,12 @@ recordings.
 | `logout` | 1 | Leave Game twice on one connection, and a retry after the session is gone |
 | `full` | 5 | A fifth player is refused with result 31003 until a slot frees up; runs `monsterz` |
 | `rejoin` | 2 | Leave and rejoin eight times; index stays 0-3, the host gets a fresh player message |
-| `lostjoin` | 2 | A hero whose connection is lost while joining is not left in the game and can join again |
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster health scales with the party |
 | `afk` | 1-2 | The AFK kick: party, open rift, and turned off |
 | `lastmode` | 1 | The last played mode is saved; an Adventure game keeps the campaign quest |
 | `presence` | 1 | A hero's level area reaches rich presence without moving |
 | `hardcore` | 1 | A hardcore death is saved and listed among the fallen; a softcore one changes nothing |
+| `lostjoin` | 2 | A hero whose connection is lost while joining is not left in the game and can join again |
 | `campaignreset` | 1 | A campaign reset restarts only the caller's hero |
 | `bgsheroes` | 0 | Hero, profile, settings, collection and store requests ([coverage](../../docs/bgs-coverage.md)) |
 | `bgssocial` | 0 | Account, session, presence, friends, whispers, blocks, reports |
