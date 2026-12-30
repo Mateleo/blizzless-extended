@@ -1817,44 +1817,34 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         });
     }
 
+    private int _offeredFollower;
+
+    // The client only answers yes, so the server remembers who offered to come along.
+    public void OfferFollower(int hirelingClass)
+    {
+        if (World.Game.Players.Count > 1)
+        {
+            InGameClient.SendMessage(new HirelingNoSwapMessage { NewClass = hirelingClass });
+            return;
+        }
+        _offeredFollower = hirelingClass;
+        InGameClient.SendMessage(new HirelingSwapMessage { NewClass = hirelingClass });
+    }
+
     public void OnHirelingSwapAgreeMessage()
     {
-        Hireling hireling = null;
-        DiIiS_NA.Core.MPQ.FileFormats.ActorData Data = null;
-        if (World.Game.Players.Count > 1) return;
-
-        switch (InGameClient.Game.CurrentQuest)
-        {
-            case 72061:
-                Data = (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][52693].Data;
-                hireling = new Templar(World, ActorSno._hireling_templar, Data.TagMap);
-                hireling.GBHandle.GBID = StringHashHelper.HashItemName("Templar");
-
-                break;
-            case 72738:
-                Data = (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][52694].Data;
-                hireling = new Scoundrel(World, ActorSno._hireling_scoundrel, Data.TagMap);
-                hireling.GBHandle.GBID = StringHashHelper.HashItemName("Scoundrel");
-                break;
-            case 0:
-                Data = (DiIiS_NA.Core.MPQ.FileFormats.ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][4482].Data;
-                hireling = new Enchantress(World, ActorSno._hireling_enchantress, Data.TagMap);
-                hireling.GBHandle.GBID = StringHashHelper.HashItemName("Enchantress");
-                break;
-        }
-
-        hireling.SetUpAttributes(this);
-        hireling.GBHandle.Type = 4;
-        hireling.Attributes[GameAttributes.Pet_Creator] = PlayerIndex + 1;
-        hireling.Attributes[GameAttributes.Pet_Type] = 1;
-        hireling.Attributes[GameAttributes.Pet_Owner] = PlayerIndex + 1;
-        hireling.Attributes[GameAttributes.Untargetable] = false;
-        hireling.Attributes[GameAttributes.NPC_Is_Escorting] = true;
-
-        hireling.EnterWorld(MovementHelpers.Beside(World, Position));
-        hireling.Brain = new HirelingBrain(hireling, this);
-        ActiveHireling = hireling;
+        var offered = _offeredFollower;
+        _offeredFollower = 0;
+        if (World.Game.Players.Count > 1 || Hireling.OfClass(World, offered) is not { } hireling) return;
+        hireling.Follow(this, MovementHelpers.Beside(World, Position));
         SelectedNPC = null;
+    }
+
+    // The follower a hero left the last game with is still there in the next one.
+    public void BringFollowerBack()
+    {
+        if (World == null || World.Game.PvP || World.Game.Players.Count > 1 || ActiveHireling != null) return;
+        Hireling.OfClass(World, HirelingId ?? 0)?.Follow(this, MovementHelpers.Beside(World, Position));
     }
 
     public static Vector3D RandomDirection(Vector3D position, float minRadius, float maxRadius)

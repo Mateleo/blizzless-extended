@@ -97,6 +97,11 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   main one, 2 in Vitality and 1 in the others. Life is 10 a point of Vitality (`LifePerVitality`) plus 12% (Templar) or 10%
   (Enchantress) of the `Healing` table. Measured on five retail panels, levels 13 to 28; above that it is extrapolated, and the
   Scoundrel's 10% and crossbow are ours.
+- **Followers' damage in the panel:** the client works it out from the weapon and needs a basic attack among the `Skill` attributes,
+  `Primary_Damage_Attribute` and `Crit_Percent_Cap` (`followersheet`). The last follower comes back with the hero (`followerreturn`).
+- **Red bars** (`QuestMeterMessage`) show on a step with a `Step<id>Meter` text. `annMeter` is an actor whose life fills the bar,
+  0 included; -1 takes `flMeter` (`sideevents`).
+- **Opening animations** play whole: the Jar of Souls' lasts its 60 seconds.
 - **Boss doors:** `BossEncounterMessage` is for a party. A hero alone goes straight in (`belialportal`, `bossdoorparty`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and friends shoot only where `World.HasClearShot`.
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type

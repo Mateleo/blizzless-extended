@@ -44,7 +44,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				{
 					new PlayAnimationMessageSpec()
 					{
-						Duration = 50,
+						Duration = OpeningTicks,
 						AnimationSNO = AnimationSet.TagMapAnimDefault[AnimationSetKeys.Opening],
 						PermutationIndex = 0,
 						AnimationTag = 0,

@@ -112,6 +112,7 @@ recordings.
 | `skeletonking` | 1 | Adventure Mode raises one Skeleton King |
 | `follower` | 1 | Hired followers and Leah attack beside an idle hero, never through walls |
 | `followersheet` | 1 | A follower's level, attributes, damage, toughness and first gear, against retail's panels |
+| `followerreturn` | 1 | A follower joins when their offer is accepted and is back in the hero's next game |
 | `necro` | 1 | Command Golem's cooldown for each rune |
 | `barbarian` | 1 | Attack speed buffs end cleanly; Revenge uses up its free cast |
 | `resistances` | 1 | The client is told the server's resistances |

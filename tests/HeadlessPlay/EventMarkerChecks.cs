@@ -27,6 +27,10 @@ internal static class EventMarkerChecks
         (@"MysticEntrance|ShenAdventure2?|TimedDungeon|Disabled", WorldSno.__NONE, new[] { WorldSno.caout_town, WorldSno.trdun_crypt_falsepassage_02, WorldSno.x1_lr_tileset_crypt }),
         // A rift has the scenes but no cellar behind the door.
         (@"NoCellar|NoRandomCellar|WestNoCellar|EastNoCellar|Closed Cellar", WorldSno.x1_lr_tileset_exterior_tristramfields, new[] { WorldSno.trout_town, WorldSno.caout_town, WorldSno.a3_battlefields_02 }),
+        // The Darkening of Tristram and a rift of cows borrow crypts of Act I and catacombs of Act V, Act III's ancient city their exits.
+        (@"TheCurseOfKingLeoric|HallsOfTheBlind|ChamberOfBone", WorldSno.p43_ad_level03_sidedungeon_leoricstomb, new[] { WorldSno.trdun_crypt_falsepassage_01, WorldSno.trdun_crypt_skeletonkingcrown_02, WorldSno.x1_lr_tileset_crypt }),
+        (@"JarOfCows", WorldSno.x1_lr_tileset_event_crypt_udderchaos, new[] { WorldSno.trdun_crypt_falsepassage_01, WorldSno.x1_lr_tileset_crypt }),
+        (@" ?Ancient (City|Lich) Adventure ?", WorldSno.x1_p4_forest_ancient_city_crypt_03b, new[] { WorldSno.trdun_crypt_falsepassage_01, WorldSno.trdun_crypt_skeletonkingcrown_02 }),
         (@"NoEvent", WorldSno.__NONE, new[] { WorldSno.trout_town, WorldSno.trdun_leoric_level01 }),
     };
 

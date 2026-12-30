@@ -17,6 +17,7 @@ using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Hireling;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using Resource = DiIiS_NA.Core.MPQ.FileFormats.GameBalance.HeroTable.Resource;
@@ -91,6 +92,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 				Attributes[GameAttributes.Skill, info.Skill4SNOId] = 1;
 			}
 
+			// What the client's panel needs besides the weapon to work out the damage, as for a hero: the basic attack (0 without
+			// one), the attribute that adds to it and the most a critical chance may count.
+			Attributes[GameAttributes.Skill, 30592] = 1;
+			Attributes[GameAttributes.Primary_Damage_Attribute] = (int)Table.Attribute + 1;
+			Attributes[GameAttributes.Crit_Percent_Cap] = player.Toon.HeroTable.CritPercentCap;
+
 			_lastResourceUpdateTick = 0;
 			Attributes[GameAttributes.SkillKit] = skillKit;
 			WalkSpeed = 0.45f;
@@ -99,10 +106,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			Attributes[GameAttributes.Attacks_Per_Second] = 1f;
 			Attributes[GameAttributes.Attacks_Per_Second_Item] = 1.199219f;
 			Attributes[GameAttributes.Casting_Speed] = 1;
-			Attributes[GameAttributes.Damage_Delta, 0] = 1f;
-			Attributes[GameAttributes.Damage_Min, 0] = 1f;
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 2f;
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] = 6f;
 			Attributes[GameAttributes.General_Cooldown] = 0;
 			Attributes[GameAttributes.Hit_Chance] = 1;
 			Attributes[GameAttributes.Hitpoints_Factor_Vitality] = Player.LifePerVitality(Attributes[GameAttributes.Level]);
@@ -278,25 +281,44 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			if (IsHireling || IsProxy)
 				return;
 
-			Unreveal(player);
 			var hireling = CreateHireling(World, hirelingSNO, Tags);
-			hireling.SetUpAttributes(player);
-			hireling.GBHandle.Type = 4;
-			hireling.GBHandle.GBID = hirelingGBID;
-
-			hireling.Attributes[GameAttributes.Pet_Creator] = player.PlayerIndex + 1;
-			hireling.Attributes[GameAttributes.Pet_Type] = 1;
-			hireling.Attributes[GameAttributes.Pet_Owner] = player.PlayerIndex + 1;
-			hireling.Attributes[GameAttributes.Untargetable] = false;
-			hireling.Attributes[GameAttributes.NPC_Is_Escorting] = true;
-
 			hireling.RotationW = RotationW;
 			hireling.RotationAxis = RotationAxis;
-
-			hireling.EnterWorld(Position);
-			hireling.Brain = new HirelingBrain(hireling, player);
-			player.ActiveHireling = hireling;
+			hireling.Follow(player, Position);
 			player.SelectedNPC = null;
+		}
+
+		// The one of a class (1 Templar, 2 Scoundrel, 3 Enchantress) who walks with a hero, as the client numbers them.
+		public static Hireling OfClass(MapSystem.World world, int hirelingClass)
+		{
+			TagMap Tags(ActorSno sno) => ((ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][(int)sno].Data).TagMap;
+			return hirelingClass switch
+			{
+				1 => new Templar(world, ActorSno._hireling_templar, Tags(ActorSno._hireling_templar)),
+				2 => new Scoundrel(world, ActorSno._hireling_scoundrel, Tags(ActorSno._hireling_scoundrel)),
+				3 => new Enchantress(world, ActorSno._hireling_enchantress, Tags(ActorSno._hireling_enchantress)),
+				_ => null,
+			};
+		}
+
+		public void Follow(Player player, Vector3D position)
+		{
+			// They cannot also stand at the camp fire.
+			foreach (var other in World.Actors.Values.OfType<Hireling>().Where(other => other != this && !other.IsProxy && other.GetType() == GetType()).ToList())
+				other.Unreveal(player);
+
+			SetUpAttributes(player);
+			GBHandle.Type = 4;
+			GBHandle.GBID = hirelingGBID;
+			Attributes[GameAttributes.Pet_Creator] = player.PlayerIndex + 1;
+			Attributes[GameAttributes.Pet_Type] = 1;
+			Attributes[GameAttributes.Pet_Owner] = player.PlayerIndex + 1;
+			Attributes[GameAttributes.Untargetable] = false;
+			Attributes[GameAttributes.NPC_Is_Escorting] = true;
+
+			EnterWorld(position);
+			Brain = new HirelingBrain(this, player);
+			player.ActiveHireling = this;
 		}
 
 		public override void OnInventory(Player player, HirelingInventoryMessage message)

@@ -39,6 +39,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			// How far from the center the heroes may go before the event is deserted.
 			public float Room = what.Reach + 60f;
 			public bool Launched, Won, TimeUp;
+			// The heroes only have to live through it: nobody is marked as a target until the clock has run out.
+			public bool Surviving;
 			// Once, however the event ends; Undo only when it has to start over.
 			public Action Closing, Undo;
 
@@ -160,11 +162,17 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			if (stage.Launched) Game.QuestManager.SideAdvance();
 		}
 
-		private void Countdown(Stage stage, int timer, int seconds) => StartTimedEvent(stage.World, timer, seconds, () =>
+		private void Countdown(Stage stage, int timer, int seconds, bool hasBar = false)
 		{
-			stage.TimeUp = true;
-			EndTimedEvent();
-		});
+			stage.Surviving = true;
+			StartTimedEvent(stage.World, timer, seconds, () =>
+			{
+				stage.TimeUp = true;
+				stage.Surviving = false;
+				SideEvent.Mark(stage.Foes.Where(foe => !IsGone(foe)));
+				EndTimedEvent();
+			}, hasBar ? stage.What.Quest : 0);
+		}
 
 		private static bool IsGone(Actor actor) => actor == null || actor.Dead || actor.World == null;
 		private static bool IsUsed(Actor gizmo) => gizmo == null || gizmo.Attributes[GameAttributes.Gizmo_Has_Been_Operated];
@@ -191,11 +199,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			if (stage.World.NearestWalkable(place.X, place.Y, 0f, 10f) is { } ground && Math.Abs(ground.Z - place.Z) < 6f) place = ground;
 			var foe = stage.World.SpawnMonster(who, place);
 			if (foe == null) return null;
-			if (stage.Launched)
-			{
-				foe.Attributes[GameAttributes.Quest_Monster] = true;
-				foe.Attributes.BroadcastChangedIfRevealed();
-			}
+			if (stage.Launched && !stage.Surviving) SideEvent.Mark(new[] { foe });
 			stage.Foes.Add(foe);
 			return foe;
 		}
@@ -270,7 +274,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Show(jar);
 				Lock(jar, false);
 			};
-			var halfway = 0;
+			var laterOn = 0;
 			return scene
 				.WaitUntil(() => IsUsed(jar))
 				.Then(() =>
@@ -278,16 +282,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					stage.Room = 85f;
 					Launch(stage);
 					foreach (var gate in gates) gate.Close();
-					Countdown(stage, JarOfSoulsTimer, JarSeconds);
-					halfway = Game.TickCounter + JarSeconds * 30;
+					Countdown(stage, JarOfSoulsTimer, JarSeconds, hasBar: true);
+					laterOn = Game.TickCounter + 26 * 60;
 					Say(stage, 138358);
 					Game.Play(new SceneScript(stage.World, () => stage.Launched && !stage.Won && !stage.TimeUp && Game.CurrentSideQuest == JarOfSouls)
-						.WaitUntil(() => Game.TickCounter >= halfway && Quiet(stage))
-						.Then(() =>
-						{
-							Say(stage, 138371);
-							Foe(stage, ActorSno._p2_ghost_a_jarofsouls, 103.48f, 104.08f, 2.24f);
-						}));
+						.WaitUntil(() => Game.TickCounter >= laterOn && Quiet(stage))
+						.Then(() => Say(stage, 138371)));
 				})
 				.WaitUntil(WavesUntilTimeUp(stage,
 					() => Foes(stage, ActorSno._skeleton_a, (97.46f, 52.7f), (51.35f, 99.26f), (102.5f, 152.38f), (149.13f, 100.64f)),
@@ -295,7 +295,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					() => Foes(stage, ActorSno._skeleton_a, (105.5f, 49.84f), (50.27f, 107.71f), (93.57f, 153.15f), (148.08f, 91.81f),
 						(89.34f, 50.73f), (50.65f, 90.72f), (112.19f, 153.21f), (147.05f, 109.11f)),
 					() => Foes(stage, ActorSno._skeleton_twohander_b, (61.5f, 61.38f), (63.07f, 137.63f), (133.87f, 139.29f), (135.1f, 59.07f))))
-				.Then(() => Game.QuestManager.SideAdvance())
+				.Then(() =>
+				{
+					Game.QuestManager.SideAdvance();
+					Foe(stage, ActorSno._p2_ghost_a_jarofsouls, 103.48f, 104.08f, 2.24f);
+				})
 				.WaitUntil(() => stage.Beaten)
 				.Then(() =>
 				{

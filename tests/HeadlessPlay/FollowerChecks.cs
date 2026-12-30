@@ -1,5 +1,7 @@
 using System.Reflection;
 using DiIiS_NA.Core.Helpers.Hash;
+using DiIiS_NA.Core.Storage;
+using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
@@ -14,6 +16,7 @@ using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Hireling;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
 
 namespace HeadlessPlay;
@@ -26,6 +29,8 @@ internal static class FollowerChecks
         s.JoinAll(TimeSpan.FromSeconds(90));
         var player = s.Bot0.Player;
         var world = player.World;
+        // The client is not shown one the hero has yet to meet, and without that they have no weapon either.
+        player.HirelingTemplarUnlocked = player.HirelingScoundrelUnlocked = player.HirelingEnchantressUnlocked = true;
         var followers = new (string Name, Func<World, Hireling> Create)[]
         {
             ("Templar", w => new Templar(w, ActorSno._hireling_templar, new TagMap())),
@@ -117,6 +122,9 @@ internal static class FollowerChecks
 
         var templar = Templar();
         ok &= Scenarios.Expect(Gear(templar) == "Spear_001+Shield_001", $"the Templar joins with a spear and a shield ({Gear(templar)})");
+        ok &= Scenarios.Expect(templar.Attributes[GameAttributes.Skill, 30592] == 1 && templar.Attributes[GameAttributes.Primary_Damage_Attribute] == 1
+            && templar.Attributes[GameAttributes.Damage_Min, 0] == 0 && templar.Attributes[GameAttributes.Damage_Delta, 0] == 0,
+            "the client is told the basic attack and the attribute it computes the damage from, and nothing on top of the weapon");
         Panel(templar, 13, 46, 21, 23, 35, 10.51f, 656);
         Panel(templar, 15, 52, 23, 25, 39, 10.94f, 786);
         Panel(templar, 20, 67, 28, 30, 49, 12.02f, 1197);
@@ -140,6 +148,54 @@ internal static class FollowerChecks
         staff.Attributes[GameAttributes.Intelligence_Item] = 20; // as in the footage
         lock (s.Game.UpdateLock) enchantress.UpdateAttributes();
         Panel(enchantress, 28, 37, 37, 89, 63, 78.48f, 1761);
+        return ok;
+    }
+
+    // Each follower comes along when the hero says yes to their offer, and the hero finds the last one again in the next game,
+    // until they send them away.
+    public static bool Return(Options o)
+    {
+        var toons = HostSetup.EnsureToons(o, 1, $"frt{Guid.NewGuid():N}");
+        foreach (var unlocked in new ulong[] { 74987243307073, 74987243307147, 74987243307145 })
+            DBSessions.SessionSave(new DBAchievements
+            {
+                DBGameAccount = toons[0].GameAccount.DBGameAccount, AchievementId = unlocked, CompleteTime = 1, Quantity = 1, Criteria = Array.Empty<byte>(),
+            });
+        var ok = true;
+        bool Has(Session s, Type follower) => s.WaitUntil(() => s.Bot0.Player.ActiveHireling is { } hired && hired.GetType() == follower
+            && hired.World == s.Bot0.Player.World && s.Bot0.Player.RevealedObjects.ContainsKey(hired.GlobalID), TimeSpan.FromSeconds(5));
+        Session Play()
+        {
+            var s = new Session(o, toons, act: 0, quest: 72061, step: 0, level: 28);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            return s;
+        }
+
+        using (var s = Play())
+            foreach (var (hirelingClass, follower) in new[] { (2, typeof(Scoundrel)), (3, typeof(Enchantress)), (1, typeof(Templar)) })
+            {
+                lock (s.Game.UpdateLock) s.Bot0.Player.OfferFollower(hirelingClass);
+                s.Bot0.Client.Send(new HirelingSwapAgreeMessage { Id = (int)Opcodes.HirelingSwapAgreeMessage });
+                ok &= Scenarios.Expect(Has(s, follower), $"the {follower.Name} joins when the hero accepts ({s.Bot0.Player.ActiveHireling?.GetType().Name ?? "nobody"})");
+            }
+
+        using (var s = Play())
+        {
+            ok &= Scenarios.Expect(Has(s, typeof(Templar)), $"the Templar is there in the next game ({s.Bot0.Player.ActiveHireling?.GetType().Name ?? "nobody"})");
+            if (s.Bot0.Player.ActiveHireling is { } back)
+            {
+                var at = s.Bot0.Player.Position;
+                var gap = back.Position.DistanceSquared(ref at);
+                ok &= Scenarios.Expect(back.Brain is HirelingBrain && gap < 15f * 15f && back.GetEquippedItems(s.Bot0.Player).Any(),
+                    $"  beside the hero, with a brain and the spear ({Math.Sqrt(gap):0.0} away)");
+                var camp = s.Bot0.Player.World.GetActorBySNO(ActorSno._templar);
+                ok &= Scenarios.Expect(camp != null && !s.Bot0.Player.RevealedObjects.ContainsKey(camp.GlobalID), "  and not at the camp fire as well");
+                lock (s.Game.UpdateLock) s.Bot0.Player.ActiveHireling = null;
+            }
+        }
+
+        using (var s = Play())
+            ok &= Scenarios.Expect(!Has(s, typeof(Templar)) && s.Bot0.Player.ActiveHireling == null, "a follower sent away stays away");
         return ok;
     }
 

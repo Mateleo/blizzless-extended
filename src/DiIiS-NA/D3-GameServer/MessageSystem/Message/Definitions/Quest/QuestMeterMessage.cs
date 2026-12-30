@@ -10,7 +10,8 @@ namespace DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest
     public class QuestMeterMessage : GameMessage
     {
         public int  snoQuest;
-        public int annMeter;
+        // The actor whose life fills the bar; -1 for flMeter. The client takes 0 for an actor too.
+        public int annMeter = -1;
         public float flMeter;
 
         public QuestMeterMessage() : base(Opcodes.QuestMeterMessage) { }

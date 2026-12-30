@@ -234,9 +234,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 player.GrantAchievement(74987243307147);
             }
             Game.QuestManager.Advance();
-            var party = Game.Players.Count > 1;
-            foreach (var player in Game.Players.Values)
-                player.InGameClient.SendMessage(party ? new HirelingNoSwapMessage { NewClass = 2 } : new HirelingSwapMessage { NewClass = 2 });
+            foreach (var player in Game.Players.Values) player.OfferFollower(2);
         }
 
         #endregion

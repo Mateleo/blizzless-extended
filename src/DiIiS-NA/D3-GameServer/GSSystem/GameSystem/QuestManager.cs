@@ -480,14 +480,13 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			onDone);
 		}
 
-		public void LaunchQuestTimer(int questId, float duration, Action<int> onDone, int masterId = 0)
+		public void LaunchQuestTimer(int questId, float duration, Action<int> onDone)
 		{
 			Game.BroadcastPlayers((client, player) =>
 			{
 				player.InGameClient.SendMessage(new QuestMeterMessage()
 				{
 					snoQuest = questId,
-					annMeter = masterId,
 					flMeter = 1f
 				});
 			});
@@ -502,7 +501,6 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					player.InGameClient.SendMessage(new QuestMeterMessage()
 					{
 						snoQuest = questId,
-						annMeter = masterId,
 						flMeter = (QuestTimerEstimate / duration)
 					});
 				};

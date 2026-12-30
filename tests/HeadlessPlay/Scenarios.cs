@@ -102,6 +102,7 @@ public static class Scenarios
         ["monsterz"] = MonsterHeightChecks.Run,
         ["follower"] = FollowerChecks.Run,
         ["followersheet"] = FollowerChecks.Sheet,
+        ["followerreturn"] = FollowerChecks.Return,
         ["questrewards"] = QuestRewardChecks.Run,
         ["eventrewards"] = QuestRewardChecks.Events,
         ["gateguards"] = GateGuardChecks.Run,

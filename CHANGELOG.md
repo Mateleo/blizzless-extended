@@ -52,7 +52,10 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **A Defiled Crypt no longer leaves you on a loading screen for good.** Half of all games drew the crypt of the *Jar of Souls* event without an entrance. The second floors of a cave in the Fields of Misery and of an Act III keep dungeon, and an Act II cave, had none in any game. One floor of the Flooded Memories crypt had a hole in the place of its entrance.
 - **A massacre pays what it says.** Killing 15 monsters or more in one go multiplies what they earned you, from 1.5X at 15 to 4X at 400. It used to add a few points, and to count from 11. As on live, there are no massacres in rifts.
 - **Haedrig runs ahead to the cellar of the damned**, opens it and climbs down, instead of staying where he was.
-- The *Jar of Souls* has to be survived for 60 seconds, not 55.
+- **The *Jar of Souls* plays like the live game.** You hold out for 60 seconds, not 55, while souls rise from the glowing jar. When the time is up everything still alive gets its ring and red dot, and Tartus appears. He used to come halfway through, and the glow lasted under a second.
+- **The *Time left* bar shows and runs down** in the Jar of Souls and while you lead the people out of Caldeum. In the Act II vault, at the cursed glacier and at the Act III catapults the bar was there but showed a character's life instead.
+- **Chests, books and the Skeleton King's sword finish their opening animation.** It was cut off after less than a second.
+- **Act I's crypts and Act V's Catacombs have only their own monsters.** Skeletons of the *Darkening of Tristram* event, King Leoric, the cows of a rift event and an Act III summoner also turned up there, as did a few doors that belong elsewhere.
 - **You walk straight into a boss's room when you play alone.** The *Accept* window with its countdown is there for parties, which still vote.
 - **Wortham's Dark Berserkers come once, as three champions.** They rise side by side a few seconds after Urzel Mordreg dies. Ordinary ones used to roam the streets before that, and could wait for you on the dock.
 - **The Town Portal comes with the Skeleton King's crown**, as on live: a new hero's button is locked until then. A hero who has it keeps it, and so does everyone who is past the crown, in a later act or in Adventure Mode.
@@ -86,6 +89,8 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **Common monsters' own attacks follow the data too**: the Skeleton King, quill fiends, winged demons, succubi, skeleton mages, goatman shamans and Fallen Lunatics. The Skeleton King's cleave hit twice with each swing, and his whirlwind six times too hard.
 - **Goatman spearmen throw spears** instead of a fallen shaman's fireballs, and the goatman shaman's ice ball flies. It used to hang in front of him.
 - **Followers grow with you.** The Templar, the Scoundrel and the Enchantress stayed at the level you hired them at, with made-up attributes and almost no life of their own, and without a weapon their damage read 0. They now level up with you and have the live game's attributes, life, damage and toughness, armor protects them, and their main attribute adds to their hits.
+- **Your follower is still with you when you come back to the game.** You had to hire them again every time.
+- **The Enchantress comes along when you accept her offer.** Your yes did nothing.
 - **Followers bring their own weapon**: the Templar a spear and shield, the Scoundrel a crossbow, the Enchantress a magic staff. Followers you hired before get theirs too, if their hands are empty.
 - **Vitality is worth what it should.** Every point gave 10 life once you rejoined a game, at any level. It now gives 10 up to level 35, 35 at level 60 and 100 at level 70, for you and for hired followers.
 - **Monsters no longer gain hidden health and damage from your level and Paragon**, up to 30% more of both at high Paragon.

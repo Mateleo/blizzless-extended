@@ -30,19 +30,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations
 		public override void Execute(MapSystem.World world)
 		{
 			world.Game.QuestManager.Advance();
-			if (world.Game.Players.Count > 1)
-				foreach (var plr in world.Game.Players.Values)
-					plr.InGameClient.SendMessage(new HirelingNoSwapMessage()
-					{
-						NewClass = 1,
-					});
-			else
-				foreach (var plr in world.Game.Players.Values)
-					plr.InGameClient.SendMessage(new HirelingSwapMessage()
-					{
-						NewClass = 1,
-					});
-
+			foreach (var player in world.Game.Players.Values) player.OfferFollower(1);
 		}
 
 	}
