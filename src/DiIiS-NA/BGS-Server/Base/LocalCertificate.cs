@@ -15,7 +15,7 @@ namespace DiIiS_NA.LoginServer.Base
 
 		private static readonly string[] HostNames =
 		{
-			"us.actual.battle.net", "eu.actual.battle.net", "kr.actual.battle.net", "cn.actual.battle.net", "localhost"
+			"us.actual.battle.net", "eu.actual.battle.net", "kr.actual.battle.net", "cn.actual.battle.net", "cn-beta.actual.battle.net", "cn.actual.battlenet.com.cn", "st21.bgs.battle.net", "test.actual.battle.net", "localhost"
 		};
 
 		public static string Folder => Path.Combine(
