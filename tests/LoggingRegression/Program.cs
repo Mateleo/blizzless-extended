@@ -66,3 +66,49 @@ Parallel.For(0, 20000, i =>
     if (LogManager.CreateLogger($"race{i % 5000}") == null) throw new InvalidOperationException("No logger was returned.");
 });
 Console.WriteLine("PASS loggers can be created from many threads at once");
+
+// A redirected Linux console can report a negative height (TERM=dumb).
+using var capture = new LiveWriter();
+AnsiConsole.Profile.Out = new RedirectedOutput(capture);
+var live = new AnsiTarget(Logger.Level.Trace, Logger.Level.Fatal, false, "HH:mm:ss");
+for (var i = 0; i < 100; i++)
+    live.LogMessage(Logger.Level.Info, "Test", $"row {i}");
+capture.Expect("row 99");
+live.LogMessage(Logger.Level.Info, "Test", "fail-once");
+capture.Expect("fail-once");
+live.LogMessage(Logger.Level.Info, "Test", "recovered");
+capture.Expect("recovered");
+live.LogMessage(Logger.Level.Info, "Test", "final-marker");
+AnsiTarget.StopIfRunning();
+if (!capture.ToString().Contains("final-marker"))
+    throw new InvalidOperationException("The live log lost its last row with an unknown terminal height.");
+Console.WriteLine("PASS the full live log flushes its last row without a terminal");
+
+sealed class RedirectedOutput(TextWriter writer) : IAnsiConsoleOutput
+{
+    public TextWriter Writer => writer;
+    public bool IsTerminal => false;
+    public int Width => 80;
+    public int Height => -1;
+    public void SetEncoding(System.Text.Encoding encoding) { }
+}
+
+sealed class LiveWriter : StringWriter
+{
+    private readonly System.Collections.Concurrent.BlockingCollection<string> _markers = new();
+    private readonly Queue<string> _expected = new(["row 99", "fail-once", "recovered"]);
+
+    public override void Write(string value)
+    {
+        base.Write(value);
+        if (!_expected.TryPeek(out var marker) || !GetStringBuilder().ToString().Contains(marker)) return;
+        _markers.Add(_expected.Dequeue());
+        if (marker == "fail-once") throw new IOException("Simulated console write failure");
+    }
+
+    public void Expect(string marker)
+    {
+        if (!_markers.TryTake(out var actual, TimeSpan.FromSeconds(10)) || actual != marker)
+            throw new InvalidOperationException($"Missing live row: {marker}");
+    }
+}

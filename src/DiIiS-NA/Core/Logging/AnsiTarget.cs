@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,11 +11,11 @@ public class AnsiTarget : LogTarget
 {
     private readonly Table _table;
     private static CancellationTokenSource CancellationTokenSource { get; } = new CancellationTokenSource();
-    private static bool _shutdown = true;
+    private static Task _display = Task.CompletedTask;
+    private bool _dirty;
 
     public AnsiTarget(Logger.Level minLevel, Logger.Level maxLevel, bool includeTimeStamps, string timeStampFormat)
     {
-        _shutdown = false;
         MinimumLevel = minLevel;
         MaximumLevel = maxLevel;
         IncludeTimeStamps = includeTimeStamps;
@@ -32,46 +31,47 @@ public class AnsiTarget : LogTarget
             .AddColumn(new TableColumn("Logger").LeftAligned())
             .AddColumn(new TableColumn("Error").RightAligned());
 
-        AnsiConsole.Live(_table).StartAsync(async ctx =>
+        var display = AnsiConsole.Live(_table);
+        // Redirected output appends a whole table for each refresh. Coalesce bursts.
+        int refreshInterval = Console.IsOutputRedirected ? 250 : 100;
+        // TERM=dumb can report -1. Spectre cannot crop to a negative height.
+        if (AnsiConsole.Profile.Height <= 0)
+            display.Overflow(VerticalOverflow.Visible);
+
+        _display = display.StartAsync(async ctx =>
         {
-            int lastCount = 0;
-            int consoleSize = 0;
-            while (!CancellationTokenSource.Token.IsCancellationRequested)
+            var size = (0, 0);
+            while (!CancellationTokenSource.IsCancellationRequested)
             {
-                int currentConsoleSize = 0;
                 try
                 {
-                    currentConsoleSize = Console.WindowHeight * Console.WindowWidth;
-                }
-                catch {}
-                // Render under the lock AddRow takes: a row added mid-render throws, which used to end the
-                // live view for good and silence the console (#89).
-                try
-                {
+                    var current = (AnsiConsole.Profile.Width, AnsiConsole.Profile.Height);
+                    // Spectre enumerates the rows during refresh. Exclude concurrent AddRow calls (#89).
                     lock (_table)
                     {
-                        if (lastCount != _table.Rows.Count || consoleSize != currentConsoleSize)
+                        if (_dirty || size != current)
                         {
-                            lastCount = _table.Rows.Count;
-                            consoleSize = currentConsoleSize;
-                            ctx.UpdateTarget(_table);
+                            _dirty = false;
+                            size = current;
+                            ctx.Refresh();
                         }
                     }
                 }
-                catch (Exception) { lastCount = -1; }
-                await Task.Delay(100);
+                catch (Exception)
+                {
+                    // Retry on the next row or resize, never spin on a broken output.
+                }
+                await Task.Delay(refreshInterval);
             }
-
-            _shutdown = true;
         });
     }
 
     public static void StopIfRunning(bool clear = false)
     {
         CancellationTokenSource.Cancel();
-        while(!_shutdown)
-            Thread.Sleep(100);
-        Thread.Sleep(1000);
+        // Spectre renders the final table when the live callback returns.
+        try { _display.GetAwaiter().GetResult(); }
+        catch (Exception) { }
         if (clear)
         {
             AnsiConsole.Clear();
@@ -142,6 +142,7 @@ public class AnsiTarget : LogTarget
             else _table.AddRow(colLevel, colMessage, colLogger, colError);
             while (_table.Rows.Count > MaxRows)
                 _table.Rows.RemoveAt(0);
+            _dirty = true;
         }
     }
 
