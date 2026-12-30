@@ -125,6 +125,8 @@ Retail data and footage don't give these. Correct them if a clip does.
 - **Elite powers:** that the Arcane beam's damage falls at each 0.2 s refresh, that pools of one power do not add up, the
   Mortar shell's inner radius of 3, and that champions, rares and their minions swing for 2.5, 3.5 and 1.5 times a plain
   monster's blow.
+- **The Skeleton King's whirlwind:** hits four times a second; the data gives each hit's share (0.3) and not how often. The
+  speeds of the goatman's spear and ice ball. Gluttony's gas cloud keeps its own figures.
 - **Pets:** monsters take a tenth of their damage from a hero's pets; no footage shows what live takes.
 - **Story lines on the way:** every distance and delay.
 

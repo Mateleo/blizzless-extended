@@ -83,7 +83,6 @@ public static class Scenarios
         ["triggeredcallouts"] = TriggeredCalloutChecks.Run,
         ["ambientdeaths"] = AmbientDeathChecks.Run,
         ["traps"] = TrapChecks.Run,
-        ["monsterdamage"] = MonsterDamageChecks.Run,
         ["banter"] = BanterChecks.Run,
         ["followerlines"] = FollowerLineChecks.Run,
         ["townlists"] = TownListChecks.Run,
@@ -182,6 +181,7 @@ public static class Scenarios
         ["bgssocial"] = BgsChecks.Social,
         ["bgsparty"] = BgsChecks.Party,
         ["bgsguilds"] = BgsChecks.Guilds,
+        ["monsterdamage"] = MonsterDamageChecks.Run,
     };
     public static IEnumerable<string> Names => All.Keys;
     static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(90);

@@ -76,6 +76,8 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 
 - **Monsters hit as hard as in the live game.** Every blow a monster or trap landed on you was cut to a tenth, so you could stand among demons unharmed. Now you lose what the game's data says, which matches the life lost in a full retail playthrough. Expect to need potions, armor and Vitality: the Butcher takes about a tenth of a level 26 hero's life with each plain blow on Hard. Blows between heroes, and on your pets, are as before.
 - **Elite powers use the damage of the game's data**, such as Molten explosions, Desecrator pools, Arcane beams and Mortar shells. Armor used to stop the Molten explosion altogether. Overlapping pools of one power now burn you one at a time, and an Illusionist's copies deal a quarter of the damage.
+- **Common monsters' own attacks follow the data too**: the Skeleton King, quill fiends, winged demons, succubi, skeleton mages, goatman shamans and Fallen Lunatics. The Skeleton King's cleave hit twice with each swing, and his whirlwind six times too hard.
+- **Goatman spearmen throw spears** instead of a fallen shaman's fireballs, and the goatman shaman's ice ball flies. It used to hang in front of him.
 - **Vitality is worth what it should.** Every point gave 10 life once you rejoined a game, at any level. It now gives 10 up to level 35, 35 at level 60 and 100 at level 70, for you and for hired followers.
 - **Monsters no longer gain hidden health and damage from your level and Paragon**, up to 30% more of both at high Paragon.
 - **Higher difficulties give the experience and gold they promise.** The two bonuses were swapped: Torment XVI gives 17,000% more experience and 7,000% more gold.

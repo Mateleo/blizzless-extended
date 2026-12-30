@@ -175,6 +175,24 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			payload.Apply();
 		}
 
+		// What the power's data gives a monster's hit as it lands: a share of its weapon, and level damage of the element.
+		// A hero's pet with the same power draws on its master's weapon alone, for the given share.
+		public void ContactDamage(Actor target, DamageType type, float petShare) => ContactDamage(new TargetList { Actors = { target } }, type, petShare);
+
+		public void ContactDamage(TargetList targets, DamageType type, float petShare)
+		{
+			if (User is Minion { Master: Player })
+			{
+				WeaponDamage(targets, petShare, type);
+				return;
+			}
+			var element = PowerKeys.PhysicalDamageMin.ID + 64 * (int)type.HitEffect;
+			var payload = new AttackPayload(this) { Targets = targets };
+			payload.AddWeaponDamage(EvalTag(PowerKeys.BaseDamageScalar), type);
+			payload.AddDamage(EvalTag(new TagKeyScript(element)), EvalTag(new TagKeyScript(element + 16)), type);
+			payload.Apply();
+		}
+
 		public EffectActor SpawnEffect(ActorSno actorSNO, Vector3D position, float angle = 0, TickTimer timeout = null)
 		{
 			if (Math.Abs(angle - -1) < Globals.FLOAT_TOLERANCE)

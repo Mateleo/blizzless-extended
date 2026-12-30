@@ -12,6 +12,7 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.LoginServer.Toons;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
 
@@ -129,6 +130,45 @@ internal static class MonsterDamageChecks
         var blows = HitsSince(since, player)[Swing].Select(h => h.Damage / (unit * zombie.DmgMultiplier * mitigation)).ToList();
         ok &= Scenarios.Expect(blows.Count == 40 && blows.Min() > 0.999f && blows.Max() < 2.001f,
             $"40 blows of a zombie took {blows.DefaultIfEmpty().Min():0.000} to {blows.DefaultIfEmpty().Max():0.000} times its level's damage, after {mitigation:P0} got through armor and resistance (data: 1 to 2)");
+
+        // Common monsters' own powers: a share of the weapon, then level damage, least and spread.
+        var plain = new Dictionary<int, (float Weapon, float Least, float Spread)>
+        {
+            [30504] = (1f, 0f, 0f), // the Skeleton King's cleave
+            [73824] = (0.3f, 0f, 0f), // and his whirlwind
+            [30334] = (1f, 0f, 0f),
+            [30252] = (1f, 0f, 0f),
+            [107729] = (0f, 0.3f, 0.1f),
+            [130798] = (0.25f, 1f, 0.5f),
+            [120874] = (0f, 1.7f, 0.4f),
+            [30449] = (1f, 0f, 0f),
+            [77342] = (0f, 1f, 1f),
+            [99077] = (0f, 1.2f, 1.2f),
+            [30499] = (0.25f, 0.5f, 0f),
+            [30502] = (0f, 1.5f, 0.5f),
+        };
+        since = Mark(player);
+        var inbox = s.Bot0.Client.MarkInbox();
+        lock (s.Game.UpdateLock)
+        {
+            Ready();
+            foreach (var power in plain.Keys) world.PowerManager.RunPower(zombie, power, player.GlobalID);
+        }
+        for (var i = 0; i < 15; i++)
+        {
+            Thread.Sleep(100);
+            lock (s.Game.UpdateLock) Ready();
+        }
+        bool Seen(ActorSno sno) => s.Bot0.Client.MessagesAfter(inbox).OfType<ACDEnterKnownMessage>().Any(m => m.ActorSNOId == (int)sno);
+        ok &= Scenarios.Expect(Seen(ActorSno._goatwarrior_piece_spear) && !Seen(ActorSno._fallenshaman_fireball_projectile), "a goatman throws a spear, not a fallen shaman's fireball");
+        var landed = HitsSince(since, player);
+        foreach (var (power, (weapon, least, spread)) in plain)
+        {
+            var got = landed[power].Select(h => h.Damage / (unit * mitigation)).ToList();
+            float from = weapon * zombie.DmgMultiplier + least, to = 2f * weapon * zombie.DmgMultiplier + least + spread;
+            ok &= Scenarios.Expect((power == 73824 ? got.Count > 1 : got.Count == 1) && got.All(h => h > from * 0.998f && h < to * 1.002f),
+                $"{PilotTrace.PowerName(power) ?? "?"} {power} lands {got.Count} time(s) for {string.Join(" ", got.Select(h => h.ToString("0.00")).Distinct().Take(6))} times the level's damage (data: {from:0.00} to {to:0.00})");
+        }
 
         // Dexterity gives armor, and no dodge.
         lock (s.Game.UpdateLock)

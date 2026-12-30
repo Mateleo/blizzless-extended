@@ -179,7 +179,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					SuicideTimer = null;
 					var dmgTargets = GetEnemiesInRadius(User.Position, 6f);
-					WeaponDamage(dmgTargets, 5.0f, DamageType.Physical);
+					if (User is Minion) WeaponDamage(dmgTargets, 5.0f, DamageType.Physical);
+					else Damage(dmgTargets, ScriptFormula(0), ScriptFormula(1), DamageType.Physical);
 					if (User.AnimationSet?.TagMapAnimDefault.ContainsKey(AnimationSetKeys.Attack) == true)
 						User.PlayAnimation(11, (AnimationSno)User.AnimationSet.TagMapAnimDefault[AnimationSetKeys.Attack]);
 					WeaponDamage(User, 1000.0f, DamageType.Physical);
