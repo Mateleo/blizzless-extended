@@ -36,6 +36,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 2.5.1
 
+### Act V
+
+- Imperius stays beside the first siege rune while he speaks, even when enemies are nearby.
+
 ### Altar of Rites
 
 - **Primordial Ashes work.** Salvage a Primal Ancient item for 55, and spend them on the Altar's powers. Ancient items give 3 Forgotten Souls and Primal Ancients 15.

@@ -6,6 +6,7 @@ using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.AISystem;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
@@ -303,11 +304,22 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			RevealStartsHidden(path, ActorSno._x1_pandext_siegerune);
 			Game.QuestManager.AutoSetQuestMarker();
 			if (path.GetActorBySNO(ActorSno._x1_pandext_siegerune) is not { } rune || ImperiusOfTheCharge(path) is not { } imperius) return;
-			var scene = new SceneScript(null, () => Game.CurrentQuest == Battlefields && Game.CurrentStep is 51 or 11, imperius.HideFromPlayers)
+			// His combat AI can chase nearby enemies before the landing line even starts.
+			Brain paused = null;
+			var scene = new SceneScript(null, () => Game.CurrentQuest == Battlefields && Game.CurrentStep is 51 or 11, () =>
+			{
+				imperius.HideFromPlayers();
+				paused?.Activate();
+			})
 				.WaitUntil(() => HeroNear(path, rune.Position, 60f))
 				.Then(() =>
 				{
 					imperius.HideFromPlayers();
+					if (imperius is Living { Brain: { State: not (BrainState.Off or BrainState.Dead) } brain })
+					{
+						paused = brain;
+						paused.DeActivate();
+					}
 					imperius.Teleport(MonsterAffixHelpers.WalkableNear(path, rune.Position, 8f, 12f));
 					Show(imperius);
 					imperius.PlayActionAnimation(AnimationSno.x1_omninpc_male_imperius_leapsmash_out);
