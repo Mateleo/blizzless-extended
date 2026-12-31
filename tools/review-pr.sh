@@ -16,7 +16,7 @@ Options:
   --repo <owner/name>  GitHub repository for metadata/comments (default: inferred from remote)
   --mode <fast|ci|play> Verification mode (default: play if game dir exists, else ci)
   --game <dir>         Diablo III 2.8.0 install dir (default: $D3_GAME_DIR or ../game)
-  --tlc                Also cross-check specs/tla with TLC 1.8.0 (cached with SHA-256 check)
+  --tlc                Also cross-check specs/tla with TLC 1.7.4 (cached with SHA-256 check)
   --no-merge           Test PR head as-is without merging onto --base
   --no-traces          Disable CHECK_TRACES=1 in play mode
   --no-timings         Disable CHECK_TIMINGS=1 in play mode
@@ -235,12 +235,12 @@ if (( run_tlc == 1 )); then
   if [[ -z "$tla_jar" ]]; then
     cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/d3offline"
     mkdir -p "$cache_dir"
-    tla_sha="660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8"
-    # Upstream republishes the 1.8.0 jar, so the cached name carries the digest.
-    tla_jar="$cache_dir/tla2tools-1.8.0-${tla_sha:0:8}.jar"
+    tla_sha="936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+    # 1.7.4 is a fixed release. Upstream rebuilds the 1.8.0 jar in place, which breaks a pinned digest.
+    tla_jar="$cache_dir/tla2tools-1.7.4-${tla_sha:0:8}.jar"
     if [[ ! -f "$tla_jar" ]]; then
-      echo "== Downloading TLC 1.8.0 to $tla_jar"
-      curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o "$tla_jar"
+      echo "== Downloading TLC 1.7.4 to $tla_jar"
+      curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o "$tla_jar"
     fi
     echo "$tla_sha  $tla_jar" | sha256sum -c - >/dev/null
   fi
@@ -287,7 +287,7 @@ fi
   fi
   echo "- **Diff:**${diff_shortstat:- (empty)}"
   echo "- **\`${check_env[*]:+${check_env[*]} }${check_cmd[*]}\`:** **$check_status**"
-  echo "- **TLC 1.8.0 cross-check:** **$tlc_status**"
+  echo "- **TLC 1.7.4 cross-check:** **$tlc_status**"
 
   if [[ -n "$scenario_lines" ]]; then
     echo ""

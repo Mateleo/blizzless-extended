@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using bgs.protocol.presence.v1;
 using D3.Account;
 using D3.Achievements;
@@ -31,11 +32,92 @@ public class GameAccount : PersistentRPCObject
 {
     internal readonly object DbLock = new();
 
-    TSource GetField<TSource>(Func<DBGameAccount, TSource> execute) => DBSessions.GetField(PersistentID, execute);
+    private readonly HashSet<object> _rowHolders = new(ReferenceEqualityComparer.Instance);
+    private DBGameAccount _row;
+
+    // From joining a game until leaving it, the account's row is kept here: the game thread reads it without a query and its
+    // changes are queued. Outside a game every read fetches the row, as other programs may change it then.
+    public void HoldRow(object holder)
+    {
+        lock (DbLock)
+        {
+            _row ??= DBSessions.SessionGet<DBGameAccount>(PersistentID);
+            _rowHolders.Add(holder);
+        }
+    }
+
+    public void ReleaseRow(object holder)
+    {
+        lock (DbLock)
+            if (_rowHolders.Remove(holder) && _rowHolders.Count == 0)
+                _row = null;
+    }
+
+    public bool IsRowHeld => Volatile.Read(ref _row) != null;
+
+    // The only way to change the row: a copy written past it would undo, or be undone by, what is queued. Waits for the
+    // database only outside a game. A change that cannot be stored throws and leaves the row as it was.
+    public void Change(Action<DBGameAccount> edit)
+    {
+        DbWriteQueue.Write write;
+        bool held;
+        lock (DbLock)
+        {
+            held = _row != null;
+            var row = DBGameAccount;
+            var before = DbWriteQueue.Copy(row);
+            try
+            {
+                edit(row);
+                write = DbWriteQueue.Update(row);
+            }
+            catch
+            {
+                DbWriteQueue.Restore(row, before);
+                throw;
+            }
+        }
+        if (!held) write.Wait();
+    }
+
+    // Gold and blood shards picked up since the last save. The balance follows the account's selected hero, the total the hero played.
+    public void BankCollected(int gold, int bloodShards, bool hardcoreHero)
+    {
+        var hardcore = CurrentToon.IsHardcore;
+        Change(row =>
+        {
+            if (hardcore)
+            {
+                row.HardcoreGold += (ulong)gold;
+                row.HardcoreBloodShards += bloodShards;
+                row.HardTotalBloodShards += bloodShards;
+            }
+            else
+            {
+                row.Gold += (ulong)gold;
+                row.BloodShards += bloodShards;
+                row.TotalBloodShards += bloodShards;
+            }
+            if (hardcoreHero) row.HardTotalGold += (ulong)gold;
+            else row.TotalGold += (ulong)gold;
+        });
+    }
+
+    public void AddGold(int amount)
+    {
+        var hardcore = CurrentToon.IsHardcore;
+        Change(row =>
+        {
+            if (hardcore) row.HardcoreGold += (ulong)amount;
+            else row.Gold += (ulong)amount;
+        });
+    }
+
+    TSource GetField<TSource>(Func<DBGameAccount, TSource> execute) => execute(DBGameAccount);
 
     void SetField(Action<DBGameAccount> execute, [CallerMemberName] string methodName = "")
     {
-        DBSessions.SetField(PersistentID, execute);
+        Change(execute);
         #if DEBUG
         if (methodName.StartsWith("set_"))
             methodName = methodName.Substring(4);
@@ -50,18 +132,14 @@ public class GameAccount : PersistentRPCObject
         get => _owner ??= AccountManager.GetAccountByPersistentID(AccountId);
         set
         {
-            lock (DbLock)
-            {
-                var dbGAcc = DBGameAccount;
-                dbGAcc.DBAccount = value.DBAccount;
-                DBSessions.SessionUpdate(dbGAcc);
-            }
+            Change(row => row.DBAccount = value.DBAccount);
         }
     }
 
     public ulong AccountId = 0;
 
-    public DBGameAccount DBGameAccount => DBSessions.SessionGet<DBGameAccount>(PersistentID);
+    // To read, or to refer to from another row. It is changed only by Change.
+    public DBGameAccount DBGameAccount => Volatile.Read(ref _row) ?? DBSessions.SessionGet<DBGameAccount>(PersistentID);
 
     public EntityId D3GameAccountId =>
         EntityId.CreateBuilder().SetIdHigh(BnetEntityId.High).SetIdLow(PersistentID).Build();
@@ -228,32 +306,7 @@ public class GameAccount : PersistentRPCObject
         {
             if (_bannerConfiguration != null)
                 return _bannerConfiguration;
-            var res = BannerConfiguration.CreateBuilder();
-            if (DBGameAccount.Banner == null || DBGameAccount.Banner.Length < 1)
-            {
-                res = BannerConfiguration.CreateBuilder()
-                    .SetBannerShape(189701627)
-                    .SetSigilMain(1494901005)
-                    .SetSigilAccent(3399297034)
-                    .SetPatternColor(1797588777)
-                    .SetBackgroundColor(1797588777)
-                    .SetSigilColor(2045456409)
-                    .SetSigilPlacement(1015980604)
-                    .SetPattern(4173846786)
-                    .SetUseSigilVariant(true);
-
-                lock (DbLock)
-                {
-                    SetField(x=>x.Banner = res.Build().ToByteArray());
-                }
-            }
-            else
-            {
-                res = BannerConfiguration.CreateBuilder(BannerConfiguration.ParseFrom(DBGameAccount.Banner));
-            }
-
-            _bannerConfiguration = res.Build();
-            return _bannerConfiguration;
+            return LoadOrCreateBanner(DBGameAccount.Banner);
         }
         set
         {
@@ -265,6 +318,35 @@ public class GameAccount : PersistentRPCObject
 
             ChangedFields.SetPresenceFieldValue(BannerConfigurationField);
         }
+    }
+
+    private BannerConfiguration LoadOrCreateBanner(byte[] storedBanner)
+    {
+        if (storedBanner is { Length: > 0 })
+        {
+            _bannerConfiguration = BannerConfiguration.ParseFrom(storedBanner);
+            return _bannerConfiguration;
+        }
+
+        var defaultBanner = BannerConfiguration.CreateBuilder()
+            .SetBannerShape(189701627)
+            .SetSigilMain(1494901005)
+            .SetSigilAccent(3399297034)
+            .SetPatternColor(1797588777)
+            .SetBackgroundColor(1797588777)
+            .SetSigilColor(2045456409)
+            .SetSigilPlacement(1015980604)
+            .SetPattern(4173846786)
+            .SetUseSigilVariant(true)
+            .Build();
+
+        lock (DbLock)
+        {
+            SetField(x => x.Banner = defaultBanner.ToByteArray());
+        }
+
+        _bannerConfiguration = defaultBanner;
+        return _bannerConfiguration;
     }
 
     private BannerConfiguration _bannerConfiguration;
@@ -915,15 +997,11 @@ public class GameAccount : PersistentRPCObject
         }
     }
 
-    private ClassInfo GetClassInfo(ToonClass className)
+    private static ClassInfo GetClassInfo(IEnumerable<DBToon> toons, ToonClass className)
     {
         uint playtime = 0;
         uint highestLevel = 0;
-        var _toons = DBSessions.SessionQueryWhere<DBToon>(
-            dbi =>
-                dbi.DBGameAccount.Id == PersistentID
-                && dbi.Class == className && !dbi.ChallengeHero).ToList();
-        foreach (var toon in _toons)
+        foreach (var toon in toons.Where(t => t.Class == className && !t.ChallengeHero))
         {
             playtime += (uint)toon.TimePlayed;
             if (highestLevel < toon.Level) highestLevel = toon.Level;
@@ -933,19 +1011,6 @@ public class GameAccount : PersistentRPCObject
             .SetPlaytime(playtime)
             .SetHighestLevel(highestLevel)
             .Build();
-    }
-
-    private uint GetHighestHardcoreLevel()
-    {
-        uint highestLevel = 0;
-        var _toons = DBSessions.SessionQueryWhere<DBToon>(
-            dbi =>
-                dbi.DBGameAccount.Id == PersistentID
-                && dbi.isHardcore == true).ToList();
-        foreach (var toon in _toons)
-            if (highestLevel < toon.Level)
-                highestLevel = toon.Level;
-        return highestLevel;
     }
 
     public bool InviteToGuild(Guild guild, GameAccount inviter)
@@ -993,7 +1058,11 @@ public class GameAccount : PersistentRPCObject
         get
         {
             var dbGAcc = DBGameAccount;
-            var fallenCount = (uint)ToonManager.GetFallenToonsForGameAccount(this).Count;
+            var toons = DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == PersistentID);
+            var hardcoreLevels = toons.Where(t => t.isHardcore).Select(t => (uint)t.Level);
+            var fallenCount = (uint)toons.Count(t => t.isHardcore && t.Dead && t.Archieved && !t.Deleted);
+            var heroes = toons.Where(t => !t.Deleted && !t.Archieved).Select(t => ToonManager.GetToonByLowId(t.Id)).ToList();
+            Toon.LoadVisualEquipment(heroes);
             var profile = AccountProfile.CreateBuilder()
                 .SetParagonLevel((uint)dbGAcc.ParagonLevel)
                 .SetDeprecatedBestLadderParagonLevel((uint)dbGAcc.ParagonLevel)
@@ -1011,14 +1080,14 @@ public class GameAccount : PersistentRPCObject
                 .SetElitesKilled(dbGAcc.ElitesKilled)
                 .SetGoldCollected(dbGAcc.TotalGold)
                 .SetHardcoreMonstersKilled(dbGAcc.HardTotalKilled)
-                .SetHighestHardcoreLevel(GetHighestHardcoreLevel())
-                .SetClassBarbarian(GetClassInfo(ToonClass.Barbarian))
-                .SetClassCrusader(GetClassInfo(ToonClass.Crusader))
-                .SetClassDemonhunter(GetClassInfo(ToonClass.DemonHunter))
-                .SetClassMonk(GetClassInfo(ToonClass.Monk))
-                .SetClassWitchdoctor(GetClassInfo(ToonClass.WitchDoctor))
-                .SetClassWizard(GetClassInfo(ToonClass.Wizard))
-                .SetClassNecromancer(GetClassInfo(ToonClass.Necromancer));
+                .SetHighestHardcoreLevel(hardcoreLevels.DefaultIfEmpty().Max())
+                .SetClassBarbarian(GetClassInfo(toons, ToonClass.Barbarian))
+                .SetClassCrusader(GetClassInfo(toons, ToonClass.Crusader))
+                .SetClassDemonhunter(GetClassInfo(toons, ToonClass.DemonHunter))
+                .SetClassMonk(GetClassInfo(toons, ToonClass.Monk))
+                .SetClassWitchdoctor(GetClassInfo(toons, ToonClass.WitchDoctor))
+                .SetClassWizard(GetClassInfo(toons, ToonClass.Wizard))
+                .SetClassNecromancer(GetClassInfo(toons, ToonClass.Necromancer));
 
             if (dbGAcc.BossProgress is { Length: >= 5 })
             {
@@ -1028,7 +1097,7 @@ public class GameAccount : PersistentRPCObject
                 if (dbGAcc.BossProgress[3] != 0xff) profile.SetHighestBossDifficulty4(dbGAcc.BossProgress[3]);
                 if (dbGAcc.BossProgress[4] != 0xff) profile.SetHighestBossDifficulty5(dbGAcc.BossProgress[4]);
             }
-            foreach (var hero in Toons)
+            foreach (var hero in heroes)
                 profile.AddHeroes(HeroMiniProfile.CreateBuilder()
                     .SetHeroName(hero.Name)
                     .SetHeroGbidClass((int)hero.ClassId)
@@ -1068,13 +1137,22 @@ public class GameAccount : PersistentRPCObject
 
     public GameAccount(DBGameAccount dbGameAccount,
         List<Core.Storage.AccountDataBase.Entities.DBAchievements> achs = null)
-        : base(dbGameAccount.Id)
+        : this(
+            dbGameAccount.Id,
+            dbGameAccount.DBAccount?.Id ?? 0,
+            dbGameAccount.LastPlayedHero?.Id ?? 0,
+            dbGameAccount.LastOnline,
+            dbGameAccount.Banner)
     {
-        AccountId = dbGameAccount.DBAccount.Id;
-        if (dbGameAccount.LastPlayedHero != null)
-            _currentToonId = dbGameAccount.LastPlayedHero.Id;
-        _lastOnline = dbGameAccount.LastOnline;
-        var banner = BannerConfiguration;
+    }
+
+    internal GameAccount(ulong id, ulong accountId, ulong currentToonId, ulong lastOnline, byte[] storedBanner)
+        : base(id)
+    {
+        AccountId = accountId;
+        _currentToonId = currentToonId;
+        _lastOnline = lastOnline;
+        LoadOrCreateBanner(storedBanner);
 
         const ulong gameAccountHigh =
             (ulong)EntityIdHelper.HighIdType.GameAccountId + 0x0100004433;
@@ -1196,29 +1274,29 @@ public class GameAccount : PersistentRPCObject
     public bool HasCompletedSoloRift =>
         DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == PersistentID && t.HighestSoloRift > 0).Any();
 
-    public Digest Digest
-    {
-        get
-        {
-            var builder = Digest.CreateBuilder().SetVersion(116)
-                    .SetBannerConfiguration(BannerConfiguration)
-                    .SetFlags((uint)114)
-                    .SetLastPlayedHeroId(LastPlayedHeroId)
-                    .SetRebirthsUsed(0)
-                    .SetStashTabsRewardedFromSeasons(1)
-                    .SetSeasonId(1)
-                    .SetCompletedSoloRift(HasCompletedSoloRift)
-                    .SetChallengeRiftAccountData(D3.ChallengeRifts.AccountData.CreateBuilder()
-                        .SetLastChallengeRewardEarned((uint)DBGameAccount.ChallengeRewardEarned)
-                        .SetLastChallengeTried((uint)DBGameAccount.ChallengeTried)
-                    )
-                    .AddAltLevels((uint)DBGameAccount.ParagonLevel)
-                ;
-            if (Clan != null)
-                builder.SetGuildId(Clan.PersistentId);
+    public Digest Digest => BuildDigest(DBGameAccount, LastPlayedHeroId, HasCompletedSoloRift);
 
-            return builder.Build();
-        }
+    internal Digest BuildDigest(DBGameAccount row, EntityId lastPlayedHero, bool completedSoloRift)
+    {
+        var builder = Digest.CreateBuilder().SetVersion(116)
+                .SetBannerConfiguration(BannerConfiguration)
+                .SetFlags((uint)114)
+                .SetLastPlayedHeroId(lastPlayedHero)
+                .SetRebirthsUsed(0)
+                .SetStashTabsRewardedFromSeasons(1)
+                .SetSeasonId(1)
+                .SetCompletedSoloRift(completedSoloRift)
+                .SetChallengeRiftAccountData(D3.ChallengeRifts.AccountData.CreateBuilder()
+                    .SetLastChallengeRewardEarned((uint)row.ChallengeRewardEarned)
+                    .SetLastChallengeTried((uint)row.ChallengeTried)
+                )
+                .AddAltLevels((uint)row.ParagonLevel)
+            ;
+        var clan = Clan;
+        if (clan != null)
+            builder.SetGuildId(clan.PersistentId);
+
+        return builder.Build();
     }
 
     public uint AchievementPoints

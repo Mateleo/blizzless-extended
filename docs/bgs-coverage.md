@@ -100,7 +100,7 @@ The v2 service (`GameUtilitiesServiceV2`) converts each task to the v1 shape and
 | 158 | GetPlayerGuilds | someone's clan/communities | `GetPlayerGuildsHandler` | works | bgsguilds |
 | 159 | GuildId | roster | `GuildFetchRosterHandler` | works | bgsguilds |
 | 190 | GuildSearch | Clan/Community search | `SearchGuilds` | works | bgsguilds |
-| 200 | LeaderboardList | Leaderboards | `GetRating` | partial: built from the heroes on this server (no global boards offline) | bgsheroes |
+| 200 | LeaderboardList | Leaderboards | `GetRating` | partial: the solo Greater Rift boards, from the heroes on this server; the others are empty | bgsheroes |
 | 201 | LeaderboardFetchScores | Leaderboards, friends/clan scores | `GetRatingAlt` | partial, same | bgsheroes |
 | 202 | LeaderboardGetHeroSnapshot | leaderboard hero view | `GetRatingPersonal` | partial, same | bgsheroes |
 | 210 | Store.GetProductCategories | Shop | `CurrentStore` | ignored-by-design (`OnlineService.Store.Status=1`, store disabled) | bgsheroes |
@@ -196,6 +196,9 @@ Calls marked `real` were made by real clients; the rest are known to the client'
 ## Open items
 
 - Season Rebirth deletes the hero's gear; live mails it to the non-seasonal hero.
-- Leaderboards are built from the heroes on this server.
+- Leaderboards are built from the heroes on this server. Only the solo Greater Rift boards (ids 2 to 8, scopes 2 to 5) have data.
+  A score is `tier << 56 | (0xffffff - milliseconds) << 32 | ~unix time` (client 2.8.0, packed at `0x140841f90`), so higher is better.
+  The client shows the entries in the order they arrive. Empty: groups (10 to 12), class sets (41 to 82), Challenge Rifts and
+  conquests (scope 1), season achievements (scope 6) and Solo Self Found (scopes 8 and 9).
 - Request 31 (GetHeroAttributesRequest): the client's use is not identified; only the level is answered.
 - The main menu's news comes from Blizzard's web hosts, not from this server.

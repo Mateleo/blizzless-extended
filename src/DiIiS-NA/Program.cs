@@ -87,6 +87,7 @@ namespace DiIiS_NA
         static async Task StartAsync(string[] args)
         {
             AppDomain.CurrentDomain.UnhandledException += UnhandledExceptionHandler;
+            SaveOnExit();
 
             DbProviderFactories.RegisterFactory("Npgsql", NpgsqlFactory.Instance);
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
@@ -107,6 +108,12 @@ namespace DiIiS_NA
                 Logger.Warn("Diablo III Core is $[red]$disabled$[/]$.");
 #endif
             LocalCertificate.EnsureExists();
+
+            // The game data and the database do not depend on each other and each take a core for seconds: load them side
+            // by side. Log first: without a configured log target the first message creates one, which two threads must not do.
+            Logger.Info("Loading Diablo III - Core...");
+            var gameData = _diabloCoreEnabled ? Task.Run(LoadGameData) : null;
+
             var mod = GameModsConfig.Instance;
 #pragma warning disable CS4014
             Task.Run(async () =>
@@ -154,8 +161,9 @@ namespace DiIiS_NA
             void LogAccountCreated(string username, string password)
                 => Logger.Success(
                     $"Created account: $[springgreen4]${username}$[/]$ with password: $[springgreen4]${password}$[/]$");
+            var hasAccounts = DBSessions.SessionAny<DBAccount>();
 #if DEBUG
-            if (!DBSessions.SessionQuery<DBAccount>().Any())
+            if (!hasAccounts)
             {
                 var password1 = GeneratePassword(6);
                 var password2 = GeneratePassword(6);
@@ -174,19 +182,21 @@ namespace DiIiS_NA
                 var account3 = AccountManager.CreateAccount("user@", password4, "test3", Account.UserLevels.User);
                 var gameAccount3 = GameAccountManager.CreateGameAccount(account3);
                 LogAccountCreated("user@", password4);
+                hasAccounts = DBSessions.SessionAny<DBAccount>();
             }
 #else
-            if (!Enumerable.Any(DBSessions.SessionQuery<DBAccount>()))
+            if (!hasAccounts)
             {
                 var password = GeneratePassword(6);
                 var account =
- AccountManager.CreateAccount("iwannatry@", password, "iwannatry", Account.UserLevels.User);
+                    AccountManager.CreateAccount("iwannatry@", password, "iwannatry", Account.UserLevels.User);
                 var gameAccount = GameAccountManager.CreateGameAccount(account);
                 LogAccountCreated("iwannatry@", password);
+                hasAccounts = DBSessions.SessionAny<DBAccount>();
             }
 #endif
 
-            if (DBSessions.SessionQuery<DBAccount>().Any())
+            if (hasAccounts)
             {
                 Logger.Success("Database connection has been $[underline bold italic]$successfully established$[/]$.");
             }
@@ -198,16 +208,10 @@ namespace DiIiS_NA
             ToonManager.PreLoadToons();
             GuildManager.PreLoadGuilds();
 
-            Logger.Info("Loading Diablo III - Core...");
-            if (_diabloCoreEnabled)
+            if (gameData != null)
             {
-                if (!MPQStorage.Initialized)
-                {
-                    throw new Exception("MPQ archives not found...");
-                }
-
-                Logger.Info("Loaded - {0} items.", ItemGenerator.TotalItems);
                 WarmUpWorldQueries();
+                Logger.Info("Loaded - {0} items.", gameData.GetAwaiter().GetResult());
                 Logger.Info("Diablo III Core - Loaded");
             }
             else
@@ -300,6 +304,25 @@ namespace DiIiS_NA
             }
         }
 
+        private static PosixSignalRegistration[] _exitSignals;
+
+        // The queued writes go to the database before the process ends. .NET 10 ends it on a signal without ProcessExit.
+        private static void SaveOnExit()
+        {
+            AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+            {
+                GameManager.StopForGood();
+                if (!DbWriteQueue.TryFlush(TimeSpan.FromSeconds(20)))
+                    Logger.Error("The database did not answer: {0} queued write(s) are lost.", DbWriteQueue.Depth);
+            };
+            _exitSignals = new[] { PosixSignal.SIGTERM, PosixSignal.SIGINT, PosixSignal.SIGHUP }
+                .Select(signal => PosixSignalRegistration.Create(signal, context =>
+                {
+                    context.Cancel = true;
+                    Environment.Exit(128 + (signal == PosixSignal.SIGTERM ? 15 : signal == PosixSignal.SIGINT ? 2 : 1));
+                })).ToArray();
+        }
+
         private static bool _shuttingDown = false;
         public static void Shutdown(Exception exception = null)
 
@@ -380,6 +403,9 @@ namespace DiIiS_NA
                     LogManager.AttachLogTarget(target);
             }
         }
+        private static int LoadGameData() =>
+            MPQStorage.Initialized ? ItemGenerator.TotalItems : throw new Exception("MPQ archives not found...");
+
         private static void WarmUpWorldQueries()
         {
             try

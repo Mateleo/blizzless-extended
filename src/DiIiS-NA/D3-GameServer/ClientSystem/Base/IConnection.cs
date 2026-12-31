@@ -10,8 +10,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 {
 	public interface IConnection
 	{
-		int _Send(byte[] buffer, int start, int count, SocketFlags flags);
-
 		int Receive(int start, int count);
 
 		byte[] RecvBuffer { get; }
@@ -25,16 +23,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 		Socket Socket { get; }
 
 		int Send(byte[] buffer);
-
-		int Send(byte[] buffer, SocketFlags flags);
-
-		int Send(byte[] buffer, int start, int count);
-
-		int Send(byte[] buffer, int start, int count, SocketFlags flags);
-
-		int Send(IEnumerable<byte> data);
-
-		int Send(IEnumerable<byte> data, SocketFlags flags);
 
 		void Disconnect();
 

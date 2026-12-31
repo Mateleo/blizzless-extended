@@ -2,8 +2,10 @@ using DiIiS_NA.Core.Logging;
 using Microsoft.Win32;
 using System;
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -111,9 +113,11 @@ namespace DiIiS_NA.Core.MPQ
 		[DllImport(Library)]
 		private static extern uint GetCascError();
 
-		private readonly IntPtr _storage;
+		private readonly object _lock = new();
+		private IntPtr _storage;
+		private volatile CascIndex _index;
+		private string _indexPath;
 		private Dictionary<string, long> _files;
-		private int _fileCount;
 
 		private static readonly HashSet<uint> IndexedExtensions = new()
 		{
@@ -125,26 +129,131 @@ namespace DiIiS_NA.Core.MPQ
 			ExtKey(".scn"), ExtKey(".skl"), ExtKey(".tut"), ExtKey(".wth"), ExtKey(".wrl"),
 		};
 
+		// The table of contents is Base\CoreTOC.dat. String lists lie in a folder for each language, not in Base.
+		private static readonly uint TocExtension = ExtKey(".dat"), StringListExtension = ExtKey(".stl");
+
 		private static uint ExtKey(string ext) =>
 			(uint)ext[0] | ((uint)ext[1] << 8) | ((uint)ext[2] << 16) | ((uint)ext[3] << 24);
 
 		public string GameDirectory { get; }
-		public int FileCount => _fileCount;
+		public int FileCount { get; private set; }
+		public bool UsesIndex => _index != null;
 
-		private CascStorage(string gameDirectory, IntPtr storage)
+		private CascStorage(string gameDirectory) => GameDirectory = gameDirectory;
+
+		// The index lives beside the server's certificate, in a folder of its own data. The game's folder is never written to.
+		public static CascStorage Open(string gameDirectory) => Open(gameDirectory, LoginServer.Base.LocalCertificate.Folder);
+
+		public static CascStorage Open(string gameDirectory, string indexFolder)
 		{
-			GameDirectory = gameDirectory;
-			_storage = storage;
-			_files = new Dictionary<string, long>(100_000, StringComparer.OrdinalIgnoreCase);
-			IndexFiles(@"Base\*");
+			var storage = new CascStorage(gameDirectory);
+			byte[] stamp = null;
+			string problem = null;
+			try
+			{
+				if (indexFolder != null)
+				{
+					storage._indexPath = Path.Combine(indexFolder, $"game-files-{CascIndex.HashOf(Path.GetFullPath(gameDirectory)):x16}.idx");
+					stamp = CascIndex.StampOf(gameDirectory, string.Join(' ', IndexedExtensions));
+					storage._index = CascIndex.Load(gameDirectory, storage._indexPath, stamp);
+				}
+			}
+			catch (Exception e) when (IsIndexFailure(e))
+			{
+				stamp = null;
+				problem = $"CascLib reads the game data, without an index: {e.Message}";
+			}
+			if (storage._index is { } index)
+			{
+				storage.FileCount = index.GameFiles;
+				return storage;
+			}
+
+			var found = new Dictionary<string, (long Size, ulong Key)>(100_000, StringComparer.OrdinalIgnoreCase);
+			storage.FileCount = storage.FindFiles(@"Base\*", found);
+			if (stamp != null)
+				problem = storage.SwitchToIndex(found, stamp);
+			if (storage._index == null)
+				storage._files = found.Where(f => IsAsset(f.Key)).ToDictionary(f => f.Key, f => f.Value.Size, StringComparer.OrdinalIgnoreCase);
+			if (problem != null)
+				Logger.Warn("{0}", problem);
+			return storage;
 		}
 
-		public static CascStorage Open(string gameDirectory)
+		private static bool IsIndexFailure(Exception e) =>
+			e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException or OverflowException;
+
+		private static bool IsAsset(string name) =>
+			name.StartsWith(@"Base\", StringComparison.OrdinalIgnoreCase) && IndexedExtensions.Contains(ExtensionOf(name));
+
+		// Closes CascLib once the index can take over. Returns what went wrong, if anything did.
+		private string SwitchToIndex(Dictionary<string, (long Size, ulong Key)> found, byte[] stamp)
 		{
-			var storagePath = ResolveStoragePath(gameDirectory);
-			if (!CascOpenStorage(storagePath, LocaleAll, out var storage))
-				throw new IOException($"CascLib could not open the game data in {gameDirectory} (error {GetCascError()}).");
-			return new CascStorage(gameDirectory, storage);
+			CascIndex index;
+			try
+			{
+				FindFiles("*.stl", found);
+				index = CascIndex.Build(GameDirectory, found, FileCount);
+			}
+			catch (Exception e) when (IsIndexFailure(e))
+			{
+				return $"CascLib reads the game data, without an index: {e.Message}";
+			}
+			string problem = null;
+			try
+			{
+				index.Save(_indexPath, stamp);
+			}
+			catch (Exception e) when (IsIndexFailure(e))
+			{
+				problem = $"The index of the game data could not be saved, so the next start takes longer: {e.Message}";
+			}
+			_index = index;
+			Dispose();
+			return problem;
+		}
+
+		// CascLib, opened when it is first needed.
+		private IntPtr Storage
+		{
+			get
+			{
+				lock (_lock)
+				{
+					if (_storage == IntPtr.Zero && !CascOpenStorage(ResolveStoragePath(GameDirectory), LocaleAll, out _storage))
+						throw new IOException($"CascLib could not open the game data in {GameDirectory} (error {GetCascError()}).");
+					return _storage;
+				}
+			}
+		}
+
+		// False when CascLib has to read the file: it is not in the index, or the archives no longer match the index.
+		private bool ReadIndexed(string name, bool pooled, out byte[] buffer, out int length)
+		{
+			buffer = null;
+			length = 0;
+			if (_index is not { } index || !index.TryGetSize(name, out var size)) return false;
+
+			length = (int)size;
+			buffer = pooled ? ArrayPool<byte>.Shared.Rent(length) : new byte[length];
+			try
+			{
+				index.Read(name, buffer.AsSpan(0, length));
+				return true;
+			}
+			catch (Exception e) when (IsIndexFailure(e))
+			{
+				if (pooled) ArrayPool<byte>.Shared.Return(buffer);
+				lock (_lock)
+				{
+					if (_index == null) return false;
+					_index = null;
+				}
+				Logger.Warn("CascLib reads the game data from now on, the index does not fit it: {0}", e.Message);
+				try { File.Delete(_indexPath); }
+				catch (Exception notDeleted) when (IsIndexFailure(notDeleted)) { }
+				return false;
+			}
 		}
 
 		private static string ResolveStoragePath(string gameDirectory)
@@ -185,8 +294,10 @@ namespace DiIiS_NA.Core.MPQ
 			var files = _files;
 			if (files != null)
 				return files.TryGetValue(name, out size);
+			if (_index is { } index && (IsAsset(name) || ExtensionOf(name) == StringListExtension))
+				return index.TryGetSize(name, out size);
 
-			if (!CascOpenFile(_storage, name, 0, 0, out var file))
+			if (!CascOpenFile(Storage, name, 0, 0, out var file))
 			{
 				size = 0;
 				return false;
@@ -213,7 +324,8 @@ namespace DiIiS_NA.Core.MPQ
 		// stream-open lock, per-data-file read lock, thread-local error, private BLTE decompression buffer).
 		public byte[] ReadAllBytes(string name)
 		{
-			if (!CascOpenFile(_storage, name, 0, 0, out var file))
+			if (ReadIndexed(name, false, out var indexed, out _)) return indexed;
+			if (!CascOpenFile(Storage, name, 0, 0, out var file))
 				throw new FileNotFoundException($"CascLib could not open {name} (error {GetCascError()}).");
 			try
 			{
@@ -231,7 +343,8 @@ namespace DiIiS_NA.Core.MPQ
 
 		public byte[] ReadAllBytesPooled(string name, out int length)
 		{
-			if (!CascOpenFile(_storage, name, 0, 0, out var file))
+			if (ReadIndexed(name, true, out var indexed, out length)) return indexed;
+			if (!CascOpenFile(Storage, name, 0, 0, out var file))
 				throw new FileNotFoundException($"CascLib could not open {name} (error {GetCascError()}).");
 			try
 			{
@@ -294,47 +407,50 @@ namespace DiIiS_NA.Core.MPQ
 			}
 		}
 
-		private void IndexFiles(string mask)
+		private static uint ExtensionOf(string name) => name.Length < 4 ? 0 : ExtKey(name[^4..].ToLowerInvariant());
+
+		// Adds the files that match and that the server can read, with their size and the start of their encoding key, and
+		// returns how many files match in all.
+		internal int FindFiles(string mask, Dictionary<string, (long Size, ulong Key)> found)
 		{
+			var count = 0;
 			var findData = new byte[FindDataSize];
-			var find = CascFindFirstFile(_storage, mask, findData, null);
+			var find = CascFindFirstFile(Storage, mask, findData, null);
 			if (find == IntPtr.Zero)
 			{
 				Logger.Error("CascLib found no files matching {0} (error {1}).", mask, GetCascError());
-				return;
+				return 0;
 			}
 			try
 			{
 				do
 				{
-					_fileCount++;
+					count++;
 					int length = Array.IndexOf(findData, (byte)0, 0, FindDataMaxPath);
 					if (length < 0) length = FindDataMaxPath;
-					if (length >= 4)
-					{
-						uint ext =
-							(uint)(findData[length - 4] | (findData[length - 4] >= 'A' && findData[length - 4] <= 'Z' ? 0x20 : 0)) |
-							((uint)(findData[length - 3] | (findData[length - 3] >= 'A' && findData[length - 3] <= 'Z' ? 0x20 : 0)) << 8) |
-							((uint)(findData[length - 2] | (findData[length - 2] >= 'A' && findData[length - 2] <= 'Z' ? 0x20 : 0)) << 16) |
-							((uint)(findData[length - 1] | (findData[length - 1] >= 'A' && findData[length - 1] <= 'Z' ? 0x20 : 0)) << 24);
-						if (!IndexedExtensions.Contains(ext))
-							continue;
-					}
-					else
-					{
+					if (length < 4) continue;
+					var ext = BitConverter.ToUInt32(findData, length - 4) | 0x20202000;
+					if (!IndexedExtensions.Contains(ext) && ext != StringListExtension && ext != TocExtension)
 						continue;
-					}
-					var name = Encoding.ASCII.GetString(findData, 0, length);
-					_files[name] = BitConverter.ToInt64(findData, FindDataFileSizeOffset);
+					found[Encoding.ASCII.GetString(findData, 0, length)] =
+						(BitConverter.ToInt64(findData, FindDataFileSizeOffset), BinaryPrimitives.ReadUInt64BigEndian(findData.AsSpan(FindDataMaxPath + 16)));
 				} while (CascFindNextFile(find, findData));
 			}
 			finally
 			{
 				CascFindClose(find);
 			}
+			return count;
 		}
 
-		public void Dispose() => CascCloseStorage(_storage);
+		public void Dispose()
+		{
+			lock (_lock)
+			{
+				if (_storage != IntPtr.Zero) CascCloseStorage(_storage);
+				_storage = IntPtr.Zero;
+			}
+		}
 
 		private sealed class PooledMemoryStream : MemoryStream
 		{

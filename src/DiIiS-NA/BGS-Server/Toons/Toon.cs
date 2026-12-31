@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Threading;
 using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
@@ -9,6 +10,7 @@ using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.LoginServer.AccountsSystem;
 using DiIiS_NA.LoginServer.Helpers;
 using DiIiS_NA.LoginServer.Objects;
+using NHibernate.Criterion;
 using NHibernate.Linq;
 
 namespace DiIiS_NA.LoginServer.Toons
@@ -22,12 +24,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Cosmetic1;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Cosmetic1 = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Cosmetic1 = value);
 			}
 		}
 
@@ -36,12 +33,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Cosmetic2;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Cosmetic2 = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Cosmetic2 = value);
 			}
 		}
 
@@ -50,12 +42,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Cosmetic3;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Cosmetic3 = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Cosmetic3 = value);
 			}
 		}
 
@@ -64,12 +51,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Cosmetic4;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Cosmetic4 = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Cosmetic4 = value);
 			}
 		}
 
@@ -82,6 +64,18 @@ namespace DiIiS_NA.LoginServer.Toons
 		}
 
 		private DBToon CachedDbToon { get; set; }
+
+		// Queues the row. Waits for the database only when the account is not in a game.
+		private void Change(Action<DBToon> edit)
+		{
+			DbWriteQueue.Write write;
+			lock (DbToon)
+			{
+				edit(DbToon);
+				write = DbWriteQueue.Update(DbToon);
+			}
+			if (!GameAccount.IsRowHeld) write.Wait();
+		}
 
 		public bool IsHardcore { get; set; }
 
@@ -141,57 +135,82 @@ namespace DiIiS_NA.LoginServer.Toons
 			FieldKeyHelper.OriginatingClass.Hero, 5, 0, _heroName);
 
 		private D3.Hero.VisualEquipment _visualEquipment = null;
-		public bool VisualEquipmentChanged = true;
+		private int _equipmentVersion = 1;
+		private int _loadedEquipmentVersion;
+
+		// Loading records the version it started from, so a change made while the query runs is still a change afterwards.
+		public bool VisualEquipmentChanged
+		{
+			get => Volatile.Read(ref _loadedEquipmentVersion) != Volatile.Read(ref _equipmentVersion);
+			set
+			{
+				if (value) Interlocked.Increment(ref _equipmentVersion);
+				else Volatile.Write(ref _loadedEquipmentVersion, Volatile.Read(ref _equipmentVersion));
+			}
+		}
+
+		// One query, however many heroes there are.
+		public static void LoadVisualEquipment(IEnumerable<Toon> toons)
+		{
+			var changed = toons.Where(t => t.VisualEquipmentChanged)
+				.Select(t => (Toon: t, Version: Volatile.Read(ref t._equipmentVersion))).ToList();
+			if (changed.Count == 0) return;
+			var ids = changed.Select(c => c.Toon.PersistentID).ToArray();
+			var worn = DBSessions.SessionQueryWhere<DBInventory>(inv =>
+					inv.DBToon.Id.IsIn(ids) && inv.EquipmentSlot > 0 && inv.EquipmentSlot < 15 && inv.ForSale == false)
+				.OrderBy(inv => inv.Id).ToLookup(inv => inv.DBToon.Id);
+			foreach (var (toon, version) in changed)
+			{
+				toon._visualEquipment = toon.BuildVisualEquipment(worn[toon.PersistentID]);
+				Volatile.Write(ref toon._loadedEquipmentVersion, version);
+			}
+		}
 
 		public ByteStringPresenceField<D3.Hero.VisualEquipment> HeroVisualEquipmentField
 		{
 			get
 			{
-				if (VisualEquipmentChanged)
-				{
-					var visualItems = new[]
-					{
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
-						D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
-					};
-					var cosmeticItems = new[]
-					{
-						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic1).Build(),
-						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic2).Build(),
-						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic3).Build(),
-						D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic4).Build(),
-					};
-					var visibleEquipment = DBSessions.SessionQueryWhere<DBInventory>(inv =>
-						inv.DBToon.Id == PersistentID && inv.EquipmentSlot > 0 && inv.EquipmentSlot < 15 &&
-						inv.ForSale == false);
-
-					foreach (var inv in visibleEquipment)
-					{
-						var slot = inv.EquipmentSlot;
-						if (!_visualToSlotMapping.ContainsKey(slot))
-							continue;
-						slot = _visualToSlotMapping[slot];
-						visualItems[slot] = D3.Hero.VisualItem.CreateBuilder()
-							.SetGbid(inv.TransmogGBID == -1 ? inv.GbId : inv.TransmogGBID)
-							.SetDyeType(inv.DyeType)
-							.SetEffectLevel(0)
-							.Build();
-					}
-
-					_visualEquipment = D3.Hero.VisualEquipment.CreateBuilder().AddRangeVisualItem(visualItems)
-						.AddRangeCosmeticItem(cosmeticItems).Build();
-					VisualEquipmentChanged = false;
-				}
-
+				if (VisualEquipmentChanged) LoadVisualEquipment(new[] { this });
 				return new ByteStringPresenceField<D3.Hero.VisualEquipment>(FieldKeyHelper.Program.D3,
 					FieldKeyHelper.OriginatingClass.Hero, 3, 0, _visualEquipment);
 			}
+		}
+
+		private D3.Hero.VisualEquipment BuildVisualEquipment(IEnumerable<DBInventory> visibleEquipment)
+		{
+			var visualItems = new[]
+			{
+				D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+				D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+				D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+				D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+				D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+				D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+				D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+				D3.Hero.VisualItem.CreateBuilder().SetEffectLevel(0).Build(),
+			};
+			var cosmeticItems = new[]
+			{
+				D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic1).Build(),
+				D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic2).Build(),
+				D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic3).Build(),
+				D3.Hero.VisualCosmeticItem.CreateBuilder().SetGbid(Cosmetic4).Build(),
+			};
+			foreach (var inv in visibleEquipment)
+			{
+				var slot = inv.EquipmentSlot;
+				if (!_visualToSlotMapping.ContainsKey(slot))
+					continue;
+				slot = _visualToSlotMapping[slot];
+				visualItems[slot] = D3.Hero.VisualItem.CreateBuilder()
+					.SetGbid(inv.TransmogGBID == -1 ? inv.GbId : inv.TransmogGBID)
+					.SetDyeType(inv.DyeType)
+					.SetEffectLevel(0)
+					.Build();
+			}
+
+			return D3.Hero.VisualEquipment.CreateBuilder().AddRangeVisualItem(visualItems)
+				.AddRangeCosmeticItem(cosmeticItems).Build();
 		}
 
 		public IntPresenceField HighestUnlockedDifficulty => new IntPresenceField(FieldKeyHelper.Program.D3,
@@ -204,12 +223,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Deleted;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Deleted = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Deleted = value);
 			}
 		}
 
@@ -220,12 +234,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CreatedSeason;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CreatedSeason = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CreatedSeason = value);
 			}
 		}
 
@@ -234,12 +243,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.StoneOfPortal;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.StoneOfPortal = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.StoneOfPortal = value);
 			}
 		}
 
@@ -248,12 +252,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Dead;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Dead = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Dead = value);
 			}
 		}
 
@@ -262,12 +261,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Archieved;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Archieved = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Archieved = value);
 			}
 		}
 
@@ -291,12 +285,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			set
 			{
 				_heroName = value;
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Name = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Name = value);
 
 				HeroNameField.Value = value;
 			}
@@ -312,12 +301,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			set
 			{
 				GameAccountId = value.PersistentID;
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.DBGameAccount = value.DBGameAccount;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.DBGameAccount = value.DBGameAccount);
 			}
 		}
 
@@ -367,12 +351,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			set
 			{
 				_flags = value;
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Flags = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Flags = value);
 			}
 		}
 
@@ -395,13 +374,8 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 			private set
 			{
-				lock (DbToon)
-				{
-					_cachedLevel = value;
-					var dbToon = DbToon;
-					dbToon.Level = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				_cachedLevel = value;
+				Change(row => row.Level = value);
 			}
 		}
 
@@ -420,19 +394,18 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 			private set
 			{
-				lock (GameAccount.DbLock)
+				_cachedParagonLevel = value;
+				GameAccount.Change(row =>
 				{
-					_cachedParagonLevel = value;
-					var dbGAcc = GameAccount.DBGameAccount;
 					if (IsHardcore)
-						dbGAcc.ParagonLevelHardcore = value;
+						row.ParagonLevelHardcore = value;
 					else
-						dbGAcc.ParagonLevel = value;
-					DBSessions.SessionUpdate(dbGAcc);
-					foreach (var sibling in GameAccount.Toons)
-						if (sibling != this && sibling.IsHardcore == IsHardcore)
-							sibling.ParagonLevelChanged = true;
-				}
+						row.ParagonLevel = value;
+				});
+				// A hero that is not loaded yet reads the level when it is.
+				foreach (var sibling in ToonManager.LoadedToonsOf(GameAccountId))
+					if (sibling != this && sibling.IsHardcore == IsHardcore)
+						sibling.ParagonLevelChanged = true;
 			}
 		}
 
@@ -445,12 +418,7 @@ namespace DiIiS_NA.LoginServer.Toons
 					ParagonExperienceNext = value;
 				else
 				{
-					lock (DbToon)
-					{
-						var dbToon = DbToon;
-						dbToon.Experience = value;
-						DBSessions.SessionUpdate(dbToon);
-					}
+					Change(row => row.Experience = value);
 				}
 			}
 		}
@@ -460,15 +428,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => (IsHardcore ? GameAccount.DBGameAccount.ExperienceHardcore : GameAccount.DBGameAccount.Experience);
 			set
 			{
-				lock (GameAccount.DbLock)
+				GameAccount.Change(row =>
 				{
-					var dbGAcc = GameAccount.DBGameAccount;
 					if (IsHardcore)
-						dbGAcc.ExperienceHardcore = value;
+						row.ExperienceHardcore = value;
 					else
-						dbGAcc.Experience = value;
-					DBSessions.SessionUpdate(dbGAcc);
-				}
+						row.Experience = value;
+				});
 			}
 		}
 
@@ -477,12 +443,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CurrentAct;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CurrentAct = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CurrentAct = value);
 			}
 		}
 
@@ -491,12 +452,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CurrentQuestId;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CurrentQuestId = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CurrentQuestId = value);
 			}
 		}
 
@@ -505,12 +461,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.PvERating;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.PvERating = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.PvERating = value);
 			}
 		}
 
@@ -519,12 +470,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CurrentQuestStepId;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CurrentQuestStepId = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CurrentQuestStepId = value);
 			}
 		}
 
@@ -533,12 +479,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CurrentDifficulty;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CurrentDifficulty = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CurrentDifficulty = value);
 			}
 		}
 
@@ -547,12 +488,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => GameAccount.DBGameAccount.TotalKilled;
 			set
 			{
-				var dbGa = GameAccount.DBGameAccount;
-				lock (dbGa)
-				{
-					dbGa.TotalKilled = value;
-					DBSessions.SessionUpdate(dbGa);
-				}
+				GameAccount.Change(row => row.TotalKilled = value);
 			}
 		}
 
@@ -561,12 +497,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => GameAccount.DBGameAccount.ElitesKilled;
 			set
 			{
-				var dbGa = GameAccount.DBGameAccount;
-				lock (dbGa)
-				{
-					dbGa.ElitesKilled = value;
-					DBSessions.SessionUpdate(dbGa);
-				}
+				GameAccount.Change(row => row.ElitesKilled = value);
 			}
 		}
 
@@ -585,20 +516,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 			set
 			{
-				var dbGa = GameAccount.DBGameAccount;
-				lock (dbGa)
+				GameAccount.Change(row =>
 				{
 					if (IsHardcore)
-					{
-						dbGa.TotalBountiesHardcore = value;
-					}
+						row.TotalBountiesHardcore = value;
 					else
-					{
-						dbGa.TotalBounties = value;
-					}
-
-					DBSessions.SessionUpdate(dbGa);
-				}
+						row.TotalBounties = value;
+				});
 			}
 		}
 
@@ -607,15 +531,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => IsHardcore ? GameAccount.DBGameAccount.TotalRiftsHardcore : GameAccount.DBGameAccount.TotalRifts;
 			set
 			{
-				var dbGa = GameAccount.DBGameAccount;
-				lock (dbGa)
+				GameAccount.Change(row =>
 				{
 					if (IsHardcore)
-						dbGa.TotalRiftsHardcore = value;
+						row.TotalRiftsHardcore = value;
 					else
-						dbGa.TotalRifts = value;
-					DBSessions.SessionUpdate(dbGa);
-				}
+						row.TotalRifts = value;
+				});
 			}
 		}
 
@@ -624,12 +546,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Kills;
 			set
 			{
-				var dbToon = DbToon;
-				lock (dbToon)
-				{
-					dbToon.Kills = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Kills = value);
 			}
 		}
 
@@ -638,20 +555,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => IsHardcore ? GameAccount.DBGameAccount.HardTotalGold : GameAccount.DBGameAccount.TotalGold;
 			set
 			{
-				var dbGAcc = GameAccount.DBGameAccount;
-				lock (dbGAcc)
+				GameAccount.Change(row =>
 				{
 					if (IsHardcore)
-					{
-						dbGAcc.HardTotalGold = value;
-					}
+						row.HardTotalGold = value;
 					else
-					{
-						dbGAcc.TotalGold = value;
-					}
-
-					DBSessions.SessionUpdate(dbGAcc);
-				}
+						row.TotalGold = value;
+				});
 			}
 		}
 
@@ -660,12 +570,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.GoldGained;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.GoldGained = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.GoldGained = value);
 			}
 		}
 
@@ -674,12 +579,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.TimePlayed;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.TimePlayed = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.TimePlayed = value);
 			}
 		}
 
@@ -705,12 +605,7 @@ namespace DiIiS_NA.LoginServer.Toons
 				: D3.Client.ToonSettings.DefaultInstance;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Settings = value.ToByteArray();
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Settings = value.ToByteArray());
 			}
 		}
 
@@ -721,6 +616,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			var dbToon = DbToon;
 			lock (dbToon)
 			{
+				DbWriteQueue.Flush();
 				using var session = Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
 				using var transaction = session.BeginTransaction();
 				var persisted = session.Get<DBToon>(PersistentID, NHibernate.LockMode.Upgrade);
@@ -779,13 +675,11 @@ namespace DiIiS_NA.LoginServer.Toons
 		{
 			_heroName = newName;
 			_flags &= ~ToonFlags.NeedRename;
-			lock (DbToon)
+			Change(row =>
 			{
-				var dbToon = DbToon;
-				dbToon.Name = newName;
-				dbToon.Flags &= ~ToonFlags.NeedRename;
-				DBSessions.SessionUpdate(dbToon);
-			}
+				row.Name = newName;
+				row.Flags &= ~ToonFlags.NeedRename;
+			});
 			GameAccount.ChangedFields.SetPresenceFieldValue(HeroNameField);
 			GameAccount.ChangedFields.SetPresenceFieldValue(HeroFlagsField);
 			GameAccount.NotifyUpdate();
@@ -794,19 +688,17 @@ namespace DiIiS_NA.LoginServer.Toons
 		public void RebirthToSeason(int season)
 		{
 			IsSeasoned = true;
-			lock (DbToon)
+			Change(row =>
 			{
-				var dbToon = DbToon;
-				dbToon.isSeasoned = true;
-				dbToon.CreatedSeason = season;
-				dbToon.Level = 1;
-				dbToon.Experience = 280;
-				dbToon.CurrentAct = 0;
-				dbToon.CurrentQuestId = 87700;
-				dbToon.CurrentQuestStepId = -1;
-				dbToon.CurrentDifficulty = 0;
-				DBSessions.SessionUpdate(dbToon);
-			}
+				row.isSeasoned = true;
+				row.CreatedSeason = season;
+				row.Level = 1;
+				row.Experience = 280;
+				row.CurrentAct = 0;
+				row.CurrentQuestId = 87700;
+				row.CurrentQuestStepId = -1;
+				row.CurrentDifficulty = 0;
+			});
 			ResetGearForRebirth();
 			StateChanged();
 			GameAccount.ChangedFields.SetPresenceFieldValue(HeroLevelField);
@@ -820,157 +712,170 @@ namespace DiIiS_NA.LoginServer.Toons
 			ToonManager.CreateStartEquipment(this, IsHardcore);
 		}
 
-		public D3.Hero.Digest Digest
+		public D3.Hero.Digest Digest => BuildDigest(null);
+
+		// Reads what the digests of these heroes need, in two queries at most, and returns what builds each one.
+		public static Func<Toon, D3.Hero.Digest> LoadDigests(IReadOnlyCollection<Toon> toons)
 		{
-			get
+			LoadVisualEquipment(toons);
+			var ids = toons.Where(t => t.IsHardcore || t.DbToon.CampaignResetCount > 0).Select(t => t.PersistentID).ToArray();
+			if (ids.Length == 0) return t => t.Digest;
+			var history = DBSessions.SessionQueryWhere<DBQuestHistory>(h => h.DBToon.Id.IsIn(ids))
+				.OrderBy(h => h.Id).ToLookup(h => h.DBToon.Id);
+			var loaded = ids.ToHashSet();
+			return t => t.BuildDigest(loaded.Contains(t.PersistentID)
+				? history[t.PersistentID].Where(h => t._allQuests.Contains(h.QuestId)).ToList()
+				: null);
+		}
+
+		private D3.Hero.Digest BuildDigest(IReadOnlyList<DBQuestHistory> campaignHistory)
+		{
+			var dbToon = DbToon;
+			if (IsHardcore) dbToon.Flags |= ToonFlags.Hardcore;
+
+			var digest = D3.Hero.Digest.CreateBuilder().SetVersion(905)
+				.SetHeroId(D3EntityId)
+				.SetHeroName(Name)
+				.SetGbidClass((int)ClassId)
+				.SetLevel(Level)
+				.SetPlayerFlags((uint)dbToon.Flags)
+				.SetSeasonCreated((uint)SeasonCreated)
+
+				.SetVisualEquipment(HeroVisualEquipmentField.Value)
+				.SetLastPlayedAct(dbToon.CurrentAct)
+				.SetHighestUnlockedAct(3000)
+
+				.SetHighestSoloRiftCompleted((uint)dbToon.HighestSoloRift)
+				.SetLastPlayedQuest(CampaignQuest)
+				.SetLastPlayedQuestStep(CampaignQuestStep)
+				.SetTimePlayed((uint)dbToon.TimePlayed);
+
+			if (dbToon.CampaignResetCount > 0)
 			{
-				var dbToon = DbToon;
-				if (IsHardcore) dbToon.Flags |= ToonFlags.Hardcore;
-
-				var digest = D3.Hero.Digest.CreateBuilder().SetVersion(905)
-					.SetHeroId(D3EntityId)
-					.SetHeroName(Name)
-					.SetGbidClass((int)ClassId)
-					.SetLevel(Level)
-					.SetPlayerFlags((uint)dbToon.Flags)
-					.SetSeasonCreated((uint)SeasonCreated)
-
-					.SetVisualEquipment(HeroVisualEquipmentField.Value)
-					.SetLastPlayedAct(dbToon.CurrentAct)
-					.SetHighestUnlockedAct(3000)
-
-					.SetHighestSoloRiftCompleted((uint)dbToon.HighestSoloRift)
-					.SetLastPlayedQuest(CampaignQuest)
-					.SetLastPlayedQuestStep(CampaignQuestStep)
-					.SetTimePlayed((uint)dbToon.TimePlayed);
-
-				if (dbToon.CampaignResetCount > 0)
+				var history = campaignHistory ?? ReadCampaignHistory().ToList();
+				digest.SetHighestUnlockedAct(HighestCampaignAct(history));
+				foreach (var entry in history)
 				{
-					var history = ReadCampaignHistory().ToList();
-					digest.SetHighestUnlockedAct(HighestCampaignAct(history));
-					foreach (var entry in history)
-					{
-						var quest = D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(entry.QuestId);
-						if (!entry.isCompleted)
-							quest.SetHighestPlayedQuestStep(MenuStep(entry.QuestId, entry.QuestStep));
-						digest.AddQuestHistory(quest);
-					}
+					var quest = D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(entry.QuestId);
+					if (!entry.isCompleted)
+						quest.SetHighestPlayedQuestStep(MenuStep(entry.QuestId, entry.QuestStep));
+					digest.AddQuestHistory(quest);
 				}
-				else if (!IsHardcore)
-				{
-					foreach (var quest in _allQuests)
-					{
-						if (quest == CampaignQuest) continue;
-						digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(quest));
-					}
-					digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(CampaignQuest)
-						.SetHighestPlayedQuestStep(CampaignQuestStep));
-				}
-				else
-				{
-					var dbQuests = ReadCampaignHistory();
-#if DEBUG
-					digest
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(87700))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(72095))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(72221))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(72061))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(117779))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(72738))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(72738))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(73236))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(72546))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(72801))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(136656))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(80322))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(93396))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(74128))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(57331))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(78264))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(78266))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(57335))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(57337))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(121792))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(57339))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(93595))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(93684))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(93697))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(203595))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(101756))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(101750))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(101758))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(112498))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(113910))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(114795))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(114901))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(251355))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(284683))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(285098))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(257120))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(263851))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(273790))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(269552))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
-							.SetSnoQuest(273408))
-						;
-#else
-										foreach (var inv in dbQuests)
-										{
-											var quest = D3.Hero.QuestHistoryEntry.CreateBuilder()
-													.SetSnoQuest(inv.QuestId);
-												if (inv.isCompleted != true)
-													quest.SetHighestPlayedQuestStep(MenuStep(inv.QuestId, inv.QuestStep));
-											digest.AddQuestHistory(quest);
-										}
-					digest
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0).SetSnoQuest(80322))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0).SetSnoQuest(93595))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0).SetSnoQuest(112498))
-						.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0).SetSnoQuest(251355));
-#endif
-				}
-
-				return digest.Build();
 			}
+			else if (!IsHardcore)
+			{
+				foreach (var quest in _allQuests)
+				{
+					if (quest == CampaignQuest) continue;
+					digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(quest));
+				}
+				digest.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetSnoQuest(CampaignQuest)
+					.SetHighestPlayedQuestStep(CampaignQuestStep));
+			}
+			else
+			{
+				var dbQuests = campaignHistory ?? ReadCampaignHistory();
+#if DEBUG
+				digest
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(87700))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(72095))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(72221))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(72061))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(117779))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(72738))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(72738))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(73236))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(72546))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(72801))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(136656))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(80322))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(93396))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(74128))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(57331))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(78264))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(78266))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(57335))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(57337))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(121792))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(57339))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(93595))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(93684))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(93697))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(203595))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(101756))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(101750))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(101758))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(112498))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(113910))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(114795))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(114901))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(251355))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(284683))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(285098))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(257120))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(263851))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(273790))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(269552))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0)
+						.SetSnoQuest(273408))
+					;
+#else
+									foreach (var inv in dbQuests)
+									{
+										var quest = D3.Hero.QuestHistoryEntry.CreateBuilder()
+												.SetSnoQuest(inv.QuestId);
+											if (inv.isCompleted != true)
+												quest.SetHighestPlayedQuestStep(MenuStep(inv.QuestId, inv.QuestStep));
+										digest.AddQuestHistory(quest);
+									}
+				digest
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0).SetSnoQuest(80322))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0).SetSnoQuest(93595))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0).SetSnoQuest(112498))
+					.AddQuestHistory(D3.Hero.QuestHistoryEntry.CreateBuilder().SetDifficultyDeprecated(0).SetSnoQuest(251355));
+#endif
+			}
+
+			return digest.Build();
 		}
 
 		public D3.Profile.HeroProfile Profile
@@ -1183,7 +1088,7 @@ namespace DiIiS_NA.LoginServer.Toons
 		private readonly Dictionary<int, int> _visualToSlotMapping = new() { { 1, 0 }, { 2, 1 }, { 7, 2 }, { 5, 3 }, { 4, 4 }, { 3, 5 }, { 8, 6 }, { 9, 7 } };
 
 		public static Core.MPQ.FileFormats.GameBalance HeroData =>
-			(Core.MPQ.FileFormats.GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19740].Data;
+			(Core.MPQ.FileFormats.GameBalance)(MPQStorage.Data ?? throw new Exception("MPQ archives not found...")).Assets[SNOGroup.GameBalance][19740].Data;
 
 		public Toon(DBToon dbToon, GameDBSession dbSession = null)
 			: base(dbToon.Id)

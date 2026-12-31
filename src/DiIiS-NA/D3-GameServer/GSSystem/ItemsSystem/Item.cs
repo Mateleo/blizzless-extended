@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.Helpers.Math;
+using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -342,6 +343,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 Attributes.SendChangedMessage(player.InGameClient);
                 if (ItemDefinition.Name.Contains("Unique"))
                 {
+                    if (DBInventory.Id == 0) DbWriteQueue.Flush(typeof(DBInventory));
                     player.UniqueItemIdentified(DBInventory.Id);
                     player.UnlockTransmog(ItemDefinition.Hash);
                 }

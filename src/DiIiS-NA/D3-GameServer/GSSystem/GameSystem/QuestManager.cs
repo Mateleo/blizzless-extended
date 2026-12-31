@@ -949,22 +949,15 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			Game.BroadcastPlayers((client, player) =>
 			{
 				var dbToon = player.Toon.DbToon;
-				int campaignResetCount;
+				// Queued under the lock: ResetCampaignProgress holds it while it writes out the queue and deletes the history.
 				lock (dbToon)
 				{
 					dbToon.CurrentAct = act;
 					dbToon.CurrentQuestId = savedQuest;
 					dbToon.CurrentQuestStepId = savedStep;
-					campaignResetCount = dbToon.CampaignResetCount;
-				}
-
-				Game.GameDbSession.Enqueue(session =>
-				{
-					lock (dbToon)
+					Game.GameDbSession.SessionUpdate(dbToon);
+					Game.GameDbSession.Enqueue(session =>
 					{
-						if (dbToon.CampaignResetCount != campaignResetCount) return;
-
-						session.Update(dbToon);
 						var history = session.QueryOver<DBQuestHistory>()
 							.Where(h => h.DBToon.Id == dbToon.Id && h.QuestId == quest).List().FirstOrDefault();
 						if (history == null)
@@ -976,8 +969,8 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 							if (questCompleted) history.isCompleted = true;
 							session.Update(history);
 						}
-					}
-				});
+					}, null, typeof(DBQuestHistory));
+				}
 			});
 		}
 	}

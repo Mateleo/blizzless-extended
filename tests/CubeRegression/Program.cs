@@ -30,6 +30,8 @@ object Call(string name, params object[] values) => cube.GetMethod(name, Binding
 void Assert(bool ok, string reason) { if (!ok) throw new Exception(reason); }
 void Near(float actual, float expected) => Assert(Math.Abs(actual - expected) < 0.00001f, $"Expected {expected}, got {actual}");
 
+if (args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..] is { } accountsConfig)
+    Check("isolated database leaderboard, hero list and profile read in a fixed number of queries", () => LeaderboardChecks.Run(accountsConfig));
 Check("malformed cube counts and duplicate entries return failure 162", () =>
 {
     foreach (var message in new[] {
@@ -53,6 +55,9 @@ Check("power assignment packets route to the player", () =>
     Assert(GameMessage.Allocate<AssignLegendaryPowerMessage>(Opcodes.AssignLegendaryPowerMessage).Consumer == Consumers.Player,
         "Assignment is not routed to Player");
 });
+if (args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..] is { } startupDbConfig)
+    Check("isolated database startup preloads stay constant and match state", () => StartupPreloadChecks.Run(startupDbConfig));
+Check("a game request that throws is answered with an error, once", FailedRequestChecks.Run);
 Check("cube best roll evaluates the complete expression", () =>
 {
     int F(float value) => BitConverter.SingleToInt32Bits(value);
@@ -125,6 +130,11 @@ Check("wildcard 4th Kanai's Cube slot accepts any category for eligible classes 
 });
 
 var databaseConfig = args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..];
+if (databaseConfig != null)
+{
+    Check("isolated database startup creates expected secondary indexes idempotently", () => IndexChecks.Run(databaseConfig));
+    Check("isolated database startup schema probe uses few queries and repairs missing objects", () => SchemaProbeChecks.Run(databaseConfig));
+}
 if (args.Contains("--assets"))
 {
     var tables = MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.GameBalance].Values
@@ -182,7 +192,10 @@ if (args.Contains("--assets"))
 else if (databaseConfig != null)
     Check("isolated database migration and slot persistence", () => DatabaseChecks.Run(databaseConfig, cube, null));
 if (databaseConfig != null)
+{
     Check("isolated database upgrade keeps existing players loadable", () => SchemaUpgradeChecks.Run(databaseConfig));
+    Check("isolated database write queue loses and doubles nothing", () => WriteQueueChecks.Run(databaseConfig));
+}
 if (selected == 0) Console.Error.WriteLine($"No Cube checks matched --only={filter}");
 Environment.ExitCode = selected > 0 && failures == 0 ? 0 : 1;
 

@@ -215,14 +215,12 @@ namespace DiIiS_NA.LoginServer.Battle
 			{
 				var gAcc = GameAccountManager.GetAccountByPersistentID(gameAccountId);
 				if (gAcc == null) return;
-				lock (gAcc.DbLock)
+				gAcc.Change(row =>
 				{
-					var dbGAcc = gAcc.DBGameAccount;
-					dbGAcc.PvPTotalKilled += (ulong)kills;
-					dbGAcc.PvPTotalWins += (ulong)wins;
-					dbGAcc.PvPTotalGold += (ulong)gold;
-					DBSessions.SessionUpdate(dbGAcc);
-				}
+					row.PvPTotalKilled += (ulong)kills;
+					row.PvPTotalWins += (ulong)wins;
+					row.PvPTotalGold += (ulong)gold;
+				});
 			});
 
 		private static IEnumerable<BattleClient> OnlineMatching(ulong gameAccountId) =>

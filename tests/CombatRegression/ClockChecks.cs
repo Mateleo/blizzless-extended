@@ -37,6 +37,18 @@ static class ClockChecks
             Assert(schedule.Delay(1001) == 49, "Clock did not recover after descheduling");
         });
 
+        check("a pause of more than two seconds stops the clock for the rest of it", () =>
+        {
+            foreach (var (pause, ticks) in new[] { (900, 54), (1999, 117), (2000, 120), (5000, 120), (60000, 120) })
+            {
+                var schedule = new Schedule();
+                schedule.Advance(0);
+                Assert(schedule.Advance(pause) == ticks, $"A pause of {pause} ms moved the clock by another amount");
+                Assert(schedule.Delay(pause) == 50 - pause % 50, $"The update after a pause of {pause} ms is not on time");
+                Assert(schedule.Advance(pause + 50) == 3, $"The clock still catches up after a pause of {pause} ms");
+            }
+        });
+
         check("ordinary updates preserve three ticks per fifty milliseconds", () =>
         {
             var schedule = new Schedule();

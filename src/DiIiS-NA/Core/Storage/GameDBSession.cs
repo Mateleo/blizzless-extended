@@ -1,308 +1,34 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
-using System.Linq;
 using NHibernate;
-using DiIiS_NA.Core.Logging;
-using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 
 namespace DiIiS_NA.Core.Storage
 {
+	// A game's way to the database: reads run at once, writes are queued and return without waiting (DbWriteQueue).
 	public class GameDBSession
 	{
-		private static Object _globalSessionLock = new object();
-		private Object _sessionLock = new object();
-		private IStatelessSession _gameSession = null;
-		private readonly Logger Logger = LogManager.CreateLogger(nameof(GameDBSession));
+		public void Enqueue(Action<IStatelessSession> work, Action saved = null, params Type[] writes) =>
+			DbWriteQueue.Enqueue(work, saved, writes);
 
-		public GameDBSession()
+		public void SessionSave(object row)
 		{
-			lock (_globalSessionLock)
-			{
-				_gameSession = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
-			}
+			if (row != null) DbWriteQueue.Insert(row);
 		}
 
-		private IStatelessSession GameSession => _gameSession;
-		private readonly object _queueLock = new();
-		private Task _queue = Task.CompletedTask;
-
-		public void Enqueue(Action<IStatelessSession> work)
+		// An item that was used up has no row any more (its DBInventory is null).
+		public void SessionUpdate(object row)
 		{
-			lock (_queueLock)
-				_queue = _queue.ContinueWith(_ =>
-				{
-					lock (_sessionLock)
-					{
-						try
-						{
-							work(GameSession);
-						}
-						catch (Exception e)
-						{
-							Logger.WarnException(e, "Queued DB write failed:");
-						}
-					}
-				}, TaskScheduler.Default);
+			if (row != null) DbWriteQueue.Update(row);
 		}
 
-		public void SessionSave(Object obj)
+		public void SessionDelete(object row)
 		{
-			Task.Run(() =>
-			{
-				if (obj is DBAchievements)
-				{
-					try
-					{
-						using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
-						session.Insert(obj);
-					}
-					catch (Exception e)
-					{
-						Logger.WarnException(e, "Unhandled DB exception caught:");
-						throw;
-					}
-				}
-				else
-				{
-					lock (_sessionLock)
-					{
-						try
-						{
-							GameSession.Insert(obj);
-						}
-						catch (Exception e)
-						{
-							Logger.WarnException(e, "Unhandled DB exception caught:");
-							throw;
-						}
-					}
-				}
-			});
+			if (row != null) DbWriteQueue.Delete(row);
 		}
 
-		public void SessionUpdate(Object obj)
-		{
-			Task.Run(() =>
-			{
-				if (obj is DBAchievements)
-				{
-					try
-					{
-						using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
-						session.Update(obj);
-					}
-					catch (Exception e)
-					{
-						Logger.WarnException(e, "Unhandled DB exception caught:");
-						throw;
-					}
-				}
-				else
-				{
-					lock (_sessionLock)
-					{
-						try
-						{
-							GameSession.Update(obj);
-						}
-						catch (Exception e)
-						{
-							Logger.WarnException(e, "Unhandled DB exception caught:");
-							throw;
-						}
-					}
-				}
-			});
-		}
+		public List<T> SessionQueryWhere<T>(System.Linq.Expressions.Expression<Func<T, bool>> predicate) where T : class =>
+			DBSessions.SessionQueryWhere(predicate);
 
-		public void SessionDelete(Object obj)
-		{
-			Task.Run(() =>
-			{
-				if (obj is DBAchievements)
-				{
-					try
-					{
-						using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
-						session.Delete(obj);
-					}
-					catch (Exception e)
-					{
-						Logger.WarnException(e, "Unhandled DB exception caught:");
-						throw;
-					}
-				}
-				else
-				{
-					lock (_sessionLock)
-					{
-						try
-						{
-							GameSession.Delete(obj);
-						}
-						catch (Exception e)
-						{
-							Logger.WarnException(e, "Unhandled DB exception caught:");
-							throw;
-						}
-					}
-				}
-			});
-		}
-
-		public void SessionDispose()
-		{
-			Task queue;
-			lock (_queueLock) queue = _queue;
-			queue.Wait(TimeSpan.FromSeconds(30));
-			lock (_sessionLock)
-			{
-				try
-				{
-					GameSession.Dispose();
-				}
-				catch
-				{
-					Logger.Debug("DB exception! Can't Dispose");
-				}
-			}
-		}
-
-		public List<T> SessionQuery<T>()
-		{
-			if (typeof(T) == typeof(DBAchievements))
-			{
-				try
-				{
-					using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
-					return session.Query<T>().ToList();
-				}
-				catch (Exception e)
-				{
-					Logger.WarnException(e, "Unhandled DB exception caught:");
-					throw;
-				}
-			}
-			else
-			{
-				lock (_sessionLock)
-				{
-					try
-					{
-						return GameSession.Query<T>().ToList();
-					}
-					catch (Exception e)
-					{
-						Logger.WarnException(e, "Unhandled DB exception caught:");
-						throw;
-					}
-				}
-			}
-		}
-
-		public List<T> SessionQueryWhere<T>(System.Linq.Expressions.Expression<System.Func<T, bool>> predicate) where T : class
-		{
-			if (typeof(T) == typeof(DBAchievements))
-			{
-				try
-				{
-					using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
-					return session.QueryOver<T>().Where(predicate).List().ToList();
-				}
-				catch (Exception e)
-				{
-					Logger.WarnException(e, "Unhandled DB exception caught:");
-					throw;
-				}
-			}
-			else
-			{
-				lock (_sessionLock)
-				{
-					try
-					{
-						return GameSession.QueryOver<T>().Where(predicate).List().ToList();
-					}
-					catch (Exception e)
-					{
-						Logger.WarnException(e, "Unhandled DB exception caught:");
-						throw;
-					}
-				}
-			}
-		}
-
-		public T SessionQuerySingle<T>(System.Linq.Expressions.Expression<System.Func<T, bool>> predicate) where T : class
-		{
-			if (typeof(T) == typeof(DBAchievements))
-			{
-				try
-				{
-					using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
-					return (T)session.QueryOver<T>().Where(predicate).List().FirstOrDefault();
-				}
-				catch (Exception e)
-				{
-					Logger.WarnException(e, "Unhandled DB exception caught:");
-					throw;
-				}
-			}
-			else
-			{
-				lock (_sessionLock)
-				{
-					try
-					{
-						return (T)GameSession.QueryOver<T>().Where(predicate).List().FirstOrDefault();
-					}
-					catch (Exception e)
-					{
-						Logger.WarnException(e, "Unhandled DB exception caught:");
-						throw;
-					}
-				}
-			}
-		}
-
-		public void Update<T>(object obj, Action<T> execute)
-		{
-			using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
-			var db = session.Get<T>(obj);
-			execute(db);
-			session.Update(db);
-		}
-
-		public T SessionGet<T>(Object obj)
-		{
-			if (typeof(T) == typeof(DBAchievements))
-			{
-				try
-				{
-					using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
-					return session.Get<T>(obj);
-				}
-				catch (Exception e)
-				{
-					Logger.WarnException(e, "Unhandled DB exception caught:");
-					throw;
-				}
-			}
-			else
-			{
-				lock (_sessionLock)
-				{
-					try
-					{
-						return (T)GameSession.Get<T>(obj);
-					}
-					catch (Exception e)
-					{
-						Logger.WarnException(e, "Unhandled DB exception caught:");
-						throw;
-					}
-				}
-			}
-		}
+		public T SessionGet<T>(object id) => DBSessions.SessionGet<T>(id);
 	}
 }
