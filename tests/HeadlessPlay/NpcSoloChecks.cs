@@ -39,7 +39,8 @@ internal static class NpcSoloChecks
         var game = s.Game;
         var ok = true;
 
-        var vendor = player.World.Actors.Values.OfType<Vendor>().FirstOrDefault(v => v is not Kadala && v is not HiddenVendor);
+        // The town also holds a second, hidden miner, whom no client can click.
+        var vendor = player.World.Actors.Values.OfType<Vendor>().FirstOrDefault(v => !v.Hidden && v is not Kadala && v is not HiddenVendor);
         if (!(ok &= Scenarios.Expect(vendor != null, "a vendor in New Tristram"))) return false;
         player.Teleport(new Vector3D(vendor.Position.X + 5f, vendor.Position.Y, vendor.Position.Z));
         s.WaitUntil(() => vendor.TryGetDynamicID(player, out _), Wait);
