@@ -50,6 +50,7 @@ recordings.
 | `login` | 0 | REST login: address in any case, broken posts answered with 400, odd account lookups, bad battle.net calls dropped |
 | `probe` | 0 | Connections that close without joining cause no server error |
 | `depot` | 0 | Every content handle leads to a file on the REST listener whose sha256 matches |
+| `archiveindex` | 0 | Every installed file read through the archive index is what CascLib reads; a damaged, wrong or unwritable index falls back |
 | `logout` | 1 | Leave Game twice on one connection, and a retry after the session is gone |
 | `full` | 5 | A fifth player is refused with result 31003 until a slot frees up; runs `monsterz` |
 | `rejoin` | 2 | Leave and rejoin eight times; index stays 0-3, the host gets a fresh player message |

@@ -149,6 +149,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
 - **Large account databases stay fast on login, hero lists, game joins, and saves.** The server now adds missing secondary indexes to the account database automatically on startup, without requiring manual SQL.
 - **A player who loses the connection while joining no longer stays in the game as a ghost.** The hero kept its place, made monsters stronger and could stop you from joining again.
+- **The server needs about 280 MB less memory, and starts faster from its second start on.** It remembers where the Diablo III files lie (3 MB, kept beside its certificate) instead of loading the names of the whole game each time. A patched or repaired game is noticed.
 
 ---
 
