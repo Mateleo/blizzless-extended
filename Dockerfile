@@ -10,7 +10,7 @@ RUN dotnet restore src/DiIiS-NA/Blizzless.csproj -r linux-x64
 COPY . .
 RUN dotnet publish src/DiIiS-NA/Blizzless.csproj -c Release -r linux-x64 --self-contained false --no-restore -o /app
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0
+FROM mcr.microsoft.com/dotnet/runtime:11.0
 WORKDIR /app
 COPY --from=build /app .
 ENV DIIIS_STORAGE_GAMEDATAPATH=/game \
