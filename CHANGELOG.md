@@ -120,6 +120,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 
 - **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
 - **Hatred, Discipline and the other resources keep their value when you change area.**
+- **A request the server fails to handle now shows an error in the game**, instead of a window that keeps loading.
 - **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
 
 ### Rifts and Treasure Goblins

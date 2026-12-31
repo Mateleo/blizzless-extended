@@ -53,6 +53,7 @@ Check("power assignment packets route to the player", () =>
     Assert(GameMessage.Allocate<AssignLegendaryPowerMessage>(Opcodes.AssignLegendaryPowerMessage).Consumer == Consumers.Player,
         "Assignment is not routed to Player");
 });
+Check("a game request that throws is answered with an error, once", FailedRequestChecks.Run);
 Check("cube best roll evaluates the complete expression", () =>
 {
     int F(float value) => BitConverter.SingleToInt32Bits(value);

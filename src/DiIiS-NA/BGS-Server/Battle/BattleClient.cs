@@ -175,6 +175,7 @@ namespace DiIiS_NA.LoginServer.Battle
 							Logger.Warn("Unknown RPC method id {0} on service {1}", header.MethodId, service.GetType().Name);
 							return;
 						}
+						var answered = false;
 						try
 						{
 							IMessage proto = service.GetRequestPrototype(method);
@@ -193,7 +194,11 @@ namespace DiIiS_NA.LoginServer.Battle
 									Logger.Debug("RPC call {0}.{1} from {2}", service.GetType().Name, method.Name, Account?.GameAccount?.CurrentToon?.Name ?? Account?.Email);
 
 								service.CallMethod(method, controller, message,
-									(IMessage m) => { SendResponse(Transport, (int)header.Token, m, controller.Status); });
+									(IMessage m) =>
+									{
+										answered = true;
+										SendResponse(Transport, (int)header.Token, m, controller.Status);
+									});
 							}
 						}
 						catch (NotImplementedException)
@@ -203,6 +208,10 @@ namespace DiIiS_NA.LoginServer.Battle
 						catch (Exception e)
 						{
 							Logger.WarnException(e, $"RPC {service.GetType().Name}.{method.Name} threw");
+							// The 2.8 client shows the error of the window that asked. Without an answer that window keeps waiting.
+							// Only for the game's own requests: what the client does when another service fails is not known.
+							if (!answered && method.Name is ("ProcessClientRequest" or "ProcessTask"))
+								SendResponse(Transport, (int)header.Token, service.GetResponsePrototype(method), FailedRequest);
 						}
 					}
 					else
@@ -212,6 +221,9 @@ namespace DiIiS_NA.LoginServer.Battle
 					}
 			}
 		}
+
+		// The code the 2.8 client itself reports for an internal error (0x493e1).
+		private const uint FailedRequest = 300001;
 
 		private static readonly HashSet<string> QuietMethods = new() { "ProcessClientRequest", "Update", "Query" };
 
