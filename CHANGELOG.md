@@ -132,6 +132,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **A server that stands still for a moment no longer uses up your time.** After a long pause, cooldowns, buffs and the Greater Rift clock had run on by all of it. Now the game loses two seconds at most.
 - **Treasure Goblins run.** They no longer stand still, have the health the game gives them, and no longer show a boss health bar.
 - **Townsfolk no longer turn up inside rifts.** Urshi and your follower stay.
+- **A pause no longer uses up time.** While you pause a solo game or have a menu open, cooldowns, buffs, conversations and the Greater Rift clock stand still, as they do on your screen.
 - **Monsters forget heroes who died, left or are out of reach.**
 - **Very high experience bonuses no longer overflow**, and ordinary gems drop at their intended rate ([#230](https://github.com/Mateleo/blizzless-extended/pull/230)).
 

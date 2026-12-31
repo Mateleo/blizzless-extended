@@ -29,10 +29,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents
 
 		private bool WaitToSpawn(TickTimer timer)
 		{
-			while (timer.TimedOut != true)
-			{
-
-			}
+			while (!timer.TimedOut) System.Threading.Thread.Sleep(5);
 			return true;
 		}
 	}

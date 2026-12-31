@@ -58,6 +58,7 @@ recordings.
 | `stalledreader` | 2 | A client that stops reading does not stop the game for the other; it gets everything in order when it reads again, or is dropped by time or by size and can rejoin |
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster health scales with the party |
 | `afk` | 1-2 | The AFK kick: party, open rift, and turned off |
+| `pauseclock` | 1-2 | A lone player's pause or open menu uses up no cooldown, buff, conversation or rift time; a second hero ends an open menu's standstill |
 | `lastmode` | 1 | The last played mode is saved; an Adventure game keeps the campaign quest |
 | `presence` | 1 | A hero's level area reaches rich presence without moving |
 | `hardcore` | 1 | A hardcore death is saved and listed among the fallen; a softcore one changes nothing |

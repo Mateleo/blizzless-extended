@@ -149,7 +149,7 @@ Nothing the client is known to send goes unanswered.
 | 407 | StartVoteKick | VoteKickMessage | Vote Kick: reason entered; also Kick from Party | PartyVotes.StartKick | works | `partyvotes`; real client for the vote |
 | 408 | TryVoteKick | PlayerIndexMessage | Portrait menu: Vote Kick | PartyVotes.TryKick | works | `partyvotes`; real client |
 | 411 | ClientVoteKickVote | BoolDataMessage | Vote Kick question: Yes / No | PartyVotes.VoteKick | works | `partyvotes`; real client, both answers |
-| 414 | PauseGameMessage | PauseGameMessage | Pause (solo) | Game: PauseGameMessage | handled |  |
+| 414 | PauseGameMessage | PauseGameMessage | Pause (solo) | Game: PauseGameMessage | handled | `pauseclock`; the game's clock stands still with the client's |
 | 420 | TriedSalvage | SimpleMessage | Salvage (blacksmith tab) | Player (no answer) | works | 1 in real sessions |
 | 424 | MailOperandMessage | MailReadMessage | Mail: read / claim | Player.OnMailRead / OnMailRetrieve | handled | the 2.8.0 client closes on a MailDigestMessage, so no mail is shown and this is not sent; a mailed item (the Challenge Rift cache) goes to the backpack in the hero's next game (`challengerift`, real client) |
 | 430 | RedeemPVPTokens | SimpleMessage | PVP vendor: redeem tokens | none | ignored-by-design | no PVP in this server |
@@ -160,7 +160,7 @@ Nothing the client is known to send goes unanswered.
 | 463 | RequestPromoteToPartyGuide | ANNDataMessage | Portrait menu: Promote to Party Guide (public game) | PartyVotes.PromoteGuide | works | `partyvotes`; real client |
 | 467 | ChallengeAcceptMessage | SNODataMessage | Challenge rift: accept/cancel | Player.OnChallengeAccept | works | `challengerift`; in the Challenge Hub it opens the week's rift, as the obelisk does, and is ignored anywhere else. Only the dialog's Ok sends it (Cancel sends nothing), and the 2.8.0 client never opens that dialog: its challenge list (SNO group) is empty. Real client through the obelisk: mode panel, hub, rift, victory screen, cache handed to the real hero and opened |
 | 469 | SetDungeonAcceptMessage | SimpleMessage | Set Dungeon totem: Accept | SetDungeonEntry.Accept | works | `setdungeon`, `setdungeonparty` |
-| 473 | RequestSoftPauseStateChangeMessage | BoolDataMessage | Soft pause (menu open in solo) | Game.SoftPause | works | `npcsolo`; a lone player stops the game tick until it asks to resume, answered with SoftPauseStateMessage; in a party it answers off |
+| 473 | RequestSoftPauseStateChangeMessage | BoolDataMessage | Soft pause (menu open in solo) | Game.SoftPause | works | `npcsolo`; a lone player stops the game tick and its clock (`pauseclock`) until it asks to resume, answered with SoftPauseStateMessage; in a party it answers off |
 | 476 | TeleportToPlayerMessage | PlayerIndexMessage | Waypoint map: teleport to a party member | Player.TeleportToPlayer | works | 26 in real sessions |
 | 477 | TeleportToWaypoint | DWordDataMessage | Waypoint map: teleport (adventure) | Player.TeleportToWaypoint | works | `questresume`, `advwaypoints` |
 | 478 | SummonVanityPet | SNODataMessage | Vanity pet: summon | Player.OnSummonVanityPet | works | `npcsolo`; the worn pet is summoned again at the hero's side, any other actor is ignored |

@@ -45,6 +45,7 @@ public static class Scenarios
         ["detectors"] = PlaythroughWatchChecks.Run,
         ["waypoints"] = Waypoints,
         ["party"] = Party,
+        ["pauseclock"] = PauseClockChecks.Run,
         ["rejoin"] = Rejoin,
         ["herotwice"] = HeroJoinsTwiceChecks.Run,
         ["stalledreader"] = StalledReaderChecks.Run,
