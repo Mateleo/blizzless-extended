@@ -39,21 +39,14 @@ tmp=$(mktemp -d)
 containers_file="$tmp/containers.list"
 : > "$containers_file"
 cleanup() {
-  if [[ $mode == full ]]; then
-    # Stop active timeouts (which forward TERM to their process groups) and docker wait.
-    local pid
-    while read -r pid; do kill "$pid" 2>/dev/null || true; done < <(jobs -pr)
-    wait || true
-  fi
   if [[ -f "$containers_file" ]]; then
     while IFS= read -r cid; do
-      if [[ -n "$cid" ]]; then docker rm -f "$cid" >/dev/null 2>&1 || true; fi
+      [[ -n "$cid" ]] && docker rm -f "$cid" >/dev/null 2>&1 || true
     done < "$containers_file"
   fi
   rm -rf "$tmp"
 }
 trap cleanup EXIT
-if [[ $mode == full ]]; then trap "exit 143" TERM HUP INT; fi
 
 build() { nice -n 10 dotnet build "$@" -c Release -warnaserror --nologo -v quiet -m:"${CHECK_BUILD_JOBS:-4}" --disable-build-servers; }
 build tests/Blizzless-Tests.sln
@@ -102,6 +95,7 @@ run_headless_slot() {
   if [[ ${1:-} == --worker ]]; then
     shift
     # Keep the port lock across exec. The parent can now stop timeout and its process group.
+    echo "$BASHPID" > "$workdir/timeout.pid"
     exec timeout -k 5s 40m dotnet "$workdir/headless/HeadlessPlay.dll" --publish "$workdir" --port "$base" --fresh "$@"
   fi
   local status=0
@@ -173,6 +167,7 @@ elif [[ "$mode" == full ]]; then
     local group=$1 count=$2 w dir pid status log
     shift 2
     local -A workers=() monitors=()
+    trap 'kill "${!workers[@]}" "${!monitors[@]}" 2>/dev/null || true; exit 143' TERM HUP INT
     for ((w=0; w<count; w++)); do
       dir=${dirs[w]}
       docker wait "$(<"$dir/container.id")" >/dev/null &
@@ -213,6 +208,7 @@ elif [[ "$mode" == full ]]; then
     done
     kill "${!monitors[@]}" 2>/dev/null || true
     wait "${!monitors[@]}" 2>/dev/null || true
+    trap - TERM HUP INT
   }
 
   # All workers support the two-bot scenarios (smoke, party, rejoin and itemcmd).
