@@ -58,6 +58,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			}
 
 			// A join holds this lock until its hero is in the world. Removed halfway, the hero would still be put there.
+			// Taken before UpdateLock, as in Enter: never call this while holding UpdateLock.
 			lock (gameClient.Game.Players) RemovePlayer(gameClient);
 		}
 

@@ -1544,11 +1544,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public void BroadcastMessage(string message)
 		{
-			lock (Players)
-			{
-				foreach (var plr in Players.Keys)
-					plr.SendMessage(new BroadcastTextMessage() { Field0 = message });
-			}
+			foreach (var plr in Players.Keys)
+				plr.SendMessage(new BroadcastTextMessage() { Field0 = message });
 		}
 
 		public void StartPvPRound()
