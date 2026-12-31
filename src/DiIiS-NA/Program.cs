@@ -108,6 +108,12 @@ namespace DiIiS_NA
                 Logger.Warn("Diablo III Core is $[red]$disabled$[/]$.");
 #endif
             LocalCertificate.EnsureExists();
+
+            // The game data and the database do not depend on each other and each take a core for seconds: load them side
+            // by side. Log first: without a configured log target the first message creates one, which two threads must not do.
+            Logger.Info("Loading Diablo III - Core...");
+            var gameData = _diabloCoreEnabled ? Task.Run(LoadGameData) : null;
+
             var mod = GameModsConfig.Instance;
 #pragma warning disable CS4014
             Task.Run(async () =>
@@ -202,16 +208,10 @@ namespace DiIiS_NA
             ToonManager.PreLoadToons();
             GuildManager.PreLoadGuilds();
 
-            Logger.Info("Loading Diablo III - Core...");
-            if (_diabloCoreEnabled)
+            if (gameData != null)
             {
-                if (!MPQStorage.Initialized)
-                {
-                    throw new Exception("MPQ archives not found...");
-                }
-
-                Logger.Info("Loaded - {0} items.", ItemGenerator.TotalItems);
                 WarmUpWorldQueries();
+                Logger.Info("Loaded - {0} items.", gameData.GetAwaiter().GetResult());
                 Logger.Info("Diablo III Core - Loaded");
             }
             else
@@ -403,6 +403,9 @@ namespace DiIiS_NA
                     LogManager.AttachLogTarget(target);
             }
         }
+        private static int LoadGameData() =>
+            MPQStorage.Initialized ? ItemGenerator.TotalItems : throw new Exception("MPQ archives not found...");
+
         private static void WarmUpWorldQueries()
         {
             try

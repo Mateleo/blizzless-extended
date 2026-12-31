@@ -142,6 +142,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 ### Server settings
 
 - **Redirected server logs use less idle CPU when `TERM=dumb` or `TERM=linux` reports an invalid screen size.** Interactive consoles keep showing new messages after the first 100 rows.
+- **The server starts about a third faster on a normal PC.** It loads the Diablo III data while it prepares the database, not after.
 - **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
 - **The game no longer waits for the database.** Gold, blood shards, items, levels and rift rewards are saved in the background, in order, and saved again if the connection drops. A slow or remote database used to freeze everyone in the game at each save, and a dropped connection or a quick exit could lose what you had just picked up.
 - **One player's hung game or lost connection no longer freezes the game for everyone in it.** The others play on. If that client takes in nothing for 30 seconds while a backlog waits, or falls 8 MB behind, it is disconnected and its hero can join again.
