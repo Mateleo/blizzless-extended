@@ -8,7 +8,6 @@ using FluentNHibernate;
 using FluentNHibernate.Cfg;
 using NHibernate;
 using NHibernate.Cfg;
-using NHibernate.Tool.hbm2ddl;
 
 namespace DiIiS_NA.Core.Storage.AccountDataBase
 {
@@ -74,14 +73,14 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 			Fluently.Configure(Config)
 				.ExposeConfiguration(cfg =>
 				{
-					new SchemaUpdate(cfg).Execute(true, true);
+					SchemaProbe.Update(cfg);
 					AccountDatabaseIndexes.Ensure(cfg);
 				})
 				.BuildSessionFactory();
 
 		public static void RebuildSchema()
 		{
-			new SchemaUpdate(Config).Execute(true, true);
+			SchemaProbe.Update(Config);
 			AccountDatabaseIndexes.Ensure(Config);
 		}
 	}
