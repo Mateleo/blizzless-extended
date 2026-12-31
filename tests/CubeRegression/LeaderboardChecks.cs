@@ -49,11 +49,10 @@ static class LeaderboardChecks
             void Execute(string text) => new NpgsqlCommand(text, sql).ExecuteNonQuery();
             var utilities = new GameUtilitiesService();
 
-            LeaderboardListResponse Board(uint limit = 1000, uint offset = 0, uint scope = 3, ulong board = 1) =>
+            LeaderboardListResponse Board(uint limit = 1000, uint offset = 0, uint scope = 3, ulong board = 2) =>
                 LeaderboardListResponse.ParseFrom(utilities.GetRating(null, LeaderboardList.CreateBuilder()
                     .SetLeaderboardId(board).SetScopeId(scope).SetLimit(limit).SetOffset(offset).Build().ToByteString()));
             string Accounts(LeaderboardListResponse answer) => string.Join(" ", answer.EntryList.Select(e => e.GameAccountId - First + 1));
-            string Hero(LeaderboardListResponse answer, int entry) => answer.GetEntry(entry).Metadata.GetTeamMember(0).HeroName;
             foreach (var table in new[] { "accounts", "game_accounts", "toons" })
                 Execute($"SELECT setval('{table}_seq', {First}, false)");
             var toonIds = new List<ulong>();
@@ -63,18 +62,20 @@ static class LeaderboardChecks
                 {
                     var owner = new DBAccount { Email = $"l{a}@test", BattleTagName = $"Player{a}", HashCode = 1000, UserLevel = DiIiS_NA.LoginServer.AccountsSystem.Account.UserLevels.User };
                     Insert(factory, owner);
-                    var account = new DBGameAccount { DBAccount = owner, ParagonLevel = a };
+                    var account = new DBGameAccount { DBAccount = owner, ParagonLevel = a, ParagonLevelHardcore = 1000 + a };
                     Insert(factory, account);
                     for (var h = 0; h < heroes; h++)
                     {
                         var toon = new DBToon
                         {
                             DBGameAccount = account, Class = h % 2 == 0 ? ToonClass.Barbarian : ToonClass.Monk, Name = $"A{a}H{h}",
-                            Level = (byte)(h < 2 ? 70 : 10), isHardcore = h % 3 == 1, isSeasoned = h % 4 == 1, Stats = "", CurrentQuestId = 87700
+                            Level = (byte)(h < 2 ? 70 : 10), isHardcore = h % 3 == 1, isSeasoned = h % 4 == 1, Stats = "", CurrentQuestId = 87700,
+                            HighestSoloRift = 10 + a % 4, SoloRiftTimeMs = 600000 - a % 3 * 1000, SoloRiftDate = 1700000000 + a % 2
                         };
                         Insert(factory, toon);
                         toonIds.Add(toon.Id);
                         Insert(factory, new DBInventory { DBToon = toon, DBGameAccount = account, EquipmentSlot = 2, GbId = a * 100 + h, TransmogGBID = -1, Affixes = "", Attributes = "" });
+                        Insert(factory, new DBActiveSkills { DBToon = toon });
                         Insert(factory, new DBQuestHistory { DBToon = toon, QuestId = 87700, isCompleted = true, QuestStep = -1 });
                     }
                 }
@@ -91,31 +92,51 @@ static class LeaderboardChecks
             }
 
             AddAccounts(1, 3, 2);
-            var (few, fewHardcore) = (Queries(() => Board()), Queries(() => Board(scope: 2)));
+            var (few, fewHardcore) = (Queries(() => Board()), Queries(() => Board(scope: 2, board: 5)));
             AddAccounts(4, 40, 2);
-            var (many, manyHardcore) = (Queries(() => Board()), Queries(() => Board(scope: 2)));
+            var (many, manyHardcore) = (Queries(() => Board()), Queries(() => Board(scope: 2, board: 5)));
             Require(few == many && fewHardcore == manyHardcore, $"3 accounts took {few} and {fewHardcore} queries, 43 accounts {many} and {manyHardcore}");
 
-            var all = string.Join(" ", Enumerable.Range(1, 43));
+            // Higher tier first, then the faster clear, then the earlier one, then the older account.
+            var best = string.Join(" ", Enumerable.Range(1, 43).OrderByDescending(a => a % 4).ThenByDescending(a => a % 3).ThenBy(a => a % 2).ThenBy(a => a));
             var whole = Board();
-            Require(Accounts(whole) == all && whole.TotalLeaderboardEntries == 43, $"Leaderboard lists {Accounts(whole)} of {whole.TotalLeaderboardEntries}");
-            Require(Hero(whole, 4) == "A5H1" && whole.GetEntry(4).Score == 75, $"Of two heroes of the same level the newer one counts, got {Hero(whole, 4)} with {whole.GetEntry(4).Score}");
-            Require(whole.GetEntry(4).Metadata.GetTeamMember(0).HeroVisualEquipment.GetVisualItem(1).Gbid == 501, "The hero does not wear their own armor");
-            Execute($"UPDATE game_accounts SET paragonlevel = 500 WHERE id = {First}");
-            var saved = Board(limit: 5);
-            Require(Accounts(saved) == "1 2 3 4 5" && saved.TotalLeaderboardEntries == 43 && saved.Limit == 5, $"First page after a save: {Accounts(saved)} of {saved.TotalLeaderboardEntries}");
-            Require(saved.GetEntry(0).Score == 570, $"A saved paragon level is not in the score, got {saved.GetEntry(0).Score}");
+            Require(Accounts(whole) == best && whole.TotalLeaderboardEntries == 43, $"Leaderboard lists {Accounts(whole)} of {whole.TotalLeaderboardEntries}, not {best}");
+            Require(whole.EntryList.Zip(whole.EntryList.Skip(1)).All(pair => pair.First.Score >= pair.Second.Score), "The scores are not in descending order");
+            var five = whole.EntryList.Single(e => e.GameAccountId == First + 4);
+            // Tier 11 in 598 seconds at 1700000001, as the client packs it.
+            Require(five.Score == (11ul << 56 | (ulong)(0xffffff - 598000) << 32 | ~1700000001u) && five.Timestamp == 1700000001, $"Wrong score {five.Score:x}");
+            Require(five.Metadata.GetTeamMember(0).HeroName == "A5H0" && five.Metadata.GetTeamMember(0).HeroAltLevel == 5, "Wrong softcore hero");
+            Require(five.Metadata.GetTeamMember(0).HeroVisualEquipment.GetVisualItem(1).Gbid == 500, "The hero does not wear their own armor");
+            var hardcoreFive = Board(scope: 2, board: 5).EntryList.Single(e => e.GameAccountId == First + 4).Metadata.GetTeamMember(0);
+            Require(hardcoreFive.HeroName == "A5H1" && hardcoreFive.HeroAltLevel == 1005, $"The hardcore board shows {hardcoreFive.HeroName} with paragon {hardcoreFive.HeroAltLevel}");
+
+            Execute($"UPDATE toons SET highestsolorift = 150 WHERE dbgameaccount_id = {First + 19} AND class = 'Barbarian'");
+            var top = Board(limit: 5);
+            Require(Accounts(top) == "20 " + string.Join(" ", best.Split(' ').Take(4)) && top.TotalLeaderboardEntries == 43 && top.Limit == 5, $"First page after a new best: {Accounts(top)} of {top.TotalLeaderboardEntries}");
             var second = Board(limit: 5, offset: 40);
-            Require(Accounts(second) == "41 42 43" && second.TotalLeaderboardEntries == 43 && second.Offset == 40, $"Last page: {Accounts(second)} of {second.TotalLeaderboardEntries}");
+            Require(Accounts(second) == string.Join(" ", best.Split(' ').Where(a => a != "20").TakeLast(3)) && second.TotalLeaderboardEntries == 43 && second.Offset == 40, $"Last page: {Accounts(second)} of {second.TotalLeaderboardEntries}");
             Require(Board(offset: 43).EntryCount == 0 && Board(offset: uint.MaxValue).TotalLeaderboardEntries == 43, "A page past the end is not empty");
 
-            // Heroes that do not count: deleted, archived, of another class or mode.
-            foreach (var (column, account) in new[] { ("deleted", 1), ("archieved", 2) })
-                Execute($"UPDATE toons SET {column} = true WHERE dbgameaccount_id = {First - 1 + (ulong)account} AND class = 'Monk'");
-            Require(Hero(Board(), 0) == "A1H0" && Hero(Board(), 1) == "A2H0", "A deleted or archived hero is listed");
-            Require(Accounts(Board(limit: 2, scope: 2)) == "3 4" && Board(limit: 2, scope: 2).TotalLeaderboardEntries == 41, "Wrong hardcore page");
-            Require(Accounts(Board(limit: 2, scope: 4)) == "3 4" && Accounts(Board(limit: 2, scope: 5)) == "3 4", "Wrong season page");
-            Require(Hero(Board(board: 2), 2) == "A3H0" && Hero(Board(board: 5), 0) == "A3H1" && Board(board: 7).EntryCount == 0, "Wrong class board");
+            // Friends and clan: the same scores, for the accounts asked for. The hero opened from the board is the one listed.
+            LeaderboardFetchScoresResponse Scores(params int[] accounts) => LeaderboardFetchScoresResponse.ParseFrom(utilities.GetRatingAlt(null, LeaderboardFetchScores.CreateBuilder()
+                .SetPartitionId(1).SetLeaderboardId(2).SetScopeId(3).AddRangeGameAccountIds(accounts.Select(a => First - 1 + (ulong)a)).Build().ToByteString()));
+            Require(Scores(5, 20, 999).EntryList.Select(e => (e.GameAccountId, e.Score_)).SequenceEqual(new[] { (First + 19, top.GetEntry(0).Score), (First + 4, five.Score) }), "Friends have other scores than the leaderboard");
+            Require(Scores().EntryCount == 0, "Scores without anyone asked for");
+            LeaderboardGetHeroSnapshotResponse Snapshot(uint scope, ulong board) => LeaderboardGetHeroSnapshotResponse.ParseFrom(utilities.GetRatingPersonal(null, LeaderboardGetHeroSnapshot.CreateBuilder()
+                .SetPartitionId(1).SetGameAccountId((uint)First + 4).SetLeaderboardId(board).SetScopeId(scope).Build().ToByteString()));
+            Execute($"DELETE FROM items WHERE dbgameaccount_id = {First + 4}"); // Showing items takes the game data.
+            Require(Snapshot(3, 2).Snapshot.HeroId.IdLow == toonIds[8] && Snapshot(2, 5).Snapshot.HeroId.IdLow == toonIds[9] && !Snapshot(3, 5).HasSnapshot, "The leaderboard opens another hero");
+
+            // Heroes that do not count: deleted, archived, without a cleared rift, of another class or mode.
+            var barbarian = "AND class = 'Barbarian' AND dbgameaccount_id =";
+            Execute($"UPDATE toons SET deleted = true WHERE true {barbarian} {First + 19}; UPDATE toons SET archieved = true WHERE true {barbarian} {First + 2}; UPDATE toons SET highestsolorift = 0 WHERE true {barbarian} {First}");
+            var fewer = Board();
+            Require(fewer.TotalLeaderboardEntries == 40 && !fewer.EntryList.Any(e => e.GameAccountId == First || e.GameAccountId == First + 2 || e.GameAccountId == First + 19), "A hero that does not count is listed");
+            Require(Board(scope: 2).EntryCount == 0 && Board(scope: 5).EntryCount == 0 && Board(board: 5).EntryCount == 0 && Board(board: 7).EntryCount == 0, "Wrong class or mode board");
+            Require(Board(scope: 4, board: 5).TotalLeaderboardEntries == 43 && Board(scope: 2, board: 5).TotalLeaderboardEntries == 43, "Wrong hardcore boards");
+            // Group, set, Challenge Rift, conquest, achievement and Solo Self Found boards: the server knows no scores for them.
+            foreach (var (board, scope) in new (ulong, uint)[] { (10, 3), (12, 2), (41, 3), (1, 1), (2, 6), (2, 8), (2, 9) })
+                Require(Board(board: board, scope: scope) is { EntryCount: 0, TotalLeaderboardEntries: 0 }, $"Board {board} in scope {scope} has made-up scores");
 
             AddAccounts(44, 1, 2);
             AddAccounts(45, 1, 15);
@@ -143,7 +164,7 @@ static class LeaderboardChecks
             Require(hero.VisualEquipmentChanged, "A change during the query was lost");
 
             Execute("DROP TABLE toons CASCADE");
-            Require(utilities.GetRating(null, LeaderboardList.CreateBuilder().SetLeaderboardId(1).SetScopeId(3).SetLimit(1000).SetOffset(0).Build().ToByteString()) == null,
+            Require(utilities.GetRating(null, LeaderboardList.CreateBuilder().SetLeaderboardId(2).SetScopeId(3).SetLimit(1000).SetOffset(0).Build().ToByteString()) == null,
                 "A failed read throws, so the client gets no answer");
         }
         finally

@@ -21,6 +21,8 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Mapper
 			Map(e => e.Experience);
 			Map(e => e.ParagonBonuses).CustomType<UShortArrayUserType>().CustomSqlType("Bytea");
 			Map(e => e.HighestSoloRift).Not.Nullable().Default("0");
+			Map(e => e.SoloRiftTimeMs).Not.Nullable().Default("900000");
+			Map(e => e.SoloRiftDate).Not.Nullable().Default("extract(epoch from now())::int");
 			Map(e => e.HighestUnlockedRift).Not.Nullable().Default("0");
 			Map(e => e.PvERating).Not.Nullable().Default("0");
 			Map(e => e.ChestsOpened).Not.Nullable().Default("0");

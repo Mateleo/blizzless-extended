@@ -17,6 +17,9 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual long Experience { get; set; }
 		public virtual ushort[] ParagonBonuses { get; set; }
 		public virtual int HighestSoloRift { get; set; }
+		// How long the best clear of that tier took and when it was. Clears from before these were stored count as the slowest possible.
+		public virtual int SoloRiftTimeMs { get; set; } = 900000;
+		public virtual int SoloRiftDate { get; set; }
 		public virtual int HighestUnlockedRift { get; set; }
 		public virtual int PvERating { get; set; }
 		public virtual int ChestsOpened { get; set; }

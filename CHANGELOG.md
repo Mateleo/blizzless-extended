@@ -119,7 +119,8 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 ### Items and heroes
 
 - **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
-- **The leaderboard, hero list and player profiles open quickly on busy servers and with a remote database.** Opening the leaderboard used to read every account one by one, and everyone else waited for it. Players are now always listed in the same order, oldest account first.
+- **The leaderboard, hero list and player profiles open quickly on busy servers and with a remote database.** Opening the leaderboard used to read every account one by one, and everyone else waited for it.
+- **The solo Greater Rift leaderboards rank by tier, then by the fastest clear**, and show both. They used to list everyone with tier 0. Clears from before this update count with the full 15 minutes until you beat them. Leaderboards the server has no results for, such as groups and conquests, are empty.
 - **Hatred, Discipline and the other resources keep their value when you change area.**
 - **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
 

@@ -5,6 +5,7 @@ using DiIiS_NA.Core.Storage.AccountDataBase;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.GameServer.GSSystem.SkillsSystem;
 using DiIiS_NA.LoginServer.AccountsSystem;
+using NHibernate;
 using NHibernate.Criterion;
 using System;
 using System.Collections.Concurrent;
@@ -244,20 +245,34 @@ namespace DiIiS_NA.LoginServer.Toons
 				.ToDictionary(g => g.Key, g => g.ToList());
 		}
 
-		// One page of the accounts that have a hero on this leaderboard, oldest account first, and how many there are in all.
-		public static (List<ulong> Page, int Total) GetLeaderboardAccounts(bool season, bool hardcore, ToonClass heroClass, uint offset, uint limit)
+		// One page of a Greater Rift leaderboard, best first, and how many accounts are on it in all. An account counts with its best hero.
+		// The order is that of LeaderboardPlace.Score.
+		public static (List<LeaderboardPlace> Page, int Total) GetRiftLeaderboard(bool season, bool hardcore, ToonClass heroClass,
+			uint offset, uint limit, ulong[] onlyAccounts = null)
 		{
 			using var session = SessionProvider.SessionFactory.OpenStatelessSession();
-			var heroes = QueryOver.Of<DBToon>().Where(t => !t.Deleted && !t.Archieved);
-			if (season) heroes.And(t => t.isSeasoned);
-			if (hardcore) heroes.And(t => t.isHardcore);
-			if (heroClass != ToonClass.Unknown) heroes.And(t => t.Class == heroClass);
-			var accounts = session.QueryOver<DBGameAccount>()
-				.WithSubquery.WhereProperty(a => a.Id).In(heroes.Select(t => t.DBGameAccount.Id));
-			var total = accounts.ToRowCountQuery();
-			var page = accounts.OrderBy(a => a.Id).Asc.Select(a => a.Id)
-				.Skip((int)Math.Min(offset, int.MaxValue)).Take((int)limit).List<ulong>().ToList();
-			return (page, offset == 0 && page.Count < limit ? page.Count : total.SingleOrDefault<int>());
+			return Read(offset, limit);
+
+			(List<LeaderboardPlace>, int) Read(uint skip, uint take)
+			{
+				var query = session.CreateSQLQuery($"""
+					SELECT dbgameaccount_id, id, highestsolorift, solorifttimems, soloriftdate, count(*) OVER () AS total FROM (
+						SELECT DISTINCT ON (dbgameaccount_id) dbgameaccount_id, id, highestsolorift, solorifttimems, soloriftdate FROM toons
+						WHERE highestsolorift > 0 AND NOT deleted AND NOT archieved AND ishardcore = :hardcore AND class = :class
+							{(season ? "AND isseasoned" : "")} {(onlyAccounts != null ? "AND dbgameaccount_id IN (:accounts)" : "")}
+						ORDER BY dbgameaccount_id, highestsolorift DESC, solorifttimems, soloriftdate, id) best
+					ORDER BY highestsolorift DESC, solorifttimems, soloriftdate, dbgameaccount_id LIMIT :take OFFSET :skip
+					""")
+					.AddScalar("dbgameaccount_id", NHibernateUtil.Int64).AddScalar("id", NHibernateUtil.Int64)
+					.AddScalar("highestsolorift", NHibernateUtil.Int32).AddScalar("solorifttimems", NHibernateUtil.Int32)
+					.AddScalar("soloriftdate", NHibernateUtil.Int32).AddScalar("total", NHibernateUtil.Int64)
+					.SetBoolean("hardcore", hardcore).SetString("class", heroClass.ToString())
+					.SetInt64("take", take).SetInt64("skip", skip);
+				if (onlyAccounts != null) query.SetParameterList("accounts", onlyAccounts.Select(a => (long)a));
+				var rows = query.List<object[]>();
+				if (rows.Count == 0) return (new(), skip == 0 ? 0 : Read(0, 1).Item2);
+				return (rows.Select(r => new LeaderboardPlace((ulong)(long)r[0], (ulong)(long)r[1], (int)r[2], (int)r[3], (int)r[4])).ToList(), (int)(long)rows[0][5]);
+			}
 		}
 
 		public static List<Toon> GetFallenToonsForGameAccount(GameAccount account) =>

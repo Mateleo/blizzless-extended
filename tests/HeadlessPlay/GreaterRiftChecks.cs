@@ -202,10 +202,12 @@ internal static class GreaterRiftChecks
                 info.GoldReward == (int)(17720 * row.GoldMod) && info.XpReward == (long)(29000000 * row.XPMod) &&
                 info.NewPersonalBest == (!expired && size == 1) &&
                 saved?.HighestSoloRift == (!expired && size == 1 ? tier : 0) &&
+                saved.SoloRiftTimeMs == (!expired && size == 1 ? info.CompletionTimeMs : 900000) &&
                 saved.HighestUnlockedRift == (expired ? 0 : tier + 3) &&
                 p.Attributes[GameAttributes.Highest_Unlocked_Rift_Level] == (expired ? 13 : tier + 3) &&
                 p.Attributes[GameAttributes.Jewel_Upgrades_Max] == 0,
                 $"{label} bot{bot.Index} screen success={info?.Success}, paid {p.Inventory.GetGoldAmount() - initialGold} gold, {earned} XP");
+            if (!expired && size == 1) ok &= OnlyFasterClearsCount(bot, gate, tier, label);
             var rifts = DBSessions.SessionGet<DBGameAccount>(bot.Toon.GameAccount.PersistentID)?.TotalRifts;
             var profile = bot.Toon.GameAccount.Profile.LootRunsCompleted;
             ok &= Scenarios.Expect(rifts == riftsBefore[bot.Index] + 1 && profile == (uint)rifts,
@@ -222,6 +224,31 @@ internal static class GreaterRiftChecks
                 "same tileset regenerated with live enemies and no stale guardian exit");
         }
         return ok;
+    }
+
+    // The leaderboard ranks clears of the same tier by their time.
+    static bool OnlyFasterClearsCount(Bot bot, object gate, int tier, string label)
+    {
+        lock (gate)
+        {
+            var game = bot.Player.World.Game;
+            var hero = bot.Toon.DbToon;
+            var before = (game.GreaterRiftTimed, game.NephalemGreaterLevel, game.LastTieredRiftTimeout, game.RiftHeroes);
+            var time = hero.SoloRiftTimeMs;
+            (int Tier, int Time) Clear(int cleared, int secondsLeft)
+            {
+                (game.GreaterRiftTimed, game.NephalemGreaterLevel, game.LastTieredRiftTimeout) = (true, cleared - 1, secondsLeft);
+                game.RiftHeroes = new[] { (long)bot.Toon.PersistentID };
+                bot.Player.RecordGreaterRift();
+                var saved = DBSessions.SessionGet<DBToon>(bot.Toon.PersistentID);
+                return (saved.HighestSoloRift, saved.SoloRiftTimeMs);
+            }
+            var left = 900 - time / 1000;
+            var results = new[] { Clear(tier, left - 1), Clear(tier - 1, left + 5), Clear(tier, left + 1) };
+            (game.GreaterRiftTimed, game.NephalemGreaterLevel, game.LastTieredRiftTimeout, game.RiftHeroes) = before;
+            return Scenarios.Expect(results.SequenceEqual(new[] { (tier, time), (tier, time), (tier, time - 1000) }),
+                $"{label} slower, lower and faster clears after tier {tier} in {time} ms leave {string.Join(", ", results)}");
+        }
     }
 
     // Real client (#157): in a Greater Rift every death-screen button is enabled only while Corpse_Resurrection_Charges

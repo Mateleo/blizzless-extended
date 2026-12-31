@@ -1890,9 +1890,16 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         int unlocked = Math.Min(Game.GreaterRiftLevels.Count, tier + advance);
         var hero = Toon.DbToon;
         int prevSoloBest = hero.HighestSoloRift;
-        bool best = game.RiftHeroes.Count(id => id != 0) == 1 && tier > prevSoloBest;
+        bool solo = game.RiftHeroes.Count(id => id != 0) == 1;
+        bool best = solo && tier > prevSoloBest;
+        int timeMs = 900 * 1000 - game.LastTieredRiftTimeout * 1000;
         lock (hero)
         {
+            if (best || solo && tier == prevSoloBest && timeMs < hero.SoloRiftTimeMs)
+            {
+                hero.SoloRiftTimeMs = timeMs;
+                hero.SoloRiftDate = (int)DateTime.UtcNow.ToUnixTime();
+            }
             if (best)
             {
                 hero.HighestSoloRift = tier;
