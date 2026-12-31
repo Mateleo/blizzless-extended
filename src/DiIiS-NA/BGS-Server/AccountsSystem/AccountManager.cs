@@ -29,9 +29,43 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		{
 			Logger.Info("Loading accounts...");
 			List<DBAccount> all_accounts = DBSessions.SessionQuery<DBAccount>();
+			if (all_accounts.Count == 0)
+				return;
+
+			var friendsByOwner = new Dictionary<ulong, HashSet<ulong>>();
+			var ignoresByOwner = new Dictionary<ulong, HashSet<ulong>>();
+			using (var session = Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession())
+			{
+				// Project foreign-key columns directly (no join to accounts) so rows referencing deleted targets match per-account loading without allocating proxies.
+				var relations = session.QueryOver<DBAccountLists>()
+					.Where(r => r.ListOwner != null && r.ListTarget != null)
+					.Select(r => r.ListOwner.Id, r => r.ListTarget.Id, r => r.Type)
+					.List<object[]>();
+				foreach (var row in relations)
+				{
+					var ownerId = (ulong)row[0];
+					var targetId = (ulong)row[1];
+					var type = (string)row[2];
+					if (type == "FRIEND")
+					{
+						if (!friendsByOwner.TryGetValue(ownerId, out var set))
+							friendsByOwner[ownerId] = set = new HashSet<ulong>();
+						set.Add(targetId);
+					}
+					else if (type == "IGNORE")
+					{
+						if (!ignoresByOwner.TryGetValue(ownerId, out var set))
+							ignoresByOwner[ownerId] = set = new HashSet<ulong>();
+						set.Add(targetId);
+					}
+				}
+			}
+
 			foreach (var account in all_accounts)
 			{
-				LoadedAccounts.TryAdd(account.Id, new Account(account));
+				var friends = friendsByOwner.TryGetValue(account.Id, out var friendSet) ? friendSet.ToList() : new List<ulong>();
+				var ignores = ignoresByOwner.TryGetValue(account.Id, out var ignoreSet) ? ignoreSet.ToList() : new List<ulong>();
+				LoadedAccounts.TryAdd(account.Id, new Account(account, friends, ignores));
 			}
 		}
 

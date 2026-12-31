@@ -19,13 +19,25 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		public static void PreLoadGameAccounts()
 		{
 			Logger.Info("Loading game data...");
-			List<DBGameAccount> all_accounts = DBSessions.SessionQuery<DBGameAccount>();
-			List<DBAchievements> all_achievements = DBSessions.SessionQuery<DBAchievements>();
-			foreach (var account in all_accounts)
+			using var session = Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
+			var rows = session.QueryOver<DBGameAccount>()
+				.Select(
+					g => g.Id,
+					g => g.DBAccount.Id,
+					g => g.LastPlayedHero.Id,
+					g => g.LastOnline,
+					g => g.Banner)
+				.List<object[]>();
+			foreach (var row in rows)
 			{
-				var gameAccount = new GameAccount(account, all_achievements);
-				LoadedGameAccounts.TryAdd(account.Id, gameAccount);
-				gameAccount.Owner.GameAccount = gameAccount;
+				var id = (ulong)row[0];
+				var accountId = row[1] is ulong aid ? aid : 0UL;
+				var lastHeroId = row[2] is ulong hid ? hid : 0UL;
+				var lastOnline = row[3] is ulong lo ? lo : 0UL;
+				var banner = row[4] as byte[];
+				var gameAccount = LoadedGameAccounts.GetOrAdd(id, _ => new GameAccount(id, accountId, lastHeroId, lastOnline, banner));
+				if (accountId != 0 && gameAccount.Owner != null)
+					gameAccount.Owner.GameAccount = gameAccount;
 			}
 		}
 

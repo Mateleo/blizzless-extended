@@ -154,8 +154,9 @@ namespace DiIiS_NA
             void LogAccountCreated(string username, string password)
                 => Logger.Success(
                     $"Created account: $[springgreen4]${username}$[/]$ with password: $[springgreen4]${password}$[/]$");
+            var hasAccounts = DBSessions.SessionAny<DBAccount>();
 #if DEBUG
-            if (!DBSessions.SessionQuery<DBAccount>().Any())
+            if (!hasAccounts)
             {
                 var password1 = GeneratePassword(6);
                 var password2 = GeneratePassword(6);
@@ -174,19 +175,21 @@ namespace DiIiS_NA
                 var account3 = AccountManager.CreateAccount("user@", password4, "test3", Account.UserLevels.User);
                 var gameAccount3 = GameAccountManager.CreateGameAccount(account3);
                 LogAccountCreated("user@", password4);
+                hasAccounts = DBSessions.SessionAny<DBAccount>();
             }
 #else
-            if (!Enumerable.Any(DBSessions.SessionQuery<DBAccount>()))
+            if (!hasAccounts)
             {
                 var password = GeneratePassword(6);
                 var account =
- AccountManager.CreateAccount("iwannatry@", password, "iwannatry", Account.UserLevels.User);
+                    AccountManager.CreateAccount("iwannatry@", password, "iwannatry", Account.UserLevels.User);
                 var gameAccount = GameAccountManager.CreateGameAccount(account);
                 LogAccountCreated("iwannatry@", password);
+                hasAccounts = DBSessions.SessionAny<DBAccount>();
             }
 #endif
 
-            if (DBSessions.SessionQuery<DBAccount>().Any())
+            if (hasAccounts)
             {
                 Logger.Success("Database connection has been $[underline bold italic]$successfully established$[/]$.");
             }
