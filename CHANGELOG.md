@@ -122,6 +122,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
 - **The leaderboard, hero list and player profiles open quickly on busy servers and with a remote database.** Opening the leaderboard used to read every account one by one, and everyone else waited for it. Players are now always listed in the same order, oldest account first.
 - **Hatred, Discipline and the other resources keep their value when you change area.**
+- **A request the server fails to handle now shows an error in the game**, instead of a window that keeps loading.
 - **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
 - **Coming back after a lost connection keeps your experience.** The hero you left behind could stay in its game for minutes: what it had earned was missing when you returned, and could be lost for good. It now leaves and is saved before you join.
 

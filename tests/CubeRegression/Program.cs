@@ -57,6 +57,7 @@ Check("power assignment packets route to the player", () =>
 });
 if (args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..] is { } startupDbConfig)
     Check("isolated database startup preloads stay constant and match state", () => StartupPreloadChecks.Run(startupDbConfig));
+Check("a game request that throws is answered with an error, once", FailedRequestChecks.Run);
 Check("cube best roll evaluates the complete expression", () =>
 {
     int F(float value) => BitConverter.SingleToInt32Bits(value);
