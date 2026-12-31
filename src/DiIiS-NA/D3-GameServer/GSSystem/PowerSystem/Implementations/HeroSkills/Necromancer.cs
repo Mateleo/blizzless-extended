@@ -1179,10 +1179,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
         private bool WaitTo(TickTimer timer)
         {
-            while (timer.TimedOut != true)
-            {
-
-            }
+            while (!timer.TimedOut) System.Threading.Thread.Sleep(5);
             return true;
         }
 
@@ -1684,10 +1681,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
     {
         private bool WaitTo(TickTimer timer)
         {
-            while (timer.TimedOut != true)
-            {
-
-            }
+            while (!timer.TimedOut) System.Threading.Thread.Sleep(5);
             return true;
         }
         private bool WaitToPosition(Actor user, Vector3D TPosition)

@@ -492,10 +492,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				bool shouldClose = false;
 				long lockAcquiredMs = 0, tickActionsMs = 0, worldsMs = 0;
 
-				Interlocked.Add(ref _tickCounter, schedule.Advance(gameWatch.ElapsedMilliseconds));
+				var ticks = schedule.Advance(gameWatch.ElapsedMilliseconds);
 
 				lock (_updateLock)
 				{
+					// A paused client stops its own clock too, and would jump ahead on the ticks it missed.
+					if (!Paused && !SoftPaused) Interlocked.Add(ref _tickCounter, ticks);
 					lockAcquiredMs = tickWatch.ElapsedMilliseconds;
 					if (Players.Count == 0 && !Empty)
 					{

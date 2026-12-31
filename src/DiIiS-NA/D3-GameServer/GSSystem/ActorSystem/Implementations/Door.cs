@@ -207,10 +207,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		private bool WaitToSpawn(TickerSystem.TickTimer timer)
 		{
-			while (timer.TimedOut != true)
-			{
-
-			}
+			while (!timer.TimedOut) System.Threading.Thread.Sleep(5);
 			return true;
 		}
 	}
