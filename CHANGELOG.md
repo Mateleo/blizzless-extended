@@ -133,6 +133,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 
 - **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
 - **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
+- **The server needs about 280 MB less memory, and starts faster from its second start on.** It remembers where the Diablo III files lie (3 MB, kept beside its certificate) instead of loading the names of the whole game each time. A patched or repaired game is noticed.
 
 ---
 

@@ -67,7 +67,9 @@ if (OperatingSystem.IsLinux() || (File.Exists(source) && Directory.Exists(header
     finally { temp.Delete(true); }
 }
 
-Console.WriteLine(failures == 0 ? "all CASC_FIND_DATA layout checks passed" : $"{failures} failure(s)");
+IndexChecks.Run(Check);
+
+Console.WriteLine(failures == 0 ? "all CascLib layout and archive index checks passed" : $"{failures} failure(s)");
 return failures == 0 ? 0 : 1;
 
 static string FindRepoRoot()

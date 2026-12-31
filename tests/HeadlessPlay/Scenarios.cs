@@ -90,6 +90,7 @@ public static class Scenarios
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
         ["depot"] = DepotChecks.Run,
+        ["archiveindex"] = ArchiveIndexChecks.Run,
         ["presence"] = PresenceChecks.Run,
         ["inventory"] = InventoryTravel.Run,
         ["affixes"] = AffixChecks.Run,
