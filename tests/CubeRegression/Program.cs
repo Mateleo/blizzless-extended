@@ -30,6 +30,8 @@ object Call(string name, params object[] values) => cube.GetMethod(name, Binding
 void Assert(bool ok, string reason) { if (!ok) throw new Exception(reason); }
 void Near(float actual, float expected) => Assert(Math.Abs(actual - expected) < 0.00001f, $"Expected {expected}, got {actual}");
 
+if (args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..] is { } accountsConfig)
+    Check("isolated database leaderboard, hero list and profile read in a fixed number of queries", () => LeaderboardChecks.Run(accountsConfig));
 Check("malformed cube counts and duplicate entries return failure 162", () =>
 {
     foreach (var message in new[] {

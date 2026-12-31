@@ -25,6 +25,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="HeadlessPlay" />
     <InternalsVisibleTo Include="FormalProofs" />
+    <InternalsVisibleTo Include="CubeRegression" />
   </ItemGroup>
 
   <ItemGroup>

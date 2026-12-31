@@ -1,9 +1,11 @@
 ﻿using DiIiS_NA.Core.Helpers.Math;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.Storage;
+using DiIiS_NA.Core.Storage.AccountDataBase;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.GameServer.GSSystem.SkillsSystem;
 using DiIiS_NA.LoginServer.AccountsSystem;
+using NHibernate.Criterion;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -229,6 +231,34 @@ namespace DiIiS_NA.LoginServer.Toons
 		public static List<Toon> GetToonsForGameAccount(GameAccount account) =>
 			DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == account.PersistentID && !t.Deleted && !t.Archieved)
 				.Select(dbt => GetToonByLowId(dbt.Id)).ToList();
+
+		public static Dictionary<ulong, List<Toon>> GetToonsByGameAccount(ulong[] accountIds)
+		{
+			using var session = SessionProvider.SessionFactory.OpenStatelessSession();
+			return session.QueryOver<DBToon>()
+				.Where(t => t.DBGameAccount.Id.IsIn(accountIds) && !t.Deleted && !t.Archieved)
+				.OrderBy(t => t.Id).Asc
+				.Select(t => t.DBGameAccount.Id, t => t.Id)
+				.List<object[]>()
+				.GroupBy(ids => (ulong)ids[0], ids => GetToonByLowId((ulong)ids[1]))
+				.ToDictionary(g => g.Key, g => g.ToList());
+		}
+
+		// One page of the accounts that have a hero on this leaderboard, oldest account first, and how many there are in all.
+		public static (List<ulong> Page, int Total) GetLeaderboardAccounts(bool season, bool hardcore, ToonClass heroClass, uint offset, uint limit)
+		{
+			using var session = SessionProvider.SessionFactory.OpenStatelessSession();
+			var heroes = QueryOver.Of<DBToon>().Where(t => !t.Deleted && !t.Archieved);
+			if (season) heroes.And(t => t.isSeasoned);
+			if (hardcore) heroes.And(t => t.isHardcore);
+			if (heroClass != ToonClass.Unknown) heroes.And(t => t.Class == heroClass);
+			var accounts = session.QueryOver<DBGameAccount>()
+				.WithSubquery.WhereProperty(a => a.Id).In(heroes.Select(t => t.DBGameAccount.Id));
+			var total = accounts.ToRowCountQuery();
+			var page = accounts.OrderBy(a => a.Id).Asc.Select(a => a.Id)
+				.Skip((int)Math.Min(offset, int.MaxValue)).Take((int)limit).List<ulong>().ToList();
+			return (page, offset == 0 && page.Count < limit ? page.Count : total.SingleOrDefault<int>());
+		}
 
 		public static List<Toon> GetFallenToonsForGameAccount(GameAccount account) =>
 			DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == account.PersistentID && t.isHardcore && t.Dead && t.Archieved && !t.Deleted)
