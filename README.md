@@ -288,7 +288,7 @@ The launcher points the game at your server only while it's running, and puts ev
 
 Up to four players per game, on your LAN.
 
-1. On the server, in `config.ini`: set `BindIP` under `[Battle-Server]` and `[Game-Server]`, and `IP` under `[REST]`, to `0.0.0.0`. Set `PublicIP` under `[REST]` and `[NAT]` to the server's LAN address.
+1. On the server, in `config.ini`: set `BindIP` under `[Battle-Server]` and `[Game-Server]`, and `IP` under `[REST]`, to `0.0.0.0`. Set `PublicIP` under `[REST]` and `[NAT]` to the server's LAN address, and `Public` under `[REST]` to `true`.
 2. Make an account for each friend.
 3. Each player points their hosts entries at the server's address instead of `127.0.0.1`, then creates or joins a **public** game.
 
@@ -300,7 +300,7 @@ Party invites, **trading** (right-click a party portrait, then **Trade**), Telep
 
 `config.ini` holds the network settings. Any of its values can also come from an environment variable named `DIIIS_<SECTION>_<KEY>`, for example `DIIIS_GAMESERVER_BINDIP=0.0.0.0`.
 
-The server uses ports 1119 (login), 1345 (game), 8083 and 9800.
+The server uses TCP ports 1119 (login), 1345 (game) and 8083 (login page and client files).
 
 ## For tinkerers
 
