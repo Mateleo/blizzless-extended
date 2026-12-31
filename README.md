@@ -14,6 +14,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/sponsors/Mateleo"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-b42368?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=white" alt="Sponsor Mateleo on GitHub"></a>
+</p>
+
+<p align="center">
   <a href="#-whats-new">What's new</a> ·
   <a href="#-screenshots">Screenshots</a> ·
   <a href="#-system-requirements">Requirements</a> ·
@@ -29,6 +33,10 @@
 
 > [!NOTE]
 > You need your own copy of Diablo III. Nothing here connects to Blizzard's servers.
+
+## Donations
+
+If you enjoy Blizzless Extended, you can [sponsor Mateleo on GitHub](https://github.com/sponsors/Mateleo) to support development and testing. Donations are entirely optional.
 
 ## ✨ What's new
 
@@ -311,10 +319,6 @@ The server uses TCP ports 1119 (login), 1345 (game) and 8083 (login page and cli
 - [Legendary powers and Kanai's Cube](docs/legendary-powers.md) lists which powers have an effect.
 
 Found a bug? Open an [issue](https://github.com/Mateleo/blizzless-extended/issues).
-
-## Donations
-
-If you enjoy Blizzless Extended, you can [sponsor Mateleo on GitHub](https://github.com/sponsors/Mateleo) to support development and testing. Donations are entirely optional.
 
 ## Credits
 
