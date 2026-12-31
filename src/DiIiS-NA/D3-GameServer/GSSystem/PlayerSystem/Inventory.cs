@@ -2054,7 +2054,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				_owner.Attributes[GameAttributes.Shared_Stash_Slots] += 70;
 				_owner.Attributes.BroadcastChangedIfRevealed();
 				_stashGrid.ResizeGrid(_owner.Attributes[GameAttributes.Shared_Stash_Slots] / 7, 7);
-				_owner.Toon.GameAccount.Change(row => row.StashSize = _owner.Attributes[GameAttributes.Shared_Stash_Slots]);
+				_owner.Toon.GameAccount.StashSize = _owner.Attributes[GameAttributes.Shared_Stash_Slots];
 			}
 
 			if (_owner.Attributes[GameAttributes.Shared_Stash_Slots] >= 280)
@@ -2430,10 +2430,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		{
 
 			Item item = null;
-			var account = _owner.Toon.GameAccount.DBGameAccount;
-			long goldAmount = (long)account.Gold;
+			long goldAmount = (long)_owner.Toon.GameAccount.Gold;
 			_inventoryGrid.Clear();
-			var slots = account.StashSize;
+			var slots = _owner.Toon.GameAccount.StashSize;
 			if (slots > 0)
 			{
 				_owner.Attributes[GameAttributes.Shared_Stash_Slots] = slots;
