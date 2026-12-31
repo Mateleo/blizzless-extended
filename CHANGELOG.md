@@ -125,6 +125,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 ### Rifts and Treasure Goblins
 
 - **Treasure Goblins run.** They no longer stand still, have the health the game gives them, and no longer show a boss health bar.
+- **Joining a paused game no longer freezes it.** The game goes on for both heroes, also when you lose the connection and join your own paused game again.
 - **Townsfolk no longer turn up inside rifts.** Urshi and your follower stay.
 - **Monsters forget heroes who died, left or are out of reach.**
 - **Very high experience bonuses no longer overflow**, and ordinary gems drop at their intended rate ([#230](https://github.com/Mateleo/blizzless-extended/pull/230)).

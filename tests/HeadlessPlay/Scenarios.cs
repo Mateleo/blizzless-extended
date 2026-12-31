@@ -47,6 +47,7 @@ public static class Scenarios
         ["party"] = Party,
         ["rejoin"] = Rejoin,
         ["logout"] = Logout,
+        ["joinpause"] = JoinEndsPauseChecks.Run,
         ["combat"] = Combat,
         ["probe"] = Probe,
         ["assets"] = DataDump.Run,
