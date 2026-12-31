@@ -44,7 +44,7 @@ for spec in specs/tla/*.tla; do
   [[ -f "specs/tla/$name.cfg" ]] || { echo "Missing config for $name" >&2; exit 1; }
   echo "== TLC $name"
   checked=$((checked + 1))
-  if ! (cd specs/tla && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -noGenerateSpecTE \
+  if ! (cd specs/tla && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC \
           -workers "${TLC_WORKERS:-auto}" -metadir "$meta/$name" -config "$name.cfg" "$name.tla"); then
     failed+=("$name")
   fi
