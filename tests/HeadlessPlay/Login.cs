@@ -51,6 +51,7 @@ internal static class Login
         ok &= Scenarios.Expect(Post(port, "{\"inputs\":[{\"input_id\":\"account_name\",\"value\":null},{\"input_id\":\"password\",\"value\":null}]}").StartsWith("HTTP/1.1 400"),
             "a login post with null input values is refused with 400");
         ok &= Scenarios.Expect(LogsIn(port, email.ToLowerInvariant()), "the listener still accepts a valid login afterwards");
+        ok &= MissingGameDataChecks.Run(created);
         ok &= LegacyAccounts(port, tag);
         ok &= RpcDispatch(created);
         return ok;
