@@ -1,6 +1,7 @@
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.AISystem;
 using DiIiS_NA.GameServer.GSSystem.GeneratorsSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads;
@@ -116,6 +117,8 @@ internal static class Act5StoryChecks
         Go(s, path, rune.Position);
         ok &= Expect(s.WaitUntil(() => Shown(rune) && rune.IsRevealedToPlayer(s.Bot0.Player), Soon), "273790/51: the first rune appears");
         ok &= Hears(s, "273790/51: Imperius lands and speaks of it", Soon, 361280);
+        ok &= Expect(Standing(path, ActorSno._x1_imperius).OfType<Living>().Any(i => i.Brain?.State == BrainState.Off),
+            "273790/51: Imperius holds his position instead of chasing enemies");
         ok &= Expect(Standing(path, ActorSno._x1_imperius).Any(i => PowerMath.Distance2D(i.Position, rune.Position) < 20f), "273790/51: beside it");
         s.Bot0.Use(-1, rune);
         ok &= Expect(s.WaitUntil(() => At(s, Battlefields, 11), Soon), $"273790/11: the hero takes it ({Step(s)})");
