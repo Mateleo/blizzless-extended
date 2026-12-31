@@ -22,12 +22,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Cosmetic1;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Cosmetic1 = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Cosmetic1 = value);
 			}
 		}
 
@@ -36,12 +31,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Cosmetic2;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Cosmetic2 = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Cosmetic2 = value);
 			}
 		}
 
@@ -50,12 +40,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Cosmetic3;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Cosmetic3 = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Cosmetic3 = value);
 			}
 		}
 
@@ -64,12 +49,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Cosmetic4;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Cosmetic4 = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Cosmetic4 = value);
 			}
 		}
 
@@ -82,6 +62,18 @@ namespace DiIiS_NA.LoginServer.Toons
 		}
 
 		private DBToon CachedDbToon { get; set; }
+
+		// Queues the row. Waits for the database only when the account is not in a game.
+		private void Change(Action<DBToon> edit)
+		{
+			DbWriteQueue.Write write;
+			lock (DbToon)
+			{
+				edit(DbToon);
+				write = DbWriteQueue.Update(DbToon);
+			}
+			if (!GameAccount.IsRowHeld) write.Wait();
+		}
 
 		public bool IsHardcore { get; set; }
 
@@ -204,12 +196,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Deleted;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Deleted = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Deleted = value);
 			}
 		}
 
@@ -220,12 +207,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CreatedSeason;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CreatedSeason = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CreatedSeason = value);
 			}
 		}
 
@@ -234,12 +216,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.StoneOfPortal;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.StoneOfPortal = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.StoneOfPortal = value);
 			}
 		}
 
@@ -248,12 +225,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Dead;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Dead = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Dead = value);
 			}
 		}
 
@@ -262,12 +234,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Archieved;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Archieved = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Archieved = value);
 			}
 		}
 
@@ -291,12 +258,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			set
 			{
 				_heroName = value;
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Name = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Name = value);
 
 				HeroNameField.Value = value;
 			}
@@ -312,12 +274,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			set
 			{
 				GameAccountId = value.PersistentID;
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.DBGameAccount = value.DBGameAccount;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.DBGameAccount = value.DBGameAccount);
 			}
 		}
 
@@ -367,12 +324,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			set
 			{
 				_flags = value;
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Flags = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Flags = value);
 			}
 		}
 
@@ -395,13 +347,8 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 			private set
 			{
-				lock (DbToon)
-				{
-					_cachedLevel = value;
-					var dbToon = DbToon;
-					dbToon.Level = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				_cachedLevel = value;
+				Change(row => row.Level = value);
 			}
 		}
 
@@ -420,19 +367,18 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 			private set
 			{
-				lock (GameAccount.DbLock)
+				_cachedParagonLevel = value;
+				GameAccount.Change(row =>
 				{
-					_cachedParagonLevel = value;
-					var dbGAcc = GameAccount.DBGameAccount;
 					if (IsHardcore)
-						dbGAcc.ParagonLevelHardcore = value;
+						row.ParagonLevelHardcore = value;
 					else
-						dbGAcc.ParagonLevel = value;
-					DBSessions.SessionUpdate(dbGAcc);
-					foreach (var sibling in GameAccount.Toons)
-						if (sibling != this && sibling.IsHardcore == IsHardcore)
-							sibling.ParagonLevelChanged = true;
-				}
+						row.ParagonLevel = value;
+				});
+				// A hero that is not loaded yet reads the level when it is.
+				foreach (var sibling in ToonManager.LoadedToonsOf(GameAccountId))
+					if (sibling != this && sibling.IsHardcore == IsHardcore)
+						sibling.ParagonLevelChanged = true;
 			}
 		}
 
@@ -445,12 +391,7 @@ namespace DiIiS_NA.LoginServer.Toons
 					ParagonExperienceNext = value;
 				else
 				{
-					lock (DbToon)
-					{
-						var dbToon = DbToon;
-						dbToon.Experience = value;
-						DBSessions.SessionUpdate(dbToon);
-					}
+					Change(row => row.Experience = value);
 				}
 			}
 		}
@@ -460,15 +401,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => (IsHardcore ? GameAccount.DBGameAccount.ExperienceHardcore : GameAccount.DBGameAccount.Experience);
 			set
 			{
-				lock (GameAccount.DbLock)
+				GameAccount.Change(row =>
 				{
-					var dbGAcc = GameAccount.DBGameAccount;
 					if (IsHardcore)
-						dbGAcc.ExperienceHardcore = value;
+						row.ExperienceHardcore = value;
 					else
-						dbGAcc.Experience = value;
-					DBSessions.SessionUpdate(dbGAcc);
-				}
+						row.Experience = value;
+				});
 			}
 		}
 
@@ -477,12 +416,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CurrentAct;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CurrentAct = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CurrentAct = value);
 			}
 		}
 
@@ -491,12 +425,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CurrentQuestId;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CurrentQuestId = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CurrentQuestId = value);
 			}
 		}
 
@@ -505,12 +434,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.PvERating;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.PvERating = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.PvERating = value);
 			}
 		}
 
@@ -519,12 +443,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CurrentQuestStepId;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CurrentQuestStepId = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CurrentQuestStepId = value);
 			}
 		}
 
@@ -533,12 +452,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.CurrentDifficulty;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.CurrentDifficulty = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.CurrentDifficulty = value);
 			}
 		}
 
@@ -547,12 +461,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => GameAccount.DBGameAccount.TotalKilled;
 			set
 			{
-				var dbGa = GameAccount.DBGameAccount;
-				lock (dbGa)
-				{
-					dbGa.TotalKilled = value;
-					DBSessions.SessionUpdate(dbGa);
-				}
+				GameAccount.Change(row => row.TotalKilled = value);
 			}
 		}
 
@@ -561,12 +470,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => GameAccount.DBGameAccount.ElitesKilled;
 			set
 			{
-				var dbGa = GameAccount.DBGameAccount;
-				lock (dbGa)
-				{
-					dbGa.ElitesKilled = value;
-					DBSessions.SessionUpdate(dbGa);
-				}
+				GameAccount.Change(row => row.ElitesKilled = value);
 			}
 		}
 
@@ -585,20 +489,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 			set
 			{
-				var dbGa = GameAccount.DBGameAccount;
-				lock (dbGa)
+				GameAccount.Change(row =>
 				{
 					if (IsHardcore)
-					{
-						dbGa.TotalBountiesHardcore = value;
-					}
+						row.TotalBountiesHardcore = value;
 					else
-					{
-						dbGa.TotalBounties = value;
-					}
-
-					DBSessions.SessionUpdate(dbGa);
-				}
+						row.TotalBounties = value;
+				});
 			}
 		}
 
@@ -607,15 +504,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => IsHardcore ? GameAccount.DBGameAccount.TotalRiftsHardcore : GameAccount.DBGameAccount.TotalRifts;
 			set
 			{
-				var dbGa = GameAccount.DBGameAccount;
-				lock (dbGa)
+				GameAccount.Change(row =>
 				{
 					if (IsHardcore)
-						dbGa.TotalRiftsHardcore = value;
+						row.TotalRiftsHardcore = value;
 					else
-						dbGa.TotalRifts = value;
-					DBSessions.SessionUpdate(dbGa);
-				}
+						row.TotalRifts = value;
+				});
 			}
 		}
 
@@ -624,12 +519,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.Kills;
 			set
 			{
-				var dbToon = DbToon;
-				lock (dbToon)
-				{
-					dbToon.Kills = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Kills = value);
 			}
 		}
 
@@ -638,20 +528,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => IsHardcore ? GameAccount.DBGameAccount.HardTotalGold : GameAccount.DBGameAccount.TotalGold;
 			set
 			{
-				var dbGAcc = GameAccount.DBGameAccount;
-				lock (dbGAcc)
+				GameAccount.Change(row =>
 				{
 					if (IsHardcore)
-					{
-						dbGAcc.HardTotalGold = value;
-					}
+						row.HardTotalGold = value;
 					else
-					{
-						dbGAcc.TotalGold = value;
-					}
-
-					DBSessions.SessionUpdate(dbGAcc);
-				}
+						row.TotalGold = value;
+				});
 			}
 		}
 
@@ -660,12 +543,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.GoldGained;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.GoldGained = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.GoldGained = value);
 			}
 		}
 
@@ -674,12 +552,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			get => DbToon.TimePlayed;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.TimePlayed = value;
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.TimePlayed = value);
 			}
 		}
 
@@ -705,12 +578,7 @@ namespace DiIiS_NA.LoginServer.Toons
 				: D3.Client.ToonSettings.DefaultInstance;
 			set
 			{
-				lock (DbToon)
-				{
-					var dbToon = DbToon;
-					dbToon.Settings = value.ToByteArray();
-					DBSessions.SessionUpdate(dbToon);
-				}
+				Change(row => row.Settings = value.ToByteArray());
 			}
 		}
 
@@ -721,6 +589,7 @@ namespace DiIiS_NA.LoginServer.Toons
 			var dbToon = DbToon;
 			lock (dbToon)
 			{
+				DbWriteQueue.Flush();
 				using var session = Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
 				using var transaction = session.BeginTransaction();
 				var persisted = session.Get<DBToon>(PersistentID, NHibernate.LockMode.Upgrade);
@@ -779,13 +648,11 @@ namespace DiIiS_NA.LoginServer.Toons
 		{
 			_heroName = newName;
 			_flags &= ~ToonFlags.NeedRename;
-			lock (DbToon)
+			Change(row =>
 			{
-				var dbToon = DbToon;
-				dbToon.Name = newName;
-				dbToon.Flags &= ~ToonFlags.NeedRename;
-				DBSessions.SessionUpdate(dbToon);
-			}
+				row.Name = newName;
+				row.Flags &= ~ToonFlags.NeedRename;
+			});
 			GameAccount.ChangedFields.SetPresenceFieldValue(HeroNameField);
 			GameAccount.ChangedFields.SetPresenceFieldValue(HeroFlagsField);
 			GameAccount.NotifyUpdate();
@@ -794,19 +661,17 @@ namespace DiIiS_NA.LoginServer.Toons
 		public void RebirthToSeason(int season)
 		{
 			IsSeasoned = true;
-			lock (DbToon)
+			Change(row =>
 			{
-				var dbToon = DbToon;
-				dbToon.isSeasoned = true;
-				dbToon.CreatedSeason = season;
-				dbToon.Level = 1;
-				dbToon.Experience = 280;
-				dbToon.CurrentAct = 0;
-				dbToon.CurrentQuestId = 87700;
-				dbToon.CurrentQuestStepId = -1;
-				dbToon.CurrentDifficulty = 0;
-				DBSessions.SessionUpdate(dbToon);
-			}
+				row.isSeasoned = true;
+				row.CreatedSeason = season;
+				row.Level = 1;
+				row.Experience = 280;
+				row.CurrentAct = 0;
+				row.CurrentQuestId = 87700;
+				row.CurrentQuestStepId = -1;
+				row.CurrentDifficulty = 0;
+			});
 			ResetGearForRebirth();
 			StateChanged();
 			GameAccount.ChangedFields.SetPresenceFieldValue(HeroLevelField);

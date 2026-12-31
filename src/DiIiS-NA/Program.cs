@@ -87,6 +87,7 @@ namespace DiIiS_NA
         static async Task StartAsync(string[] args)
         {
             AppDomain.CurrentDomain.UnhandledException += UnhandledExceptionHandler;
+            SaveOnExit();
 
             DbProviderFactories.RegisterFactory("Npgsql", NpgsqlFactory.Instance);
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
@@ -298,6 +299,25 @@ namespace DiIiS_NA
             {
                 Logger.Trace("Shutdown in progress !");
             }
+        }
+
+        private static PosixSignalRegistration[] _exitSignals;
+
+        // The queued writes go to the database before the process ends. .NET 10 ends it on a signal without ProcessExit.
+        private static void SaveOnExit()
+        {
+            AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+            {
+                GameManager.StopForGood();
+                if (!DbWriteQueue.TryFlush(TimeSpan.FromSeconds(20)))
+                    Logger.Error("The database did not answer: {0} queued write(s) are lost.", DbWriteQueue.Depth);
+            };
+            _exitSignals = new[] { PosixSignal.SIGTERM, PosixSignal.SIGINT, PosixSignal.SIGHUP }
+                .Select(signal => PosixSignalRegistration.Create(signal, context =>
+                {
+                    context.Cancel = true;
+                    Environment.Exit(128 + (signal == PosixSignal.SIGTERM ? 15 : signal == PosixSignal.SIGINT ? 2 : 1));
+                })).ToArray();
         }
 
         private static bool _shuttingDown = false;

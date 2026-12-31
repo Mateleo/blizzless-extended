@@ -795,10 +795,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			{
 				var joinedToon = joinedPlayer.Toon;
 				if (!PvP && CurrentAct >= 0 && joinedToon.SetLastPlayedMode(CurrentAct == 3000 ? 1u : 0u))
-					GameDbSession.Enqueue(session =>
-					{
-						lock (joinedToon.DbToon) session.Update(joinedToon.DbToon);
-					});
+					GameDbSession.SessionUpdate(joinedToon.DbToon);
 
 				lock (Players)
 				{
@@ -1638,7 +1635,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				_worlds.Clear();
 			}
 			Thread.Sleep(1000);
-			GameDbSession.SessionDispose();
 			GameManager.Games.TryRemove(GameId, out _);
 		}
 

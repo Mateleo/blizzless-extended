@@ -188,14 +188,8 @@ namespace DiIiS_NA.LoginServer.Toons
 		public static Toon GetToonByDBToon(DBToon dbToon, GameDBSession session = null)
 		{
 			if (dbToon == null) return null;
-			if (LoadedToons.ContainsKey(dbToon.Id))
-				return LoadedToons[dbToon.Id];
-			else
-			{
-				var toon = new Toon(dbToon, session);
-				LoadedToons.TryAdd(dbToon.Id, toon);
-				return toon;
-			}
+			// One object per hero: two would write over each other's row.
+			return LoadedToons.GetOrAdd(dbToon.Id, _ => new Toon(dbToon, session));
 		}
 
 		public static Account GetOwnerAccountByToonLowId(ulong id)
@@ -217,6 +211,13 @@ namespace DiIiS_NA.LoginServer.Toons
 				var dbToon = DBSessions.SessionGet<DBToon>(id);
 				return GetToonByDBToon(dbToon, session);
 			}
+		}
+
+		public static IEnumerable<Toon> LoadedToonsOf(ulong gameAccountId)
+		{
+			foreach (var pair in LoadedToons)
+				if (pair.Value.GameAccountId == gameAccountId)
+					yield return pair.Value;
 		}
 
 		public static Toon GetDeletedToon(GameAccount account)

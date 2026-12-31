@@ -46,6 +46,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 					}
 
 					_config = _config.SetProperties(replacedProperties);
+					WriterTimeouts.AddTo(_config);
 					// Both Account and Worlds mappings live in the Blizzless assembly.
 					_config = _config.AddMappingsFromAssembly(Assembly.GetAssembly(typeof(DBAccountMapper)));
 				}

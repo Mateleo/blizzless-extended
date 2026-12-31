@@ -517,27 +517,19 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		private static int Reward(Player plr, ChallengeRiftWeek week, ChallengeRun run)
 		{
 			var gameAccount = plr.Toon.GameAccount;
-			var dbGameAccount = gameAccount.DBGameAccount;
-			lock (dbGameAccount)
+			var earned = false;
+			gameAccount.Change(row =>
 			{
-				dbGameAccount.ChallengeTried = week.Number;
-				if (!run.BeatTarget)
-				{
-					DBSessions.SessionUpdate(dbGameAccount);
-					return 0;
-				}
-				if (dbGameAccount.ChallengeRewardEarned >= week.Number || !run.Rewarded.Add(gameAccount.PersistentID))
-				{
-					DBSessions.SessionUpdate(dbGameAccount);
-					return 2;
-				}
-				dbGameAccount.ChallengeRewardEarned = week.Number;
-				DBSessions.SessionUpdate(dbGameAccount);
-			}
+				row.ChallengeTried = week.Number;
+				earned = run.BeatTarget && row.ChallengeRewardEarned < week.Number && run.Rewarded.Add(gameAccount.PersistentID);
+				if (earned) row.ChallengeRewardEarned = week.Number;
+			});
+			if (!run.BeatTarget) return 0;
+			if (!earned) return 2;
 			var heroId = plr.ChallengeEnteredAs;
-			var hero = heroId == 0 ? null : DBSessions.SessionGet<DBToon>(heroId);
+			var hero = heroId == 0 ? null : ToonManager.GetToonByLowId(heroId)?.DbToon;
 			if (hero != null)
-				DBSessions.SessionSave(new DBMail
+				plr.World.Game.GameDbSession.SessionSave(new DBMail
 				{
 					DBToon = hero,
 					Claimed = false,

@@ -91,8 +91,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (!player.Inventory.GetBag().Contains(item) || item.DBInventory == null) return ErrorCannotFindItem;
 			var power = GetPower(item.GBHandle.GBID);
 			if (power == null) return ErrorPowerUnavailable;
-			var result = StoreExtractedPower(player.Toon.GameAccount.PersistentID, item.DBInventory.Id,
-				player.World.Game.IsHardcore, player.Toon.IsSeasoned, Season(player), recipe, power);
+			var gameAccount = player.Toon.GameAccount;
+			var hardcore = player.World.Game.IsHardcore;
+			int result;
+			// This transaction reads and writes the account's row itself, so the queue has to be empty of it, and stay so.
+			lock (gameAccount.DbLock)
+			{
+				DbWriteQueue.Flush();
+				result = StoreExtractedPower(gameAccount.PersistentID, item.DBInventory.Id, hardcore, player.Toon.IsSeasoned, Season(player), recipe, power);
+				if (result == Done && gameAccount.IsRowHeld) SpendExtractionMaterials(gameAccount.DBGameAccount, hardcore, recipe);
+			}
 			if (result != Done) return result;
 			item.DBInventory = null;
 			player.Inventory.DestroyInventoryItem(item);
