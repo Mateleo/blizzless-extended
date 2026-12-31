@@ -2,6 +2,7 @@
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.LoginServer.AccountsSystem;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -17,26 +18,80 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 		public static void PreLoadGuilds()
 		{
 			List<DBGuild> all_guilds = DBSessions.SessionQuery<DBGuild>();
-			List<DBGuildMember> all_guild_members = DBSessions.SessionQuery<DBGuildMember>();
-			List<DBGuildNews> all_guild_news = DBSessions.SessionQuery<DBGuildNews>();
+			if (all_guilds.Count == 0)
+				return;
+
+			var clanIds = new HashSet<ulong>();
+			foreach (var dbGuild in all_guilds)
+				if (!string.IsNullOrEmpty(dbGuild.Tag))
+					clanIds.Add(dbGuild.Id);
+
+			var membersByGuild = new Dictionary<ulong, List<DBGuildMember>>();
+			var hasClanMembers = false;
+			foreach (var dbGuildMember in DBSessions.SessionQuery<DBGuildMember>())
+			{
+				if (dbGuildMember.DBGuild == null || dbGuildMember.DBGuild.Id == 0 ||
+					dbGuildMember.DBGameAccount == null || dbGuildMember.DBGameAccount.Id == 0)
+					continue;
+				var guildId = dbGuildMember.DBGuild.Id;
+				if (!membersByGuild.TryGetValue(guildId, out var list))
+					membersByGuild[guildId] = list = new List<DBGuildMember>();
+				list.Add(dbGuildMember);
+				if (clanIds.Contains(guildId))
+					hasClanMembers = true;
+			}
+
+			var newsMaxByGuild = new Dictionary<ulong, ulong>();
+			Dictionary<ulong, int> paragonByGameAccount = null;
+			using (var session = Core.Storage.AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession())
+			{
+				var newsRows = session.QueryOver<DBGuildNews>()
+					.Where(n => n.DBGuild != null)
+					.SelectList(list => list
+						.SelectGroup(n => n.DBGuild.Id)
+						.SelectMax(n => n.Time))
+					.List<object[]>();
+				foreach (var row in newsRows)
+				{
+					if (row[0] is ulong gid && row[1] != null)
+						newsMaxByGuild[gid] = Convert.ToUInt64(row[1]);
+				}
+
+				if (hasClanMembers)
+				{
+					paragonByGameAccount = new Dictionary<ulong, int>();
+					var paragonRows = session.QueryOver<DBGameAccount>()
+						.Select(g => g.Id, g => g.ParagonLevel)
+						.List<object[]>();
+					foreach (var row in paragonRows)
+						paragonByGameAccount[(ulong)row[0]] = (int)row[1];
+				}
+			}
+
 			foreach (var dbGuild in all_guilds)
 			{
 				var guild = new Guild(dbGuild);
-				Guilds.Add(guild.PersistentId, guild);
-				foreach (var dbGuildMember in all_guild_members)
-					if (dbGuildMember.DBGuild.Id == guild.PersistentId)
+				Guilds[guild.PersistentId] = guild;
+				if (membersByGuild.TryGetValue(guild.PersistentId, out var members))
+				{
+					foreach (var dbGuildMember in members)
 					{
-						var gacc = GameAccountManager.GetGameAccountByDBGameAccount(dbGuildMember.DBGameAccount);
+						var gaccId = dbGuildMember.DBGameAccount.Id;
+						var gacc = GameAccountManager.GetAccountByPersistentID(gaccId);
+						if (gacc == null || guild.Members.ContainsKey(gacc))
+							continue;
 						if (guild.IsClan)
-							guild.ParagonRatings.Add(gacc, gacc.DBGameAccount.ParagonLevel);
+						{
+							var paragon = paragonByGameAccount != null && paragonByGameAccount.TryGetValue(gaccId, out var level)
+								? level
+								: gacc.DBGameAccount.ParagonLevel;
+							guild.ParagonRatings.Add(gacc, paragon);
+						}
 						guild.Members.Add(gacc, dbGuildMember);
 					}
-				foreach (var dbGuildNews in all_guild_news)
-					if (dbGuildNews.DBGuild.Id == guild.PersistentId)
-					{
-						if (dbGuildNews.Time > guild.NewsTime)
-							guild.NewsTime = dbGuildNews.Time;
-					}
+				}
+				if (newsMaxByGuild.TryGetValue(guild.PersistentId, out var maxTime) && maxTime > guild.NewsTime)
+					guild.NewsTime = maxTime;
 			}
 		}
 

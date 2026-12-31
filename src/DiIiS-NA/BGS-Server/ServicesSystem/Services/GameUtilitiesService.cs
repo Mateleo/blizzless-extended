@@ -1490,7 +1490,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             Logger.MethodTrace(request.ToString());
 
             var guild = GuildManager.GetGuildById(request.GuildId);
-            if (guild != null && client.Account.GameAccount.PersistentID == guild.Owner.PersistentID)
+            if (guild != null && guild.Owner != null && client.Account.GameAccount.PersistentID == guild.Owner.PersistentID)
             {
                 var gameAccount = GameAccountManager.GetAccountByPersistentID(request.MemberId);
                 guild.RemoveMember(gameAccount);
@@ -1502,7 +1502,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             Logger.MethodTrace(request.ToString());
 
             var guild = GuildManager.GetGuildById(request.GuildId_);
-            if (guild != null && client.Account.GameAccount.PersistentID == guild.Owner.PersistentID)
+            if (guild != null && guild.Owner != null && client.Account.GameAccount.PersistentID == guild.Owner.PersistentID)
             {
                 guild.Disband();
             }
@@ -1515,7 +1515,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var gameAccount = client.Account.GameAccount;
             if (guild != null && guild.HasMember(gameAccount))
             {
-                if (guild.Owner.PersistentID == gameAccount.PersistentID)
+                if (guild.Owner != null && guild.Owner.PersistentID == gameAccount.PersistentID)
                 {
                     var nextLeader = guild.Members.Keys.FirstOrDefault(m => m.PersistentID != gameAccount.PersistentID);
                     if (nextLeader != null)
@@ -1571,7 +1571,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var info = D3.Guild.ExtendedInfo.CreateBuilder()
                 .SetGuildId(guild.PersistentId)
                 .SetDescription(guild.Description ?? "")
-                .SetLeaderId(guild.Owner.PersistentID);
+                .SetLeaderId(guild.Owner?.PersistentID ?? 0);
             foreach (var pair in guild.Members)
                 if (pair.Value.Rank <= 2)
                     info.AddOfficers(pair.Key.PersistentID);
@@ -1598,7 +1598,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
         {
             var guild = GuildManager.GetGuildById(request.GuildId);
             var target = GameAccountManager.GetAccountByPersistentID(request.MemberId);
-            if (guild != null && target != null && guild.Owner.PersistentID == client.Account.GameAccount.PersistentID)
+            if (guild != null && target != null && guild.Owner != null && guild.Owner.PersistentID == client.Account.GameAccount.PersistentID)
                 guild.SetLeader(target);
         }
 
@@ -1666,7 +1666,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 var info = D3.Guild.GuildInfo.CreateBuilder()
                     .SetGuildId(g.PersistentId)
                     .SetGuildCategory(g.Category)
-                    .SetGuildLeaderId(g.Owner.PersistentID)
+                    .SetGuildLeaderId(g.Owner?.PersistentID ?? 0)
                     .SetName(g.FullName)
                     .SetSearchable(g.IsLFM)
                     .SetRequiresInvite(g.IsInviteRequired)

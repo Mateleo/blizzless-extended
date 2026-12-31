@@ -172,5 +172,19 @@ namespace DiIiS_NA.Core.Storage
 				throw;
 			}
 		}
+
+		public static bool SessionAny<T>()
+		{
+			try
+			{
+				using IStatelessSession session = AccountDataBase.SessionProvider.SessionFactory.OpenStatelessSession();
+				return session.Query<T>().Any();
+			}
+			catch (Exception e)
+			{
+				Logger.ErrorException(e, "Unhandled DB exception caught:");
+				throw;
+			}
+		}
 	}
 }

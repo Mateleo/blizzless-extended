@@ -306,32 +306,7 @@ public class GameAccount : PersistentRPCObject
         {
             if (_bannerConfiguration != null)
                 return _bannerConfiguration;
-            var res = BannerConfiguration.CreateBuilder();
-            if (DBGameAccount.Banner == null || DBGameAccount.Banner.Length < 1)
-            {
-                res = BannerConfiguration.CreateBuilder()
-                    .SetBannerShape(189701627)
-                    .SetSigilMain(1494901005)
-                    .SetSigilAccent(3399297034)
-                    .SetPatternColor(1797588777)
-                    .SetBackgroundColor(1797588777)
-                    .SetSigilColor(2045456409)
-                    .SetSigilPlacement(1015980604)
-                    .SetPattern(4173846786)
-                    .SetUseSigilVariant(true);
-
-                lock (DbLock)
-                {
-                    SetField(x=>x.Banner = res.Build().ToByteArray());
-                }
-            }
-            else
-            {
-                res = BannerConfiguration.CreateBuilder(BannerConfiguration.ParseFrom(DBGameAccount.Banner));
-            }
-
-            _bannerConfiguration = res.Build();
-            return _bannerConfiguration;
+            return LoadOrCreateBanner(DBGameAccount.Banner);
         }
         set
         {
@@ -343,6 +318,35 @@ public class GameAccount : PersistentRPCObject
 
             ChangedFields.SetPresenceFieldValue(BannerConfigurationField);
         }
+    }
+
+    private BannerConfiguration LoadOrCreateBanner(byte[] storedBanner)
+    {
+        if (storedBanner is { Length: > 0 })
+        {
+            _bannerConfiguration = BannerConfiguration.ParseFrom(storedBanner);
+            return _bannerConfiguration;
+        }
+
+        var defaultBanner = BannerConfiguration.CreateBuilder()
+            .SetBannerShape(189701627)
+            .SetSigilMain(1494901005)
+            .SetSigilAccent(3399297034)
+            .SetPatternColor(1797588777)
+            .SetBackgroundColor(1797588777)
+            .SetSigilColor(2045456409)
+            .SetSigilPlacement(1015980604)
+            .SetPattern(4173846786)
+            .SetUseSigilVariant(true)
+            .Build();
+
+        lock (DbLock)
+        {
+            SetField(x => x.Banner = defaultBanner.ToByteArray());
+        }
+
+        _bannerConfiguration = defaultBanner;
+        return _bannerConfiguration;
     }
 
     private BannerConfiguration _bannerConfiguration;
@@ -1133,13 +1137,22 @@ public class GameAccount : PersistentRPCObject
 
     public GameAccount(DBGameAccount dbGameAccount,
         List<Core.Storage.AccountDataBase.Entities.DBAchievements> achs = null)
-        : base(dbGameAccount.Id)
+        : this(
+            dbGameAccount.Id,
+            dbGameAccount.DBAccount?.Id ?? 0,
+            dbGameAccount.LastPlayedHero?.Id ?? 0,
+            dbGameAccount.LastOnline,
+            dbGameAccount.Banner)
     {
-        AccountId = dbGameAccount.DBAccount.Id;
-        if (dbGameAccount.LastPlayedHero != null)
-            _currentToonId = dbGameAccount.LastPlayedHero.Id;
-        _lastOnline = dbGameAccount.LastOnline;
-        var banner = BannerConfiguration;
+    }
+
+    internal GameAccount(ulong id, ulong accountId, ulong currentToonId, ulong lastOnline, byte[] storedBanner)
+        : base(id)
+    {
+        AccountId = accountId;
+        _currentToonId = currentToonId;
+        _lastOnline = lastOnline;
+        LoadOrCreateBanner(storedBanner);
 
         const ulong gameAccountHigh =
             (ulong)EntityIdHelper.HighIdType.GameAccountId + 0x0100004433;

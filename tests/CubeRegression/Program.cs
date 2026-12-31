@@ -55,6 +55,8 @@ Check("power assignment packets route to the player", () =>
     Assert(GameMessage.Allocate<AssignLegendaryPowerMessage>(Opcodes.AssignLegendaryPowerMessage).Consumer == Consumers.Player,
         "Assignment is not routed to Player");
 });
+if (args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..] is { } startupDbConfig)
+    Check("isolated database startup preloads stay constant and match state", () => StartupPreloadChecks.Run(startupDbConfig));
 Check("cube best roll evaluates the complete expression", () =>
 {
     int F(float value) => BitConverter.SingleToInt32Bits(value);

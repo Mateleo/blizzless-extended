@@ -130,6 +130,10 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **Monsters forget heroes who died, left or are out of reach.**
 - **Very high experience bonuses no longer overflow**, and ordinary gems drop at their intended rate ([#230](https://github.com/Mateleo/blizzless-extended/pull/230)).
 
+### Server startup
+
+- **Large or remote account databases start in a few queries instead of thousands.** Startup now loads accounts, friend/ignore lists, game accounts, and guilds in bulk rather than querying row by row, and skips preloading unused achievements.
+
 ### Server settings
 
 - **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
