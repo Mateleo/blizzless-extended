@@ -133,6 +133,7 @@ public static class Scenarios
         ["genstall"] = GenerationStallChecks.Run,
         ["pilotreach"] = PilotReachChecks.Run,
         ["afk"] = AfkChecks.Run,
+        ["longpause"] = LongPauseChecks.Run,
         ["crafting"] = CraftingChecks.Run,
         ["kadala70"] = EndgameChecks.Kadala70,
         ["urshi"] = UrshiChecks.Run,
