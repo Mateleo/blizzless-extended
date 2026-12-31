@@ -73,9 +73,17 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 
 		private static ISessionFactory CreateSessionFactory() =>
 			Fluently.Configure(Config)
-				.ExposeConfiguration(cfg => new SchemaUpdate(cfg).Execute(true, true))
+				.ExposeConfiguration(cfg =>
+				{
+					new SchemaUpdate(cfg).Execute(true, true);
+					AccountDatabaseIndexes.Ensure(cfg);
+				})
 				.BuildSessionFactory();
 
-		public static void RebuildSchema() => new SchemaUpdate(Config).Execute(true, true);
+		public static void RebuildSchema()
+		{
+			new SchemaUpdate(Config).Execute(true, true);
+			AccountDatabaseIndexes.Ensure(Config);
+		}
 	}
 }

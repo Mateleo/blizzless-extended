@@ -125,6 +125,8 @@ Check("wildcard 4th Kanai's Cube slot accepts any category for eligible classes 
 });
 
 var databaseConfig = args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..];
+if (databaseConfig != null)
+    Check("isolated database startup creates expected secondary indexes idempotently", () => IndexChecks.Run(databaseConfig));
 if (args.Contains("--assets"))
 {
     var tables = MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.GameBalance].Values
