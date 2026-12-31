@@ -133,6 +133,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 
 - **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
 - **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
+- **A server that has heroes but cannot find the Diablo III data says so** when it stops, instead of ending in a null reference error.
 
 ---
 
