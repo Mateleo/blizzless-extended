@@ -312,6 +312,10 @@ The server uses TCP ports 1119 (login), 1345 (game) and 8083 (login page and cli
 
 Found a bug? Open an [issue](https://github.com/Mateleo/blizzless-extended/issues).
 
+## Donations
+
+If you enjoy Blizzless Extended, you can [sponsor Mateleo on GitHub](https://github.com/sponsors/Mateleo) to support development and testing. Donations are entirely optional.
+
 ## Credits
 
 Built on [Blizzless DiIiS](https://github.com/blizzless/blizzless-diiis) and the 2.8.0 work in [Noxeramas' fork](https://github.com/Noxeramas/blizzless-diiis). All credit for the original server goes to the DiIiS developers. Game data is read with [CascLib](https://github.com/ladislav-zezula/CascLib).
