@@ -16,6 +16,7 @@ using DiIiS_NA.LoginServer.Battle;
 using DiIiS_NA.LoginServer.GuildSystem;
 using DiIiS_NA.LoginServer.Toons;
 using Google.ProtocolBuffers;
+using NHibernate.Criterion;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -58,9 +59,11 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
             Init.SetAchievementsContentHandle(AchievementManager.ContentHandle());
             HeroDigestListResponse.Builder d = HeroDigestListResponse.CreateBuilder();
-            foreach (Toon t in Client.Account.GameAccount.Toons)
+            var toons = Client.Account.GameAccount.Toons;
+            var digestOf = Toon.LoadDigests(toons);
+            foreach (Toon t in toons)
             {
-                d.AddDigestList(t.Digest);
+                d.AddDigestList(digestOf(t));
                 GAS.AddHeroListOrder(t.D3EntityId);
             }
 
@@ -548,7 +551,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                         case 200:
                             ByteString rating = GetRating(((HandlerController)controller).Client,
                                 request.GetAttribute(2).Value.MessageValue);
-                            attr.SetValue(Variant.CreateBuilder().SetMessageValue(rating));
+                            if (rating != null) attr.SetValue(Variant.CreateBuilder().SetMessageValue(rating));
                             break;
                         case 201:
                             ByteString ratingAlt = GetRatingAlt(((HandlerController)controller).Client,
@@ -1014,7 +1017,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             return response.Build().ToByteString();
         }
 
-        private ByteString GetRating(BattleClient client, ByteString data)
+        // The 2.8.0 client asks for 1000 or 1004 entries from offset 0 and shows them in the order they arrive.
+        private const uint MaxLeaderboardEntries = 1004;
+
+        internal ByteString GetRating(BattleClient client, ByteString data)
         {
             LeaderboardList request = LeaderboardList.ParseFrom(data);
             bool season = false;
@@ -1081,57 +1087,70 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     .SetVersion(request.Version)
                 ;
 
-            List<DBGameAccount> gameAccounts = DBSessions.SessionQuery<DBGameAccount>().ToList();
-            foreach (var gameAccountId in gameAccounts)
+            List<ulong> accountIds;
+            int total;
+            Dictionary<ulong, DBGameAccount> rows;
+            HashSet<ulong> soloRiftAccounts;
+            Dictionary<ulong, List<Toon>> toonsOf;
+            var heroes = new Dictionary<ulong, Toon>();
+            Func<Toon, D3.Hero.Digest> digestOf;
+            try
             {
-                var toons = ToonManager.GetToonsForGameAccount(
-                    GameAccountManager.GetGameAccountByDBGameAccount(gameAccountId));
-                Toon hero = null;
-                byte upLevel = 0;
-                int idx = -1;
-                if (toons.Count > 0)
+                (accountIds, total) = ToonManager.GetLeaderboardAccounts(season, hardcore, neededClass, request.Offset,
+                    Math.Min(request.Limit, MaxLeaderboardEntries));
+                var ids = accountIds.ToArray();
+                rows = DBSessions.SessionQueryWhere<DBGameAccount>(a => a.Id.IsIn(ids)).ToDictionary(a => a.Id);
+                soloRiftAccounts = DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id.IsIn(ids) && t.HighestSoloRift > 0)
+                    .Select(t => t.DBGameAccount.Id).ToHashSet();
+                toonsOf = ToonManager.GetToonsByGameAccount(ids);
+                foreach (var (accountId, toons) in toonsOf)
                 {
-                    for (int i = 0; i < toons.Count; i++)
-                    {
-                        if (season && !toons[i].IsSeasoned) continue;
-                        if (hardcore && !toons[i].IsHardcore) continue;
-                        if (toons[i].Class != neededClass && neededClass != ToonClass.Unknown) continue;
-                        if (upLevel > toons[i].Level) continue;
-                        upLevel = toons[i].Level;
-                        idx = i;
-                    }
-
-                    if (idx > -1)
-                        hero = toons[idx];
+                    var best = toons.Where(t => (!season || t.IsSeasoned) && (!hardcore || t.IsHardcore) &&
+                                                (neededClass == ToonClass.Unknown || t.Class == neededClass))
+                        .OrderBy(t => t.Level).LastOrDefault();
+                    if (best != null) heroes.Add(accountId, best);
                 }
+                digestOf = Toon.LoadDigests(heroes.Values);
+            }
+            catch (Exception e)
+            {
+                // Without a payload the client shows its leaderboard error. Without any answer it keeps waiting.
+                Logger.WarnException(e, "Could not read the leaderboard.");
+                return null;
+            }
 
-                if (hero != null)
+            foreach (var accountId in accountIds)
+            {
+                if (heroes.TryGetValue(accountId, out var hero))
                     try
                     {
-                        GameAccount gameAccount = GameAccountManager.GetGameAccountByDBGameAccount(gameAccountId);
+                        var row = rows[accountId];
+                        GameAccount gameAccount = GameAccountManager.GetGameAccountByDBGameAccount(row);
                         Account account = AccountManager.GetAccountByPersistentID(gameAccount.AccountId);
+                        var digest = digestOf(hero);
+                        var clan = gameAccount.Clan;
                         var member = D3.Leaderboard.Member.CreateBuilder()
                             .SetAccountId((uint)gameAccount.D3GameAccountId.IdLow)
                             .SetHeroSeasonCreated((uint)hero.SeasonCreated)
                             .SetBattleTag(account.BattleTagName)
-                            .SetHeroAltLevel((uint)gameAccount.DBGameAccount.ParagonLevel)
+                            .SetHeroAltLevel((uint)row.ParagonLevel)
                             .SetHeroFlags((uint)hero.Flags)
                             .SetHeroLevel((uint)hero.Level)
                             .SetHeroGbidClass((uint)hero.ClassId)
                             .SetHeroName(hero.Name)
                             .SetHeroSnapshotAvailable(true)
-                            .SetHeroVisualEquipment(hero.Digest.VisualEquipment);
-                        if (gameAccount.Clan != null)
+                            .SetHeroVisualEquipment(digest.VisualEquipment);
+                        if (clan != null)
                         {
-                            member.SetClanId(gameAccount.Clan.GuildId.GuildId_).SetClanTag(gameAccount.Clan.Prefix)
-                                .SetClanName(gameAccount.Clan.Name);
+                            member.SetClanId(clan.GuildId.GuildId_).SetClanTag(clan.Prefix)
+                                .SetClanName(clan.Name);
                         }
 
                         result
                             .AddEntry(D3.Leaderboard.Slot.CreateBuilder()
                                 .SetGameAccountId(gameAccount.AccountId)
                                 .SetScore((ulong)hero.Level +
-                                          (ulong)gameAccount.DBGameAccount.ParagonLevel)
+                                          (ulong)row.ParagonLevel)
                                 .SetTimestamp(DateTime.UtcNow.ToUnixTime())
                                 .SetMetadata(D3.Leaderboard.Metadata.CreateBuilder()
                                     .SetAct1TimeMs(0)
@@ -1146,10 +1165,12 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                                             .SetId(unchecked((uint)gameAccount.BnetEntityId.Low)).SetProgram(17459)
                                             .SetRegion(1))
                                         .SetHeroSnapshot(D3.Hero.SavedDefinition.CreateBuilder().SetVersion(905)
-                                            .SetDigest(hero.Digest)
+                                            .SetDigest(digest)
                                             .SetSavedAttributes(D3.AttributeSerializer.SavedAttributes.CreateBuilder()))
                                         .SetAccountSnapshot(D3.Account.SavedDefinition.CreateBuilder().SetVersion(905)
-                                            .SetDigest(gameAccount.Digest)
+                                            .SetDigest(gameAccount.BuildDigest(row,
+                                                (gameAccount.CurrentToon ?? toonsOf[accountId][0]).D3EntityId,
+                                                soloRiftAccounts.Contains(accountId)))
                                         )
                                         .SetRiftSnapshot(D3.Leaderboard.RiftSnapshot.CreateBuilder()
                                             .SetRiftSeed(2342341)
@@ -1172,7 +1193,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                     }
             }
 
-            result.SetLimit(request.HasLimit ? request.Limit : 1004).SetTotalLeaderboardEntries((uint)result.EntryCount);
+            result.SetLimit(request.HasLimit ? request.Limit : 1004).SetTotalLeaderboardEntries((uint)total);
             return result.Build().ToByteString();
         }
 
@@ -1180,16 +1201,14 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 
         #region Character List Request
 
-        private ByteString OnHeroDigestListRequest(BattleClient client, ByteString data)
+        internal ByteString OnHeroDigestListRequest(BattleClient client, ByteString data)
         {
             HeroDigestListRequest request = HeroDigestListRequest.ParseFrom(data);
             HeroDigestListResponse.Builder builder = HeroDigestListResponse.CreateBuilder();
-            foreach (var toon in request.ToonIdList)
-            {
-                var found = ToonManager.GetToonByLowId(toon);
-                if (found != null)
-                    builder.AddDigestList(found.Digest);
-            }
+            var toons = request.ToonIdList.Select(id => ToonManager.GetToonByLowId(id)).Where(t => t != null).ToList();
+            var digestOf = Toon.LoadDigests(toons);
+            foreach (var toon in toons)
+                builder.AddDigestList(digestOf(toon));
 
             return builder.Build().ToByteString();
         }

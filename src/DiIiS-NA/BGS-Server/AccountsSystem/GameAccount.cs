@@ -993,15 +993,11 @@ public class GameAccount : PersistentRPCObject
         }
     }
 
-    private ClassInfo GetClassInfo(ToonClass className)
+    private static ClassInfo GetClassInfo(IEnumerable<DBToon> toons, ToonClass className)
     {
         uint playtime = 0;
         uint highestLevel = 0;
-        var _toons = DBSessions.SessionQueryWhere<DBToon>(
-            dbi =>
-                dbi.DBGameAccount.Id == PersistentID
-                && dbi.Class == className && !dbi.ChallengeHero).ToList();
-        foreach (var toon in _toons)
+        foreach (var toon in toons.Where(t => t.Class == className && !t.ChallengeHero))
         {
             playtime += (uint)toon.TimePlayed;
             if (highestLevel < toon.Level) highestLevel = toon.Level;
@@ -1011,19 +1007,6 @@ public class GameAccount : PersistentRPCObject
             .SetPlaytime(playtime)
             .SetHighestLevel(highestLevel)
             .Build();
-    }
-
-    private uint GetHighestHardcoreLevel()
-    {
-        uint highestLevel = 0;
-        var _toons = DBSessions.SessionQueryWhere<DBToon>(
-            dbi =>
-                dbi.DBGameAccount.Id == PersistentID
-                && dbi.isHardcore == true).ToList();
-        foreach (var toon in _toons)
-            if (highestLevel < toon.Level)
-                highestLevel = toon.Level;
-        return highestLevel;
     }
 
     public bool InviteToGuild(Guild guild, GameAccount inviter)
@@ -1071,7 +1054,11 @@ public class GameAccount : PersistentRPCObject
         get
         {
             var dbGAcc = DBGameAccount;
-            var fallenCount = (uint)ToonManager.GetFallenToonsForGameAccount(this).Count;
+            var toons = DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == PersistentID);
+            var hardcoreLevels = toons.Where(t => t.isHardcore).Select(t => (uint)t.Level);
+            var fallenCount = (uint)toons.Count(t => t.isHardcore && t.Dead && t.Archieved && !t.Deleted);
+            var heroes = toons.Where(t => !t.Deleted && !t.Archieved).Select(t => ToonManager.GetToonByLowId(t.Id)).ToList();
+            Toon.LoadVisualEquipment(heroes);
             var profile = AccountProfile.CreateBuilder()
                 .SetParagonLevel((uint)dbGAcc.ParagonLevel)
                 .SetDeprecatedBestLadderParagonLevel((uint)dbGAcc.ParagonLevel)
@@ -1089,14 +1076,14 @@ public class GameAccount : PersistentRPCObject
                 .SetElitesKilled(dbGAcc.ElitesKilled)
                 .SetGoldCollected(dbGAcc.TotalGold)
                 .SetHardcoreMonstersKilled(dbGAcc.HardTotalKilled)
-                .SetHighestHardcoreLevel(GetHighestHardcoreLevel())
-                .SetClassBarbarian(GetClassInfo(ToonClass.Barbarian))
-                .SetClassCrusader(GetClassInfo(ToonClass.Crusader))
-                .SetClassDemonhunter(GetClassInfo(ToonClass.DemonHunter))
-                .SetClassMonk(GetClassInfo(ToonClass.Monk))
-                .SetClassWitchdoctor(GetClassInfo(ToonClass.WitchDoctor))
-                .SetClassWizard(GetClassInfo(ToonClass.Wizard))
-                .SetClassNecromancer(GetClassInfo(ToonClass.Necromancer));
+                .SetHighestHardcoreLevel(hardcoreLevels.DefaultIfEmpty().Max())
+                .SetClassBarbarian(GetClassInfo(toons, ToonClass.Barbarian))
+                .SetClassCrusader(GetClassInfo(toons, ToonClass.Crusader))
+                .SetClassDemonhunter(GetClassInfo(toons, ToonClass.DemonHunter))
+                .SetClassMonk(GetClassInfo(toons, ToonClass.Monk))
+                .SetClassWitchdoctor(GetClassInfo(toons, ToonClass.WitchDoctor))
+                .SetClassWizard(GetClassInfo(toons, ToonClass.Wizard))
+                .SetClassNecromancer(GetClassInfo(toons, ToonClass.Necromancer));
 
             if (dbGAcc.BossProgress is { Length: >= 5 })
             {
@@ -1106,7 +1093,7 @@ public class GameAccount : PersistentRPCObject
                 if (dbGAcc.BossProgress[3] != 0xff) profile.SetHighestBossDifficulty4(dbGAcc.BossProgress[3]);
                 if (dbGAcc.BossProgress[4] != 0xff) profile.SetHighestBossDifficulty5(dbGAcc.BossProgress[4]);
             }
-            foreach (var hero in Toons)
+            foreach (var hero in heroes)
                 profile.AddHeroes(HeroMiniProfile.CreateBuilder()
                     .SetHeroName(hero.Name)
                     .SetHeroGbidClass((int)hero.ClassId)
@@ -1274,29 +1261,29 @@ public class GameAccount : PersistentRPCObject
     public bool HasCompletedSoloRift =>
         DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == PersistentID && t.HighestSoloRift > 0).Any();
 
-    public Digest Digest
-    {
-        get
-        {
-            var builder = Digest.CreateBuilder().SetVersion(116)
-                    .SetBannerConfiguration(BannerConfiguration)
-                    .SetFlags((uint)114)
-                    .SetLastPlayedHeroId(LastPlayedHeroId)
-                    .SetRebirthsUsed(0)
-                    .SetStashTabsRewardedFromSeasons(1)
-                    .SetSeasonId(1)
-                    .SetCompletedSoloRift(HasCompletedSoloRift)
-                    .SetChallengeRiftAccountData(D3.ChallengeRifts.AccountData.CreateBuilder()
-                        .SetLastChallengeRewardEarned((uint)DBGameAccount.ChallengeRewardEarned)
-                        .SetLastChallengeTried((uint)DBGameAccount.ChallengeTried)
-                    )
-                    .AddAltLevels((uint)DBGameAccount.ParagonLevel)
-                ;
-            if (Clan != null)
-                builder.SetGuildId(Clan.PersistentId);
+    public Digest Digest => BuildDigest(DBGameAccount, LastPlayedHeroId, HasCompletedSoloRift);
 
-            return builder.Build();
-        }
+    internal Digest BuildDigest(DBGameAccount row, EntityId lastPlayedHero, bool completedSoloRift)
+    {
+        var builder = Digest.CreateBuilder().SetVersion(116)
+                .SetBannerConfiguration(BannerConfiguration)
+                .SetFlags((uint)114)
+                .SetLastPlayedHeroId(lastPlayedHero)
+                .SetRebirthsUsed(0)
+                .SetStashTabsRewardedFromSeasons(1)
+                .SetSeasonId(1)
+                .SetCompletedSoloRift(completedSoloRift)
+                .SetChallengeRiftAccountData(D3.ChallengeRifts.AccountData.CreateBuilder()
+                    .SetLastChallengeRewardEarned((uint)row.ChallengeRewardEarned)
+                    .SetLastChallengeTried((uint)row.ChallengeTried)
+                )
+                .AddAltLevels((uint)row.ParagonLevel)
+            ;
+        var clan = Clan;
+        if (clan != null)
+            builder.SetGuildId(clan.PersistentId);
+
+        return builder.Build();
     }
 
     public uint AchievementPoints
