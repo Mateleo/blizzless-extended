@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.5.1](#patch-251)**: Act I fixes that reach every act: fewer monsters where areas were overrun, one voice at a time, torn zombies, burning arrows, gold dots on the minimap, checkpoints that count for everyone, and story scenes with Leah and Deckard Cain that move like the live game.
+- **[Patch 2.6.0](#patch-260)**: monsters, elites, followers and pets fight with the game data's damage and health, the Necromancer's skills do what they say, Primal Ancient items drop, Act I plays closer to the live game, and a faster server: saves and bad connections no longer freeze the game, and it starts quicker on about half the memory.
 - **[Patch 2.5.0](#patch-250)**: full-campaign retail parity across Acts I–V: six more bosses fight with their own powers and data health, Diablo's Shadow Clones and Bone Prisons work, Caldeum's evacuation, Kulle's ghost, Stonefort catapults, Azmodan's visions, the Paths of the Drowned puzzle, guarded siege runes, Act V's closing cinematic and credits, 23 side events, hired follower lines, town NPC conversation lists, companion catch-up, Evasive Fire attack-speed pacing, and the area-change inventory crash fix.
 - **[Patch 2.4.0](#patch-240)**: Act I fixes from playtests that reach every act: story characters gesture, pose and fade out as on live, Deckard Cain's rescue plays like the live game, waypoints open on the live game's schedule, traps hurt, campfire banter plays, quest, event, bounty and rift rewards follow the live game, and endgame and event objects stay out of the campaign.
 - **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
@@ -34,11 +34,33 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 ---
 
-# Patch 2.5.1
+# Patch 2.6.0
 
-### Act V
+*December 31, 2026*
 
-- Imperius stays beside the first siege rune while he speaks, even when enemies are nearby.
+Monsters, followers and pets now fight with the numbers of the game's data, Act I plays much closer to the live game after a full comparison with retail footage, and the server is faster: saving no longer pauses the game, one player's bad connection no longer freezes the others, and it starts quicker on about half the memory.
+
+### Speed
+
+- **The game no longer waits for the database.** Gold, blood shards, items, levels and rift rewards are saved in the background, in order, and saved again if the connection drops. A slow or remote database used to freeze everyone in the game at each save, and a dropped connection or a quick exit could lose what you had just picked up.
+- **One player's hung game or lost connection no longer freezes the game for everyone in it.** The others play on. If that client takes in nothing for 30 seconds while a backlog waits, or falls 8 MB behind, it is disconnected and its hero can join again.
+- **A server that stands still for a moment no longer uses up your time.** After a long pause, cooldowns, buffs and the Greater Rift clock had run on by all of it. Now the game loses two seconds at most.
+- **The leaderboard, hero list and player profiles open quickly on busy servers and with a remote database.** Opening the leaderboard used to read every account one by one, and everyone else waited for it.
+- **The server starts about a third faster on a normal PC.** It loads the Diablo III data while it prepares the database, not after.
+- **The server needs about 280 MB less memory, and starts faster from its second start on.** It remembers where the Diablo III files lie (3 MB, kept beside its certificate) instead of loading the names of the whole game each time. A patched or repaired game is noticed.
+- **Servers with many accounts or a remote database start much faster.** Accounts, friends, clans and the check of the database are read in a few queries instead of thousands: a test server with 1,000 accounts and a slow link went from 61 to 8.5 seconds.
+- **Large account databases stay fast** on login, hero lists, joining a game and saving. The server adds the missing indexes by itself when it starts.
+- **Redirected server logs use less idle CPU when `TERM=dumb` or `TERM=linux` reports an invalid screen size.** Interactive consoles keep showing new messages after the first 100 rows.
+
+### Connections, pauses and errors
+
+- **Coming back after a lost connection keeps your experience.** The hero you left behind could stay in its game for minutes: what it had earned was missing when you returned, and could be lost for good. It now leaves and is saved before you join.
+- **A player who loses the connection while joining no longer stays in the game as a ghost.** The hero kept its place, made monsters stronger and could stop you from joining again.
+- **A request the server fails to handle now shows an error in the game**, instead of a window that keeps loading.
+- **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
+- **A server that has heroes but cannot find the Diablo III data says so** when it stops, instead of ending in a null reference error.
+- **A pause no longer uses up time.** While you pause a solo game or have a menu open, cooldowns, buffs, conversations and the Greater Rift clock stand still, as they do on your screen.
+- **Joining a paused game no longer freezes it.** The game goes on for both heroes, also when you lose the connection and join your own paused game again.
 
 ### Altar of Rites
 
@@ -85,6 +107,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **A Stranger in Need (`Halls of Agony Level 2`)**: Merhan now calls for help from the closed iron maiden instead of spawning a floating copy overhead, the Tormented Behemoth rises in place of its spawner marker, and leaving mid-event cleanly closes the iron maiden and hides Merhan again.
 - **Companions and town NPCs walk cleanly and stay beside you.** Story escorts and hired followers start beside you instead of standing inside your hero (including after waypoints, portals and resuming quests), hired followers pathfind on walkable ground and catch up cleanly around corners, NPCs returning to their posts (such as Captain Rumford at the New Tristram gate) walk at true speed without overshooting, and proximity quest conversations with a quest icon (such as finding the Scoundrel at the Old Mill) show on the minimap.
 - **Monsters no longer freeze in place when a hero is more than 30 units away.** Non-boss monsters, champions, rares and uniques now finish an attack action when their target is out of reach, ranged monsters fire up to their power's range instead of dropping targets past 30 units, walks that end out of range no longer launch an attack, and stationary monsters wait without burning cooldowns — so encounters like Nigel Cutthroat's wave at the Old Mill charge straight into the fight. Ordinary packs still notice you from no farther than before.
+- Imperius stays beside the first siege rune while he speaks, even when enemies are nearby.
 
 ### Combat
 
@@ -124,40 +147,20 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 
 - **Hardcore heroes have their own gold and stash size again.** They saw the gold of the account's normal heroes and could not pay with it, and stash space they bought went to the normal heroes.
 - **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
-- **The leaderboard, hero list and player profiles open quickly on busy servers and with a remote database.** Opening the leaderboard used to read every account one by one, and everyone else waited for it.
 - **The solo Greater Rift leaderboards rank by tier, then by the fastest clear**, and show both. They used to list everyone with tier 0. Clears from before this update count with the full 15 minutes until you beat them. Leaderboards the server has no results for, such as groups and conquests, are empty.
 - **Hatred, Discipline and the other resources keep their value when you change area.**
-- **A request the server fails to handle now shows an error in the game**, instead of a window that keeps loading.
 - **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
-- **Coming back after a lost connection keeps your experience.** The hero you left behind could stay in its game for minutes: what it had earned was missing when you returned, and could be lost for good. It now leaves and is saved before you join.
 
 ### Rifts and Treasure Goblins
 
-- **A server that stands still for a moment no longer uses up your time.** After a long pause, cooldowns, buffs and the Greater Rift clock had run on by all of it. Now the game loses two seconds at most.
 - **Treasure Goblins run.** They no longer stand still, have the health the game gives them, and no longer show a boss health bar.
-- **Joining a paused game no longer freezes it.** The game goes on for both heroes, also when you lose the connection and join your own paused game again.
 - **Townsfolk no longer turn up inside rifts.** Urshi and your follower stay.
-- **A pause no longer uses up time.** While you pause a solo game or have a menu open, cooldowns, buffs, conversations and the Greater Rift clock stand still, as they do on your screen.
 - **Monsters forget heroes who died, left or are out of reach.**
 - **Very high experience bonuses no longer overflow**, and ordinary gems drop at their intended rate ([#230](https://github.com/Mateleo/blizzless-extended/pull/230)).
 
-### Server startup
-
-- **Large or remote account databases start in a few queries instead of thousands.** Startup now loads accounts, friend/ignore lists, game accounts, and guilds in bulk rather than querying row by row, and skips preloading unused achievements.
-
 ### Server settings
 
-- **Redirected server logs use less idle CPU when `TERM=dumb` or `TERM=linux` reports an invalid screen size.** Interactive consoles keep showing new messages after the first 100 rows.
-- **The server starts about a third faster on a normal PC.** It loads the Diablo III data while it prepares the database, not after.
 - **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
-- **The game no longer waits for the database.** Gold, blood shards, items, levels and rift rewards are saved in the background, in order, and saved again if the connection drops. A slow or remote database used to freeze everyone in the game at each save, and a dropped connection or a quick exit could lose what you had just picked up.
-- **One player's hung game or lost connection no longer freezes the game for everyone in it.** The others play on. If that client takes in nothing for 30 seconds while a backlog waits, or falls 8 MB behind, it is disconnected and its hero can join again.
-- **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
-- **Large account databases stay fast on login, hero lists, game joins, and saves.** The server now adds missing secondary indexes to the account database automatically on startup, without requiring manual SQL.
-- **A player who loses the connection while joining no longer stays in the game as a ghost.** The hero kept its place, made monsters stronger and could stop you from joining again.
-- **The server needs about 280 MB less memory, and starts faster from its second start on.** It remembers where the Diablo III files lie (3 MB, kept beside its certificate) instead of loading the names of the whole game each time. A patched or repaired game is noticed.
-- **A server that has heroes but cannot find the Diablo III data says so** when it stops, instead of ending in a null reference error.
-- **Database schema checks at startup run in one catalog query instead of table by table.** The full NHibernate schema update still runs automatically whenever a table, column, key, index, or sequence is missing.
 
 ---
 
