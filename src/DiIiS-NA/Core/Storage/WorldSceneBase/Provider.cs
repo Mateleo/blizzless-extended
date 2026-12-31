@@ -6,7 +6,6 @@ using FluentNHibernate;
 using FluentNHibernate.Cfg;
 using NHibernate;
 using NHibernate.Cfg;
-using NHibernate.Tool.hbm2ddl;
 
 namespace DiIiS_NA.Core.Storage.WorldSceneBase
 {
@@ -54,9 +53,9 @@ namespace DiIiS_NA.Core.Storage.WorldSceneBase
 
 		private static ISessionFactory CreateSessionFactory() =>
 			Fluently.Configure(Config)
-				.ExposeConfiguration(cfg => new SchemaUpdate(cfg).Execute(true, true))
+				.ExposeConfiguration(cfg => SchemaProbe.Update(cfg))
 				.BuildSessionFactory();
 
-		public static void RebuildSchema() => new SchemaUpdate(Config).Execute(true, true);
+		public static void RebuildSchema() => SchemaProbe.Update(Config);
 	}
 }
