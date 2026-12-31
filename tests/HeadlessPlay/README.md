@@ -82,6 +82,7 @@ recordings.
 | `density` | 1 | Elite packs per level area of the campaign |
 | `reveal` | 1 | An actor missing from the revealed objects is logged instead of throwing |
 | `revealstress` | 4 | Concurrent teleports, moves and broadcasts lose no reveal |
+| `longpause` | 0 | A server that stands still for 5 seconds takes 2 off cooldowns and the rift clock |
 | `movestress` | 0 | Four threads on the world's position index lose no object |
 | `minimap` | 1 | Act IV's vendor scenes show on the minimap |
 | `scenelight` | 1 | No second copy of client scenery; each scene has its own weather, music and sound |
