@@ -50,6 +50,7 @@ public static class Scenarios
         ["herotwice"] = HeroJoinsTwiceChecks.Run,
         ["stalledreader"] = StalledReaderChecks.Run,
         ["logout"] = Logout,
+        ["joinpause"] = JoinEndsPauseChecks.Run,
         ["combat"] = Combat,
         ["probe"] = Probe,
         ["assets"] = DataDump.Run,

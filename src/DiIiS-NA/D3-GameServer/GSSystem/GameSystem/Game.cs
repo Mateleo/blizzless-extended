@@ -164,7 +164,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public bool Empty { get; private set; }
 
-		public bool Paused { get; private set; }
+		// Like SoftPaused: it only holds while one hero is alone in the game.
+		public bool Paused { get => _paused && Players.Count == 1; private set => _paused = value; }
+		private bool _paused;
 
 		public World StartingWorld => GetWorld(StartingWorldSno);
 
@@ -841,6 +843,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				if (!PvP && CurrentAct >= 0 && joinedToon.SetLastPlayedMode(CurrentAct == 3000 ? 1u : 0u))
 					GameDbSession.SessionUpdate(joinedToon.DbToon);
 
+				var joinsOthers = !Players.IsEmpty;
 				lock (Players)
 				{
 					// The connection was lost before there was a player to remove. Nobody would remove this one later.
@@ -1004,6 +1007,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						ShowOpenWorldHud(joinedPlayer);
 					}
 				}
+
+				if (joinsOthers) EndPauses(joinedPlayer);
 
 				// The adventure client sets its rich presence from this trickle, after it knows the mode. Movement sends
 				// it too, but a player who joins and stands still would stay "In Menus" for their friends (#169).
@@ -1531,14 +1536,33 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (Players.Count == 1)
 			{
 				Logger.Trace("Game state is paused: {0}", message.Field0);
-				Players.First().Value.Attributes[GameAttributes.Disabled] = message.Field0;
-				Players.First().Value.Attributes[GameAttributes.Immobolize] = message.Field0;
-				Players.First().Value.Attributes.BroadcastChangedIfRevealed();
 				Paused = message.Field0;
-				Players.First().Key.SendMessage(new FreezeGameMessage
+				Freeze(Players.First().Value, message.Field0);
+			}
+			else if (!message.Field0)
+				client.SendMessage(new FreezeGameMessage { Field0 = false });
+		}
+
+		private static void Freeze(Player player, bool frozen)
+		{
+			player.Attributes[GameAttributes.Disabled] = frozen;
+			player.Attributes[GameAttributes.Immobolize] = frozen;
+			player.Attributes.BroadcastChangedIfRevealed();
+			player.InGameClient.SendMessage(new FreezeGameMessage { Field0 = frozen });
+		}
+
+		// The client's clock only starts again on the server's word, and it asks for nothing while somebody is loading.
+		private void EndPauses(Player joined)
+		{
+			lock (_updateLock)
+			{
+				var (paused, softPaused) = (_paused, _softPaused);
+				Paused = _softPaused = false;
+				foreach (var player in Players.Values.Where(p => p != joined))
 				{
-					Field0 = message.Field0
-				});
+					if (paused) Freeze(player, false);
+					if (softPaused) SoftPause(player, false);
+				}
 			}
 		}
 

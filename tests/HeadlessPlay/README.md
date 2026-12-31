@@ -52,6 +52,7 @@ recordings.
 | `depot` | 0 | Every content handle leads to a file on the REST listener whose sha256 matches |
 | `archiveindex` | 0 | Every installed file read through the archive index is what CascLib reads; a damaged, wrong or unwritable index falls back |
 | `logout` | 1 | Leave Game twice on one connection, and a retry after the session is gone |
+| `joinpause` | 2 | A second hero, or the same one over a new connection, ends a pause or an open menu's standstill for good |
 | `full` | 5 | A fifth player is refused with result 31003 until a slot frees up; runs `monsterz` |
 | `rejoin` | 2 | Leave and rejoin eight times; index stays 0-3, the host gets a fresh player message |
 | `herotwice` | 2 | A hero joins again while its first, dead connection is still open, in the same and in a new game: it plays once and keeps the experience of both connections |
