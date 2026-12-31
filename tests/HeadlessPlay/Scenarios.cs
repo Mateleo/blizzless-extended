@@ -64,6 +64,7 @@ public static class Scenarios
         ["campaignreset"] = CampaignResetChecks.Run,
         ["lastmode"] = LastPlayedModeChecks.Run,
         ["hardcore"] = HardcoreChecks.Run,
+        ["lostjoin"] = LostJoinChecks.Run,
         ["act1"] = ActOne.Run,
         ["act1cain"] = ActOneCainParty.Run,
         ["act1handoff"] = ActOneCainParty.Handoff,

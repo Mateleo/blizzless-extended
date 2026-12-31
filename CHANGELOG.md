@@ -144,6 +144,7 @@ A round of Act I fixes, each checked against footage of the live game, that reac
 - **One player's hung game or lost connection no longer freezes the game for everyone in it.** The others play on. If that client takes in nothing for 30 seconds while a backlog waits, or falls 8 MB behind, it is disconnected and its hero can join again.
 - **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
 - **Large account databases stay fast on login, hero lists, game joins, and saves.** The server now adds missing secondary indexes to the account database automatically on startup, without requiring manual SQL.
+- **A player who loses the connection while joining no longer stays in the game as a ghost.** The hero kept its place, made monsters stronger and could stop you from joining again.
 
 ---
 

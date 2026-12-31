@@ -841,6 +841,13 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 				lock (Players)
 				{
+					// The connection was lost before there was a player to remove. Nobody would remove this one later.
+					if (!joinedPlayer.InGameClient.Connection.IsOpen())
+					{
+						ReleaseJoiningPlayerIndex(joinedPlayer.PlayerIndex);
+						return;
+					}
+
 					Players.TryAdd(joinedPlayer.InGameClient, joinedPlayer);
 					Votes.PlayerJoined(joinedPlayer);
 					CompletePlayerJoin(joinedPlayer.PlayerIndex);
@@ -1580,11 +1587,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public void BroadcastMessage(string message)
 		{
-			lock (Players)
-			{
-				foreach (var plr in Players.Keys)
-					plr.SendMessage(new BroadcastTextMessage() { Field0 = message });
-			}
+			foreach (var plr in Players.Keys)
+				plr.SendMessage(new BroadcastTextMessage() { Field0 = message });
 		}
 
 		public void StartPvPRound()
