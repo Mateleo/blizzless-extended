@@ -53,7 +53,23 @@ internal static class Login
         ok &= Scenarios.Expect(LogsIn(port, email.ToLowerInvariant()), "the listener still accepts a valid login afterwards");
         ok &= LegacyAccounts(port, tag);
         ok &= RpcDispatch(created);
+        ok &= NoBootWithoutGameData();
         return ok;
+    }
+
+    // The game data loads beside the database: a healthy database must not carry the boot past missing game data.
+    static bool NoBootWithoutGameData()
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("dotnet", Path.Combine(AppContext.BaseDirectory, "Blizzless.dll")) { RedirectStandardInput = true, RedirectStandardOutput = true };
+        start.Environment["DIIIS_STORAGE_GAMEDATAPATH"] = "/no-game-here";
+        start.Environment["DIIIS_ANSILOG_ENABLED"] = "false";
+        start.Environment["DIIIS_CONSOLELOG_ENABLED"] = "true";
+        using var server = System.Diagnostics.Process.Start(start);
+        using var stuck = new Timer(_ => { try { server.Kill(); } catch (InvalidOperationException) { } }, null, TimeSpan.FromSeconds(60), Timeout.InfiniteTimeSpan);
+        var log = server.StandardOutput.ReadToEnd();
+        server.WaitForExit();
+        return Scenarios.Expect(server.ExitCode != 0 && log.Contains("/no-game-here") && !log.Contains("server started"),
+            $"a server without game data says so and stops before it listens (exit code {server.ExitCode})");
     }
 
     static bool LegacyAccounts(int port, string tag)
