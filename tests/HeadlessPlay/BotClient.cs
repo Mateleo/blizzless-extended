@@ -13,6 +13,8 @@ public sealed class BotClient : IDisposable
     readonly Thread _reader;
     readonly object _sendLock = new();
     volatile bool _closed;
+    // Reads nothing more, like a machine that is gone while its connection stays open.
+    public volatile bool Dead;
 
     public readonly ConcurrentDictionary<string, int> Received = new();
     public readonly ConcurrentQueue<GameMessage> Inbox = new();
@@ -83,6 +85,7 @@ public sealed class BotClient : IDisposable
         {
             while (true)
             {
+                while (Dead && _tcp.Connected) Thread.Sleep(20);
                 var n = _stream.Read(chunk, 0, chunk.Length);
                 if (n <= 0) { CloseReason = "server closed the connection"; break; }
                 BytesIn += n;

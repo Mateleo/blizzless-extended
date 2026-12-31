@@ -5,6 +5,7 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
+using DiIiS_NA.LoginServer.Toons;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -33,6 +34,24 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public static Game GetGameById(int gameId)
 		{
 			return !Games.TryGetValue(gameId, out var game) ? null : game;
+		}
+
+		// A lost connection can stay open for minutes. The hero leaves it before joining again, so
+		// what it earned there is saved first and nothing of it is written over the new game later.
+		// The socket goes first: a send to a dead link blocks for seconds.
+		public static void DropOtherConnections(Toon toon, GameClient joining)
+		{
+			foreach (var game in Games.Values)
+			foreach (var (client, player) in game.Players)
+			{
+				if (client == joining || (player.Toon.PersistentID != toon.PersistentID && player.ChallengeEnteredAs != toon.PersistentID)) continue;
+				Logger.Info("{0} joins again; closing the earlier connection to game {1}.", toon.Name, game.GameId);
+				client.Replaced = true;
+				if (client.Connection is ClientSystem.Base.Connection connection) connection.Abort();
+				else client.Connection.Disconnect();
+				RemovePlayerFromGame(client);
+				game.ResumeIfDeserted();
+			}
 		}
 
 		public static int GetIdByGame(Game game)
@@ -125,7 +144,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                         if (p != null)
                             game.ReleaseActivePlayerIndex(p.PlayerIndex);
 
-                        gameClient.BnetClient?.Account?.GameAccount?.LeaveGameSession((ulong)gameId);
+                        if (!gameClient.Replaced) gameClient.BnetClient?.Account?.GameAccount?.LeaveGameSession((ulong)gameId);
 
                         if (p != null)
                         {
@@ -145,7 +164,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
                                 p.World?.Leave(p);
                             }
 
-                            if (gameClient.BnetClient != null)
+                            if (gameClient.Replaced)
+                                Logger.Trace("{0} stays in a game for battle.net.", toon.Name);
+                            else if (gameClient.BnetClient != null)
                             {
                                 gameClient.BnetClient.Account.GameAccount.ScreenStatus = D3.PartyMessage.ScreenStatus
                                     .CreateBuilder().SetScreen(1).SetStatus(0).Build();

@@ -53,6 +53,7 @@ recordings.
 | `logout` | 1 | Leave Game twice on one connection, and a retry after the session is gone |
 | `full` | 5 | A fifth player is refused with result 31003 until a slot frees up; runs `monsterz` |
 | `rejoin` | 2 | Leave and rejoin eight times; index stays 0-3, the host gets a fresh player message |
+| `herotwice` | 2 | A hero joins again while its first, dead connection is still open, in the same and in a new game: it plays once and keeps the experience of both connections |
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster health scales with the party |
 | `afk` | 1-2 | The AFK kick: party, open rift, and turned off |
 | `lastmode` | 1 | The last played mode is saved; an Adventure game keeps the campaign quest |
