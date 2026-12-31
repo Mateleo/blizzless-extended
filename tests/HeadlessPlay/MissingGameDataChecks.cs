@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.LoginServer.AccountsSystem;
@@ -26,7 +27,8 @@ internal static class MissingGameDataChecks
             start.Environment["DIIIS_CONSOLELOG_ENABLED"] = "true";
             using var server = Process.Start(start);
             using var stuck = new Timer(_ => { try { server.Kill(); } catch (InvalidOperationException) { } }, null, TimeSpan.FromSeconds(60), Timeout.InfiniteTimeSpan);
-            var log = server.StandardOutput.ReadToEnd();
+            // On GitHub the console writes colors, also between the words of an exception.
+            var log = Regex.Replace(server.StandardOutput.ReadToEnd(), @"\x1B\[[0-9;]*m", "");
             server.WaitForExit();
             var error = log.Split('\n').FirstOrDefault(l => l.Contains("Exception:"))?.Trim() ?? "no exception";
             return Scenarios.Expect(server.ExitCode != 0 && error.Contains("MPQ archives not found") && !log.Contains("server started"),
