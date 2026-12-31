@@ -39,6 +39,7 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 				throw new ArgumentNullException("socket");
 
 			LastKeepAliveTick = DateTime.Now.ToUnixTime();
+			socket.SendBufferSize = SendBufferSize;
 			Socket = socket;
 		}
 
@@ -126,7 +127,10 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 		private const int ChunkSize = 64 * 1024;
 		// A client that reads too slowly may fall this far behind (1500 fighting monsters send about 109 KB/s) before it is dropped.
 		internal const int MaxQueuedBytes = 8 * 1024 * 1024;
-		// How long the socket may take no data at all while there is some to write.
+		// A full socket takes data again only when about a third of its buffer is free. Linux lets that buffer grow to
+		// 4 MB, which a 256 kbit/s client needs more than 40 s for: it would look like one that stopped reading.
+		private const int SendBufferSize = 512 * 1024;
+		// How long one write may wait for the socket. With the buffer above, a client that reads 8 KB/s stays below it.
 		internal static TimeSpan StallTimeout { get; set; } = TimeSpan.FromSeconds(30);
 		private static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(10);
 

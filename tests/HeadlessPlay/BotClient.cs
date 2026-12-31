@@ -22,6 +22,8 @@ public sealed class BotClient : IDisposable
     public bool Connected => !_closed;
     /// The client hangs: the connection stays, but nothing is read from it.
     public volatile bool Frozen;
+    /// Reads no faster than this; 0 is full speed.
+    public volatile int BytesPerSecond;
 
     public BotClient(int port, int receiveBuffer = 0)
     {
@@ -90,6 +92,7 @@ public sealed class BotClient : IDisposable
                 var n = _stream.Read(chunk, 0, chunk.Length);
                 if (n <= 0) { CloseReason = "server closed the connection"; break; }
                 BytesIn += n;
+                if (BytesPerSecond is > 0 and var rate) Thread.Sleep(n * 1000 / rate);
                 pending.AddRange(chunk.AsSpan(0, n).ToArray());
                 while (pending.Count >= 4)
                 {

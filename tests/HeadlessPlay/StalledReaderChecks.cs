@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using DiIiS_NA.GameServer.ClientSystem.Base;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
@@ -12,6 +13,8 @@ internal static class StalledReaderChecks
     const int BlobBytes = 1000;
     // Several times what the shrunken socket buffers hold.
     const int Blobs = 2000;
+    // More than Linux lets a send buffer grow to by itself, plus what the slow client reads meanwhile.
+    const int SlowBlobs = 7500;
 
     static bool Expect(bool cond, string what) => Scenarios.Expect(cond, what);
 
@@ -40,6 +43,16 @@ internal static class StalledReaderChecks
             ok &= Expect(s.WaitUntil(() => !bot.Client.Connected, Timeout), "then its connection closes");
 
             Connection.StallTimeout = TimeSpan.FromSeconds(2);
+            connection = FreezeAndSend(s, bot, SlowBlobs, shrink: false);
+            bot.Client.BytesPerSecond = 300_000;
+            bot.Client.Frozen = false;
+            var slow = Stopwatch.StartNew();
+            s.WaitUntil(() => !connection.IsOpen() || slow.Elapsed > 4 * Connection.StallTimeout, Timeout);
+            ok &= Expect(connection.IsOpen() && connection.QueuedBytes > 0, "a client that reads slowly but keeps reading is not dropped, though its socket stays full for longer than the stall timeout");
+            bot.Client.BytesPerSecond = 0;
+            ok &= Expect(ArrivedInOrder(s, bot, SlowBlobs), "and gets everything, in order");
+            Leave(s, bot);
+
             FreezeAndSend(s, bot, Blobs);
             ok &= Expect(Dropped(s, bot), "a client that reads nothing for the stall timeout is dropped");
             Connection.StallTimeout = stallTimeout;
@@ -54,16 +67,16 @@ internal static class StalledReaderChecks
         finally
         {
             Connection.StallTimeout = stallTimeout;
-            if (bot.Client != null) bot.Client.Frozen = false;
+            if (bot.Client != null) { bot.Client.Frozen = false; bot.Client.BytesPerSecond = 0; }
         }
     }
 
-    static Connection FreezeAndSend(Session s, Bot bot, int count, Action last = null)
+    static Connection FreezeAndSend(Session s, Bot bot, int count, Action last = null, bool shrink = true)
     {
         s.Join(bot, Timeout, receiveBuffer: 16 * 1024);
         var client = bot.Player.InGameClient;
         var connection = (Connection)client.Connection;
-        connection.Socket.SendBufferSize = 16 * 1024;
+        if (shrink) connection.Socket.SendBufferSize = 16 * 1024;
         bot.Client.Frozen = true;
         s.Game.EnqueueTickAction(() =>
         {
