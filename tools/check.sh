@@ -39,6 +39,12 @@ tmp=$(mktemp -d)
 containers_file="$tmp/containers.list"
 : > "$containers_file"
 cleanup() {
+  if [[ $mode == full ]]; then
+    # Stop active timeouts (which forward TERM to their process groups) and docker wait.
+    local pid
+    while read -r pid; do kill "$pid" 2>/dev/null || true; done < <(jobs -pr)
+    wait || true
+  fi
   if [[ -f "$containers_file" ]]; then
     while IFS= read -r cid; do
       if [[ -n "$cid" ]]; then docker rm -f "$cid" >/dev/null 2>&1 || true; fi
@@ -47,6 +53,7 @@ cleanup() {
   rm -rf "$tmp"
 }
 trap cleanup EXIT
+if [[ $mode == full ]]; then trap "exit 143" TERM HUP INT; fi
 
 build() { nice -n 10 dotnet build "$@" -c Release -warnaserror --nologo -v quiet -m:"${CHECK_BUILD_JOBS:-4}" --disable-build-servers; }
 build tests/Blizzless-Tests.sln
@@ -127,7 +134,7 @@ elif [[ "$mode" == full ]]; then
   jobs=${CHECK_JOBS:-}
   if [[ -z $jobs ]]; then
     jobs=$(nproc)
-    available=$(awk '/^MemAvailable:/ {print int($2 / 3145728)}' /proc/meminfo)
+    available=$(awk '/^MemAvailable:/ {print int($2 / 4194304)}' /proc/meminfo)
     if (( jobs > available )); then jobs=$available; fi
     if (( jobs < 1 )); then jobs=1; fi
     if (( jobs > 4 )); then jobs=4; fi
@@ -193,6 +200,7 @@ elif [[ "$mode" == full ]]; then
       log="$dir/$group.log"
       if (( status )); then
         failed=1
+        if (( status == 124 )); then echo "Worker $w reached the 40-minute limit" >&2; fi
         echo "=== Worker $w FAILED (exit $status) ===" >&2
         cat "$log" >&2
       else
