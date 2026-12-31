@@ -24,7 +24,6 @@ namespace DiIiS_NA.GameServer.ClientSystem.Base
 
                 _listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
                 _listener.Server.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.NoDelay, true);
-                _listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.SendTimeout, 10000);
                 _listener.Server.LingerState = new LingerOption(enable: false, seconds: 0);
                 _listener.Start();
             }

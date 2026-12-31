@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using DiIiS_NA.GameServer.ClientSystem.Base;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Game;
@@ -109,30 +110,25 @@ public static class HeroJoinsTwiceChecks
         }
     }
 
-    // Nothing reads on the other side any more, and a send of the server is already waiting for it.
+    // Nothing reads on the other side any more, and the server's sender is already waiting for it.
     static bool DeadLink(Options o)
     {
         using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"dead{Guid.NewGuid():N}"));
-        s.JoinAll(TimeSpan.FromSeconds(60));
+        s.Join(s.Bot0, TimeSpan.FromSeconds(60));
         var hero = s.Bots[1];
+        s.Join(hero, TimeSpan.FromSeconds(60), receiveBuffer: 16 * 1024);
         var before = hero.Player;
-        hero.Client.Dead = true;
-        long sending = 0;
-        var flood = Task.Run(() =>
-        {
-            var data = new byte[1 << 20];
-            while (before.InGameClient.Connection.IsOpen())
-            {
-                Volatile.Write(ref sending, Stopwatch.GetTimestamp());
-                before.InGameClient.SendBytes(data);
-            }
-        });
-        var ok = Scenarios.Expect(s.WaitUntil(() => Stopwatch.GetElapsedTime(Volatile.Read(ref sending)).TotalSeconds is > 1 and < 60, Patience), "dead link: a send is waiting for it");
+        var link = (Connection)before.InGameClient.Connection;
+        hero.Client.Frozen = true;
+        for (var i = 0; i < 4; i++) before.InGameClient.SendBytes(new byte[1 << 20]);
+        Thread.Sleep(1000);
+        var ok = Scenarios.Expect(link.IsOpen() && link.QueuedBytes > 1 << 20, $"dead link: the sender is waiting for it ({link.QueuedBytes} bytes queued)");
         var watch = Stopwatch.StartNew();
         hero.Join(o.Port);
         ok &= Scenarios.Expect(s.WaitUntil(() => hero.InWorld && hero.Player != before, TimeSpan.FromSeconds(60)) && watch.Elapsed.TotalSeconds < 5,
             $"dead link: the hero is back at once ({watch.Elapsed.TotalSeconds:0.0} s)");
-        return ok & Scenarios.Expect(flood.Wait(Patience), "dead link: the waiting send ended");
+        ok &= Scenarios.Expect(s.WaitUntil(() => link.QueuedBytes == 0 && link.Socket == null, Patience), $"dead link: its queue is given back and its socket closed ({link.QueuedBytes} bytes queued)");
+        return ok & Scenarios.Expect(s.Game.Players.Count == 2, $"dead link: the hero plays once ({s.Game.Players.Count} players)");
     }
 
     static bool Open(Session s) => s.Game.Working && GameManager.Games.ContainsKey(s.Game.GameId);

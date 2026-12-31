@@ -47,6 +47,7 @@ public static class Scenarios
         ["party"] = Party,
         ["rejoin"] = Rejoin,
         ["herotwice"] = HeroJoinsTwiceChecks.Run,
+        ["stalledreader"] = StalledReaderChecks.Run,
         ["logout"] = Logout,
         ["combat"] = Combat,
         ["probe"] = Probe,
