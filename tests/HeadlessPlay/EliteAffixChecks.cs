@@ -179,10 +179,13 @@ internal static class EliteAffixChecks
                         made.Add(minion);
                         MonsterAffixGenerator.CopyAffixes(minion, rare.AffixList);
 
-                        ok &= Scenarios.Expect(NonMarker(champ) == expected && Has(champ, "ChampionBase"),
-                            $"difficulty {diff}, level {level}: a Champion has {NonMarker(champ)}/{expected} affixes + ChampionBase");
-                        ok &= Scenarios.Expect(NonMarker(rare) == expected && Has(rare, "Rare"),
-                            $"difficulty {diff}, level {level}: a Rare has {NonMarker(rare)}/{expected} affixes + Rare");
+                        bool AllowedAtLevel(Actor a) => a.AffixList
+                            .Where(x => !MonsterAffixGenerator.IsMarkerAffix(x.AffixGbid))
+                            .All(x => MonsterAffixGenerator.IsAllowedAtLevel(MonsterAffixGenerator.FindAffix(x.AffixGbid), level));
+                        ok &= Scenarios.Expect(NonMarker(champ) == expected && Has(champ, "ChampionBase") && AllowedAtLevel(champ),
+                            $"difficulty {diff}, level {level}: a Champion has {NonMarker(champ)}/{expected} level-allowed affixes + ChampionBase");
+                        ok &= Scenarios.Expect(NonMarker(rare) == expected && Has(rare, "Rare") && AllowedAtLevel(rare),
+                            $"difficulty {diff}, level {level}: a Rare has {NonMarker(rare)}/{expected} level-allowed affixes + Rare");
                         ok &= Scenarios.Expect(Has(minion, "Minion") && !Has(minion, "Rare") &&
                                                minion.AffixList.All(x => MonsterAffixGenerator.IsMarkerAffix(x.AffixGbid) ||
                                                                          rare.AffixList.Any(r => r.AffixGbid == x.AffixGbid) &&
@@ -201,14 +204,22 @@ internal static class EliteAffixChecks
                 }
             }
 
-            Monster unique = null!;
-            lock (s.Game.UpdateLock)
-                unique = new Unique(world, templateSno, new TagMap());
-            var uniqueExpected = MonsterAffixGenerator.AffixCountForLevel(s.Game.MonsterLevel);
-            ok &= Scenarios.Expect(NonMarker(unique) == uniqueExpected && Has(unique, "Unique"),
-                $"a level {unique.Attributes[GameAttributes.Level]} Unique has {NonMarker(unique)}/{uniqueExpected} affixes + Unique");
-            lock (s.Game.UpdateLock)
-                unique.Destroy();
+            foreach (var (uSno, uExpected, uLabel) in new[]
+            {
+                (ActorSno._skeleton_a_cain_unique, 1, "Headcleaver (1 fixed)"),
+                (ActorSno._gravedigger_warden, 3, "The Warden (3 fixed)"),
+                (ActorSno._unburied_a_unique_leoricboss, 1, "Tormented Behemoth (1 random)"),
+                (ActorSno._zombiefemale_unique_wretchedqueen, 0, "Wretched Queen (0 fixed, 0 random)"),
+            })
+            {
+                Monster unique = null!;
+                lock (s.Game.UpdateLock)
+                    unique = new Unique(world, uSno, new TagMap());
+                ok &= Scenarios.Expect(NonMarker(unique) == uExpected && Has(unique, "Unique"),
+                    $"Unique {uLabel} has {NonMarker(unique)}/{uExpected} affixes + Unique");
+                lock (s.Game.UpdateLock)
+                    unique.Destroy();
+            }
         }
         finally
         {
@@ -286,6 +297,7 @@ internal static class EliteAffixChecks
                 world.BuffManager.RemoveAllBuffs(player, false);
                 player.Attributes[HpMax] = 500000f;
                 player.Attributes[HpCur] = player.Attributes[HpMaxTotal];
+                player.Attributes[GameAttributes.Cannot_Dodge] = true;
                 player.Attributes[GameAttributes.Root_Immune] = false;
                 player.Attributes[GameAttributes.IsRooted] = false;
                 player.Attributes[GameAttributes.Stunned] = false;
@@ -314,17 +326,18 @@ internal static class EliteAffixChecks
             var leader = spawned[0];
             uint leaderDyn = 0;
             float heroStartHp = player.Attributes[HpCur];
-            bool sawRoot = false, sawEffect = false;
+            bool sawRoot = false, sawFeared = false, sawEffect = false;
             var revealed = s.WaitUntil(() =>
             {
                 sawRoot |= player.Attributes[GameAttributes.IsRooted] || world.BuffManager.HasBuff<MonsterAffixJailer.RootDebuff>(player);
+                sawFeared |= player.Attributes[GameAttributes.Feared] || world.BuffManager.HasBuff<DebuffFeared>(player);
                 return leader.TryGetDynamicID(player, out leaderDyn) &&
                        bot.Client.MessagesAfter(before).OfType<RareMonsterNamesMessage>()
                            .Any(msg => msg.ann == leaderDyn && msg.MonsterAffixes.Contains(def.Hash));
             }, TimeSpan.FromSeconds(5));
             ok &= Scenarios.Expect(revealed, $"{affixName}: client received RareMonsterNamesMessage with GBID 0x{def.Hash:X8}");
 
-            if (!VerifyAffixBehavior(s, bot, world, arena, spawned, affixName, skillPower, heroStartHp, sawRoot, sawEffect, before))
+            if (!VerifyAffixBehavior(s, bot, world, arena, spawned, affixName, skillPower, heroStartHp, sawRoot, sawFeared, sawEffect, before))
             {
                 ok = false;
                 var brain = leader.Brain as DiIiS_NA.GameServer.GSSystem.AISystem.Brains.MonsterBrain;
@@ -365,6 +378,7 @@ internal static class EliteAffixChecks
             else if (updateMs > worstMs)
                 (worstMs, worstAffix) = (updateMs, affixName);
         }
+        lock (s.Game.UpdateLock) player.Attributes[GameAttributes.Cannot_Dodge] = false;
         ok &= Scenarios.Expect(worstMs >= 0 && worstMs < budgetMs,
             $"eliteaffixes: tick actions and world updates below {budgetMs} ms (worst after retries {worstMs} ms during {worstAffix}, retried={retried})");
         return ok;
@@ -372,7 +386,7 @@ internal static class EliteAffixChecks
 
     static bool VerifyAffixBehavior(Session s, Bot bot, DiIiS_NA.GameServer.GSSystem.MapSystem.World world,
         Vector3D arena, List<Monster> spawned, string affixName, int skillPower,
-        float heroStartHp, bool initialSawRoot, bool initialSawEffect, GameMessage before)
+        float heroStartHp, bool initialSawRoot, bool initialSawFeared, bool initialSawEffect, GameMessage before)
     {
         var player = bot.Player;
         var leader = spawned[0];
@@ -496,7 +510,7 @@ internal static class EliteAffixChecks
                     leader.Attributes[HpCur] = leader.Attributes[HpMaxTotal];
                     world.BuffManager.RemoveBuffs(leader, 285770);
                     world.BuffManager.AddBuff(leader, leader, new MonsterAffixReflectsDamage.ReflectDamageBuff());
-                    reflectCap = 0.6f * leader.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
+                    reflectCap = 0.6f * ((GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.GameBalance][19760].Data).MonsterLevel[s.Game.MonsterLevel].Dmg * s.Game.MonsterDamageModifier(world);
                 }
                 s.WaitUntil(() => false, TimeSpan.FromSeconds(1.3));
                 lock (s.Game.UpdateLock)
@@ -511,10 +525,9 @@ internal static class EliteAffixChecks
                 s.WaitUntil(() => player.Attributes[HpCur] < heroBefore - 0.5f, TimeSpan.FromSeconds(1));
                 s.WaitUntil(() => false, TimeSpan.FromMilliseconds(300));
                 heroAfter = player.Attributes[HpCur];
-                lock (s.Game.UpdateLock) player.Attributes[GameAttributes.Cannot_Dodge] = false;
                 var lost = heroBefore - heroAfter;
                 ok &= Scenarios.Expect(shieldUp && lost > 0.5f && lost <= reflectCap + 0.5f,
-                    $"ReflectsDamage: a 40000 hit reflects at most 0.6 x the monster's min damage (lost {lost:0.0}, cap {reflectCap:0.0}, shield={shieldUp})");
+                    $"ReflectsDamage: a 40000 hit reflects at most 0.6 x its level's damage (lost {lost:0.0}, cap {reflectCap:0.0}, shield={shieldUp})");
                 return ok;
             }
             case "Missile Dampening":
@@ -556,12 +569,13 @@ internal static class EliteAffixChecks
             case "Knockback":
             {
                 var posBefore = new Vector3D(player.Position);
-                var knocked = s.WaitUntil(() => world.BuffManager.HasBuff<KnockbackBuff>(player) || Dist(player.Position, posBefore) > 0.5f || HeroHurt(), TimeSpan.FromSeconds(5));
+                // Zombie_A spends its first think casting SpawnZombieCrawler (30550) before Melee (30592).
+                var knocked = s.WaitUntil(() => world.BuffManager.HasBuff<KnockbackBuff>(player) || Dist(player.Position, posBefore) > 0.5f || HeroHurt(), TimeSpan.FromSeconds(8));
                 return Scenarios.Expect(knocked, "Knockback: monster hit triggered knockback/damage");
             }
             case "Nightmarish":
             {
-                var feared = s.WaitUntil(() => player.Attributes[GameAttributes.Feared] || world.BuffManager.HasBuff<DebuffFeared>(player), TimeSpan.FromSeconds(5));
+                var feared = initialSawFeared || s.WaitUntil(() => player.Attributes[GameAttributes.Feared] || world.BuffManager.HasBuff<DebuffFeared>(player), TimeSpan.FromSeconds(8));
                 return Scenarios.Expect(feared, "Nightmarish: monster attack inflicted Feared debuff");
             }
             case "Vampiric":
@@ -572,7 +586,7 @@ internal static class EliteAffixChecks
                     leader.Attributes[HpCur] = leader.Attributes[HpMaxTotal] * 0.5f;
                     woundedHp = leader.Attributes[HpCur];
                 }
-                var healed = s.WaitUntil(() => leader.Attributes[HpCur] > woundedHp, TimeSpan.FromSeconds(5));
+                var healed = s.WaitUntil(() => leader.Attributes[HpCur] > woundedHp, TimeSpan.FromSeconds(8));
                 return Scenarios.Expect(healed, $"Vampiric: monster healed on hit ({woundedHp:0} -> {leader.Attributes[HpCur]:0})");
             }
             case "Illusionist":

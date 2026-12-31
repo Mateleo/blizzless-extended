@@ -20,10 +20,15 @@ public sealed class BotClient : IDisposable
     public int Packets, UndecodedPackets, BytesIn, DroppedMessages;
     public string CloseReason;
     public bool Connected => !_closed;
+    /// The client hangs: the connection stays, but nothing is read from it.
+    public volatile bool Frozen;
+    /// Reads no faster than this; 0 is full speed.
+    public volatile int BytesPerSecond;
 
-    public BotClient(int port)
+    public BotClient(int port, int receiveBuffer = 0)
     {
         _tcp = new TcpClient { NoDelay = true };
+        if (receiveBuffer > 0) _tcp.ReceiveBufferSize = receiveBuffer;
         _tcp.Connect("127.0.0.1", port);
         _stream = _tcp.GetStream();
         _reader = new Thread(ReadLoop) { IsBackground = true, Name = "bot-reader" };
@@ -83,9 +88,11 @@ public sealed class BotClient : IDisposable
         {
             while (true)
             {
+                while (Frozen && _tcp.Connected) Thread.Sleep(20);
                 var n = _stream.Read(chunk, 0, chunk.Length);
                 if (n <= 0) { CloseReason = "server closed the connection"; break; }
                 BytesIn += n;
+                if (BytesPerSecond is > 0 and var rate) Thread.Sleep(n * 1000 / rate);
                 pending.AddRange(chunk.AsSpan(0, n).ToArray());
                 while (pending.Count >= 4)
                 {

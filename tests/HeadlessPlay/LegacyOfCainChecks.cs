@@ -7,8 +7,11 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Effect;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Player;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Waypoint;
@@ -33,7 +36,7 @@ internal static class LegacyOfCainChecks
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"cain{Guid.NewGuid():N}"), act: 0, quest: Quest, step: step, level: 7);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        lock (s.Game.UpdateLock) s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+        s.Bot0.Protect();
         return s;
     }
 
@@ -52,6 +55,8 @@ internal static class LegacyOfCainChecks
         ok &= WaypointAndGate(o);
         ok &= CathedralEntrance(o);
         ok &= HutObjectives(o);
+        ok &= HutCheckpoint(o);
+        ok &= LeahAtTheHole(o);
         ok &= HutWall(o);
         ok &= Cellar(o);
         return ok;
@@ -192,6 +197,81 @@ internal static class LegacyOfCainChecks
             "and Leah calls out the hidden cellar at once");
     }
 
+    // #440: the checkpoint's own circle (25 units) reaches as far as the objective's, and every hero gets it.
+    static bool HutCheckpoint(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"hut{Guid.NewGuid():N}"), act: 0, quest: Quest, step: 49, level: 7);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var hole = town.GetActorsBySNO(ActorSno._g_portal_square_blue_cellar).First();
+        ClearMonsters(s, hole);
+        var checkpoint = town.Actors.Values.OfType<Checkpoint>().OrderBy(c => MovementHelpers.GetDistance(c.Position, hole.Position)).First();
+        var ok = true;
+        foreach (var bot in s.Bots)
+        {
+            bot.Protect();
+            var mark = bot.Client.MarkInbox();
+            bool Told() => bot.Client.MessagesAfter(mark).OfType<PlayEffectMessage>().Any(m => m.Effect == Effect.Checkpoint);
+            void Stand(float away)
+            {
+                lock (s.Game.UpdateLock) bot.Player.ArriveAt(town, new Vector3D(checkpoint.Position.X, checkpoint.Position.Y + away, checkpoint.Position.Z));
+                Thread.Sleep(500);
+                bot.MoveTo(bot.Player.Position);
+            }
+            Stand(32f);
+            s.WaitUntil(Told, TimeSpan.FromSeconds(3));
+            ok &= Scenarios.Expect(!Told(), $"{bot.Name} is not at the checkpoint from 32 units away");
+            Stand(20f);
+            ok &= Scenarios.Expect(s.WaitUntil(Told, TimeSpan.FromSeconds(3)), $"{bot.Name} reaches it from 20 units away");
+        }
+        ok &= Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 39, TimeSpan.FromSeconds(2)), $"as \"Find Adria's Hut\" is done (step {s.Game.CurrentStep})");
+
+        // A savepoint is each hero's own too.
+        var save = town.Actors.Values.OfType<Savepoint>().First();
+        foreach (var bot in s.Bots)
+        {
+            var mark = bot.Client.MarkInbox();
+            lock (s.Game.UpdateLock) bot.Player.ArriveAt(town, new Vector3D(save.Position));
+            Thread.Sleep(500);
+            bot.MoveTo(bot.Player.Position);
+            ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<SavePointInfoMessage>().Any(), TimeSpan.FromSeconds(3)),
+                $"{bot.Name} reaches the savepoint at {save.Position}");
+        }
+        return ok;
+    }
+
+    // #442: she says it standing, runs to the hole, stops there and only then fades.
+    static bool LeahAtTheHole(Options o)
+    {
+        using var s = Load(o, 49);
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var hole = town.GetActorsBySNO(ActorSno._g_portal_square_blue_cellar).First();
+        ClearMonsters(s, hole);
+        // Where retail's hero comes in, with Leah behind them.
+        lock (s.Game.UpdateLock) s.Bot0.Player.ArriveAt(town, new Vector3D(hole.Position.X + 21f, hole.Position.Y + 24f, hole.Position.Z));
+        s.WaitUntil(() => s.Game.CurrentStep == 39, TimeSpan.FromSeconds(8));
+        Thread.Sleep(2000);
+        var since = BotClient.Now;
+        lock (s.Game.UpdateLock) s.Bot0.Player.Teleport(new Vector3D(hole.Position.X - 9f, hole.Position.Y + 4f, hole.Position.Z));
+        TimeSpan? When(Func<GameMessage, bool> what) => s.Bot0.Client.Since(since).Where(e => what(e.Message)).Select(e => (TimeSpan?)e.At).FirstOrDefault();
+        uint id = 0;
+        TimeSpan? Speaks() => When(m => m is PlayConvLineMessage line && line.PlayLineParams.SNOConversation == 167051 && (id = line.ActorID) != 0);
+        // The hero's teleport brings her along, which makes the client create her again.
+        TimeSpan? Gone() => s.Bot0.Client.Since(since).Where(e => e.At > Speaks() && e.Message is ACDDestroyActorMessage left && left.ActorId == id).Select(e => (TimeSpan?)e.At).FirstOrDefault();
+        s.WaitUntil(() => Speaks() != null && Gone() != null, TimeSpan.FromSeconds(25));
+        var (speaks, gone) = (Speaks(), Gone());
+        if (!Scenarios.Expect(speaks != null && gone != null, "she calls out and goes down")) return false;
+        var walks = s.Bot0.Client.Since(since).Where(e => e.At > speaks && e.Message is ACDTranslateNormalMessage m && m.ActorId == id && m.Position != null)
+            .Select(e => (e.At, Move: (ACDTranslateNormalMessage)e.Message)).ToList();
+        if (!Scenarios.Expect(walks.Count > 0, "she runs to the hole")) return false;
+        var ok = Scenarios.Expect((walks[0].At - speaks.Value).TotalSeconds > 1.5, $"she says it before she runs ({(walks[0].At - speaks.Value).TotalSeconds:0.0} s)");
+        var last = walks[^1];
+        var from = walks.Count > 1 ? walks[^2].Move.Position : null;
+        var arrives = last.At + TimeSpan.FromSeconds(walks.Count > 1 ? MovementHelpers.GetDistance(from, last.Move.Position) / last.Move.MovementSpeed.Value / 60f : 0);
+        ok &= Scenarios.Expect(MovementHelpers.GetDistance(last.Move.Position, hole.Position) < 6f, $"right up to it ({MovementHelpers.GetDistance(last.Move.Position, hole.Position):0.0} units)");
+        return ok & Scenarios.Expect(gone > arrives + TimeSpan.FromSeconds(0.1), $"and stops there before she is gone ({(gone.Value - arrives).TotalSeconds:0.00} s)");
+    }
+
     static void ClearMonsters(Session s, Actor around)
     {
         lock (s.Game.UpdateLock)
@@ -241,7 +321,7 @@ internal static class LegacyOfCainChecks
         using var s = Load(o, 51);
         var cellar = s.Game.GetWorld(WorldSno.trout_adriascellar);
         var player = s.Bot0.Player;
-        var ladder = new Vector3D(159.3f, 45f, 0f);
+        var ladder = new Vector3D(158.2f, 44.6f, 0f);
         lock (s.Game.UpdateLock) player.ArriveAt(cellar, new Vector3D(160.77f, 50f, 0f));
         s.Bot0.MoveTo(new Vector3D(160.7f, 50f, 0f));
         Actor Leah() => cellar.GetActorsBySNO(ActorSno._leah_adriacellar).FirstOrDefault(a => a.Visible && !a.Hidden);

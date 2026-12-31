@@ -56,6 +56,34 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		public static Vector3D OnGround(MapSystem.World world, Vector3D position) =>
 			new(position.X, position.Y, world.GetZForLocation(position, position.Z));
 
+		// Walkable ground beside center (for companions joining, arriving by portal/waypoint, or catching up)
+		// so they never spawn or stop inside the hero at d = 0.
+		public static Vector3D Beside(MapSystem.World world, Vector3D center, Vector3D from = null, float angleOffset = 0f)
+		{
+			if (world == null || center == null) return center;
+			var baseAngle = (from != null && PowerMath.Distance2D(center, from) > 0.1f
+				? GetFacingAngle(center, from) : 0f) + angleOffset;
+			float[] turns = { 0f, 0.25f, -0.25f, 0.5f, -0.5f, 0.75f, -0.75f, 1f };
+
+			foreach (var radius in new[] { 5f, 3.5f })
+				foreach (var turn in turns)
+				{
+					var angle = baseAngle + turn * MathF.PI;
+					var spot = new Vector3D(center.X + MathF.Cos(angle) * radius, center.Y + MathF.Sin(angle) * radius, center.Z);
+					if (IsWalkableLine(world, center, spot)) return OnGround(world, spot);
+				}
+
+			foreach (var radius in new[] { 3.5f, 5f, 7.5f })
+				foreach (var turn in turns)
+				{
+					var angle = baseAngle + turn * MathF.PI;
+					var spot = new Vector3D(center.X + MathF.Cos(angle) * radius, center.Y + MathF.Sin(angle) * radius, center.Z);
+					if (IsWalkable(world, spot)) return OnGround(world, spot);
+				}
+
+			return world.NearestWalkable(center.X, center.Y, center.Z, 10f) ?? new Vector3D(center);
+		}
+
 		public static bool IsWalkableLine(MapSystem.World world, Vector3D from, Vector3D to)
 		{
 			var distance = PowerMath.Distance2D(from, to);
@@ -64,7 +92,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			return IsWalkable(world, to);
 		}
 
-		private static bool IsWalkable(MapSystem.World world, Vector3D point) =>
+		internal static bool IsWalkable(MapSystem.World world, Vector3D point) =>
 			world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) &&
 			!world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.NoNavMeshIntersected);
 

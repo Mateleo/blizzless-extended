@@ -24,6 +24,22 @@ static class TargetingChecks
 {
     public static void Run(Action<string, Action> check)
     {
+        check("a cone hits who stands straight ahead or on its point, and not who stands behind", () =>
+        {
+            var from = new Vector2F(3143.1f, 2829.9f);
+            Vector2F At(int degrees, float distance) => new(from.X + distance * MathF.Cos(degrees * MathF.PI / 180f), from.Y + distance * MathF.Sin(degrees * MathF.PI / 180f));
+            bool Hit(int aim, int stands, float distance)
+            {
+                var enemy = At(stands, distance);
+                return PowerMath.ArcCircleCollides(from, At(aim, 10f), 45f, 70f * PowerMath.DegreesToRadians, new DiIiS_NA.GameServer.Core.Types.Misc.Circle(enemy.X, enemy.Y, 1.3f));
+            }
+            for (var degrees = 0; degrees < 360; degrees++)
+            {
+                if (!Hit(degrees, degrees, 3f) || !Hit(degrees, degrees, 40f)) throw new Exception($"It missed straight ahead, at {degrees} degrees");
+                if (!Hit(degrees, degrees, 0f)) throw new Exception("It missed on its point");
+                if (Hit(degrees, degrees + 180, 5f) || Hit(degrees, degrees + 60, 20f)) throw new Exception("It hit outside the cone");
+            }
+        });
         check("global target IDs are not reinterpreted as another actor's client ID", () =>
         {
             var (world, player) = Fixture();

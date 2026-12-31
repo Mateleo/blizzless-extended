@@ -298,11 +298,14 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			if (this is Player plr)
 			{
+				var companionSlot = 0;
+				Vector3D CompanionSpot() => Movement.MovementHelpers.Beside(world, position, angleOffset: companionSlot++ * 2.1f);
+
 				Hireling hireling = plr.ActiveHireling;
 				if (hireling != null)
 				{
 					hireling.Brain.DeActivate();
-					hireling.ChangeWorld(world, position);
+					hireling.ChangeWorld(world, CompanionSpot());
 					hireling.Brain.Activate();
 					plr.ActiveHireling = hireling;
 				}
@@ -310,7 +313,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				if (questHireling != null)
 				{
 					questHireling.Brain.DeActivate();
-					questHireling.ChangeWorld(world, position);
+					questHireling.ChangeWorld(world, CompanionSpot());
 					questHireling.Brain.Activate();
 					plr.QuestHireling = questHireling;
 				}
@@ -321,7 +324,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					{
 						m.Brain.DeActivate();
 						plr.Followers.Remove(fol);
-						minion.ChangeWorld(world, position);
+						minion.ChangeWorld(world, m.QuestFollower ? CompanionSpot() : position);
 						plr.Followers.Add(minion.GlobalID, minion.SNO);
 						m.Brain.Activate();
 					}
@@ -354,8 +357,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			var from = Position;
 			Position = position;
+			CurrentDestination = position;
 			if (this is Player player)
 			{
+				// The client is about to create the hero again, and what was attached to the old one goes with it (#439).
+				World.PowerManager.InterruptChannels(player);
 				player.BetweenWorlds = true;
 				player.InGameClient.SendMessage(new ACDTranslateSyncMessage()
 				{
@@ -377,18 +383,33 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			World.BroadcastIfRevealed(ACDWorldPositionMessage, this);
 			if (this is Player plr)
 			{
+				var companionSlot = 0;
+				void MoveCompanionOnTeleport(Actor companion)
+				{
+					var slot = companionSlot++;
+					if (from == null || PowerMath.Distance2D(from, position) > 25f ||
+						!Movement.MovementHelpers.IsWalkableLine(World, companion.Position, position))
+					{
+						var spot = Movement.MovementHelpers.Beside(World, position, angleOffset: slot * 2.1f);
+						foreach (var other in World.Players.Values) companion.Unreveal(other);
+						companion.Position = spot;
+						companion.CurrentDestination = spot;
+						companion.RefreshRevealState();
+					}
+				}
+
 				var hireling = plr.ActiveHireling;
 				if (hireling != null)
 				{
-					(hireling as Hireling).Brain.DeActivate();
-					hireling.Position = position;
-					(hireling as Hireling).Brain.Activate();
+					hireling.Brain.DeActivate();
+					MoveCompanionOnTeleport(hireling);
+					hireling.Brain.Activate();
 				}
 				var questHireling = plr.QuestHireling;
 				if (questHireling != null)
 				{
 					questHireling.Brain.DeActivate();
-					questHireling.Position = position;
+					MoveCompanionOnTeleport(questHireling);
 					questHireling.Brain.Activate();
 				}
 				foreach (var fol in plr.Followers)
@@ -397,17 +418,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					{
 						minion.Brain.DeActivate();
 						if (minion.QuestFollower)
-						{
-							if (from == null || PowerMath.Distance2D(from, position) > 25f ||
-								!Movement.MovementHelpers.IsWalkableLine(World, minion.Position, position))
-							{
-								foreach (var other in World.Players.Values) minion.Unreveal(other);
-								minion.Position = position;
-								minion.RefreshRevealState();
-							}
-						}
+							MoveCompanionOnTeleport(minion);
 						else
+						{
 							minion.Position = position;
+							minion.CurrentDestination = position;
+						}
 						minion.Brain.Activate();
 					}
 				}
@@ -546,6 +562,22 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				Field4 = 5,
 				Field5 = true
 			}, this);
+		}
+
+		public void SendRopeEffect(Player player, int ropeSNO, Actor target, int sourceHardpoint = 4, int targetHardpoint = 5)
+		{
+			if (player == null || target?.World == null || World == null) return;
+			if (!IsRevealedToPlayer(player) || !target.IsRevealedToPlayer(player)) return;
+
+			player.InGameClient.SendMessage(new RopeEffectMessageACDToACD
+			{
+				RopeSNO = ropeSNO,
+				StartSourceActorId = (int)DynamicID(player),
+				Field2 = sourceHardpoint,
+				DestinationActorId = (int)target.DynamicID(player),
+				Field4 = targetHardpoint,
+				Field5 = true
+			});
 		}
 
 		public void AddRopeEffect(int ropeSNO, Vector3D target)
@@ -859,7 +891,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			return player.RevealedObjects.ContainsKey(GlobalID);
 		}
 
-		public ACDEnterKnownMessage ACDEnterKnown(Player plr)
+		public virtual ACDEnterKnownMessage ACDEnterKnown(Player plr)
 		{
 			return new ACDEnterKnownMessage
 			{
@@ -881,12 +913,25 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			};
 		}
 
+		public static bool IsHiddenRiftNpc(World world, Actor actor)
+		{
+			if (world?.Game == null || actor == null) return false;
+			bool inRift = world.SNO == world.Game.WorldOfPortalNephalem || world.SNO == world.Game.WorldOfPortalNephalemSec;
+			// Followers are InteractiveNPCs too.
+			if (!inRift || actor is Hireling || actor.SNO == ActorSno._p1_lr_tieredrift_nephalem) return false;
+			return actor is InteractiveNPC or Implementations.Vendor or Implementations.Healer or Implementations.Ghost
+				|| actor.SNO is ActorSno._pt_mystic_novendor_nonglobalfollower or ActorSno._pt_mystic_novendor or ActorSno._pt_mystic;
+		}
+
 		protected override bool OnReveal(Player player)
 		{
 			lock (player.RevealSync)
 			{
 				if (Hidden || Dead || !Visible || World == null) return false;
 
+				// Keep stray campaign/town NPCs out of Nephalem, Greater, and Challenge Rifts (keep Urshi inside GRs).
+				if (IsHiddenRiftNpc(World, this))
+					return false;
 				if (SNO.IsUberWorldActor() && !World.SNO.IsUberWorld()) return false;
 				if (SNO.IsAdventureModeActor() && World.Game.CurrentAct != 3000) return false;
 
@@ -952,7 +997,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				// The client puts an actor on its minimap list only on this message (FUN_14035d3c0): without it a quest
 				// monster has no red dot, whatever its attributes (#223).
-				if (this is Player or NPC or Monster)
+				if (this is Player or NPC or Monster || Attributes[GameAttributes.Quest_Monster])
 					player.InGameClient.SendMessage(new ACDCreateActorMessage(objId));
 
 				TrickleMessage trickle = new TrickleMessage()
@@ -1013,9 +1058,13 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				if (HasScriptedIdle) player.InGameClient.SendMessage(IdleMessage(player, _idleTag, _idlePose));
 
+				Revealed?.Invoke(player);
+
 				return true;
 			}
 		}
+
+		internal event Action<Player> Revealed;
 
 		protected virtual bool CarriesBow => SNO is ActorSno._leah or ActorSno._leah_adriacellar or ActorSno._leahrefugeecamp
 			or ActorSno._leahsewer or ActorSno._leah_in_wortham or ActorSno._leah_in_caldeum_uprising or ActorSno._leah_event47;
@@ -1234,7 +1283,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				? _snoTriggeredConversation : PickBanter(player);
 			// The way out of the second crypt without the crown: the data names the line of the first one in both.
 			if (convSno == FalseCrypt && player.Conversations.Plays(FalseCrypt) > 0) convSno = SecondFalseCrypt;
-			if (convSno <= 0 || !player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
+			if (convSno <= 0 || IsIdleTalk(convSno) && player.Conversations.MustWaitToBark(this)) return;
+			if (!player.Conversations.StartConversation(convSno, this, requirePresentSpeakers: true, source: "trigger")) return;
 
 			if (_isOneShotTrigger)
 				_triggeredHeroes.TryAdd(heroKey, true);
@@ -1244,6 +1294,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				_lastTriggerTickByHero[heroKey] = now;
 			}
 		}
+
+		// A bark no objective waits for.
+		private bool IsIdleTalk(int snoConversation) => !World.Game.QuestProgress.QuestTriggers.ContainsKey(snoConversation) &&
+			Interactions.ConversationMetadata.Get(snoConversation) is { } talk && PlayerSystem.Conversation.IsBarkType(talk.ConversationType);
 
 		private int PickBanter(Player player)
 		{
@@ -1416,6 +1470,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			int aniTag;
 			if (AnimationSet == null)
 				aniTag = -1;
+			else if (speed != null)
+				aniTag = Gait(speed.Value);
 			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk) && !(this is Minion) && !(this is Hireling))
 				aniTag = AnimationSet.GetAnimationTag(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk);
 			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run))
@@ -1434,21 +1490,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			}, this);
 		}
 
+		private int Gait(float speed)
+		{
+			if (AnimationSet == null) return -1;
+			foreach (var gait in speed >= 0.2f
+				? new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk }
+				: new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run })
+				if (AnimationSet.TagExists(gait)) return AnimationSet.GetAnimationTag(gait);
+			return -1;
+		}
+
 		public int MoveScripted(Vector3D dest, float facingAngle, float speed, int animationTag = -1, int maxTicksToWalk = 0)
 		{
 			if (speed <= 0f) speed = WalkSpeed;
 			float distance = Movement.MovementHelpers.GetDistance(Position, dest);
 			if (World == null || distance < 0.1f || speed <= 0f) return 0;
 
-			if (animationTag == -1 && AnimationSet != null)
-				foreach (var gait in speed >= 0.2f
-					? new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk }
-					: new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run })
-					if (AnimationSet.TagExists(gait))
-					{
-						animationTag = AnimationSet.GetAnimationTag(gait);
-						break;
-					}
+			if (animationTag == -1) animationTag = Gait(speed);
 
 			SetFacingRotation(facingAngle);
 			World.BroadcastIfRevealed(plr => new ACDTranslateNormalMessage

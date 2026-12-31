@@ -63,6 +63,14 @@ static class PlaythroughRuleChecks
             None(Run(i => Of(Leah(10 + i * 3)), 5));
             // The hero takes a waypoint and the follower comes along.
             None(Run(i => new Frame { Heroes = [Selka with { At = At(i < 4 ? 0 : 200) }], Actors = [Leah(i < 4 ? 10 : 210)] }, 3));
+            // Two distinct QuestRange markers swapping off-screen (Mayor Holus 91615 -> 116077 at 72221/-1) is not a visible jump.
+            ActorView Mayor(int i, float dist) => i < 4
+                ? new() { Id = 10, Sno = "_tristram_mayor", World = Town, At = At(dist), HeroDistance = dist, Npc = true, QuestRange = 91615 }
+                : new() { Id = 11, Sno = "_tristram_mayor", World = Town, At = At(dist + 34), HeroDistance = dist + 34, Npc = true, QuestRange = 116077 };
+            None(Run(i => Of(Mayor(i, 77)), 3));
+            // The same QuestRange swap in view of the hero, or the same actor jumping off-screen, is still found.
+            Only(Run(i => Of(Mayor(i, 20)), 3), "npc-jump", "_tristram_mayor");
+            Only(Run(i => Of(new ActorView { Id = 10, Sno = "_tristram_mayor", World = Town, At = At(i < 4 ? 80 : 114), HeroDistance = i < 4 ? 80 : 114, Npc = true, QuestRange = 91615 }), 3), "npc-jump", "_tristram_mayor");
         });
         check("playthrough: an escort inside the hero is found", () =>
         {

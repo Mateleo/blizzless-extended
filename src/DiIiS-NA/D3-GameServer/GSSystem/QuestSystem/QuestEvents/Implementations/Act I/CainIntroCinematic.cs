@@ -20,14 +20,18 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		const int Quest = 72095, FindCain = 11;
 		const int CainRunning = 80920, LeoricTaunt = 17692;
 		const int CollapseShake = 81546;
-		const int RunTag = 70768;
+		const int RunTag = 70768, WalkBackTag = 397344;
 		// The ledge's animation cracks and shakes it for a while before the floor gives way.
 		const float StumblesBeforeIt = 0.4f, LedgeBreaks = 1.4f;
-		const float CollapseSeconds = 3.033f, GhostDespawnSeconds = 1.7f;
+		const float CollapseSeconds = 3.033f, GhostRises = 0.55f, CainSpeaks = 0.8f, GhostDespawnSeconds = 1.7f;
 
 		static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f);
 		static readonly Vector3D PastTheBridge = new(119.26f, 151.13f, 0.66f);
 		static readonly Vector3D CainRunTo = new(120.68f, 164.23f, 0.24f);
+		// Measured on retail footage, against the places where Leoric's guards rise (#444).
+		static readonly Vector3D CatchesHimself = new(119.1f, 161.8f, 0.3f);
+		static readonly Vector3D AtTheBrokenLedge = new(112.4f, 153.4f, 0.4f);
+		static readonly Vector3D BacksAwayTo = new(118.5f, 156f, 0.4f);
 		static readonly Vector3D CameraProxy = new(116.98f, 134.07f, -0.23f);
 		static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
 
@@ -89,15 +93,16 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 				.Wait(1.1f)
 				.WalkTimed(_cainRunning, PastTheBridge, 84, RunTag)
 				.Then(() => Stumble(scene))
-				.WalkTimed(_cainRunning, CainRunTo, 60, RunTag)
+				.WalkTimed(_cainRunning, CatchesHimself, 60, RunTag)
 				.Wait(StumblesBeforeIt + LedgeBreaks - 1f)
 				.Then(DropSkeletons)
-				.Wait(1.35f)
+				.Wait(GhostRises)
 				.Then(RaiseGhost)
+				.Wait(CainSpeaks - GhostRises)
 				.Then(() => Say(LeoricTaunt))
-				.Wait(CollapseSeconds - LedgeBreaks - 1.35f)
+				.Wait(CollapseSeconds - LedgeBreaks - CainSpeaks)
 				.Then(ShowCollapsedLedge)
-				.Wait(15.75f)
+				.Wait(15.85f)
 				.Then(() => _ghost?.PlayActionAnimation(AnimationSno.skeletonking_ghost_summon_short_01))
 				.Wait(0.5f)
 				.Then(RaiseGuard)
@@ -174,15 +179,28 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			}
 		}
 
-		// The ledge gives way behind Cain: he loses his balance, catches himself and turns round to see it fall.
+		// The ledge gives way behind Cain: he loses his balance, catches himself and turns round to see it fall. He goes and
+		// looks over the edge, backs away as King Leoric rises, and runs from the guards the king calls.
 		void Stumble(SceneScript parent) => _world.Game.Play(new SceneScript(_world, () => !parent.Finished && _cainRunning.World != null)
 			.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_stumble_forward_01_in))
 			.Wait(StumblesBeforeIt)
 			.Then(BreakLedge)
 			.Wait(0.33f)
 			.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_stumble_forward_01_out))
-			.Wait(1f)
+			.Wait(0.62f)
+			.Then(() => _cainRunning.TranslateFacing(KingGhost))
+			.Wait(0.4f)
+			.WalkTimed(_cainRunning, MovementHelpers.OnGround(_world, AtTheBrokenLedge), 26, RunTag)
+			.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookdown_01, ticksToPlay: 30))
+			.Wait(3.1f)
+			.ThenWait(() => BackAway(MovementHelpers.OnGround(_world, BacksAwayTo), 250))
+			.Then(() => _cainRunning.TranslateFacing(KingGhost))
+			.Wait(9.9f)
+			.WalkTimed(_cainRunning, CainRunTo, 26, RunTag)
 			.Then(() => _cainRunning.TranslateFacing(KingGhost)));
+
+		int BackAway(Vector3D to, int ticks) => _cainRunning.MoveScripted(to, MovementHelpers.GetFacingAngle(to, _cainRunning.Position),
+			MovementHelpers.GetDistance(_cainRunning.Position, to) / ticks, WalkBackTag);
 
 		void DropRocks()
 		{
@@ -216,8 +234,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			foreach (var player in _world.Players.Values)
 				if (!_ghost.IsRevealedToPlayer(player)) _ghost.Reveal(player);
 			_ghost.Attributes.BroadcastChangedIfRevealed();
-			_ghost.TranslateFacing(_cainRunning.Position, true);
-			_cainRunning.TranslateFacing(_ghost.Position);
+			_ghost.TranslateFacing(CainRunTo, true);
 			_ghost.PlayActionAnimation(AnimationSno.skeletonking_ghost_spawn);
 		}
 

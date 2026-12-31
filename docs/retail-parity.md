@@ -43,14 +43,21 @@ The numbers are used in the code and in issues.
 | M12 | `PlayAnimation` with duration -2 lasts until the next animation. Send a one-shot animation of a living actor with its length, or say `UntilReplaced`. On a hero, -2 locks that client's input. An idle is an AnimSet **tag**, not an animation SNO. | `Actor.PlayAnimation`, `Actor.SetIdleAnimation`; `animations` |
 | M13 | A character who walks out of the story fades: `Deleted_On_Server` (662) = 1 and `Scripted_Fade_Time` (663) in ticks, an int. One replaced by a copy, or hidden by its range, does not. | `Actor.FadeAway`; `act1cain` |
 | M14 | Live loads a labelled marker set, `<scene> (Label)`, only when a rule of the world picks it. The server ties the labels of events to their worlds and loads `(NoCellar)`-like fallbacks only without their counterpart. **Open:** other alternatives of one spot all load: `(No Event)` with `(Iron Maiden Event)`, `(NoArmorer)`, `(NoOrbTrap)`, `(NoTinker)`, `(NoSiege)`, `(No Uber Boss Event)`, `(No Event Room)`. | `Scene.LabelWorlds`, `Scene.Fallbacks`; `eventmarkers` |
-| M15 | Markers with tag 526337 = 1 wait for a script. Only the world and actor pairs listed obey it, because hiding all 3,485 would lose actors that no script of ours reveals. To add one, reveal it in its step, or show that the story does without it. | `StartsHiddenActors`, `QuestProgress.RevealStartsHidden`; `hiddenmarkers` |
+| M15 | Markers with tag 526337 = 1 wait for a script. Only the world and actor pairs listed obey it, because hiding all 3,485 would lose actors that no script of ours reveals. Level-exit portals gated by a campaign beat (`CampaignOnlyByWorld`, e.g. `ExitToTristram` in `a1dun_labyrinth_01`) obey it only in Campaign so Adventure Mode stays usable. To add one, reveal it in its step, or show that the story does without it. | `StartsHiddenActors`, `QuestProgress.RevealStartsHidden`; `hiddenmarkers`, `strangerritual` |
 | M16 | A talk objective offers its first conversation on the NPC and waits for a click, unless retail starts it on approach. Only the current conversation of a sequence advances it. The unassigned first step holds until its opening talk is over, also on resume. | `questresume`, `questopenings`, `questdialogue` |
 | M17 | A type 6 node of a conversation asks "is this speaker there?" and is decided when the talk starts. Both actor ids of a hired follower mean the hired one, and nobody stands in for a follower who isn't hired. **Open:** the callouts no data places, and lines behind a type 1 condition (310955, 287440). | `ConversationTree.Resolve`, `Conversation.FindSpeaker`; `followerlines` |
+| M18 | A `Unique` takes its fixed `Monster.GBIdAffixes` plus `Monster.RandomAffixes` additional rolls (0 for most scripted and world uniques). Random affix rolls for Champions, Rares and random-rolling Uniques follow `MonsterAffixes.gam` per-level masks (`BS[0..69]` for levels 1..70) and skip `Monster.GBIdDisallowedAffixes`. | `Unique.cs`, `MonsterAffixGenerator.cs`; `storyuniqueaffixes`, `eliteaffixes` |
 
 The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detectors) report symptoms of these in any run.
 
 ### Smaller rules
 
+- **Town Portal:** locked until the hero takes the crown at 72221/54, which live shows as "Event Complete: Town Portal". The hero
+  keeps it (`Toon.StoneOfPortal`). That Adventure Mode and later acts give it at once is ours (`townportallock`).
+- **Massacres:** 15 kills or more multiply what the monsters earned the hero: 1.5 at 15, 1.75 at 30, 2 at 40, 2.25 at 50, 2.5 at
+  75, 2.75 at 100, 3 at 150, 3.25 at 200, 3.5 at 300 and 4 at 400. Retail footage shows 1.5 at 24 and 29 kills and 2.5 at 95, and
+  its experience bar jumps by about that extra share. The other steps, and that rifts have none, are what players report. The
+  server names no step: the client does, from the count (`massacres`).
 - **Kills** count only in the fight's own world. Mira (85900) and the Soul Grinder guardian (360241) are left out of the
   campaign's random uniques (`killscope`).
 - **Objective rows:** in a step with several objectives, every listener after the first passes its own `taskIndex`
@@ -68,21 +75,60 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   Temple (`questdots`).
 - **Quest rings** take their label from a string list: `Gizmos` 52003 or `Monsters` 52021 (`QuestManager.MarkerName`).
 - **Elites** lose their ground ring at death only through `PlayEffect` 24 (`eliteaffixes`).
+- **Channeled skills** end when the hero is teleported or knocked away: the client creates the hero anew, and the beam's effect with it
+  (`channelteleport`).
+- **Barks** wait for each other: nobody starts one while the hero is spoken to, and who had to wait speaks once it is quiet
+  (`barkoverlap`).
+- **Dialogue speakers:** story variants alias to the cast member on stage (`_maghda` to `_maghda_nolaugh` /
+  `_maghda_a_tempprojection`, `_stranger` to `_stranger_crater` / `_stranger_ritual`, `_x1_heaven_imperiusvo` to
+  `_x1_imperius`, alongside the betrayal and town copies). A speaker gated out of the current world by an inactive
+  `QuestRange` gets no stand-in, and any fallback voiceover or hidden speaker (such as Merhan inside the closed iron
+  maiden) uses an inert `ConversationStandIn` (`NPC`, no brain, no boss bar, excluded from `World.GetActorBySNO`)
+  revealed to the client as an invisible `_generic_proxy` with the speaker's `NameSNO` (`snoHandle`), positioned at the
+  script-supplied container gizmo when given, and cleaned up before end-triggers chain the next talk (`speakers`,
+  `strangerinneed`).
+- **The gold dot** in a quest ring is `Quest_Monster` on a gizmo listed after `ACDCreateActorMessage`: what the objective wants
+  used or reached, but not a way out or an NPC (`questdots`).
+- **Checkpoints and savepoints** go off at their marker's or actor's trigger size, once per hero (`legacyofcain`).
+- **Torn zombies** die with animation tag 71424 if their set has it, and the crawler rises where the upper half lies
+  (`tornzombie`).
 - **Weapons in hand:** the client draws them only for an actor sent with bit 0 of `ACDEnterKnown.Flags` (`follower`).
+- **Followers' sheet** (`followersheet`): attributes are the row of `Hirelings` (game balance 19744) at level 1, plus 3 a level in the
+  main one, 2 in Vitality and 1 in the others. Life is 10 a point of Vitality (`LifePerVitality`) plus 12% (Templar) or 10%
+  (Enchantress) of the `Healing` table. Measured on five retail panels, levels 13 to 28; above that it is extrapolated, and the
+  Scoundrel's 10% and crossbow are ours.
+- **Followers' damage in the panel:** the client works it out from the weapon and needs a basic attack among the `Skill` attributes,
+  `Primary_Damage_Attribute` and `Crit_Percent_Cap` (`followersheet`). The last follower comes back with the hero (`followerreturn`).
+- **Red bars** (`QuestMeterMessage`) show on a step with a `Step<id>Meter` text. `annMeter` is an actor whose life fills the bar,
+  0 included; -1 takes `flMeter` (`sideevents`).
+- **Opening animations** play whole: the Jar of Souls' lasts its 60 seconds.
+- **Boss doors:** `BossEncounterMessage` is for a party. A hero alone goes straight in (`belialportal`, `bossdoorparty`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and friends shoot only where `World.HasClearShot`.
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type
   without a `DeadDefault` animation leaves nothing behind (`ambientdeaths`).
 - **Traps** cast the power of actor tag 66176 and strike with their animation (`traps`).
+- **Bosses with fixed affixes or unused declared powers:** `SpiderQueen` (monster 26298) declares `Summon_Zombie_Crawler`
+  (30550) with no summon actor and carries the fixed `Plagued` affix (`-1333953694` -> 231115); `Boss` removes 30550,
+  registers her data powers (151218, 151219, 151516, 231115), and clears her venom pools, webs, spiderlings and Brood
+  Daughters on death (`spiderqueen`, `bosspowers`).
+- **Scripted cinematics** (`SceneScript.IsCinematic`) suppress player targeting/power casts and pause minion/hireling brains while active; scripted kills (`Living.Kill`) zero hit points and set `Dead = true` before applying `DeathPayload` (`cainshouse`).
+- **Looping ritual ropes** (`RopeEffectMessageACDToACD`): the 2.8.0 client only ends a looping rope when an endpoint actor is removed (`FUN_1404da850`), while monster corpses stay alive during their death fade. Attach each beam to a dedicated `_generic_proxy` `EffectActor` destroyed on its channeler's death (`RitualBeamGroup`), and sync active proxies on `Actor.Revealed` so late-joining and returning heroes see only surviving beams (`templarritual`, `strangerritual`, `cainshouse`).
 
 ## Our choices
 
 Retail data and footage don't give these. Correct them if a clip does.
 
-- **Bosses:** Malthael changes form at thirds of his health; Azmodan starts his lava pools at 35%; Siegebreaker's charge
-  speed; cooldowns the data leaves out; 50 s between Shadow Clones, which fight hand to hand.
+- **Bosses:** Malthael changes form at thirds of his health; Azmodan starts his lava pools at 35%; Queen Araneae retreats
+  at 75%/50%/25% health (3 Brood Daughters per wave, 2.5–10 s hide window); the Butcher burns at most 2/3/5 floor grates
+  at >65%/35–65%/<35% health, one more every 2.5/2.0/1.4 s; Siegebreaker's charge speed; cooldowns the data leaves out;
+  50 s between Shadow Clones, which fight hand to hand.
 - **Companions:** one more than 50 units behind for a second is brought back (`Minion.EscortLeash`).
 - **Elites:** areas without population data get at most three packs, one per eight scenes. "A foe worth killing!" comes
   within 40 yards, once per pack and at most once a minute.
+- **New Tristram's towers:** which projectile burns. No data names it; `Ranger_BombArrow` looks like the one in the footage.
+- **Monster count:** one pack per 4000 square units of walkable ground at most, set so that Act I's open areas have what a full
+  retail video shows, four to nine monsters per 10,000 (`density`). Small caves hold about twelve, not six to nine. The
+  populations' own `Density` fits no single unit.
 - **Act I:** the dying guard's spot, which blows Cain parries, how Leah gives ground in the inn, the number of cultists at the
   Drowned Temple, the brigands' variants, and that topic 141854 waits for 72221/43.
 - **Act II:** three people per evacuation cart. The cultists' footprints all show at once; live reveals them in stretches.
@@ -92,15 +138,31 @@ Retail data and footage don't give these. Correct them if a clip does.
   Myriam's cemetery lines and Lorath's last two in the marsh.
 - **Towns:** which vendor callout and which camp fire talk comes first.
 - **Traps:** the punji gate's half circle, and the larva cloud's and molten pool's damage per second.
+- **Elite powers:** that the Arcane beam's damage falls at each 0.2 s refresh, that pools of one power do not add up, the
+  Mortar shell's inner radius of 3, and that champions, rares and their minions swing for 2.5, 3.5 and 1.5 times a plain
+  monster's blow.
+- **The Skeleton King's whirlwind:** hits four times a second; the data gives each hit's share (0.3) and not how often. The
+  speeds of the goatman's spear and ice ball. Gluttony's gas cloud keeps its own figures.
+- **Necromancer:** Contamination's 100% falls once a second; Bone Spikes strikes within 5 units, though the data's radius is 10; Death
+  Valley's strip lies across the point aimed at. All skills of all classes reach about 10 units further than their radius
+  (`_GetTargetsInRadiusHelper`).
+- **Pets:** monsters take a tenth of their damage from a hero's pets; no footage shows what live takes.
 - **Story lines on the way:** every distance and delay.
 
 ## Still open
 
-- **Monster count per area** (#222). `mpqdata.db`'s spawn populations have a `Density` of unknown unit.
+- **Monster count in small caves** (#222): about twelve per 10,000 square units, where footage shows six to nine.
 - **Boss powers not done:** Siegebreaker's bite; Cydaea climbing her web (212136, 212237); Azmodan's demon portals; Urzael's
   stomp (361300); Adria's jump back (284247); Malthael's appendages (330063), rift (330084), orbs (347681) and lightning
   (348226, 358059); Diablo's lightning breath, charge, stomp and teleport; his Shadow's vanish (136237).
+- **Necromancer:** Simulacrum does nothing. Bone Spirit's Possession doesn't charm. Siphon Blood deals 300% each half second, where the
+  data says 150% and its pace isn't known. Not done: Blight's damage reduction, Decrepify's Borrowed Time, Land of the Dead's Shallow
+  Graves (Frozen Lands and Land of Plenty are approximate). Cursed Scythe slows instead of cursing.
 - **Not played:** the green sky of Caldeum's evacuation, Cydaea's 207632, and Act V's events 365120 (Firestorm) and 368970 (Treason's Final Reward), whose scenes no map holds.
+- **Kill streaks:** ours last 4 s after a kill. In footage they end about 2.6 s after the last one, but blows seem to keep them
+  going too. Destroying objects and killing with traps pay experience, where live gives speed and resource.
+- **Followers' skills:** a hired follower only strikes or shoots; none of the skills picked for them is used.
+- **Followers in trouble:** a follower whose life runs out is back at full life at once. Their life regeneration is a guess.
 - **Not placed:** Leah in the Archives lobby (57337/35).
 - **Not known:** when the topics *The Worldstone*, *Leah and Cain's Travels* and *Leah's Childhood* appear, when the freed
   Iron Wolves take their place, and what a bounty's treasure class 377381 holds.

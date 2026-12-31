@@ -88,30 +88,93 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			return (float)Math.Sqrt(ex * ex + ey * ey);
 		}
 
-		public static EffectActor SpawnGroundDot(PowerContext ctx, ActorSno sno, Vector3D pos, float duration, float interval, float radius, float dmgMult, DamageType dmgType, Action<EffectActor, TargetList> onTick = null)
+		// Full damage where it lands, the lesser one from there to the outer radius. The damages are pairs of formulas: least, spread.
+		public static void Blast(PowerContext ctx, Vector3D at, float centerRadius, (int Min, int Delta) center, float radius, (int Min, int Delta) around, DamageType type)
+		{
+			var hit = ctx.GetEnemiesInRadius(at, centerRadius);
+			var near = ctx.GetEnemiesInRadius(at, radius);
+			near.Actors.RemoveAll(hit.Actors.Contains);
+			ctx.Damage(hit, ctx.ScriptFormula(center.Min), ctx.ScriptFormula(center.Delta), type);
+			ctx.Damage(near, ctx.ScriptFormula(around.Min), ctx.ScriptFormula(around.Delta), type);
+		}
+
+		public static EffectActor SpawnGroundDot(PowerContext ctx, ActorSno sno, Vector3D pos, float duration, float interval, float radius, float damagePerSecond, DamageType dmgType)
 		{
 			var center = new Vector3D(pos);
 			var effect = ctx.SpawnEffect(sno, pos, 0, ctx.WaitSeconds(duration));
 			effect.UpdateDelay = interval;
 			effect.OnUpdate = () =>
 			{
-				var enemies = ctx.GetEnemiesInRadius(center, radius);
-				ctx.WeaponDamage(enemies, dmgMult, dmgType);
-				onTick?.Invoke(effect, enemies);
+				Tick(ctx, ctx.GetEnemiesInRadius(center, radius), interval, damagePerSecond, dmgType);
 			};
 			return effect;
+		}
+
+		private static readonly ConditionalWeakTable<Actor, Dictionary<int, int>> _lastTicks = new();
+
+		// Where the pools of one power overlap, their victim burns in one of them at a time.
+		public static void Tick(PowerContext ctx, TargetList victims, float interval, float damagePerSecond, DamageType dmgType)
+		{
+			var game = ctx.World.Game;
+			var now = game.TickCounter;
+			var wait = (int)(interval * 1000f / game.UpdateFrequency * game.TickRate) - game.TickRate;
+			victims.Actors.RemoveAll(victim =>
+			{
+				var last = _lastTicks.GetOrCreateValue(victim);
+				if (last.TryGetValue(ctx.PowerSNO, out var tick) && now >= tick && now - tick < wait) return true;
+				last[ctx.PowerSNO] = now;
+				return false;
+			});
+			if (victims.Actors.Count > 0) ctx.Damage(victims, damagePerSecond * interval, 0f, dmgType);
 		}
 	}
 
 	[ImplementsPowerSNO(231115)]
 	public class MonsterAffixPlagued : MonsterAffixSkill
 	{
+		private const float PoolRadius = 7f, BossPoolSeconds = 15f, TickInterval = 0.5f;
+
 		public override float CooldownTime => 5f;
 
 		public override IEnumerable<TickTimer> Main()
 		{
+			if (User.SNO != ActorSno._spiderqueen)
+			{
+				MonsterAffixHelpers.SpawnGroundDot(this, ActorSno._monsteraffix_plagued_endcloud, User.Position, 12f, TickInterval, PoolRadius, ScriptFormula(0), DamageType.Poison);
+				yield break;
+			}
+
+			if (User.AnimationSet != null &&
+			    User.AnimationSet.Animations.TryGetValue(AnimationSetKeys.GenericCast.ID, out var castAnim) &&
+			    castAnim != AnimationSno._NONE)
+			{
+				User.PlayActionAnimation(castAnim, 1f, 40);
+				yield return WaitTicks(10);
+				if (User.World != World || User.Dead) yield break;
+			}
+
+			// Power 231115 SF2=7 (radius), SF3=0.5 (spawn on player chance), SF4=100 (range).
 			var pos = User.Position;
-			MonsterAffixHelpers.SpawnGroundDot(this, ActorSno._monsteraffix_plagued_endcloud, pos, 12f, 1f, 4f, 0.25f, DamageType.Poison);
+			if (Target != null && Target.World == World && !Target.Dead &&
+			    PowerMath.Distance2D(User.Position, Target.Position) <= 100f &&
+			    Rand.NextDouble() < 0.5)
+			{
+				pos = new Vector3D(Target.Position);
+				pos.Z = World.GetZForLocation(pos, Target.Position.Z);
+			}
+
+			var center = new Vector3D(pos);
+			var effect = SpawnEffect(ActorSno._monsteraffix_plagued_endcloud, pos, 0, WaitSeconds(BossPoolSeconds));
+			effect.UpdateDelay = TickInterval;
+			effect.OnUpdate = () =>
+			{
+				if (User.Dead || User.World != World)
+				{
+					effect.Destroy();
+					return;
+				}
+				MonsterAffixHelpers.Tick(this, GetEnemiesInRadius(center, PoolRadius), TickInterval, ScriptFormula(0), DamageType.Poison);
+			};
 			yield break;
 		}
 	}
@@ -130,16 +193,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				var pos = i == 0 ? center : MonsterAffixHelpers.WalkableNear(User.World, center, 4f, 12f);
 				var spot = SpawnProxy(pos);
 				var cluster = SpawnEffect(ActorSno._monsteraffix_frozen_iceclusters, pos, 0, WaitSeconds(3.5f));
-				cluster.UpdateDelay = 1f;
+				var interval = ScriptFormula(3);
+				cluster.UpdateDelay = interval;
 				cluster.OnUpdate = () =>
 				{
-					WeaponDamage(GetEnemiesInRadius(spot.Position, 5f), 0.15f, DamageType.Cold);
+					MonsterAffixHelpers.Tick(this, GetEnemiesInRadius(spot.Position, 5f), interval, ScriptFormula(2), DamageType.Cold);
 				};
 				cluster.OnTimeout = () =>
 				{
 					SpawnEffect(ActorSno._monsteraffix_frozen_deathexplosion_proxy, spot.Position);
 					var victims = GetEnemiesInRadius(spot.Position, 7f);
-					WeaponDamage(victims, 1.5f, DamageType.Cold);
+					Damage(victims, ScriptFormula(5), ScriptFormula(6), DamageType.Cold);
 					foreach (var victim in victims.Actors)
 						AddBuff(victim, new DebuffFrozen(WaitSeconds(2f)));
 				};
@@ -182,7 +246,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					Target.Snap(pullPos);
 					Target.PlayEffectGroup(170232);
 				}
-				WeaponDamage(Target, 0.2f, DamageType.Physical);
+				Damage(Target, ScriptFormula(2), 0f, DamageType.Physical);
 			}
 			yield break;
 		}
@@ -200,7 +264,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			var telegraph = SpawnEffect(ActorSno._monsteraffix_desecrator_telegraph, pos, 0, WaitSeconds(1f));
 			telegraph.OnTimeout = () =>
 			{
-				MonsterAffixHelpers.SpawnGroundDot(this, ActorSno._monsteraffix_desecrator_damage_aoe, pos, 10f, 1f, 4f, 0.35f, DamageType.Fire);
+				MonsterAffixHelpers.SpawnGroundDot(this, ActorSno._monsteraffix_desecrator_damage_aoe, pos, 10f, 0.5f, 4f, ScriptFormula(0), DamageType.Fire);
 			};
 			yield break;
 		}
@@ -364,7 +428,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (Target != null && !Target.Dead)
 			{
-				WeaponDamage(Target, 0.5f, DamageType.Arcane);
+				Damage(Target, ScriptFormula(1), 0f, DamageType.Arcane);
 				AddBuff(Target, new RootDebuff());
 				AddBuff(Target, new RootCDDebuff());
 			}
@@ -458,7 +522,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					{
 						if (hit == Target) return;
 						SpawnEffect(ActorSno._wizard_chargedbolt_projectile, new Vector3D(hit.Position.X, hit.Position.Y, hit.Position.Z + 5f));
-						WeaponDamage(hit, 0.25f, DamageType.Lightning);
+						Damage(hit, ScriptFormula(1), ScriptFormula(2), DamageType.Lightning);
 						proj.Destroy();
 					};
 					var dest = n == 0 && preferredDir != null
@@ -533,8 +597,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override float CooldownTime => 9f + (float)FastRandom.Instance.NextDouble() * 3f;
 
-		public static float ReflectAmount(Actor monster) => 0.6f * monster.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0];
-
 		public override IEnumerable<TickTimer> Main()
 		{
 			AddBuff(User, new ReflectDamageBuff());
@@ -565,7 +627,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					var attacker = hit.Context?.User;
 					if (attacker == null || attacker == Target || attacker.Dead || attacker.World != Target.World) return;
 					if (hit.Context.PowerSNO is 285770 or 230877) return;
-					var amount = ReflectAmount(Target);
+					var amount = ScriptFormula(0);
 					if (amount <= 0f) return;
 					var world = Target.World;
 					world.Game.EnqueueTickAction(() =>
@@ -616,7 +678,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					if (PowerMath.Distance2D(Target.Position, _lastTrailPos) >= 2.0f || _lastTrailPos == Target.Position)
 					{
 						_lastTrailPos = new Vector3D(Target.Position);
-						MonsterAffixHelpers.SpawnGroundDot(this, ActorSno._monsteraffix_molten_trail, _lastTrailPos, 3.5f, 0.7f, 3.5f, 0.25f, DamageType.Fire);
+						MonsterAffixHelpers.SpawnGroundDot(this, ActorSno._monsteraffix_molten_trail, _lastTrailPos, 3.5f, 0.5f, 3.5f, ScriptFormula(0), DamageType.Fire);
 					}
 				}
 				return false;
@@ -628,17 +690,18 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				{
 					_deathTriggered = true;
 					var deathPos = new Vector3D(Target.Position);
-					float dmgMin = Math.Max(10f, Target.Attributes[GameAttributes.Damage_Weapon_Min_Total, 0]);
-					float dmgDelta = Math.Max(5f, Target.Attributes[GameAttributes.Damage_Weapon_Delta_Total, 0]);
+					float dmgMin = ScriptFormula(2), dmgDelta = ScriptFormula(3);
 					var world = World;
 					var bomb = new EffectActor(new PowerContext { World = world, User = Target, PowerSNO = PowerSNO }, ActorSno._monsteraffix_molten_deathstart_proxy, deathPos);
+					// Armor and resistances are weighed against the attacker's level: at level 0 they would stop everything.
+					bomb.Attributes[GameAttributes.Level] = Target.Attributes[GameAttributes.Level];
 					bomb.Timeout = WaitSeconds(2.5f);
 					bomb.OnTimeout = () =>
 					{
 						if (!world.Game.Working) return;
 						var ctx = new PowerContext { World = world, User = bomb, PowerSNO = PowerSNO };
 						ctx.SpawnEffect(ActorSno._monsteraffix_molten_deathexplosion_proxy, deathPos);
-						ctx.Damage(ctx.GetEnemiesInRadius(deathPos, 10f), dmgMin * 2f, dmgDelta * 2f, DamageType.Fire);
+						ctx.Damage(ctx.GetEnemiesInRadius(deathPos, 10f), dmgMin, dmgDelta, DamageType.Fire);
 					};
 					bomb.Spawn();
 				}
@@ -649,7 +712,10 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	[ImplementsPowerSNO(214791)]
 	public class MonsterAffixArcaneEnchanted : MonsterAffixSkill
 	{
-		public override float CooldownTime => 8f;
+		// The beam is the sentry's own power, 219671: a full turn in 10 seconds, 30 long, its damage at each refresh.
+		private const int SentryPower = 219671;
+
+		public override float CooldownTime => 10f;
 
 		public override IEnumerable<TickTimer> Main()
 		{
@@ -660,19 +726,16 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				var world = User.World;
 				if (world == null || !world.Game.Working) return;
+				var beam = new PowerContext { World = world, User = User, PowerSNO = SentryPower };
+				float reach = beam.ScriptFormula(1), turn = beam.ScriptFormula(3) * MathF.PI / 180f, damage = beam.ScriptFormula(4);
 				float angle = (float)(FastRandom.Instance.NextDouble() * Math.PI * 2.0);
-				var sentry = SpawnEffect(ActorSno._monsteraffix_arcaneenchanted_petsweep, origin, angle, WaitSeconds(5f));
-				sentry.UpdateDelay = 0.25f;
+				var sentry = SpawnEffect(ActorSno._monsteraffix_arcaneenchanted_petsweep, origin, angle, WaitSeconds(beam.ScriptFormula(2)));
+				sentry.UpdateDelay = beam.ScriptFormula(5);
 				sentry.OnUpdate = () =>
 				{
-					angle += 0.35f;
-					var tip = new Vector3D(origin.X + (float)Math.Cos(angle) * 20f, origin.Y + (float)Math.Sin(angle) * 20f, origin.Z);
-					var hitTargets = GetEnemiesInBeamDirection(origin, tip, 20f, 2.5f);
-					if (hitTargets.Actors.Count == 0 && User.World != null)
-					{
-						hitTargets = GetEnemiesInRadius(origin, 3f);
-					}
-					WeaponDamage(hitTargets, 0.4f, DamageType.Arcane);
+					angle += turn;
+					var tip = new Vector3D(origin.X + (float)Math.Cos(angle) * reach, origin.Y + (float)Math.Sin(angle) * reach, origin.Z);
+					Damage(GetEnemiesInBeamDirection(origin, tip, reach, 2.5f), damage, 0f, DamageType.Arcane);
 				};
 			};
 			yield break;
@@ -693,7 +756,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				var world = User.World;
 				if (world == null || !world.Game.Working) return;
-				WeaponDamage(GetEnemiesInRadius(origin, 4f), 0.3f, DamageType.Poison);
+				Damage(GetEnemiesInRadius(origin, 4f), ScriptFormula(6), ScriptFormula(8), DamageType.Poison);
 				float baseAngle = (float)(FastRandom.Instance.NextDouble() * Math.PI * 0.5);
 				for (int i = 0; i < 4; i++)
 				{
@@ -703,7 +766,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					proj.OnCollision = (hit) =>
 					{
 						if (hit == User) return;
-						WeaponDamage(hit, 0.35f, DamageType.Poison);
+						Damage(hit, ScriptFormula(15), 0f, DamageType.Poison);
 						proj.Destroy();
 					};
 					proj.Launch(dest, 0.45f);
@@ -729,7 +792,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (Target == null || Target.Dead || User.Dead || User.World == null) yield break;
 				var strikePos = new Vector3D(Target.Position);
 				SpawnEffect(ActorSno._x1_monsteraffix_thunderstorm_impact, strikePos, 0, WaitSeconds(1f));
-				WeaponDamage(GetEnemiesInRadius(strikePos, 7f), 0.45f, DamageType.Lightning);
+				MonsterAffixHelpers.Blast(this, strikePos, ScriptFormula(5), (0, 1), ScriptFormula(6), (2, 3), DamageType.Lightning);
 				yield return WaitSeconds(0.75f);
 			}
 		}
@@ -738,6 +801,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	[ImplementsPowerSNO(215757)]
 	public class MonsterAffixMortar : MonsterAffixSkill
 	{
+		private const float CenterRadius = 3f;
+
 		public override float CooldownTime => 8f;
 
 		public override IEnumerable<TickTimer> Main()
@@ -753,7 +818,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					var world = User.World;
 					if (world == null || !world.Game.Working) return;
 					SpawnEffect(ActorSno._x1_monsteraffix_mortar_blastwave, landPos, 0, WaitSeconds(1f));
-					WeaponDamage(GetEnemiesInRadius(landPos, 6f), 0.55f, DamageType.Fire);
+					MonsterAffixHelpers.Blast(this, landPos, CenterRadius, (0, 1), ScriptFormula(9), (7, 8), DamageType.Fire);
 				};
 			}
 			yield break;
@@ -769,7 +834,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			if (Target == null || User.World == null) yield break;
 			var focalPos = new Vector3D(Target.Position);
-			MonsterAffixHelpers.SpawnGroundDot(this, ActorSno._x1_monsteraffix_orbiter_focalpoint, focalPos, 5f, 0.5f, 4f, 0.3f, DamageType.Lightning);
+			MonsterAffixHelpers.SpawnGroundDot(this, ActorSno._x1_monsteraffix_orbiter_focalpoint, focalPos, 5f, 0.5f, ScriptFormula(15), ScriptFormula(0), DamageType.Lightning);
 			for (int i = 0; i < 3; i++)
 			{
 				float startAngle = i * (float)(Math.PI * 2.0 / 3.0);
@@ -778,7 +843,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				proj.OnCollision = (hit) =>
 				{
 					if (hit == User) return;
-					WeaponDamage(hit, 0.3f, DamageType.Lightning);
+					Damage(hit, ScriptFormula(0), ScriptFormula(1), DamageType.Lightning);
 				};
 				proj.LaunchCircle(focalPos, 7f, 0.35f, 5f);
 			}
@@ -810,7 +875,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					TranslateEffect(pulse, next, 0.4f);
 				}
 				var victims = GetEnemiesInRadius(pulse.Position, 6f);
-				WeaponDamage(victims, 0.35f, DamageType.Cold);
+				Damage(victims, ScriptFormula(4), 0f, DamageType.Cold);
 				foreach (var victim in victims.Actors)
 					AddBuff(victim, new DebuffChilled(0.4f, WaitSeconds(1.5f)));
 			};
@@ -840,7 +905,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					victim.PlayEffectGroup(170232);
 					victim.Snap(exitPos);
 					victim.PlayEffectGroup(170232);
-					WeaponDamage(victim, 0.3f, DamageType.Arcane);
+					Damage(victim, ScriptFormula(20), ScriptFormula(21), DamageType.Arcane);
 				}
 			};
 			yield break;
@@ -960,7 +1025,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (base.Update()) return true;
 				if (Target?.World == null || Target.Dead) return false;
 				if (_chainTimer != null && !_chainTimer.TimedOut) return false;
-				_chainTimer = WaitSeconds(0.5f);
+				var interval = ScriptFormula(5);
+				_chainTimer = WaitSeconds(interval);
 				if (!MonsterAffixHelpers.HeroNear(Target)) return false;
 
 				var peers = MonsterAffixHelpers.GetPackmates(Target, 45f);
@@ -979,7 +1045,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 						if (MonsterAffixHelpers.DistanceToSegment2D(enemy.Position, Target.Position, peer.Position) <= 3.0f)
 						{
 							damaged.Add(enemy.GlobalID);
-							WeaponDamage(enemy, 0.35f, DamageType.Fire);
+							Damage(enemy, ScriptFormula(2) * interval, 0f, DamageType.Fire);
 							SpawnEffect(ActorSno._monsteraffix_linked_chainhit, enemy.Position, 0, WaitSeconds(0.5f));
 						}
 					}
@@ -1184,6 +1250,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				};
 				clone.GroupId = User.GroupId;
 				clone.IsIllusion = true;
+				clone.Attributes[GameAttributes.Damage_Done_Reduction_Percent] = ScriptFormula(3);
 				clone.Scale = User.Scale * 0.85f;
 				clone.Attributes[GameAttributes.Hitpoints_Max] = Math.Max(1f, User.Attributes[GameAttributes.Hitpoints_Max] * 0.25f);
 				clone.Attributes[GameAttributes.Hitpoints_Cur] = clone.Attributes[GameAttributes.Hitpoints_Max_Total];

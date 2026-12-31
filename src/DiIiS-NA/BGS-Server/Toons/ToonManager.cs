@@ -1,9 +1,12 @@
 ﻿using DiIiS_NA.Core.Helpers.Math;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.Storage;
+using DiIiS_NA.Core.Storage.AccountDataBase;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.GameServer.GSSystem.SkillsSystem;
 using DiIiS_NA.LoginServer.AccountsSystem;
+using NHibernate;
+using NHibernate.Criterion;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -188,14 +191,8 @@ namespace DiIiS_NA.LoginServer.Toons
 		public static Toon GetToonByDBToon(DBToon dbToon, GameDBSession session = null)
 		{
 			if (dbToon == null) return null;
-			if (LoadedToons.ContainsKey(dbToon.Id))
-				return LoadedToons[dbToon.Id];
-			else
-			{
-				var toon = new Toon(dbToon, session);
-				LoadedToons.TryAdd(dbToon.Id, toon);
-				return toon;
-			}
+			// One object per hero: two would write over each other's row.
+			return LoadedToons.GetOrAdd(dbToon.Id, _ => new Toon(dbToon, session));
 		}
 
 		public static Account GetOwnerAccountByToonLowId(ulong id)
@@ -219,6 +216,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
+		public static IEnumerable<Toon> LoadedToonsOf(ulong gameAccountId)
+		{
+			foreach (var pair in LoadedToons)
+				if (pair.Value.GameAccountId == gameAccountId)
+					yield return pair.Value;
+		}
+
 		public static Toon GetDeletedToon(GameAccount account)
 		{
 			var query = DBSessions.SessionQueryWhere<DBToon>(dbt => dbt.DBGameAccount.Id == account.PersistentID && dbt.Deleted && !dbt.Archieved);
@@ -229,6 +233,48 @@ namespace DiIiS_NA.LoginServer.Toons
 		public static List<Toon> GetToonsForGameAccount(GameAccount account) =>
 			DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == account.PersistentID && !t.Deleted && !t.Archieved)
 				.Select(dbt => GetToonByLowId(dbt.Id)).ToList();
+
+		public static Dictionary<ulong, List<Toon>> GetToonsByGameAccount(ulong[] accountIds)
+		{
+			using var session = SessionProvider.SessionFactory.OpenStatelessSession();
+			return session.QueryOver<DBToon>()
+				.Where(t => t.DBGameAccount.Id.IsIn(accountIds) && !t.Deleted && !t.Archieved)
+				.OrderBy(t => t.Id).Asc
+				.Select(t => t.DBGameAccount.Id, t => t.Id)
+				.List<object[]>()
+				.GroupBy(ids => (ulong)ids[0], ids => GetToonByLowId((ulong)ids[1]))
+				.ToDictionary(g => g.Key, g => g.ToList());
+		}
+
+		// One page of a Greater Rift leaderboard, best first, and how many accounts are on it in all. An account counts with its best hero.
+		// The order is that of LeaderboardPlace.Score.
+		public static (List<LeaderboardPlace> Page, int Total) GetRiftLeaderboard(bool season, bool hardcore, ToonClass heroClass,
+			uint offset, uint limit, ulong[] onlyAccounts = null)
+		{
+			using var session = SessionProvider.SessionFactory.OpenStatelessSession();
+			return Read(offset, limit);
+
+			(List<LeaderboardPlace>, int) Read(uint skip, uint take)
+			{
+				var query = session.CreateSQLQuery($"""
+					SELECT dbgameaccount_id, id, highestsolorift, solorifttimems, soloriftdate, count(*) OVER () AS total FROM (
+						SELECT DISTINCT ON (dbgameaccount_id) dbgameaccount_id, id, highestsolorift, solorifttimems, soloriftdate FROM toons
+						WHERE highestsolorift > 0 AND NOT deleted AND NOT archieved AND ishardcore = :hardcore AND class = :class
+							{(season ? "AND isseasoned" : "")} {(onlyAccounts != null ? "AND dbgameaccount_id IN (:accounts)" : "")}
+						ORDER BY dbgameaccount_id, highestsolorift DESC, solorifttimems, soloriftdate, id) best
+					ORDER BY highestsolorift DESC, solorifttimems, soloriftdate, dbgameaccount_id LIMIT :take OFFSET :skip
+					""")
+					.AddScalar("dbgameaccount_id", NHibernateUtil.Int64).AddScalar("id", NHibernateUtil.Int64)
+					.AddScalar("highestsolorift", NHibernateUtil.Int32).AddScalar("solorifttimems", NHibernateUtil.Int32)
+					.AddScalar("soloriftdate", NHibernateUtil.Int32).AddScalar("total", NHibernateUtil.Int64)
+					.SetBoolean("hardcore", hardcore).SetString("class", heroClass.ToString())
+					.SetInt64("take", take).SetInt64("skip", skip);
+				if (onlyAccounts != null) query.SetParameterList("accounts", onlyAccounts.Select(a => (long)a));
+				var rows = query.List<object[]>();
+				if (rows.Count == 0) return (new(), skip == 0 ? 0 : Read(0, 1).Item2);
+				return (rows.Select(r => new LeaderboardPlace((ulong)(long)r[0], (ulong)(long)r[1], (int)r[2], (int)r[3], (int)r[4])).ToList(), (int)(long)rows[0][5]);
+			}
+		}
 
 		public static List<Toon> GetFallenToonsForGameAccount(GameAccount account) =>
 			DBSessions.SessionQueryWhere<DBToon>(t => t.DBGameAccount.Id == account.PersistentID && t.isHardcore && t.Dead && t.Archieved && !t.Deleted)

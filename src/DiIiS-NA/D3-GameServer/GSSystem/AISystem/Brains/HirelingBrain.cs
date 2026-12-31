@@ -26,6 +26,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		private Actor _target { get; set; }
 		private TickTimer _powerDelay;
 		private bool Feared = false;
+		private TickTimer _noWayRetry;
+		private TickTimer _leftBehind;
 
 		public HirelingBrain(Actor body, Player master)
 			: base(body)
@@ -50,6 +52,17 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			if (Owner == null || Body?.World == null || Owner.World != Body.World) return;
 
 			if (Body.World.Game.Paused) return;
+
+			if (Body.World.Game.HasActiveCinematic(Body.World))
+			{
+				if (CurrentAction != null)
+				{
+					CurrentAction.Cancel(tickCounter);
+					CurrentAction = null;
+				}
+				_powerDelay = null;
+				return;
+			}
 
 			if (Body.Attributes[GameAttributes.Frozen] ||
 				Body.Attributes[GameAttributes.Stunned] ||
@@ -89,6 +102,36 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			else
 				Feared = false;
 
+			var leash = Minion.EscortLeash;
+			var ownerPos = Owner.Position;
+			var distToOwner = MovementHelpers.GetDistance(Body.Position, ownerPos);
+			if (distToOwner <= leash) _leftBehind = null;
+			// Match quest escorts: if outrun or behind a closed door for a second, catch up beside the hero.
+			else if ((_leftBehind ??= new SecondsTickTimer(Body.World.Game, 1f)).TimedOut)
+			{
+				_leftBehind = null;
+				CurrentAction?.Cancel(tickCounter);
+				CurrentAction = null;
+				Body.Teleport(BesideOwner());
+				Body.RefreshRevealState();
+				return;
+			}
+			if (distToOwner > leash && CurrentAction is PowerAction or MoveToTargetWithPathfindAction)
+			{
+				CurrentAction.Cancel(tickCounter);
+				CurrentAction = null;
+			}
+			if (CurrentAction is MoveToPointAction move && MovementHelpers.GetDistance(move.Goal, ownerPos) > 16f)
+			{
+				move.Cancel(tickCounter);
+				CurrentAction = null;
+			}
+			if (CurrentAction == null && distToOwner > 20f && _noWayRetry is not { TimedOut: false })
+			{
+				if (WalkTo(BesideOwner())) return;
+				_noWayRetry = new SecondsTickTimer(Body.World.Game, 1f);
+			}
+
 			if (CurrentAction == null)
 			{
 				if (_powerDelay == null)
@@ -98,7 +141,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				int powerToUse = targets.Count != 0 ? PickPowerToUse() : -1;
 				float attackRange = powerToUse > 0 ? AttackRange(powerToUse) : 0f;
 				targets.RemoveAll(t => !CanAttack(t, attackRange));
-				if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, Owner.Position) < 80f)
+				if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, Owner.Position) < leash)
 				{
 					if (powerToUse > 0)
 					{
@@ -129,17 +172,40 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				else
 				{
 					var distToMaster = PowerMath.Distance2D(Body.Position, Owner.Position);
-					if ((distToMaster > 8f) || (distToMaster < 3f))
+					if (distToMaster > 8f || distToMaster < 1.5f)
 					{
-						var Rand = FastRandom.Instance;
-						var position = Owner.Position;
-						float angle = (float)(Rand.NextDouble() * Math.PI * 2);
-						float radius = 3f + (float)Rand.NextDouble() * (8f - 3f);
-						var near = new Vector3D(position.X + (float)Math.Cos(angle) * radius, position.Y + (float)Math.Sin(angle) * radius, position.Z);
-						CurrentAction = new MoveToPointAction(Body, near);
+						if (distToMaster < 1.5f)
+						{
+							var aside = BesideOwner();
+							if (MovementHelpers.GetDistance(aside, ownerPos) >= 1.5f) WalkTo(aside);
+						}
+						else
+						{
+							var Rand = FastRandom.Instance;
+							float angle = (float)(Rand.NextDouble() * Math.PI * 2);
+							float radius = 3.5f + (float)Rand.NextDouble() * (7.5f - 3.5f);
+							var near = new Vector3D(ownerPos.X + (float)Math.Cos(angle) * radius, ownerPos.Y + (float)Math.Sin(angle) * radius, ownerPos.Z);
+							var dest = MovementHelpers.IsWalkableLine(Body.World, ownerPos, near)
+								? MovementHelpers.OnGround(Body.World, near)
+								: BesideOwner();
+							WalkTo(dest);
+						}
 					}
 				}
 			}
+		}
+
+		private Vector3D BesideOwner() =>
+			MovementHelpers.Beside(Body.World, Owner.Position, Body.Position);
+
+		private bool WalkTo(Vector3D goal)
+		{
+			var path = MovementHelpers.IsWalkableLine(Body.World, Body.Position, Body.Position)
+				? MovementHelpers.FindPath(Body.World, Body.Position, goal)
+				: new[] { goal };
+			if (path == null) return false;
+			CurrentAction = new MoveToPointAction(Body, path[0]) { Goal = goal };
+			return true;
 		}
 
 		protected virtual int PickPowerToUse()

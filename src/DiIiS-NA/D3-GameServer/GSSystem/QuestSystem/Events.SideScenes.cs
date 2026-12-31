@@ -23,7 +23,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		private const int JarOfSouls = 84767, StrangerInNeed = 221565, GuardianSpirits = 87614, ForgedInBattle = 148860, CursedGlacier = 368056;
 		private const int JarOfSoulsTimer = 85007, ForgeTimer = 148869;
 		// The data gives the forge's and the glacier's timers no length; the jar's is the retail one.
-		private const int JarSeconds = 55, ForgeSeconds = 60, GlacierSeconds = 90;
+		private const int JarSeconds = 60, ForgeSeconds = 60, GlacierSeconds = 90;
 		private const int GlacierWaves = 5, WavesObjective = 1;
 		internal const int GlacierScene = 188826;
 		private const int LookEvery = 15, DesertedTicks = 1200;
@@ -39,6 +39,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			// How far from the center the heroes may go before the event is deserted.
 			public float Room = what.Reach + 60f;
 			public bool Launched, Won, TimeUp;
+			// The heroes only have to live through it: nobody is marked as a target until the clock has run out.
+			public bool Surviving;
 			// Once, however the event ends; Undo only when it has to start over.
 			public Action Closing, Undo;
 
@@ -160,11 +162,17 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			if (stage.Launched) Game.QuestManager.SideAdvance();
 		}
 
-		private void Countdown(Stage stage, int timer, int seconds) => StartTimedEvent(stage.World, timer, seconds, () =>
+		private void Countdown(Stage stage, int timer, int seconds, bool hasBar = false)
 		{
-			stage.TimeUp = true;
-			EndTimedEvent();
-		});
+			stage.Surviving = true;
+			StartTimedEvent(stage.World, timer, seconds, () =>
+			{
+				stage.TimeUp = true;
+				stage.Surviving = false;
+				SideEvent.Mark(stage.Foes.Where(foe => !IsGone(foe)));
+				EndTimedEvent();
+			}, hasBar ? stage.What.Quest : 0);
+		}
 
 		private static bool IsGone(Actor actor) => actor == null || actor.Dead || actor.World == null;
 		private static bool IsUsed(Actor gizmo) => gizmo == null || gizmo.Attributes[GameAttributes.Gizmo_Has_Been_Operated];
@@ -174,7 +182,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			if (gizmo == null) return;
 			gizmo.Attributes[GameAttributes.Disabled] = locked;
 			gizmo.Attributes[GameAttributes.Gizmo_Has_Been_Operated] = false;
-			gizmo.Attributes[GameAttributes.Chest_Open, 0xFFFFFF] = false;
+			if (gizmo is not Door) gizmo.Attributes[GameAttributes.Chest_Open, 0xFFFFFF] = false;
 			gizmo.Attributes.BroadcastChangedIfRevealed();
 		}
 
@@ -191,11 +199,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			if (stage.World.NearestWalkable(place.X, place.Y, 0f, 10f) is { } ground && Math.Abs(ground.Z - place.Z) < 6f) place = ground;
 			var foe = stage.World.SpawnMonster(who, place);
 			if (foe == null) return null;
-			if (stage.Launched)
-			{
-				foe.Attributes[GameAttributes.Quest_Monster] = true;
-				foe.Attributes.BroadcastChangedIfRevealed();
-			}
+			if (stage.Launched && !stage.Surviving) SideEvent.Mark(new[] { foe });
 			stage.Foes.Add(foe);
 			return foe;
 		}
@@ -225,7 +229,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		private static void Say(Stage stage, int conversation, Actor speaker = null)
 		{
 			foreach (var hero in stage.Heroes.ToList())
-				hero.Conversations.StartConversation(conversation, speaker, requirePresentSpeakers: speaker != null);
+				hero.Conversations.StartConversation(conversation, speaker, requirePresentSpeakers: speaker is not null and not Gizmo);
 		}
 
 		private static Func<bool> Offer(Stage stage, Actor host, int talk)
@@ -270,7 +274,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				Show(jar);
 				Lock(jar, false);
 			};
-			var halfway = 0;
+			var laterOn = 0;
 			return scene
 				.WaitUntil(() => IsUsed(jar))
 				.Then(() =>
@@ -278,16 +282,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					stage.Room = 85f;
 					Launch(stage);
 					foreach (var gate in gates) gate.Close();
-					Countdown(stage, JarOfSoulsTimer, JarSeconds);
-					halfway = Game.TickCounter + JarSeconds * 30;
+					Countdown(stage, JarOfSoulsTimer, JarSeconds, hasBar: true);
+					laterOn = Game.TickCounter + 26 * 60;
 					Say(stage, 138358);
 					Game.Play(new SceneScript(stage.World, () => stage.Launched && !stage.Won && !stage.TimeUp && Game.CurrentSideQuest == JarOfSouls)
-						.WaitUntil(() => Game.TickCounter >= halfway && Quiet(stage))
-						.Then(() =>
-						{
-							Say(stage, 138371);
-							Foe(stage, ActorSno._p2_ghost_a_jarofsouls, 103.48f, 104.08f, 2.24f);
-						}));
+						.WaitUntil(() => Game.TickCounter >= laterOn && Quiet(stage))
+						.Then(() => Say(stage, 138371)));
 				})
 				.WaitUntil(WavesUntilTimeUp(stage,
 					() => Foes(stage, ActorSno._skeleton_a, (97.46f, 52.7f), (51.35f, 99.26f), (102.5f, 152.38f), (149.13f, 100.64f)),
@@ -295,7 +295,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 					() => Foes(stage, ActorSno._skeleton_a, (105.5f, 49.84f), (50.27f, 107.71f), (93.57f, 153.15f), (148.08f, 91.81f),
 						(89.34f, 50.73f), (50.65f, 90.72f), (112.19f, 153.21f), (147.05f, 109.11f)),
 					() => Foes(stage, ActorSno._skeleton_twohander_b, (61.5f, 61.38f), (63.07f, 137.63f), (133.87f, 139.29f), (135.1f, 59.07f))))
-				.Then(() => Game.QuestManager.SideAdvance())
+				.Then(() =>
+				{
+					Game.QuestManager.SideAdvance();
+					Foe(stage, ActorSno._p2_ghost_a_jarofsouls, 103.48f, 104.08f, 2.24f);
+				})
 				.WaitUntil(() => stage.Beaten)
 				.Then(() =>
 				{
@@ -314,21 +318,36 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			const float PitFloor = -14f;
 			var maiden = stage.Cast(ActorSno._a1dun_leoric_ironmaiden_event).FirstOrDefault() as Door;
 			var merhan = stage.Cast(ActorSno._omninpc_tristram_male_leoric_rescueevent).FirstOrDefault();
+			var unburiedSpawner = stage.Cast(ActorSno._a1dun_leoric_unburied_a_unique).FirstOrDefault();
+			var zombieSpawners = stage.Cast(ActorSno._spawner_inferno_zombie_shortclimb);
 			var pit = stage.At(0f, 0f, PitFloor).Z;
 			Func<bool> hasThanked = null;
 			Lock(maiden, true);
-			stage.Undo = () => Lock(maiden, true);
+			stage.Undo = () =>
+			{
+				maiden?.Close();
+				Lock(maiden, true);
+				Show(merhan, false);
+				(merhan as InteractiveNPC)?.WithdrawConversations();
+				Show(unburiedSpawner);
+				foreach (var spawner in zombieSpawners) Show(spawner);
+			};
 			return scene
 				.Then(() =>
 				{
 					Launch(stage);
-					Say(stage, 218060);
+					Say(stage, 218060, maiden);
 				})
 				.WaitUntil(() => stage.Heroes.Any(hero => hero.Position.Z < pit))
 				.Then(() =>
 				{
 					Game.QuestManager.SideAdvance();
-					Foe(stage, ActorSno._unburied_a_unique_leoricboss, 98.59f, 93.58f, -24.73f);
+					Show(unburiedSpawner, false);
+					foreach (var spawner in zombieSpawners) Show(spawner, false);
+					var spot = unburiedSpawner?.Position ?? stage.At(98.59f, 93.58f, -24.73f);
+					var behemoth = Foe(stage, ActorSno._unburied_a_unique_leoricboss,
+						spot.X - stage.At(0f, 0f).X, spot.Y - stage.At(0f, 0f).Y, spot.Z - stage.At(0f, 0f).Z);
+					behemoth?.PlayAnimationAsSpawn(AnimationSno.unburied_spawn_fast);
 					foreach (var (x, y) in new[] { (153.82f, 111.98f), (159.56f, 100.09f), (144.4f, 86.07f), (128.51f, 112.64f) })
 						Foe(stage, ActorSno._zombie_inferno_c, x, y, -24.8f);
 				})

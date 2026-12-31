@@ -32,7 +32,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			_refugees.Clear();
 			_refugeesSaved = 0;
 			_cartsLeft = town.GetActorsBySNO(ActorSno._evacuation_refugee_cart).Count(cart => cart.Visible);
-			StartTimedEvent(town, EvacuationEvent, EvacuationSeconds, () => ToTheGates(town));
+			StartTimedEvent(town, EvacuationEvent, EvacuationSeconds, () => ToTheGates(town), 121792);
 			ListenInteract(ActorSno._evacuation_refugee_cart, _cartsLeft, new RunScript(() => ActiveArrow(Sewer(town))), WorldSno.caout_town);
 			StartConversation(town, 178852);
 			Game.Play(new SceneScript(town, () => IsAt(121792, 21), closing: () =>

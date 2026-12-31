@@ -1,9 +1,11 @@
 ﻿using System.Diagnostics;
+using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
@@ -124,6 +126,7 @@ internal static class ActOneInn
 
         var closest = float.MaxValue;
         var stepped = 0f;
+        var mark = leader.Client.MarkInbox();
         var pressed = 0;
         var longest = 0;
         var clock = Stopwatch.StartNew();
@@ -137,6 +140,12 @@ internal static class ActOneInn
             Thread.Sleep(100);
         }
         Log.Info($"Leah in the inn: closest Risen {closest:0.0}, under 4 units for {longest / 10f:0.0} s, she stepped {stepped:0.0}");
+        // Retail (#437): she runs clear across the room, she doesn't back off a step at a time.
+        leah.TryGetDynamicID(leader.Player, out var id);
+        var runs = leader.Client.MessagesAfter(mark).OfType<ACDTranslateNormalMessage>()
+            .Where(m => m.ActorId == id && m.AnimationTag == (int)AnimationTags.Run && m.MovementSpeed > 0.3f).ToList();
+        if (closest < 9f && runs.Count == 0) return "Leah never ran from the Risen";
+        if (closest < 9f && stepped < 15f) return $"Leah never got farther than {stepped:0.0} units from her place";
         if (longest > 15) return $"A Risen stood {closest:0.0} units from Leah for {longest / 10f:0.0} s";
         return closest < 9f && stepped < 3f ? $"A Risen came within {closest:0.0} units and Leah never stepped back" : null;
     }

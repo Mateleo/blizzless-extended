@@ -36,17 +36,31 @@ python3 -m unittest discover -s tools/campaign-audit -v
 TMPDIR=${TMPDIR:-/tmp}
 if (( ${#TMPDIR} > 32 )); then export TMPDIR=/tmp; fi
 tmp=$(mktemp -d)
-containers_file="$tmp/containers.list"
-: > "$containers_file"
 cleanup() {
-  if [[ -f "$containers_file" ]]; then
-    while IFS= read -r cid; do
-      [[ -n "$cid" ]] && docker rm -f "$cid" >/dev/null 2>&1 || true
-    done < "$containers_file"
-  fi
+  # A timeout forwards TERM to its whole process group. Check the command before
+  # signalling a saved PID, which may have been reused after a worker exited.
+  local file pid
+  for file in "$tmp"/*/timeout.pid; do
+    [[ -s $file ]] || continue
+    pid=$(<"$file")
+    if [[ $pid =~ ^[0-9]+$ ]] && grep -Fzxq "${file%/*}/headless/HeadlessPlay.dll" "/proc/$pid/cmdline" 2>/dev/null; then
+      kill -TERM "$pid" 2>/dev/null || true
+    fi
+  done
+  local cid
+  for file in "$tmp"/*/container.id; do
+    [[ -s $file ]] || continue
+    cid=$(<"$file")
+    docker rm -f "$cid" >/dev/null 2>&1 || true
+  done
   rm -rf "$tmp"
 }
 trap cleanup EXIT
+# SIGKILL bypasses EXIT. An independent observer owns the same private run directory.
+if [[ $mode != fast ]]; then
+  ( trap "" HUP INT TERM; tail --pid="$$" -f /dev/null; if [[ -d $tmp ]]; then cleanup; fi ) &
+  disown "$!"
+fi
 
 build() { nice -n 10 dotnet build "$@" -c Release -warnaserror --nologo -v quiet -m:"${CHECK_BUILD_JOBS:-4}" --disable-build-servers; }
 build tests/Blizzless-Tests.sln
@@ -63,9 +77,9 @@ start_isolated_env() {
   mkdir -p "$workdir"
   cp -a tests/HeadlessPlay/bin/Release/net10.0/linux-x64 "$workdir/headless"
   local password container port
+  # Docker writes the ID even if the shell dies before command substitution returns.
   password=$(cat /proc/sys/kernel/random/uuid)
-  container=$(docker run --rm -d --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$password" postgres:17)
-  echo "$container" >> "$containers_file"
+  container=$(docker run --rm -d --cidfile "$workdir/container.id" --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$password" postgres:17)
   port=$(docker port "$container" 5432/tcp)
   timeout 60 docker exec "$container" sh -c 'until pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.2; done'
   docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres < db/initdb/dump.sql >/dev/null
@@ -78,7 +92,6 @@ start_isolated_env() {
     sed -E "s|Server=[^<]+|$connection|" "src/DiIiS-NA/database.$db.config" > "$workdir/database.$db.config"
     grep -Fq "$connection" "$workdir/database.$db.config" || { echo "Failed to isolate $db database" >&2; exit 1; }
   done
-  echo "$container" > "$workdir/container.id"
 }
 
 run_headless_slot() {
@@ -93,7 +106,11 @@ run_headless_slot() {
   done
   (( attempt < 2000 )) || { echo "No free HeadlessPlay slots" >&2; exit 1; }
   local status=0
-  timeout 25m dotnet "$workdir/headless/HeadlessPlay.dll" --publish "$workdir" --port "$base" --fresh "$@" >"$workdir/run.log" 2>&1 || status=$?
+  timeout -k 5s 40m dotnet "$workdir/headless/HeadlessPlay.dll" --publish "$workdir" --port "$base" --fresh "$@" >"$workdir/run.log" 2>&1 &
+  local child=$!
+  echo "$child" > "$workdir/timeout.pid"
+  wait "$child" || status=$?
+  rm -f "$workdir/timeout.pid"
   exec {lock_fd}>&-
   if (( status != 0 )); then
     cat "$workdir/run.log" >&2

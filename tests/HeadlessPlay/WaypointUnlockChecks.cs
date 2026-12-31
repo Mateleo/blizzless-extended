@@ -40,7 +40,7 @@ public static class WaypointUnlockChecks
     {
         var s = new Session(o, HostSetup.EnsureToons(o, 1, $"wp{Guid.NewGuid():N}"), act: act, quest: quest, step: step, level: 1);
         s.JoinAll(TimeSpan.FromSeconds(90));
-        lock (s.Game.UpdateLock) s.Bot0.Player.Attributes[GameAttributes.Invulnerable] = true;
+        s.Bot0.Protect();
         return s;
     }
 

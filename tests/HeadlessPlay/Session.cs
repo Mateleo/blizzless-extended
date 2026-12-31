@@ -1,3 +1,4 @@
+using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
 using DiIiS_NA.D3_GameServer;
 using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
@@ -30,16 +31,27 @@ public sealed class Bot
     public bool InWorld => Player is { World: not null, BetweenWorlds: false, InGameClient.TickingEnabled: true } p &&
                            (p.Position.X != 0 || p.Position.Y != 0);
 
-    public void Join(int port)
+    public void Join(int port, int receiveBuffer = 0)
     {
         Bnet = OfflineBattleClient.LogIn(Toon);
-        Client = new BotClient(port);
+        Client = new BotClient(port, receiveBuffer);
         Client.Join(Toon.D3EntityId.IdLow, Game.GameId);
     }
 
     public void Leave() => Client?.Close();
 
     public void CompleteLoad() => Client.Send(new LoadCompleteMessage { Id = (int)Opcodes.LoadCompleteMessage });
+
+    // For the whole session: each new place takes the plain attribute away as it finishes loading.
+    public void Protect()
+    {
+        var fixedMap = Player.Attributes.FixedMap;
+        lock (Player.World.Game.UpdateLock)
+        {
+            if (!fixedMap.Contains(FixedAttribute.Invulnerable)) fixedMap.Add(FixedAttribute.Invulnerable, a => a[GameAttributes.Invulnerable] = true);
+            Player.Attributes.BroadcastChangedIfRevealed();
+        }
+    }
 
     public void DrinkPotionIfLow()
     {
@@ -135,9 +147,9 @@ public sealed class Session : IDisposable
         foreach (var bot in Bots.Where(b => b.Client == null || !b.Client.Connected)) Join(bot, perBot);
     }
 
-    public void Join(Bot bot, TimeSpan timeout)
+    public void Join(Bot bot, TimeSpan timeout, int receiveBuffer = 0)
     {
-        bot.Join(Options.Port);
+        bot.Join(Options.Port, receiveBuffer);
         if (!WaitUntil(() => bot.InWorld, timeout))
             throw new TimeoutException($"{bot.Name} never entered a world (bot: {bot.Client.CloseReason ?? "connected"}, packets {bot.Client.Packets})");
         if (!Monitor.TryEnter(Game.Players, timeout))

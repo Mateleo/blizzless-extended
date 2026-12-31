@@ -119,13 +119,18 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 			this.Description = dbGuild.Description;
 			this.MOTD = dbGuild.MOTD;
 			this.RatingPoints = dbGuild.Rating;
-			var ranks = D3.Guild.RankList.ParseFrom(dbGuild.Ranks);
+			var ranks = dbGuild.Ranks is { Length: > 0 }
+				? D3.Guild.RankList.ParseFrom(dbGuild.Ranks)
+				: D3.Guild.RankList.DefaultInstance;
 			this.Ranks = new Dictionary<uint, RankDescriptor>();
 			foreach (var rank in ranks.RanksList)
 				this.Ranks.Add(rank.RankId, new RankDescriptor() { RankName = rank.Name, Privileges = rank.Permissions });
 			this.NewsTime = 0;
 			this.InviteTime = 0;
-			this.Owner = GameAccountManager.GetGameAccountByDBGameAccount(dbGuild.Creator);
+			// Look up by ID so a deleted creator, NULL creator_id (PostgresUserTypeNullable yields proxy #0), or detached proxy does not fail after the session closes.
+			this.Owner = dbGuild.Creator != null && dbGuild.Creator.Id != 0
+				? GameAccountManager.GetAccountByPersistentID(dbGuild.Creator.Id)
+				: null;
 			this.MaxMembers = this.IsClan ? (16U) : 100U;
 			this.Category = (uint)dbGuild.Category;
 			this.Language = (uint)dbGuild.Language;
@@ -188,7 +193,7 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 				DBGuild = this.DBGuild,
 				DBGameAccount = account.DBGameAccount,
 				Note = "",
-				Rank = (account.PersistentID == this.Owner.PersistentID ? 1 : 4)
+				Rank = (this.Owner != null && account.PersistentID == this.Owner.PersistentID ? 1 : 4)
 			};
 			DBSessions.SessionSave(newDBGuildMember);
 
@@ -397,7 +402,7 @@ namespace DiIiS_NA.LoginServer.GuildSystem
 				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.Motd").SetValue(Variant.CreateBuilder().SetStringValue(this.MOTD)));
 				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.Description").SetValue(Variant.CreateBuilder().SetStringValue(this.Description)));
 				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.Category").SetValue(Variant.CreateBuilder().SetUintValue(this.Category)));
-				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.Creator").SetValue(Variant.CreateBuilder().SetUintValue(this.Owner.PersistentID)));
+				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.Creator").SetValue(Variant.CreateBuilder().SetUintValue(this.Owner?.PersistentID ?? 0)));
 				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.Language").SetValue(Variant.CreateBuilder().SetUintValue(this.Language)));
 				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.InviteTime").SetValue(Variant.CreateBuilder().SetUintValue(this.InviteTime)));
 				state.AddAttribute(Attribute.CreateBuilder().SetName("D3.Guild.Flags").SetValue(Variant.CreateBuilder().SetUintValue(this.Flags)));

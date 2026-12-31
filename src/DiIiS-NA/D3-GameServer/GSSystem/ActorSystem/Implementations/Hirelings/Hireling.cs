@@ -6,6 +6,8 @@ using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ObjectsSystem;
+using DiIiS_NA.Core.Helpers.Hash;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Inventory;
@@ -13,6 +15,9 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
+using DiIiS_NA.GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Hireling;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using Resource = DiIiS_NA.Core.MPQ.FileFormats.GameBalance.HeroTable.Resource;
@@ -87,6 +92,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 				Attributes[GameAttributes.Skill, info.Skill4SNOId] = 1;
 			}
 
+			// What the client's panel needs besides the weapon to work out the damage, as for a hero: the basic attack (0 without
+			// one), the attribute that adds to it and the most a critical chance may count.
+			Attributes[GameAttributes.Skill, 30592] = 1;
+			Attributes[GameAttributes.Primary_Damage_Attribute] = (int)Table.Attribute + 1;
+			Attributes[GameAttributes.Crit_Percent_Cap] = player.Toon.HeroTable.CritPercentCap;
+
 			_lastResourceUpdateTick = 0;
 			Attributes[GameAttributes.SkillKit] = skillKit;
 			WalkSpeed = 0.45f;
@@ -95,13 +106,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			Attributes[GameAttributes.Attacks_Per_Second] = 1f;
 			Attributes[GameAttributes.Attacks_Per_Second_Item] = 1.199219f;
 			Attributes[GameAttributes.Casting_Speed] = 1;
-			Attributes[GameAttributes.Damage_Delta, 0] = 1f;
-			Attributes[GameAttributes.Damage_Min, 0] = 1f;
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 2f;
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] = 6f;
 			Attributes[GameAttributes.General_Cooldown] = 0;
 			Attributes[GameAttributes.Hit_Chance] = 1;
-			Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Attributes[GameAttributes.Level] - 35, 0);
+			Attributes[GameAttributes.Hitpoints_Factor_Vitality] = Player.LifePerVitality(Attributes[GameAttributes.Level]);
 			Attributes[GameAttributes.Hitpoints_Max] = 276f;
 			Attributes[GameAttributes.Hitpoints_Cur] = 1f;
 			Attributes[GameAttributes.Level_Cap] = 70;
@@ -137,65 +144,131 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			throw new NotImplementedException();
 		}
 
+		// The follower's row of the client's table: attributes at level 1 and the main one. Leah and Malthael walk with a hero too
+		// and borrow the Scoundrel's and the Templar's.
+		private GameBalance.HirelingTable Table => ((GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][19744].Data).Hirelings
+			.First(row => row.SNOProxy == (int)proxySNO);
+
+		// Retail's sheet for a Templar at levels 13, 15, 20 and 27 and an Enchantress at 28: 3 a level in the main attribute,
+		// 2 in Vitality and 1 in the others, on top of the table's level 1 values.
+		private float FromLevel(float atLevelOne, float perLevel) => atLevelOne + (Attributes[GameAttributes.Level] - 1) * perLevel;
+
+		public float PrimaryAttribute => Table.Attribute switch
+		{
+			GameBalance.PrimaryAttribute.Strength => Attributes[GameAttributes.Strength_Total],
+			GameBalance.PrimaryAttribute.Dexterity => Attributes[GameAttributes.Dexterity_Total],
+			GameBalance.PrimaryAttribute.Intelligence => Attributes[GameAttributes.Intelligence_Total],
+			_ => 0f,
+		};
+
+		// The part of a follower's life that Vitality does not give follows the client's healing table. The same panels put the
+		// Templar at 12 % of it and the Enchantress at 10 %; the Scoundrel, never seen, takes hers.
+		private float LifeFromLevel => ScriptFormulaEvaluator.BalanceTable("Healing", Attributes[GameAttributes.Level])
+			* (Table.Attribute == GameBalance.PrimaryAttribute.Strength ? 0.12f : 0.10f);
+
+		public void LevelUp(int level)
+		{
+			Attributes[GameAttributes.Level] = level;
+			UpdateAttributes();
+		}
+
 		public void UpdateAttributes()
 		{
-			if (!IsHireling || owner == null)
+			if (!IsHireling && !IsProxy || owner == null || !_equipment.ContainsKey(owner))
 				return;
-			try
+
+			var table = Table;
+			float PerLevel(GameBalance.PrimaryAttribute attribute) => table.Attribute == attribute ? 3f : 1f;
+			Attributes[GameAttributes.Strength] = FromLevel(table.F0, PerLevel(GameBalance.PrimaryAttribute.Strength)) + GetItemBonus(GameAttributes.Strength_Item);
+			Attributes[GameAttributes.Dexterity] = FromLevel(table.F1, PerLevel(GameBalance.PrimaryAttribute.Dexterity)) + GetItemBonus(GameAttributes.Dexterity_Item);
+			Attributes[GameAttributes.Intelligence] = FromLevel(table.F2, PerLevel(GameBalance.PrimaryAttribute.Intelligence)) + GetItemBonus(GameAttributes.Intelligence_Item);
+			Attributes[GameAttributes.Vitality] = FromLevel(table.F3, 2f) + GetItemBonus(GameAttributes.Vitality_Item);
+
+			Attributes[GameAttributes.Attacks_Per_Second_Item] = GetItemBonus(GameAttributes.Attacks_Per_Second_Item);
+			Attributes[GameAttributes.Crit_Percent_Bonus_Capped] = GetItemBonus(GameAttributes.Crit_Percent_Bonus_Capped);
+			Attributes[GameAttributes.Weapon_Crit_Chance] = GetItemBonus(GameAttributes.Weapon_Crit_Chance);
+			Attributes[GameAttributes.Crit_Damage_Percent] = GetItemBonus(GameAttributes.Crit_Damage_Percent);
+			Attributes[GameAttributes.Crit_Percent_Bonus_Uncapped] = GetItemBonus(GameAttributes.Crit_Percent_Bonus_Uncapped);
+
+			Attributes[GameAttributes.Armor_Item] = GetItemBonus(GameAttributes.Armor_Item);
+			for (int i = 0; i < 7; i++)
 			{
-				Attributes[GameAttributes.Vitality] = 5f + (Attributes[GameAttributes.Level] * 2) + (GetItemBonus(GameAttributes.Vitality_Item));
-				Attributes[GameAttributes.Strength] = 5f + (Attributes[GameAttributes.Level] * (this is Templar ? 3 : 1)) + (GetItemBonus(GameAttributes.Strength_Item));
-				Attributes[GameAttributes.Dexterity] = 5f + (Attributes[GameAttributes.Level] * (this is Scoundrel ? 3 : 1)) + (GetItemBonus(GameAttributes.Dexterity_Item));
-				Attributes[GameAttributes.Intelligence] = 5f + (Attributes[GameAttributes.Level] * (this is Enchantress ? 3 : 1)) + (GetItemBonus(GameAttributes.Intelligence_Item));
-
-				Attributes[GameAttributes.Attacks_Per_Second_Item] = GetItemBonus(GameAttributes.Attacks_Per_Second_Item);
-				Attributes[GameAttributes.Crit_Percent_Bonus_Capped] = GetItemBonus(GameAttributes.Crit_Percent_Bonus_Capped);
-				Attributes[GameAttributes.Weapon_Crit_Chance] = GetItemBonus(GameAttributes.Weapon_Crit_Chance);
-				Attributes[GameAttributes.Crit_Damage_Percent] = 0.5f + GetItemBonus(GameAttributes.Crit_Damage_Percent);
-				Attributes[GameAttributes.Crit_Percent_Bonus_Uncapped] = GetItemBonus(GameAttributes.Crit_Percent_Bonus_Uncapped);
-
-				Attributes[GameAttributes.Armor_Item] = GetItemBonus(GameAttributes.Armor_Item);
-				for (int i = 0; i < 7; i++)
-				{
-					Attributes[GameAttributes.Damage_Weapon_Min, i] = Math.Max(GetItemBonus(GameAttributes.Damage_Weapon_Min, i), 2f) + GetItemBonus(GameAttributes.Damage_Min, i);
-					Attributes[GameAttributes.Damage_Weapon_Delta, i] = Math.Max(GetItemBonus(GameAttributes.Damage_Weapon_Delta_Total, i), 2f) + GetItemBonus(GameAttributes.Damage_Delta, i);
-					Attributes[GameAttributes.Damage_Weapon_Bonus_Min, i] = GetItemBonus(GameAttributes.Damage_Weapon_Bonus_Min, i);
-					Attributes[GameAttributes.Damage_Weapon_Bonus_Delta, i] = GetItemBonus(GameAttributes.Damage_Weapon_Bonus_Delta, i);
-					Attributes[GameAttributes.Resistance, i] = GetItemBonus(GameAttributes.Resistance, i);
-				}
-				Attributes[GameAttributes.Resistance_All] = GetItemBonus(GameAttributes.Resistance_All);
-				Attributes[GameAttributes.Resistance_Percent_All] = GetItemBonus(GameAttributes.Resistance_Percent_All);
-				Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee] = GetItemBonus(GameAttributes.Damage_Percent_Reduction_From_Melee);
-				Attributes[GameAttributes.Damage_Percent_Reduction_From_Ranged] = GetItemBonus(GameAttributes.Damage_Percent_Reduction_From_Ranged);
-
-				Attributes[GameAttributes.Thorns_Fixed] = GetItemBonus(GameAttributes.Thorns_Fixed, 0);
-
-				Attributes[GameAttributes.Steal_Health_Percent] = GetItemBonus(GameAttributes.Steal_Health_Percent);
-				Attributes[GameAttributes.Hitpoints_On_Hit] = GetItemBonus(GameAttributes.Hitpoints_On_Hit);
-				Attributes[GameAttributes.Hitpoints_On_Kill] = GetItemBonus(GameAttributes.Hitpoints_On_Kill);
-
-				Attributes[GameAttributes.Magic_Find] = GetItemBonus(GameAttributes.Magic_Find);
-				Attributes[GameAttributes.Gold_Find] = GetItemBonus(GameAttributes.Gold_Find);
-
-				Attributes[GameAttributes.Dodge_Chance_Bonus] = GetItemBonus(GameAttributes.Dodge_Chance_Bonus);
-
-				Attributes[GameAttributes.Block_Amount_Item_Min] = GetItemBonus(GameAttributes.Block_Amount_Item_Min);
-				Attributes[GameAttributes.Block_Amount_Item_Delta] = GetItemBonus(GameAttributes.Block_Amount_Item_Delta);
-				Attributes[GameAttributes.Block_Amount_Bonus_Percent] = GetItemBonus(GameAttributes.Block_Amount_Bonus_Percent);
-				Attributes[GameAttributes.Block_Chance] = GetItemBonus(GameAttributes.Block_Chance_Item_Total);
-				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Item] = GetItemBonus(GameAttributes.Hitpoints_Max_Percent_Bonus_Item);
-				Attributes[GameAttributes.Hitpoints_Max_Bonus] = GetItemBonus(GameAttributes.Hitpoints_Max_Bonus);
-				Attributes[GameAttributes.Hitpoints_Factor_Vitality] = 10f + Math.Max(Attributes[GameAttributes.Level] - 35, 0);
-				Attributes[GameAttributes.Hitpoints_Regen_Per_Second] = GetItemBonus(GameAttributes.Hitpoints_Regen_Per_Second) + 10f + (10f * Attributes[GameAttributes.Level]);
-
-				Attributes[GameAttributes.Core_Attributes_From_Item_Bonus_Multiplier] = 1;
-				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = 1;
-				Attributes[GameAttributes.Hitpoints_Max] = 276f;
-				Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
+				// Bare hands do 2-4 physical, as a hero's. The weapon's own totals already hold its bonus damage.
+				var bareHands = i == 0 ? 2f : 0f;
+				Attributes[GameAttributes.Damage_Weapon_Min, i] = Math.Max(GetItemBonus(GameAttributes.Damage_Weapon_Min_Total, i), bareHands) + GetItemBonus(GameAttributes.Damage_Min, i);
+				Attributes[GameAttributes.Damage_Weapon_Delta, i] = Math.Max(GetItemBonus(GameAttributes.Damage_Weapon_Delta_Total, i), bareHands) + GetItemBonus(GameAttributes.Damage_Delta, i);
+				Attributes[GameAttributes.Resistance, i] = GetItemBonus(GameAttributes.Resistance, i);
 			}
-			catch { }
+			Attributes[GameAttributes.Resistance_All] = GetItemBonus(GameAttributes.Resistance_All);
+			Attributes[GameAttributes.Resistance_Percent_All] = GetItemBonus(GameAttributes.Resistance_Percent_All);
+			Attributes[GameAttributes.Damage_Percent_Reduction_From_Melee] = GetItemBonus(GameAttributes.Damage_Percent_Reduction_From_Melee);
+			Attributes[GameAttributes.Damage_Percent_Reduction_From_Ranged] = GetItemBonus(GameAttributes.Damage_Percent_Reduction_From_Ranged);
+
+			Attributes[GameAttributes.Thorns_Fixed] = GetItemBonus(GameAttributes.Thorns_Fixed, 0);
+
+			Attributes[GameAttributes.Steal_Health_Percent] = GetItemBonus(GameAttributes.Steal_Health_Percent);
+			Attributes[GameAttributes.Hitpoints_On_Hit] = GetItemBonus(GameAttributes.Hitpoints_On_Hit);
+			Attributes[GameAttributes.Hitpoints_On_Kill] = GetItemBonus(GameAttributes.Hitpoints_On_Kill);
+
+			Attributes[GameAttributes.Magic_Find] = GetItemBonus(GameAttributes.Magic_Find);
+			Attributes[GameAttributes.Gold_Find] = GetItemBonus(GameAttributes.Gold_Find);
+
+			Attributes[GameAttributes.Dodge_Chance_Bonus] = GetItemBonus(GameAttributes.Dodge_Chance_Bonus);
+
+			Attributes[GameAttributes.Block_Amount_Item_Min] = GetItemBonus(GameAttributes.Block_Amount_Item_Min);
+			Attributes[GameAttributes.Block_Amount_Item_Delta] = GetItemBonus(GameAttributes.Block_Amount_Item_Delta);
+			Attributes[GameAttributes.Block_Amount_Bonus_Percent] = GetItemBonus(GameAttributes.Block_Amount_Bonus_Percent);
+			Attributes[GameAttributes.Block_Chance] = GetItemBonus(GameAttributes.Block_Chance_Item_Total);
+			Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Item] = GetItemBonus(GameAttributes.Hitpoints_Max_Percent_Bonus_Item);
+			Attributes[GameAttributes.Hitpoints_Max_Bonus] = GetItemBonus(GameAttributes.Hitpoints_Max_Bonus);
+			Attributes[GameAttributes.Hitpoints_Factor_Vitality] = Player.LifePerVitality(Attributes[GameAttributes.Level]);
+			Attributes[GameAttributes.Hitpoints_Regen_Per_Second] = GetItemBonus(GameAttributes.Hitpoints_Regen_Per_Second) + 10f + (10f * Attributes[GameAttributes.Level]);
+
+			Attributes[GameAttributes.Core_Attributes_From_Item_Bonus_Multiplier] = 1;
+			Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = 1;
+			Attributes[GameAttributes.Hitpoints_Max] = LifeFromLevel;
+			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
 
 			Attributes.BroadcastChangedIfRevealed();
+		}
+
+		private const int MainHand = 21, OffHand = 22;
+
+		// What a follower carries when they join. Retail's Templar brings a plain spear and shield, and the Enchantress a magic staff
+		// with 20 Intelligence, which only this property of the data can roll; the Scoundrel's crossbow is ours, by analogy.
+		private (int Slot, string Item, string Affix)[] StarterGear => (int)Attributes[GameAttributes.Hireling_Class] switch
+		{
+			1 => new[] { (MainHand, "Spear_001", (string)null), (OffHand, "Shield_001", null) },
+			2 => new[] { (MainHand, "Crossbow_001", (string)null) },
+			3 => new[] { (MainHand, "Staff_002", "1xx_Int 1 Two-Handed") },
+			_ => Array.Empty<(int, string, string)>(),
+		};
+
+		// Once for each hero and follower, or a hero could take the gear off, sell it and have it back. A follower who already
+		// holds something from the hero keeps that.
+		private void GiveStarterGear(Player player)
+		{
+			int hirelingClass = Attributes[GameAttributes.Hireling_Class];
+			var profile = World.Game.GameDbSession.SessionQueryWhere<DBHireling>(dbh => dbh.DBToon.Id == player.Toon.PersistentID && dbh.Class == hirelingClass).FirstOrDefault();
+			if (profile == null || profile.StarterGear) return;
+			profile.StarterGear = true;
+			World.Game.GameDbSession.SessionUpdate(profile);
+			if (_equipment[player].ContainsKey(MainHand) || _equipment[player].ContainsKey(OffHand)) return;
+
+			foreach (var (slot, name, affix) in StarterGear)
+			{
+				var item = ItemGenerator.CookFromDefinition(World, ItemGenerator.GetItemDefinition(StringHashHelper.HashItemName(name)), 1);
+				if (affix != null)
+				{
+					AffixGenerator.AddAffix(item, StringHashHelper.HashItemName(affix), true);
+					item.Attributes[GameAttributes.Item_Quality_Level] = 3;
+				}
+				item.Owner = this;
+				item.Attributes[GameAttributes.Item_Equipped] = true;
+				item.SetInventoryLocation(slot, 0, 0);
+				player.Inventory.SaveItemToDB(player.Toon.GameAccount.DBGameAccount, player.Toon.DbToon, (EquipmentSlotId)slot, item, hirelingClass);
+				_equipment[player].Add(slot, item);
+			}
 		}
 
 		public override void OnHire(Player player)
@@ -208,25 +281,44 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			if (IsHireling || IsProxy)
 				return;
 
-			Unreveal(player);
 			var hireling = CreateHireling(World, hirelingSNO, Tags);
-			hireling.SetUpAttributes(player);
-			hireling.GBHandle.Type = 4;
-			hireling.GBHandle.GBID = hirelingGBID;
-
-			hireling.Attributes[GameAttributes.Pet_Creator] = player.PlayerIndex + 1;
-			hireling.Attributes[GameAttributes.Pet_Type] = 1;
-			hireling.Attributes[GameAttributes.Pet_Owner] = player.PlayerIndex + 1;
-			hireling.Attributes[GameAttributes.Untargetable] = false;
-			hireling.Attributes[GameAttributes.NPC_Is_Escorting] = true;
-
 			hireling.RotationW = RotationW;
 			hireling.RotationAxis = RotationAxis;
-
-			hireling.EnterWorld(Position);
-			hireling.Brain = new HirelingBrain(hireling, player);
-			player.ActiveHireling = hireling;
+			hireling.Follow(player, Position);
 			player.SelectedNPC = null;
+		}
+
+		// The one of a class (1 Templar, 2 Scoundrel, 3 Enchantress) who walks with a hero, as the client numbers them.
+		public static Hireling OfClass(MapSystem.World world, int hirelingClass)
+		{
+			TagMap Tags(ActorSno sno) => ((ActorData)MPQStorage.Data.Assets[SNOGroup.Actor][(int)sno].Data).TagMap;
+			return hirelingClass switch
+			{
+				1 => new Templar(world, ActorSno._hireling_templar, Tags(ActorSno._hireling_templar)),
+				2 => new Scoundrel(world, ActorSno._hireling_scoundrel, Tags(ActorSno._hireling_scoundrel)),
+				3 => new Enchantress(world, ActorSno._hireling_enchantress, Tags(ActorSno._hireling_enchantress)),
+				_ => null,
+			};
+		}
+
+		public void Follow(Player player, Vector3D position)
+		{
+			// They cannot also stand at the camp fire.
+			foreach (var other in World.Actors.Values.OfType<Hireling>().Where(other => other != this && !other.IsProxy && other.GetType() == GetType()).ToList())
+				other.Unreveal(player);
+
+			SetUpAttributes(player);
+			GBHandle.Type = 4;
+			GBHandle.GBID = hirelingGBID;
+			Attributes[GameAttributes.Pet_Creator] = player.PlayerIndex + 1;
+			Attributes[GameAttributes.Pet_Type] = 1;
+			Attributes[GameAttributes.Pet_Owner] = player.PlayerIndex + 1;
+			Attributes[GameAttributes.Untargetable] = false;
+			Attributes[GameAttributes.NPC_Is_Escorting] = true;
+
+			EnterWorld(position);
+			Brain = new HirelingBrain(this, player);
+			player.ActiveHireling = this;
 		}
 
 		public override void OnInventory(Player player, HirelingInventoryMessage message)
@@ -445,6 +537,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 					_equipment[player].Add(inv_item.EquipmentSlot, item);
 			}
 
+			if (IsHireling) GiveStarterGear(player);
 			UpdateAttributes();
 		}
 

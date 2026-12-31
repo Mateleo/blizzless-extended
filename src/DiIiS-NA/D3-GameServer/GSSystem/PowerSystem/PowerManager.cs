@@ -68,14 +68,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			for (int i = _channeledSkills.Count - 1; i >= 0; i--)
 			{
 				var skill = _channeledSkills[i];
-				if (skill.IsChannelOpen && !skill.IsChannelActive)
-				{
-					if (skill.NextEffectTick > 0) _channelResume[(skill.User, skill.PowerSNO)] = skill.NextEffectTick;
-					ChannelStateFor(skill.User).Interrupt();
-					skill.CloseChannel();
-					_channeledSkills.RemoveAt(i);
-				}
+				if (skill.IsChannelOpen && !skill.IsChannelActive) Interrupt(skill);
 			}
+		}
+
+		// The held button opens the channel again, with its effects, no sooner than its next effect was due.
+		internal void InterruptChannels(Actor user)
+		{
+			foreach (var skill in _channeledSkills.Where(skill => skill.User == user && skill.IsChannelOpen).ToList())
+				Interrupt(skill);
+		}
+
+		private void Interrupt(ChanneledSkill skill)
+		{
+			if (skill.NextEffectTick > 0) _channelResume[(skill.User, skill.PowerSNO)] = skill.NextEffectTick;
+			ChannelStateFor(skill.User).Interrupt();
+			skill.CloseChannel();
+			_channeledSkills.Remove(skill);
 		}
 
 		private void CheckItemProcs(Player user)

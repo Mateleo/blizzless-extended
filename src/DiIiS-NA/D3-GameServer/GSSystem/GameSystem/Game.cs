@@ -164,7 +164,9 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public bool Empty { get; private set; }
 
-		public bool Paused { get; private set; }
+		// Like SoftPaused: it only holds while one hero is alone in the game.
+		public bool Paused { get => _paused && Players.Count == 1; private set => _paused = value; }
+		private bool _paused;
 
 		public World StartingWorld => GetWorld(StartingWorldSno);
 
@@ -208,6 +210,42 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				PlayerSlotState.Leave(index);
 		}
 
+		private readonly object _joinLock = new object();
+		private int _joining;
+		private bool _closing, _lockdownOver;
+
+		// The game stays open, even without players, until EndJoin. False when it is already closing.
+		internal bool BeginJoin()
+		{
+			lock (_joinLock)
+			{
+				if (_closing || !Working) return false;
+				_joining++;
+				return true;
+			}
+		}
+
+		internal void EndJoin()
+		{
+			lock (_joinLock) _joining--;
+		}
+
+		private bool TryStartClosing()
+		{
+			lock (_joinLock)
+			{
+				if (_joining > 0 || !Players.IsEmpty || (Empty && !_lockdownOver)) return false;
+				return _closing = true;
+			}
+		}
+
+		// The player who paused is gone, and the one who joins does not know of the pause.
+		internal void ResumeIfDeserted()
+		{
+			lock (UpdateLock)
+				if (Players.IsEmpty) Paused = _softPaused = false;
+		}
+
 		public int PlayerGroupIndexCounter = 0;
 
 		public int CurrentQuest = -1;
@@ -230,15 +268,44 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			set => _difficulty = Math.Clamp(value, 0, 19);
 		}
 
-		public float HpModifier { get; set; } = 1f;
-		public float DmgModifier { get; set; } = 1f;
+		private float _baseHpModifier = 1f;
+		private float _baseDmgModifier = 1f;
+		private GameModsConfig _appliedMods;
+		public float HpModifier
+		{
+			get
+			{
+				var mods = GameModsConfig.Instance;
+				return _baseHpModifier * mods.Rate.GetHealthByDifficulty(Difficulty) * mods.Monster.HealthMultiplier;
+			}
+			set => _baseHpModifier = value;
+		}
+		public float DmgModifier
+		{
+			get
+			{
+				var mods = GameModsConfig.Instance;
+				return _baseDmgModifier * mods.Rate.GetDamageByDifficulty(Difficulty) * mods.Monster.DamageMultiplier;
+			}
+			set => _baseDmgModifier = value;
+		}
 
 		public float MonsterHealthModifier(World world) =>
 			InGreaterRift(world) ? GreaterRiftRow.HPMod * GameModsConfig.Instance.Monster.HealthMultiplier : HpModifier;
 		public float MonsterDamageModifier(World world) =>
 			InGreaterRift(world) ? GreaterRiftRow.DmgMod * GameModsConfig.Instance.Monster.DamageMultiplier : DmgModifier;
-		public float XpModifier { get; set; } = 1f;
-		public float GoldModifier { get; set; } = 1f;
+		private float _baseXpModifier = 1f;
+		private float _baseGoldModifier = 1f;
+		public float XpModifier
+		{
+			get => _baseXpModifier * GameModsConfig.Instance.Rate.Experience;
+			set => _baseXpModifier = value;
+		}
+		public float GoldModifier
+		{
+			get => _baseGoldModifier * GameModsConfig.Instance.Rate.Gold;
+			set => _baseGoldModifier = value;
+		}
 
 		public bool IsHardcore = false;
 
@@ -394,7 +461,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			GameDbSession = new GameDBSession();
 			LockdownTimer = TickTimer.WaitSeconds(this, 60f, new Action<int>((q) =>
 			{
-				if (Empty || Players.IsEmpty)
+				_lockdownOver = true;
+				if (TryStartClosing())
 				{
 					Logger.Warn("All players disconnected, closing game session.");
 					Dispose();
@@ -463,17 +531,24 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				bool shouldClose = false;
 				long lockAcquiredMs = 0, tickActionsMs = 0, worldsMs = 0;
 
-				Interlocked.Add(ref _tickCounter, schedule.Advance(gameWatch.ElapsedMilliseconds));
+				var ticks = schedule.Advance(gameWatch.ElapsedMilliseconds);
 
 				lock (_updateLock)
 				{
+					// A paused client stops its own clock too, and would jump ahead on the ticks it missed.
+					if (!Paused && !SoftPaused) Interlocked.Add(ref _tickCounter, ticks);
 					lockAcquiredMs = tickWatch.ElapsedMilliseconds;
-					if (Players.Count == 0 && !Empty)
+					if (TryStartClosing())
 					{
 						shouldClose = true;
 					}
+					else if (Players.IsEmpty && !Empty)
+					{
+						// Someone is still joining: nothing moves until they are in.
+					}
 					else if (!Paused && !SoftPaused)
 					{
+						ApplyReloadedMods();
 						while (_tickActions.TryDequeue(out var tickAction))
 						{
 							if (!Working) break;
@@ -571,6 +646,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 		public bool HasActiveScene(World world)
 		{
 			lock (UpdateLock) return _scenes.Exists(scene => !scene.Finished && scene.World == world);
+		}
+
+		public bool HasActiveCinematic(World world)
+		{
+			if (world == null || UpdateLock == null || _scenes == null) return false;
+			lock (UpdateLock) return _scenes.Exists(scene => scene.IsCinematic && !scene.Finished && scene.World == world);
 		}
 
 		public int? LastCinematicSkipTick { get; private set; }
@@ -755,17 +836,23 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				return;
 			}
 
+			var held = BeginJoin();
 			Task.Run(() =>
 			{
 				var joinedToon = joinedPlayer.Toon;
 				if (!PvP && CurrentAct >= 0 && joinedToon.SetLastPlayedMode(CurrentAct == 3000 ? 1u : 0u))
-					GameDbSession.Enqueue(session =>
-					{
-						lock (joinedToon.DbToon) session.Update(joinedToon.DbToon);
-					});
+					GameDbSession.SessionUpdate(joinedToon.DbToon);
 
+				var joinsOthers = !Players.IsEmpty;
 				lock (Players)
 				{
+					// The connection was lost before there was a player to remove. Nobody would remove this one later.
+					if (!joinedPlayer.InGameClient.Connection.IsOpen())
+					{
+						ReleaseJoiningPlayerIndex(joinedPlayer.PlayerIndex);
+						return;
+					}
+
 					Players.TryAdd(joinedPlayer.InGameClient, joinedPlayer);
 					Votes.PlayerJoined(joinedPlayer);
 					CompletePlayerJoin(joinedPlayer.PlayerIndex);
@@ -860,6 +947,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 						{ Data = LoginServer.ServicesSystem.Services.GameUtilitiesService.CosmeticCollection().ToByteArray() });
 					EnqueueTickAction(joinedPlayer.ApplyCosmetics);
 					EnqueueTickAction(joinedPlayer.DeliverMailedItems);
+					EnqueueTickAction(joinedPlayer.BringFollowerBack);
 
 					if (!ActiveNephalemPortal)
 					{
@@ -920,10 +1008,16 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					}
 				}
 
+				if (joinsOthers) EndPauses(joinedPlayer);
+
 				// The adventure client sets its rich presence from this trickle, after it knows the mode. Movement sends
 				// it too, but a player who joins and stands still would stay "In Menus" for their friends (#169).
 				joinedPlayer.SendOwnTrickle();
-			}).ContinueWith(join => OnEnterFailed(joinedPlayer, join), TaskContinuationOptions.OnlyOnFaulted);
+			}).ContinueWith(join =>
+			{
+				try { if (join.IsFaulted) OnEnterFailed(joinedPlayer, join); }
+				finally { if (held) EndJoin(); }
+			});
 		}
 
 		public void ShowOpenWorld(Player player)
@@ -1331,6 +1425,15 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			QuestManager.PublishStep();
 		}
 
+		private void ApplyReloadedMods()
+		{
+			var mods = GameModsConfig.Instance;
+			if (ReferenceEquals(_appliedMods, mods)) return;
+			bool reloaded = _appliedMods != null;
+			_appliedMods = mods;
+			if (reloaded) RefreshMonsterStats();
+		}
+
 		private void RefreshMonsterStats()
 		{
 			var scaling = Monster.ScalingFor(this);
@@ -1351,13 +1454,10 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Difficulty = Math.Clamp(diff, 0, 19);
 			var levels = (GameBalance)MPQStorage.Data.Assets[SNOGroup.GameBalance][256027].Data;
 			var row = levels.HandicapLevelTables[Difficulty + 1];
-			var mods = GameModsConfig.Instance;
-			HpModifier = (Difficulty == 0 && row.HPMod == 0 ? 1f : row.HPMod)
-				* mods.Rate.HealthByDifficulty[Difficulty] * mods.Monster.HealthMultiplier;
-			DmgModifier = (Difficulty == 0 && row.DmgMod == 0 ? 1f : row.DmgMod)
-				* mods.Rate.GetDamageByDifficulty(Difficulty) * mods.Monster.DamageMultiplier;
-			XpModifier = (1f + row.XPMod) * mods.Rate.Experience;
-			GoldModifier = (1f + row.GoldMod) * mods.Rate.Gold;
+			_baseHpModifier = Difficulty == 0 && row.HPMod == 0 ? 1f : row.HPMod;
+			_baseDmgModifier = Difficulty == 0 && row.DmgMod == 0 ? 1f : row.DmgMod;
+			_baseXpModifier = 1f + row.XPMod;
+			_baseGoldModifier = 1f + row.GoldMod;
 			Logger.Info($"$[italic]$Updated Game #$[underline]${GameId}$[/]$ difficulty to {Difficulty}.$[/]$");
 
 			RefreshMonsterStats();
@@ -1436,14 +1536,33 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			if (Players.Count == 1)
 			{
 				Logger.Trace("Game state is paused: {0}", message.Field0);
-				Players.First().Value.Attributes[GameAttributes.Disabled] = message.Field0;
-				Players.First().Value.Attributes[GameAttributes.Immobolize] = message.Field0;
-				Players.First().Value.Attributes.BroadcastChangedIfRevealed();
 				Paused = message.Field0;
-				Players.First().Key.SendMessage(new FreezeGameMessage
+				Freeze(Players.First().Value, message.Field0);
+			}
+			else if (!message.Field0)
+				client.SendMessage(new FreezeGameMessage { Field0 = false });
+		}
+
+		private static void Freeze(Player player, bool frozen)
+		{
+			player.Attributes[GameAttributes.Disabled] = frozen;
+			player.Attributes[GameAttributes.Immobolize] = frozen;
+			player.Attributes.BroadcastChangedIfRevealed();
+			player.InGameClient.SendMessage(new FreezeGameMessage { Field0 = frozen });
+		}
+
+		// The client's clock only starts again on the server's word, and it asks for nothing while somebody is loading.
+		private void EndPauses(Player joined)
+		{
+			lock (_updateLock)
+			{
+				var (paused, softPaused) = (_paused, _softPaused);
+				Paused = _softPaused = false;
+				foreach (var player in Players.Values.Where(p => p != joined))
 				{
-					Field0 = message.Field0
-				});
+					if (paused) Freeze(player, false);
+					if (softPaused) SoftPause(player, false);
+				}
 			}
 		}
 
@@ -1494,11 +1613,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public void BroadcastMessage(string message)
 		{
-			lock (Players)
-			{
-				foreach (var plr in Players.Keys)
-					plr.SendMessage(new BroadcastTextMessage() { Field0 = message });
-			}
+			foreach (var plr in Players.Keys)
+				plr.SendMessage(new BroadcastTextMessage() { Field0 = message });
 		}
 
 		public void StartPvPRound()
@@ -1595,7 +1711,6 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				_worlds.Clear();
 			}
 			Thread.Sleep(1000);
-			GameDbSession.SessionDispose();
 			GameManager.Games.TryRemove(GameId, out _);
 		}
 

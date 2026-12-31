@@ -60,6 +60,8 @@ internal static class ActOneConversationChecks
                     return;
                 }
                 WalkUp(s, bot, npc);
+                // Whoever speaks already is heard out first (#435).
+                s.WaitUntil(() => !bot.Player.Conversations.IsAnythingSaid || bot.Player.Conversations.Plays(want) > 0, TimeSpan.FromSeconds(25));
                 Thread.Sleep(1500);
                 var heard = npc.TryGetDynamicID(bot.Player, out var id)
                     ? bot.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>().Where(l => l.ActorID == id)

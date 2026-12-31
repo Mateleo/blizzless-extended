@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.6.0](#patch-260)**: monsters, elites, followers and pets fight with the game data's damage and health, the Necromancer's skills do what they say, Primal Ancient items drop, Act I plays closer to the live game, and a faster server: saves and bad connections no longer freeze the game, and it starts quicker on about half the memory.
 - **[Patch 2.5.0](#patch-250)**: full-campaign retail parity across Acts I–V: six more bosses fight with their own powers and data health, Diablo's Shadow Clones and Bone Prisons work, Caldeum's evacuation, Kulle's ghost, Stonefort catapults, Azmodan's visions, the Paths of the Drowned puzzle, guarded siege runes, Act V's closing cinematic and credits, 23 side events, hired follower lines, town NPC conversation lists, companion catch-up, Evasive Fire attack-speed pacing, and the area-change inventory crash fix.
 - **[Patch 2.4.0](#patch-240)**: Act I fixes from playtests that reach every act: story characters gesture, pose and fade out as on live, Deckard Cain's rescue plays like the live game, waypoints open on the live game's schedule, traps hurt, campfire banter plays, quest, event, bounty and rift rewards follow the live game, and endgame and event objects stay out of the campaign.
 - **[Patch 2.3.0](#patch-230)**: a command to unlock achievements, an Achievements panel that keeps up while you play, and a `!commands` list that shows what you can use.
@@ -30,6 +31,136 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.6.0
+
+*December 31, 2026*
+
+Monsters, followers and pets now fight with the numbers of the game's data, Act I plays much closer to the live game after a full comparison with retail footage, and the server is faster: saving no longer pauses the game, one player's bad connection no longer freezes the others, and it starts quicker on about half the memory.
+
+### Speed
+
+- **The game no longer waits for the database.** Gold, blood shards, items, levels and rift rewards are saved in the background, in order, and saved again if the connection drops. A slow or remote database used to freeze everyone in the game at each save, and a dropped connection or a quick exit could lose what you had just picked up.
+- **One player's hung game or lost connection no longer freezes the game for everyone in it.** The others play on. If that client takes in nothing for 30 seconds while a backlog waits, or falls 8 MB behind, it is disconnected and its hero can join again.
+- **A server that stands still for a moment no longer uses up your time.** After a long pause, cooldowns, buffs and the Greater Rift clock had run on by all of it. Now the game loses two seconds at most.
+- **The leaderboard, hero list and player profiles open quickly on busy servers and with a remote database.** Opening the leaderboard used to read every account one by one, and everyone else waited for it.
+- **The server starts about a third faster on a normal PC.** It loads the Diablo III data while it prepares the database, not after.
+- **The server needs about 280 MB less memory, and starts faster from its second start on.** It remembers where the Diablo III files lie (3 MB, kept beside its certificate) instead of loading the names of the whole game each time. A patched or repaired game is noticed.
+- **Servers with many accounts or a remote database start much faster.** Accounts, friends, clans and the check of the database are read in a few queries instead of thousands: a test server with 1,000 accounts and a slow link went from 61 to 8.5 seconds.
+- **Large account databases stay fast** on login, hero lists, joining a game and saving. The server adds the missing indexes by itself when it starts.
+- **Redirected server logs use less idle CPU when `TERM=dumb` or `TERM=linux` reports an invalid screen size.** Interactive consoles keep showing new messages after the first 100 rows.
+
+### Connections, pauses and errors
+
+- **Coming back after a lost connection keeps your experience.** The hero you left behind could stay in its game for minutes: what it had earned was missing when you returned, and could be lost for good. It now leaves and is saved before you join.
+- **A player who loses the connection while joining no longer stays in the game as a ghost.** The hero kept its place, made monsters stronger and could stop you from joining again.
+- **A request the server fails to handle now shows an error in the game**, instead of a window that keeps loading.
+- **The server no longer crashes now and then while starting its first game.** Two threads could set up logging at the same moment.
+- **A server that has heroes but cannot find the Diablo III data says so** when it stops, instead of ending in a null reference error.
+- **A pause no longer uses up time.** While you pause a solo game or have a menu open, cooldowns, buffs, conversations and the Greater Rift clock stand still, as they do on your screen.
+- **Joining a paused game no longer freezes it.** The game goes on for both heroes, also when you lose the connection and join your own paused game again.
+
+### Altar of Rites
+
+- **Primordial Ashes work.** Salvage a Primal Ancient item for 55, and spend them on the Altar's powers. Ancient items give 3 Forgotten Souls and Primal Ancients 15.
+- **Props no longer stand inside the Altar in New Tristram** ([#257](https://github.com/Mateleo/blizzless-extended/pull/257)).
+
+### Kanai's Cube
+
+- **A fourth Cube slot that takes any power.** Turn on `FourthKanaiCubeSlot` under `Items` in `config.mods.json`. The choice is saved, and armory sets remember it ([#258](https://github.com/Mateleo/blizzless-extended/pull/258)).
+
+### Act I and the story
+
+A round of Act I fixes, each checked against footage of the live game, that reach the other acts too.
+
+- **A Defiled Crypt no longer leaves you on a loading screen for good.** Half of all games drew the crypt of the *Jar of Souls* event without an entrance. The second floors of a cave in the Fields of Misery and of an Act III keep dungeon, and an Act II cave, had none in any game. One floor of the Flooded Memories crypt had a hole in the place of its entrance.
+- **A massacre pays what it says.** Killing 15 monsters or more in one go multiplies what they earned you, from 1.5X at 15 to 4X at 400. It used to add a few points, and to count from 11. As on live, there are no massacres in rifts.
+- **Haedrig runs ahead to the cellar of the damned**, opens it and climbs down, instead of staying where he was.
+- **The *Jar of Souls* plays like the live game.** You hold out for 60 seconds, not 55, while souls rise from the glowing jar. When the time is up everything still alive gets its ring and red dot, and Tartus appears. He used to come halfway through, and the glow lasted under a second.
+- **The *Time left* bar shows and runs down** in the Jar of Souls and while you lead the people out of Caldeum. In the Act II vault, at the cursed glacier and at the Act III catapults the bar was there but showed a character's life instead.
+- **Chests, books and the Skeleton King's sword finish their opening animation.** It was cut off after less than a second.
+- **Act I's crypts and Act V's Catacombs have only their own monsters.** Skeletons of the *Darkening of Tristram* event, King Leoric, the cows of a rift event and an Act III summoner also turned up there, as did a few doors that belong elsewhere.
+- **You walk straight into a boss's room when you play alone.** The *Accept* window with its countdown is there for parties, which still vote.
+- **Wortham's Dark Berserkers come once, as three champions.** They rise side by side a few seconds after Urzel Mordreg dies. Ordinary ones used to roam the streets before that, and could wait for you on the dock.
+- **The Town Portal comes with the Skeleton King's crown**, as on live: a new hero's button is locked until then. A hero who has it keeps it, and so does everyone who is past the crown, in a later act or in Adventure Mode.
+- A channeled skill such as Ray of Frost stops cleanly when you are teleported or thrown to another place, instead of firing on and shaking across the screen ([#439](https://github.com/Mateleo/blizzless-extended/issues/439)).
+- **People you pass speak one after the other.** Several used to start at once, and all but the first were silent or cut off. Whoever has to wait now speaks once it is quiet ([#435](https://github.com/Mateleo/blizzless-extended/issues/435)).
+- Leah keeps moving when the sick turn in the Slaughtered Calf Inn: she runs clear instead of walking a few steps and standing still among the Risen. Everyone who fights beside you in the story does the same ([#437](https://github.com/Mateleo/blizzless-extended/issues/437)).
+- The minimap shows a gold dot inside the ring around a thing your objective wants you to use or reach, such as the Cathedral's door or the Chancellor's altar ([#438](https://github.com/Mateleo/blizzless-extended/issues/438)).
+- The guards on New Tristram's gate towers shoot burning arrows ([#436](https://github.com/Mateleo/blizzless-extended/issues/436)).
+- *Reached Checkpoint* appears as you find Adria's hut, not some way past it. Every checkpoint and savepoint now has the size the game's data gives it, and counts for each player of a party, not only the first to arrive ([#440](https://github.com/Mateleo/blizzless-extended/issues/440)).
+- At Adria's hut, Leah speaks, runs to the cellar's stairs, stops and only then fades. Below, she waits right in front of the ladder ([#442](https://github.com/Mateleo/blizzless-extended/issues/442)).
+- Deckard Cain's meeting with the Skeleton King plays like the live game: he looks down over the broken ledge, backs away from it as the king rises, and faces him ([#444](https://github.com/Mateleo/blizzless-extended/issues/444)).
+- **Templar rescue ritual (`Reign of the Black King`)**: the six channeling cultists hold red ritual beams onto the kneeling Templar while the seventh cultist fights, each beam ends the moment its cultist dies, the Templar stands up once freed, and late-joining or returning players see only the beams still held.
+- **Cells of the Condemned (`The Imprisoned Angel` / `Return to New Tristram`)**: the six Dark Ritualists channel red ritual beams onto the floating Stranger while the outer cultists fight, each beam breaks as its ritualist dies and the Stranger falls to the floor once freed, and the blue portal back to New Tristram opens only after Tyrael finishes his closing speech (while staying available in Adventure Mode).
+- **Cain's House ritual (`The Doom in Wortham`)**: heroes, minions and hirelings stay out of combat while scripted cutscenes run; the five cultists channel red ritual beams and bind rings until Leah's blast kills them all and shatters the nearby table at any level or difficulty; Maghda opens the floor portal that pulls the Stranger down before fading out, Cain fuses the three sword shards into El'druin, Leah delivers her closing line, and skipping or leaving the room releases the camera without leaving players on a black screen.
+- **Unique monsters fight with their own affixes, and early elites draw from their level's pool.** Story, world and bounty uniques now use the fixed and optional random affixes defined in their monster data (such as Headcleaver's Extra Health, Mira Eamon's Fast and Knockback, Urzel Mordreg's Molten and The Warden's Jailer, Molten and Fast), and Champions and Rares respect the per-level affix tables and per-monster disallowed affixes.
+- **Missing dialogue speakers no longer spawn live bosses or hostile monsters.** Maghda's lines in Cain's House now use her cutscene copy instead of summoning a live Act II boss into the room, lines whose speaker has already left the scene no longer leak afterwards, and offscreen voiceovers across every act use an inert stand-in.
+- **A zombie that crawls on is really cut in two.** Its legs stay behind and the upper half crawls away from there. Before, the whole body stayed and a second torso appeared ([#443](https://github.com/Mateleo/blizzless-extended/issues/443)).
+- **The Butcher fights with his full kit and arena fire.** He now casts his blue chain hook with pull and stun, his ten-spear Fan of Chains, and his telegraphed Fiery Charge; multiple floor grates warn and burn on a staggered schedule, heroes' pets no longer target the grates, and every burning panel extinguishes as soon as he dies.
+- **Campaign areas are no longer overrun.** Every piece of the map used to get the same four or five packs, however small, so small caves were packed. The number now follows the ground there is to stand on, which gives Act I's open country about as many monsters as the live game. Small caves are half as full as before and still a bit fuller than live. Adventure Mode and rifts are unchanged ([#222](https://github.com/Mateleo/blizzless-extended/issues/222)).
+- **Queen Araneae fights with her full kit in Campaign and Adventure Mode.** She drops from the ceiling on her web, lays green venom pools, spits slowing white webs, rushes across the arena, vomits spiderlings, and retreats into the cavern to send Brood Daughters before dropping back down. All pools, webs and adds clear when she dies.
+- **The Scoundrel leads you into the Old Mill (`The Broken Blade`).** He now walks to the closed entrance gate while telling you about Sasha, runs up the hill ahead of you once the gate opens, stands facing the brigands during their exchange, and waits beside Sasha after the fight (including when resuming mid-quest).
+- **Maghda's Drowned Temple ambush (`The Broken Blade`) begins during her threat.** Dark Zealots now emerge from ground-spawn runes across the bridge as soon as her final line starts while her projection stays visible, fading out when the line ends (or flushing immediately if you skip the dialogue).
+- **A Stranger in Need (`Halls of Agony Level 2`)**: Merhan now calls for help from the closed iron maiden instead of spawning a floating copy overhead, the Tormented Behemoth rises in place of its spawner marker, and leaving mid-event cleanly closes the iron maiden and hides Merhan again.
+- **Companions and town NPCs walk cleanly and stay beside you.** Story escorts and hired followers start beside you instead of standing inside your hero (including after waypoints, portals and resuming quests), hired followers pathfind on walkable ground and catch up cleanly around corners, NPCs returning to their posts (such as Captain Rumford at the New Tristram gate) walk at true speed without overshooting, and proximity quest conversations with a quest icon (such as finding the Scoundrel at the Old Mill) show on the minimap.
+- **Monsters no longer freeze in place when a hero is more than 30 units away.** Non-boss monsters, champions, rares and uniques now finish an attack action when their target is out of reach, ranged monsters fire up to their power's range instead of dropping targets past 30 units, walks that end out of range no longer launch an attack, and stationary monsters wait without burning cooldowns — so encounters like Nigel Cutthroat's wave at the Old Mill charge straight into the fight. Ordinary packs still notice you from no farther than before.
+- Imperius stays beside the first siege rune while he speaks, even when enemies are nearby.
+
+### Combat
+
+- **Monsters hit as hard as in the live game.** Every blow a monster or trap landed on you was cut to a tenth, so you could stand among demons unharmed. Now you lose what the game's data says, which matches the life lost in a full retail playthrough. Expect to need potions, armor and Vitality: the Butcher takes about a tenth of a level 26 hero's life with each plain blow on Hard. Blows between heroes, and on your pets, are as before.
+- **Elite powers use the damage of the game's data**, such as Molten explosions, Desecrator pools, Arcane beams and Mortar shells. Armor used to stop the Molten explosion altogether. Overlapping pools of one power now burn you one at a time, and an Illusionist's copies deal a quarter of the damage.
+- **Common monsters' own attacks follow the data too**: the Skeleton King, quill fiends, winged demons, succubi, skeleton mages, goatman shamans and Fallen Lunatics. The Skeleton King's cleave hit twice with each swing, and his whirlwind six times too hard.
+- **Goatman spearmen throw spears** instead of a fallen shaman's fireballs, and the goatman shaman's ice ball flies. It used to hang in front of him.
+- **Followers grow with you.** The Templar, the Scoundrel and the Enchantress stayed at the level you hired them at, with made-up attributes and almost no life of their own, and without a weapon their damage read 0. They now level up with you and have the live game's attributes, life, damage and toughness, armor protects them, and their main attribute adds to their hits.
+- **Your follower is still with you when you come back to the game.** You had to hire them again every time.
+- **The Enchantress comes along when you accept her offer.** Your yes did nothing.
+- **Followers bring their own weapon**: the Templar a spear and shield, the Scoundrel a crossbow, the Enchantress a magic staff. Followers you hired before get theirs too, if their hands are empty.
+- **Vitality is worth what it should.** Every point gave 10 life once you rejoined a game, at any level. It now gives 10 up to level 35, 35 at level 60 and 100 at level 70, for you and for hired followers.
+- **Monsters no longer gain hidden health and damage from your level and Paragon**, up to 30% more of both at high Paragon.
+- **Higher difficulties give the experience and gold they promise.** The two bonuses were swapped: Torment XVI gives 17,000% more experience and 7,000% more gold.
+- **Dexterity no longer makes you dodge.** It gives armor, as in the live game since patch 2.1. Items and skills that raise your dodge chance still do.
+
+- **The Necromancer's skills do what their tooltips say.** Damage, reach, cost and cooldown now come from the game's data, with every rune. The largest changes:
+  - Skeletal Mages dealt eight times their damage. Army of the Dead's *Unconventional Warfare* dealt all its 50,000% to every monster in reach; it now strikes 40 times and shares it.
+  - Golems hit for 450% instead of 100%, and their runes work: the Bone Golem's whirlwind, the Blood Golem's veins, the Decay Golem's meals and the Ice Golem's blast.
+  - Command Skeletons' runes were mixed up. Skeletons attack whom you send them at, *Kill Command* makes them explode, and the fallen rise again one by one.
+  - Corpse Explosion goes off at the corpse, once. Corpse Lance no longer weakens you instead of the enemy.
+  - Grim Scythe's *Execution* killed 95% of weakened enemies instead of 5%.
+  - Bone Armor's *Limited Immunity* protects you. It used to protect nobody and take away your damage.
+  - Blood Rush costs health and has its 5 second cooldown. Bone Armor, Devour, Revive, Bone Spirit, Frailty and Decrepify are corrected as well.
+- **Your Necromancer starts with full Essence**, not an empty globe.
+- **Pets grow with you.** They kept the main stat and critical hits you had when they appeared, so a Necromancer's skeletons could still fight like level 1 at level 70. This goes for every class.
+- **Cone attacks no longer miss an enemy exactly straight ahead**, nor one you stand on.
+
+### Loot
+
+- **Primal Ancient items drop.** Finish a solo Greater Rift 70 to unlock them; the first one is guaranteed, and every property rolls at its best.
+- **Ancient items get more common from Torment I to VI**, instead of dropping at full rate at once.
+- **Kadala gives more rares**, magic and rare items split their primary and secondary properties like the live game, and items below level 70 no longer drop above your level.
+- **Legendary drops show on the minimap** ([#256](https://github.com/Mateleo/blizzless-extended/pull/256)).
+
+### Items and heroes
+
+- **Hardcore heroes have their own gold and stash size again.** They saw the gold of the account's normal heroes and could not pay with it, and stash space they bought went to the normal heroes.
+- **Quivers work with every bow, crossbow and one-handed weapon**, and putting one on swaps out a two-handed weapon that does not fit. With a full bag the swap is refused, instead of leaving the old weapon both worn and on the ground.
+- **The solo Greater Rift leaderboards rank by tier, then by the fastest clear**, and show both. They used to list everyone with tier 0. Clears from before this update count with the full 15 minutes until you beat them. Leaderboards the server has no results for, such as groups and conquests, are empty.
+- **Hatred, Discipline and the other resources keep their value when you change area.**
+- **Rift floors have one way back**, not several stacked portals ([#255](https://github.com/Mateleo/blizzless-extended/pull/255)).
+
+### Rifts and Treasure Goblins
+
+- **Treasure Goblins run.** They no longer stand still, have the health the game gives them, and no longer show a boss health bar.
+- **Townsfolk no longer turn up inside rifts.** Urshi and your follower stay.
+- **Monsters forget heroes who died, left or are out of reach.**
+- **Very high experience bonuses no longer overflow**, and ordinary gems drop at their intended rate ([#230](https://github.com/Mateleo/blizzless-extended/pull/230)).
+
+### Server settings
+
+- **Changes to `config.mods.json` apply while the server runs**, including experience, gold and monster health and damage in games already open. A file with a mistake is reported once and the last good settings stay ([#254](https://github.com/Mateleo/blizzless-extended/pull/254)).
 
 ---
 

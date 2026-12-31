@@ -8,6 +8,7 @@ using DiIiS_NA.GameServer.GSSystem.GameSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
@@ -100,9 +101,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			Game.QuestManager.LaunchRiftQuestTimer(duration, new Action<int>((q) => { qevent.Execute(world); }), idSno);
 		}
 
-		protected void SetQuestTimer(int questId, float duration, World world, QuestEvent qevent, int Meterid = 0)
+		protected void SetQuestTimer(int questId, float duration, World world, QuestEvent qevent)
 		{
-			Game.QuestManager.LaunchQuestTimer(questId, duration, new Action<int>((q) => { qevent.Execute(world); }), Meterid);
+			Game.QuestManager.LaunchQuestTimer(questId, duration, new Action<int>((q) => { qevent.Execute(world); }));
 		}
 
 		protected void WhenHeroNears(World world, Vector3D place, float radius, Action reached) =>
@@ -134,12 +135,27 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		// The step's countdown on the client's quest tracker; it goes with the step.
 		private ActiveEvent _timedEvent;
 
-		protected void StartTimedEvent(World world, int sno, int seconds, Action expired)
+		// Quest: the one whose step has a bar for the time left (a "Step<id>Meter" text), which it fills once a second.
+		protected void StartTimedEvent(World world, int sno, int seconds, Action expired, int quest = 0)
 		{
+			var nextFill = 0;
 			var started = _timedEvent = new ActiveEvent { snoTimedEvent = sno, StartTime = Game.TickCounter, ExpirationTime = Game.TickCounter + seconds * 60 };
 			foreach (var player in Game.Players.Values) ShowTimedEvent(player);
 			Game.Play(new SceneScript(world, () => _timedEvent == started)
-				.WaitUntil(() => Game.TickCounter >= started.ExpirationTime).Then(expired));
+				.WaitUntil(() =>
+				{
+					if (quest != 0 && Game.TickCounter >= nextFill)
+					{
+						nextFill = Game.TickCounter + 60;
+						foreach (var player in Game.Players.Values)
+							player.InGameClient.SendMessage(new QuestMeterMessage
+							{
+								snoQuest = quest,
+								flMeter = Math.Max(0f, (started.ExpirationTime - Game.TickCounter) / (float)(started.ExpirationTime - started.StartTime)),
+							});
+					}
+					return Game.TickCounter >= started.ExpirationTime;
+				}).Then(expired));
 		}
 
 		internal void ShowTimedEvent(Player player)
@@ -453,9 +469,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 
 		private Actor FollowerSource(World world, ActorSno sno)
 		{
-			if (_followerSources.TryGetValue((world.SNO, sno), out var known) && known.World == world) return known;
-			var source = world.GetActorsBySNO(sno).Where(actor => actor is not Minion)
-				.OrderBy(actor => actor.Visible && !actor.Hidden ? 0 : actor.Hidden ? 1 : 2).FirstOrDefault();
+			// The one on stage joins, else the one who joined before: a quest can place the same person as several actors.
+			var cast = world.GetActorsBySNO(sno).Where(actor => actor is not Minion).ToList();
+			var source = cast.FirstOrDefault(actor => actor.Visible && !actor.Hidden);
+			if (source == null && _followerSources.TryGetValue((world.SNO, sno), out var known) && known.World == world) return known;
+			source ??= cast.OrderBy(actor => actor.Hidden ? 0 : 1).FirstOrDefault();
 			if (source != null) _followerSources[(world.SNO, sno)] = source;
 			return source;
 		}

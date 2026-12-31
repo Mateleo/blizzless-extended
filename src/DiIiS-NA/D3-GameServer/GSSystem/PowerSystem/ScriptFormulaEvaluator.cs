@@ -292,7 +292,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			result = 0;
 			if (attributes.Owner?.World is not { Game: { } game } world) return false;
 
-			var (healthLevel, _, levels) = ActorSystem.Monster.ScalingFor(game);
+			var (healthLevel, levels) = ActorSystem.Monster.ScalingFor(game);
 			if (identifier == 101)
 			{
 				result = levels.MonsterLevel[healthLevel].HPMin * game.MonsterHealthModifier(world);
@@ -387,26 +387,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			if (tableName == null)
 				return false;
 
-			foreach (GameBalance gb in MPQStorage.Data.Assets[SNOGroup.GameBalance].Values.Where(a => a.Data != null)
-																						  .Select(a => a.Data)
-																						  .Cast<GameBalance>())
+			if (FindBalanceTable(tableName) is not { } table)
 			{
-				if (gb.PowerFormula != null)
-				{
-					foreach (var powerEntry in gb.PowerFormula)
-					{
-						if (powerEntry.S0 == tableName)
-						{
-							result = powerEntry.F0[(int)index];
-							return true;
-						}
-					}
-				}
+				Logger.Error("could not find table {0}", tableName);
+				return false;
 			}
-
-			Logger.Error("could not find table {0}", tableName);
-			return false;
+			result = table[(int)index];
+			return true;
 		}
+
+		// A level table of the client's data, such as "Healing"; past its last level it stays at that.
+		public static float BalanceTable(string name, int level) =>
+			FindBalanceTable(name) is { } table ? table[Math.Clamp(level, 0, table.Length - 1)] : 0f;
+
+		private static float[] FindBalanceTable(string name) => MPQStorage.Data.Assets[SNOGroup.GameBalance].Values
+			.Select(a => a.Data).OfType<GameBalance>().Where(gb => gb.PowerFormula != null)
+			.SelectMany(gb => gb.PowerFormula).FirstOrDefault(entry => entry.S0 == name)?.F0;
 
 		private static string GetTableName(int tableId)
 		{

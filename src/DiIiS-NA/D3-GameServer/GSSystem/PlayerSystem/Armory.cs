@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.Logging;
+using DiIiS_NA.Core.Storage;
+using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Base;
@@ -99,6 +101,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		{
 			if (!Valid(index) || string.IsNullOrWhiteSpace(Clean(name))) return;
 			var skills = _player.SkillSet;
+			// The loadout names items by their row, which an item picked up a moment ago may not have yet.
+			DbWriteQueue.Flush(typeof(DBInventory));
 			var loadout = D3.Hero.Loadout.CreateBuilder().SetName(Clean(name)).SetTabIcon(TabIcon(index));
 			for (var slot = 1; slot <= Items; slot++)
 			{
@@ -189,7 +193,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (!traits.SequenceEqual(_player.SkillSet.PassiveSkills))
 				_player.Consume(client, new AssignTraitsMessage { SNOPowers = traits });
 
-			for (var slot = 0; slot < 3 && slot < loadout.GbidLegendaryPowersCount; slot++)
+			for (var slot = 0; slot < KanaiCube.SlotCount(_player) && slot < loadout.GbidLegendaryPowersCount; slot++)
 				if (_player.SkillSet.LegendaryPowers[slot] != loadout.GetGbidLegendaryPowers(slot))
 					_player.Consume(client, new AssignLegendaryPowerMessage { SNOSkill = loadout.GetGbidLegendaryPowers(slot), Field1 = slot });
 

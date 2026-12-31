@@ -8,7 +8,6 @@ using FluentNHibernate;
 using FluentNHibernate.Cfg;
 using NHibernate;
 using NHibernate.Cfg;
-using NHibernate.Tool.hbm2ddl;
 
 namespace DiIiS_NA.Core.Storage.AccountDataBase
 {
@@ -46,6 +45,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 					}
 
 					_config = _config.SetProperties(replacedProperties);
+					WriterTimeouts.AddTo(_config);
 					// Both Account and Worlds mappings live in the Blizzless assembly.
 					_config = _config.AddMappingsFromAssembly(Assembly.GetAssembly(typeof(DBAccountMapper)));
 				}
@@ -72,9 +72,17 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase
 
 		private static ISessionFactory CreateSessionFactory() =>
 			Fluently.Configure(Config)
-				.ExposeConfiguration(cfg => new SchemaUpdate(cfg).Execute(true, true))
+				.ExposeConfiguration(cfg =>
+				{
+					SchemaProbe.Update(cfg);
+					AccountDatabaseIndexes.Ensure(cfg);
+				})
 				.BuildSessionFactory();
 
-		public static void RebuildSchema() => new SchemaUpdate(Config).Execute(true, true);
+		public static void RebuildSchema()
+		{
+			SchemaProbe.Update(Config);
+			AccountDatabaseIndexes.Ensure(Config);
+		}
 	}
 }

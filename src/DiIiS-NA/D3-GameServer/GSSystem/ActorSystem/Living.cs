@@ -64,6 +64,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		public void Kill(PowerContext context = null, bool lootAndExp = false)
 		{
 			var deathload = new DeathPayload(context, DamageType.Physical, this, lootAndExp);
+			if (!deathload.Successful) return;
+			Attributes[GameAttributes.Hitpoints_Cur] = 0f;
+			Attributes.BroadcastChangedIfRevealed();
+			Dead = true;
 			deathload.Apply();
 		}
 	}

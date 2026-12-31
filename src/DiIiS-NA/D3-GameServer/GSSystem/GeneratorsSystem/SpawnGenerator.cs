@@ -129,7 +129,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GeneratorsSystem
 
 			{135952,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = false, Melee = new List<int>{ 6042,6052, 6024, 6359, 178300 }, Range = new List<int>{ 6046 }, Dangerous = new List<int>{}}},
 			{100854,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = false, Melee = new List<int>{ 6042, 6024 }, Range = new List<int>{ 6046 }, Dangerous = new List<int>{ 218656, 218662, 218664 }}},
-			{19935,     new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = false, Melee = new List<int>{ 6052, 6025, 178300 }, Range = new List<int>{ }, Dangerous = new List<int>{}}},
+			{19935,     new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = false, Melee = new List<int>{ 6025 }, Range = new List<int>{ }, Dangerous = new List<int>{}}},
 			{87832,     new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = false, Melee = new List<int>{ 6052, 6024, 6027, 4283, 178300 }, Range = new List<int>{ 4287, 4290 }, Dangerous = new List<int>{}}},
 			{1199,          new MonsterLayout{ LazyLoad = true, AdditionalDensity = 0, CanSpawnGoblin = false, Melee = new List<int>{ 6024, 4283, 3338 }, Range = new List<int>{ 4287, 4290, 4286 }, Dangerous = new List<int>{}}},
 			{119893,        new MonsterLayout{ LazyLoad = false, AdditionalDensity = 0, CanSpawnGoblin = false, Melee = new List<int>{ 6024, 178213, 4285 }, Range = new List<int>{ 4286 }, Dangerous = new List<int>{}}},

@@ -10,5 +10,7 @@ namespace DiIiS_NA.Core.Storage.AccountDataBase.Entities
 		public virtual int Skill2SNOId { get; set; }
 		public virtual int Skill3SNOId { get; set; }
 		public virtual int Skill4SNOId { get; set; }
+		// The follower has had the weapon they join with.
+		public virtual bool StarterGear { get; set; }
 	}
 }

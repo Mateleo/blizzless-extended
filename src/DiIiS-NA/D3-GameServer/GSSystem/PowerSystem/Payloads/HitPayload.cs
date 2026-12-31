@@ -38,7 +38,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 			}
 		}
 
-		public static float CritDamageBase(Actor user) => user is Player || user is Minion ? 0.5f : 0f;
+		public static float CritDamageBase(Actor user) => user is Player or Minion or Hireling ? 0.5f : 0f;
 
 		private void ScaleDamage(float factor, string name, string bucket = MeterProtocol.Unverified,
 			string source = "", string kind = "Multiplier")
@@ -113,6 +113,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				switch (Context.User)
 				{
 					case Player:
+					case Hireling:
 						if (entry.IsWeaponBasedDamage)
 						{
 							ElementDamages[entry.DamageType] += entry.WeaponDamageMultiplier
@@ -168,7 +169,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 						if((Target as Player).SkillSet.HasSkill(462239))
 							foreach (var skill in (Target as Player).SkillSet.ActiveSkills)
 								if (skill.snoSkill == 462239 && skill.snoRune == 2)
-										TotalDamage *= 1f - (Target as Player).Revived.Count * 0.03f;
+										ElementDamages[entry.DamageType] *= 1f - (Target as Player).Revived.Count * 0.01f;
 						break;
 					case Hireling:
 						ElementDamages[entry.DamageType] *= ReductionFromResistance(Target.Attributes[GameAttributes.Resistance_Total, (int)entry.DamageType.HitEffect], Context.User.Attributes[GameAttributes.Level]);
@@ -500,6 +501,9 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					}
 					ScaleDamage(plr.LegacyOfDreamsDamage, "Legacy of Dreams", MeterProtocol.Independent, CombatMeter.LegacyOfDreamsSource(plr));
 					break;
+				case Hireling follower:
+					TotalDamage *= 1 + follower.PrimaryAttribute / 100f;
+					break;
 				case Minion mn:
 					TotalDamage *= (1 + (mn.PrimaryAttribute / 100f));
 					TotalDamage *= mn.Master.Attributes[GameAttributes.Attacks_Per_Second_Total];
@@ -625,9 +629,14 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 					}
 
 					ScaleDamage(playerTarget.LegacyOfDreamsDamageTaken, "Legacy of Dreams reduction", source: CombatMeter.LegacyOfDreamsSource(playerTarget), kind: "Mitigation");
-					TotalDamage *= 0.1f;
+					// Heroes against heroes only: a monster's hit is worth all the game data gives it.
+					if (Context.User is Player or Minion { Master: Player })
+						TotalDamage *= 0.1f;
 					break;
 				}
+				case Hireling follower:
+					TotalDamage *= ReductionFromArmor(follower.Attributes[GameAttributes.Armor_Total], attackPayload.Context.User.Attributes[GameAttributes.Level]);
+					break;
 				case Minion { Master: Player playerOwner }:
 				{
 					var plr = playerOwner;

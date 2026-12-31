@@ -30,6 +30,8 @@ object Call(string name, params object[] values) => cube.GetMethod(name, Binding
 void Assert(bool ok, string reason) { if (!ok) throw new Exception(reason); }
 void Near(float actual, float expected) => Assert(Math.Abs(actual - expected) < 0.00001f, $"Expected {expected}, got {actual}");
 
+if (args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..] is { } accountsConfig)
+    Check("isolated database leaderboard, hero list and profile read in a fixed number of queries", () => LeaderboardChecks.Run(accountsConfig));
 Check("malformed cube counts and duplicate entries return failure 162", () =>
 {
     foreach (var message in new[] {
@@ -53,6 +55,9 @@ Check("power assignment packets route to the player", () =>
     Assert(GameMessage.Allocate<AssignLegendaryPowerMessage>(Opcodes.AssignLegendaryPowerMessage).Consumer == Consumers.Player,
         "Assignment is not routed to Player");
 });
+if (args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..] is { } startupDbConfig)
+    Check("isolated database startup preloads stay constant and match state", () => StartupPreloadChecks.Run(startupDbConfig));
+Check("a game request that throws is answered with an error, once", FailedRequestChecks.Run);
 Check("cube best roll evaluates the complete expression", () =>
 {
     int F(float value) => BitConverter.SingleToInt32Bits(value);
@@ -92,9 +97,44 @@ Check("cube power replaces equipped roll and clears back to equipment", () =>
     items.Clear(); Near(player.GetLegendaryPowerValue(484709), 1.5f);
     values.Clear(); Near(player.GetLegendaryPowerValue(484709), 0f);
     Assert(new DBActiveSkills().LegendaryPower0 == -1, "New hero had an assigned power");
+    Assert(new DBActiveSkills().LegendaryPower3 == -1, "New hero had an assigned 4th cube power");
+});
+Check("wildcard 4th Kanai's Cube slot accepts any category for eligible classes and is gated by FourthKanaisCubeSlotunlocked", () =>
+{
+    var powerType = cube.GetNestedType("LegendaryPower", BindingFlags.Public | BindingFlags.NonPublic)!;
+    var ctor = powerType.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).First();
+    var itemDef = new ItemTable();
+    var wizWeapon = ctor.Invoke(new object[] { itemDef, 484709, 1.5f, 0, ItemFlags.Wizard, -1 });
+    Assert((bool)Call("CanAssign", wizWeapon, ToonClass.Wizard, 3), "Wildcard slot 3 rejected valid weapon power");
+    Assert(!(bool)Call("CanAssign", wizWeapon, ToonClass.Barbarian, 3), "Wildcard slot 3 bypassed class flag restriction");
+    Assert(!(bool)Call("CanAssign", wizWeapon, ToonClass.Wizard, 1), "Armor slot 1 accepted weapon power");
+
+    var player = Empty<Player>();
+    Set(player, "<Attributes>k__BackingField", new GameAttributeMap(player));
+    Assert((int)Call("SlotCount", player) == 3, "4th slot was open without the unlock");
+    player.Attributes[GameAttributes.FourthKanaisCubeSlotunlocked] = true;
+    Assert((int)Call("SlotCount", player) == 4, "4th slot stayed shut after the unlock");
+
+    var skills = new DBActiveSkills { LegendaryPower3 = 12345 };
+    Assert(skills.LegendaryPower3 == 12345, "LegendaryPower3 did not round-trip");
+
+    Func<int, int?> powerSno = gbid => gbid switch { 10 => 484709, 11 => 484709, 20 => 478491, _ => null };
+    var slots = new[] { 10, 20, -1, -1 };
+    var fromRegularToWildcard = (int[])Call("DuplicateSlots", slots, 3, 484709, powerSno);
+    Assert(fromRegularToWildcard.SequenceEqual(new[] { 0 }), "Assigning an already-slotted power to slot 3 did not clear its regular slot");
+    slots = new[] { -1, 20, -1, 11 };
+    var fromWildcardToRegular = (int[])Call("DuplicateSlots", slots, 0, 484709, powerSno);
+    Assert(fromWildcardToRegular.SequenceEqual(new[] { 3 }), "Assigning a wildcard power to its regular slot did not clear slot 3");
+    var unrelated = (int[])Call("DuplicateSlots", slots, 0, 999999, powerSno);
+    Assert(unrelated.Length == 0, "Assigning a distinct power cleared an unrelated slot");
 });
 
 var databaseConfig = args.FirstOrDefault(a => a.StartsWith("--database-config="))?[18..];
+if (databaseConfig != null)
+{
+    Check("isolated database startup creates expected secondary indexes idempotently", () => IndexChecks.Run(databaseConfig));
+    Check("isolated database startup schema probe uses few queries and repairs missing objects", () => SchemaProbeChecks.Run(databaseConfig));
+}
 if (args.Contains("--assets"))
 {
     var tables = MPQStorage.Data.Assets[DiIiS_NA.GameServer.Core.Types.SNO.SNOGroup.GameBalance].Values
@@ -152,7 +192,10 @@ if (args.Contains("--assets"))
 else if (databaseConfig != null)
     Check("isolated database migration and slot persistence", () => DatabaseChecks.Run(databaseConfig, cube, null));
 if (databaseConfig != null)
+{
     Check("isolated database upgrade keeps existing players loadable", () => SchemaUpgradeChecks.Run(databaseConfig));
+    Check("isolated database write queue loses and doubles nothing", () => WriteQueueChecks.Run(databaseConfig));
+}
 if (selected == 0) Console.Error.WriteLine($"No Cube checks matched --only={filter}");
 Environment.ExitCode = selected > 0 && failures == 0 ? 0 : 1;
 

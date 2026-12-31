@@ -91,6 +91,9 @@ internal static class AltarChecks
         var altar = player.World.GetActorBySNO(ActorSno._p75_darkalchemy_gizmo_altar);
         if (!Scenarios.Expect(altar != null, "the altar stands in New Tristram")) return false;
         var ok = true;
+        var propsInWay = player.World.Actors.Values.Where(a => AltarOfRites.IsClearableProp(a) && !a.Hidden && a.Visible &&
+            DiIiS_NA.GameServer.GSSystem.PowerSystem.PowerMath.Distance2D(a.Position, altar.Position) < 18f).ToArray();
+        ok &= Scenarios.Expect(propsInWay.Length == 0, $"no plain prop stands inside the altar ({string.Join(", ", propsInWay.Select(a => a.SNO))})");
         var mark = bot.Client.MarkInbox();
 
         int Nodes() => player.Attributes[GameAttributes.Heros_Unlocked_Dark_Alchemy_Nodes];

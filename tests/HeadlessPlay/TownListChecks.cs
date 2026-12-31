@@ -251,6 +251,8 @@ internal static class TownListChecks
             .Where(l => npc.TryGetDynamicID(bot.Player, out var id) && l.ActorID == id || IsVendorTalk(l.PlayLineParams.SNOConversation))
             .DistinctBy(l => l.PlayLineParams.SNOConversation).ToList();
         for (var yards = 20f; yards >= 5f; yards -= 3f) { bot.MoveTo(At(yards)); Thread.Sleep(60); }
+        // Whoever speaks already is heard out first (#435).
+        s.WaitUntil(() => Heard().Count > 0 || !bot.Player.Conversations.IsAnythingSaid, TimeSpan.FromSeconds(25));
         s.WaitUntil(() => Heard().Count > 0, TimeSpan.FromMilliseconds(600));
         Thread.Sleep(100);
         return Heard();

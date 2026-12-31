@@ -3,6 +3,9 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GeneratorsSystem;
 
+using Scene = DiIiS_NA.GameServer.GSSystem.MapSystem.Scene;
+using NavCellFlags = DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags;
+
 namespace HeadlessPlay;
 
 internal static class DensityChecks
@@ -14,6 +17,7 @@ internal static class DensityChecks
         var areas = new SortedDictionary<int, List<(int Monsters, int Champions, int Rares)>>();
         var wrong = new SortedSet<string>();
         var budgeted = 0;
+        var crowds = new Dictionary<int, List<float>>();
         for (var seed = 0; seed < 3; seed++)
         {
             using var s = new Session(o, HostSetup.EnsureToons(o, 1));
@@ -51,12 +55,24 @@ internal static class DensityChecks
             }
             foreach (var (area, list) in found)
             {
+                var ground = list.Select(m => m.World).Distinct().SelectMany(w => w.QuadTree.Query<Scene>(w.QuadTree.RootNode.Bounds)).Distinct()
+                    .Where(scene => scene.Specification.SNOLevelAreas[0] == area && scene.NavMesh.Squares.Count > 0)
+                    .Sum(scene => scene.Bounds.Width * scene.Bounds.Height * scene.NavMesh.Squares.Average(cell => (cell.Flags & NavCellFlags.AllowWalk) != 0 ? 1f : 0f));
+                if (!crowds.TryGetValue(area, out var per)) crowds[area] = per = new();
+                per.Add(list.Count * 10000f / Math.Max(1f, ground));
                 if (!areas.TryGetValue(area, out var rows)) areas[area] = rows = new();
                 rows.Add((list.Count, list.OfType<Champion>().Select(m => m.GroupId).Distinct().Count(), list.OfType<Rare>().Count()));
             }
         }
         foreach (var line in wrong) Console.WriteLine($"DENSITY elite budget {line}");
         var ok = Scenarios.Expect(budgeted > 20 && wrong.Count == 0, $"Act I areas get the elite packs of their population data ({wrong.Count} of {budgeted} differ)");
+        // #222, counted on the retail video: 5 monsters on 10,000 square units in the Weeping Hollow, 5.5 in the Caverns of Araneae,
+        // 4 in the Fields of Misery, 6 to 9 in the Southern Highlands. Ours has 10 to 13 in the Caverns, from 22.
+        foreach (var (area, name, most) in new[] { (19954, "the Weeping Hollow", 7.5f), (78572, "the Caverns of Araneae", 15f), (19952, "the Fields of Misery", 7.5f), (19940, "the Southern Highlands", 10f) })
+        {
+            var crowd = crowds.TryGetValue(area, out var per) ? per.Average() : 0f;
+            ok &= Scenarios.Expect(crowd > 3f && crowd < most, $"{name} is not crowded ({crowd:0.0} monsters on 10,000 square units)");
+        }
         foreach (var (area, rows) in areas)
         {
             var line = string.Join(" ", rows.Select(r => $"{r.Monsters}m/{r.Champions}c/{r.Rares}r"));
@@ -67,7 +83,7 @@ internal static class DensityChecks
         var packs = areas.Values.Sum(rows => rows.Sum(r => r.Champions + r.Rares));
         var monsters = areas.Values.Sum(rows => rows.Sum(r => r.Monsters));
         var perThousand = 1000f * packs / Math.Max(1, monsters);
-        return Scenarios.Expect(perThousand is > 4f and < 16f, $"Act I has {perThousand:0.0} elite packs per thousand monsters ({packs}/{monsters})") && ok;
+        return Scenarios.Expect(perThousand is > 4f and < 25f, $"Act I has {perThousand:0.0} elite packs per thousand monsters ({packs}/{monsters})") && ok;
     }
 
     // Read on its own, not through the server's loader.

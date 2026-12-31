@@ -11,6 +11,7 @@ using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 namespace HeadlessPlay;
 
 // #335: the client stacks a speaker's bubbles, so a speaker's old bark ends before its next line, and nothing else does.
+// #435: one speaker at a time. Whoever the hero comes near while spoken to barks after that, not over it.
 internal static class BarkOverlapChecks
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
@@ -59,12 +60,14 @@ internal static class BarkOverlapChecks
         Thread.Sleep(700);
         ok &= Scenarios.Expect(!Played(first, mark).Any() && !Stopped(first, mark).Any(), "four more clicks leave the gossip as it is");
 
-        // Another speaker's bubble stays: retail only ever replaces the speaker's own.
+        // The hero walks up to Malachi while the villager still talks, and then stands there.
         Near(s, first, malachi, 9f);
-        var prophecy = HeardFrom(s, first, start, malachi);
-        if (!Scenarios.Expect(prophecy != null, "Malachi barks as the hero comes near")) return false;
         ok &= Scenarios.Expect(first.Player.Conversations.IsOpen(OutdoorGossip) && !Stopped(first, start).Contains(gossip!.PlayLineParams.Id),
-            "the villager's bubble stays up while Malachi barks");
+            "the villager talks on as the hero walks up to Malachi");
+        s.WaitUntil(() => HeardFrom(first, start, malachi) != null, TimeSpan.FromSeconds(25));
+        var prophecy = HeardFrom(first, start, malachi);
+        if (!Scenarios.Expect(prophecy != null, "Malachi barks although the hero no longer moves")) return false;
+        ok &= Scenarios.Expect(StoppedBefore(first, start, gossip, prophecy), "he waits until the villager is done");
 
         mark = first.Client.MarkInbox();
         first.Use(-1, malachi);
@@ -124,10 +127,14 @@ internal static class BarkOverlapChecks
         return Played(bot, mark).FirstOrDefault(l => l.PlayLineParams.SNOConversation == conversation);
     }
 
-    static PlayConvLineMessage HeardFrom(Session s, Bot bot, GameMessage mark, InteractiveNPC npc)
+    static PlayConvLineMessage HeardFrom(Bot bot, GameMessage mark, InteractiveNPC npc) =>
+        Played(bot, mark).FirstOrDefault(l => l.ActorID == Id(bot, npc));
+
+    static bool StoppedBefore(Bot bot, GameMessage mark, PlayConvLineMessage old, PlayConvLineMessage next)
     {
-        s.WaitUntil(() => Played(bot, mark).Any(l => l.ActorID == Id(bot, npc)), Wait);
-        return Played(bot, mark).FirstOrDefault(l => l.ActorID == Id(bot, npc));
+        var messages = bot.Client.MessagesAfter(mark).ToList();
+        var stop = messages.FindIndex(m => m is StopConvLineMessage x && x.PlayLineParamsId == old.PlayLineParams.Id);
+        return stop >= 0 && stop < messages.IndexOf(next);
     }
 
     static bool EndedBefore(Bot bot, GameMessage mark, PlayConvLineMessage old, PlayConvLineMessage next)

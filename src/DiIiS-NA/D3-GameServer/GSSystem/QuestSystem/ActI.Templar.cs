@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Linq;
+using System.Threading;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents;
@@ -12,20 +14,61 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
     public partial class ActI
     {
         const int SkeletonKing = 72061;
+        const int TemplarRitualStep = 37;
+        const int TemplarRitualBeamRope = 182614;
+        // MarkerSet 103258 (trDun_Cath_EW_02 Templar): the 6 channeling cultists carry Group2Hash -56761124;
+        // the 7th (TemplarIntro_FirstBadGuy) omits it and fights the hero.
+        const int TemplarRitualChannelerGroup = -56761124;
+        const float TemplarBeamOriginHeight = 3.5f;
 
         // Scene markers: TemplarIntro_TyraelHoleVantage and TemplarIntro_CrossroadLoc, TemplarIntro_ApproachingEndFight.
         const int StashHall = 91612, JondarsHall = 32993;
         static readonly Vector3D AboveThePit = new(105.65f, 162.41f, 0f), Crossroad = new(168.2f, 98.35f, 0f), BeforeTheWall = new(140.63f, 105.42f, 0f);
 
+        readonly RitualBeamGroup _templarRitual = new();
         bool _jondarFell;
 
-        void CultistsHoldTheWarrior(World level, Actor warrior)
+        static bool IsTemplarRitualChanneler(Actor actor) =>
+            actor.Tags?.ContainsKey(MarkerKeys.Group2Hash) == true &&
+            actor.Tags[MarkerKeys.Group2Hash] == TemplarRitualChannelerGroup;
+
+        void CultistsHoldTheWarrior(World level)
         {
-            var captors = new ConcurrentDictionary<uint, byte>(Prisoners.Select(cultist => cultist.GlobalID).Distinct().ToDictionary(id => id, _ => (byte)0));
+            EndTemplarRitual();
+            if (level?.GetActorBySNO(ActorSno._templarnpc_imprisoned) is not { } warrior) return;
+
+            var nearby = warrior.GetActorsInRange(80)
+                .OfType<Monster>()
+                .Where(a => a.SNO == ActorSno._triunecultist_a_templar && !a.Dead)
+                .Distinct()
+                .ToList();
+            Prisoners.Clear();
+            Prisoners.AddRange(nearby);
+
+            _templarRitual.Start(
+                level,
+                warrior,
+                nearby.Where(IsTemplarRitualChanneler),
+                TemplarRitualBeamRope,
+                TemplarBeamOriginHeight,
+                AnimationSno.triunecultist_emote_outraisedhands,
+                AnimationSno.templar_hth_kneel_idle_01,
+                () => Game.CurrentQuest == SkeletonKing && Game.CurrentStep == TemplarRitualStep,
+                () =>
+                {
+                    if (warrior.World != null)
+                    {
+                        warrior.PlayActionAnimation(AnimationSno.templar_hth_kneel_to_idle);
+                        warrior.ResetIdleAnimation();
+                    }
+                });
+
+            var captors = new ConcurrentDictionary<uint, byte>(nearby.ToDictionary(c => c.GlobalID, _ => (byte)0));
             var killed = 0;
-            foreach (var cultist in Prisoners.Distinct())
+            foreach (var cultist in nearby)
                 // "Your magic is weakening..."
-                cultist.OnKilled = () => { if (++killed == captors.Count / 2) StartConversation(level, 104782); };
+                cultist.OnKilled += () => { if (Interlocked.Increment(ref killed) == captors.Count / 2) StartConversation(level, 104782); };
+
             WhenHeroNears(level, warrior.Position, 45f, () => StartConversation(level, 104695));
             ListenKill(ActorSno._triunecultist_a_templar, captors.Count, new RunScript(() =>
             {
@@ -34,6 +77,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 OfferQuestTalk(ActorSno._templarnpc_imprisoned, new Advance(), 104408);
                 RefreshTalk(level);
             }), WorldSno.a1trdun_level05_templar, targetIds: captors);
+        }
+
+        void EndTemplarRitual()
+        {
+            _templarRitual.End(resetPrisonerIdle: true);
+            Prisoners.Clear();
         }
 
         void WarriorLeadsToHisGear(World level)

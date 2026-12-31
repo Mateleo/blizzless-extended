@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.Core.Helpers.Math;
+using DiIiS_NA.Core.Storage;
 using DiIiS_NA.Core.Storage.AccountDataBase.Entities;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
@@ -272,8 +273,6 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             ApplyArmorSpecificOptions(definition);
             ApplyDurability(definition);
             ApplySkills(definition);
-            ApplyAttributeSpecifier(definition);
-            UpdateLegendaryGemAttributes();
 
             var affixNumber = 1;
             if (Attributes[GameAttributes.Item_Quality_Level] >= 3)
@@ -287,6 +286,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             if (!crafted)
                 if (Attributes[GameAttributes.Item_Quality_Level] > 1)
                     AffixGenerator.Generate(this, affixNumber);
+
+            ApplyAttributeSpecifier(definition);
+            UpdateLegendaryGemAttributes();
 
             if (IsShard(ItemType))
                 Attributes[GameAttributes.Item_Quality_Level] = 1;
@@ -341,6 +343,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
                 Attributes.SendChangedMessage(player.InGameClient);
                 if (ItemDefinition.Name.Contains("Unique"))
                 {
+                    if (DBInventory.Id == 0) DbWriteQueue.Flush(typeof(DBInventory));
                     player.UniqueItemIdentified(DBInventory.Id);
                     player.UnlockTransmog(ItemDefinition.Hash);
                 }
@@ -586,7 +589,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
             foreach (var effect in definition.Attribute)
             {
                 float result;
-                if (FormulaScript.Evaluate(effect.Formula.ToArray(), RandomGenerator, out result))
+                if (FormulaScript.Evaluate(effect.Formula.ToArray(), RandomGenerator, out result, out _, out _,
+                    maximize: LootRules.PrimalMaximize(Attributes[GameAttributes.Ancient_Rank], effect.AttributeId == GameAttributes.Item_Power_Passive.Id, definition.Flags)))
                 {
 
                     if (GameAttributes.Attributes[effect.AttributeId] is GameAttributeF)
@@ -830,7 +834,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 
         public static bool IsHandXbow(ItemTypeTable itemType)
         {
-            return itemType.Name.Contains("HandXbow");
+            return itemType.Name.Contains("HandXbow") || itemType.Name.Equals("RepeatingCrossbow", StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool IsShield(ItemTypeTable itemType)
@@ -851,6 +855,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         public static bool IsBow(ItemTypeTable itemType)
         {
             return ItemGroup.IsSubType(itemType, "GenericBowWeapon");
+        }
+
+        public static bool IsBowClass(ItemTypeTable itemType)
+        {
+            return ItemGroup.IsSubType(itemType, "BowClass");
         }
 
         public static bool Is2H(ItemTypeTable itemType)
@@ -883,6 +892,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
         public void Drop(Player owner, Vector3D position)
         {
             Owner = owner;
+            if (Attributes[GameAttributes.Item_Quality_Level] >= 9 || Attributes[GameAttributes.Ancient_Rank] > 0)
+                Attributes[GameAttributes.MinimapActive] = true;
             EnterWorld(position);
         }
 

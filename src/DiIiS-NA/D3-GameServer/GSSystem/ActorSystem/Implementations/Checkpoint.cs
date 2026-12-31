@@ -1,4 +1,5 @@
-﻿using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+﻿using System.Collections.Concurrent;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.MessageSystem;
@@ -8,7 +9,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 {
 	class Checkpoint : Gizmo
 	{
-		private bool _checkpointReached = false;
+		private readonly ConcurrentDictionary<ulong, bool> _reached = new();
 
 		public Checkpoint(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags, false)
@@ -16,13 +17,17 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 
 		}
 
+		protected override void ReadTags()
+		{
+			base.ReadTags();
+			if (Tags != null) ReadTriggerVolume();
+		}
+
 		public override void OnPlayerApproaching(PlayerSystem.Player player)
 		{
 			if (World.Game.PvP) return;
-			if (player.Position.DistanceSquared(ref _position) < ActorData.Sphere.Radius * ActorData.Sphere.Radius * Scale * Scale && !_checkpointReached)
+			if (IsInTriggerVolume(player.Position) && _reached.TryAdd(player.HeroKey, true))
 			{
-				_checkpointReached = true;
-
 				player.InGameClient.SendMessage(new PlayEffectMessage
 				{
 					ActorId = player.DynamicID(player),

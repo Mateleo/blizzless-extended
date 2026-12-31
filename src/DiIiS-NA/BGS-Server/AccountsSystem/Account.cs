@@ -253,8 +253,18 @@ namespace DiIiS_NA.LoginServer.AccountsSystem
 		{
 			DBAccount = dbAccount;
 			var account_relations = DBSessions.SessionQueryWhere<DBAccountLists>(dbl => dbl.ListOwner.Id == PersistentID);
-			FriendsIds = new HashSet<ulong>(account_relations.Where(dbl => dbl.Type == "FRIEND").Select(a => a.ListTarget.Id)).ToList();
-			IgnoreIds = new HashSet<ulong>(account_relations.Where(dbl => dbl.Type == "IGNORE").Select(a => a.ListTarget.Id)).ToList();
+			FriendsIds = new HashSet<ulong>(account_relations.Where(dbl => dbl.Type == "FRIEND" && dbl.ListTarget != null && dbl.ListTarget.Id != 0).Select(a => a.ListTarget.Id)).ToList();
+			IgnoreIds = new HashSet<ulong>(account_relations.Where(dbl => dbl.Type == "IGNORE" && dbl.ListTarget != null && dbl.ListTarget.Id != 0).Select(a => a.ListTarget.Id)).ToList();
+			LastOnline = dbAccount.LastOnline;
+			SetFields();
+		}
+
+		internal Account(DBAccount dbAccount, List<ulong> friendsIds, List<ulong> ignoreIds)
+			: base(dbAccount.Id)
+		{
+			DBAccount = dbAccount;
+			FriendsIds = friendsIds;
+			IgnoreIds = ignoreIds;
 			LastOnline = dbAccount.LastOnline;
 			SetFields();
 		}

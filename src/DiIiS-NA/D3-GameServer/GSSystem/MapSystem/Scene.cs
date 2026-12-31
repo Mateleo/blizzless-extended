@@ -90,7 +90,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		public static readonly Dictionary<int, List<(string[] Worlds, List<Marker> Markers)>> BoundMarkers = new();
 
 		private static readonly string[] Nowhere = Array.Empty<string>(), Rifts = { "x1_lr_" }, DateDungeon = { "p2_datedungeon_" },
-			Scoundrel = { "p2_scoundrelevent", "x1_westm_scoundrelevent" };
+			Scoundrel = { "p2_scoundrelevent", "x1_westm_scoundrelevent" }, Darkening = { EventWorlds }, AncientCity = { "x1_p4_forest_" };
 
 		// Label: the start of the names of its worlds.
 		private static readonly Dictionary<string, string[]> LabelWorlds = new(StringComparer.OrdinalIgnoreCase)
@@ -105,6 +105,10 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			["TemplarIntro"] = new[] { "a1trdun_level05_templar" },
 			["NoCrown"] = new[] { "trdun_crypt_falsepassage_" },
 			["PvP Starts"] = new[] { "pvp_" },
+			// Side dungeons of the Darkening of Tristram whose sets miss the "p43_" of its others.
+			["TheCurseOfKingLeoric"] = Darkening, ["HallsOfTheBlind"] = Darkening, ["ChamberOfBone"] = Darkening,
+			["JarOfCows"] = new[] { "x1_lr_tileset_event_crypt_udderchaos", "x1_lr_tileset_crypt_small_udderchaos" },
+			["Ancient City Adventure"] = AncientCity, ["Ancient Lich Adventure"] = AncientCity,
 			// "Loot run" is the data's name for a rift. The Blood Marsh has its exits to the Catacombs in such sets only.
 			["LootRun"] = new[] { "x1_lr_", "x1_bog_01" },
 			["Loot Run"] = Rifts, ["LootRuns"] = Rifts, ["LootRun Exit"] = Rifts, ["LootRunDoor"] = Rifts,
@@ -141,7 +145,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 		{
 			set = set.TrimEnd();
 			var start = set.LastIndexOf('(');
-			return start >= 0 && set.EndsWith(')') ? set[(start + 1)..^1] : "";
+			return start >= 0 && set.EndsWith(')') ? set[(start + 1)..^1].Trim() : "";
 		}
 
 		// The worlds a labelled set is bound to, null for one that loads with its scene.
@@ -334,7 +338,8 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 						actor.RotationAxis = marker.PRTransform.Quaternion.Vector3D;
 						actor.AdjustPosition = false;
 						if (actor is ActorSystem.Environment scenery) scenery.ClientBuilt = i < ownMarkers;
-						if (StartsHiddenActors.Hides(World.SNO, actor.SNO, marker.TagMap)) actor.HideFromPlayers();
+						var openWorld = World.Game.CurrentAct == 3000 || World.Game.IsCurrentOpenWorld;
+						if (StartsHiddenActors.Hides(World.SNO, actor.SNO, marker.TagMap, openWorld)) actor.HideFromPlayers();
 						actor.EnterWorld(position);
 						break;
 

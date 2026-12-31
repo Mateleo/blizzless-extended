@@ -66,9 +66,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 		private ActorSystem.Actor lineSpeaker;
 		private bool ended;
 
+		internal bool Ended => ended;
+
 		// A bark is a bubble over its speaker; the other types are dialogs, which only end by themselves.
-		private bool IsBark => ConversationType is ConversationTypes.AmbientFloat or ConversationTypes.AmbientGossip
-			or ConversationTypes.GlobalFloat;
+		private bool IsBark => IsBarkType(ConversationType);
+
+		internal static bool IsBarkType(ConversationTypes type) => type is ConversationTypes.AmbientFloat
+			or ConversationTypes.AmbientGossip or ConversationTypes.GlobalFloat;
 
 		internal bool IsBarkOf(ActorSystem.Actor actor) => IsBark && lineSpeaker == actor;
 
@@ -107,35 +111,80 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			return FindActor(sno) ?? (overrideIsHere && requirePresentSpeakers && speakerOverride is not ActorSystem.Gizmo ? speakerOverride : null);
 		}
 
+		private static readonly ActorSno[] AdriaAliases = { ActorSno._adria_event47 };
+		private static readonly ActorSno[] TyraelAct3Aliases = { ActorSno._tyrael_event47 };
+		private static readonly ActorSno[] LeahPartyAliases = { ActorSno._leah_event47 };
+		private static readonly ActorSno[] LeahAliases = { ActorSno._leah_adriacellar, ActorSno._leah_event47 };
+		private static readonly ActorSno[] CainDungeonAliases = { ActorSno._cain_intro };
+		private static readonly ActorSno[] LeahRefugeeCampAliases = { ActorSno._leah_in_caldeum_uprising, ActorSno._leah };
+		private static readonly ActorSno[] TemplarNpcAliases = { ActorSno._templarnpc_imprisoned };
+		private static readonly ActorSno[] MaghdaAliases = { ActorSno._maghda_nolaugh, ActorSno._maghda_a_tempprojection };
+		private static readonly ActorSno[] StrangerAliases = { ActorSno._stranger_crater, ActorSno._stranger_ritual };
+		private static readonly ActorSno[] ImperiusVoAliases = { ActorSno._x1_imperius };
+
+		private static ActorSno[] SpeakerAliases(ActorSno sno) => sno switch
+		{
+			ActorSno._adria => AdriaAliases,
+			ActorSno._tyrael_act3 => TyraelAct3Aliases,
+			ActorSno._leah_party => LeahPartyAliases,
+			ActorSno._leah => LeahAliases,
+			ActorSno._caindungeon => CainDungeonAliases,
+			ActorSno._leahrefugeecamp => LeahRefugeeCampAliases,
+			ActorSno._templarnpc => TemplarNpcAliases,
+			ActorSno._maghda => MaghdaAliases,
+			ActorSno._stranger => StrangerAliases,
+			ActorSno._x1_heaven_imperiusvo => ImperiusVoAliases,
+			_ => Array.Empty<ActorSno>()
+		};
+
 		private ActorSystem.Actor GetSpeaker(Speaker speaker)
 		{
 			if (FindSpeaker(speaker) is { } present) return present;
 			var sno = SpeakerSno(speaker);
-			// Nobody stands in for a follower the hero didn't hire.
-			if (requirePresentSpeakers || (int)sno <= 0 || Hireling.IsFollower(sno)) return null;
-			var standIn = player.World.SpawnMonster(sno, new Vector3D(player.Position.X, player.Position.Y, player.Position.Z + 150));
+			// Nobody stands in for a follower the hero didn't hire, or for a scene actor whose QuestRange has ended.
+			if (requirePresentSpeakers || (int)sno <= 0 || player.World == null || Hireling.IsFollower(sno) || IsExcludedByQuestRange(sno))
+				return null;
+			foreach (var existing in standIns)
+				if (existing.SNO == sno && existing.World == player.World)
+					return existing;
+			var position = speakerOverride is ActorSystem.Gizmo carrier && carrier.World == player.World && source != "trigger"
+				? carrier.Position
+				: new Vector3D(player.Position.X, player.Position.Y, player.Position.Z + 150);
+			var standIn = ActorSystem.ConversationStandIn.Spawn(player.World, sno, position);
 			if (standIn != null) standIns.Add(standIn);
 			return standIn;
+		}
+
+		// True when the current world holds QuestRange-gated markers for this speaker (or its aliases) and none are active.
+		private bool IsExcludedByQuestRange(ActorSno sno)
+		{
+			var world = player.World;
+			if (world?.Game?.QuestManager == null) return false;
+			var aliases = SpeakerAliases(sno);
+			bool sawGated = false;
+			foreach (var actor in world.Actors.Values)
+			{
+				if (actor is ActorSystem.ConversationStandIn) continue;
+				if (actor.SNO != sno && Array.IndexOf(aliases, actor.SNO) < 0) continue;
+				if (actor._questRange == null || world.Game.QuestManager.IsInQuestRange(actor._questRange))
+					return false;
+				sawGated = true;
+			}
+			return sawGated;
 		}
 
 		private ActorSystem.Actor FindActor(ActorSno sno)
 		{
 			if (player.ActiveHireling is { } hired && hired.IsSameFollower(sno)) return hired.World == player.World ? hired : null;
-			// The betrayal has its own copies of the cast, and its lines name the usual ones.
-			return Search(sno) ?? sno switch
-			{
-				ActorSno._adria => Search(ActorSno._adria_event47),
-				ActorSno._tyrael_act3 => Search(ActorSno._tyrael_event47),
-				ActorSno._leah_party => Search(ActorSno._leah_event47),
-				ActorSno._leah => Search(ActorSno._leah_adriacellar) ?? Search(ActorSno._leah_event47),
-				ActorSno._caindungeon => Search(ActorSno._cain_intro),
-				ActorSno._leahrefugeecamp => Search(ActorSno._leah_in_caldeum_uprising) ?? Search(ActorSno._leah),
-				ActorSno._templarnpc => Search(ActorSno._templarnpc_imprisoned),
-				_ => null
-			};
+			// Story scenes sometimes place their own copy of a cast member while the conversation names the usual actor.
+			if (Search(sno) is { } direct) return direct;
+			foreach (var alias in SpeakerAliases(sno))
+				if (Search(alias) is { } match)
+					return match;
+			return null;
 
 			ActorSystem.Actor Search(ActorSno wanted) => player.World.Actors.Values
-				.Where(actor => actor.SNO == wanted && actor.IsRevealedToPlayer(player))
+				.Where(actor => actor.SNO == wanted && actor is not ActorSystem.ConversationStandIn && actor.IsRevealedToPlayer(player))
 				.OrderBy(actor => PowerMath.Distance2D(actor.Position, player.Position)).FirstOrDefault();
 		}
 
@@ -206,30 +255,33 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				try
 				{
 
-					if (currentLineNode != null)
-						if (currentLineNode.LineSpeaker != Speaker.Player &&
-						    currentLineNode.SpeakerTarget != Speaker.None &&
-						    GetSpeaker(currentLineNode.LineSpeaker) is not { IsWalkingScripted: true })
+					if (currentLineNode != null &&
+					    currentLineNode.LineSpeaker != Speaker.Player &&
+					    currentLineNode.SpeakerTarget != Speaker.None &&
+					    lineSpeaker is { World: not null } speaker1 &&
+					    speaker1.World == player.World &&
+					    speaker1 is not Player &&
+					    speaker1 is not ActorSystem.ConversationStandIn &&
+					    !speaker1.IsWalkingScripted)
+					{
+						var speaker2 = FindSpeaker(currentLineNode.SpeakerTarget);
+
+						if (speaker2 != null && speaker2.Position != speaker1.Position)
 						{
-							var speaker1 = GetSpeaker(currentLineNode.LineSpeaker);
-							var speaker2 = GetSpeaker(currentLineNode.SpeakerTarget);
+							Vector3D translation = speaker2.Position - speaker1.Position;
+							Vector2F flatTranslation = new Vector2F(translation.X, translation.Y);
 
-							if (speaker1 != null && speaker2 != null && !(speaker1 is Player) && speaker2.Position != speaker1.Position)
+							float facingAngle = flatTranslation.Rotation();
+							speaker1.SetFacingRotation(facingAngle);
+
+							player.World.BroadcastIfRevealed(plr => new ACDTranslateFacingMessage
 							{
-								Vector3D translation = speaker2.Position - speaker1.Position;
-								Vector2F flatTranslation = new Vector2F(translation.X, translation.Y);
-
-								float facingAngle = flatTranslation.Rotation();
-								speaker1.SetFacingRotation(facingAngle);
-
-								player.World.BroadcastIfRevealed(plr => new ACDTranslateFacingMessage
-								{
-									ActorId = speaker1.DynamicID(plr),
-									Angle = facingAngle,
-									TurnImmediately = false
-								}, speaker1);
-							}
+								ActorId = speaker1.DynamicID(plr),
+								Angle = facingAngle,
+								TurnImmediately = false
+							}, speaker1);
 						}
+					}
 
 					if (tickCounter > endTick)
 						PlayNextLine(false);
@@ -270,6 +322,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			if (asset.ConversationType != ConversationTypes.AmbientFloat &&
 			    asset.ConversationType != ConversationTypes.GlobalFloat)
 				player.CheckConversationCriteria(asset.Header.SNOId);
+
+			// Clean up temporary stand-ins before triggers or piggybacks launch a follow-up conversation.
+			foreach (var standIn in standIns)
+				if (standIn.World != null) standIn.Destroy();
+			standIns.Clear();
 
 			Logger.Debug("Handling conversation for Conversation: {0}", SNOId);
 			if (player.World.Game.QuestProgress.QuestTriggers.ContainsKey(SNOId))
@@ -322,10 +379,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			}
 
 			(lineSpeaker as VisionOfAzmodan)?.Fade(player);
-
-			foreach (var standIn in standIns)
-				if (standIn.World != null) standIn.Destroy();
-			standIns.Clear();
 
 			if (ConversationEnded != null)
 				ConversationEnded(this, null);
@@ -522,8 +575,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 			lineSpeaker = speaker;
 
 			currentUniqueLineID = manager.GetNextUniqueLineID();
-			if (!speaker.IsRevealedToPlayer(player))
-				speaker.Reveal(player);
+			uint speakerId;
+			lock (player.RevealSync)
+			{
+				if (!speaker.IsRevealedToPlayer(player))
+					speaker.Reveal(player);
+				speakerId = speaker.DynamicID(player);
+			}
 
 			var duration = GetDuration();
 			startTick = player.World.Game.TickCounter;
@@ -533,11 +591,11 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			player.InGameClient.SendMessage(new PlayConvLineMessage()
 			{
-				ActorID = speaker.DynamicID(player),
+				ActorID = speakerId,
 				Field1 = new[] // by Speaker
 				{
 					player.DynamicID(player),
-					SpeakerId(GetSpeaker(Speaker.PrimaryNPC)),
+					SpeakerId(currentLineNode.LineSpeaker == Speaker.PrimaryNPC ? speaker : FindSpeaker(Speaker.PrimaryNPC)),
 					SpeakerId(FindSpeaker(Speaker.AltNPC1)), SpeakerId(FindSpeaker(Speaker.AltNPC2)),
 					SpeakerId(FindSpeaker(Speaker.AltNPC3)), SpeakerId(FindSpeaker(Speaker.AltNPC4)),
 					SpeakerId(FindSpeaker(Speaker.TemplarFollower)), SpeakerId(FindSpeaker(Speaker.ScoundrelFollower)),
@@ -633,7 +691,28 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 		public bool IsAnythingSaid => !openConversations.IsEmpty;
 
-		public bool IsOpen(int snoConversation) => openConversations.ContainsKey(snoConversation);
+		private readonly ConcurrentDictionary<ActorSystem.Actor, bool> _waitingToBark = new();
+
+		// Nobody barks while the hero is spoken to: the client would show both bubbles and play one voice (#435). Who has to
+		// wait gets another try once it is quiet, whether the hero walks or stands.
+		internal bool MustWaitToBark(ActorSystem.Actor speaker)
+		{
+			if (!IsAnythingSaid) return false;
+			_waitingToBark[speaker] = true;
+			return true;
+		}
+
+		private void LetNextBark()
+		{
+			if (_waitingToBark.IsEmpty || IsAnythingSaid || player.World == null) return;
+			var waiting = _waitingToBark.Keys.Where(actor => actor.World == player.World)
+				.OrderBy(actor => PowerMath.Distance2D(actor.Position, player.Position)).ToList();
+			_waitingToBark.Clear();
+			foreach (var actor in waiting) actor.OnPlayerApproaching(player);
+		}
+
+		public bool IsOpen(int snoConversation) =>
+			openConversations.TryGetValue(snoConversation, out var conversation) && !conversation.Ended;
 
 		public bool IsInDialog(ActorSystem.Actor speaker) => openConversations.Values.Any(c => c.IsDialogOf(speaker));
 
@@ -732,31 +811,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 				switch (conversation.SNOId)
 				{
 					#region Events after Dialogs
-
-					#region A1-Q3
-
-					case 198292:
-						var blacksmithQuest = player.InGameClient.Game.GetWorld(WorldSno.trout_town)
-							.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor, true);
-						blacksmithQuest.WalkSpeed = 0.33f;
-						Vector3D firstPoint = new Vector3D(2905.856f, 2584.807f, 0.5997877f);
-						Vector3D secondPoint = new Vector3D(2790.396f, 2611.313f, 0.5997864f);
-
-						var firstfacingAngle =
-							ActorSystem.Movement.MovementHelpers.GetFacingAngle(blacksmithQuest, firstPoint);
-
-						var secondfacingAngle =
-							ActorSystem.Movement.MovementHelpers.GetFacingAngle(blacksmithQuest, secondPoint);
-
-						blacksmithQuest.Move(firstPoint, firstfacingAngle);
-
-						var listenerKingSkeletons = Task.Delay(3000).ContinueWith(delegate
-						{
-							blacksmithQuest.Move(secondPoint, secondfacingAngle);
-						});
-						break;
-
-					#endregion
 
 					#region A1-Q4
 
@@ -896,6 +950,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PlayerSystem
 
 			foreach (var pair in openConversations)
 				pair.Value.Update(tickCounter);
+
+			LetNextBark();
 		}
 
 		public void Consume(GameClient client, GameMessage message)

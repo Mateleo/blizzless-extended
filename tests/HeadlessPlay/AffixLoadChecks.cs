@@ -15,7 +15,7 @@ namespace HeadlessPlay;
 
 internal static class AffixLoadChecks
 {
-    const int FarElites = 60, PackElites = 12;
+    const int FarElites = 60, PackElites = 12, TestGroup = 204000;
 
     static readonly TimeSpan Expiry = TimeSpan.FromSeconds(7);
 
@@ -111,7 +111,7 @@ internal static class AffixLoadChecks
             $"a pack next to the hero fires bolts, leaves molten trails and raises bubbles (saw {string.Join(", ", seen)})");
         lock (s.Game.UpdateLock) ((DiIiS_NA.GameServer.GSSystem.PlayerSystem.Player)hero).Teleport(away);
         ok &= Scenarios.Expect(s.WaitUntil(() => Dist(hero.Position, away) < 10f && Effects(world).Count == 0, Expiry),
-            $"the pack's effects end after the hero leaves (left {Describe(Effects(world))})");
+            $"the pack's effects end after the hero leaves (left {Describe(Effects(world))}, hero {Dist(hero.Position, away):0} from the spot)");
         Thread.Sleep(3000);
         ok &= Scenarios.Expect(Effects(world).Count == 0, $"the pack makes no new ones while no hero is near (got {Describe(Effects(world))})");
         lock (s.Game.UpdateLock)
@@ -161,7 +161,7 @@ internal static class AffixLoadChecks
             foreach (var pos in positions)
             {
                 var m = new Champion(world, ActorSno._zombie_a, new TagMap());
-                m.GroupId = 204000;
+                m.GroupId = TestGroup;
                 m.EnterWorld(pos);
                 MonsterAffixGenerator.Generate(m, 1, Affixes[elites.Count % Affixes.Length]);
                 elites.Add(m);
@@ -184,8 +184,12 @@ internal static class AffixLoadChecks
         return peak;
     }
 
+    // What the test's elites and the hero made. The scenes around the hero bring monsters of their own, which shoot at the hero.
     static List<Actor> Effects(World world) =>
-        world.Actors.Values.Where(a => a is EffectActor { Timeout: not null } or Projectile).ToList();
+        world.Actors.Values.Where(a => a is EffectActor { Timeout: not null } or Projectile &&
+            MadeBy(a) is not Monster { GroupId: not TestGroup }).ToList();
+
+    static Actor MadeBy(Actor effect) => effect is Projectile bolt ? bolt.Context?.User : (effect as EffectActor)?.Context?.User;
 
     static string Describe(List<Actor> effects) => effects.Count == 0 ? "none" :
         $"{effects.Count}: " + string.Join(", ", effects.GroupBy(a => a.SNO).OrderByDescending(g => g.Count()).Take(4).Select(g => $"{g.Count()} {g.Key}"));

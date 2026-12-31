@@ -50,14 +50,23 @@ recordings.
 | `login` | 0 | REST login: address in any case, broken posts answered with 400, odd account lookups, bad battle.net calls dropped |
 | `probe` | 0 | Connections that close without joining cause no server error |
 | `depot` | 0 | Every content handle leads to a file on the REST listener whose sha256 matches |
+| `archiveindex` | 0 | Every installed file read through the archive index is what CascLib reads; a damaged, wrong or unwritable index falls back |
 | `logout` | 1 | Leave Game twice on one connection, and a retry after the session is gone |
+| `joinpause` | 2 | A second hero, or the same one over a new connection, ends a pause or an open menu's standstill for good |
 | `full` | 5 | A fifth player is refused with result 31003 until a slot frees up; runs `monsterz` |
 | `rejoin` | 2 | Leave and rejoin eight times; index stays 0-3, the host gets a fresh player message |
+| `herotwice` | 2 | A hero joins again while its first, dead connection is still open, in the same and in a new game: it plays once and keeps the experience of both connections |
+| `stalledreader` | 2 | A client that stops reading does not stop the game for the other; it gets everything in order when it reads again, or is dropped by time or by size and can rejoin |
 | `party` | `--bots` (≥2) | Everyone is told about everyone; monster health scales with the party |
 | `afk` | 1-2 | The AFK kick: party, open rift, and turned off |
+| `pauseclock` | 1-2 | A lone player's pause or open menu uses up no cooldown, buff, conversation or rift time; a second hero ends an open menu's standstill |
 | `lastmode` | 1 | The last played mode is saved; an Adventure game keeps the campaign quest |
 | `presence` | 1 | A hero's level area reaches rich presence without moving |
 | `hardcore` | 1 | A hardcore death is saved and listed among the fallen; a softcore one changes nothing |
+| `dbwrites` | 1 | No SQL under the update lock for gold, shards, items, levels, paragon, statistics and a rift's end |
+| `dbcut` | 1 | Database connections cut again and again while the hero earns and spends: no gold, shard or item lost or doubled |
+| `dbrejoin` | 1 | Leaving with unsaved gold, shards and items and joining at once finds them all |
+| `lostjoin` | 2 | A hero whose connection is lost while joining is not left in the game and can join again |
 | `campaignreset` | 1 | A campaign reset restarts only the caller's hero |
 | `bgsheroes` | 0 | Hero, profile, settings, collection and store requests ([coverage](../../docs/bgs-coverage.md)) |
 | `bgssocial` | 0 | Account, session, presence, friends, whispers, blocks, reports |
@@ -72,6 +81,7 @@ recordings.
 | `advwaypoints` | 1 | The same for every Adventure Mode waypoint of the five acts |
 | `waypointunlocks` | 1 | Campaign waypoints open at retail's quest step, in all five acts |
 | `townportal` | 1 | Town Portal cast twice still leads back to where it was cast |
+| `townportallock` | 1-2 | The Town Portal is locked until the Skeleton King's crown (72221/54), which gives it to the whole party; who has it keeps it |
 | `northgate` | 1 | The north-gate ladder into the Weeping Hollow and back |
 | `portaldest` | 1 | The Old Ruins portal and the Blood Marsh catacomb entrances lead to the right place |
 | `sidedungeons` | 1 | Side dungeons without layout data generate and can be left |
@@ -81,6 +91,7 @@ recordings.
 | `density` | 1 | Elite packs per level area of the campaign |
 | `reveal` | 1 | An actor missing from the revealed objects is logged instead of throwing |
 | `revealstress` | 4 | Concurrent teleports, moves and broadcasts lose no reveal |
+| `longpause` | 0 | A server that stands still for 5 seconds takes 2 off cooldowns and the rift clock |
 | `movestress` | 0 | Four threads on the world's position index lose no object |
 | `minimap` | 1 | Act IV's vendor scenes show on the minimap |
 | `scenelight` | 1 | No second copy of client scenery; each scene has its own weather, music and sound |
@@ -94,14 +105,24 @@ recordings.
 | Name | Bots | Checks |
 | --- | --- | --- |
 | `combat` | 1 | A monster hurts the hero and the hero hurts it |
+| `monsterdamage` | 2 | Monster blows, elite powers and life per vitality follow the game data; Dexterity gives no dodge, and heroes still hit each other for a tenth |
+| `fixedlayouts` | 1 | Every drawn dungeon layout has its entrance, exit and a way between them on tiles its set has, and the hero arrives at the entrance |
+| `massacres` | 1 | 15 kills in one go are a massacre: the banner's multiplier, and the share of what the monsters earned that it adds |
+| `haedrigleads` | 1 | After "Follow me" Haedrig runs to the cellar, opens it, climbs down and fights beside the hero (72221/43) |
+| `necromancerskills` | 1 | Every Necromancer attack, with each rune, hurts and costs what the client's tooltip says; Essence starts full and survives a change of world |
+| `monsterfreeze` | 1 | Non-boss monsters end `PowerAction` when out of reach, ranged monsters fire at 30–40 u, stopped walks do not start `FastAttack`, stationary monsters wait cleanly, and Nigel's gang reaches the Old Mill yard (`72738/92`) |
 | `walkpull` | 1 | A bot pulled by Vortex on its way still arrives |
 | `eliteaffixes` | 1 | Elite affix rules, and the effect of each affix. An encounter of 100-199 ms is replayed once for timing |
+| `storyuniqueaffixes` | 1 | Story and world uniques use Monster fixed/random affix data; elites respect per-level and disallowed affix tables |
 | `affixload` | 1 | Effects of 60 elites stay bounded, end, and keep updates under 100 ms |
 | `bosspowers` | 1 | Siegebreaker, Cydaea, Azmodan, Urzael, Adria and Malthael land each of their powers and leave nothing behind |
+| `butcher` | 1 | The Butcher's chain hook, fan of spears, fiery charge with telegraph, staggered untargetable floor grates, and death cleanup (campaign, Adventure Mode and Rift Guardian) |
 | `diablophases` | 2 | Diablo's phases and lines in the campaign, also after a lethal hit; bounties are untouched |
 | `diablomechanics` | 2 | Shadow Clones and bone prisons |
 | `skeletonking` | 1 | Adventure Mode raises one Skeleton King |
 | `follower` | 1 | Hired followers and Leah attack beside an idle hero, never through walls |
+| `followersheet` | 1 | A follower's level, attributes, damage, toughness and first gear, against retail's panels |
+| `followerreturn` | 1 | A follower joins when their offer is accepted and is back in the hero's next game |
 | `necro` | 1 | Command Golem's cooldown for each rune |
 | `barbarian` | 1 | Attack speed buffs end cleanly; Revenge uses up its free cast |
 | `resistances` | 1 | The client is told the server's resistances |
@@ -153,6 +174,7 @@ recordings.
 | Name | Bots | Checks |
 | --- | --- | --- |
 | `act1conv` | 2 | New Tristram's barks, menus and icons per hero |
+| `speakers` | 1 | Story speaker aliases, inert voiceover stand-ins, chained cleanup, and `QuestRange`-gated line suppression |
 | `townlists` | 1 | Vendors' callouts and greetings in every town; the freed Iron Wolves |
 | `tyraeltopics` | 1 | Tyrael's topics in Pandemonium and the hubs |
 | `banter` | 1 | Camp fire and hub talks |
@@ -180,7 +202,9 @@ recordings.
 | `questopenings` | 1 | Opening steps hold until their dialogue is over |
 | `questdialogue` | 1 | Imperius, the Stranger and Adria through the next opening |
 | `questmarkers` | 1 | Map markers follow the quest |
-| `questdots` | 1 | Red minimap dots on the right monsters |
+| `channelteleport` | 1 | Ray of Frost ends when the hero is teleported, and comes back with the held button |
+| `tornzombie` | 1 | A torn zombie dies in two and its crawler rises where the upper half lies |
+| `questdots` | 1 | Red minimap dots on the right monsters, gold ones on the things an objective wants |
 | `actchange` | 1 | Going from each act into the next |
 | `act1` | 1, then 2 | The Fallen Star and Rescue Cain, played through |
 | `oldruins` | 1 | The hunt for the Wretched Queen |
@@ -190,13 +214,17 @@ recordings.
 | `act1cain` | 2, then 1 | Cain's rescue, with skips and resumes |
 | `act1handoff` | 2 | Both heroes get the next quest once |
 | `jointemplar` | 1 and 2 | Reign of the Black King: Join the Templar |
+| `templarritual` | 1 and 2 | Templar rescue ritual: 6 channeler beams, per-cultist cleanup, party join/return, resume, Adventure Mode |
 | `wortham` | 1 | The Doom in Wortham: berserkers and priest |
+| `cainshouse` | 1 and 2 | Cain's House ritual: red arcs, combat suppression, blast kills, floor portal, skip cleanup |
 | `spiderqueen` | 1 | Trailing the Coven: the web woman and Queen Araneae |
 | `angel` | 1 | The Imprisoned Angel: the six prisoners |
+| `strangerritual` | 1 and 2 | Cells of the Condemned: 6 ritual beams (102191), per-cultist cleanup, Stranger poses, hidden return portal until 120253 ends, party/resume/Adventure Mode |
 | `act1mechanics` | 1 | Act I: beacons, Old Mill, Wortham, Templar, Mira |
 | `act2mechanics` | 1, then 2 | Act II: levers, rituals, Hakan, Shen, Adria's portal, Belial's last scene |
 | `act2story` | 1 | Act II: Enchantress, Maghda, Kulle, evacuation, siege |
 | `belialportal` | 1 | The portal to Belial |
+| `bossdoorparty` | 2 | A boss's door asks a party, and takes it in once both agree |
 | `belialsoul` | 1 | Taking Belial's soul |
 | `act3mechanics` | 1 | Act III: visions, objective rows, Sin Heart, betrayal |
 | `act3story` | 1 | Act III: lift, catapults, Tyrael, Cydaea, Azmodan |
@@ -210,6 +238,7 @@ recordings.
 | `act3lines` | 1 | The same, Act III |
 | `sideevents` | 1 | Side events of Acts I and II |
 | `sideevents3` | 1 | Side events of Act III |
+| `strangerinneed` | 1 and 2 | A Stranger in Need: hidden Merhan speaks from closed iron maiden (218060, no stand-in), spawner hidden for Tormented Behemoth (M18 affixes), reset after opening, party death, Adventure Mode |
 
 ### Tools
 

@@ -110,21 +110,18 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			#endif
 		}
 
-		internal static (int HealthLevel, float Bonus, GameBalance Levels) ScalingFor(GameSystem.Game game)
+		internal static (int HealthLevel, GameBalance Levels) ScalingFor(GameSystem.Game game)
 		{
 			var players = game.ConnectedPlayers;
-			var average = players.IsEmpty ? 1f : players.Average(p => p.Level + p.ParagonLevel * 1.05f);
 			var levels = (GameBalance)DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.GameBalance][19760].Data;
-			return (players.Length > 1 ? players[0].Level : game.InitialMonsterLevel,
-				1f + 0.1f * MathF.Log10(average + 1f),
-				levels);
+			return (players.Length > 1 ? players[0].Level : game.InitialMonsterLevel, levels);
 		}
 
 		public void UpdateStats() => UpdateStats(ScalingFor(World.Game));
 
-		internal void UpdateStats((int HealthLevel, float Bonus, GameBalance Levels) scaling)
+		internal void UpdateStats((int HealthLevel, GameBalance Levels) scaling)
 		{
-			var (monsterLevel, bonus, monsterLevels) = scaling;
+			var (monsterLevel, monsterLevels) = scaling;
 			Attributes[GameAttributes.Level] = World.Game.MonsterLevel;
 
 			lock (_adjustLock)
@@ -147,12 +144,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					healthFraction = maxHp > 0f ? Attributes[GameAttributes.Hitpoints_Cur] / maxHp : 1f;
 				}
 				Attributes[GameAttributes.Hitpoints_Max] = _baseHitpointsMax * PartyHealthMultiplier(_adjustedPlayers);
-				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = bonus;
+				Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus_Multiplicative] = 1f;
 				Attributes[GameAttributes.Hitpoints_Cur] = healthFraction * Attributes[GameAttributes.Hitpoints_Max_Total];
 
 				var damage = monsterLevels.MonsterLevel[World.Game.MonsterLevel];
 				var scale = DmgMultiplier * World.Game.MonsterDamageModifier(World) * WeaponDamageMultiplier *
-					bonus * PartyDamageMultiplier(_adjustedPlayers);
+					PartyDamageMultiplier(_adjustedPlayers);
 				Attributes[GameAttributes.Damage_Weapon_Min, 0] = damage.Dmg * scale;
 				Attributes[GameAttributes.Damage_Weapon_Delta, 0] = damage.DmgDelta * scale;
 			}

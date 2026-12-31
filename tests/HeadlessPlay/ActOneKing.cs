@@ -242,6 +242,8 @@ internal static class ActOneKing
                 .Any(m => m.snoQuest == Quest && m.StepID == 44 && !m.Failed), TimeSpan.FromSeconds(5));
         ok &= Scenarios.Expect(got44, $"ending {TemplarDestroysWall} advanced 72061/56 → 44 (server at {s.Game.CurrentQuest}/{s.Game.CurrentStep})");
 
+        // The last thing to arrive.
+        s.WaitUntil(() => bot.Client.MessagesAfter(mark).OfType<HirelingSwapMessage>().Any(), TimeSpan.FromSeconds(3));
         var after = bot.Client.MessagesAfter(mark).ToList();
         var spokenLines = after.OfType<PlayConvLineMessage>()
             .Where(m => m.PlayLineParams.SNOConversation == TemplarDestroysWall)

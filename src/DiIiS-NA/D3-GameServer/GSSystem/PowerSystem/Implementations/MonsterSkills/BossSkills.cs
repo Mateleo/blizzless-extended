@@ -41,9 +41,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			WeaponDamage(GetBestMeleeEnemy(11f), 1.0f, DamageType.Physical);
 			AttackPayload attack = new AttackPayload(this);
-			attack.Targets = GetEnemiesInArcDirection(User.Position, TargetPosition, 10f, 120f);
+			attack.Targets = GetEnemiesInArcDirection(User.Position, TargetPosition, 11f, 120f);
 			attack.AddWeaponDamage(1.0f, DamageType.Physical);
 			attack.Apply();
 			yield break;
@@ -63,6 +62,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(0)]
 		public class WhirlwindEffect : PowerBuff
 		{
+			// The third contact of the power's data, BaseDamageScalar.
+			private const float TickShare = 0.3f;
 			private TickTimer _damageTimer;
 			private TickTimer _AnimTimer;
 
@@ -104,11 +105,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 					_damageTimer = WaitSeconds(0.25f);
 					AttackPayload attack = new AttackPayload(this);
 					attack.Targets = GetEnemiesInRadius(User.Position, 10f);
-					attack.AddWeaponDamage(1.75f, DamageType.Physical);
-					attack.OnHit = (hitPayload) =>
-					{
-
-					};
+					attack.AddWeaponDamage(TickShare, DamageType.Physical);
 					attack.Apply();
 				}
 
@@ -132,52 +129,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				User.PlayEffectGroup(170232);
 			}
 			yield break;
-		}
-	}
-    #endregion
-    #region Butcher
-    [ImplementsPowerSNO(83008)]
-	public class ButcherHook : SummoningSkill
-	{
-		public override IEnumerable<TickTimer> Main()
-		{
-			var projectile = new Projectile(this, ActorSno._butcher_hook, User.Position);
-			projectile.Scale = 3f;
-			projectile.Timeout = WaitSeconds(0.5f);
-			projectile.OnCollision = (hit) =>
-			{
-				_setupReturnProjectile(hit.Position);
-
-				AttackPayload attack = new AttackPayload(this);
-				attack.SetSingleTarget(hit);
-				attack.AddWeaponDamage(0.5f, DamageType.Physical);
-				attack.OnHit = (hitPayload) =>
-				{
-					Knockback(hitPayload.Target, -25f, ScriptFormula(3), ScriptFormula(4));
-				};
-				attack.Apply();
-
-				projectile.Destroy();
-			};
-			projectile.OnTimeout = () =>
-			{
-				_setupReturnProjectile(projectile.Position);
-			};
-
-			projectile.Launch(TargetPosition, ScriptFormula(8));
-			User.AddRopeEffect(79402, projectile);
-			yield break;
-		}
-
-		private void _setupReturnProjectile(Vector3D spawnPosition)
-		{
-			Vector3D inFrontOfUser = PowerMath.TranslateDirection2D(User.Position, spawnPosition, User.Position, 5f);
-
-			var return_proj = new Projectile(this, ActorSno._butcher_hook, new Vector3D(spawnPosition.X, spawnPosition.Y, User.Position.Z));
-			return_proj.Scale = 3f;
-			return_proj.DestroyOnArrival = true;
-			return_proj.LaunchArc(inFrontOfUser, 1f, -0.03f);
-			User.AddRopeEffect(79402, return_proj);
 		}
 	}
     #endregion
@@ -307,7 +258,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			yield return WaitSeconds(0.5f);
 			AttackPayload attack = new AttackPayload(this);
 			attack.Targets = GetEnemiesInRadius(User.Position, 25f);
-			attack.AddWeaponDamage(3.5f, DamageType.Fire);
+			attack.AddDamage(ScriptFormula(13), ScriptFormula(14), DamageType.Fire);
 			attack.OnHit = hit =>
 			{
 				hit.Target.PlayEffectGroup(184544);

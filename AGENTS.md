@@ -24,8 +24,10 @@ protocol/wire/locking invariants, not what the code says), `.editorconfig` forma
 
 - Keep `Game.UpdateLock` fast: no synchronous DB queries, world generation, or multi-round-trip `GameAccount`
   reads while holding it.
-- Synchronize `GameAccount` DB mutations with `GameAccount.DbLock` (never lock on `DBGameAccount`, which fetches
-  a fresh row on every access).
+- Change an account's row only through `GameAccount.Change`: outside a game every read of `DBGameAccount` is a fresh copy.
+- Game code saves through `DbWriteQueue` (`GameDbSession`, `Toon` and `GameAccount` setters): in order, off the game
+  thread. Work you queue must not take a lock, and a row's `Id` stays 0 until it is saved. Code with its own session
+  flushes the queue first.
 - Tests isolate config and databases with `DIIIS_CONFIG_DIR` and `DIIIS_DB_*` (`IniDocument`, in-process
   `IBattleBackend` / `IGameServerBackend`). Never touch a live database from tests.
 - Enable the shared hooks once per clone (`git config core.hooksPath .githooks`): they block AI

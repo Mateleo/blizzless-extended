@@ -502,14 +502,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var tristramWorld = Game.GetWorld(WorldSno.trout_town);
                     DisableArrow(tristramWorld, tristramWorld.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor));
+                    HaedrigRunsToTheCellar();
                     Game.AddOnLoadWorldAction(WorldSno.trout_oldtristram_cellar_f, () =>
                     {
                         var questWorld = Game.GetWorld(WorldSno.trout_oldtristram_cellar_f);
-                        var questActor = questWorld.GetActorBySNO(ActorSno._pt_blacksmith_nonvendor);
-                        questActor.Hidden = true;
-                        questActor.SetVisible(false);
-                        foreach (var plr in questWorld.Players.Values)
-                            questActor.Unreveal(plr);
                         AddFollower(questWorld, ActorSno._pt_blacksmith_nonvendor);
                         foreach (var Smith in questWorld.GetActorsBySNO(ActorSno._pt_blacksmith_nonvendor))
                         {
@@ -642,6 +638,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 17,
                 OnAdvance = () =>
                 {
+                    foreach (var player in Game.Players.Values) player.LearnTownPortal();
                     OfferQuestTalk(ActorSno._pt_blacksmith, new Advance(), 196041, 195714, 195804, 196043);
                 }
             });
@@ -725,31 +722,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 40,
                 OnAdvance = () =>
                 {
-                    var Kormak_Imprisoned = Game.GetWorld(WorldSno.a1trdun_level05_templar).GetActorBySNO(ActorSno._templarnpc_imprisoned);
-                    foreach (var act in Kormak_Imprisoned.GetActorsInRange(80))
-                        if (act.SNO == ActorSno._triunecultist_a_templar)
-                        {
-                            Prisoners.Add(act as ActorSystem.Monster);
-                            (act as ActorSystem.Monster).Brain.DeActivate();
-                            act.SetFacingRotation(ActorSystem.Movement.MovementHelpers.GetFacingAngle(act, Kormak_Imprisoned));
-                        }
-
-                    Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
-                    {
-                        try
-                        {
-                            foreach (var act in Prisoners)
-                            {
-                                Kormak_Imprisoned.AddRopeEffect(182614, act);
-                                act.SetFacingRotation(ActorSystem.Movement.MovementHelpers.GetFacingAngle(act, Kormak_Imprisoned));
-                                act.PlayActionAnimation(AnimationSno.triunecultist_emote_outraisedhands);
-                                act.SetIdleAnimation(AnimationSno.triunecultist_emote_outraisedhands);
-                            }
-                        }
-                        catch { }
-                    });
                     if (Game.Empty) UnlockTeleport(3);
-                    CultistsHoldTheWarrior(Game.GetWorld(WorldSno.a1trdun_level05_templar), Kormak_Imprisoned);
+                    CultistsHoldTheWarrior(Game.GetWorld(WorldSno.a1trdun_level05_templar));
                 }
             });
 
@@ -760,13 +734,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 42,
                 OnAdvance = () =>
                 {
+                    EndTemplarRitual();
                     Game.AddOnLoadWorldAction(WorldSno.a1trdun_level05_templar, () =>
                     {
                         if (Game.CurrentQuest == 72061 && Game.CurrentStep == 40)
                         {
                             var world = Game.GetWorld(WorldSno.a1trdun_level05_templar);
-                            foreach (var act in Prisoners)
-                                act.Brain.Activate();
                             if (ProxyObject != null)
                                 ProxyObject.Destroy();
                             WarriorLeadsToHisGear(world);
@@ -1147,8 +1120,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     var world = Game.GetWorld(WorldSno.trout_town);
                     var leah = world.GetActorBySNO(ActorSno._leah, true);
                     LeahTempId = leah.GlobalID;
-                    leah.Hidden = true;
-                    AddFollower(world, ActorSno._leah);
+                    AddUniqueFollower(world, ActorSno._leah);
+                    InStep(WorldSno.trout_town, BrokenBlade, 86, town => AddUniqueFollower(town, ActorSno._leah));
                     CaptorsFight(world, false);
                     WhenHeroNears(world, world.GetActorBySNO(ActorSno._scoundrelnpc).Position, 45f, () => StartConversation(world, 141772));
                     ListenProximity(ActorSno._scoundrelnpc, new LaunchConversation(111893));
@@ -1165,9 +1138,14 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
-                    var scoundrel = world.GetActorBySNO(ActorSno._scoundrelnpc);
+                    CaptorsFight(world, false);
+                    var scoundrel = world.GetActorBySNO(ActorSno._scoundrelnpc, true);
                     ActiveArrow(scoundrel);
-                    WhenHeroNears(world, scoundrel.Position, 25f, () => StartConversation(world, 167656));
+                    WhenHeroNears(world, scoundrel.Position, 25f, () =>
+                    {
+                        StartConversation(world, 167656);
+                        ScoundrelWalksToGate(world);
+                    });
                     ListenConversation(167656, new Advance());
                 }
             });
@@ -1181,7 +1159,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
-                    try { (world.FindActorAt(ActorSno._trout_tristramfield_field_gate, new Vector3D { X = 1523.13f, Y = 857.71f, Z = 39.26f }, 5.0f) as Door).Open(); } catch { }
+                    CaptorsFight(world, false);
+                    OpenMillEntrance(world);
+                    ScoundrelLeadsToCamp(world);
                     ListenProximity(ActorSno._graverobber_d_npc, new RunScript(() => StartConversation(world, 167677)));
                     ListenConversation(167677, new Advance());
                 }
@@ -1196,6 +1176,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 {
                     var world = Game.GetWorld(WorldSno.trout_town);
                     AddUniqueFollower(world, ActorSno._leah);
+                    OpenMillEntrance(world);
+                    ScoundrelLeadsToCamp(world);
                     InStep(WorldSno.trout_town, BrokenBlade, 92, BrigandsAttack);
                 }
             });
@@ -1207,7 +1189,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 112,
                 OnAdvance = () =>
                 {
-                    AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
+                    var world = Game.GetWorld(WorldSno.trout_town);
+                    AddUniqueFollower(world, ActorSno._leah);
+                    OpenMillEntrance(world);
+                    ScoundrelWaitsInCamp(world);
                     OfferQuestTalk(ActorSno._scoundrelnpc, new Advance(), 111899);
                 }
             });
@@ -1370,7 +1355,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     AddUniqueFollower(Game.GetWorld(WorldSno.trout_town), ActorSno._leah);
                     Game.AddOnLoadWorldAction(WorldSno.trdun_cave_nephalem_03, () =>
                         Open(Game.GetWorld(WorldSno.trdun_cave_nephalem_03), ActorSno._a1dun_caves_drownedtemple_walldoor));
-                    ListenProximity(ActorSno._trdun_cave_swordofjustice_shard, new RunScript(MaghdaClaimsTheShard));
+                    PrepareTempleShard();
                 }
             });
 
@@ -1518,23 +1503,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                         taskIndex: 1, targetIds: berserkers);
                     Game.AddOnLoadWorldAction(WorldSno.trout_townattack, () =>
                     {
-                        if (Game.CurrentQuest == 73236 && Game.CurrentStep == 16)
-                        {
-                            var world = Game.GetWorld(WorldSno.trout_townattack);
-                            foreach (var pos in new Vector3D[]
-                            {
-                                new() { X = 577.724f, Y = 562.869f, Z = 70.1f },
-                                new() { X = 565.886f, Y = 577.66f, Z = 70.1f },
-                                new() { X = 581.308f, Y = 581.079f, Z = 70.1f },
-                            })
-                            {
-                                var berserker = world.SpawnMonster(ActorSno._townattack_berserker, pos);
-                                if (berserker == null) continue;
-                                berserker.Attributes[GameAttributes.Quest_Monster] = true;
-                                berserker.Attributes.BroadcastChangedIfRevealed();
-                                berserkers.TryAdd(berserker.GlobalID, 0);
-                            }
-                        }
+                        if (IsBerserkerFight()) BerserkersArrive(Game.GetWorld(WorldSno.trout_townattack), berserkers);
                     });
                 }
             });
@@ -1600,17 +1569,6 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                     // "I should have known. I must get back to Cain's house."
                     StartConversation(Game.GetWorld(WorldSno.trout_townattack_chapelcellar_a), 143182);
                     ListenTeleport(130163, new StartSceneinHome());
-                    ListenConversation(165125, new LaunchConversation(190199));
-                    ListenConversation(190199, new LaunchConversation(190201));
-                    ListenConversation(190201, new AttackTownBoominHome());
-                    ListenConversation(165428, new LaunchConversation(129640));
-                    ListenConversation(129640, new LaunchConversation(178394));
-                    ListenConversation(178394, new LaunchConversation(165161));
-                    ListenConversation(165161, new LaunchConversation(165170));
-                    ListenConversation(165170, new LaunchConversation(120382));
-                    ListenConversation(120382, new LaunchConversation(121703));
-
-                    ListenConversation(121703, new EndSceneinHome());
                 }
             });
 
@@ -2023,7 +1981,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 11,
                 OnAdvance = () =>
                 {
-                    ListenKill(ActorSno._triunevessel_event31, 6, new Advance(), WorldSno.a1dun_labyrinth_01);
+                    CultistsHoldTheStranger(Game.GetWorld(WorldSno.a1dun_labyrinth_01));
                 }
             });
 
@@ -2034,6 +1992,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 13,
                 OnAdvance = () =>
                 {
+                    EndStrangerRitual(setProneIdle: true);
                     OfferQuestTalk(ActorSno._stranger_ritual, new Advance(), 119680, 97231, 120220);
                 }
             });
@@ -2069,7 +2028,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 NextStep = 8,
                 OnAdvance = () =>
                 {
-
+                    RevealStrangerReturnPortal();
                     OfferQuestTalk(ActorSno._tyrael, new Advance(), 72897);
                 }
             });
@@ -2118,7 +2077,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
                 .OfType<ActorSystem.Monster>().Where(m => !m.Dead).ToList();
             if (queens.Count == 0)
             {
-                world.SpawnMonster(ActorSno._spiderqueen, SpiderQueenArenaSpot);
+                if (world.SpawnMonster(ActorSno._spiderqueen, SpiderQueenArenaSpot) is ActorSystem.Monster spawned)
+                    spawned.PlayAnimation(5, AnimationSno.spiderqueen_web_drop_down_fast, 1f, 88);
                 return;
             }
             var queen = queens[0];
@@ -2128,13 +2088,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
             queen.Hidden = false;
             queen.SetScriptVisibility(true);
             queen.Brain?.Activate();
-            if (queen.AnimationSet != null)
-            {
-                var spawnAnim = new[] { AnimationSetKeys.Spawn, AnimationSetKeys.Spawn2 }
-                    .FirstOrDefault(k => queen.AnimationSet.TagMapAnimDefault.ContainsKey(k));
-                if (spawnAnim != null)
-                    queen.PlayAnimation(5, (AnimationSno)queen.AnimationSet.TagMapAnimDefault[spawnAnim], 1f, 150);
-            }
+            queen.PlayAnimation(5, AnimationSno.spiderqueen_web_drop_down_fast, 1f, 88);
         }
 
         public static bool Break(MapSystem.World world, ActorSno sno)

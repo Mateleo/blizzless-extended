@@ -1,5 +1,7 @@
-﻿using DiIiS_NA.GameServer.Core.Types.Math;
+﻿using DiIiS_NA.D3_GameServer;
+using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
@@ -18,6 +20,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		public float AttackRadius { get; private set; }
 
 		private const float NeighbourRange = 15f;
+		private const float ChaseRange = 60f;
 
 		private int _lastDelay = 0;
 		private int PrioritySkillSNO = -1;
@@ -36,10 +39,20 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			PrioritySkillSNO = prioritySkillSNO;
 		}
 
+		// An ordinary monster walks after a hero within ChaseRange, or packs would stream in from off the screen. A boss, a
+		// wave of the quest and a monster that was hit come from as far as they look.
+		public static bool CanChase(Actor owner)
+		{
+			var far = owner is Boss || owner.Attributes[GameAttributes.Quest_Monster] ||
+				owner is Monster { Brain: MonsterBrain { AttackedBy: not null } };
+			var range = far ? Math.Max(ChaseRange, GameModsConfig.Instance.Monster.LookupRange) : ChaseRange;
+			return owner.GetObjectsInRange<Player>(range).Count != 0;
+		}
+
 		public override void Start(int tickCounter)
 		{
-
-			if (Owner.WalkSpeed == 0)
+			if (Owner == null || Owner.World == null || Owner.Dead || Owner.WalkSpeed == 0 ||
+				Target == null || Target.Dead || Target.World != Owner.World)
 			{
 				Done = true;
 				return;
@@ -99,29 +112,30 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 					if (Canceled) return;
 					_step?.Finish();
 
-					if (Owner == null ||
-						Owner.Attributes[GameAttributes.Hitpoints_Cur] == 0 ||
-						Owner.GetObjectsInRange<Player>(60f).Count == 0 ||
-						MovementHelpers.GetDistance(Owner.Position, Target.Position) < AttackRadius ||
-						(Owner is Monster && (Owner as Monster).Brain.CurrentAction == null)
-					)
+					if (Owner == null || Owner.World == null || Owner.Dead ||
+						Owner.Attributes[GameAttributes.Hitpoints_Cur] <= 0 ||
+						Target == null || Target.Dead || Target.World != Owner.World)
+					{
 						Done = true;
+						return;
+					}
+
+					var inRange = MovementHelpers.GetDistance(Owner.Position, Target.Position) < AttackRadius;
+
+					if (inRange ||
+						!CanChase(Owner) ||
+						(Owner is Monster monster && monster.Brain.CurrentAction != this))
+					{
+						Done = true;
+					}
 
 					if (!Done)
 					{
 						Move();
 					}
-					else
+					else if (inRange && Owner is Monster { Brain: MonsterBrain brain } && brain.CurrentAction == this && PrioritySkillSNO > 0)
 					{
-						if (Owner is Monster && Target != null)
-						{
-							var brain = (Owner as Monster).Brain as MonsterBrain;
-
-							if (PrioritySkillSNO > 0)
-							{
-								brain.FastAttack(Target, PrioritySkillSNO);
-							}
-						}
+						brain.FastAttack(Target, PrioritySkillSNO);
 					}
 				}
 			);

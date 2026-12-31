@@ -6,6 +6,7 @@ using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Monsters;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 
@@ -51,9 +52,13 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 				case ActorSno._fleshpitflyer_b: projectileId = ActorSno._skeletonmage_poison_projectile; break;
 				case ActorSno._demonflyer_c_bomber: projectileId = ActorSno._demonflyer_bomb_projectile; break;
 			}
+			// The guards on New Tristram's towers shoot burning arrows, the ones on the ground plain ones. No data names the
+			// burning one: of all the arrows with fire this one looks like the retail video's (#436).
+			var burning = User.SNO is ActorSno._tristramgateguardr or ActorSno._tristramgateguardr_event;
+			if (burning) projectileId = ActorSno._ranger_bombarrow;
 			SetProjectile(this, projectileId, User.Position, 1f, (hit) =>
 			{
-				WeaponDamage(hit, 1.00f, DamageType.Physical);
+				WeaponDamage(hit, 1.00f, burning ? DamageType.Fire : DamageType.Physical);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -81,7 +86,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._p6_necro_skeletonmage_f_archer_projectile, User.Position, 1f, (hit) =>
 			{
-				WeaponDamage(hit, 4.00f, DamageType.Physical);
+				WeaponDamage(hit, ScriptFormula(0), DamageType.Physical);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -120,7 +125,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 			SetProjectile(this, ActorSno._skeletonsummoner_projectile, User.Position, 0.9f, (hit) =>
 			{
 				hit.PlayEffectGroup(19052);
-				WeaponDamage(hit, 1.00f, DamageType.Arcane);
+				ContactDamage(hit, DamageType.Arcane, 1.00f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -130,12 +135,15 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 	[ImplementsPowerSNO(99077)]
 	public class ShamanIceBallProjectile : SingleProjectileSkill
 	{
+		// The data names none, and without one the ball never left its caster. The speed is that of his lightning bolt.
+		private const float Speed = 0.8f;
+
 		public override IEnumerable<TickTimer> Main()
 		{
-			SetProjectile(this, ActorSno._goatwarrior_shaman_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
+			SetProjectile(this, ActorSno._goatwarrior_shaman_projectile, User.Position, Speed, (hit) =>
 			{
 				hit.PlayEffectGroup(99355);
-				WeaponDamage(hit, 1.5f, DamageType.Cold);
+				ContactDamage(hit, DamageType.Cold, 1.5f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -149,36 +157,23 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._skeletonmage_lightning_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				WeaponDamage(hit, 1f, DamageType.Lightning);
+				ContactDamage(hit, DamageType.Lightning, 1f);
 				projectile.Destroy();
 			});
 			return Launch();
 		}
 	}
 
+	// Goatman spearmen, and the fallen shamans with their fireballs.
 	[ImplementsPowerSNO(30252)]
 	public class GoatmanRangedProjectile : SingleProjectileSkill
 	{
 		public override IEnumerable<TickTimer> Main()
 		{
-			SetProjectile(this, ActorSno._goatwarrior_piece_spear, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
+			var fireball = User is FallenShaman;
+			SetProjectile(this, fireball ? ActorSno._fallenshaman_fireball_projectile : ActorSno._goatwarrior_piece_spear, User.Position, fireball ? 0.5f : 1f, (hit) =>
 			{
-				hit.PlayEffectGroup(99355);
-				WeaponDamage(hit, 1.5f, DamageType.Cold);
-				projectile.Destroy();
-			});
-			return Launch();
-		}
-	}
-
-	[ImplementsPowerSNO(30252)]
-	public class FallenShamanProjectile : SingleProjectileSkill
-	{
-		public override IEnumerable<TickTimer> Main()
-		{
-			SetProjectile(this, ActorSno._fallenshaman_fireball_projectile, User.Position, 0.5f, (hit) =>
-			{
-				WeaponDamage(hit, 1f, DamageType.Fire);
+				WeaponDamage(hit, 1f, fireball ? DamageType.Fire : DamageType.Physical);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -192,7 +187,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._demonflyer_fireball_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				WeaponDamage(hit, 1f, DamageType.Fire);
+				ContactDamage(hit, DamageType.Fire, 1f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -206,7 +201,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._succubus_bloodstar_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				WeaponDamage(hit, 1f, DamageType.Physical);
+				if (User is Minion) WeaponDamage(hit, 1f, DamageType.Physical);
+				else Damage(hit, ScriptFormula(0), ScriptFormula(1), DamageType.Physical);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -220,7 +216,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._sandwasp_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				WeaponDamage(hit, 1.2f, DamageType.Poison);
+				ContactDamage(hit, DamageType.Poison, 1.2f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -276,7 +272,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._triunesummoner_fireball_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				WeaponDamage(hit, 1f, DamageType.Fire);
+				ContactDamage(hit, DamageType.Fire, 1f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -290,7 +286,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._skeletonmage_lightning_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				WeaponDamage(hit, 1f, DamageType.Lightning);
+				ContactDamage(hit, DamageType.Lightning, 1f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -304,7 +300,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._skeletonmage_cold_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				WeaponDamage(hit, 0.5f, DamageType.Cold);
+				ContactDamage(hit, DamageType.Cold, 0.5f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -317,15 +313,20 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		public override IEnumerable<TickTimer> Main()
 		{
 			var proj = ActorSno._skeletonmage_fire_projectile;
-			float dmg = 1.1f;
-			if (User.SNO == ActorSno._p6_necro_skeletonmage_f_archer)
+			// The Necromancer's Skeleton Archer borrows this power.
+			if (User is Minion { SNO: ActorSno._p6_necro_skeletonmage_f_archer, Master: { } hero })
 			{
-				proj = ActorSno._p6_necro_skeletonmage_f_archer_projectile;
-				dmg = 4f;
+				SetProjectile(this, ActorSno._p6_necro_skeletonmage_f_archer_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
+				{
+					WeaponDamage(hit, 1f, DamageType.Cold);
+					World.BuffManager.AddBuff(hero, hero, new SummonSkeletalMage.ArcherHaste());
+					projectile.Destroy();
+				});
+				return Launch();
 			}
 			SetProjectile(this, proj, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				WeaponDamage(hit, dmg, DamageType.Fire);
+				ContactDamage(hit, DamageType.Fire, 1.1f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -339,7 +340,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._skeletonmage_poison_projectile, User.Position, EvalTag(PowerKeys.ProjectileSpeed), (hit) =>
 			{
-				WeaponDamage(hit, 1.5f, DamageType.Poison);
+				ContactDamage(hit, DamageType.Poison, 1.5f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -353,7 +354,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._skeletonmage_lightning_projectile, User.Position, 0.7f, (hit) =>
 			{
-				WeaponDamage(hit, 0.5f, DamageType.Lightning);
+				ContactDamage(hit, DamageType.Lightning, 0.5f);
 				projectile.Destroy();
 			});
 			return Launch();
@@ -609,7 +610,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills
 		{
 			SetProjectile(this, ActorSno._quilldemonhorn_projectile, User.Position, 1f, (hit) =>
 			{
-				WeaponDamage(hit, 1.00f, DamageType.Physical);
+				ContactDamage(hit, DamageType.Physical, 1.00f);
 				projectile.Destroy();
 			}, height: 2f + (float)Rand.NextDouble() * 4);
 			return Launch();
