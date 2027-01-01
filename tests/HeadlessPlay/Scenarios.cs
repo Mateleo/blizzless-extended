@@ -40,6 +40,8 @@ public static class Scenarios
         ["act1mechanics"] = ActOneMechanicsChecks.Run,
         ["oldmillscoundrel"] = OldMillScoundrelChecks.Run,
         ["monsterfreeze"] = MonsterFreezeChecks.Run,
+        ["monsterreach"] = MonsterReachChecks.Run,
+        ["monstermath"] = MonsterMathChecks.Run,
         ["drownedtempleambush"] = DrownedTempleAmbushChecks.Run,
         ["actchange"] = EscortStoryChecks.ActChange,
         ["detectors"] = PlaythroughWatchChecks.Run,

@@ -287,7 +287,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 
 			foreach (Actor target in targets.Actors)
 			{
-				float targetRadius = target.HitRadius + 5f;
+				// Heroes' shots are forgiving; a monster's has to touch.
+				float targetRadius = target.HitRadius + (Context.User is Monster and not Boss ? 0f : 5f);
 				if (PowerMath.MovingCircleCollides(startCircle, velocity, new Circle(target.Position.X, target.Position.Y, targetRadius)))
 				{
 					hit = target;

@@ -58,9 +58,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		public int MonsterTypeValue => Monster.IsValid ? (int)((MonsterFF)Monster.Target).Type : -1;
 		public MonsterType MonsterType => (MonsterType)(((MonsterFF)Monster.Target)?.Type ?? MonsterType.Unknown);
-        public float HpMultiplier => Monster.IsValid ? (1f + ((MonsterFF)Monster.Target).AttributeModifiers[4]) : 1f;
+		// Factors, not bonuses: 1 is the plain monster of the level, a Risen hits for 0.3 of it. 0 stands for "not set".
+		public float HpMultiplier => DataModifier(4) is > 0f and var factor ? factor : 1f;
+		public virtual float DmgMultiplier => DataModifier(55) is > 0f and var factor ? factor : 1f;
 
-		public float DmgMultiplier => Monster.IsValid ? (1f + ((MonsterFF)Monster.Target).AttributeModifiers[55]) : 1f;
+		protected float DataModifier(int modifier) => Monster.IsValid ? ((MonsterFF)Monster.Target).AttributeModifiers[modifier] : 0f;
 		protected virtual float WeaponDamageMultiplier => 1f;
 		protected virtual float HealthMultiplier => 1f;
 		public Vector3D BasePoint { get; set; }

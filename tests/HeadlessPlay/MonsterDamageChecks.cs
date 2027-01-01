@@ -127,9 +127,20 @@ internal static class MonsterDamageChecks
             for (var i = 0; i < 40; i++)
                 new PowerContext { World = world, User = zombie, PowerSNO = Swing }.WeaponDamage(player, 1f, DamageType.Physical);
         }
-        var blows = HitsSince(since, player)[Swing].Select(h => h.Damage / (unit * zombie.DmgMultiplier * mitigation)).ToList();
+        var blows = HitsSince(since, player)[Swing].Select(h => h.Damage / (unit * 0.4f * mitigation)).ToList();
         ok &= Scenarios.Expect(blows.Count == 40 && blows.Min() > 0.999f && blows.Max() < 2.001f,
             $"40 blows of a zombie took {blows.DefaultIfEmpty().Min():0.000} to {blows.DefaultIfEmpty().Max():0.000} times its level's damage, after {mitigation:P0} got through armor and resistance (data: 1 to 2)");
+
+        // What the data makes of each, next to the plain monster of the level: 1 is that monster itself (#512).
+        foreach (var (sno, damage, life) in new[]
+                 {
+                     (ActorSno._zombie_a, 0.4f, 2f), (ActorSno._zombieskinny_a, 0.3f, 0.75f), (ActorSno._skeletonarcher_a, 0.35f, 0.6f),
+                 })
+        {
+            var sample = new Monster(world, sno, new TagMap());
+            ok &= Scenarios.Expect(Math.Abs(sample.DmgMultiplier - damage) < 0.001f && Math.Abs(sample.HpMultiplier - life) < 0.001f,
+                $"{sno} hits for {sample.DmgMultiplier:0.00} of its level's damage and has {sample.HpMultiplier:0.00} of its life (data: {damage:0.00} and {life:0.00})");
+        }
 
         // Common monsters' own powers: a share of the weapon, then level damage, least and spread.
         var plain = new Dictionary<int, (float Weapon, float Least, float Spread)>

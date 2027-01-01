@@ -28,7 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions
 			_power.World = owner.World;
 			_power.User = owner;
 			_powerRan = false;
-			_baseAttackRadius = Owner.ActorData.Cylinder.Ax2 + (_power.EvalTag(PowerKeys.AttackRadius) > 0f ? (powerSNO == 30592 ? 10f : _power.EvalTag(PowerKeys.AttackRadius)) : 35f);
+			_baseAttackRadius = AISystem.Brain.AttackRange(owner, _power, powerSNO);
 			_ownerMover = new ActorMover(owner);
 			_target = target;
 		}

@@ -111,6 +111,8 @@ recordings.
 | `haedrigleads` | 1 | After "Follow me" Haedrig runs to the cellar, opens it, climbs down and fights beside the hero (72221/43) |
 | `necromancerskills` | 1 | Every Necromancer attack, with each rune, hurts and costs what the client's tooltip says; Essence starts full and survives a change of world |
 | `monsterfreeze` | 1 | Non-boss monsters end `PowerAction` when out of reach, ranged monsters fire at 30–40 u, stopped walks do not start `FastAttack`, stationary monsters wait cleanly, and Nigel's gang reaches the Old Mill yard (`72738/92`) |
+| `monsterreach` | 1 | A zombie's blow lands within 3 units of the hero's side and not beyond, six of them all find room to strike, an archer behind a wall comes round it before shooting, and an arrow past the hero misses |
+| `monstermath` | 1 | Damage and life of 17 monsters at six levels and five difficulties, worked out by hand from the tables, against the life a hero loses; armor and resistance, party sizes, and a real fight with three Risen on Normal and Hard |
 | `walkpull` | 1 | A bot pulled by Vortex on its way still arrives |
 | `eliteaffixes` | 1 | Elite affix rules, and the effect of each affix. An encounter of 100-199 ms is replayed once for timing |
 | `storyuniqueaffixes` | 1 | Story and world uniques use Monster fixed/random affix data; elites respect per-level and disallowed affix tables |
