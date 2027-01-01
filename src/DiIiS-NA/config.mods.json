@@ -103,5 +103,8 @@
     "AutoFinish": false,
     "AutoFinishThreshold": 2,
     "OrbsChance": 2.0
+  },
+  "AdventureMode": {
+    "Enabled": false
   }
 }

@@ -304,7 +304,7 @@ Party invites, **trading** (right-click a party portrait, then **Trade**), Telep
 
 ## Tweak your world
 
-`config.mods.json` holds the game world settings: XP, gold and drop rates, monster and boss strength, potions, unlocking every waypoint and more.
+`config.mods.json` holds the game world settings: XP, gold and drop rates, monster and boss strength, potions, unlocking every waypoint and more. Adventure Mode is off until you set `Enabled` under `AdventureMode` there to `true`.
 
 `config.ini` holds the network settings. Any of its values can also come from an environment variable named `DIIIS_<SECTION>_<KEY>`, for example `DIIIS_GAMESERVER_BINDIP=0.0.0.0`.
 

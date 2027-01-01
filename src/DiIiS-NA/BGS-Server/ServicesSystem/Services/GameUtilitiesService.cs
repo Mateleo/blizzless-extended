@@ -3131,7 +3131,10 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var toon = ToonManager.GetToonByLowId(request.HeroId);
             if (toon == null || toon.GameAccount.PersistentID != client.Account.GameAccount.PersistentID)
                 return D3.Client.ToonSettings.DefaultInstance.ToByteString();
-            return toon.Settings.ToByteString();
+            var settings = toon.Settings;
+            if (!D3_GameServer.GameModsConfig.Instance.AdventureMode.Enabled && settings.LastPlayedMode == 1)
+                settings = settings.ToBuilder().SetLastPlayedMode(0).Build();
+            return settings.ToByteString();
         }
 
         private ByteString OnSetToonSettings(BattleClient client, ByteString data)

@@ -655,6 +655,66 @@ internal static class BgsChecks
         return ok;
     }
 
+    // Adventure Mode is off unless config.mods.json turns it on (#462): asking for it resumes the campaign.
+    public static bool AdventureOff(Options o)
+    {
+        var adventure = DiIiS_NA.D3_GameServer.GameModsConfig.Instance.AdventureMode;
+        var ok = Scenarios.Expect(!adventure.Enabled, "Adventure Mode is off by default");
+        var (account, client) = MakeAccount("BgsAdvOff");
+        var heroId = CreateHeroViaRpc(client, "AdvOff", ToonClass.Wizard);
+        CallV2(client, 3, SelectHero.CreateBuilder().SetHeroId(heroId.IdLow).Build());
+        var hero = account.GameAccount.CurrentToon;
+        var row = hero.DbToon;
+
+        void Stand(int act, int quest, int step)
+        {
+            lock (row) { row.CurrentAct = act; row.CurrentQuestId = quest; row.CurrentQuestStepId = step; }
+        }
+        CampaignOrAdventureModeCreateParams Ask(int act, int type = 1)
+        {
+            var wanted = GameCreateParams.CreateBuilder().SetGameType(type).SetCreationFlags(0)
+                .SetCampaignOrAdventureMode(CampaignOrAdventureModeCreateParams.CreateBuilder()
+                    .SetAct(act).SetSnoQuest(act == 3000 ? 312429 : 93595).SetQuestStepId(-1).SetHandicapLevel(2)).Build();
+            var request = bgs.protocol.matchmaking.v1.GameMatchmakingOptions.CreateBuilder()
+                .SetCreationProperties(bgs.protocol.matchmaking.v1.GameCreationProperties.CreateBuilder()
+                    .AddAttribute(bgs.protocol.v2.Attribute.CreateBuilder().SetName("GameCreateParams")
+                        .SetValue(bgs.protocol.v2.Variant.CreateBuilder().SetBlobValue(wanted.ToByteString()))))
+                .SetMatchmakerFilter(bgs.protocol.matchmaking.v1.GameMatchmakerFilter.CreateBuilder()).BuildPartial();
+            return new DiIiS_NA.LoginServer.GamesSystem.GameDescriptor(client, request, 1).GameCreateParams.CampaignOrAdventureMode;
+        }
+        bool Starts(string what, int act, int quest, int step, CampaignOrAdventureModeCreateParams got) =>
+            Scenarios.Expect(got.Act == act && got.SnoQuest == quest && got.QuestStepId == step &&
+                    row.CurrentAct == act && row.CurrentQuestId == quest && row.CurrentQuestStepId == step,
+                $"{what}: {got.Act}/{got.SnoQuest}/{got.QuestStepId} starts, the hero at {row.CurrentAct}/{row.CurrentQuestId}/{row.CurrentQuestStepId} (wanted {act}/{quest}/{step})");
+
+        Stand(100, 80322, 43);
+        ok &= Starts("a hero in Act II asks for Adventure Mode", 100, 80322, 43, Ask(3000));
+        foreach (var (quest, act) in new[] { (72221, 0), (57339, 100), (101758, 200), (114901, 300), (251355, 400) })
+        {
+            Stand(3000, quest, 1);
+            ok &= Scenarios.Expect(hero.Digest.LastPlayedAct == act, $"the menu shows a hero last in Adventure Mode at quest {quest} in act {hero.Digest.LastPlayedAct} (wanted {act})");
+            ok &= Starts("and there the game starts", act, quest, 1, Ask(3000));
+        }
+        Stand(3000, 312429, 1);
+        ok &= Starts("a hero without a campaign quest starts a new campaign", 0, 87700, -1, Ask(3000));
+        Stand(3000, 72221, 1);
+        ok &= Starts("a campaign quest picked from the menu starts as picked", 200, 93595, -1, Ask(200));
+        ok &= Scenarios.Expect(Ask(3000, 6).Act == 3000, "a Challenge Rift still starts");
+
+        hero.SetLastPlayedMode(1);
+        uint ShownMode() => ToonSettings.ParseFrom(ResultBlob(CallV2(client, 9,
+            GetToonSettings.CreateBuilder().SetHeroId(heroId.IdLow).Build()).Response)).LastPlayedMode;
+        ok &= Scenarios.Expect(ShownMode() == 0, "the menu opens on Campaign for a hero last in Adventure Mode");
+
+        adventure.Enabled = true;
+        try
+        {
+            ok &= Scenarios.Expect(Ask(3000).Act == 3000 && hero.Digest.LastPlayedAct == 3000 && ShownMode() == 1, "turned on, Adventure Mode starts and is remembered");
+        }
+        finally { adventure.Enabled = false; }
+        return ok;
+    }
+
     public static bool Party(Options o)
     {
         var ok = true;
@@ -729,12 +789,15 @@ internal static class BgsChecks
                 .SetResumeFromSaveHeroId(hostHero)
                 .SetHandicapLevel(4))
             .Build();
+        var adventure = DiIiS_NA.D3_GameServer.GameModsConfig.Instance.AdventureMode;
+        adventure.Enabled = true;
         chanSvc.UpdateChannelState(updateCtrl, UpdateChannelStateRequest.CreateBuilder()
             .SetStateChange(bgs.protocol.channel.v1.ChannelState.CreateBuilder()
                 .AddAttribute(AttributeV1.CreateBuilder()
                     .SetName("D3.Party.GameCreateParams")
                     .SetValue(VariantV1.CreateBuilder().SetMessageValue(advParams.ToByteString()))))
             .Build(), _ => { });
+        adventure.Enabled = false;
         var storedAdv = GameCreateParams.ParseFrom(party.Attributes["D3.Party.GameCreateParams"].Value.MessageValue);
         ok &= Scenarios.Expect(storedAdv.CampaignOrAdventureMode.Act == 3000 && storedAdv.CampaignOrAdventureMode.HandicapLevel == 4,
             $"UpdateChannelState preserves Adventure Mode Act=3000 (act={storedAdv.CampaignOrAdventureMode.Act}, handicap={storedAdv.CampaignOrAdventureMode.HandicapLevel})");

@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.7.0](#patch-270)**: Adventure Mode is off unless you turn it on.
 - **[Patch 2.6.1](#patch-261)**: the README's steps for playing with friends let everyone sign in, not only the player on the server's own machine.
 - **[Patch 2.6.0](#patch-260)**: monsters, elites, followers and pets fight with the game data's damage and health, the Necromancer's skills do what they say, Primal Ancient items drop, Act I plays closer to the live game, and a faster server: saves and bad connections no longer freeze the game, and it starts quicker on about half the memory.
 - **[Patch 2.5.0](#patch-250)**: full-campaign retail parity across Acts I–V: six more bosses fight with their own powers and data health, Diablo's Shadow Clones and Bone Prisons work, Caldeum's evacuation, Kulle's ghost, Stonefort catapults, Azmodan's visions, the Paths of the Drowned puzzle, guarded siege runes, Act V's closing cinematic and credits, 23 side events, hired follower lines, town NPC conversation lists, companion catch-up, Evasive Fire attack-speed pacing, and the area-change inventory crash fix.
@@ -32,6 +33,16 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.7.0
+
+*Not released yet*
+
+### Server settings
+
+- **Adventure Mode is off by default** ([#462](https://github.com/Mateleo/blizzless-extended/issues/462)), because too much of it doesn't work properly yet. Heroes who were last there are back in their campaign. If the server no longer knows where they were in it, they start at *The Fallen Star*, and you can pick another quest under Game Settings. The game's own menu still shows the Adventure button, but it starts your campaign and the chat says why. Bounties, Nephalem Rifts and Greater Rifts are part of Adventure Mode, so they are off too. Challenge Rifts still work. To turn it on, add `"AdventureMode": { "Enabled": true }` to `config.mods.json`.
 
 ---
 
