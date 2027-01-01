@@ -71,6 +71,7 @@ recordings.
 | `bgsheroes` | 0 | Hero, profile, settings, collection and store requests ([coverage](../../docs/bgs-coverage.md)) |
 | `bgssocial` | 0 | Account, session, presence, friends, whispers, blocks, reports |
 | `bgsparty` | 0 | Party channel, settings, invites, chat, promote, kick, matchmaking |
+| `adventureoff` | 1 | With Adventure Mode off, the default, asking for it resumes the hero's campaign, the menus show that campaign, Challenge Rifts still start, and the switch turns the mode back on |
 | `bgsguilds` | 0 | Clans and communities |
 
 ### World, movement and travel

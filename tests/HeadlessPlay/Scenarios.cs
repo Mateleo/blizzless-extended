@@ -196,6 +196,7 @@ public static class Scenarios
         ["bgsheroes"] = BgsChecks.Heroes,
         ["bgssocial"] = BgsChecks.Social,
         ["bgsparty"] = BgsChecks.Party,
+        ["adventureoff"] = BgsChecks.AdventureOff,
         ["bgsguilds"] = BgsChecks.Guilds,
         ["monsterdamage"] = MonsterDamageChecks.Run,
         ["fixedlayouts"] = FixedLayoutChecks.Run,

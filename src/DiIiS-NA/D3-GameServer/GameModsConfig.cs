@@ -110,6 +110,11 @@ public class NephalemRiftConfig
     public float OrbsChance { get; set; } = 0f;
 }
 
+public class AdventureModeConfig
+{
+    public bool Enabled { get; set; } = false;
+}
+
 public class GameModsConfig
 {
     public RateConfig Rate { get; set; } = new();
@@ -121,6 +126,7 @@ public class GameModsConfig
     public ItemsConfig Items { get; set; } = new();
     public MinimapConfig Minimap { get; set; } = new();
     public NephalemRiftConfig NephalemRift { get; set; } = new();
+    public AdventureModeConfig AdventureMode { get; set; } = new();
 
     private static readonly Logger Logger = LogManager.CreateLogger();
 
@@ -196,7 +202,7 @@ public class GameModsConfig
         || cfg.Player.Multipliers.Strength == null || cfg.Player.Multipliers.Dexterity == null
         || cfg.Player.Multipliers.Intelligence == null || cfg.Player.Multipliers.Vitality == null
         || cfg.Items == null || cfg.Items.UnidentifiedDropChances == null
-        || cfg.Minimap == null || cfg.NephalemRift == null;
+        || cfg.Minimap == null || cfg.NephalemRift == null || cfg.AdventureMode == null;
 
     private static bool LoadSettings(string path, bool isInitialLoad)
     {

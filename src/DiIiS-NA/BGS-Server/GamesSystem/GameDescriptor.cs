@@ -44,7 +44,10 @@ namespace DiIiS_NA.LoginServer.GamesSystem
 			{
 				if (attribute.Name == "GameCreateParams")
 				{
-					this.GameCreateParams = D3.OnlineService.GameCreateParams.ParseFrom(attribute.Value.BlobValue);
+					var asked = D3.OnlineService.GameCreateParams.ParseFrom(attribute.Value.BlobValue);
+					this.GameCreateParams = owner.Account.GameAccount.CurrentToon.AllowedGame(asked);
+					if (this.GameCreateParams != asked)
+						owner.SendServerWhisper("Adventure Mode is turned off on this server. Your campaign goes on instead.");
 					if (this.GameCreateParams.CreationFlags == 256 || this.GameCreateParams.CreationFlags == 262400) this.Public = true;
 					if (this.GameCreateParams.HasCampaignOrAdventureMode)
 					lock (owner.Account.GameAccount.CurrentToon.DbToon)
