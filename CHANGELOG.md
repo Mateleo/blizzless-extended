@@ -38,7 +38,9 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 # Patch 2.7.0
 
-*Not released yet*
+*January 1, 2027*
+
+Ordinary monsters hit far too hard in 2.6.0 and 2.6.1. If you play one of those, update.
 
 ### Monsters
 
