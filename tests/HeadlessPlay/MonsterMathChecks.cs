@@ -114,7 +114,6 @@ internal static class MonsterMathChecks
                     // Twice: what a level-up or another hero joining works out again must be the same.
                     foreach (var when in new[] { "new", "worked out again" })
                     {
-                        if (when != "new" && monster is Champion or Rare or RareMinion) continue;
                         if (when != "new") monster.UpdateStats();
                         var full = monster.Attributes[GameAttributes.Hitpoints_Max_Total];
                         var one = Level[level].Life * Difficulty[difficulty].Life * life;

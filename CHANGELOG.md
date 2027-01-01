@@ -44,6 +44,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Ordinary monsters no longer hit several times too hard**, on every difficulty ([#512](https://github.com/Mateleo/blizzless-extended/issues/512)). The game's data gives each monster a share of its level's damage and health: 0.3 of the damage for a Risen, 0.4 for a zombie. The server added 1 to it, so a Risen hit for 1.3, over four times too much. Patch 2.6.0 took away the cut that had hidden this. Elites hit for less in the same way, because their blow is a multiple of the ordinary one. Bosses hit as before.
 - **Ordinary monsters have the health of the game's data.** The same mistake gave a Risen more than twice its health. They still give as much experience.
+- **Champions and rares keep their extra health.** Champions have four times an ordinary monster's health and rares five times, with three times for their minions. They lost it whenever someone in the game levelled up, joined or left, or the difficulty changed.
 - **Monsters have to stand next to you to hit you.** Their plain blow reached 10 units, where the data says 3. They struck at the air, and you were hit by monsters you had stepped away from.
 - **Archers no longer shoot at walls.** A monster that shoots and has a wall between you and it walks around it first. Before, arrows kept flying at you out of nowhere and broke on the wall.
 - **Arrows that fly past you miss.** They used to hit up to 5 units beside you.
