@@ -42,9 +42,20 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem
 		{
 			var power = PowerLoader.CreateImplementationForPowerSNO(powerSno);
 			power.User = Body;
-			var radius = power.EvalTag(PowerKeys.AttackRadius);
-			return Body.ActorData.Cylinder.Ax2 + (radius > 0f ? (powerSno == 30592 ? 10f : radius) : 35f);
+			return AttackRange(Body, power, powerSno);
 		}
+
+		// From the body's middle to the edge of its target. Monsters' blows reach as far as the data says; those of guards,
+		// followers and pets reach further, so that they find room around a crowded foe.
+		internal static float AttackRange(Actor body, PowerScript power, int powerSno)
+		{
+			var radius = power.EvalTag(PowerKeys.AttackRadius);
+			return body.ActorData.Cylinder.Ax2 + (radius <= 0f ? 35f : powerSno == 30592 && body is not Monster ? 10f : radius);
+		}
+
+		// A wall stops shots, not blows: what is that close is walked up to.
+		internal static bool IsBlocked(Actor body, Actor target, float attackRange) =>
+			attackRange - body.ActorData.Cylinder.Ax2 > MeleeReach && !body.World.HasClearShot(body.Position, target.Position);
 
 		// Friendly attackers only: a target that never takes the hit would be shot at forever. A wall only stops a ranged
 		// attack on a target already in range; one farther off, or a melee attack's, is walked to around the wall.

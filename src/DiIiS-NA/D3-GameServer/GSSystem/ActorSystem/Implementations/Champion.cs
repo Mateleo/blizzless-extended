@@ -14,11 +14,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 		private int NameSuffix = -1;
 
 		protected override float WeaponDamageMultiplier => 2.5f;
+		protected override float HealthMultiplier => 4f;
 
 		public Champion(MapSystem.World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			Attributes[GameAttributes.Hitpoints_Max] *= 4.0f;
 			Attributes[GameAttributes.Immune_To_Charm] = true;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
 			Attributes[GameAttributes.Movement_Scalar] = Attributes[GameAttributes.Movement_Scalar] * 0.5f;

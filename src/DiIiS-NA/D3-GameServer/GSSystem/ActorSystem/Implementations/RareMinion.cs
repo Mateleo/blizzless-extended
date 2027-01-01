@@ -11,11 +11,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	public class RareMinion : Monster
 	{
 		protected override float WeaponDamageMultiplier => 1.5f;
+		protected override float HealthMultiplier => 3f;
 
 		public RareMinion(World world, ActorSno sno, TagMap tags)
 			: base(world, sno, tags)
 		{
-			Attributes[GameAttributes.Hitpoints_Max] *= 3.0f;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max];
 
 		}

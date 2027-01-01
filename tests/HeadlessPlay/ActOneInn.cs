@@ -124,6 +124,11 @@ internal static class ActOneInn
         if (behind == null || !CampaignNavigation.Approach(s, leader, behind, 2f)) return "The hero could not back off behind Leah";
         Log.Info($"Leah in the inn: Leah {post.X:0},{post.Y:0}, Risen {from.X:0},{from.Y:0}, hero {leader.Player.Position.X:0},{leader.Player.Position.Y:0}");
 
+        // None may fall to her bow before she has to run.
+        var lives = risen.ToDictionary(z => z, z => (Max: z.Attributes[GameAttributes.Hitpoints_Max], Cur: z.Attributes[GameAttributes.Hitpoints_Cur]));
+        lock (s.Game.UpdateLock)
+            foreach (var z in risen) z.Attributes[GameAttributes.Hitpoints_Cur] = z.Attributes[GameAttributes.Hitpoints_Max] = 1e6f;
+
         var closest = float.MaxValue;
         var stepped = 0f;
         var mark = leader.Client.MarkInbox();
@@ -139,6 +144,9 @@ internal static class ActOneInn
             longest = Math.Max(longest, pressed);
             Thread.Sleep(100);
         }
+        lock (s.Game.UpdateLock)
+            foreach (var (z, life) in lives)
+                if (!z.Dead) (z.Attributes[GameAttributes.Hitpoints_Max], z.Attributes[GameAttributes.Hitpoints_Cur]) = life;
         Log.Info($"Leah in the inn: closest Risen {closest:0.0}, under 4 units for {longest / 10f:0.0} s, she stepped {stepped:0.0}");
         // Retail (#437): she runs clear across the room, she doesn't back off a step at a time.
         leah.TryGetDynamicID(leader.Player, out var id);

@@ -178,7 +178,7 @@ Calls marked `real` were made by real clients; the rest are known to the client'
 |---|---|---|
 | Campaign, Resume | act/quest/step from the hero's save (`GameDescriptor`, #125) | questresume; real clients |
 | Campaign, Choose Quest | the chosen act/quest/step becomes the hero's save | bgsparty (party path); campaignreset |
-| Adventure Mode | act 3000, game tag kept | bgsparty; real clients (rifts, 2026-12-11) |
+| Adventure Mode | act 3000, game tag kept; off by default, then it resumes the campaign (`Toon.AllowedGame`) | bgsparty, adventureoff; real clients (rifts, 2026-12-11) |
 | Difficulty (Normal .. Torment XVI) | `HandicapLevel` -> game difficulty | bgsparty; difficulties (in game) |
 | Public / private | creation flags 256 / 262400 make a game public; QueueMatchmaking joins a public game with a free slot | full |
 | Challenge Rift (game type 9) | a game at act 3000 with the week's build | challengerift; bgsparty |

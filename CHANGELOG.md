@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.7.0](#patch-270)**: ordinary monsters hit as hard as the game's data says instead of up to four times that, blows and arrows only hit what they can reach, and Adventure Mode is off unless you turn it on.
 - **[Patch 2.6.1](#patch-261)**: the README's steps for playing with friends let everyone sign in, not only the player on the server's own machine.
 - **[Patch 2.6.0](#patch-260)**: monsters, elites, followers and pets fight with the game data's damage and health, the Necromancer's skills do what they say, Primal Ancient items drop, Act I plays closer to the live game, and a faster server: saves and bad connections no longer freeze the game, and it starts quicker on about half the memory.
 - **[Patch 2.5.0](#patch-250)**: full-campaign retail parity across Acts I–V: six more bosses fight with their own powers and data health, Diablo's Shadow Clones and Bone Prisons work, Caldeum's evacuation, Kulle's ghost, Stonefort catapults, Azmodan's visions, the Paths of the Drowned puzzle, guarded siege runes, Act V's closing cinematic and credits, 23 side events, hired follower lines, town NPC conversation lists, companion catch-up, Evasive Fire attack-speed pacing, and the area-change inventory crash fix.
@@ -32,6 +33,27 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.7.0
+
+*January 1, 2027*
+
+Ordinary monsters hit far too hard in 2.6.0 and 2.6.1. If you play one of those, update.
+
+### Monsters
+
+- **Ordinary monsters no longer hit several times too hard**, on every difficulty ([#512](https://github.com/Mateleo/blizzless-extended/issues/512)). The game's data gives each monster a share of its level's damage and health: 0.3 of the damage for a Risen, 0.4 for a zombie. The server added 1 to it, so a Risen hit for 1.3, over four times too much. Patch 2.6.0 took away the cut that had hidden this. Elites hit for less in the same way, because their blow is a multiple of the ordinary one. Bosses hit as before.
+- **Ordinary monsters have the health of the game's data.** The same mistake gave a Risen more than twice its health. They still give as much experience.
+- **Champions and rares keep their extra health.** Champions have four times an ordinary monster's health and rares five times, with three times for their minions. They lost it whenever someone in the game levelled up, joined or left, or the difficulty changed.
+- **Monsters have to stand next to you to hit you.** Their plain blow reached 10 units, where the data says 3. They struck at the air, and you were hit by monsters you had stepped away from.
+- **Archers no longer shoot at walls.** A monster that shoots and has a wall between you and it walks around it first. Before, arrows kept flying at you out of nowhere and broke on the wall.
+- **Arrows that fly past you miss.** They used to hit up to 5 units beside you.
+
+### Server settings
+
+- **Adventure Mode is off by default** ([#462](https://github.com/Mateleo/blizzless-extended/issues/462)), because too much of it doesn't work properly yet. Heroes who were last there are back in their campaign. If the server no longer knows where they were in it, they start at *The Fallen Star*, and you can pick another quest under Game Settings. The game's own menu still shows the Adventure button, but it starts your campaign and the chat says why. Bounties, Nephalem Rifts and Greater Rifts are part of Adventure Mode, so they are off too. Challenge Rifts still work. To turn it on, add `"AdventureMode": { "Enabled": true }` to `config.mods.json`.
 
 ---
 

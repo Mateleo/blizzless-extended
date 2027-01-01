@@ -120,7 +120,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 						return;
 					}
 
-					var inRange = MovementHelpers.GetDistance(Owner.Position, Target.Position) < AttackRadius;
+					var inRange = MovementHelpers.GetDistance(Owner.Position, Target.Position) < AttackRadius &&
+						!(Owner is Monster && PrioritySkillSNO > 0 &&
+							MonsterBrain.ShotIsBlocked(Owner, PowerLoader.CreateImplementationForPowerSNO(PrioritySkillSNO), Target, AttackRadius));
 
 					if (inRange ||
 						!CanChase(Owner) ||

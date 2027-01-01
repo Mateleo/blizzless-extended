@@ -103,7 +103,12 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   0 included; -1 takes `flMeter` (`sideevents`).
 - **Opening animations** play whole: the Jar of Souls' lasts its 60 seconds.
 - **Boss doors:** `BossEncounterMessage` is for a party. A hero alone goes straight in (`belialportal`, `bossdoorparty`).
-- **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and friends shoot only where `World.HasClearShot`.
+- **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and nobody but a boss shoots where a wall is in the way
+  (`World.HasClearShot`). Who has one in the way walks around it (`monsterreach`).
+- **Monsters' damage and life:** `Monster.AttributeModifiers` 55 and 4 are factors on the level's row of game balance 19760, not
+  bonuses: 0.3 and 0.75 for a Risen (`monsterdamage`). In retail footage on Hard small blows take a fifth to a third of what 1 would.
+- **Monsters' plain blow** (30592) reaches the data's 3 units past both bodies (`monsterreach`). Guards, followers and pets reach 10,
+  which is ours.
 - **Proximity gizmos** go off at marker 528384, else actor 65817. 66309 is the client's use range, not a trigger. A type
   without a `DeadDefault` animation leaves nothing behind (`ambientdeaths`).
 - **Traps** cast the power of actor tag 66176 and strike with their animation (`traps`).
@@ -122,6 +127,7 @@ Retail data and footage don't give these. Correct them if a clip does.
   at 75%/50%/25% health (3 Brood Daughters per wave, 2.5–10 s hide window); the Butcher burns at most 2/3/5 floor grates
   at >65%/35–65%/<35% health, one more every 2.5/2.0/1.4 s; Siegebreaker's charge speed; cooldowns the data leaves out;
   50 s between Shadow Clones, which fight hand to hand.
+- **Bosses' damage:** 1 more than their factor in the data. The Butcher's is 1, and his retail blows are above that.
 - **Companions:** one more than 50 units behind for a second is brought back (`Minion.EscortLeash`).
 - **Elites:** areas without population data get at most three packs, one per eight scenes. "A foe worth killing!" comes
   within 40 yards, once per pack and at most once a minute.
