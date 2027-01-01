@@ -644,6 +644,43 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
+		// Adventure Mode is act 3000. With it off, the menus show a hero who was last there where their campaign stands.
+		private static bool AdventureModeOn => D3_GameServer.GameModsConfig.Instance.AdventureMode.Enabled;
+		public int LastPlayedAct => DbToon.CurrentAct != 3000 || AdventureModeOn ? DbToon.CurrentAct : _allQuests.IndexOf(CampaignQuest) switch
+		{
+			< 10 => 0,
+			< 20 => 100,
+			< 27 => 200,
+			< 31 => 300,
+			_ => 400
+		};
+
+		// With Adventure Mode off, a request for it resumes the campaign instead. The client itself locks the mode only
+		// for accounts without the expansion.
+		public D3.OnlineService.GameCreateParams AllowedGame(D3.OnlineService.GameCreateParams request)
+		{
+			const int campaignOrAdventure = 1;
+			if (AdventureModeOn || request.GameType != campaignOrAdventure || !request.HasCampaignOrAdventureMode) return request;
+			lock (DbToon)
+			{
+				if (DbToon.CurrentAct == 3000)
+				{
+					DbToon.CurrentAct = LastPlayedAct;
+					if (!_allQuests.Contains(DbToon.CurrentQuestId))
+					{
+						DbToon.CurrentQuestId = CampaignQuest;
+						DbToon.CurrentQuestStepId = -1;
+					}
+				}
+				if (request.CampaignOrAdventureMode.Act != 3000) return request;
+				return request.ToBuilder().SetCampaignOrAdventureMode(request.CampaignOrAdventureMode.ToBuilder()
+					.SetAct(DbToon.CurrentAct)
+					.SetSnoQuest(DbToon.CurrentQuestId)
+					.SetQuestStepId(DbToon.CurrentQuestStepId)
+					.SetResumeFromSaveHeroId(D3EntityId)).Build();
+			}
+		}
+
 		public int CampaignQuest => _allQuests.Contains(DbToon.CurrentQuestId) ? DbToon.CurrentQuestId : 87700;
 		public int CampaignQuestStep => _allQuests.Contains(DbToon.CurrentQuestId) ? MenuStep(DbToon.CurrentQuestId, DbToon.CurrentQuestStepId) : -1;
 
@@ -742,7 +779,7 @@ namespace DiIiS_NA.LoginServer.Toons
 				.SetSeasonCreated((uint)SeasonCreated)
 
 				.SetVisualEquipment(HeroVisualEquipmentField.Value)
-				.SetLastPlayedAct(dbToon.CurrentAct)
+				.SetLastPlayedAct(LastPlayedAct)
 				.SetHighestUnlockedAct(3000)
 
 				.SetHighestSoloRiftCompleted((uint)dbToon.HighestSoloRift)

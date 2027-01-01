@@ -95,6 +95,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 					if (attribute.HasValue && !attribute.Value.MessageValue.IsEmpty)
 					{
 						var gameCreateParams = D3.OnlineService.GameCreateParams.ParseFrom(attribute.Value.MessageValue);
+						gameCreateParams = ((HandlerController) controller).Client.Account.GameAccount.CurrentToon?.AllowedGame(gameCreateParams) ?? gameCreateParams;
 						Logger.Debug("$[underline]$D3.Party.GameCreateParams:$[/]$ {0}", gameCreateParams.ToString());
 						var paramsBuilder = D3.OnlineService.GameCreateParams.CreateBuilder(gameCreateParams);
 						var Mode = D3.OnlineService.CampaignOrAdventureModeCreateParams.CreateBuilder(gameCreateParams.CampaignOrAdventureMode);
@@ -151,8 +152,8 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 						gameCreateParamsBuilder.SetCreationFlags(0);
 						gameCreateParamsBuilder.SetCampaignOrAdventureMode(D3.OnlineService.CampaignOrAdventureModeCreateParams.CreateBuilder()
 							.SetHandicapLevel(dbToon.CurrentDifficulty)
-							.SetAct(dbToon.CurrentAct)
-							.SetSnoQuest(dbToon.CurrentQuestId)
+							.SetAct(toon.LastPlayedAct)
+							.SetSnoQuest(toon.LastPlayedAct == dbToon.CurrentAct ? dbToon.CurrentQuestId : toon.CampaignQuest)
 							.SetQuestStepId(toon.CampaignQuestStep)
 							.SetResumeFromSaveHeroId(toon.D3EntityId)
 							.SetDeprecatedOpenToFriends(true)
