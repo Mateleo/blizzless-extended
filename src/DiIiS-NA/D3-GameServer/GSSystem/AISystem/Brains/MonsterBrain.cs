@@ -17,6 +17,7 @@ using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 
@@ -189,11 +190,10 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                 if (powerToUse <= 0) return;
                 PowerScript power = PowerLoader.CreateImplementationForPowerSNO(powerToUse);
                 power.User = Body;
-                float attackRange = Body.ActorData.Cylinder.Ax2 + (power.EvalTag(PowerKeys.AttackRadius) > 0f
-                    ? (powerToUse == 30592 ? 10f : Math.Min((float)power.EvalTag(PowerKeys.AttackRadius), 35f))
-                    : 35f);
+                float attackRange = Math.Min(AttackRange(Body, power, powerToUse), Body.ActorData.Cylinder.Ax2 + 35f);
                 float targetDistance = PowerMath.Distance2D(Target.Position, Body.Position);
-                if (targetDistance < attackRange + Target.ActorData.Cylinder.Ax2)
+                bool blocked = ShotIsBlocked(Body, power, Target, attackRange);
+                if (!blocked && targetDistance < attackRange + Target.ActorData.Cylinder.Ax2)
                 {
                     if (Body.WalkSpeed != 0)
                         Body.TranslateFacing(Target.Position, false);
@@ -261,7 +261,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                         power.User = Body;
                     }
                     // Stationary monsters cannot close the gap; skip out-of-range casts instead of burning cooldowns.
-                    if (targetDistance >= AttackRange(powerToUse) + Target.ActorData.Cylinder.Ax2)
+                    if (blocked || targetDistance >= AttackRange(powerToUse) + Target.ActorData.Cylinder.Ax2)
                         return;
 
                     CurrentAction = new PowerAction(Body, powerToUse, Target);
@@ -353,9 +353,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                         return;
                     }
 
-                    float attackRange = Body.ActorData.Cylinder.Ax2 + (power.EvalTag(PowerKeys.AttackRadius) > 0f
-                        ? (powerToUse == 30592 ? 10f : Math.Min((float)power.EvalTag(PowerKeys.AttackRadius), 35f))
-                        : 35f);
+                    float attackRange = Math.Min(AttackRange(Body, power, powerToUse), Body.ActorData.Cylinder.Ax2 + 35f);
                     float targetDistance = PowerMath.Distance2D(Target.Position, Body.Position);
                     if (targetDistance < attackRange + Target.ActorData.Cylinder.Ax2)
                     {
@@ -441,6 +439,10 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
             return point;
         }
+
+        // Only what flies is stopped by a wall. A boss's arena is his own business.
+        internal static bool ShotIsBlocked(Actor body, PowerScript power, Actor target, float attackRange) =>
+            power is SingleProjectileSkill && body is not Boss && IsBlocked(body, target, attackRange);
 
         public void FastAttack(Actor target, int skillSno)
         {

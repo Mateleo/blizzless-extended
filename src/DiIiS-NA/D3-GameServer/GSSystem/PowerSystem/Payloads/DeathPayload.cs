@@ -363,7 +363,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 				if (rangedPlayer.Attributes[GameAttributes.Level] <= Target.Attributes[GameAttributes.Level])
 					grantedExp = (int)(Player.LevelBorders[rangedPlayer.Attributes[GameAttributes.Level]] /
 					                   (40 * Target.Attributes[GameAttributes.Level] * 0.85f) *
-					                   (Target is Monster monster1 ? Math.Min(monster1.HpMultiplier, 3f) : 1f));
+					                   (Target is Monster monster1 ? Math.Min(1f + monster1.HpMultiplier, 3f) : 1f));
 				else
 					grantedExp = (int)(Player.LevelBorders[rangedPlayer.Attributes[GameAttributes.Level]] /
 						(40 * Target.Attributes[GameAttributes.Level] * 0.85f) * (1 -

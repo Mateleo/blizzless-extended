@@ -66,6 +66,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger(nameof(Boss));
 
+		// Our choice: the Butcher's blows in retail footage are above his plain factor of 1 (#512).
+		public override float DmgMultiplier => 1f + DataModifier(55);
 		protected override float WeaponDamageMultiplier => GameModsConfig.Instance.Boss.DamageMultiplier;
 		protected override float HealthMultiplier => GameModsConfig.Instance.Boss.HealthMultiplier;
 
