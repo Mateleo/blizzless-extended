@@ -393,7 +393,11 @@ internal static class ActOneStory
         if (!sent.OfType<PlayHitEffectMessage>().Any(hit => cains.Contains(hit.HitDealer))) return "Cain's staff hit no skeleton";
         var idles = sent.OfType<SetIdleAnimationMessage>().Where(m => cains.Contains(m.ActorID)).Select(m => m.AnimationSNO).ToList();
         if (!idles.Contains(cowers)) return "Cain did not cower between the blows";
-        return idles[^1] == cowers ? "Cain still cowers after the fight" : null;
+        if (idles[^1] == cowers) return "Cain still cowers after the fight";
+        // Not towards the last skeleton he parried, but to the stairs the heroes come from, as his marker has him.
+        const float toTheStairs = 1.32f;
+        return sent.OfType<ACDTranslateFacingMessage>().LastOrDefault(m => cains.Contains(m.ActorId)) is { } turn && MathF.Cos(turn.Angle - toTheStairs) > 0.95f
+            ? null : "Cain did not turn back to the stairs after the fight";
     });
 
     public static string CainStraightensUp(Session s) => ForEachBot(s, bot =>
