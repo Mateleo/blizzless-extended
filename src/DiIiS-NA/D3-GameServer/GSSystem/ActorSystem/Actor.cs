@@ -478,6 +478,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Vector3D correctPosition = Position + new Vector3D((float)Math.Cos(angle) * radius, (float)Math.Sin(angle) * radius, 0);
 					if (World.CheckLocationForFlag(correctPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 					{
+						// Put back on the floor out of a wall: a placement, not a walk.
+						Movement.MovementEvents.Note(this, Position, correctPosition, Movement.MoveCause.Teleport);
+						_locomotor?.Halt();
 						Position = correctPosition;
 						World.BroadcastIfRevealed(ACDWorldPositionMessage, this);
 						return;
@@ -1063,6 +1066,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				#endregion
 
 				if (HasScriptedIdle) player.InGameClient.SendMessage(IdleMessage(player, _idleTag, _idlePose));
+
+				// Seen while it walks: the client would draw it standing until its next walk, then warp it along.
+				_locomotor?.Revealed(player, objId);
 
 				Revealed?.Invoke(player);
 

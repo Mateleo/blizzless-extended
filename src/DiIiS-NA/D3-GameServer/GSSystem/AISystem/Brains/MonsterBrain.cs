@@ -191,7 +191,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                 float attackRange = Math.Min(AttackRange(Body, power, powerToUse), Body.ActorData.Cylinder.Ax2 + 35f);
                 float targetDistance = PowerMath.Distance2D(Target.Position, Body.Position);
                 bool blocked = ShotIsBlocked(Body, power, Target, attackRange);
-                if (!blocked && targetDistance < attackRange + Target.ActorData.Cylinder.Ax2)
+                if (!blocked && targetDistance < StrikeFrom(Body, power, Target, attackRange))
                 {
                     if (Body.WalkSpeed != 0)
                         Body.TranslateFacing(Target.Position, false);
@@ -333,7 +333,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
                     float attackRange = Math.Min(AttackRange(Body, power, powerToUse), Body.ActorData.Cylinder.Ax2 + 35f);
                     float targetDistance = PowerMath.Distance2D(Target.Position, Body.Position);
-                    if (targetDistance < attackRange + Target.ActorData.Cylinder.Ax2)
+                    if (targetDistance < StrikeFrom(Body, power, Target, attackRange))
                     {
                         if (Body.WalkSpeed != 0)
                             Body.TranslateFacing(Target.Position,
@@ -387,16 +387,32 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
         }
 
         // Walks up to the target: a blow from its side, a shot from where no wall is in the way.
+        // A monster that shoots from afar: its shot flies more than 15 units past its body.
+        static bool Shoots(Actor body, PowerScript script, float attackRange) =>
+            script is SingleProjectileSkill && body is not Boss && attackRange - body.ActorData.Cylinder.Ax2 > 15f;
+
+        // How near a monster comes before it uses a power. One that shoots comes in to two thirds of its range, at least ten
+        // units past both bodies, and shoots from there, as Nigel's brigands do after their first knife; it doesn't keep
+        // shooting from the edge of its range.
+        static float StrikeFrom(Actor body, PowerScript script, Actor target, float attackRange)
+        {
+            var reach = attackRange + target.ActorData.Cylinder.Ax2;
+            if (!Shoots(body, script, attackRange)) return reach;
+            var contact = body.ActorData.Cylinder.Ax2 + target.ActorData.Cylinder.Ax2;
+            return Math.Min(reach, Math.Max(contact + 10f, reach * 0.65f));
+        }
+
         public MoveAction Chase(Actor target, float attackRange, int power)
         {
             var reach = attackRange + target.ActorData.Cylinder.Ax2;
             var script = PowerLoader.CreateImplementationForPowerSNO(power);
             script.User = Body;
-            var shoots = script is SingleProjectileSkill && Body is not Boss && attackRange - Body.ActorData.Cylinder.Ax2 > 15f;
+            var shoots = Shoots(Body, script, attackRange);
             var contact = Body.ActorData.Cylinder.Ax2 + target.ActorData.Cylinder.Ax2;
             var approach = shoots ? contact : StopDistance(contact, reach);
+            var shootFrom = StrikeFrom(Body, script, target, attackRange);
             bool Ready() => shoots
-                ? PowerMath.Distance2D(Body.Position, target.Position) < reach && !ShotIsBlocked(Body, script, target, attackRange)
+                ? PowerMath.Distance2D(Body.Position, target.Position) < shootFrom && !ShotIsBlocked(Body, script, target, attackRange)
                 : PowerMath.Distance2D(Body.Position, target.Position) < approach + 0.3f;
             return new MoveAction(Body, target, approach, goalOf: () => ContactSpot(Body, target, approach))
             {

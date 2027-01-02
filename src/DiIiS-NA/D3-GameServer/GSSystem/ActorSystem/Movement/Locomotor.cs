@@ -272,6 +272,24 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			}, _actor);
 		}
 
+		// A hero who starts to see it mid-walk gets the rest of the leg, from where it is now.
+		public void Revealed(PlayerSystem.Player player, uint id)
+		{
+			if (!_active || !_inLeg || _actor.World == null) return;
+			Advance(_actor.World.Game.TickCounter);
+			if (!_inLeg) return;
+			player.InGameClient.SendMessage(new ACDTranslateNormalMessage
+			{
+				ActorId = id,
+				Position = _legTo,
+				Angle = _actor.FacingAngle,
+				SnapFacing = false,
+				MovementSpeed = _legSpeed,
+				MoveFlags = 0,
+				AnimationTag = _animation >= 0 ? _animation : Gait(_actor, _legSpeed),
+			});
+		}
+
 		float LegLeft(int tick) =>
 			Math.Max(0f, MovementHelpers.GetDistance(_legFrom, _legTo) - _legSpeed * (tick - _legStart));
 

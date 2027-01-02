@@ -9,6 +9,7 @@ using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Tick;
 using NavFlags = DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags;
 
 namespace HeadlessPlay;
@@ -25,6 +26,7 @@ namespace HeadlessPlay;
 // Teleports, changes of world and powers' movements are told apart by the server's MovementEvents.
 public static class MovementAudit
 {
+    const int DesyncLagTicks = 30;
     public const float ClientWarp = 15f, SnapSlack = 2.5f, View = 60f, DesyncSlack = 4f, WarpFrom = 5f;
     const long NoteMs = 1500;
     public static readonly string[] Failing = ["snap", "long-leg", "through-wall", "off-navmesh", "desync", "escort-warp"];
@@ -114,21 +116,22 @@ public static class MovementAudit
         public long Start;
         public bool Unknown;
 
-        public Vector3D At(long now)
+        // Where the client draws it at a game tick: the server stamps every packet with its tick.
+        public Vector3D At(long tick)
         {
             if (Speed <= 0f || From == null) return To;
             var length = Distance(From, To);
             if (length < 0.001f) return To;
-            var walked = MathF.Min(length, Speed * (now - Start) * 60f / 1000f);
+            var walked = MathF.Min(length, Speed * (tick - Start));
             var t = walked / length;
             return new Vector3D(From.X + (To.X - From.X) * t, From.Y + (To.Y - From.Y) * t, From.Z + (To.Z - From.Z) * t);
         }
 
-        public void Stand(Vector3D at, long now)
+        public void Stand(Vector3D at, long tick)
         {
             From = To = new Vector3D(at);
             Speed = 0f;
-            Start = now;
+            Start = tick;
             Unknown = false;
         }
     }
@@ -137,15 +140,17 @@ public static class MovementAudit
     public static Action<GameMessage> For(Bot bot)
     {
         var tracks = new Dictionary<uint, Track>();
+        var clock = new long[1];
         return message =>
         {
             if (!Enabled) return;
-            try { Observe(bot, tracks, message); }
+            if (message is GameTickMessage tickMessage) { clock[0] = tickMessage.Tick; return; }
+            try { Observe(bot, tracks, message, clock[0]); }
             catch (Exception) { }
         };
     }
 
-    static void Observe(Bot bot, Dictionary<uint, Track> tracks, GameMessage message)
+    static void Observe(Bot bot, Dictionary<uint, Track> tracks, GameMessage message, long tick)
     {
         var now = Now;
         switch (message)
@@ -158,7 +163,7 @@ public static class MovementAudit
                 var actor = gid == 0 ? null : player.World.GetActorByGlobalId(gid);
                 if (actor == null || !Audited(actor)) { tracks.Remove(known.ActorID); return; }
                 var track = new Track { Actor = actor };
-                track.Stand(at, now);
+                track.Stand(at, tick);
                 tracks[known.ActorID] = track;
                 if (Gone.TryRemove(actor.GlobalID, out var gone) && now - gone.Ms <= NoteMs && !Noted(actor, now) &&
                     Distance(gone.At, at) > SnapSlack && player.World == actor.World && Distance(player.Position, gone.At) < View)
@@ -168,48 +173,44 @@ public static class MovementAudit
             }
             case ACDDestroyActorMessage destroyed:
                 if (tracks.Remove(destroyed.ActorId, out var last))
-                    Gone[last.Actor.GlobalID] = (now, last.At(now));
+                    Gone[last.Actor.GlobalID] = (now, last.At(tick));
                 return;
             case ACDTranslateNormalMessage normal when normal.Position != null:
             {
                 if (!tracks.TryGetValue(normal.ActorId, out var track)) return;
                 var actor = track.Actor;
-                var from = track.At(now);
+                var from = track.At(tick);
                 var speed = normal.MovementSpeed ?? 0f;
                 var checks = !track.Unknown && !PowerMoving(actor, now) && actor.World != null;
                 if (checks && speed <= 0f)
-                    Snap(track, normal.Position, from, now, "still walk");
+                    Snap(track, normal.Position, from, now, tick, "still walk");
                 else if (checks)
                 {
                     var leg = Distance(from, normal.Position);
                     if (leg >= ClientWarp)
                         Report("long-leg", actor, from, string.Create(CultureInfo.InvariantCulture,
                             $"walk of {leg:0.#} units to ({normal.Position.X:0.#}, {normal.Position.Y:0.#}) at {speed:0.###}"));
-                    var server = actor.Position;
-                    // The server's position is read when the bot decodes the walk: a teleport since then is not a desync.
-                    if (server != null && !Noted(actor, now) && Distance(server, from) > DesyncSlack + speed * 6f)
-                        Report("desync", actor, from, string.Create(CultureInfo.InvariantCulture,
-                            $"server at ({server.X:0.#}, {server.Y:0.#}), {Distance(server, from):0.#} units from the client's"));
                     Navmesh(actor, from, normal.Position);
                 }
                 track.From = from;
                 track.To = new Vector3D(normal.Position);
                 track.Speed = speed;
-                track.Start = now;
+                track.Start = tick;
                 track.Unknown = false;
+                if (checks && speed > 0f) Desync(track, now, tick);
                 return;
             }
             case ACDTranslateSyncMessage sync when sync.Position != null:
-                if (tracks.TryGetValue(sync.ActorId, out var synced)) Snap(synced, sync.Position, synced.At(now), now, "sync");
+                if (tracks.TryGetValue(sync.ActorId, out var synced)) Snap(synced, sync.Position, synced.At(tick), now, tick, "sync");
                 return;
             case ACDTranslateSnappedMessage snapped when snapped.Position != null:
-                if (tracks.TryGetValue((uint)snapped.ActorId, out var snappedTrack)) Snap(snappedTrack, snapped.Position, snappedTrack.At(now), now, "snapped");
+                if (tracks.TryGetValue((uint)snapped.ActorId, out var snappedTrack)) Snap(snappedTrack, snapped.Position, snappedTrack.At(tick), now, tick, "snapped");
                 return;
             case ACDWorldPositionMessage position when position.WorldLocation?.Transform?.Vector3D is { } to:
                 if (tracks.TryGetValue(position.ActorID, out var placed))
                 {
-                    if (placed.Actor.World?.GlobalID != position.WorldLocation.WorldID) placed.Stand(to, now);
-                    else Snap(placed, to, placed.At(now), now, "world position");
+                    if (placed.Actor.World?.GlobalID != position.WorldLocation.WorldID) placed.Stand(to, tick);
+                    else Snap(placed, to, placed.At(tick), now, tick, "world position");
                 }
                 return;
             case ACDTranslateArcMessage arc:
@@ -221,14 +222,30 @@ public static class MovementAudit
         }
     }
 
-    static void Snap(Track track, Vector3D to, Vector3D drawn, long now, string how)
+    // The server's position is read when the bot decodes the walk, some ticks after it was sent: compare it with where
+    // the client draws the actor at that same tick. A long lag or a teleport since is not a desync.
+    static void Desync(Track track, long now, long tick)
+    {
+        var actor = track.Actor;
+        var game = actor.World?.Game;
+        var server = actor.Position;
+        if (game == null || server == null || Noted(actor, now)) return;
+        var current = game.TickCounter;
+        if (current - tick > DesyncLagTicks || current < tick) return;
+        var drawn = track.At(current);
+        if (Distance(server, drawn) > DesyncSlack)
+            Report("desync", actor, drawn, string.Create(CultureInfo.InvariantCulture,
+                $"server at ({server.X:0.#}, {server.Y:0.#}), {Distance(server, drawn):0.#} units from the client's DBG lag {current - tick} note {(Notes.TryGetValue(actor.GlobalID, out var n) ? n.Cause + "@" + (now - n.Ms) : "none")} walking {actor.Walking} dest {actor.Locomotor.Destination} action {(actor as Living)?.Brain?.CurrentAction?.GetType().Name}"));
+    }
+
+    static void Snap(Track track, Vector3D to, Vector3D drawn, long now, long tick, string how)
     {
         var actor = track.Actor;
         var jump = Distance(drawn, to);
         if (!track.Unknown && jump > SnapSlack && !Noted(actor, now))
             Report("snap", actor, to, string.Create(CultureInfo.InvariantCulture,
                 $"{how} {jump:0.#} units from where the client drew it, ({drawn.X:0.#}, {drawn.Y:0.#})"));
-        track.Stand(to, now);
+        track.Stand(to, tick);
     }
 
     static void Navmesh(Actor actor, Vector3D from, Vector3D to)
@@ -252,7 +269,7 @@ public static class MovementAudit
             offFor += step;
             if (offFor < 1f) continue;
             Report("through-wall", actor, at, string.Create(CultureInfo.InvariantCulture,
-                $"walk ({from.X:0.#}, {from.Y:0.#}) -> ({to.X:0.#}, {to.Y:0.#}) crosses a wall"));
+                $"walk ({from.X:0.#}, {from.Y:0.#}) -> ({to.X:0.#}, {to.Y:0.#}) crosses a wall DBG grid {world.Nav.LineClear(from, to, 0f)} server {actor.Position} walking {actor.Walking} scripted {actor.IsWalkingScripted}"));
             return;
         }
     }

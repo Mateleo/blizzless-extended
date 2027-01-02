@@ -339,7 +339,7 @@ opens wrongly, a waypoint the client leaves unlit although the server sent it as
 
 ## Movement audit
 
-Every bot models, from its own wire, where the client draws each monster, NPC and companion: a walk goes from
+Every bot models, from its own wire and the game tick each packet carries, where the client draws each monster, NPC and companion: a walk goes from
 where it is drawn to the message's end at the message's speed (`MovementAudit.cs`). Each scenario prints a `MOVEMENT`
 line for what breaks it and fails on any, and `autoplay` and `solo-act.sh` report and count them
 (`--no-movement-audit` turns it off). A move the server announces as a teleport, a change of world or a power
@@ -351,7 +351,7 @@ line for what breaks it and fails on any, and `autoplay` and `solo-act.sh` repor
 | `long-leg` | A walk of 15 units or more: the 2.8.0 client warps to the end of such a walk when it bumps into something |
 | `through-wall` | A walk crosses a unit or more off the navmesh between two walkable points |
 | `off-navmesh` | A walk from the navmesh ends off it |
-| `desync` | At a new walk, the server has the actor more than 4 units (plus 6 ticks of its speed) from where the client draws it |
+| `desync` | At a new walk, the server has the actor more than 4 units from where the client draws it at the same game tick (every packet carries its tick) |
 | `escort-warp` | A companion is put somewhere else more than 5 units away while a hero within 60 units can see it |
 
 A check that places an actor itself calls `MovementAudit.Stage`.

@@ -1,0 +1,22 @@
+# A Risen behind a wall of New Tristram walks round it to the hero and strikes from his side. Before the one locomotor it
+# faced the wall, slid along it and stepped through its end, or snapped to the hero when its walk ran long.
+name: wall-chase
+hero: Isolde
+mode: campaign
+invulnerable: true
+quest: {act: 0, quest: 87700, step: -1}
+setup:
+  - skill: {slot: 0, power: HungeringArrow, rune: -1}
+run:
+  - tp: {world: trout_town}
+  - tp: {x: 2825, y: 2865}
+  - wait: {secs: 2}
+  - spawn: {sno: _zombie_a, dist: 22.4, angle: 206.6, hp: 1e7, as: risen}
+  - wait: {secs: 8}
+  - probe: {as: risen, find: _zombie_a, id: risen}
+  - shot: {name: risen-beside}
+capture: {fps: 4, label: [probe.risen.d]}
+assert:
+  - {what: probe.risen.dead, op: '==', than: false}
+  - {what: probe.risen.d, op: '<', than: 7, why: 'it came round the wall to the hero'}
+  - {what: probe.risen.d, op: '>=', than: 2.5, why: 'beside the hero, not inside him'}
