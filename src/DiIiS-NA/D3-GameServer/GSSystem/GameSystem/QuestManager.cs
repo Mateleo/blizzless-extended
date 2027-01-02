@@ -846,6 +846,11 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 			return false;
 		}
 
+		/// <summary>Whether the game stands in this quest range; Adventure Mode counts the whole campaign as done.</summary>
+		public bool IsInQuestRange(int rangeSno) =>
+			rangeSno > 0 && DiIiS_NA.Core.MPQ.MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(rangeSno, out var asset) && asset.Data is QuestRange range &&
+			(Game.CurrentAct == 3000 ? IsOpenInAdventureMode(range) : IsInQuestRange(range));
+
 		public bool HasReachedStep(int questSno, int step) => RangeStarted(questSno, step);
 
 		public int PreviousQuest => Game.CurrentQuest == -1 ? -1

@@ -1,11 +1,13 @@
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 
@@ -18,7 +20,56 @@ internal static class ActOneWortham
     static readonly Vector3D ChapelSquare = new(575f, 575f, 70.1f);
 
     public static bool Run(Options o) =>
-        WorthamLive(o) & WorthamStep63Resume(o) & WorthamStep16Resume(o);
+        WorthamLive(o) & WorthamStep63Resume(o) & WorthamStep16Resume(o) & ChapelResume(o);
+
+    // #523: the cellar's door is a part of the chapel's model, so the door is open once the client has been shown the broken chapel.
+    static bool ChapelIs(Session s, Bot bot, World world, GameMessage since, bool broken, string when)
+    {
+        var chapel = world.GetActorBySNO(ActorSno._trout_town_attack_church_switch);
+        uint id = 0;
+        if (!Scenarios.Expect(chapel != null && s.WaitUntil(() => chapel.TryGetDynamicID(bot.Player, out id), TimeSpan.FromSeconds(5)),
+                $"{when}: the chapel is shown to {bot.Name}")) return false;
+        bool ShownBroken() => bot.Client.MessagesAfter(since).OfType<SetIdleAnimationMessage>()
+            .LastOrDefault(m => m.ActorID == id)?.AnimationSNO == AnimationSetKeys.Open.ID;
+        if (broken) s.WaitUntil(ShownBroken, TimeSpan.FromSeconds(5));
+        else Thread.Sleep(500);
+        return Scenarios.Expect(ShownBroken() == broken, $"{when}: the chapel over the cellar is {(broken ? "broken open" : "whole")}");
+    }
+
+    static List<int> ChapelPlays(Bot bot, World world, GameMessage since) =>
+        world.GetActorBySNO(ActorSno._trout_town_attack_church_switch).TryGetDynamicID(bot.Player, out var id)
+            ? bot.Client.MessagesAfter(since).OfType<PlayAnimationMessage>().Where(m => m.ActorID == id).Select(m => m.tAnim[0].AnimationSNO).ToList()
+            : new();
+
+    static bool CellarIs(Session s, World world, bool open, string when)
+    {
+        bool Shown() => world.Actors.Values.OfType<Portal>().Any(p => p.Visible && p.Destination?.WorldSNO == (int)WorldSno.trout_townattack_chapelcellar_a);
+        s.WaitUntil(() => Shown() == open, TimeSpan.FromSeconds(5));
+        return Scenarios.Expect(Shown() == open, $"{when}: the way down is {(open ? "there" : "not there")}");
+    }
+
+    static bool ChapelResume(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 2, $"wr65{Guid.NewGuid():N}"), act: 0, quest: Quest, step: 65, level: 22);
+        s.JoinAll(TimeSpan.FromSeconds(90));
+        var world = s.Game.GetWorld(WorldSno.trout_townattack);
+        var ok = true;
+        foreach (var bot in s.Bots)
+        {
+            var mark = bot.Client.MarkInbox();
+            if (!EnterWortham(s, bot, world, ChapelSquare)) return false;
+            ok &= ChapelIs(s, bot, world, mark, true, $"resumed 73236/65, {bot.Name}");
+            ok &= Scenarios.Expect(ChapelPlays(bot, world, mark).Count == 0, $"resumed 73236/65, {bot.Name}: it does not break again");
+        }
+        ok &= CellarIs(s, world, true, "resumed 73236/65");
+
+        using var adventure = new Session(o, HostSetup.EnsureToons(o, 1, $"wadv{Guid.NewGuid():N}"), act: 3000, level: 22);
+        adventure.JoinAll(TimeSpan.FromSeconds(90));
+        world = adventure.Game.GetWorld(WorldSno.trout_townattack);
+        var arrival = adventure.Bot0.Client.MarkInbox();
+        if (!EnterWortham(adventure, adventure.Bot0, world, ChapelSquare)) return false;
+        return ok & CellarIs(adventure, world, true, "Adventure Mode") & ChapelIs(adventure, adventure.Bot0, world, arrival, true, "Adventure Mode");
+    }
 
     static bool WorthamLive(Options o)
     {
@@ -28,9 +79,10 @@ internal static class ActOneWortham
         var bot = s.Bot0;
         var player = bot.Player;
         var world = s.Game.GetWorld(WorldSno.trout_townattack);
+        var arrival = bot.Client.MarkInbox();
         if (!EnterWortham(s, bot, world, ChapelSquare)) return false;
 
-        var ok = StreetsAreRetail(s, world);
+        var ok = StreetsAreRetail(s, world) & ChapelIs(s, bot, world, arrival, false, "73236/11") & CellarIs(s, world, false, "73236/11");
         var urzel = s.WaitUntil(() => world.GetActorsBySNO(ActorSno._townattack_summoner_unique)
             .OfType<Monster>().Any(m => !m.Dead), TimeSpan.FromSeconds(5))
             ? world.GetActorsBySNO(ActorSno._townattack_summoner_unique).OfType<Monster>().FirstOrDefault(m => !m.Dead)
@@ -70,6 +122,7 @@ internal static class ActOneWortham
         ok &= Scenarios.Expect(stepBerserkers.Count == 3,
             $"step 16 spawned 3 quest-marked Dark Berserkers (got {stepBerserkers.Count})");
         if (stepBerserkers.Count != 3) return false;
+        ok &= ChapelIs(s, bot, world, arrival, false, "73236/16");
         ok &= Scenarios.Expect(stepBerserkers.All(b => b is Champion && b.AffixList.Count > 0)
             && stepBerserkers.Select(b => string.Join(",", b.AffixList.Select(a => a.AffixGbid))).Distinct().Count() == 1
             && stepBerserkers.All(b => PowerMath.Distance2D(b.Position, stepBerserkers[0].Position) < 15f),
@@ -119,7 +172,23 @@ internal static class ActOneWortham
             .Any(m => m.PlayLineParams.SNOConversation == PriestConversation);
         ok &= Scenarios.Expect(!autoStarted, "conversation 120372 did not auto-start on entering step 63");
 
+        ok &= ChapelIs(s, bot, world, beforeKills, true, "live 73236/63") & CellarIs(s, world, false, "live 73236/63");
+        int[] breaking = { (int)AnimationSno.trout_town_attack_church_gizmostate_1, (int)AnimationSno.trout_town_attack_church_death };
+        ok &= Scenarios.Expect(ChapelPlays(bot, world, beforeKills).SequenceEqual(breaking[..1]), "live 73236/63: first its steeple falls and the side door bursts");
+        s.WaitUntil(() => ChapelPlays(bot, world, beforeKills).Count == 2, TimeSpan.FromSeconds(10));
+        ok &= Scenarios.Expect(ChapelPlays(bot, world, beforeKills).SequenceEqual(breaking),
+            $"live 73236/63: then the rest of the roof goes ({string.Join(", ", ChapelPlays(bot, world, beforeKills))})");
+
         ok &= VerifyAndTalkToPriest(s, bot, world, "live 73236/63");
+        ok &= CellarIs(s, world, true, "live 73236/65");
+
+        lock (s.Game.UpdateLock) bot.Player.ChangeWorld(s.Game.GetWorld(WorldSno.trout_town), s.Game.GetWorld(WorldSno.trout_town).StartingPoints.First().Position);
+        s.WaitUntil(() => bot.Player.World.SNO == WorldSno.trout_town && !bot.Player.BetweenWorlds, TimeSpan.FromSeconds(15));
+        if (bot.Player.Attributes[GameAttributes.Loading]) bot.CompleteLoad();
+        var back = bot.Client.MarkInbox();
+        if (!EnterWortham(s, bot, world, ChapelSquare)) return false;
+        ok &= ChapelIs(s, bot, world, back, true, "back at 73236/65");
+        ok &= Scenarios.Expect(ChapelPlays(bot, world, back).Count == 0, "back at 73236/65: it does not break again");
         return ok;
     }
 

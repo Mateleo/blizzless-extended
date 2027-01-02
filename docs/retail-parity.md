@@ -107,6 +107,10 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 - **Act cinematics:** an act change sends `ActTransitionMessage` without `OnJoin`, and the client plays the act's cinematic (Cain's funeral, the Black Soulstone, Heaven's gate, the Reaper of Souls opening), then the `PlayCutscene(0)` map queued after it. A hero who joins later gets `OnJoin` and no cinematic (`actchange`).
 - **Heard topics** (`TalkMenuGossip`) are kept per hero across games: no asterisk and a grey row for them. Quest talks are not kept, so a replayed story still plays them on the click (`heardtopics`).
 - **Opening animations** play whole: the Jar of Souls' lasts its 60 seconds.
+- **Doors with an open quest range** (marker tag 527376) stand open throughout it, whoever opened them, also for a hero who resumes there
+  (`opendoors`). Cain's bookshelf and Leah's gate are left to their scenes in the range's first step.
+- **Wortham's chapel** is one gizmo, its side door included, broken by range 181342 (73236/63), which no marker names: state 1
+  (70160), then the rest of the roof (70416), then it lies open (70432) (`wortham`).
 - **Boss doors:** `BossEncounterMessage` is for a party. A hero alone goes straight in (`belialportal`, `bossdoorparty`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and nobody but a boss shoots where a wall is in the way
   (`World.HasClearShot`). Who has one in the way walks around it (`monsterreach`).
