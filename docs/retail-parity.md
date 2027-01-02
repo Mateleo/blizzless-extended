@@ -101,6 +101,7 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   `Primary_Damage_Attribute` and `Crit_Percent_Cap` (`followersheet`). The last follower comes back with the hero (`followerreturn`).
 - **Red bars** (`QuestMeterMessage`) show on a step with a `Step<id>Meter` text. `annMeter` is an actor whose life fills the bar,
   0 included; -1 takes `flMeter` (`sideevents`).
+- **Act cinematics:** an act change sends `ActTransitionMessage` without `OnJoin`, and the client plays the act's cinematic (Cain's funeral, the Black Soulstone, Heaven's gate, the Reaper of Souls opening), then the `PlayCutscene(0)` map queued after it. A hero who joins later gets `OnJoin` and no cinematic (`actchange`).
 - **Heard topics** (`TalkMenuGossip`) are kept per hero across games: no asterisk and a grey row for them. Quest talks are not kept, so a replayed story still plays them on the click (`heardtopics`).
 - **Opening animations** play whole: the Jar of Souls' lasts its 60 seconds.
 - **Boss doors:** `BossEncounterMessage` is for a party. A hero alone goes straight in (`belialportal`, `bossdoorparty`).

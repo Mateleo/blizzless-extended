@@ -3,6 +3,8 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.D3_GameServer.GSSystem.ActorSystem.Implementations.Artisans;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Act;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Misc;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Pet;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Quest;
 using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
@@ -212,12 +214,45 @@ internal static class EscortStoryChecks
                 $"{string.Join("; ", differ.Select(k => $"{k}: new [{fresh.GetValueOrDefault(k)}], continued [{continued.GetValueOrDefault(k)}]"))})");
             ok &= Scenarios.Expect(played.WaitUntil(() => played.Bot0.Client.MessagesAfter(mark).OfType<QuestUpdateMessage>().Any(m => m.snoQuest == first && m.StepID == -1),
                 TimeSpan.FromSeconds(5)), $"act {from} to {act}: the client is told quest {first} begins");
+            ok &= Scenarios.Expect(PlaysIntro(played, played.Bot0, mark, act), $"act {from} to {act}: the act's cinematic plays, then its map ({Intro(played.Bot0, mark)})");
             if (act != 100) continue;
             var leah = played.Bot0.Player.World.GetActorsBySNO(ActorSno._leahrefugeecamp).OfType<InteractiveNPC>().FirstOrDefault(Shown);
             ok &= Scenarios.Expect(leah != null && leah.OffersConversation(57401) && leah.Attributes[GameAttributes.Conversation_Icon, played.Bot0.Player.PlayerIndex] == 2,
                 "80322/-1: Leah offers 57401 under the quest icon");
         }
-        return ok;
+        return ok & ActChangeParty(o);
+    }
+
+    // The client plays the act's cinematic for an ActTransitionMessage that is not OnJoin, and queues the map after it.
+    static bool PlaysIntro(Session s, Bot bot, GameMessage mark, int act) => s.WaitUntil(() =>
+        bot.Client.MessagesAfter(mark).Where(m => m is ActTransitionMessage or PlayCutsceneMessage).ToList() is
+            [ActTransitionMessage { OnJoin: false } travel, PlayCutsceneMessage { Index: 0 }, ..] && travel.Act == act, TimeSpan.FromSeconds(5));
+
+    static string Intro(Bot bot, GameMessage mark) => string.Join(", ", bot.Client.MessagesAfter(mark).Select(m => m switch
+    {
+        ActTransitionMessage t => $"act {t.Act} onjoin {t.OnJoin}",
+        PlayCutsceneMessage c => $"cutscene {c.Index}",
+        _ => null,
+    }).Where(t => t != null));
+
+    static bool ActChangeParty(Options o)
+    {
+        using var s = new Session(o, HostSetup.EnsureToons(o, 3, $"escp{Guid.NewGuid():N}"), act: 0, quest: 136656, step: 8, level: 60);
+        var (a, b, late) = (s.Bots[0], s.Bots[1], s.Bots[2]);
+        s.Join(a, TimeSpan.FromSeconds(90));
+        s.Join(b, TimeSpan.FromSeconds(90));
+        var marks = new[] { a, b }.ToDictionary(x => x, x => x.Client.MarkInbox());
+        lock (s.Game.UpdateLock) s.Game.ChangeAct(100);
+        var ok = true;
+        foreach (var bot in new[] { a, b })
+        {
+            ok &= Scenarios.Expect(PlaysIntro(s, bot, marks[bot], 100), $"party: {bot.Name} sees Cain's funeral, then the map ({Intro(bot, marks[bot])})");
+            bot.CompleteLoad();
+        }
+        s.Join(late, TimeSpan.FromSeconds(90));
+        var told = late.Client.Inbox.OfType<ActTransitionMessage>().ToList();
+        return ok & Scenarios.Expect(told.Count > 0 && told.All(m => m.OnJoin && m.Act == 100),
+            $"a hero who joins afterwards is not shown the cinematic ({Intro(late, null)})");
     }
 
     static SortedDictionary<string, string> Offers(Session s)

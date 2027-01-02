@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.7.1](#patch-271)**: the blue asterisks over NPCs stay gone for topics you have heard.
+- **[Patch 2.7.1](#patch-271)**: the cinematics at the end of Acts I to IV play again, and the blue asterisks over NPCs stay gone for topics you have heard.
 - **[Patch 2.7.0](#patch-270)**: ordinary monsters hit as hard as the game's data says instead of up to four times that, blows and arrows only hit what they can reach, and Adventure Mode is off unless you turn it on.
 - **[Patch 2.6.1](#patch-261)**: the README's steps for playing with friends let everyone sign in, not only the player on the server's own machine.
 - **[Patch 2.6.0](#patch-260)**: monsters, elites, followers and pets fight with the game data's damage and health, the Necromancer's skills do what they say, Primal Ancient items drop, Act I plays closer to the live game, and a faster server: saves and bad connections no longer freeze the game, and it starts quicker on about half the memory.
@@ -40,6 +40,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 # Patch 2.7.1
 
 *Not released yet*
+
+### The story
+
+- **The cinematic at the end of an act plays again** ([#514](https://github.com/Mateleo/blizzless-extended/issues/514)). Leaving Act I for Caldeum shows Cain's funeral before the Act II map, as in the live game, and the end of Acts II, III and IV shows the Black Soulstone, Heaven's gate and the Reaper of Souls opening before their maps. Before, only the map played. Everyone in the party sees it; a hero who joins afterwards does not.
 
 ### Conversations
 
