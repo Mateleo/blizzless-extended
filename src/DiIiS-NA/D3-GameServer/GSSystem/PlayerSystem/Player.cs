@@ -346,7 +346,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         ExpBonusData = new ExpBonusData(this);
         SelectedNPC = null;
 
-        _lastResourceUpdateTick = 0;
+        _lastResourceUpdateTick = World.Game.TickCounter;
         SavePointData = new SavePointData() { snoWorld = -1, SavepointId = -1 };
 
         if (World.Game.PvP)
@@ -3597,12 +3597,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         EquippedLegendaryPowers.Update(this);
 
-        if (InGameClient.Game.TickCounter % 120 == 0 && World != null)
+        if (InGameClient.Game.Every(120) && World != null)
             SaveCollectedCurrencies();
 
         // Bank the play time every 5 minutes: it was only added on leaving, so a server restart or crash lost the
         // whole session and the hero menu kept showing 0 seconds (#127).
-        if (InGameClient.Game.TickCounter % 18000 == 0 && Toon.LoginTime > 0)
+        if (InGameClient.Game.Every(18000) && Toon.LoginTime > 0)
         {
             var now = DateTime.UtcNow.ToUnixTime();
             Toon.TimePlayed += (int)(now - Toon.LoginTime);
@@ -3711,7 +3711,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (IsCasting) UpdateCastState();
 
-        if (InGameClient.Game.TickCounter % 60 == 0 && World != null)
+        if (InGameClient.Game.Every(60) && World != null)
         {
             var proximity = new RectangleF(Position.X - 1f, Position.Y - 1f, 2f, 2f);
             var scenes = World.QuadTree.Query<Scene>(proximity);
@@ -3721,12 +3721,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             {
                 PreviousLevelArea = scene.Specification.SNOLevelAreas[0];
                 World.Game.WorldGenerator.CheckLevelArea(World, PreviousLevelArea, Position);
-                if (InGameClient.Game.TickCounter % 600 == 0)
+                if (InGameClient.Game.Every(600))
                     CheckLevelAreaCriteria(PreviousLevelArea);
             }
         }
 
-        if (InGameClient.Game.TickCounter % 600 == 0 && World != null)
+        if (InGameClient.Game.Every(600) && World != null)
         {
             if (KilledMonstersTempCount != 0)
             {
@@ -6314,9 +6314,9 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
         if (InGameClient.Game.Paused) return;
 
-        if (!(InGameClient.Game.TickCounter % 30 == 0)) return;
+        if (!InGameClient.Game.Every(30)) return;
 
-        if (InGameClient.Game.TickCounter % 60 == 0)
+        if (InGameClient.Game.Every(60))
             LastSecondCasts = 0;
 
         if (Toon.Class == ToonClass.Barbarian)
@@ -6384,8 +6384,11 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             _stoodAt = new Vector3D(Position);
             _stoodSince = now;
         }
-        else if ((now - _stoodSince) % 60 == 0 && SkillSet.HasPassive(210801))
-            World.BuffManager.AddBuff(this, this, new BroodingBuff());
+        else if (now - _stoodSince >= 60)
+        {
+            _stoodSince += 60;
+            if (SkillSet.HasPassive(210801)) World.BuffManager.AddBuff(this, this, new BroodingBuff());
+        }
     }
 
     #endregion

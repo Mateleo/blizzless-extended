@@ -76,6 +76,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Standing near a monk with Mantra of Healing no longer spoils your healing.** Once you walked away, none of your life regeneration worked for the rest of the game. The mantra also heals for the amount in its tooltip (#511).
 - **Brooding, Vigilant and Inspiring Presence give what their tooltips say** (#511), and War Cry now strengthens your allies instead of counting twice for you.
 - The character sheet no longer shows a little Life per Second on a hero who has none (#511).
+- **Healing over time and resource regeneration keep their pace when the server is busy.** They could stop for several seconds and then come back all at once.
 
 ### Server
 

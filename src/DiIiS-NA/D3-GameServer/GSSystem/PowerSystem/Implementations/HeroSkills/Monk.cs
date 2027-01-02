@@ -3768,7 +3768,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (base.Update())
 					return true;
 
-				if (User.World.Game.TickCounter % 300 == 0)
+				if (User.World.Game.Every(300))
 				{
 					if (ally != null && ally.Dead)
 					{

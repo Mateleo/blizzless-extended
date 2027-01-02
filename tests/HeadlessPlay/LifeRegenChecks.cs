@@ -35,7 +35,7 @@ internal static class LifeRegenChecks
         var item = Wear(s, s.Bots[3]);
         if (item == null) return false;
         ok &= Scenarios.Expect(Near(Rate(barbarian), Gear), $"an item with {Gear} Life per Second gives {Rate(barbarian):0}");
-        ok &= Heals(s, barbarian, Gear) & Heals(s, crusader, 0);
+        ok &= Heals(s, barbarian, Gear) & Heals(s, crusader, 0) & PaidOnALateServer(s, barbarian);
 
         // A shout while the hero's stats are worked out anew, as paragon points do: it stays, and leaves nothing behind.
         float life;
@@ -107,6 +107,9 @@ internal static class LifeRegenChecks
     static bool Heals(Session s, Player p, float rate)
     {
         var bot = s.Bots.Single(b => b.Player == p);
+        // The seconds the setup held the game up are paid first.
+        var ready = s.Game.TickCounter + 60;
+        s.WaitUntil(() => s.Game.TickCounter >= ready, Wait);
         int from; float hurt;
         lock (s.Game.UpdateLock)
         {
@@ -127,6 +130,38 @@ internal static class LifeRegenChecks
         // It is paid every half second.
         return Scenarios.Expect(Math.Abs(healed - rate * seconds) <= rate * 0.5f + 1, $"a hurt {p.Toon.Class} gets {healed:0} life in {seconds:0.0} s at {rate:0} per second") &
             Scenarios.Expect(bot.Client.Inbox.OfType<FloatingNumberMessage>().Count() == numbers, "without numbers over the hero");
+    }
+
+    // Late updates add several steps to the clock at once: it then passes the half seconds without stopping on them.
+    static bool PaidOnALateServer(Session s, Player p)
+    {
+        int longest = 0, last;
+        float life;
+        lock (s.Game.UpdateLock)
+        {
+            p.Attributes[GameAttributes.Hitpoints_Max_Bonus] += 1000000;
+            life = p.Attributes[GameAttributes.Hitpoints_Cur] = 1000;
+            last = s.Game.TickCounter;
+        }
+        var end = last + 600;
+        for (var now = last; now < end;)
+        {
+            lock (s.Game.UpdateLock)
+            {
+                now = s.Game.TickCounter;
+                var current = p.Attributes[GameAttributes.Hitpoints_Cur];
+                longest = Math.Max(longest, now - last);
+                if (current != life) (life, last) = (current, now);
+                Thread.Sleep(600);
+            }
+            Thread.Sleep(5);
+        }
+        lock (s.Game.UpdateLock)
+        {
+            p.Attributes[GameAttributes.Hitpoints_Max_Bonus] -= 1000000;
+            p.Attributes[GameAttributes.Hitpoints_Cur] = p.Attributes[GameAttributes.Hitpoints_Max_Total];
+        }
+        return Scenarios.Expect(longest <= 90, $"updates 600 ms late still pay every half second: {longest / 60f:0.00} s at most between two looks");
     }
 
     static Item Wear(Session s, Bot bot)
