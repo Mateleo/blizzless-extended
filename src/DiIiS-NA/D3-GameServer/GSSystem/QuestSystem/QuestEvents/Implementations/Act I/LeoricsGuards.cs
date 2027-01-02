@@ -45,7 +45,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		public static List<Monster> RaiseAll(World passage, int group) => Spawners(passage, group).Select(Raise).Where(guard => guard != null).ToList();
 
 		// The skeletons around Cain hack at him until a hero comes close or hurts them. He cowers, turns to parry their blows and
-		// now and then swings his staff round at them; once none is left beside him he stands up again.
+		// now and then swings his staff round at them; once none is left beside him he stands up and turns back to the stairs
+		// the heroes come from, as his marker has him.
 		public class Siege
 		{
 			const int TicksToSwing = 120, SwingLands = 30, PhysicalHit = 0;
@@ -55,6 +56,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			int _nextAnswer, _answers;
 			int? _swingLands;
 			bool _cowers;
+			float? _facing;
 
 			public void Update(Actor cain)
 			{
@@ -62,6 +64,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 				var tick = cain.World.Game.TickCounter;
 				var guards = cain.World.GetActorsBySNO(ActorSno._skeleton_a_cain).OfType<Monster>().Where(g => !g.Dead).ToList();
 				var besieged = guards.Any(guard => MovementHelpers.GetDistance(guard.Position, cain.Position) <= AtCain);
+				_facing ??= cain.FacingAngle;
 				if (besieged && !_cowers) cain.SetIdleAnimation(AnimationSno.cain_emote_cower_01);
 				if (!besieged) Lift(cain);
 				_cowers = besieged;
@@ -92,7 +95,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 
 			public void Lift(Actor cain)
 			{
-				if (_cowers && cain?.World != null) cain.ResetIdleAnimation();
+				if (_cowers && cain?.World != null)
+				{
+					cain.ResetIdleAnimation();
+					if (_facing is { } facing) cain.TranslateFacing(facing);
+				}
 				_cowers = false;
 				_swingLands = null;
 			}

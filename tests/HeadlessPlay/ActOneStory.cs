@@ -21,8 +21,9 @@ internal static class ActOneStory
     const int AdriaLine = 167034, GateLine = 166678, CainRunning = 80920, LeoricTaunt = 17692, PassageLine = 72496, FollowLine = 72498;
     static readonly Vector3D CellarLadder = new(149.85f, 60.33f, 0f), BookLocation = new(71.57f, 67.17f, 0f);
     static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f), CainRunTo = new(120.68f, 164.23f, 0.24f);
-    static readonly Vector3D BrokenLedge = new(112.4f, 153.4f, 0.4f);
-    const int WalkBack = 397344;
+    // Retail (streamable yxncty), against the marker Cain runs to: where he gets up, and how far he backs away.
+    static readonly Vector3D GetsUp = new(118.9f, 161.5f, 0.3f), BackedAway = new(118.8f, 167.7f, 0.2f), RubbleOnTheLedge = new(115.13f, 131.14f, 22.11f);
+    const int WalkBack = 397344, Fall = 69808, GetUp = 69810;
     static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
     static readonly Vector3D Bookshelf = new(85.64f, 158.13f, 0.26f);
     static readonly Vector3D[] SkeletonSpots = { new(113.58f, 140.07f, 0f), new(115.74f, 133.24f, 0f), new(122.66f, 135.55f, 0f) };
@@ -290,24 +291,40 @@ internal static class ActOneStory
             if (walks[0].At < cainWalks[0].At) return "A skeleton set out before Cain";
             if (Jump(bot, start, stop, skeleton.Id) is { } jump) return $"A skeleton was moved by {jump}";
             if (Animated(bot, start, skeleton.Id, AnimationSno.skeleton_death) is not { } gone) return "A skeleton survived the collapse";
-            // The bridge's animation shakes it for about 1.4 s before the floor breaks.
-            if (gone < collapse + TimeSpan.FromSeconds(0.9) || gone > collapse + TimeSpan.FromSeconds(1.7))
+            // The ledge's animation breaks the floor at tick 100; on retail the skeletons fall apart 0.15 s before that.
+            if ((gone - collapse).TotalSeconds is < 1.43 or > 1.6)
                 return $"A skeleton died {(gone - collapse).TotalSeconds:0.00} s after the bridge began to fall";
         }
         if (Closest(bot, start, collapse, skeletons) is { } closest && closest.Distance < 2f)
             return $"Two skeletons came within {closest.Distance:0.0} units of each other, {(closest.At - start).TotalSeconds:0.0} s into the scene";
-        if (Animated(bot, start, runner.Id, AnimationSno.cain_stumble_forward_01_in) is not { } stumble || stumble > collapse) return "Cain did not lose his balance as the ledge gave way";
-        if (Animated(bot, stumble, runner.Id, AnimationSno.cain_stumble_forward_01_out) is not { } caught) return "Cain did not catch himself";
-        var backToTheBridge = MathF.Atan2(KingGhost.Y - CainRunTo.Y, KingGhost.X - CainRunTo.X);
-        if (When(bot, caught, m => m is ACDTranslateFacingMessage turn && turn.ActorId == runner.Id && MathF.Cos(turn.Angle - backToTheBridge) > 0.9f) is not { } turned ||
-            turned > collapse + TimeSpan.FromSeconds(1.7)) return "Cain did not turn round to the falling ledge";
-        // #444, measured on retail footage: he goes and looks over the edge, then backs away from the king and stands facing him.
-        if (Animated(bot, turned, runner.Id, AnimationSno.cain_emote_lookdown_01) is not { } looksDown || looksDown > collapse + TimeSpan.FromSeconds(3))
-            return "Cain did not look down over the broken ledge";
-        if (At(runner.Position, cainWalks, looksDown) is var edge && Distance(edge, BrokenLedge) > 1f) return $"Cain looked down at {edge}, not at the broken ledge";
-        if (cainWalks.Where(w => w.At > looksDown && w.Move.AnimationTag == WalkBack).ToList() is not { Count: > 0 } back) return "Cain did not back away from the king";
-        if (MathF.Cos(back[0].Move.Angle.Value - MathF.Atan2(edge.Y - back[^1].Move.Position.Y, edge.X - back[^1].Move.Position.X)) < 0.9f) return "Cain turned his back on the king";
-        if (cainWalks[^1].At - back[0].At is var stands && stands.TotalSeconds is < 12.5 or > 15.5) return $"Cain ran {stands.TotalSeconds:0.0} s after he had begun to back away, not 14.1";
+        // He falls while he runs, slides on and gets up farther from the ledge. An animation played on top of a walk holds him on the spot.
+        foreach (var stumble in new[] { AnimationSno.cain_stumble_forward_01_in, AnimationSno.cain_stumble_forward_01_out })
+            if (Animated(bot, start, runner.Id, stumble) != null) return $"Cain does {stumble} on the spot";
+        var fall = cainWalks.Where(w => w.Move.AnimationTag is Fall or GetUp).ToList();
+        if (fall.Count(w => w.Move.AnimationTag == Fall) == 0 || fall[^1].Move.AnimationTag != GetUp) return "Cain did not fall and get up on his way";
+        if (Math.Abs((fall[0].At - collapse).TotalSeconds) > 0.2) return $"Cain fell {(fall[0].At - collapse).TotalSeconds:0.0} s after the ledge began to break";
+        if (Distance(fall[^1].Move.Position, GetsUp) > 1f) return $"Cain got up at {fall[^1].Move.Position}, not at {GetsUp}";
+        if (At(runner.Position, cainWalks, fall[0].At) is var fell && Distance(fell, GetsUp) < 8f) return $"Cain fell at {fell} and did not slide on";
+        var backToTheBridge = MathF.Atan2(KingGhost.Y - GetsUp.Y, KingGhost.X - GetsUp.X);
+        if (When(bot, fall[^1].At, m => m is ACDTranslateFacingMessage turn && turn.ActorId == runner.Id && MathF.Cos(turn.Angle - backToTheBridge) > 0.9f) is not { } turned ||
+            turned > collapse + TimeSpan.FromSeconds(1.8)) return "Cain did not turn round to the falling ledge";
+        // He leans forward where he got up, then backs away from the king, and comes forward again as the guards are called.
+        if (Animated(bot, turned, runner.Id, AnimationSno.cain_emote_lookdown_01) is not { } leans || leans > collapse + TimeSpan.FromSeconds(2.2))
+            return "Cain did not lean forward to see who rises";
+        if (cainWalks.Where(w => w.At > fall[^1].At).ToList() is not [{ Move.AnimationTag: WalkBack } back, .., { } forward]) return "Cain went somewhere else before he backed away from the king";
+        if ((back.At - leans).TotalSeconds is < 3 or > 3.8) return $"Cain backed away {(back.At - leans).TotalSeconds:0.0} s after he had leaned forward, not 3.3";
+        var backed = cainWalks.Last(w => w.Move.AnimationTag == WalkBack).Move.Position;
+        if (Distance(backed, BackedAway) > 1f) return $"Cain backed away to {backed}, not to {BackedAway}";
+        if (MathF.Cos(back.Move.Angle.Value - backToTheBridge) < 0.9f) return "Cain turned his back on the king";
+        if ((forward.At - back.At).TotalSeconds is var stands and (< 13.9 or > 15.1)) return $"Cain came forward {stands:0.0} s after he had begun to back away, not 14.5";
+
+        // Three lots of rubble fall into the pit; the one that hangs over the ledge comes down with it, not on Cain.
+        var rubble = Appeared(bot, since, ActorSno._trdun_cain_intro_falling_rocks_a).DistinctBy(r => r.Id)
+            .Select(r => (r.Position, Falls: bot.Client.Since(start).Where(e => e.Message is PlayAnimationMessage play && play.ActorID == r.Id).Select(e => e.At).ToList())).ToList();
+        if (rubble.Any(r => r.Falls.Count > 1)) return "The same rubble falls twice";
+        if (rubble.Where(r => Distance(r.Position, RubbleOnTheLedge) < 1f).SelectMany(r => r.Falls).ToList() is not [var onTheLedge] || onTheLedge < collapse + TimeSpan.FromSeconds(1))
+            return "The rubble over the ledge did not fall with the ledge";
+        if (rubble.Count(r => r.Falls.Count == 1 && r.Falls[0] < collapse) != 3) return "Three lots of rubble did not fall before the ledge gave way";
 
         if (SkeletonSpots.Any(spot => ends.Count(end => Distance(end, spot) <= 1f) != 1)) return $"The skeletons stopped at {string.Join("; ", ends)}";
 
@@ -327,7 +344,7 @@ internal static class ActOneStory
             ("the view fades", When(bot, start, m => m.Id == (int)Opcodes.CameraTriggerFadeToBlackMessage)),
             ("Cain is gone", Vanished(bot, start, runner.Id)), ("the camera stops", stop),
         };
-        if ((order[2].At - collapse)?.TotalSeconds is not (> 0.9 and < 2.3)) return $"The king rose {(order[2].At - collapse)?.TotalSeconds:0.0} s after the ledge began to fall, not 2";
+        if ((order[2].At - collapse)?.TotalSeconds is not (> 1.8 and < 2.4)) return $"The king rose {(order[2].At - collapse)?.TotalSeconds:0.0} s after the ledge began to fall, not 2";
         for (var i = 0; i < order.Length; i++)
         {
             if (order[i].At == null) return $"Missing from the scene: {order[i].What}";
@@ -376,7 +393,11 @@ internal static class ActOneStory
         if (!sent.OfType<PlayHitEffectMessage>().Any(hit => cains.Contains(hit.HitDealer))) return "Cain's staff hit no skeleton";
         var idles = sent.OfType<SetIdleAnimationMessage>().Where(m => cains.Contains(m.ActorID)).Select(m => m.AnimationSNO).ToList();
         if (!idles.Contains(cowers)) return "Cain did not cower between the blows";
-        return idles[^1] == cowers ? "Cain still cowers after the fight" : null;
+        if (idles[^1] == cowers) return "Cain still cowers after the fight";
+        // Not towards the last skeleton he parried, but to the stairs the heroes come from, as his marker has him.
+        const float toTheStairs = 1.32f;
+        return sent.OfType<ACDTranslateFacingMessage>().LastOrDefault(m => cains.Contains(m.ActorId)) is { } turn && MathF.Cos(turn.Angle - toTheStairs) > 0.95f
+            ? null : "Cain did not turn back to the stairs after the fight";
     });
 
     public static string CainStraightensUp(Session s) => ForEachBot(s, bot =>

@@ -1,10 +1,12 @@
-﻿using DiIiS_NA.Core.Logging;
+﻿using DiIiS_NA.Core.Helpers.Hash;
+using DiIiS_NA.Core.Logging;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Encounter;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Map;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Portal;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
 using DiIiS_NA.GameServer.MessageSystem.Message.Fields;
@@ -207,6 +209,23 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				ActorID = DynamicID(player),
 				Destination = Destination
 			});
+			if (ActorData.TagMap.ContainsKey(ActorKeys.MinimapMarker))
+				player.InGameClient.SendMessage(new MapMarkerInfoMessage
+				{
+					HashedName = StringHashHelper.HashItemName($"{Name}-{GlobalID}"),
+					Place = new WorldPlace { Position = Position, WorldID = World.GlobalID },
+					ImageInfo = ActorData.TagMap[ActorKeys.MinimapMarker].Id,
+					Label = -1,
+					snoStringList = -1,
+					snoKnownActorOverride = (int)SNO,
+					snoQuestSource = -1,
+					Image = -1,
+					Active = true,
+					CanBecomeArrow = false,
+					RespectsFoW = false,
+					IsPing = false,
+					PlayerUseFlags = 0
+				});
 			return true;
 		}
 

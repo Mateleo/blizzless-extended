@@ -75,6 +75,8 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   encounters retail marks: not on the gate attack, the inn and cellar risen, or the skeletons of Leoric and the Drowned
   Temple (`questdots`).
 - **Quest rings** take their label from a string list: `Gizmos` 52003 or `Monsters` 52021 (`QuestManager.MarkerName`).
+- **Boss gates** are `BossPortal`, not in `World.Portals`: they get the ring of an `EnterLevelArea` objective and their own icon
+  (`ActorKeys.MinimapMarker`) as portals do (`questmarkers`).
 - **Elites** lose their ground ring at death only through `PlayEffect` 24 (`eliteaffixes`).
 - **Channeled skills** end when the hero is teleported or knocked away: the client creates the hero anew, and the beam's effect with it
   (`channelteleport`).

@@ -208,7 +208,7 @@ recordings.
 | `questresume` | 1 | Resuming a save at a quest's first checkpoint |
 | `questopenings` | 1 | Opening steps hold until their dialogue is over |
 | `questdialogue` | 1 | Imperius, the Stranger and Adria through the next opening |
-| `questmarkers` | 1 | Map markers follow the quest |
+| `questmarkers` | 1 | Map markers follow the quest, also to the gates of boss lairs |
 | `channelteleport` | 1 | Ray of Frost ends when the hero is teleported, and comes back with the held button |
 | `tornzombie` | 1 | A torn zombie dies in two and its crawler rises where the upper half lies |
 | `questdots` | 1 | Red minimap dots on the right monsters, gold ones on the things an objective wants |

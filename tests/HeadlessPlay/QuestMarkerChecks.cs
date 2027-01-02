@@ -29,7 +29,43 @@ internal static class QuestMarkerChecks
 
     internal static bool Marked(Bot bot, Actor actor) => Marked(ActiveMarkers(bot, actor.World.GlobalID), actor);
 
-    public static bool Run(Options o) => Levers(o) & BogPlace(o);
+    public static bool Run(Options o) => Levers(o) & BogPlace(o) & BossGates(o);
+
+    // The way into a boss's lair that the objective wants taken has the quest's ring and the gate's own icon (#444).
+    static bool BossGates(Options o)
+    {
+        const int gateIcon = 102320;
+        var ok = true;
+        foreach (var (act, quest, step, worldSno, sno, name) in new[]
+                 {
+                     (0, 72095, 11, WorldSno.a1trdun_level01, ActorSno._boss_portal_cainintro, "the gate to Cain"),
+                     (0, 72061, 16, WorldSno.a1trdun_level07, ActorSno._boss_portal_skeletonking, "the gate to the Skeleton King"),
+                     (100, 74128, 54, WorldSno.caout_town, ActorSno._boss_portal_maghda, "the gate to Maghda"),
+                 })
+        {
+            using var s = new Session(o, HostSetup.EnsureToons(o, 1, $"gate{Guid.NewGuid():N}"), act: act, quest: quest, step: step, level: 20);
+            s.JoinAll(TimeSpan.FromSeconds(90));
+            var (bot, player) = (s.Bot0, s.Bot0.Player);
+            var world = s.Game.GetWorld(worldSno);
+            var gate = world.GetActorsBySNO(sno).FirstOrDefault(a => a.Visible && !a.Hidden);
+            if (!Scenarios.Expect(gate != null, $"{quest}/{step}: {name} is there"))
+            {
+                ok = false;
+                continue;
+            }
+            lock (s.Game.UpdateLock)
+            {
+                player.Attributes[GameAttributes.Invulnerable] = true;
+                if (player.World == world) player.Teleport(gate.Position);
+                else player.ChangeWorld(world, gate.Position);
+            }
+            ok &= Scenarios.Expect(s.WaitUntil(() => !player.BetweenWorlds && Marked(bot, gate), TimeSpan.FromSeconds(10)), $"{quest}/{step} rings {name}");
+            ok &= Scenarios.Expect(s.WaitUntil(() => bot.Client.Inbox.OfType<MapMarkerInfoMessage>().Any(m => m.Active && m.ImageInfo == gateIcon &&
+                m.Place.WorldID == world.GlobalID && MovementHelpers.GetDistance(m.Place.Position, gate.Position) < 1f), TimeSpan.FromSeconds(10)),
+                $"{quest}/{step}: {name} has its icon on the minimap");
+        }
+        return ok;
+    }
 
     // Walks the hero beside the actor and waits until it is a quest target on the client's minimap list.
     static bool Arrive(Session s, DiIiS_NA.GameServer.GSSystem.MapSystem.World world, Actor actor)
