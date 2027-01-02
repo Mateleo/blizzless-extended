@@ -350,7 +350,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		// world to a player (its own actor destroyed and created again): two Vortex pulls in a row crashed the 2.8 client.
 		public void Snap(Vector3D position)
 		{
-			if (this is not Player) { Teleport(position); return; }
+			if (this is not Player) { Teleport(position, Movement.MoveCause.Power); return; }
 			Position = position;
 			World.BroadcastIfRevealed(plr => new ACDTranslateSyncMessage { ActorId = DynamicID(plr), Position = Position, Snap = true }, this);
 		}
