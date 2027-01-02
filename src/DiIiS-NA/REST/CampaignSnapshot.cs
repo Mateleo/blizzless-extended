@@ -25,8 +25,9 @@ public static class CampaignSnapshot
         foreach (var pair in world.Actors)
         {
             var a = pair.Value;
+            // In sight of it: Leah may say the line that ends the step from 70 units away.
             if (a.SNO == ActorSno._trout_oldtristram_exit_gate && a.Position != null &&
-                MovementHelpers.GetDistance(origin, a.Position) <= 45) atGate = true;
+                MovementHelpers.GetDistance(origin, a.Position) <= 100) atGate = true;
             // The people from the carts of Caldeum share their looks: two alike are no duplicate companion.
             var escort = a is Minion { QuestFollower: true } and not Refugee;
             if (!escort && a is not NPC && a is not Monster) continue;
