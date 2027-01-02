@@ -21,7 +21,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		const int CainRunning = 80920, LeoricTaunt = 17692;
 		const int CollapseShake = 81546;
 		const int RunTag = 70768, WalkBackTag = 397344, FallTag = 69808, GetUpTag = 69810;
-		const int SkeletonsFall = 84, LedgeEnds = 182;
+		// The ledge's animation breaks the floor at tick 100. The skeletons fall apart just before, so that their bones go down
+		// with it.
+		const int SkeletonsFall = 90, LedgeEnds = 182;
 		const int CainFalls = 44, CainGetsUp = 42;
 		const float GhostRises = 0.55f, CainSpeaks = 1.42f, GhostDespawnSeconds = 1.7f;
 

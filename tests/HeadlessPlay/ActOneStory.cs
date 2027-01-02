@@ -291,8 +291,8 @@ internal static class ActOneStory
             if (walks[0].At < cainWalks[0].At) return "A skeleton set out before Cain";
             if (Jump(bot, start, stop, skeleton.Id) is { } jump) return $"A skeleton was moved by {jump}";
             if (Animated(bot, start, skeleton.Id, AnimationSno.skeleton_death) is not { } gone) return "A skeleton survived the collapse";
-            // The bridge's animation shakes it for about 1.4 s before the floor breaks.
-            if (gone < collapse + TimeSpan.FromSeconds(0.9) || gone > collapse + TimeSpan.FromSeconds(1.7))
+            // The ledge's animation breaks the floor at tick 100; on retail the skeletons fall apart 0.15 s before that.
+            if ((gone - collapse).TotalSeconds is < 1.43 or > 1.6)
                 return $"A skeleton died {(gone - collapse).TotalSeconds:0.00} s after the bridge began to fall";
         }
         if (Closest(bot, start, collapse, skeletons) is { } closest && closest.Distance < 2f)
