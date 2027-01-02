@@ -67,6 +67,14 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Big monsters fight beside you instead of standing inside you** ([#522](https://github.com/Mateleo/blizzless-extended/issues/522)). Since 2.7.0 a Savage Beast and other large monsters walked into your hero before striking, so it looked as if you had mounted a horse. They now stop at your side, within reach of their blow.
 - **Lacuni leap down from the cliffs** ([#515](https://github.com/Mateleo/blizzless-extended/issues/515)). The Huntresses on the cliffs of the Sundered Canyon stayed up there for good. They now wait until you walk below, then jump down next to you and attack, as in the live game. The ones on the ledges of Act III's ice caves do the same.
 
+### Life regeneration
+
+- **Life per Second on your gear heals you.** The character sheet showed it, but your life never went up from it (#511). It heals quietly, without green numbers.
+- **Paragon points in Life per Second and Life on Hit work.** They gave nothing. Each point now gives what the game says, 214.57 Life per Second and 160.93 Life on Hit at level 70 (#511).
+- **Standing near a monk with Mantra of Healing no longer spoils your healing.** Once you walked away, none of your life regeneration worked for the rest of the game. The mantra also heals for the amount in its tooltip (#511).
+- **Brooding, Vigilant and Inspiring Presence give what their tooltips say** (#511), and War Cry now strengthens your allies instead of counting twice for you.
+- The character sheet no longer shows a little Life per Second on a hero who has none (#511).
+
 ### Server
 
 - **Less network traffic in every game.** The server told each hero 60 times a second that six skills it does not use had no charges. That was about a fifth of everything it sent to a player.

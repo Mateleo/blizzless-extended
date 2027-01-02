@@ -123,6 +123,9 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   Daughters on death (`spiderqueen`, `bosspowers`).
 - **Scripted cinematics** (`SceneScript.IsCinematic`) suppress player targeting/power casts and pause minion/hireling brains while active; scripted kills (`Living.Kill`) zero hit points and set `Dead = true` before applying `DeathPayload` (`cainshouse`).
 - **Looping ritual ropes** (`RopeEffectMessageACDToACD`): the 2.8.0 client only ends a looping rope when an endpoint actor is removed (`FUN_1404da850`), while monster corpses stay alive during their death fade. Attach each beam to a dedicated `_generic_proxy` `EffectActor` destroyed on its channeler's death (`RitualBeamGroup`), and sync active proxies on `Actor.Revealed` so late-joining and returning heroes see only surviving beams (`templarritual`, `strangerritual`, `cainshouse`).
+- **Life per Second** comes from gear, paragon points, passives and buffs. Every class's own regeneration is 0 (`HPRegen` in the hero table);
+  *hit recovery* (10 + level) is about staggering, not life. Paragon points and Vigilant follow the `Healing` table: 0.0004 and 0.005 of it.
+  Buffs write `Hitpoints_Regen_Per_Second_Bonus`: working out the gear's stats anew overwrites `Hitpoints_Regen_Per_Second`.
 
 ## Our choices
 
@@ -172,6 +175,8 @@ Retail data and footage don't give these. Correct them if a clip does.
 - **Not played:** the green sky of Caldeum's evacuation, Cydaea's 207632, and Act V's events 365120 (Firestorm) and 368970 (Treason's Final Reward), whose scenes no map holds.
 - **Kill streaks:** ours last 4 s after a kill. In footage they end about 2.6 s after the last one, but blows seem to keep them
   going too. Destroying objects and killing with traps pay experience, where live gives speed and resource.
+- **Healing skills** ignore the share of your Life per Second that their tooltips add (7% for Mantra of Healing). Except for that
+  mantra's, their amounts are estimates, not the `Healing` table's.
 - **Followers' skills:** a hired follower only strikes or shoots; none of the skills picked for them is used.
 - **Followers in trouble:** a follower whose life runs out is back at full life at once. Their life regeneration is a guess.
 - **Not placed:** Leah in the Archives lobby (57337/35).

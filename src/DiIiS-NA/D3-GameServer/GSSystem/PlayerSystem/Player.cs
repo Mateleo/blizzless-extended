@@ -582,7 +582,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
             float result;
             if (FormulaScript.Evaluate(bonus.AttributeSpecifiers[0].Formula.ToArray(), new ItemRandomHelper(0),
-                    out result))
+                    out result, level: Attributes[GameAttributes.Level]))
             {
                 if (bonus.AttributeSpecifiers[0].AttributeId == 104)
                 {
@@ -592,10 +592,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 }
                 else
                 {
-                    if (bonus.AttributeSpecifiers[0].AttributeId == 133) result = 33f;
-
-                    if (bonus.AttributeSpecifiers[0].AttributeId == 342) result = 16.5f;
-
                     if (GameAttributes.Attributes[bonus.AttributeSpecifiers[0].AttributeId] is GameAttributeF)
                     {
                         var attr = GameAttributes.Attributes[bonus.AttributeSpecifiers[0].AttributeId] as GameAttributeF;
@@ -821,8 +817,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             Inventory.GetItemBonus(GameAttributes.Health_Globe_Bonus_Health);
 
         Attributes[GameAttributes.Hitpoints_Regen_Per_Second] =
-            Inventory.GetItemBonus(GameAttributes.Hitpoints_Regen_Per_Second) + Toon.HeroTable.GetHitRecoveryBase +
-            Toon.HeroTable.GetHitRecoveryPerLevel * Level;
+            Inventory.GetItemBonus(GameAttributes.Hitpoints_Regen_Per_Second) + Toon.HeroTable.HPRegen;
 
         Attributes[GameAttributes.Resource_Cost_Reduction_Percent_All] =
             Inventory.GetItemBonus(GameAttributes.Resource_Cost_Reduction_Percent_All);
@@ -1150,10 +1145,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                                 Toon.HeroTable.PrimaryResourceBase + Attributes[GameAttributes.Resource_Max_Bonus,
                                     (int)Toon.HeroTable.PrimaryResource];
                             break;
-                        case 210801:
-                            Attributes[GameAttributes.Hitpoints_Regen_Per_Second] +=
-                                Attributes[GameAttributes.Hitpoints_Max_Total] / 100;
-                            break;
                         case 155715:
                             World.BuffManager.RemoveBuffs(this, 155715);
                             World.BuffManager.AddBuff(this, this, new SharpshooterBuff());
@@ -1314,7 +1305,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                             break;
                         case 310626:
                             Attributes[GameAttributes.Hitpoints_Regen_Per_Second] +=
-                                10 + 0.008f * (float)Math.Pow(Attributes[GameAttributes.Level], 3);
+                                0.005f * ScriptFormulaEvaluator.BalanceTable("Healing", Attributes[GameAttributes.Level]);
                             break;
                         case 356147:
                             Attributes[GameAttributes.Resource_Max_Bonus, (int)Toon.HeroTable.PrimaryResource] += 30;
@@ -6358,16 +6349,43 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             tickSeconds * Attributes[GameAttributes.Resource_Regen_Total,
                 Attributes[GameAttributes.Resource_Type_Secondary] - 1], 0));
 
-        var totalHPregen =
-            Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus]
-            * (1 + Attributes[GameAttributes.Hitpoints_Regen_Bonus_Percent]);
-        if (!Dead && !World.Game.PvP) AddHP(Math.Max(tickSeconds * totalHPregen, 0));
+        if (Toon.Class == ToonClass.DemonHunter) Brood();
+        Regenerate(tickSeconds);
 
         if (Toon.Class == ToonClass.Barbarian)
             if (SkillSet.HasPassive(205300))
                 GeneratePrimaryResource(tickSeconds * 1.80f);
             else
                 UsePrimaryResource(tickSeconds * 0.90f, true);
+    }
+
+    // Life per Second, as the character sheet shows it. Unlike a heal it puts no number over the hero.
+    private void Regenerate(float seconds)
+    {
+        var life = Attributes[GameAttributes.Hitpoints_Cur];
+        var healed = Math.Min(seconds * Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Total],
+            Attributes[GameAttributes.Hitpoints_Max_Total] - life);
+        if (Dead || World.Game.PvP || healed <= 0) return;
+
+        Attributes[GameAttributes.Hitpoints_Cur] = life + healed;
+        SetDungeonRun.OnLife(this, healed);
+        Attributes.BroadcastChangedIfRevealed();
+    }
+
+    private Vector3D _stoodAt;
+    private int _stoodSince;
+
+    // Brooding: one more stack for every second the hero stays where they are.
+    private void Brood()
+    {
+        var now = InGameClient.Game.TickCounter;
+        if (_stoodAt == null || PowerMath.Distance2D(_stoodAt, Position) > 0.5f)
+        {
+            _stoodAt = new Vector3D(Position);
+            _stoodSince = now;
+        }
+        else if ((now - _stoodSince) % 60 == 0 && SkillSet.HasPassive(210801))
+            World.BuffManager.AddBuff(this, this, new BroodingBuff());
     }
 
     #endregion

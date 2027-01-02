@@ -198,6 +198,7 @@ public static class Scenarios
         ["armory"] = UiActionChecks.Armory,
         ["altar"] = AltarChecks.Run,
         ["resistances"] = ResistanceChecks.Run,
+        ["liferegen"] = LifeRegenChecks.Run,
         ["openworld"] = OpenWorldModeChecks.Run,
         ["bgsheroes"] = BgsChecks.Heroes,
         ["bgssocial"] = BgsChecks.Social,

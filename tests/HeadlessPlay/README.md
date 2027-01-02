@@ -131,6 +131,7 @@ recordings.
 | `necro` | 1 | Command Golem's cooldown for each rune |
 | `barbarian` | 1 | Attack speed buffs end cleanly; Revenge uses up its free cast |
 | `resistances` | 1 | The client is told the server's resistances |
+| `liferegen` | 4 | Life per Second from gear, paragon points, passives and mantras heals at the rate shown, and ends with its buff |
 | `killscope` | 1 | Kills in another world don't count; story uniques stay out of the campaign's random pool |
 
 ### Items, rewards and progress
