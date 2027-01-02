@@ -50,6 +50,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Topics you have heard stay heard** ([#516](https://github.com/Mateleo/blizzless-extended/issues/516)). The blue asterisk over an NPC, and the new look of a topic in their menu, came back in every new game. Each hero now keeps the topics they have listened to, so the asterisks left are the ones with something new for that hero. Topics heard before this patch show as new once more.
 
+### Monsters
+
+- **Big monsters fight beside you instead of standing inside you** ([#522](https://github.com/Mateleo/blizzless-extended/issues/522)). Since 2.7.0 a Savage Beast and other large monsters walked into your hero before striking, so it looked as if you had mounted a horse. They now stop at your side, within reach of their blow.
+
 ---
 
 # Patch 2.7.0

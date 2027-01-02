@@ -67,7 +67,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		{
 			Stucked = true;
 			float contact = Owner.ActorData.Cylinder.Ax2 + Target.ActorData.Cylinder.Ax2;
-			float travel = Math.Max(0f, MovementHelpers.GetDistance(Owner.Position, Target.Position) - Math.Min(contact, AttackRadius * 0.5f));
+			float travel = Math.Max(0f, MovementHelpers.GetDistance(Owner.Position, Target.Position) - StopDistance(contact, AttackRadius));
 			Vector3D destPoint = PowerMath.TranslateDirection2D(Owner.Position, Target.Position, Owner.Position, Math.Min(travel, Owner.WalkSpeed * 30));
 			var points = RankSteps(PowerMath.GenerateSpreadPositions(Owner.Position, destPoint, 30f, 6), Owner.Position, Target.Position, destPoint, Neighbours(MovementHelpers.GetDistance(Owner.Position, destPoint)));
 			foreach (var point in points)
@@ -143,6 +143,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			);
 
 		}
+
+		// How close to the target's middle a chase ends: side by side, a little inside the reach. Half the reach put a big
+		// monster with a short blow, such as a Savage Beast, inside the hero, who then looked mounted on it (#522).
+		public static float StopDistance(float contact, float attackRadius) =>
+			Math.Min(contact, Math.Max(attackRadius * 0.5f, attackRadius - 1f));
 
 		// Where the monsters and the friendly fighters around stand or are about to stand, and how far to keep from them. A
 		// big monster doesn't make way for small ones.
