@@ -149,6 +149,9 @@ public sealed class PlaythroughRules
             .ToList();
         var people = f.Actors.Where(a => a.Shown && a.Revealed && (a.Npc || a.Escort))
             .GroupBy(a => (a.World, Person: Persons.GetValueOrDefault(a.Sno, a.Sno)));
+        // Once no hero is left in a world, nobody sees where its people go: whoever comes back a moment later finds them elsewhere.
+        foreach (var left in _heroes.Values.Select(h => h.World).Where(w => f.Heroes.All(h => h.World != w)).ToHashSet())
+            foreach (var key in _people.Keys.Where(k => k.StartsWith($"{left}|")).ToList()) _people.Remove(key);
         var seen = new HashSet<string>();
         foreach (var group in people)
         {

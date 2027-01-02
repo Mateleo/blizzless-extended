@@ -63,6 +63,9 @@ static class PlaythroughRuleChecks
             None(Run(i => Of(Leah(10 + i * 3)), 5));
             // The hero takes a waypoint and the follower comes along.
             None(Run(i => new Frame { Heroes = [Selka with { At = At(i < 4 ? 0 : 200) }], Actors = [Leah(i < 4 ? 10 : 210)] }, 3));
+            // The hero goes through a portal and straight back: the follower is beside the hero again, not where it was left.
+            None(Run(i => i == 4 ? new Frame { Heroes = [Selka with { World = "trout_cellar" }], Actors = [Leah() with { World = "trout_cellar" }] }
+                : i == 5 ? Of() : Of(Leah(i < 4 ? 10 : 40)), 3)); // shown a moment after the hero
             // Two distinct QuestRange markers swapping off-screen (Mayor Holus 91615 -> 116077 at 72221/-1) is not a visible jump.
             ActorView Mayor(int i, float dist) => i < 4
                 ? new() { Id = 10, Sno = "_tristram_mayor", World = Town, At = At(dist), HeroDistance = dist, Npc = true, QuestRange = 91615 }
