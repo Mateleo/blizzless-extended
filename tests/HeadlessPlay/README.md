@@ -335,8 +335,9 @@ with the rule, quest and step, actor SNO, world and position. A finding does not
 | `projectile-never-ends` | A projectile is alive for 12 s |
 | `attack-without-target` | One attacker launches 3 projectiles in a step with no enemy within 90 units |
 
-`autoplay` adds one of its own, `talk-not-clickable`: the bot talks to somebody the client would not let its player click, by
-the client's own test on what it was sent (`ClientClick.cs`).
+`autoplay` adds one of its own, `talk-not-clickable`: the quest waits for a talk with somebody the client would not let
+its player click, by the client's own test on what it was sent (`ClientClick.cs`). A scene that opens its step by itself
+is left out. A speaker who is still an escort offers no talk at all: the run stalls there.
 
 A known and explained case goes in `PlaythroughRules.Allowed`, with its reason. Every rule has a bad and a clean
 case in `tests/CombatRegression/PlaythroughRuleChecks.cs`. Not detected: what only the client draws (a menu that

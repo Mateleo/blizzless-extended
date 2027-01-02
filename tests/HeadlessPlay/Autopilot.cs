@@ -1413,6 +1413,10 @@ internal static class Autopilot
             return walk == null ? null : $"{why}; exploring: {walk}";
         }
 
+        bool MustBeClicked(int talk) => game.QuestProgress.Opening != talk &&
+            (game.QuestProgress.QuestTriggers.TryGetValue(talk, out var waiting) || game.SideQuestProgress.QuestTriggers.TryGetValue(talk, out waiting)) &&
+            waiting.TriggerType == ObjectiveType.HadConversation;
+
         string UseActor(Bot bot, Actor actor, int? conversation)
         {
             var player = bot.Player;
@@ -1428,7 +1432,8 @@ internal static class Autopilot
                     return $"{actor.SNO} at {actor.Position} was not revealed (visible={actor.Visible}, hidden={actor.Hidden})";
             }
             actor.TryGetDynamicID(player, out var id);
-            if (conversation is { } talk && actor is InteractiveNPC or Minion && ClientClick.Refusal(bot, actor) is { } refusal)
+            // A scene that opens its step plays by itself, and may be over already: nobody has to click for it.
+            if (conversation is { } talk && MustBeClicked(talk) && actor is InteractiveNPC && ClientClick.Refusal(bot, actor) is { } refusal)
                 Write(FormattableString.Invariant($"FINDING talk-not-clickable at {game.CurrentQuest}/{game.CurrentStep}: {actor.SNO} #{actor.GlobalID} in {actor.World.SNO} ") +
                     FormattableString.Invariant($"({actor.Position.X:0.#}, {actor.Position.Y:0.#}, {actor.Position.Z:0.#}): a player can't start {talk}: {refusal}"));
             var mark = bot.Client.MarkInbox();
