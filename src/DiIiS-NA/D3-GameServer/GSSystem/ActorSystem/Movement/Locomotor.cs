@@ -187,7 +187,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 
 			if (_path == null)
 			{
-				var path = world.Nav.Plan(here, _goal, Radius, tick);
+				var path = world.Nav.Plan(here, _goal, Radius, tick, keepsLedge: !Scripted);
 				if (path == null) return;
 				if (path.Corners.Length == 0) { Settle(tick); Finish(WalkEnd.Blocked); return; }
 				_path = path;

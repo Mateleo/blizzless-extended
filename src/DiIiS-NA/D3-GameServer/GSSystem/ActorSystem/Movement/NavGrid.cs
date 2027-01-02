@@ -39,6 +39,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		// Nodes all searches of a world may expand per game update; a plan past it waits for the next update.
 		const int UpdateBudget = 24000;
 		const int Window = 256;
+		const float CliffHeight = 8f;
 
 		public delegate bool CellSampler(float x, float y, out float z);
 
@@ -238,6 +239,12 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			return new Vector3D(x, y, chunk.Walk[i] ? chunk.Z[i] : fallbackZ);
 		}
 
+		static bool IsCliff(Vector3D from, Vector3D to)
+		{
+			var height = MathF.Abs(from.Z - to.Z);
+			return height > CliffHeight && height > MovementHelpers.GetDistance(from, to);
+		}
+
 		float[] _cost;
 		int[] _parent;
 		int[] _stamp;
@@ -246,7 +253,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 		// A walk from `from` to `to` for an actor of `radius`: A* over the cells, preferring the ones at least the radius
 		// away from walls and going through narrower ones only where it must, then pulled straight to few corners.
 		// Null while this update's search budget is used up: ask again next update.
-		public NavPath Plan(Vector3D from, Vector3D to, float radius, int tick, bool partial = true)
+		// One that stands on a ledge off the navmesh stays there with `keepsLedge`: no way leads down a cliff.
+		public NavPath Plan(Vector3D from, Vector3D to, float radius, int tick, bool partial = true, bool keepsLedge = false)
 		{
 			lock (_gate)
 			{
@@ -260,6 +268,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 
 				var start = WalkCell(ToCell(from.X), ToCell(from.Y)) ? (ToCell(from.X), ToCell(from.Y)) : Nearest(from, 7.5f, 0f);
 				var goal = WalkCell(ToCell(to.X), ToCell(to.Y)) ? (ToCell(to.X), ToCell(to.Y)) : Nearest(to, 10f, 0f);
+				if (keepsLedge && !WalkCell(ToCell(from.X), ToCell(from.Y)) && (start ?? Nearest(from, 30f, 0f) ?? goal) is { } floor && IsCliff(from, Point(floor.X, floor.Y)))
+					return new NavPath { Corners = Array.Empty<Vector3D>(), Complete = false };
 				// Put off the navmesh by a script or a push, it has no floor to keep to: straight back onto it.
 				if (start == null && goal != null) return new NavPath { Corners = new[] { Point(goal.Value.X, goal.Value.Y) }, Complete = true };
 				if (start == null || goal == null) return new NavPath { Corners = Array.Empty<Vector3D>(), Complete = false };

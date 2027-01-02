@@ -86,6 +86,19 @@ static class MovementChecks
             Assert(!path.Complete && path.Corners.Length > 0 && PowerMath.Distance2D(path.Corners[^1], At(7, 2)) < 6f, $"It took {Describe(path)}");
         });
 
+        check("a monster on a ledge off the floor stays there, and one pushed just off the floor walks back", () =>
+        {
+            var grid = Grid("....######", "....######", "....######");
+            Vector3D ledge = At(6, 1), hero = At(1, 1);
+            ledge.Z = 20f;
+            Assert(grid.Plan(ledge, hero, 1f, 1, keepsLedge: true).Corners.Length == 0, "It went down the cliff");
+            Assert(grid.Plan(ledge, hero, 1f, 1).Corners.Length > 0, "A scripted walk down was refused");
+            Vector3D far = At(9, 1);
+            far.Z = 20f;
+            Assert(grid.Plan(far, hero, 1f, 1, keepsLedge: true).Corners.Length == 0, "It went down the cliff from farther away");
+            Assert(grid.Plan(At(6, 1), hero, 1f, 1, keepsLedge: true).Corners.Length > 0, "One beside the floor was stuck");
+        });
+
         check("a long wall is walked around, as a monster does to reach a hero behind it", () =>
         {
             var rows = Enumerable.Range(0, 30).Select(y => y == 15 ? new string('#', 28) + ".." : new string('.', 30)).ToArray();
